@@ -72,10 +72,32 @@ Multiple tokens have an array type and say it twice (no partial type inference):
 
 ```ts
 inject<Value>(token: Token<Value>, options?: InjectOptions): Value
-inject<Value>(node: Node, token: Token<Value>, options?: InjectOptions): Value
+inject<Value>(node: Node | Injector, token: Token<Value>, options?: InjectOptions): Value
 ```
 
-With a token alone: only while a provider creates a value (a `factory`, the constructor or a field initializer of a class a provider creates), looking up from the providing node, its own providers included; anywhere else it throws. With a node: looks up from that connected node, as `@Inject` does; how a plain custom element injects, and how an element gets a value from an ancestor defined after it (`customElements.whenDefined(…).then(() => this.x = inject(this, X))`). The error of a missing token names the first ancestor not defined yet. `{ optional: true }` gives `Value | undefined`.
+With a token alone: only while a provider creates a value (a `factory`, the constructor or a field initializer of a class a provider creates), looking up from the providing node, its own providers included; anywhere else it throws. With a node: looks up from that connected node, as `@Inject` does; how a plain custom element injects, and how an element gets a value from an ancestor defined after it (`customElements.whenDefined(…).then(() => this.x = inject(this, X))`). The error of a missing token names the first ancestor not defined yet. `{ optional: true }` gives `Value | undefined`. With an injector out of the DOM (`createInjector`): looks up from the injector, its providers then its parents'.
+
+### createInjector, provideOn (functions), Injector, InjectorProvidersOf (types)
+
+```ts
+createInjector<const Values extends readonly unknown[]>(providers: InjectorProvidersOf<Values>, parent: Node | Injector): Injector
+provideOn(node: Node, injector: Injector | null): void
+type Injector = Disposable & { readonly [INJECTOR]: true }; // opaque
+type InjectorProvidersOf<Values extends readonly unknown[]> = { readonly [Index in keyof Values]: Provider<Values[Index]> };
+```
+
+Providers given at runtime, where no class declares them (a dialog, an overlay a function creates, a service in a test). `createInjector` creates an injector out of the DOM: values created the first time their token is injected, the other tokens looked up from `parent` (another injector, or a node: its ancestors and the root of its document; `document` for the root alone). `inject(injector, token)` injects from it. Initializers are refused with a `TypeError`, in production too (never connected, it would never start them). A `factory` receives the injector as its `owner` (it has `parentNode` and `ownerDocument`), and what a value injects is looked up from the injector, never from the node it is given to. One class per providers array, shared by its injectors: pass a module constant, not a literal written at each call. `injector[Symbol.dispose]()` (or `using`) disposes of its values and unlinks it from every node it is given to; injected again, they are created again. `disposeProviders(injector)` disposes of the values only, keeping the links.
+
+`provideOn(node, injector)`, before the node is connected, gives the injector to the node and the nodes below it: a lookup reaching the node reads its class's providers, then the injector, then the injector's parents given to no node, then goes on above the node (never the injector's own node parent, never a parent injector given to a node: that one is read through its node, so a component providing the same token between the two nodes wins). `self` at the node reads its class and that chain, `skipSelf` from the node passes over them all, `merge` merges each of them. A node holds one injector (another replaces it, `null` leaves it); one injector may be given to several nodes. `disposeProviders(node)` never disposes of the injector given to it. An application never calling `provideOn` pays nothing in its lookups.
+
+```ts
+const injector = createInjector([{ token: DIALOG_TITLE, value: title }, DialogStore], document);
+provideOn(dialog, injector);           // before appending it
+document.body.append(dialog);          // its content injects DialogStore
+// once closed
+dialog.remove();
+injector[Symbol.dispose]();            // disposes of the store, unlinks the dialog
+```
 
 ### provideRoot (function)
 
@@ -120,7 +142,7 @@ Removes the root's providers and forgets its values (not disposed of) and which 
 ### disposeProviders (function)
 
 ```ts
-disposeProviders(node: Node): void
+disposeProviders(node: Node | Injector): void
 ```
 
 Calls `[Symbol.dispose]()` on what the node's classes and factories created (not on `value` or `existing` ones), so the next injection creates them again, and an `@Inject` accessor holding one looks it up again at its next read while connected; for a document, its root's values too. A node's values are disposed of from the last provider of its list to the first (list a provider after the ones it injects); an `existing` provider keeps nothing and gives what its token gives now. It ends the node's injector: pending initializers stop, and the next connection calls them again. Nothing is disposed of automatically in the browser, since a disconnected element may be moved: a Xaendar component calls it in `onDestroy`. On the server `renderToString()` calls it for each component and the page's document once the page is written or failed. Errors are thrown after every value is disposed of (`AggregateError` for several).
@@ -143,6 +165,8 @@ type ClassProvider<Value> = { readonly token: Token<Value>; readonly class: new 
 type FactoryProvider<Value> = { readonly token: Token<Value>; readonly factory: (owner: Node) => NoInfer<Value> };
 type ExistingProvider<Value> = { readonly token: Token<Value>; readonly existing: Token<NoInfer<Value>> };
 ```
+
+A `factory` receives the providing node: the element, the document at the root, the injector for a provider of `createInjector`.
 
 `existing` looks the other token up from the providing node: the same instance under two tokens; two tokens existing on each other throw a circular dependency.
 

@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["di"],
+  "en": "`createInjector(providers, parent)` creates an injector out of the DOM, holding the values of its providers and looking the other tokens up from its parent, an injector or a node; `inject(injector, token)` injects from it, and `[Symbol.dispose]()` (or `using`) disposes of its values. `provideOn(node, injector)` gives it to a node, before it is connected: the node and the nodes below it find its values after the providers of the node's class, so a dialog or an overlay a function creates gets services of its own without a class declaring them. Initializers are refused with a `TypeError`. An application never calling `provideOn` pays nothing for it.",
+  "it": "`createInjector(providers, parent)` crea un injector fuori dal DOM, che tiene i valori dei suoi provider e cerca gli altri token dal suo genitore, un injector o un nodo; `inject(injector, token)` inietta da lui, e `[Symbol.dispose]()` (o `using`) ne rilascia i valori. `provideOn(node, injector)` lo dà a un nodo, prima che venga connesso: il nodo e i nodi sotto di lui trovano i suoi valori dopo i provider della classe del nodo, così un dialog o un overlay creato da una funzione riceve servizi propri senza una classe che li dichiari. Gli initializer vengono rifiutati con un `TypeError`. Un’applicazione che non chiama mai `provideOn` non paga nulla."
+}

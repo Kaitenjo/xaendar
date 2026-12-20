@@ -2,7 +2,7 @@
 
 Messages thrown or logged in the browser or on the server, signals included.
 
-A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the checks of the code that a first run in development always shows (the options of `@WebComponent`, the names given to `@HostAttribute`, `@Attribute`/`@Reflected` on `class`/`style`/`part` or on a directive, the groups of `createComponent`, an input bound by the name of its property), and throws the errors of the data with a short message (`@for: endless renders`, `@if: endless renders`, `@for: not iterable`, `createComponent: owner destroyed`, `No template 'name'`, `@Attribute: no input`): reproduce one in development to read its explanation below. `@xaendar/di` does the same: it leaves out the checks of a declaration (providers of one token with and without `multi`, `@Provide` with initializers on a class already defined, a subclass declaring its own connection callbacks under a class waiting for its injectors, the hint naming an element not defined yet), and shortens its messages, which keep the token and the node (`inject(Token): no provider creating`, `<x-page> injects Token: not connected`, `No provider of Token for <x-page>`, `Token: root value already created`, `Class: providers already given`, `provideRoot(): called twice`, `<x-page>: initializers failed`).
+A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the checks of the code that a first run in development always shows (the options of `@WebComponent`, the names given to `@HostAttribute`, `@Attribute`/`@Reflected` on `class`/`style`/`part` or on a directive, the groups of `createComponent`, an input bound by the name of its property), and throws the errors of the data with a short message (`@for: endless renders`, `@if: endless renders`, `@for: not iterable`, `createComponent: owner destroyed`, `No template 'name'`, `@Attribute: no input`): reproduce one in development to read its explanation below. `@xaendar/di` does the same: it leaves out the checks of a declaration (providers of one token with and without `multi`, `@Provide` with initializers on a class already defined, a subclass declaring its own connection callbacks under a class waiting for its injectors, the hint naming an element not defined yet), and shortens its messages, which keep the token and the node (`inject(Token): no provider creating`, `<x-page> injects Token: not connected`, `No provider of Token for <x-page>`, `Token: root value already created`, `Class: providers already given`, `provideRoot(): called twice`, `<x-page>: initializers failed`, `createInjector(): initializers refused`).
 
 ## Runtime
 
@@ -180,6 +180,11 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 
 - **Cause:** `withServerOrigin()` or `withForwardedCookies()` (`withForwardedCookies(): "…" is not an http: or https: origin`) received a relative URL, a host without scheme, or a scheme other than `http:`/`https:`.
 - **Fix:** Give an absolute origin: `withServerOrigin('http://localhost:3000')`, `withForwardedCookies(['https://api.example.com'])`.
+
+### `TypeError: createInjector() is given an initializer, which an injector out of the DOM never starts, never being connected: give it to the providers of a class (@Provide) or of the root (provideRoot())`
+
+- **Cause:** The providers given to `createInjector` of `@xaendar/di` hold a `provideInitializer(…)` (the types refuse it too; a cast or plain JavaScript reaches the check). An injector out of the DOM is never connected, so it would never call it; checked in production too (`createInjector(): initializers refused`), since an initializer ignored would leave what it sets up undone.
+- **Fix:** Call the set-up yourself once the injector is created (`inject(injector, Store).restore()`), or move the initializer to the `@Provide` of a class or to `provideRoot`.
 
 ### `HttpError: HTTP 404 Not Found for https://example.com/api/users/7`
 

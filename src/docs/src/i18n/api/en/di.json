@@ -82,9 +82,9 @@
   },
   "inject": {
     "summary": "Injects the value of a token: from the node given, or, without a node, from the one whose provider is creating a value.",
-    "description": "<p>Called with a token alone, it works only while a provider creates a value: in a <code>factory</code>, or in the constructor or a field initializer of a class a provider creates. The value is looked up from the node giving the one being created, its own providers included, then from its ancestors and the root: a service given by an element injects the values the element or the elements above give. Called elsewhere, it throws.</p><p>Called with a node, it looks the value up from that node, as <a href=\"/en/reference/api/di/Inject\"><code>@Inject</code></a> does: a custom element written without decorators uses it, once connected. It is also how an element gets a value given by an ancestor defined after it: the ancestor, not upgraded yet, gives nothing, and the injection succeeds once its class is defined. A node not connected throws, since its tree is not the one its providers are in.</p><p>Without a provider of the token it throws, naming the token, the node and the first ancestor not defined yet, if any, unless the injection is <code>optional</code>.</p>",
+    "description": "<p>Called with a token alone, it works only while a provider creates a value: in a <code>factory</code>, or in the constructor or a field initializer of a class a provider creates. The value is looked up from the node giving the one being created, its own providers included, then from its ancestors and the root: a service given by an element injects the values the element or the elements above give. Called elsewhere, it throws.</p><p>Called with a node, it looks the value up from that node, as <a href=\"/en/reference/api/di/Inject\"><code>@Inject</code></a> does: a custom element written without decorators uses it, once connected. It is also how an element gets a value given by an ancestor defined after it: the ancestor, not upgraded yet, gives nothing, and the injection succeeds once its class is defined. A node not connected throws, since its tree is not the one its providers are in.</p><p>A node given an injector out of the DOM (see <a href=\"/en/reference/api/di/provideOn\"><code>provideOn</code></a>) reads it after the providers of its class. Called with an injector out of the DOM, it looks the value up from the injector: its providers, then the ones of its parents.</p><p>Without a provider of the token it throws, naming the token, the node and the first ancestor not defined yet, if any, unless the injection is <code>optional</code>.</p>",
     "members": {
-      "node": "<p>The node the value is looked up from, connected. Left out, the node whose provider is creating a value.</p>",
+      "node": "<p>The node the value is looked up from, connected, or an injector out of the DOM (see <a href=\"/en/reference/api/di/createInjector\"><code>createInjector</code></a>), whose parents lead to a node connected. Left out, the node whose provider is creating a value.</p>",
       "token": "<p>The token of the value: a <a href=\"/en/reference/api/di/DIToken\"><code>DIToken</code></a> or a class (see <a href=\"/en/reference/api/di/Token\"><code>Token</code></a>).</p>",
       "options": "<p>Whether the value is optional, and where the search starts and stops (see <a href=\"/en/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>).</p>"
     },
@@ -151,12 +151,48 @@
     "summary": "Disposes of the values the providers of a node created, which the next injection creates again.",
     "description": "<p>Every value a class or a factory created is disposed of by calling its <code>[Symbol.dispose]()</code>, if it has one; a value a provider received, with <code>value</code>, or took from another token, with <code>existing</code>, belongs to someone else and is left alone. For a document, the values its root created are disposed of too.</p><p>The values of a node are disposed of from the last provider of its list to the first, whatever the order they were created in: list a provider after the ones its value injects, so that it is disposed of before them.</p><p>The elements whose <code>@Inject</code> accessors hold one of the values disposed of look it up again at their next read while connected, getting the one created again; nothing is kept for them, only the values forgotten, weakly.</p><p>It ends the injector of the node: its initializers still pending are not called, and it starts again at its next connection, calling them again (see <a href=\"/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>).</p><p>The injector does not dispose of anything by itself: an element disconnected may be moved and connected again. A Xaendar component, destroyed once removed, calls it in its <code>onDestroy</code>; any other element when it knows it will not be used again. What a <code>[Symbol.dispose]()</code> throws is thrown once every value is disposed of: an <code>AggregateError</code> when several throw.</p>",
     "members": {
-      "node": "<p>The node whose providers created the values, or a document for the ones of its root.</p>"
+      "node": "<p>The node whose providers created the values, a document for the ones of its root, or an injector out of the DOM (see <a href=\"/en/reference/api/di/createInjector\"><code>createInjector</code></a>), whose links it keeps: its <code>[Symbol.dispose]()</code> unlinks it too. The injector given to a node is not the node’s: disposing of the node leaves it as it is.</p>"
     },
     "usage": {
       "disposing": {
         "title": "Closing what a component opened",
         "body": "<p>Each desk has its own connection to the prices, closed when the desk is destroyed.</p>"
+      }
+    }
+  },
+  "createInjector": {
+    "summary": "Creates an injector out of the DOM, holding the values of its providers, which a node can be given.",
+    "description": "<p>The injector creates the value of each of its providers the first time its token is injected, and looks the other tokens up from its parent: another injector, or a node, its ancestors and the root of its document. <code>inject(injector, token)</code> injects from it (see <a href=\"/en/reference/api/di/inject\"><code>inject</code></a>). Given to a node with <a href=\"/en/reference/api/di/provideOn\"><code>provideOn</code></a>, it gives its values to the node and to every node below it, as the providers of a class would: what a function creating elements, a dialog or an overlay, gives them without a class of its own.</p><p>Its values are created with the injector as their node: a <code>factory</code> receives the injector as its <code>owner</code>, which holds its <code>parentNode</code> and its <code>ownerDocument</code>, and what a value injects is looked up from the injector, never from the node it is given to. An injector whose parent is a node not connected cannot be injected from, as that node cannot: the root would keep a value for the wrong document.</p><p><code>[Symbol.dispose]()</code> disposes of its values, as <a href=\"/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a> does, and unlinks it from every node it is given to; injected again, the values are created again. <code>using</code> disposes of it at the end of its block.</p><p>Initializers are refused with a <code>TypeError</code>, in production too: an injector out of the DOM is never connected, so it would never start them. Each list of providers gets one class, shared by the injectors created with it: give a list kept, a constant of a module, rather than one written at each call.</p>",
+    "members": {
+      "providers": "<p>The providers, each one checked against its own token, without initializers (see <a href=\"/en/reference/api/di/InjectorProvidersOf\"><code>InjectorProvidersOf</code></a>).</p>",
+      "parent": "<p>The injector or the node the lookups go on from: <code>document</code> for the root.</p>"
+    },
+    "usage": {
+      "dialog": {
+        "title": "A dialog with its own services",
+        "body": "<p>A function opening a dialog gives its content a store, disposed of when the dialog closes.</p>"
+      },
+      "tests": {
+        "title": "A service in a test",
+        "body": "<p>A test injects a service from an injector of its own, with the values it needs, disposed of at the end of the block: no root to give nor to reset.</p>"
+      }
+    }
+  },
+  "provideOn": {
+    "summary": "Gives an injector out of the DOM to a node: the node and the nodes below it find its values.",
+    "description": "<p>Give it before the node is connected. A lookup reaching the node reads the providers of its class first, then the ones of the injector (see <a href=\"/en/reference/api/di/createInjector\"><code>createInjector</code></a>), then the ones of the parents of the injector given to no node, then goes on above the node. It never reads the node the injector descends from, nor a parent injector given to a node, which the nodes above give in their turn: a component providing the same token between two such nodes wins over the injector of the outer one.</p><p><code>self</code> from the node reads its class and these injectors, <code>skipSelf</code> from the node passes over them all, and <code>merge</code> merges each of them, between the values of the node and the ones of its ancestors (see <a href=\"/en/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>).</p><p>A node holds one injector: given another, it leaves the previous one, and <code>null</code> leaves it. One injector may be given to several nodes. Disposing of the injector unlinks it from all of them; disposing of the node with <a href=\"/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a> leaves the injector as it is. An application never calling it pays nothing for it: the lookups read nothing more.</p>",
+    "members": {
+      "node": "<p>The node: an element, or a shadow root.</p>",
+      "injector": "<p>The injector, <code>null</code> to leave the one the node holds.</p>"
+    },
+    "usage": {
+      "dialog": {
+        "title": "Before connecting the node",
+        "body": "<p>The dialog is given its injector before it is appended: its content finds the store as soon as it is connected.</p>"
+      },
+      "lookup": {
+        "title": "Nested injectors",
+        "body": "<p>An injector created with a parent injector given to no node, a group of routes without a component of its own for instance, reads that parent too. Once the parent is given to a node, the nodes between the two give their providers first: the layout around an inner outlet wins over the injector of the outer one.</p>"
       }
     }
   },
@@ -171,6 +207,20 @@
   "ProvidersOf": {
     "summary": "A list of providers, each one checked against its own token.",
     "description": "<p>The type parameter holds the type of the value of each provider, inferred from its token only: a <code>value</code>, a <code>class</code>, a <code>factory</code> or an <code>existing</code> token of another type is a type error on that provider. It is the type of the providers of <a href=\"/en/reference/api/di/Provide\"><code>@Provide</code></a> and <a href=\"/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>. The initializers (see <a href=\"/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) go among them, in the order they run.</p>"
+  },
+  "InjectorProvidersOf": {
+    "summary": "The providers of an injector out of the DOM, each one checked against its own token.",
+    "description": "<p>As <a href=\"/en/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>, without the initializers, which <a href=\"/en/reference/api/di/createInjector\"><code>createInjector</code></a> refuses: an injector out of the DOM is never connected, so it never starts them.</p>"
+  },
+  "Injector": {
+    "summary": "An injector out of the DOM, created by createInjector.",
+    "description": "<p>Opaque: it is used through the functions of the package only. <a href=\"/en/reference/api/di/inject\"><code>inject</code></a> injects from it, <a href=\"/en/reference/api/di/provideOn\"><code>provideOn</code></a> gives it to a node, <a href=\"/en/reference/api/di/createInjector\"><code>createInjector</code></a> takes it as the parent of another injector, and <a href=\"/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a> disposes of its values. <code>[Symbol.dispose]()</code> disposes of them too and unlinks it from the nodes it is given to.</p>",
+    "usage": {
+      "using": {
+        "title": "With using",
+        "body": "<p>An injector is disposable: declared with <code>using</code>, it is disposed of at the end of its block.</p>"
+      }
+    }
   },
   "InitializerProvider": {
     "summary": "An initializer, given among the providers.",
@@ -202,7 +252,7 @@
     "description": "<p>The function receives the node giving the value: the element declaring the provider, so that a value is taken from it with no function created per element, or the document for a provider of the root. It can call <a href=\"/en/reference/api/di/inject\"><code>inject()</code></a>. The value is disposed of by <a href=\"/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>.</p>",
     "members": {
       "token": "<p>The token the value is injected by.</p>",
-      "factory": "<p>Creates the value, from the node giving it.</p>",
+      "factory": "<p>Creates the value, from the node giving it: for a provider of an injector out of the DOM, the injector (see <a href=\"/en/reference/api/di/createInjector\"><code>createInjector</code></a>).</p>",
       "multi": "<p>Whether the provider gives one element of the array its token injects, instead of the whole value: implied by a multiple token, <code>true</code> to add an element to a token of an array type that is not multiple. The providers of a token at a node, or at the root, give all elements, or all the whole value: mixing them throws a <code>TypeError</code>.</p>"
     }
   },

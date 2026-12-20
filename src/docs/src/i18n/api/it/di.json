@@ -82,9 +82,9 @@
   },
   "inject": {
     "summary": "Inietta il valore di un token: a partire dal nodo dato, o, senza nodo, da quello il cui provider sta creando un valore.",
-    "description": "<p>Chiamata con il solo token, funziona solo mentre un provider crea un valore: in una <code>factory</code>, o nel costruttore o in un inizializzatore di un campo di una classe che un provider crea. Il valore viene cercato a partire dal nodo che dà quello in creazione, i suoi provider compresi, poi dai suoi antenati e dalla radice: un servizio dato da un elemento inietta i valori che danno l’elemento o gli elementi sopra di lui. Chiamata altrove, lancia un errore.</p><p>Chiamata con un nodo, cerca il valore a partire da quel nodo, come fa <a href=\"/it/reference/api/di/Inject\"><code>@Inject</code></a>: la usa un custom element scritto senza decorator, una volta connesso. È anche il modo in cui un elemento ottiene un valore dato da un antenato definito dopo di lui: l’antenato, non ancora aggiornato, non dà nulla, e l’iniezione riesce una volta definita la sua classe. Un nodo non connesso lancia un errore, perché il suo albero non è quello in cui si trovano i suoi provider.</p><p>Senza un provider del token lancia un errore, che nomina il token, il nodo e il primo antenato non ancora definito, se c’è, a meno che l’iniezione sia <code>optional</code>.</p>",
+    "description": "<p>Chiamata con il solo token, funziona solo mentre un provider crea un valore: in una <code>factory</code>, o nel costruttore o in un inizializzatore di un campo di una classe che un provider crea. Il valore viene cercato a partire dal nodo che dà quello in creazione, i suoi provider compresi, poi dai suoi antenati e dalla radice: un servizio dato da un elemento inietta i valori che danno l’elemento o gli elementi sopra di lui. Chiamata altrove, lancia un errore.</p><p>Chiamata con un nodo, cerca il valore a partire da quel nodo, come fa <a href=\"/it/reference/api/di/Inject\"><code>@Inject</code></a>: la usa un custom element scritto senza decorator, una volta connesso. È anche il modo in cui un elemento ottiene un valore dato da un antenato definito dopo di lui: l’antenato, non ancora aggiornato, non dà nulla, e l’iniezione riesce una volta definita la sua classe. Un nodo non connesso lancia un errore, perché il suo albero non è quello in cui si trovano i suoi provider.</p><p>Un nodo a cui è dato un injector fuori dal DOM (vedi <a href=\"/it/reference/api/di/provideOn\"><code>provideOn</code></a>) lo legge dopo i provider della sua classe. Chiamato con un injector fuori dal DOM, cerca il valore dall’injector: i suoi provider, poi quelli dei suoi genitori.</p><p>Senza un provider del token lancia un errore, che nomina il token, il nodo e il primo antenato non ancora definito, se c’è, a meno che l’iniezione sia <code>optional</code>.</p>",
     "members": {
-      "node": "<p>Il nodo da cui cercare il valore, connesso. Se manca, il nodo il cui provider sta creando un valore.</p>",
+      "node": "<p>Il nodo da cui cercare il valore, connesso, o un injector fuori dal DOM (vedi <a href=\"/it/reference/api/di/createInjector\"><code>createInjector</code></a>), i cui genitori portano a un nodo connesso. Se manca, il nodo il cui provider sta creando un valore.</p>",
       "token": "<p>Il token del valore: un <a href=\"/it/reference/api/di/DIToken\"><code>DIToken</code></a> o una classe (vedi <a href=\"/it/reference/api/di/Token\"><code>Token</code></a>).</p>",
       "options": "<p>Se il valore è opzionale, e dove la ricerca inizia e si ferma (vedi <a href=\"/it/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>).</p>"
     },
@@ -151,12 +151,48 @@
     "summary": "Rilascia i valori che i provider di un nodo hanno creato, che l’iniezione successiva crea di nuovo.",
     "description": "<p>Ogni valore che una classe o una factory ha creato viene rilasciato chiamando il suo <code>[Symbol.dispose]()</code>, se ne ha uno; un valore che un provider ha ricevuto, con <code>value</code>, o preso da un altro token, con <code>existing</code>, appartiene ad altri e viene lasciato com’è. Per un documento, vengono rilasciati anche i valori creati dalla sua radice.</p><p>I valori di un nodo vengono rilasciati dall’ultimo provider della sua lista al primo, qualunque sia l’ordine in cui sono stati creati: elenca un provider dopo quelli che il suo valore inietta, così viene rilasciato prima di loro.</p><p>Gli elementi i cui accessor <code>@Inject</code> tengono uno dei valori rilasciati lo cercano di nuovo alla lettura successiva mentre sono connessi, ricevendo quello creato di nuovo; per loro non viene tenuto nulla, solo i valori dimenticati, in modo debole.</p><p>Chiude l’injector del nodo: i suoi initializer ancora in sospeso non vengono chiamati, e riparte alla connessione successiva, chiamandoli di nuovo (vedi <a href=\"/it/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>).</p><p>L’injector non rilascia nulla da solo: un elemento disconnesso può essere spostato e connesso di nuovo. Un componente Xaendar, distrutto una volta rimosso, la chiama nel suo <code>onDestroy</code>; ogni altro elemento quando sa che non verrà più usato. Ciò che lancia un <code>[Symbol.dispose]()</code> viene lanciato una volta rilasciati tutti i valori: un <code>AggregateError</code> quando ne lanciano più di uno.</p>",
     "members": {
-      "node": "<p>Il nodo i cui provider hanno creato i valori, o un documento per quelli della sua radice.</p>"
+      "node": "<p>Il nodo i cui provider hanno creato i valori, un documento per quelli della sua radice, o un injector fuori dal DOM (vedi <a href=\"/it/reference/api/di/createInjector\"><code>createInjector</code></a>), di cui tiene i collegamenti: il suo <code>[Symbol.dispose]()</code> lo scollega anche. L’injector dato a un nodo non è del nodo: rilasciare il nodo lo lascia com’è.</p>"
     },
     "usage": {
       "disposing": {
         "title": "Chiudere ciò che un componente ha aperto",
         "body": "<p>Ogni postazione ha la propria connessione ai prezzi, chiusa quando la postazione viene distrutta.</p>"
+      }
+    }
+  },
+  "createInjector": {
+    "summary": "Crea un injector fuori dal DOM, che tiene i valori dei suoi provider e che si può dare a un nodo.",
+    "description": "<p>L’injector crea il valore di ciascuno dei suoi provider la prima volta che il suo token viene iniettato, e cerca gli altri token dal suo genitore: un altro injector, o un nodo, i suoi antenati e la radice del suo documento. <code>inject(injector, token)</code> inietta da lui (vedi <a href=\"/it/reference/api/di/inject\"><code>inject</code></a>). Dato a un nodo con <a href=\"/it/reference/api/di/provideOn\"><code>provideOn</code></a>, dà i suoi valori al nodo e a ogni nodo sotto di lui, come farebbero i provider di una classe: ciò che una funzione che crea elementi, un dialog o un overlay, dà loro senza una classe propria.</p><p>I suoi valori vengono creati con l’injector come nodo: una <code>factory</code> riceve l’injector come <code>owner</code>, che ha il suo <code>parentNode</code> e il suo <code>ownerDocument</code>, e ciò che un valore inietta viene cercato dall’injector, mai dal nodo a cui è dato. Da un injector il cui genitore è un nodo non connesso non si può iniettare, come da quel nodo: la radice terrebbe un valore per il documento sbagliato.</p><p><code>[Symbol.dispose]()</code> rilascia i suoi valori, come fa <a href=\"/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>, e lo scollega da ogni nodo a cui è dato; iniettati di nuovo, i valori vengono creati di nuovo. <code>using</code> lo rilascia alla fine del suo blocco.</p><p>Gli initializer vengono rifiutati con un <code>TypeError</code>, anche in produzione: un injector fuori dal DOM non viene mai connesso, quindi non li avvierebbe mai. Ogni lista di provider ha una classe, condivisa dagli injector creati con lei: dai una lista conservata, una costante di un modulo, piuttosto che una scritta a ogni chiamata.</p>",
+    "members": {
+      "providers": "<p>I provider, ciascuno controllato rispetto al proprio token, senza initializer (vedi <a href=\"/it/reference/api/di/InjectorProvidersOf\"><code>InjectorProvidersOf</code></a>).</p>",
+      "parent": "<p>L’injector o il nodo da cui le ricerche proseguono: <code>document</code> per la radice.</p>"
+    },
+    "usage": {
+      "dialog": {
+        "title": "Un dialog con i suoi servizi",
+        "body": "<p>Una funzione che apre un dialog dà al suo contenuto uno store, rilasciato quando il dialog si chiude.</p>"
+      },
+      "tests": {
+        "title": "Un servizio in un test",
+        "body": "<p>Un test inietta un servizio da un injector tutto suo, con i valori che gli servono, rilasciato alla fine del blocco: nessuna radice da dare né da azzerare.</p>"
+      }
+    }
+  },
+  "provideOn": {
+    "summary": "Dà un injector fuori dal DOM a un nodo: il nodo e i nodi sotto di lui trovano i suoi valori.",
+    "description": "<p>Dallo prima che il nodo venga connesso. Una ricerca che raggiunge il nodo legge prima i provider della sua classe, poi quelli dell’injector (vedi <a href=\"/it/reference/api/di/createInjector\"><code>createInjector</code></a>), poi quelli dei genitori dell’injector non dati a nessun nodo, poi prosegue sopra il nodo. Non legge mai il nodo da cui l’injector discende, né un injector genitore dato a un nodo, che i nodi sopra danno a loro volta: un componente che fornisce lo stesso token fra due di questi nodi vince sull’injector di quello esterno.</p><p><code>self</code> dal nodo legge la sua classe e questi injector, <code>skipSelf</code> dal nodo li salta tutti, e <code>merge</code> unisce ciascuno di loro, fra i valori del nodo e quelli dei suoi antenati (vedi <a href=\"/it/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>).</p><p>Un nodo tiene un solo injector: dandogliene un altro lascia il precedente, e <code>null</code> lo lascia. Uno stesso injector può essere dato a più nodi. Rilasciare l’injector lo scollega da tutti; rilasciare il nodo con <a href=\"/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a> lascia l’injector com’è. Un’applicazione che non lo chiama mai non paga nulla: le ricerche non leggono niente in più.</p>",
+    "members": {
+      "node": "<p>Il nodo: un elemento, o uno shadow root.</p>",
+      "injector": "<p>L’injector, <code>null</code> per lasciare quello che il nodo tiene.</p>"
+    },
+    "usage": {
+      "dialog": {
+        "title": "Prima di connettere il nodo",
+        "body": "<p>Il dialog riceve il suo injector prima di essere aggiunto: il suo contenuto trova lo store appena è connesso.</p>"
+      },
+      "lookup": {
+        "title": "Injector annidati",
+        "body": "<p>Un injector creato con un injector genitore non dato a nessun nodo, un gruppo di rotte senza un componente proprio ad esempio, legge anche quel genitore. Una volta che il genitore è dato a un nodo, i nodi fra i due danno prima i loro provider: il layout attorno a un outlet interno vince sull’injector di quello esterno.</p>"
       }
     }
   },
@@ -171,6 +207,20 @@
   "ProvidersOf": {
     "summary": "Una lista di provider, ciascuno controllato rispetto al proprio token.",
     "description": "<p>Il parametro di tipo contiene il tipo del valore di ogni provider, dedotto solo dal suo token: un <code>value</code>, una <code>class</code>, una <code>factory</code> o un token <code>existing</code> di un altro tipo è un errore di tipo su quel provider. È il tipo dei provider di <a href=\"/it/reference/api/di/Provide\"><code>@Provide</code></a> e <a href=\"/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>. Gli initializer (vedi <a href=\"/it/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) vanno tra loro, nell’ordine in cui vengono eseguiti.</p>"
+  },
+  "InjectorProvidersOf": {
+    "summary": "I provider di un injector fuori dal DOM, ciascuno controllato rispetto al proprio token.",
+    "description": "<p>Come <a href=\"/it/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>, senza gli initializer, che <a href=\"/it/reference/api/di/createInjector\"><code>createInjector</code></a> rifiuta: un injector fuori dal DOM non viene mai connesso, quindi non li avvia mai.</p>"
+  },
+  "Injector": {
+    "summary": "Un injector fuori dal DOM, creato da createInjector.",
+    "description": "<p>Opaco: si usa solo attraverso le funzioni del pacchetto. <a href=\"/it/reference/api/di/inject\"><code>inject</code></a> inietta da lui, <a href=\"/it/reference/api/di/provideOn\"><code>provideOn</code></a> lo dà a un nodo, <a href=\"/it/reference/api/di/createInjector\"><code>createInjector</code></a> lo prende come genitore di un altro injector, e <a href=\"/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a> rilascia i suoi valori. Anche <code>[Symbol.dispose]()</code> li rilascia, e in più lo scollega dai nodi a cui è dato.</p>",
+    "usage": {
+      "using": {
+        "title": "Con using",
+        "body": "<p>Un injector è rilasciabile: dichiarato con <code>using</code>, viene rilasciato alla fine del suo blocco.</p>"
+      }
+    }
   },
   "InitializerProvider": {
     "summary": "Un initializer, dato tra i provider.",
@@ -202,7 +252,7 @@
     "description": "<p>La funzione riceve il nodo che dà il valore: l’elemento che dichiara il provider, così che un valore venga preso da lui senza creare una funzione per elemento, o il documento per un provider della radice. Può chiamare <a href=\"/it/reference/api/di/inject\"><code>inject()</code></a>. Il valore viene rilasciato da <a href=\"/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>.</p>",
     "members": {
       "token": "<p>Il token con cui il valore viene iniettato.</p>",
-      "factory": "<p>Crea il valore, a partire dal nodo che lo dà.</p>",
+      "factory": "<p>Crea il valore, a partire dal nodo che lo dà: per un provider di un injector fuori dal DOM, l’injector (vedi <a href=\"/it/reference/api/di/createInjector\"><code>createInjector</code></a>).</p>",
       "multi": "<p>Se il provider dà un elemento dell’array che il suo token inietta, invece del valore intero: implicito per un token multiplo, <code>true</code> per aggiungere un elemento a un token di tipo array non multiplo. I provider di un token in un nodo, o nella radice, danno tutti elementi, o tutti il valore intero: mescolarli lancia un <code>TypeError</code>.</p>"
     }
   },

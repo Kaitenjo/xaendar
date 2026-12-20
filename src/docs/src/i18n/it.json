@@ -2012,6 +2012,12 @@
         "inheritance": {
           "title": "Sottoclassi",
           "p1": "Una classe eredita i provider delle sue classi padre: vengono prima, quindi una sottoclasse che dà lo stesso token vince. Una classe che non ne dichiara usa quelli della sua classe padre."
+        },
+        "runtime": {
+          "title": "Injector a runtime",
+          "p1": "Una funzione che crea elementi, un dialog o un overlay, non ha una classe su cui dichiarare dei provider. <a href=\"/it/reference/api/di/createInjector\"><code>createInjector(providers, parent)</code></a> crea un injector fuori dal DOM: crea il valore di ciascun provider la prima volta che il suo token viene iniettato, e cerca gli altri token dal suo genitore, un altro injector o un nodo (<code>document</code> per la radice). <a href=\"/it/reference/api/di/provideOn\"><code>provideOn(node, injector)</code></a>, chiamata prima che il nodo venga connesso, lo dà al nodo: il nodo e i nodi sotto di lui trovano i suoi valori, dopo i provider della classe del nodo.",
+          "p2": "I valori dell’injector vengono creati con l’injector come nodo: una factory lo riceve come <code>owner</code>, e ciò che iniettano viene cercato dall’injector, mai dal nodo a cui è dato. Il suo <code>[Symbol.dispose]()</code> li rilascia e lo scollega da ogni nodo a cui è dato; <code>using</code> lo rilascia alla fine di un blocco, come in un test. Gli initializer vengono rifiutati con un <code>TypeError</code>: un injector fuori dal DOM non viene mai connesso, quindi non li avvierebbe mai.",
+          "p3": "Gli injector si possono annidare: un nodo legge l’injector che riceve, poi i genitori di quell’injector non dati a nessun nodo, poi i nodi sopra di lui. Un injector genitore dato a un nodo viene letto attraverso quel nodo, quindi un componente che fornisce lo stesso token fra i due nodi vince su di lui. Un’applicazione che non chiama mai <code>provideOn</code> non paga nulla."
         }
       },
       "tokens": {

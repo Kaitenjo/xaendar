@@ -2012,6 +2012,12 @@
         "inheritance": {
           "title": "Subclasses",
           "p1": "A class inherits the providers of its parent classes: they come first, so a subclass giving the same token wins. A class declaring none uses the ones of its parent class."
+        },
+        "runtime": {
+          "title": "Injectors at runtime",
+          "p1": "A function creating elements, a dialog or an overlay, has no class to declare providers on. <a href=\"/en/reference/api/di/createInjector\"><code>createInjector(providers, parent)</code></a> creates an injector out of the DOM: it creates the value of each provider the first time its token is injected, and looks the other tokens up from its parent, another injector or a node (<code>document</code> for the root). <a href=\"/en/reference/api/di/provideOn\"><code>provideOn(node, injector)</code></a>, called before the node is connected, gives it to the node: the node and the nodes below it find its values, after the providers of the class of the node.",
+          "p2": "The values of the injector are created with the injector as their node: a factory receives it as its <code>owner</code>, and what they inject is looked up from the injector, never from the node it is given to. Its <code>[Symbol.dispose]()</code> disposes of them and unlinks it from every node it is given to; <code>using</code> disposes of it at the end of a block, as in a test. Initializers are refused with a <code>TypeError</code>: an injector out of the DOM is never connected, so it would never start them.",
+          "p3": "Injectors can be nested: a node reads the injector it is given, then the parents of that injector given to no node, then the nodes above it. A parent injector given to a node is read through that node, so a component providing the same token between the two nodes wins over it. An application never calling <code>provideOn</code> pays nothing for it."
         }
       },
       "tokens": {

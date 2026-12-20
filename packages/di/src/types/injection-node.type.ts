@@ -1,8 +1,9 @@
-import type { DEFERRED, INITIALIZED, STATE } from '../utils/injector/injector.utils';
+import type { DEFERRED, INITIALIZED, LINK, LINKED, STATE } from '../utils/injector/injector.utils';
+import type { InjectorLink } from './injector-link.type';
 
 /**
- * A node as the injector reads it: a node of the DOM, of the server DOM of `@xaendar/ssr`, or the root of the nodes no
- * document holds, with what the injector keeps in it.
+ * A node as the injector reads it: a node of the DOM, of the server DOM of `@xaendar/ssr`, the root of the nodes no
+ * document holds, or an injector out of the DOM (see `createInjector`), with what the injector keeps in it.
  */
 export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConnected'>> & Partial<Pick<Element, 'customElementRegistry' | 'localName' | 'shadowRoot'>> & {
   /**
@@ -31,4 +32,12 @@ export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConne
    * `injector.utils`).
    */
   [DEFERRED]?: Promise<void>;
+  /**
+   * The link of the injector out of the DOM given to the node (see `LINKED` of `injector.utils`).
+   */
+  [LINKED]?: InjectorLink;
+  /**
+   * For an injector out of the DOM, the link the nodes it is given to hold (see `LINK` of `injector.utils`).
+   */
+  [LINK]?: InjectorLink;
 };

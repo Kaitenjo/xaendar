@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, ELEMENT_INITIALIZER, INJECT_OPTIONS, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, PRODUCT_CARD, ROOT_INITIALIZERS, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS, WAIT_FOR_CONNECTION } from './di.snippets';
+import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, ELEMENT_INITIALIZER, INJECT_OPTIONS, INJECTOR_TEST, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, OPEN_DIALOG, PLAIN_ELEMENT, PRODUCT_CARD, ROOT_INITIALIZERS, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS, WAIT_FOR_CONNECTION } from './di.snippets';
 
 /**
  * The symbols of `@xaendar/di`.
@@ -113,15 +113,15 @@ export const DI_API: ApiPackage = {
         'function inject<Value extends readonly unknown[]>(token: Token<Value>, options: MergeInjectOptions): Value',
         'function inject<Value>(token: Token<Value>, options: OptionalInjectOptions): Value | undefined',
         'function inject<Value>(token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): Value',
-        'function inject<Value extends readonly unknown[]>(node: Node, token: Token<Value>, options: MergeInjectOptions): Value',
-        'function inject<Value>(node: Node, token: Token<Value>, options: OptionalInjectOptions): Value | undefined',
-        'function inject<Value>(node: Node, token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): Value'
+        'function inject<Value extends readonly unknown[]>(node: Node | Injector, token: Token<Value>, options: MergeInjectOptions): Value',
+        'function inject<Value>(node: Node | Injector, token: Token<Value>, options: OptionalInjectOptions): Value | undefined',
+        'function inject<Value>(node: Node | Injector, token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): Value'
       ].join('\n'),
       members: [
         {
           name: 'node',
           group: 'parameters',
-          signature: 'node: Node'
+          signature: 'node: Node | Injector'
         },
         {
           name: 'token',
@@ -187,18 +187,62 @@ export const DI_API: ApiPackage = {
     {
       name: 'disposeProviders',
       kind: 'function',
-      signature: 'function disposeProviders(node: Node): void',
+      signature: 'function disposeProviders(node: Node | Injector): void',
       members: [
         {
           name: 'node',
           group: 'parameters',
-          signature: 'node: Node'
+          signature: 'node: Node | Injector'
         }
       ],
       usage: [
         { key: 'disposing', snippets: [DISPOSE] }
       ],
       guides: ['dependency-injection/overview']
+    },
+    {
+      name: 'createInjector',
+      kind: 'function',
+      signature: 'function createInjector<const Values extends readonly unknown[]>(providers: InjectorProvidersOf<Values>, parent: Node | Injector): Injector',
+      members: [
+        {
+          name: 'providers',
+          group: 'parameters',
+          signature: 'providers: InjectorProvidersOf<Values>'
+        },
+        {
+          name: 'parent',
+          group: 'parameters',
+          signature: 'parent: Node | Injector'
+        }
+      ],
+      usage: [
+        { key: 'dialog', snippets: [OPEN_DIALOG] },
+        { key: 'tests', snippets: [INJECTOR_TEST] }
+      ],
+      guides: ['dependency-injection/providers']
+    },
+    {
+      name: 'provideOn',
+      kind: 'function',
+      signature: 'function provideOn(node: Node, injector: Injector | null): void',
+      members: [
+        {
+          name: 'node',
+          group: 'parameters',
+          signature: 'node: Node'
+        },
+        {
+          name: 'injector',
+          group: 'parameters',
+          signature: 'injector: Injector | null'
+        }
+      ],
+      usage: [
+        { key: 'dialog', snippets: [OPEN_DIALOG] },
+        { key: 'lookup' }
+      ],
+      guides: ['dependency-injection/providers']
     },
     {
       name: 'Token',
@@ -214,6 +258,20 @@ export const DI_API: ApiPackage = {
       name: 'ProvidersOf',
       kind: 'type',
       signature: 'type ProvidersOf<Values extends readonly unknown[]> = { readonly [Index in keyof Values]: Provider<Values[Index]> | InitializerProvider };'
+    },
+    {
+      name: 'InjectorProvidersOf',
+      kind: 'type',
+      signature: 'type InjectorProvidersOf<Values extends readonly unknown[]> = { readonly [Index in keyof Values]: Provider<Values[Index]> };'
+    },
+    {
+      name: 'Injector',
+      kind: 'type',
+      signature: 'type Injector = Disposable & { readonly [INJECTOR]: true };',
+      usage: [
+        { key: 'using', snippets: [INJECTOR_TEST] }
+      ],
+      guides: ['dependency-injection/providers']
     },
     {
       name: 'InitializerProvider',

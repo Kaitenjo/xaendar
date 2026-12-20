@@ -456,3 +456,56 @@ export class ToolbarComponent extends CustomElement {
   public accessor actions!: readonly Action[];
 }`
 };
+
+/**
+ * The snippet `open-dialog.ts`, shown by the API reference of di and the Providers page.
+ */
+export const OPEN_DIALOG: SourceFile = {
+  name: 'open-dialog.ts',
+  lang: 'ts',
+  code: `import { createInjector, provideOn } from '@xaendar/di';
+import { DialogStore } from './dialog.store';
+import { DIALOG_TITLE } from './tokens';
+
+/**
+ * Opens a dialog whose content injects a store of its own, as if a component around it gave it.
+ *
+ * @returns Closes the dialog.
+ */
+export function openDialog(title: string, content: HTMLElement): () => void {
+  const injector = createInjector([{ token: DIALOG_TITLE, value: title }, DialogStore], document);
+  const dialog = document.createElement('dialog');
+  // Before the dialog is connected: its content looks its values up once connected
+  provideOn(dialog, injector);
+  dialog.append(content);
+  document.body.append(dialog);
+  dialog.showModal();
+  return () => {
+    dialog.remove();
+    // Disposes of the store, and unlinks the dialog
+    injector[Symbol.dispose]();
+  };
+}`
+};
+
+/**
+ * The snippet `cart.service.spec.ts`, shown by the API reference of di.
+ */
+export const INJECTOR_TEST: SourceFile = {
+  name: 'cart.service.spec.ts',
+  lang: 'ts',
+  code: `import { createInjector, inject } from '@xaendar/di';
+import { expect, it, vi } from 'vitest';
+import { CartService } from './cart.service';
+import { API_URL } from './tokens';
+
+it('adds an item to the cart', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response()));
+  // Disposed of at the end of the block: no root to reset
+  using injector = createInjector([{ token: API_URL, value: 'https://api.test' }, CartService], document);
+  const cart = inject(injector, CartService);
+  await cart.add({ id: 1 });
+
+  expect(cart.count()).toBe(1);
+});`
+};
