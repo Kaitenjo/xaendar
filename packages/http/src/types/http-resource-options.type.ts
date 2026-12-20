@@ -26,10 +26,11 @@ export type HttpResourceOptions<Value> = {
    * again while the component hydrates. By default `true` without `parse`, `false` with one (its value may be what the
    * page cannot carry: a `Blob`, an instance of a class). Even when `true`, nothing is written for a request carrying
    * credentials of the user (its `Cookie` header forwarded, an `Authorization` header an interceptor added) or one the
-   * browser sends cookies the server could not (`credentials: 'include'`, an origin the server cannot tell from the
-   * site's) unless it is `true` explicitly, nor for a request that failed, which the browser loads again. The server
-   * sees only the credentials it holds: a token only the browser has (in its storage), which an interceptor adds there
-   * alone, leaves the request of the server a guest's, whose value the browser adopts; give such a resource `false`.
+   * browser sends cookies the server could not (`credentials: 'include'`; with a cookie on the page, any request not
+   * `omit` when the server does not know the origin the browser loads the page from: no `ssr.origin`) unless it is
+   * `true` explicitly, nor for a request that failed, which the browser loads again. The server sees only the
+   * credentials it holds: a token only the browser has (in its storage), which an interceptor adds there alone, leaves
+   * the request of the server a guest's, whose value the browser adopts; give such a resource `false`.
    */
   readonly transfer?: boolean;
 };
