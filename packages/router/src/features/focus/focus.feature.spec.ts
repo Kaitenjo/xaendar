@@ -130,6 +130,22 @@ describe('withFocus()', () => {
     button.remove();
   });
 
+  it('takes the focus away from an element holding it itself in the shadow root of another one', async () => {
+    using app = await startRouter(ROUTES, { features: [withGuards(), withFocus('main')] });
+    // a focusable host (a button component) in the shadow root of a shell, which stays
+    const shell = document.body.appendChild(document.createElement('div'));
+    const button = shell.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+    button.tabIndex = 0;
+    button.attachShadow({ mode: 'open' }).innerHTML = '<span>Bare</span>';
+    button.focus();
+    expect(shell.shadowRoot!.activeElement).toBe(button);
+
+    await app.navigate('/bare');
+    expect(shell.shadowRoot!.activeElement).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+    shell.remove();
+  });
+
   it('reports a selector or a function throwing, the page shown', async () => {
     const reported = vi.fn();
     vi.stubGlobal('reportError', reported);

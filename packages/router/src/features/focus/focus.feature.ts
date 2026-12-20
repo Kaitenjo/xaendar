@@ -89,10 +89,16 @@ function focusOn(target: Element | null | undefined): void {
     return;
   }
 
-  // the element holding the focus, through the shadow roots
+  // the element holding the focus, through the shadow roots (the walk of `deepActiveElement` of `@xaendar/internals`,
+  // which the router does not depend on)
   let active = document.activeElement;
-  while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement;
+  try {
+    while (active?.shadowRoot?.activeElement) {
+      active = active.shadowRoot.activeElement;
+    }
+  } catch {
+    // happy-dom's `activeElement` of a shadow root the focus is not in throws, where the browser gives `null`, when the
+    // element holding the focus is in another shadow root: `active`, a host in a shadow root, holds it itself
   }
 
   (active as Partial<HTMLElement> | null)?.blur?.();
