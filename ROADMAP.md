@@ -34,7 +34,7 @@ destroys).
 | # | Item | Peers having it | Priority | Status |
 | --- | --- | --- | --- | --- |
 | 1 | [Router](#1-router) | Angular, Vue, React (React Router), Stencil (router), Lit (`@lit-labs/router`) | P0 | ☑ |
-| 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ☐ |
+| 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ◐ |
 | 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ◐ |
 | 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☐ |
 | 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☐ |
@@ -183,8 +183,54 @@ comparable to Suspense. On the server: `renderToString` awaiting the resources o
 the transfer state, so hydration does not fetch again. Optionally a thin fetch helper (`httpResource`) with
 interceptors provided through DI.
 
-**Steps.** `resource` in `core` (tree-shakable, `AbortController` per run), then the SSR wait and transfer state, then
-the template block in compiler and ssr-compiler, then the optional HTTP helper.
+**Design** (decided with the owner, 2026-12-20, from `audit-fixes` at `c61d5d25`).
+- Today the server awaits only the root initializers, the components waiting for their injectors and the async
+  structural directives; effects never run there (components are never connected), and the transfer state is
+  serialized before any component code runs. `core` does not depend on `di`.
+- `resource(params, loader, { owner, key, equals, defaultValue })` in `@xaendar/core/signals`: a callable getter as
+  `signal` (`user()` is the value, `T | undefined`), its methods on one shared prototype (`status()`, `error()`,
+  `isLoading()`, `hasValue()`, `reload()`, `set()`, `update()`, `asReadonly()`, `[Symbol.dispose]()`), one node per
+  resource (a version `Signal.State` with plain fields beside it). `resource` and `Resource` join the compiler's
+  `SIGNAL_EXPORTS`, so `@if (user())` narrows. Statuses as Angular's: `idle` (params `undefined`, no load),
+  `loading`, `reloading` (the previous value kept), `resolved`, `error` (`user()` keeps the last value or the
+  default, the error in `error()`), `local` (`set`/`update`, aborting the load in progress). The loader gets
+  `{ params, abortSignal, previous }`; a result of a run superseded, aborted or disposed is dropped, a synchronous
+  throw is an `error`.
+- With `owner` (a component or a directive, typed structurally, neither class imported) the resource runs through
+  `owner.effect()`: it starts at the connection, inputs set, before `onInit` (a field initializer works, a clone
+  loads nothing), aborts when the owner is destroyed, keeps loading when it is suspended and loads again at its
+  resumption only for other params; created again after a framework removal, it does not load for the same params
+  once `resolved`. Without `owner` it lives until `[Symbol.dispose]()`, as `effect()`.
+- On the server: an optional member of `_ComponentRuntime` only the server runtime gives (as `createComponent`), so
+  the browser bundles none of it. A resource with an owner starts after the inputs are bound and before `onInit`,
+  its loader called once with `page.signal` too, and the server awaits every resource a component created before
+  writing its shadow root (as a component waiting for its injectors): the HTML is the first render of the browser,
+  whatever reads the resources. What still loads when the page ends is aborted.
+- Transfer: only for a resource with a `key` (a string or a function of the params), under
+  `page.state['xaendar.resource']` (key → params, then the value or the message of the error), written once the
+  async parts are settled. In the browser the first run reads it once, synchronously, under `HYDRATION`, for the
+  same params only, and starts `resolved` (or `error`) without calling the loader. A value that is not plain JSON
+  warns and is not transferred, never failing the page; the same key with other params throws in development.
+- `@await (a, b) { … } @loading { … } @error (e) { … }`: the resources listed explicitly (the compiler has no types;
+  an implicit Suspense would render twice), compiled as a variant of `@if` (as `@switch`): `@error` when one is in
+  `error`, `@loading` when one is `loading`, else the content (`reloading`, `local` and `idle` count as ready: a
+  `reload()` keeps the content), each resource narrowed in it. `@loading (after; minimum)` refused at first. `@try`
+  does not catch the errors of resources; without `@error`, `reportError`, as `@defer`.
+- `@xaendar/http` (peers `core` and `di`, as `router-directives`): `provideHttp(...features)`,
+  `withInterceptors([...])` (functions `(request, next, context)`, `context.inject` bound to the document as the
+  guards'), `httpResource(request, options)` giving a `resource`. On the server it forwards the cookies of the request
+  to its own origin only (or an explicit list), resolves relative URLs against the request's origin or `ssr.origin`,
+  aborts with the page, and transfers the GET responses keyed by method and URL, never a response to a request
+  authenticated by cookies unless asked.
+
+**Steps.** One commit each, on `audit-fixes`.
+1. ☑ Design note (above).
+2. ☐ `resource` in core: the signal, the owner, the narrowing of the compiler, the bundle cases, the `async-data`
+   page and its examples (`'ready'` becoming `'resolved'`), the API pages, the plugin.
+3. ☐ The server wait per component and the transfer state of resources (core, ssr).
+4. ☐ Testing: `whenStable` and `createFixture` waiting for the resources loading (a registry for the tests only).
+5. ☐ The `@await` block: compiler, ssr-compiler (`_ssrAwait`), core, the language service, the grammar, the plugin.
+6. ☐ `@xaendar/http`.
 
 ## 3. Component testing utilities
 
