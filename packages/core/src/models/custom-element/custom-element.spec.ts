@@ -113,6 +113,24 @@ function createWithHooks(hooks: { onInit?: (element: TestElement) => void, after
 }
 
 /**
+ * Creates an element, then defines its class, as an element created before the module of its class is loaded: happy-dom
+ * upgrades it only once it is inserted.
+ */
+function defineLater() {
+  const name = `x-base-${counter++}`;
+  const element = document.createElement(name) as unknown as TestElement;
+  const hooks = { onInit: vi.fn() };
+  const render = vi.fn(() => _scope(null, EMPTY_LAYOUT));
+  const klass = class extends CustomElement {
+    public onInit = hooks.onInit;
+  };
+  _defineRender(klass, render);
+  customElements.define(name, klass);
+
+  return { element, render, hooks };
+}
+
+/**
  * A component created by the components under test, recording its destruction.
  */
 const Child = (() => {
@@ -179,6 +197,26 @@ describe('CustomElement', () => {
     element.remove();
   });
 
+  it('renders once when it is created before its class is defined, then inserted, which happy-dom connects twice', () => {
+    // Spied before the class is defined, which keeps its callbacks
+    const connectedCallback = vi.spyOn(CustomElement.prototype as unknown as TestElement, 'connectedCallback');
+    const { element, render, hooks } = defineLater();
+
+    document.body.appendChild(element);
+
+    // happy-dom upgrades it as it inserts it, connecting it once from the upgrade and once from the insertion
+    expect(connectedCallback).toHaveBeenCalledTimes(2);
+    expect(render).toHaveBeenCalledOnce();
+    expect(hooks.onInit).toHaveBeenCalledOnce();
+
+    element.remove();
+    document.body.appendChild(element);
+
+    expect(render).toHaveBeenCalledOnce();
+    destroy(element);
+    connectedCallback.mockRestore();
+  });
+
   it('adopts the registered stylesheets on connection, in their order, keeping the ones other code adopted after them', () => {
     const base = new CSSStyleSheet();
     const own = new CSSStyleSheet();
@@ -243,6 +281,21 @@ describe('CustomElement', () => {
       document.body.appendChild(element);
 
       expect(render).toHaveBeenLastCalledWith(CREATE_NODES);
+      destroy(element);
+    });
+
+    it('hydrates once, created with its declarative shadow root before its class is defined, which happy-dom connects twice', () => {
+      const element = document.createElement(`x-base-${counter++}`);
+      const root = element.attachShadow({ mode: 'open' });
+      root.innerHTML = '<p></p>';
+      const paragraph = root.firstChild;
+      const render = defineAfterParse(element);
+
+      document.body.appendChild(element);
+
+      expect(render).toHaveBeenCalledExactlyOnceWith(expect.any(ClaimNodes));
+      expect(root.innerHTML).toBe('<p></p>');
+      expect(root.firstChild).toBe(paragraph);
       destroy(element);
     });
 

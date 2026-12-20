@@ -472,17 +472,24 @@ export class CustomElement extends HTMLElement {
    * before. A component of that content does not: the browser connects it along with the element holding it, after the
    * element has emptied its shadow root, so it is no longer in the DOM, and stays destroyed.
    *
+   * Called again while it is rendered and in the document, with no removal in between, it does nothing: happy-dom does
+   * that for an element it upgrades as it inserts it, which would render twice.
+   *
    * @throws When no render function is registered for this component class, when a field of the component has the name
    *   an input of a host directive is exposed with, and the error of the code of the component, unless a template mounts
    *   it inside a `@try`.
    */
   private connectedCallback(): void {
+    /*
+      Nothing to do for a reaction the browser runs late, once the element was removed again (suspended or destroyed
+      still), nor for one run again with no removal in between (rendered and in the document): happy-dom calls it twice
+      for an element it upgrades as it inserts it, created before its class was defined or in another document
+    */
     if (this._state === 'suspended') {
-      // A reaction the browser runs late, once the element was removed again, finds it suspended still: nothing to do
       if (this.isConnected) {
         this._resume();
       }
-    } else if (this._state !== 'destroyed' || this.isConnected) {
+    } else if (this.isConnected ? this._state !== 'rendered' : this._state !== 'destroyed') {
       runConnection(() => this._connect());
     }
   }
