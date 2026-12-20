@@ -36,6 +36,53 @@ describe('CounterComponent', () => {
 };
 
 /**
+ * The snippet `search-box.xd.component.spec.ts`, shown by the API reference of core/testing and by the Testing guide:
+ * the keyboard, focus and input helpers driving a search box.
+ */
+export const KEYBOARD_SPEC: SourceFile = {
+  name: 'search-box.xd.component.spec.ts',
+  lang: 'ts',
+  code: `import { activeElement, createFixture, destroyFixtures, focus, press, tab, typeText } from '@xaendar/core/testing';
+import { afterEach, expect, it, vi } from 'vitest';
+import { SearchBoxComponent } from './search-box.xd.component';
+
+afterEach(() => destroyFixtures());
+
+it('searches what the user typed once Enter is pressed', async () => {
+  const search = vi.fn();
+  const fixture = createFixture(SearchBoxComponent, { events: { search } });
+
+  typeText(fixture.query('input')!, 'signals');
+  // Enter in the field submits its form, as in the browser
+  press('enter');
+  await fixture.whenStable();
+
+  expect(search).toHaveBeenCalledOnce();
+  expect(search.mock.calls[0][0].detail).toBe('signals');
+});
+
+it('clears the query on Escape, keeping the focus in the field', async () => {
+  const fixture = createFixture(SearchBoxComponent);
+  const input = fixture.query('input')!;
+  typeText(input, 'signals');
+
+  const event = press('escape');
+  await fixture.whenStable();
+
+  expect(event.defaultPrevented).toBe(true);
+  expect(input.value).toBe('');
+  expect(activeElement()).toBe(input);
+});
+
+it('moves from the field to the clear button with Tab', () => {
+  const fixture = createFixture(SearchBoxComponent);
+  focus(fixture.query('input')!);
+
+  expect(tab()).toBe(fixture.query('button'));
+});`
+};
+
+/**
  * The snippet `cart-page.xd.component.spec.ts`, shown by the API reference of core/testing.
  */
 export const PROVIDERS_SPEC: SourceFile = {

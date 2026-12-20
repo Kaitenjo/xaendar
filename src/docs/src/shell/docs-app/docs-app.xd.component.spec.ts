@@ -1,4 +1,4 @@
-import { createFixture, destroyFixtures } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, press } from '@xaendar/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { DocsAppComponent } from './docs-app.xd.component';
@@ -29,16 +29,14 @@ describe('DocsAppComponent', () => {
     expect(menu.getAttribute('aria-expanded')).toBe('true');
     expect(app.shadowRoot!.querySelector('.nav')!.classList.contains('nav--open')).toBe(true);
 
-    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true });
-    app.shadowRoot!.querySelector('docs-sidenav')!.dispatchEvent(escape);
+    const escape = press('escape', app.shadowRoot!.querySelector('docs-sidenav')!);
     await rendered();
     expect(escape.defaultPrevented).toBe(true);
     expect(menu.getAttribute('aria-expanded')).toBe('false');
     expect(app.shadowRoot!.querySelector('docs-topbar')!.shadowRoot!.activeElement).toBe(menu);
 
     // Closed, Escape is left to the page
-    const again = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true });
-    app.dispatchEvent(again);
+    const again = press('escape', app);
     expect(again.defaultPrevented).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { createFixture, destroyFixtures } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, press } from '@xaendar/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { DocsExampleComponent } from './docs-example.xd.component';
@@ -89,7 +89,7 @@ describe('DocsExampleComponent', { timeout: 15_000 }, () => {
 
   it('resizes the file list with the arrows', async () => {
     const { fixture, list, separator } = await mount();
-    separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    press('arrowright', separator);
     await fixture.whenStable();
     expect(list.style.width).toBe('216px');
   });
@@ -107,7 +107,7 @@ describe('DocsExampleComponent', { timeout: 15_000 }, () => {
     expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0]!.id);
 
     tabs[0]!.focus();
-    tabs[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    press('arrowdown');
     await fixture.whenStable();
     expect(root.activeElement).toBe(tabs[1]);
     expect(tabs.map(tab => tab.getAttribute('aria-selected'))).toEqual(tabs.map((_, i) => String(i === 1)));

@@ -98,5 +98,116 @@
   "DeferBlockBehavior": {
     "summary": "How the <code>@defer</code> blocks behave in the tests.",
     "description": "<p><code>'playthrough'</code>: as in the browser, their triggers firing and their times passing. <code>'manual'</code>: their triggers never fire, and the test shows each part with <code>render</code>. See <a href=\"/en/reference/api/core/testing/setDeferBlockBehavior\"><code>setDeferBlockBehavior</code></a>.</p>"
+  },
+  "press": {
+    "summary": "Presses a key on an element as the user does, running what the browser would when no listener prevents it.",
+    "description": "<p><code>press(keys, target)</code> dispatches a <code>keydown</code>, then a <code>keyup</code>, both bubbling, composed (they leave the shadow roots) and cancelable, on <code>target</code>, by default the element holding the focus (<a href=\"/en/reference/api/core/testing/activeElement\"><code>activeElement</code></a>), else <code>document.body</code>. The key is written as in the <a href=\"/en/templates/events\">key filters</a> of the templates and of <code>@HostListener</code>: <code>'enter'</code>, <code>'escape'</code>, <code>'space'</code>, <code>'shift.tab'</code>, <code>'arrowright'</code>, <code>'control.shift.z'</code>, <code>'code.keya'</code>, <code>'a'</code>. The event carries the key and the physical key in the case the browser gives them (<code>ArrowRight</code>, <code>' '</code> for <code>space</code>, <code>KeyA</code>), which the directives compare; a letter written in uppercase (<code>'A'</code>) holds Shift, and a word the syntax does not know is sent as written (<code>'MediaPlayPause'</code>).</p><p>The events are synthetic: the browser runs no default action for them, in happy-dom as in a real browser. When no listener prevented the <code>keydown</code>, and neither Control, Alt nor Meta is held, <code>press</code> runs the actions of the keyboard itself, so that a spec behaves the same in both:</p><ul><li>Tab and Shift+Tab move the focus, as <a href=\"/en/reference/api/core/testing/tab\"><code>tab</code></a> does;</li><li>Enter clicks a <code>&lt;button&gt;</code>, an <code>&lt;a href&gt;</code> or an <code>&lt;input&gt;</code> button, and in a field of a line of text it submits the form: through its first submit button, or with <code>requestSubmit()</code> when the field is the only one of its kind;</li><li>Space clicks a button, a checkbox or a radio once the <code>keyup</code> is dispatched, unless a listener prevented it.</li></ul><p>It does not emulate the arrow keys in a group of radios or in a <code>&lt;select&gt;</code>, the characters a key types (<a href=\"/en/reference/api/core/testing/typeText\"><code>typeText</code></a> types them), Escape closing a <code>&lt;dialog&gt;</code>, nor the shortcuts of the browser. The <code>keyup</code> goes to the element holding the focus once the <code>keydown</code> ran, when it moved. <code>press</code> is synchronous: wait for <code>whenStable()</code> before reading what the listeners changed.</p>",
+    "members": {
+      "keys": "<p>The key and its modifiers, separated by dots, in the syntax of the key filters. It throws for a text naming no key, or a modifier that does not exist, or twice.</p>",
+      "target": "<p>The element the key is pressed on: the element holding the focus by default, else <code>document.body</code>.</p>",
+      "options": "<p>Whether the key is held down (see <a href=\"/en/reference/api/core/testing/PressOptions\"><code>PressOptions</code></a>).</p>"
+    },
+    "usage": {
+      "keyboard": {
+        "title": "Driving a component with the keyboard",
+        "body": "<p>The <code>keydown</code> returned tells whether a listener prevented it (<code>defaultPrevented</code>), as a component handling Escape does. Enter in the field submits its form, so the listener of <code>submit</code> runs as in the browser.</p>"
+      }
+    }
+  },
+  "PressOptions": {
+    "summary": "The options of <a href=\"/en/reference/api/core/testing/press\"><code>press</code></a>.",
+    "description": "<p>How the key is pressed.</p>",
+    "members": {
+      "repeat": "<p>Whether the <code>keydown</code> tells a key held down, which the keyboard repeats (<code>event.repeat</code>). Defaults to <code>false</code>.</p>"
+    }
+  },
+  "tab": {
+    "summary": "Presses Tab, or Shift+Tab, moving the focus to the next element the Tab key reaches, as the browser does.",
+    "description": "<p><code>tab()</code> presses Tab on the element holding the focus (see <a href=\"/en/reference/api/core/testing/press\"><code>press</code></a>). When no listener prevents the <code>keydown</code>, the focus moves to the next element the Tab key reaches in the document, in the order the user sees: through the shadow roots of the components and their slots, past the hidden, inert and disabled elements, to one radio per group. A <a href=\"/en/directives/focus\">focus trap</a> prevents it at its ends and moves the focus itself: <code>tab</code> then returns the element it focused.</p><p>It never goes round: past the last element (the first one with Shift) the focus leaves the page, as it goes to the interface of the browser, and <code>tab</code> returns <code>null</code>, so that a spec sees the focus escape a dialog no trap holds. It throws when an element the Tab key reaches has a positive <code>tabindex</code>, whose order it does not follow and which the accessibility guidelines advise against.</p>",
+    "members": {
+      "options": "<p>Whether Shift is held, moving the focus backward (see <a href=\"/en/reference/api/core/testing/TabOptions\"><code>TabOptions</code></a>).</p>"
+    }
+  },
+  "TabOptions": {
+    "summary": "The options of <a href=\"/en/reference/api/core/testing/tab\"><code>tab</code></a>.",
+    "description": "<p>The direction the focus moves in.</p>",
+    "members": {
+      "shift": "<p>Whether Shift is held, moving the focus to the previous element. Defaults to <code>false</code>.</p>"
+    }
+  },
+  "activeElement": {
+    "summary": "Gives the element holding the focus, inside the shadow roots of the components holding it.",
+    "description": "<p><code>document.activeElement</code> gives the component whose shadow root holds the focus; <code>activeElement()</code> gives the element of that shadow root holding it, the <code>&lt;input&gt;</code> the component renders, through the nested components. It returns <code>document.body</code> when no element holds the focus.</p>",
+    "members": {
+      "root": "<p>The document, or a shadow root, whose active element is read: the document by default.</p>"
+    }
+  },
+  "focus": {
+    "summary": "Focuses an element as the browser lets the user or a script do, telling whether it took the focus.",
+    "description": "<p>happy-dom focuses elements a browser refuses; <code>focus(element)</code> refuses them as the browser does, so that a spec checks what the user can reach: an element not in the document, disabled (a form control, by itself or by a disabled <code>&lt;fieldset&gt;</code>; a component, by its input <code>disabled</code>), in a <code>hidden</code> or <code>inert</code> element, the host of a shadow root included, not rendered or <code>visibility: hidden</code>, or not focusable by its nature (a <code>&lt;div&gt;</code>, an <code>&lt;a&gt;</code> without <code>href</code>) and without a <code>tabindex</code>.</p><p>A component declaring <code>shadowRoot: { delegatesFocus: true }</code> in its <code>@WebComponent</code> gives the focus to its first element with <code>autofocus</code>, else to the first one the Tab key reaches, and keeps it when an element of its shadow root holds it already. The events of the focus (<code>focus</code>, <code>focusin</code>, <code>blur</code>, <code>focusout</code>) are the browser's. In a real browser, a window without the focus moves it without dispatching them: a warning tells it once.</p>",
+    "members": {
+      "element": "<p>The element to focus. It returns <code>true</code> when the element, or the element a component delegates the focus to, holds the focus once the listeners of the focus ran.</p>"
+    }
+  },
+  "blur": {
+    "summary": "Takes the focus away from the element holding it, as a click outside of it does.",
+    "description": "<p>The element holding the focus receives <code>blur</code> and <code>focusout</code>, on which a form field marks itself touched, and <code>document.body</code> becomes the active element. Given an element, <code>blur</code> takes away only the focus it holds: its own, or the one of an element of its shadow root.</p>",
+    "members": {
+      "element": "<p>The element losing the focus: the element holding it by default.</p>"
+    }
+  },
+  "typeText": {
+    "summary": "Types a text into a field as the user does, character by character.",
+    "description": "<p><code>typeText(field, text)</code> focuses the field (see <a href=\"/en/reference/api/core/testing/focus\"><code>focus</code></a>; it throws when the field cannot take it), then for each character dispatches a <code>keydown</code>, a cancelable <code>beforeinput</code> (an <code>InputEvent</code> of type <code>insertText</code>, holding the character in <code>data</code>), inserts the character at the selection of the field, dispatches an <code>input</code>, bubbling and composed, and a <code>keyup</code>. A listener preventing the <code>keydown</code> or the <code>beforeinput</code> keeps the character out, as does a <code>readOnly</code> field, or a value at its <code>maxLength</code>, which happy-dom does not check when a value is set. Once the text is typed, a <code>change</code> is dispatched when the value changed: the browser dispatches it when the field loses the focus.</p><p>A field without selection (<code>email</code>, <code>number</code>) receives the text at its end; a line break inserts one in a <code>&lt;textarea&gt;</code> and presses Enter in an <code>&lt;input&gt;</code>, submitting its form. The value is set as code sets it, so the sanitization of its type applies: a <code>number</code> field refuses a value that is not a number yet, which the browser keeps while the user types it.</p>",
+    "members": {
+      "field": "<p>The <code>&lt;input&gt;</code> or the <code>&lt;textarea&gt;</code>. For the field a component renders, query its shadow root.</p>",
+      "text": "<p>The text, typed character by character.</p>",
+      "options": "<p>Whether the text replaces the value, and whether a <code>change</code> is dispatched at the end (see <a href=\"/en/reference/api/core/testing/TypeTextOptions\"><code>TypeTextOptions</code></a>).</p>"
+    },
+    "usage": {
+      "typing": {
+        "title": "Typing into a field",
+        "body": "<p>Each character reaches the listeners as the user's would: a two-way binding, a form field or a component filtering the keys sees the value change one character at a time. Wait for <code>whenStable()</code> before reading what they changed.</p>"
+      }
+    }
+  },
+  "TypeTextOptions": {
+    "summary": "The options of <a href=\"/en/reference/api/core/testing/typeText\"><code>typeText</code></a>.",
+    "description": "<p>Where the text goes, and whether the field is committed at the end.</p>",
+    "members": {
+      "replace": "<p>Whether the text replaces the value of the field, as typing over its whole value selected does. Defaults to <code>false</code>: the text is inserted at the selection. An empty text leaves the value as it is: <a href=\"/en/reference/api/core/testing/clearText\"><code>clearText</code></a> empties a field.</p>",
+      "change": "<p>Whether a <code>change</code> is dispatched once the text is typed, when the value changed. Defaults to <code>true</code>; <code>false</code> leaves it to the spec.</p>"
+    }
+  },
+  "clearText": {
+    "summary": "Empties a field as the user does, selecting its value and pressing Backspace.",
+    "description": "<p><code>clearText(field)</code> focuses the field, then dispatches a <code>keydown</code> of Backspace, a cancelable <code>beforeinput</code> (an <code>InputEvent</code> of type <code>deleteContentBackward</code>), empties the value and dispatches an <code>input</code>, unless a listener prevents them, the field is empty or <code>readOnly</code>, then a <code>keyup</code>, and a <code>change</code> when the value changed. It throws when the field cannot take the focus.</p>",
+    "members": {
+      "field": "<p>The <code>&lt;input&gt;</code> or the <code>&lt;textarea&gt;</code>.</p>",
+      "options": "<p>Whether a <code>change</code> is dispatched at the end (see <a href=\"/en/reference/api/core/testing/ClearTextOptions\"><code>ClearTextOptions</code></a>).</p>"
+    }
+  },
+  "ClearTextOptions": {
+    "summary": "The options of <a href=\"/en/reference/api/core/testing/clearText\"><code>clearText</code></a>.",
+    "description": "<p>Whether the field is committed once emptied.</p>",
+    "members": {
+      "change": "<p>Whether a <code>change</code> is dispatched once the field is emptied, when it held a value. Defaults to <code>true</code>.</p>"
+    }
+  },
+  "selectOption": {
+    "summary": "Selects the options of a <code>&lt;select&gt;</code> as the user does, dispatching <code>input</code> and <code>change</code>.",
+    "description": "<p>Setting <code>value</code> in code dispatches no event: <code>selectOption(select, 'it')</code> selects the options of the values given, unselects the others, then dispatches an <code>input</code> and a <code>change</code> when the selection changed, so that a binding or a form field reads it. A <code>&lt;select&gt;</code> without <code>multiple</code> takes one value. It throws for what the user cannot do: a disabled <code>&lt;select&gt;</code>, a value naming no option, or a disabled one.</p>",
+    "members": {
+      "select": "<p>The <code>&lt;select&gt;</code>.</p>",
+      "values": "<p>The values of the options to select: one for a <code>&lt;select&gt;</code> without <code>multiple</code>, any number with it, none unselecting every option.</p>"
+    }
+  },
+  "setChecked": {
+    "summary": "Checks or unchecks a checkbox, or checks a radio, as a click does.",
+    "description": "<p><code>setChecked(input)</code> clicks the input only when its state differs from the one asked: the click toggles it and dispatches <code>input</code> and <code>change</code>, and a listener of the click preventing it gives it back its state, as in the browser. It throws for an input that is neither a checkbox nor a radio, a disabled one, and when asked to uncheck a radio, which the user does by checking another radio of its group.</p>",
+    "members": {
+      "input": "<p>The checkbox or the radio.</p>",
+      "checked": "<p>Whether it ends checked. Defaults to <code>true</code>.</p>"
+    }
   }
 }

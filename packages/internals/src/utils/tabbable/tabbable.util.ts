@@ -158,12 +158,14 @@ function isTabbable(element: FocusableElement): boolean {
  * Tells whether the browser can focus an element, by the Tab key or by code: focusable by its nature or by a
  * `tabindex`, even a negative one, not disabled, and shown. Of SVG and MathML, whose elements are never disabled, a
  * `tabindex` makes an element focusable, and its `href`, or `xlink:href`, a link of SVG (the `<a>` of MathML takes no
- * focus), unless SVG never renders it (see {@link isNeverRendered}).
+ * focus), unless SVG never renders it (see {@link isNeverRendered}). A `hidden` or `inert` ancestor is not read: the
+ * walk of {@link collectTabbables} skips their content, and the strict `focus()` of `@xaendar/core/testing` reads them
+ * itself.
  *
  * @param element - The element.
  * @returns `true` when the element can hold the focus.
  */
-function isFocusable(element: FocusableElement): boolean {
+export function isFocusable(element: FocusableElement): boolean {
   const focusable = element instanceof HTMLElement
     ? element.matches(FOCUSABLE) && !isDisabled(element) && !isDisabledByFieldset(element)
     : (element.hasAttribute('tabindex') || isSvgLink(element)) && !isNeverRendered(element);

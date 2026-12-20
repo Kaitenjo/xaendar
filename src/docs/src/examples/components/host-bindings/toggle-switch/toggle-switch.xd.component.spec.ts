@@ -1,3 +1,4 @@
+import { press } from '@xaendar/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ToggleSwitchComponent } from './toggle-switch.xd.component';
 import { ToggleComponent } from './toggle.xd.component';
@@ -72,16 +73,14 @@ describe('ToggleSwitchComponent', () => {
 
   it('toggles with Space and Enter, preventing the default action, and ignores the other keys', () => {
     const { wifi } = mount();
-    const space = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
-
-    wifi.dispatchEvent(space);
+    const space = press('space', wifi);
     expect(wifi.on()).toBe(true);
     expect(space.defaultPrevented).toBe(true);
 
-    wifi.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    press('enter', wifi);
     expect(wifi.on()).toBe(false);
 
-    wifi.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', cancelable: true }));
+    press('a', wifi);
     expect(wifi.on()).toBe(false);
   });
 

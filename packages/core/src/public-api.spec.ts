@@ -73,10 +73,16 @@ const AWAIT_CODE = ['_runAwait', 'rankOf', 'takeFailure'];
 const DEV_MESSAGES = ['a customized built-in element cannot be', 'a clone would hold a copy', 'only a templateUrl gives it', 'its rows keep changing its items', 'the content of each branch changes', 'changes the resources selecting', 'an iterable (a Map, a Set', 'which runs again once it is inserted again', 'bound as an attribute', 'which another member binds already', 'is not a unit of CSS', 'the classes, the style and the parts are not', 'a structural directive holds no element'];
 
 /**
+ * What only `@xaendar/core/testing` holds: the fixtures, the waiting for the work scheduled, and the keyboard, focus and
+ * input helpers, with the tab order they read.
+ */
+const TESTING_CODE = ['destroyFixtures', 'whenStable', 'resourceRunsEnded', 'ComponentFixture', 'typeText', 'clearText', 'selectOption', 'setChecked', 'keyInitOf', 'dispatchKeyboardEvent', 'warnWithoutDocumentFocus', 'collectTabbables', 'isFocusable'];
+
+/**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
  * the hydration defined as given, and the one of the development when given, without comments, which may name what the
  * code left out. The exports are the ones of the main entry point, or of the one given (`signals/index.ts` for
- * `@xaendar/core/signals`).
+ * `@xaendar/core/signals`); `['*']` exports all of them.
  */
 async function bundle(exports: string[], hydration = false, dev?: boolean, file = 'public-api.ts'): Promise<string> {
   const entry = resolve(import.meta.dirname, file);
@@ -88,7 +94,7 @@ async function bundle(exports: string[], hydration = false, dev?: boolean, file 
     plugins: [{
       name: 'entry',
       resolveId: id => id === 'entry' ? '\0entry' : null,
-      load: id => id === '\0entry' ? `export { ${exports.join(', ')} } from '${entry}';` : null
+      load: id => id === '\0entry' ? `export ${exports[0] === '*' ? '*' : `{ ${exports.join(', ')} }`} from '${entry}';` : null
     }],
     build: { write: false, minify: false, rolldownOptions: { input: 'entry', preserveEntrySignatures: 'strict', output: { comments: false } } }
   }) as Rolldown.RolldownOutput;
@@ -103,6 +109,11 @@ function found(code: string, names: string[]): string[] {
 }
 
 describe('the bundle of @xaendar/core', () => {
+  it('holds none of the helpers of @xaendar/core/testing, which only the tests import', async () => {
+    expect(found(await bundle(['*'], true, true), TESTING_CODE)).toEqual([]);
+    expect(found(await bundle(['*'], true, true, 'testing/index.ts'), TESTING_CODE)).toEqual(TESTING_CODE);
+  });
+
   it('leaves the checks of the code and the explanations of the errors out of a build for production', async () => {
     const exports = ['WebComponent', 'HostAttribute', 'Attribute', 'Reflected', 'createComponent', '_await', '_for', '_if', '_setProperty'];
     expect(found(await bundle(exports, false, true), DEV_MESSAGES)).toEqual(DEV_MESSAGES);

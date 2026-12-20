@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The `test` skill of the plugin drives the components with the keyboard, focus and input helpers of `@xaendar/core/testing` (`press`, `tab`, `focus`, `blur`, `typeText`, `clearText`, `selectOption`, `setChecked`) instead of dispatching keyboard events by hand, tests a focus trap through `tab()`, and its reference of `@xaendar/core/testing` lists them with what they emulate.",
+  "it": "La skill `test` del plugin usa i componenti con gli helper di tastiera, focus e input di `@xaendar/core/testing` (`press`, `tab`, `focus`, `blur`, `typeText`, `clearText`, `selectOption`, `setChecked`) invece di emettere a mano eventi di tastiera, verifica un focus trap con `tab()`, e il suo riferimento di `@xaendar/core/testing` li elenca con ciò che emulano."
+}

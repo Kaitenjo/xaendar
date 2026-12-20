@@ -1,0 +1,157 @@
+import type { ClearTextOptions } from '../../types/user-input/clear-text-options.type';
+import type { TypeTextOptions } from '../../types/user-input/type-text-options.type';
+import { activeElement, focus } from './focus.util';
+import { keyInitOf, keyInitOfCharacter, type KeyInit } from './key-init.util';
+import { dispatchKeyboardEvent, press } from './keyboard.util';
+
+/**
+ * A field the user types text into.
+ */
+type TextField = HTMLInputElement | HTMLTextAreaElement;
+
+/**
+ * Types a text into a field as the user does, character by character, which happy-dom does not emulate and a synthetic
+ * key event does not do in a browser. The field is focused first (see `focus`), then for each character:
+ * - a `keydown` (see `press`; Shift held for a letter in uppercase);
+ * - when no listener prevented it, and the field is not `readOnly`, a cancelable `beforeinput` (an `InputEvent` of
+ *   `inputType` `insertText`, or `insertLineBreak` for a line break in a `<textarea>`, holding the character in `data`);
+ * - when no listener prevented it either, the character inserted at the selection of the field (replacing the text
+ *   selected; at its end for a type without selection, such as `email` or `number`), unless it would make the value
+ *   longer than its `maxLength`, which happy-dom does not check when a value is set; then an `input` (bubbling and
+ *   composed), so that a two-way binding or a form field reads the new value;
+ * - a `keyup`.
+ *
+ * A line break in an `<input>` presses Enter instead (see `press`), which submits its form. Once the text is typed, a
+ * `change` is dispatched when the value changed, unless `change: false` is given: the browser dispatches it when the
+ * field loses the focus. The value is set as code sets it: the sanitization of its type applies (a `number` field
+ * refuses a value that is not a number yet, which the browser keeps while the user types it). The helper is
+ * synchronous: call `await whenStable()` before reading what the listeners changed.
+ *
+ * @example
+ * ```ts
+ * typeText(fixture.query('input')!, 'Ada', { replace: true });
+ * await whenStable();
+ * expect(fixture.element.name()).toBe('Ada');
+ * ```
+ *
+ * @param field - The `<input>` or `<textarea>`.
+ * @param text - The text, typed character by character.
+ * @param options - Whether the text replaces the value, and whether a `change` is dispatched at the end.
+ * @throws If the field cannot take the focus: disabled, hidden, inert or not rendered.
+ */
+export function typeText(field: HTMLInputElement | HTMLTextAreaElement, text: string, options?: TypeTextOptions): void {
+  takeFocus(field, 'typeText');
+  const initial = field.value;
+  let replace = options?.replace ?? false;
+  if (replace && hasSelection(field)) {
+    field.setSelectionRange(0, initial.length);
+  }
+
+  for (const character of text) {
+    if (character === '\n' && field instanceof HTMLInputElement) {
+      press('enter', field);
+    } else {
+      const { value } = field;
+      const start = replace ? 0 : field.selectionStart ?? value.length;
+      const end = replace ? value.length : field.selectionEnd ?? value.length;
+      const next = value.slice(0, start) + character + value.slice(end);
+      const fits = field.maxLength < 0 || next.length <= field.maxLength;
+      edit(field, keyInitOfCharacter(character), character === '\n' ? 'insertLineBreak' : 'insertText', character === '\n' ? null : character, fits ? next : null, start + character.length);
+    }
+
+    replace = false;
+  }
+
+  dispatchChange(field, initial, options?.change);
+}
+
+/**
+ * Empties a field as the user does by selecting its whole value and pressing Backspace: the field is focused first (see
+ * `focus`), then a `keydown`, a cancelable `beforeinput` (an `InputEvent` of `inputType` `deleteContentBackward`), the
+ * value emptied and an `input` (bubbling and composed), when no listener prevented them, the field held a value and is
+ * not `readOnly`, and a `keyup`. A `change` follows when the value changed, unless `change: false` is given. The helper
+ * is synchronous: call `await whenStable()` before reading what the listeners changed.
+ *
+ * @example
+ * ```ts
+ * clearText(fixture.query('input')!);
+ * await whenStable();
+ * expect(getDirective(input, FormFieldDirective)!.errors()).toEqual([{ name: 'required' }]);
+ * ```
+ *
+ * @param field - The `<input>` or `<textarea>`.
+ * @param options - Whether a `change` is dispatched at the end.
+ * @throws If the field cannot take the focus: disabled, hidden, inert or not rendered.
+ */
+export function clearText(field: HTMLInputElement | HTMLTextAreaElement, options?: ClearTextOptions): void {
+  takeFocus(field, 'clearText');
+  const initial = field.value;
+  if (hasSelection(field)) {
+    field.setSelectionRange(0, initial.length);
+  }
+
+  edit(field, keyInitOf('backspace'), 'deleteContentBackward', null, initial ? '' : null, 0);
+  dispatchChange(field, initial, options?.change);
+}
+
+/**
+ * Focuses a field before text is typed into it.
+ *
+ * @param field - The field.
+ * @param helper - The name of the helper, for its error.
+ * @throws If the field cannot take the focus.
+ */
+function takeFocus(field: TextField, helper: string): void {
+  if (!focus(field)) {
+    throw new Error(`${helper}: the <${field.localName}> cannot take the focus (disabled, hidden, inert, not rendered, or a listener of the focus moved it), so the user cannot type into it`);
+  }
+}
+
+/**
+ * Edits the value of a field as a key pressed in it does: the `keydown`, then, unless a listener prevents them, the
+ * `beforeinput`, the new value and the `input`, then the `keyup`.
+ *
+ * @param field - The field.
+ * @param init - The key pressed.
+ * @param inputType - The `inputType` of the input events.
+ * @param data - The `data` of the input events: the text inserted, `null` for a line break or a deletion.
+ * @param next - The value the key gives the field, `null` when it changes nothing (a value at its `maxLength`, an empty
+ *   value deleted).
+ * @param caret - Where the caret stands once the value is changed.
+ */
+function edit(field: TextField, init: KeyInit, inputType: string, data: string | null, next: string | null, caret: number): void {
+  const keydown = dispatchKeyboardEvent(field, 'keydown', init);
+  if (!keydown.defaultPrevented && !field.readOnly && next !== null && field.dispatchEvent(new InputEvent('beforeinput', { inputType, data, bubbles: true, cancelable: true, composed: true }))) {
+    field.value = next;
+    if (hasSelection(field)) {
+      field.setSelectionRange(caret, caret);
+    }
+
+    field.dispatchEvent(new InputEvent('input', { inputType, data, bubbles: true, composed: true }));
+  }
+
+  dispatchKeyboardEvent(activeElement() ?? field, 'keyup', init);
+}
+
+/**
+ * Dispatches the `change` of a field once its value is typed, when it changed.
+ *
+ * @param field - The field.
+ * @param initial - The value before the text was typed.
+ * @param change - Whether the `change` is dispatched: `true` when left out.
+ */
+function dispatchChange(field: TextField, initial: string, change = true): void {
+  if (change && field.value !== initial) {
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+}
+
+/**
+ * Tells whether a field has a selection, which the types of `<input>` holding no free text (`email`, `number`) lack.
+ *
+ * @param field - The field.
+ * @returns `true` when the field has a selection.
+ */
+function hasSelection(field: TextField): boolean {
+  return field.selectionStart !== null;
+}

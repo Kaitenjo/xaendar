@@ -1,4 +1,4 @@
-import { createFixture, destroyFixtures } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, press } from '@xaendar/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ShoppingListComponent } from '../../essentials/templates/shopping-list/shopping-list.xd.component';
 
@@ -15,7 +15,8 @@ function mount(): { field: HTMLInputElement; button: HTMLElement; submits: () =>
 }
 
 /**
- * Dispatches a key event on an element, as the keyboard does.
+ * Dispatches a single key event on an element, for what `press` of `@xaendar/core/testing` does not send: a
+ * composition, a keydown without its keyup.
  */
 function key(target: HTMLElement, type: 'keydown' | 'keyup', init: KeyboardEventInit = {}): KeyboardEvent {
   const event = new KeyboardEvent(type, { key: 'Enter', bubbles: true, cancelable: true, ...init });
@@ -30,16 +31,15 @@ describe('SubmitDirective', () => {
   it('submits the form once on the keydown of Enter in a field, cancelling the submission of the browser', () => {
     const { field, submits } = mount();
 
-    expect(key(field, 'keydown').defaultPrevented).toBe(true);
-    expect(submits()).toBe(1);
-    expect(key(field, 'keyup').defaultPrevented).toBe(false);
+    // press dispatches the keyup too, which submits nothing more
+    expect(press('enter', field).defaultPrevented).toBe(true);
     expect(submits()).toBe(1);
   });
 
   it('cancels without submitting the keydowns of Enter held down', () => {
     const { field, submits } = mount();
 
-    expect(key(field, 'keydown', { repeat: true }).defaultPrevented).toBe(true);
+    expect(press('enter', field, { repeat: true }).defaultPrevented).toBe(true);
     expect(submits()).toBe(0);
   });
 
@@ -47,7 +47,7 @@ describe('SubmitDirective', () => {
     const { field, button, submits } = mount();
 
     expect(key(field, 'keydown', { isComposing: true }).defaultPrevented).toBe(false);
-    expect(key(field, 'keydown', { key: 'a' }).defaultPrevented).toBe(false);
+    expect(press('a', field).defaultPrevented).toBe(false);
     expect(key(button, 'keydown').defaultPrevented).toBe(false);
     expect(submits()).toBe(0);
 

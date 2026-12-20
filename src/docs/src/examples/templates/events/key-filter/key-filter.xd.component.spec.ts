@@ -1,3 +1,4 @@
+import { press } from '@xaendar/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { KeyFilterComponent } from './key-filter.xd.component';
 
@@ -28,22 +29,21 @@ describe('KeyFilterComponent', () => {
 
   it('saves on Enter, Ctrl+S and Cmd+S, preventing the default action', () => {
     const { element, field } = mount();
-    const save = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true });
 
-    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    field.dispatchEvent(save);
-    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'S', metaKey: true }));
+    press('enter', field);
+    const save = press('control.s', field);
+    press('meta.s', field);
 
-    expect(log(element)).toEqual(['save("milk") on Cmd+S', 'save("milk") on Ctrl+s', 'save("milk") on Enter']);
+    expect(log(element)).toEqual(['save("milk") on Cmd+s', 'save("milk") on Ctrl+s', 'save("milk") on Enter']);
     expect(save.defaultPrevented).toBe(true);
   });
 
   it('pins on Shift+Enter only, since the modifiers must match exactly', () => {
     const { element, field } = mount();
 
-    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true }));
-    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
-    field.dispatchEvent(new KeyboardEvent('keydown', { key: 's' }));
+    press('shift.enter', field);
+    press('control.enter', field);
+    press('s', field);
 
     expect(log(element)).toEqual(['pin("milk")']);
   });

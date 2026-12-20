@@ -98,5 +98,116 @@
   "DeferBlockBehavior": {
     "summary": "Come si comportano i blocchi <code>@defer</code> nei test.",
     "description": "<p><code>'playthrough'</code>: come nel browser, con i trigger che scattano e i tempi che passano. <code>'manual'</code>: i trigger non scattano mai, e il test mostra ogni parte con <code>render</code>. Vedi <a href=\"/it/reference/api/core/testing/setDeferBlockBehavior\"><code>setDeferBlockBehavior</code></a>.</p>"
+  },
+  "press": {
+    "summary": "Preme un tasto su un elemento come fa l’utente, eseguendo ciò che farebbe il browser quando nessun listener lo impedisce.",
+    "description": "<p><code>press(keys, target)</code> emette un <code>keydown</code>, poi un <code>keyup</code>, entrambi che risalgono l’albero, composed (escono dagli shadow root) e annullabili, su <code>target</code>, per default l’elemento che ha il focus (<a href=\"/it/reference/api/core/testing/activeElement\"><code>activeElement</code></a>), altrimenti <code>document.body</code>. Il tasto si scrive come nei <a href=\"/it/templates/events\">filtri dei tasti</a> dei template e di <code>@HostListener</code>: <code>'enter'</code>, <code>'escape'</code>, <code>'space'</code>, <code>'shift.tab'</code>, <code>'arrowright'</code>, <code>'control.shift.z'</code>, <code>'code.keya'</code>, <code>'a'</code>. L’evento porta il tasto e il tasto fisico con le maiuscole e minuscole che dà il browser (<code>ArrowRight</code>, <code>' '</code> per <code>space</code>, <code>KeyA</code>), che le direttive confrontano; una lettera scritta maiuscola (<code>'A'</code>) tiene premuto Shift, e una parola che la sintassi non conosce viene inviata così com’è scritta (<code>'MediaPlayPause'</code>).</p><p>Gli eventi sono sintetici: il browser non esegue per loro nessuna azione predefinita, in happy-dom come in un browser vero. Quando nessun listener ha impedito il <code>keydown</code>, e non sono premuti né Control, né Alt, né Meta, <code>press</code> esegue lei stessa le azioni della tastiera, così che una spec si comporti allo stesso modo in entrambi:</p><ul><li>Tab e Shift+Tab spostano il focus, come fa <a href=\"/it/reference/api/core/testing/tab\"><code>tab</code></a>;</li><li>Invio clicca un <code>&lt;button&gt;</code>, un <code>&lt;a href&gt;</code> o un pulsante <code>&lt;input&gt;</code>, e in un campo di una riga di testo invia il form: attraverso il suo primo pulsante di invio, o con <code>requestSubmit()</code> quando il campo è l’unico del suo tipo;</li><li>Spazio clicca un pulsante, una checkbox o un radio una volta emesso il <code>keyup</code>, a meno che un listener non l’abbia impedito.</li></ul><p>Non emula i tasti freccia in un gruppo di radio o in un <code>&lt;select&gt;</code>, i caratteri che un tasto scrive (li scrive <a href=\"/it/reference/api/core/testing/typeText\"><code>typeText</code></a>), Esc che chiude un <code>&lt;dialog&gt;</code>, né le scorciatoie del browser. Il <code>keyup</code> va all’elemento che ha il focus dopo il <code>keydown</code>, quando il focus si è spostato. <code>press</code> è sincrona: aspetta <code>whenStable()</code> prima di leggere ciò che i listener hanno cambiato.</p>",
+    "members": {
+      "keys": "<p>Il tasto e i suoi modificatori, separati da punti, nella sintassi dei filtri dei tasti. Lancia un errore per un testo che non indica nessun tasto, o che indica un modificatore che non esiste, o due volte lo stesso.</p>",
+      "target": "<p>L’elemento su cui viene premuto il tasto: per default l’elemento che ha il focus, altrimenti <code>document.body</code>.</p>",
+      "options": "<p>Se il tasto è tenuto premuto (vedi <a href=\"/it/reference/api/core/testing/PressOptions\"><code>PressOptions</code></a>).</p>"
+    },
+    "usage": {
+      "keyboard": {
+        "title": "Usare un componente con la tastiera",
+        "body": "<p>Il <code>keydown</code> restituito dice se un listener l’ha impedito (<code>defaultPrevented</code>), come fa un componente che gestisce Esc. Invio nel campo invia il suo form, quindi il listener di <code>submit</code> viene eseguito come nel browser.</p>"
+      }
+    }
+  },
+  "PressOptions": {
+    "summary": "Le opzioni di <a href=\"/it/reference/api/core/testing/press\"><code>press</code></a>.",
+    "description": "<p>Come viene premuto il tasto.</p>",
+    "members": {
+      "repeat": "<p>Se il <code>keydown</code> indica un tasto tenuto premuto, che la tastiera ripete (<code>event.repeat</code>). Predefinito: <code>false</code>.</p>"
+    }
+  },
+  "tab": {
+    "summary": "Preme Tab, o Shift+Tab, spostando il focus all’elemento successivo che il tasto Tab raggiunge, come fa il browser.",
+    "description": "<p><code>tab()</code> preme Tab sull’elemento che ha il focus (vedi <a href=\"/it/reference/api/core/testing/press\"><code>press</code></a>). Quando nessun listener impedisce il <code>keydown</code>, il focus passa all’elemento successivo che il tasto Tab raggiunge nel documento, nell’ordine che l’utente vede: attraverso gli shadow root dei componenti e i loro slot, saltando gli elementi nascosti, inerti e disabilitati, fino a un radio per gruppo. Un <a href=\"/it/directives/focus\">focus trap</a> lo impedisce ai suoi estremi e sposta lui stesso il focus: <code>tab</code> restituisce allora l’elemento che ha focalizzato.</p><p>Non ricomincia mai dall’inizio: oltre l’ultimo elemento (il primo con Shift) il focus lascia la pagina, come quando passa all’interfaccia del browser, e <code>tab</code> restituisce <code>null</code>, così che una spec veda il focus uscire da un dialog che nessun trap trattiene. Lancia un errore quando un elemento che il tasto Tab raggiunge ha un <code>tabindex</code> positivo, il cui ordine non segue e che le linee guida sull’accessibilità sconsigliano.</p>",
+    "members": {
+      "options": "<p>Se Shift è premuto, spostando il focus all’indietro (vedi <a href=\"/it/reference/api/core/testing/TabOptions\"><code>TabOptions</code></a>).</p>"
+    }
+  },
+  "TabOptions": {
+    "summary": "Le opzioni di <a href=\"/it/reference/api/core/testing/tab\"><code>tab</code></a>.",
+    "description": "<p>La direzione in cui si sposta il focus.</p>",
+    "members": {
+      "shift": "<p>Se Shift è premuto, spostando il focus all’elemento precedente. Predefinito: <code>false</code>.</p>"
+    }
+  },
+  "activeElement": {
+    "summary": "Restituisce l’elemento che ha il focus, dentro gli shadow root dei componenti che lo contengono.",
+    "description": "<p><code>document.activeElement</code> restituisce il componente il cui shadow root ha il focus; <code>activeElement()</code> restituisce l’elemento di quello shadow root che lo ha, l’<code>&lt;input&gt;</code> che il componente renderizza, attraverso i componenti annidati. Restituisce <code>document.body</code> quando nessun elemento ha il focus.</p>",
+    "members": {
+      "root": "<p>Il documento, o uno shadow root, di cui si legge l’elemento attivo: per default il documento.</p>"
+    }
+  },
+  "focus": {
+    "summary": "Dà il focus a un elemento come il browser lo permette all’utente o a uno script, dicendo se l’ha preso.",
+    "description": "<p>happy-dom dà il focus a elementi che un browser rifiuta; <code>focus(element)</code> li rifiuta come fa il browser, così che una spec verifichi ciò che l’utente può raggiungere: un elemento fuori dal documento, disabilitato (un controllo di form, da sé o da un <code>&lt;fieldset&gt;</code> disabilitato; un componente, dal suo input <code>disabled</code>), dentro un elemento <code>hidden</code> o <code>inert</code>, host di uno shadow root compreso, non renderizzato o <code>visibility: hidden</code>, oppure non focalizzabile per natura (un <code>&lt;div&gt;</code>, un <code>&lt;a&gt;</code> senza <code>href</code>) e senza <code>tabindex</code>.</p><p>Un componente che dichiara <code>shadowRoot: { delegatesFocus: true }</code> nel suo <code>@WebComponent</code> passa il focus al suo primo elemento con <code>autofocus</code>, altrimenti al primo che il tasto Tab raggiunge, e lo lascia dov’è quando un elemento del suo shadow root lo ha già. Gli eventi del focus (<code>focus</code>, <code>focusin</code>, <code>blur</code>, <code>focusout</code>) sono quelli del browser. In un browser vero, una finestra senza focus lo sposta senza emetterli: un avviso lo segnala una volta.</p>",
+    "members": {
+      "element": "<p>L’elemento da focalizzare. Restituisce <code>true</code> quando l’elemento, o quello a cui un componente delega il focus, ha il focus una volta eseguiti i listener del focus.</p>"
+    }
+  },
+  "blur": {
+    "summary": "Toglie il focus all’elemento che lo ha, come fa un clic fuori da esso.",
+    "description": "<p>L’elemento che ha il focus riceve <code>blur</code> e <code>focusout</code>, su cui un campo di form si segna come toccato, e <code>document.body</code> diventa l’elemento attivo. Dato un elemento, <code>blur</code> toglie solo il focus che esso ha: il suo, o quello di un elemento del suo shadow root.</p>",
+    "members": {
+      "element": "<p>L’elemento che perde il focus: per default quello che lo ha.</p>"
+    }
+  },
+  "typeText": {
+    "summary": "Scrive un testo in un campo come fa l’utente, carattere per carattere.",
+    "description": "<p><code>typeText(field, text)</code> dà il focus al campo (vedi <a href=\"/it/reference/api/core/testing/focus\"><code>focus</code></a>; lancia un errore quando il campo non può prenderlo), poi per ogni carattere emette un <code>keydown</code>, un <code>beforeinput</code> annullabile (un <code>InputEvent</code> di tipo <code>insertText</code>, con il carattere in <code>data</code>), inserisce il carattere nella selezione del campo, emette un <code>input</code>, che risale l’albero ed è composed, e un <code>keyup</code>. Un listener che impedisce il <code>keydown</code> o il <code>beforeinput</code> tiene fuori il carattere, come un campo <code>readOnly</code>, o un valore al suo <code>maxLength</code>, che happy-dom non controlla quando un valore viene impostato. Scritto il testo, viene emesso un <code>change</code> quando il valore è cambiato: il browser lo emette quando il campo perde il focus.</p><p>Un campo senza selezione (<code>email</code>, <code>number</code>) riceve il testo in fondo; un a capo ne inserisce uno in un <code>&lt;textarea&gt;</code> e preme Invio in un <code>&lt;input&gt;</code>, inviando il suo form. Il valore viene impostato come lo imposta il codice, quindi vale la sanificazione del suo tipo: un campo <code>number</code> rifiuta un valore che non è ancora un numero, che il browser invece tiene mentre l’utente lo scrive.</p>",
+    "members": {
+      "field": "<p>L’<code>&lt;input&gt;</code> o il <code>&lt;textarea&gt;</code>. Per il campo che un componente renderizza, cercalo nel suo shadow root.</p>",
+      "text": "<p>Il testo, scritto carattere per carattere.</p>",
+      "options": "<p>Se il testo sostituisce il valore, e se alla fine viene emesso un <code>change</code> (vedi <a href=\"/it/reference/api/core/testing/TypeTextOptions\"><code>TypeTextOptions</code></a>).</p>"
+    },
+    "usage": {
+      "typing": {
+        "title": "Scrivere in un campo",
+        "body": "<p>Ogni carattere arriva ai listener come arriverebbe quello dell’utente: un binding bidirezionale, un campo di form o un componente che filtra i tasti vede il valore cambiare un carattere alla volta. Aspetta <code>whenStable()</code> prima di leggere ciò che hanno cambiato.</p>"
+      }
+    }
+  },
+  "TypeTextOptions": {
+    "summary": "Le opzioni di <a href=\"/it/reference/api/core/testing/typeText\"><code>typeText</code></a>.",
+    "description": "<p>Dove va il testo, e se alla fine il valore del campo viene confermato.</p>",
+    "members": {
+      "replace": "<p>Se il testo sostituisce il valore del campo, come quando si scrive sopra il valore tutto selezionato. Predefinito: <code>false</code>: il testo viene inserito nella selezione. Un testo vuoto lascia il valore com’è: <a href=\"/it/reference/api/core/testing/clearText\"><code>clearText</code></a> svuota un campo.</p>",
+      "change": "<p>Se viene emesso un <code>change</code> una volta scritto il testo, quando il valore è cambiato. Predefinito: <code>true</code>; <code>false</code> lo lascia alla spec.</p>"
+    }
+  },
+  "clearText": {
+    "summary": "Svuota un campo come fa l’utente, selezionandone il valore e premendo Backspace.",
+    "description": "<p><code>clearText(field)</code> dà il focus al campo, poi emette un <code>keydown</code> di Backspace, un <code>beforeinput</code> annullabile (un <code>InputEvent</code> di tipo <code>deleteContentBackward</code>), svuota il valore ed emette un <code>input</code>, a meno che un listener non li impedisca o il campo sia vuoto o <code>readOnly</code>, poi un <code>keyup</code>, e un <code>change</code> quando il valore è cambiato. Lancia un errore quando il campo non può prendere il focus.</p>",
+    "members": {
+      "field": "<p>L’<code>&lt;input&gt;</code> o il <code>&lt;textarea&gt;</code>.</p>",
+      "options": "<p>Se alla fine viene emesso un <code>change</code> (vedi <a href=\"/it/reference/api/core/testing/ClearTextOptions\"><code>ClearTextOptions</code></a>).</p>"
+    }
+  },
+  "ClearTextOptions": {
+    "summary": "Le opzioni di <a href=\"/it/reference/api/core/testing/clearText\"><code>clearText</code></a>.",
+    "description": "<p>Se il valore del campo viene confermato una volta svuotato.</p>",
+    "members": {
+      "change": "<p>Se viene emesso un <code>change</code> una volta svuotato il campo, quando aveva un valore. Predefinito: <code>true</code>.</p>"
+    }
+  },
+  "selectOption": {
+    "summary": "Seleziona le opzioni di un <code>&lt;select&gt;</code> come fa l’utente, emettendo <code>input</code> e <code>change</code>.",
+    "description": "<p>Impostare <code>value</code> nel codice non emette nessun evento: <code>selectOption(select, 'it')</code> seleziona le opzioni dei valori dati, deseleziona le altre, poi emette un <code>input</code> e un <code>change</code> quando la selezione è cambiata, così che un binding o un campo di form la legga. Un <code>&lt;select&gt;</code> senza <code>multiple</code> prende un solo valore. Lancia un errore per ciò che l’utente non può fare: un <code>&lt;select&gt;</code> disabilitato, un valore che non indica nessuna opzione, o un’opzione disabilitata.</p>",
+    "members": {
+      "select": "<p>Il <code>&lt;select&gt;</code>.</p>",
+      "values": "<p>I valori delle opzioni da selezionare: uno per un <code>&lt;select&gt;</code> senza <code>multiple</code>, quanti se ne vuole con esso, nessuno per deselezionare tutte le opzioni.</p>"
+    }
+  },
+  "setChecked": {
+    "summary": "Seleziona o deseleziona una checkbox, o seleziona un radio, come fa un clic.",
+    "description": "<p><code>setChecked(input)</code> clicca l’input solo quando il suo stato è diverso da quello chiesto: il clic lo inverte ed emette <code>input</code> e <code>change</code>, e un listener del clic che lo impedisce gli restituisce il suo stato, come nel browser. Lancia un errore per un input che non è né una checkbox né un radio, per uno disabilitato, e quando gli si chiede di deselezionare un radio, cosa che l’utente fa selezionando un altro radio del suo gruppo.</p>",
+    "members": {
+      "input": "<p>La checkbox o il radio.</p>",
+      "checked": "<p>Se alla fine è selezionato. Predefinito: <code>true</code>.</p>"
+    }
   }
 }

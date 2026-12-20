@@ -1,6 +1,6 @@
 import { DEFER_TESTING } from '../../../templates/defer/defer.snippets';
 import type { ApiPackage } from '../api.data';
-import { COUNTER_SPEC, PROVIDERS_SPEC } from './core-testing.snippets';
+import { COUNTER_SPEC, KEYBOARD_SPEC, PROVIDERS_SPEC } from './core-testing.snippets';
 
 /**
  * The symbols of `@xaendar/core/testing`.
@@ -199,6 +199,217 @@ export const CORE_TESTING_API: ApiPackage = {
       kind: 'type',
       signature: 'type DeferBlockBehavior = \'playthrough\' | \'manual\';',
       guides: ['templates/defer', 'tools/testing']
+    },
+    {
+      name: 'press',
+      kind: 'function',
+      signature: 'function press(keys: string, target?: Element, options?: PressOptions): KeyboardEvent',
+      members: [
+        {
+          name: 'keys',
+          group: 'parameters',
+          signature: 'keys: string'
+        },
+        {
+          name: 'target',
+          group: 'parameters',
+          signature: 'target?: Element'
+        },
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options?: PressOptions'
+        }
+      ],
+      usage: [
+        { key: 'keyboard', snippets: [KEYBOARD_SPEC] }
+      ],
+      guides: ['tools/testing', 'templates/events']
+    },
+    {
+      name: 'PressOptions',
+      kind: 'type',
+      signature: 'type PressOptions = {\n  repeat?: boolean;\n};',
+      members: [
+        {
+          name: 'repeat',
+          group: 'options',
+          signature: 'repeat?: boolean'
+        }
+      ]
+    },
+    {
+      name: 'tab',
+      kind: 'function',
+      signature: 'function tab(options?: TabOptions): Element | null',
+      members: [
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options?: TabOptions'
+        }
+      ],
+      guides: ['tools/testing', 'directives/focus']
+    },
+    {
+      name: 'TabOptions',
+      kind: 'type',
+      signature: 'type TabOptions = {\n  shift?: boolean;\n};',
+      members: [
+        {
+          name: 'shift',
+          group: 'options',
+          signature: 'shift?: boolean'
+        }
+      ]
+    },
+    {
+      name: 'activeElement',
+      kind: 'function',
+      signature: 'function activeElement(root?: DocumentOrShadowRoot): Element | null',
+      members: [
+        {
+          name: 'root',
+          group: 'parameters',
+          signature: 'root?: DocumentOrShadowRoot'
+        }
+      ],
+      guides: ['tools/testing']
+    },
+    {
+      name: 'focus',
+      kind: 'function',
+      signature: 'function focus(element: Element): boolean',
+      members: [
+        {
+          name: 'element',
+          group: 'parameters',
+          signature: 'element: Element'
+        }
+      ],
+      guides: ['tools/testing']
+    },
+    {
+      name: 'blur',
+      kind: 'function',
+      signature: 'function blur(element?: Element): void',
+      members: [
+        {
+          name: 'element',
+          group: 'parameters',
+          signature: 'element?: Element'
+        }
+      ],
+      guides: ['tools/testing']
+    },
+    {
+      name: 'typeText',
+      kind: 'function',
+      signature: 'function typeText(field: HTMLInputElement | HTMLTextAreaElement, text: string, options?: TypeTextOptions): void',
+      members: [
+        {
+          name: 'field',
+          group: 'parameters',
+          signature: 'field: HTMLInputElement | HTMLTextAreaElement'
+        },
+        {
+          name: 'text',
+          group: 'parameters',
+          signature: 'text: string'
+        },
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options?: TypeTextOptions'
+        }
+      ],
+      usage: [
+        { key: 'typing', snippets: [KEYBOARD_SPEC] }
+      ],
+      guides: ['tools/testing']
+    },
+    {
+      name: 'TypeTextOptions',
+      kind: 'type',
+      signature: 'type TypeTextOptions = {\n  replace?: boolean;\n  change?: boolean;\n};',
+      members: [
+        {
+          name: 'replace',
+          group: 'options',
+          signature: 'replace?: boolean'
+        },
+        {
+          name: 'change',
+          group: 'options',
+          signature: 'change?: boolean'
+        }
+      ]
+    },
+    {
+      name: 'clearText',
+      kind: 'function',
+      signature: 'function clearText(field: HTMLInputElement | HTMLTextAreaElement, options?: ClearTextOptions): void',
+      members: [
+        {
+          name: 'field',
+          group: 'parameters',
+          signature: 'field: HTMLInputElement | HTMLTextAreaElement'
+        },
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options?: ClearTextOptions'
+        }
+      ],
+      guides: ['tools/testing']
+    },
+    {
+      name: 'ClearTextOptions',
+      kind: 'type',
+      signature: 'type ClearTextOptions = {\n  change?: boolean;\n};',
+      members: [
+        {
+          name: 'change',
+          group: 'options',
+          signature: 'change?: boolean'
+        }
+      ]
+    },
+    {
+      name: 'selectOption',
+      kind: 'function',
+      signature: 'function selectOption(select: HTMLSelectElement, ...values: string[]): void',
+      members: [
+        {
+          name: 'select',
+          group: 'parameters',
+          signature: 'select: HTMLSelectElement'
+        },
+        {
+          name: 'values',
+          group: 'parameters',
+          signature: '...values: string[]'
+        }
+      ],
+      guides: ['tools/testing']
+    },
+    {
+      name: 'setChecked',
+      kind: 'function',
+      signature: 'function setChecked(input: HTMLInputElement, checked?: boolean): void',
+      members: [
+        {
+          name: 'input',
+          group: 'parameters',
+          signature: 'input: HTMLInputElement'
+        },
+        {
+          name: 'checked',
+          group: 'parameters',
+          signature: 'checked?: boolean'
+        }
+      ],
+      guides: ['tools/testing']
     }
   ]
 };

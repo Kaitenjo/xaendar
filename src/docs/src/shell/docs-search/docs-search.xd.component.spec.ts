@@ -1,4 +1,4 @@
-import { createFixture, destroyFixtures, whenStable } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, press, whenStable } from '@xaendar/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { DocsSearchComponent } from './docs-search.xd.component';
@@ -43,15 +43,6 @@ async function mouse(link: HTMLAnchorElement, type: string, init: MouseEventInit
   return leftToBrowser;
 }
 
-/**
- * Presses a key on the document, as the reader does outside of any field.
- */
-function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
-  const event = new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true, ...init });
-  document.body.dispatchEvent(event);
-  return event;
-}
-
 describe('DocsSearchComponent', () => {
   afterEach(async () => {
     destroyFixtures();
@@ -62,12 +53,13 @@ describe('DocsSearchComponent', () => {
     const root = createFixture(DocsSearchComponent).element.shadowRoot!;
     const field = root.querySelector('input')!;
 
-    expect(press('a').defaultPrevented).toBe(false);
+    // Pressed on the document, as the reader does outside of any field
+    expect(press('a', document.body).defaultPrevented).toBe(false);
     expect(root.activeElement).toBeNull();
-    expect(press('/', { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(press('control./', document.body).defaultPrevented).toBe(false);
     expect(root.activeElement).toBeNull();
 
-    expect(press('/', { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(press('shift./', document.body).defaultPrevented).toBe(true);
     expect(root.activeElement).toBe(field);
   });
 
@@ -110,12 +102,12 @@ describe('DocsSearchComponent', () => {
     expect(selected()).toEqual([field.getAttribute('aria-activedescendant')]);
     expect(root.getElementById(field.getAttribute('aria-activedescendant')!)).toBe(options[0]);
 
-    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    press('arrowdown', field);
     await whenStable();
     expect(selected()).toEqual([options[1]!.id]);
     expect(field.getAttribute('aria-activedescendant')).toBe(options[1]!.id);
 
-    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    press('escape', field);
     await whenStable();
     expect(root.querySelector('[role="listbox"]')).toBeNull();
     expect(field.getAttribute('aria-expanded')).toBe('false');

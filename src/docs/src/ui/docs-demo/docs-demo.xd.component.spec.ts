@@ -1,5 +1,5 @@
 import { _scope, _setExpressionInput } from '@xaendar/core';
-import { createFixture, destroyFixtures, whenStable } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, press, whenStable } from '@xaendar/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { DocsDemoComponent } from './docs-demo.xd.component';
@@ -81,7 +81,7 @@ describe('DocsDemoComponent', () => {
     expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0]!.id);
 
     tabs[0]!.focus();
-    tabs[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    press('arrowright');
     await whenStable();
     expect(root.activeElement).toBe(tabs[1]);
     expect(tabs.map(tab => tab.getAttribute('aria-selected'))).toEqual(tabs.map((_, i) => String(i === 1)));
