@@ -3,6 +3,7 @@ import type { AttributeNode } from '../parser/types/nodes/attribute-node.type';
 import type { CaseNode } from '../parser/types/nodes/case-node.type';
 import type { ClassBindingNode } from '../parser/types/nodes/class-binding-node.type';
 import type { ClientNode } from '../parser/types/nodes/client-node.type';
+import type { AwaitNode } from '../parser/types/nodes/await-node.type';
 import type { DeferNode } from '../parser/types/nodes/defer-node.type';
 import type { DirectiveNode } from '../parser/types/nodes/directive-node.type';
 import type { ElementNode } from '../parser/types/nodes/element-node.type';
@@ -97,6 +98,10 @@ export type TemplateVisitor = {
    * Invoked for every `@defer`, with the blocks following it.
    */
   readonly defer?: (node: DeferNode) => void;
+  /**
+   * Invoked for every `@await`, with the blocks following it.
+   */
+  readonly awaitBlock?: (node: AwaitNode) => void;
   /**
    * Invoked for every `@case` and `@default` of a `@switch`, whose values the node keeps as texts: each is given to
    * {@link expression} too, parsed.

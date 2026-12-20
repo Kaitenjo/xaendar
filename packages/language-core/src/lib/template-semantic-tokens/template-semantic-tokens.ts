@@ -69,6 +69,7 @@ export function getTemplateSemanticTokens({ ast, metadatas }: TemplateAnalysis):
     },
     tryBlock: node => addToken(tokens, node.catch.nameSpan, 'variable', ['readonly']),
     defer: node => addToken(tokens, node.error?.nameSpan, 'variable', ['readonly']),
+    awaitBlock: node => addToken(tokens, node.error?.nameSpan, 'variable', ['readonly']),
     // The name a @render calls: an expression it calls is visited as one
     render: node => isIdentifier(node.calleeExpression) && addToken(tokens, node.calleeSpan, 'function'),
     let: node => addToken(tokens, node.nameSpan, 'variable', ['readonly']),

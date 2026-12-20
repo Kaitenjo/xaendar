@@ -59,6 +59,7 @@ export type * from './parser/types/handler-head.type';
 export type * from './parser/types/maybe-ast-node-with-span.type';
 export * from './parser/types/node.enum';
 export type * from './parser/types/nodes/attribute-node.type';
+export type * from './parser/types/nodes/await-node.type';
 export type * from './parser/types/nodes/case-node.type';
 export type * from './parser/types/nodes/cast-node.type';
 export type * from './parser/types/nodes/catch-node.type';

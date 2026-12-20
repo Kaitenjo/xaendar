@@ -122,6 +122,23 @@ describe('checkVariableOrder', () => {
       ]);
     });
 
+    it('checks the resources of an @await in the enclosing scope, and its content and each block following it in a scope of its own', () => {
+      const template = [
+        '@await (field.value, other) { <p>{ a.value }</p><input #a /> }',
+        ' @loading { <p>{ b.value }</p><input #b /> }',
+        ' @error (error) { <p>{ error } { c.value }</p><input #c /> }',
+        '<input #field />',
+        '@await (field.value) { x }'
+      ].join('');
+
+      expect(errorsOf(template)).toEqual([
+        [readBefore('field'), 'field'],
+        [readBefore('a'), 'a'],
+        [readBefore('b'), 'b'],
+        [readBefore('c'), 'c']
+      ]);
+    });
+
     it('checks the expression of when of a @defer in the enclosing scope, and the content and each block following it in a scope of its own', () => {
       const template = [
         '@defer (when field.checked) { <p>{ a.value }</p><input #a /> }',

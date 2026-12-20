@@ -51,6 +51,18 @@ describe('lexFlowControl', () => {
     });
   });
 
+  it('recognises @await, its resources read as a condition', () => {
+    const cursor = new LexerCursor('@await (user, posts) {');
+    expect(lexFlowControl(cursor, context)).toEqual({
+      state: LexerState.FLOW_CONTROL_CONDITION,
+      tokens: [{ type: TokenType.AWAIT }],
+      pushState: true
+    });
+    expect(new Lexer('@await (user, posts) { x } @loading { y } @error (e) { z }').tokenize().map(({ type }) => TokenType[type])).toEqual([
+      'AWAIT', 'CONDITION', 'BLOCK_OPEN', 'TEXT', 'BLOCK_CLOSE', 'LOADING', 'BLOCK_OPEN', 'TEXT', 'BLOCK_CLOSE', 'ERROR', 'CONDITION', 'BLOCK_OPEN', 'TEXT', 'BLOCK_CLOSE'
+    ]);
+  });
+
   it('recognises @else if', () => {
     const cursor = new LexerCursor('@else if (x) {');
     expect(lexFlowControl(cursor, context)).toEqual({

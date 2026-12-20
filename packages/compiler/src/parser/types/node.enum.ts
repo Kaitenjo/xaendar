@@ -116,11 +116,13 @@ export enum ASTNodeType {
    */
   Defer,
   /**
-   * What a `@defer` renders while the modules of its content load, `@loading { … }`.
+   * What a `@defer` renders while the modules of its content load, or an `@await` while one of its resources loads,
+   * `@loading { … }`.
    */
   Loading,
   /**
-   * What a `@defer` renders when the modules of its content fail to load, `@error (error) { … }`.
+   * What a `@defer` renders when the modules of its content fail to load, or an `@await` when one of its resources is in
+   * error, `@error (error) { … }`.
    */
   Error,
   /**
@@ -130,5 +132,10 @@ export enum ASTNodeType {
   /**
    * A style property set on an HTML element by the value of an expression, `style.name="{expression}"`.
    */
-  StyleBinding
+  StyleBinding,
+  /**
+   * A block rendering its content once the resources it lists hold their values, with what it renders while one loads
+   * and when one is in error, `@await (user, posts) { … } @loading { … } @error (error) { … }`.
+   */
+  Await
 }

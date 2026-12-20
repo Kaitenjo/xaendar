@@ -190,6 +190,32 @@ describe('walkTemplate', () => {
     ]);
   });
 
+  it('visits an @await, its resources, its content and the blocks following it, scopes of their own, the @error declaring the error under its name', () => {
+    const visits = new Array<string>();
+    walkTemplate(parseTemplate('@await (a, b) { { c } <i #inContent></i> } @loading { { d } } @error (failure) { { failure } } @await (e) { } @error { { f } } @await (g) { }'), [], {
+      awaitBlock: node => visits.push(`await ${node.resources.length}`),
+      expression: (expression, variables) => visits.push(`expression ${expression.getText()} [${[...variables].join(',')}]`)
+    }, true);
+
+    expect(visits).toEqual([
+      'await 2',
+      'expression a []',
+      'expression b []',
+      'expression c [inContent]',
+      'expression d []',
+      'expression failure [failure]',
+      'await 1',
+      'expression e []',
+      'expression f []',
+      'await 1',
+      'expression g []'
+    ]);
+  });
+
+  it('walks an @await without callbacks', () => {
+    expect(() => walkTemplate(parseTemplate('@await (a) { } @loading { } @error { }'), [], {})).not.toThrow();
+  });
+
   it('visits the element refs and the options of the triggers, the ones following prefetch too', () => {
     const visits = new Array<string>();
     walkTemplate(parseTemplate('<b #more></b>@defer (hover(more), interaction, visible({ rootMargin: margin }), timer(1s), prefetch visible(more), prefetch when soon) { }'), [], {

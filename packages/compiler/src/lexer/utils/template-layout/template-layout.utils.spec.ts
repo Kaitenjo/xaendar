@@ -202,6 +202,19 @@ describe('parseTemplateLayout', () => {
     }]);
   });
 
+  it('reads an @await with its resources and the blocks following it in any order, each one once', () => {
+    const text = (value: string) => [{ kind: 'text', value }];
+    expect(parseTemplateLayout('@await (user, posts) {a} @error (error) {c} @loading {b}')).toEqual([{
+      kind: 'block',
+      keyword: 'await',
+      branches: [
+        { keyword: 'await', condition: 'user, posts', body: text('a') },
+        { keyword: 'error', condition: 'error', body: text('c') },
+        { keyword: 'loading', body: text('b') }
+      ]
+    }]);
+  });
+
   it('reads a @hydrate with its triggers as written', () => {
     expect(parseTemplateLayout('@hydrate (idle, when ready()) {x}')).toEqual([
       { kind: 'block', keyword: 'hydrate', branches: [{ keyword: 'hydrate', condition: 'idle, when ready()', body: [{ kind: 'text', value: 'x' }] }] }
@@ -473,6 +486,8 @@ describe('parseTemplateLayout', () => {
     ['a @try as a conditional binding', '<p @try { id="x" } @catch { }></p>'],
     ['a @defer as a conditional binding', '<p @defer (idle) { id="x" }></p>'],
     ['a @loading declared twice', '@defer (idle) { a } @loading { b } @loading { c }'],
+    ['an @await without its resources', '@await { a }'],
+    ['an @await as a conditional binding', '<p @await (a) { id="x" }></p>'],
     ['a @placeholder without a @client', '@placeholder { a }'],
     ['a condition that is not between parentheses', '@switch a { }'],
     ['a condition that is not closed', '@if (a { }'],

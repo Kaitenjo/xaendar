@@ -2,6 +2,7 @@ import { TokenType } from '../../lexer/types/token-type.enum'
 import type { CaseToken } from '../../lexer/types/tokens/case-token.type'
 import type { CatchToken } from '../../lexer/types/tokens/catch-token.type'
 import type { ClientToken } from '../../lexer/types/tokens/client-token.type'
+import type { AwaitToken } from '../../lexer/types/tokens/await-token.type'
 import type { DeferToken } from '../../lexer/types/tokens/defer-token.type'
 import type { DefaultToken } from '../../lexer/types/tokens/default-token.type'
 import type { ElseIfToken } from '../../lexer/types/tokens/else-if-token.type'
@@ -53,6 +54,7 @@ export type ParserStates = {
   [TokenType.TRY]: ParserTransitionFunction<TryToken>,
   [TokenType.CATCH]: ParserTransitionFunction<CatchToken>,
   [TokenType.DEFER]: ParserTransitionFunction<DeferToken>,
+  [TokenType.AWAIT]: ParserTransitionFunction<AwaitToken>,
   [TokenType.LOADING]: ParserTransitionFunction<LoadingToken>,
   [TokenType.ERROR]: ParserTransitionFunction<ErrorToken>,
   [TokenType.EMPTY]: ParserTransitionFunction<EmptyToken>,

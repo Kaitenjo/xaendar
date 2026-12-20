@@ -219,9 +219,11 @@ interceptors provided through DI.
   of a `@try` content replaced by its `@catch` transfer nothing.
 - `@await (a, b) { … } @loading { … } @error (e) { … }`: the resources listed explicitly (the compiler has no types;
   an implicit Suspense would render twice), compiled as a variant of `@if` (as `@switch`): `@error` when one is in
-  `error`, `@loading` when one is `loading`, else the content (`reloading`, `local` and `idle` count as ready: a
-  `reload()` keeps the content), each resource narrowed in it. `@loading (after; minimum)` refused at first. `@try`
-  does not catch the errors of resources; without `@error`, `reportError`, as `@defer`.
+  `error`, `@loading` when one is `loading` (or `reloading` without a value), else the content when every one
+  `hasValue()` (`reloading` with a value and `local` keep it: a `reload()` keeps the content), else nothing, each
+  resource narrowed in it. N.B. Changed while implementing it: a value `undefined` (`idle` without a
+  `defaultValue`) selects nothing instead of the content, which the narrowing through `hasValue()` could not type. `@loading (after; minimum)`
+  refused at first. `@try` does not catch the errors of resources; without `@error`, `reportError`, as `@defer`.
 - `@xaendar/http` (peers `core` and `di`, as `router-directives`): `provideHttp(...features)`,
   `withInterceptors([...])` (functions `(request, next, context)`, `context.inject` bound to the document as the
   guards'), `httpResource(request, options)` giving a `resource`. On the server it forwards the cookies of the request
@@ -235,7 +237,7 @@ interceptors provided through DI.
    page and its examples (`'ready'` becoming `'resolved'`), the API pages, the plugin.
 3. ☑ The server wait per component and the transfer state of resources (core, ssr).
 4. ☑ Testing: `whenStable` and `createFixture` waiting for the resources loading (a registry for the tests only).
-5. ☐ The `@await` block: compiler, ssr-compiler (`_ssrAwait`), core, the language service, the grammar, the plugin.
+5. ☑ The `@await` block: compiler, ssr-compiler (`_ssrAwait`), core, the language service, the grammar, the plugin.
 6. ☐ `@xaendar/http`.
 
 ## 3. Component testing utilities

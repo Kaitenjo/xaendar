@@ -701,10 +701,20 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** A @placeholder, a @loading or an @error written twice after the same @defer.
 - **Fix:** Keep one of them: each block follows a @defer once, in any order.
 
-### `[Parser] @loading must follow the block of a @defer`
+### `[Parser] @loading must follow the block of a @defer or of an @await`
 
-- **Cause:** A @loading or an @error (`@error must follow the block of a @defer`) not right after a @defer or one of the blocks following it.
-- **Fix:** Write it right after the @defer: @defer (idle) { … } @loading { … } @error (error) { … }.
+- **Cause:** A @loading or an @error (`@error must follow the block of a @defer or of an @await`) not right after a @defer, an @await or one of the blocks following them.
+- **Fix:** Write it right after the block: @defer (idle) { … } @loading { … } @error (error) { … }, or @await (user) { … } @loading { … } @error (error) { … }.
+
+### `[Parser] @loading is declared twice for this @await`
+
+- **Cause:** An @await followed by two @loading blocks (or two @error: `@error is declared twice for this @await`).
+- **Fix:** Keep one of each: @await (user) { … } @loading { … } @error (error) { … }.
+
+### `[Parser] The @loading of an @await takes no parameters: it is rendered while one of its resources loads`
+
+- **Cause:** A @loading after an @await with parameters, as the minimum or after of the @loading of a @defer.
+- **Fix:** Remove the parentheses: @await (user) { … } @loading { … }.
 
 ### `[TypeChecker] The trigger "visible" watches the elements of the @placeholder, and this @defer renders none before its trigger: add a @placeholder holding an element, or name the element to watch with an element ref, such as hover(button)`
 

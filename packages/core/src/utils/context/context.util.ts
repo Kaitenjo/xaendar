@@ -506,9 +506,9 @@ export function blockAnchor(position: Node): Comment | null {
 }
 
 /**
- * Renders a branch of an `@if` or of a `@switch` inline into the scope holding the block (see `InlineBranch`): while it
- * renders, the nodes at its top, its bindings and its cleanups go to the slots of the branch, and its nodes are got with
- * the given strategy.
+ * Renders a branch of an `@if`, of a `@switch` or of an `@await` inline into the scope holding the block (see
+ * `InlineBranch`): while it renders, the nodes at its top, its bindings and its cleanups go to the slots of the branch,
+ * and its nodes are got with the given strategy.
  *
  * @param scope - The scope holding the block.
  * @param branch - The branch.

@@ -33,13 +33,15 @@ const UNCONDITIONAL_BRANCHES: ReadonlySet<string> = new Set(['else', 'empty', 'd
 
 /**
  * The branches that may follow the first one of a block, in any order and once each: the `@empty` of a `@for`, the
- * `@placeholder` of a `@client`, the `@catch` of a `@try`, the `@placeholder`, `@loading` and `@error` of a `@defer`.
+ * `@placeholder` of a `@client`, the `@catch` of a `@try`, the `@placeholder`, `@loading` and `@error` of a `@defer`,
+ * the `@loading` and `@error` of an `@await`.
  */
 const FOLLOWING_BRANCHES: ReadonlyMap<string, readonly string[]> = new Map([
   ['for', ['empty']],
   ['client', ['placeholder']],
   ['try', ['catch']],
-  ['defer', ['placeholder', 'loading', 'error']]
+  ['defer', ['placeholder', 'loading', 'error']],
+  ['await', ['loading', 'error']]
 ]);
 
 /**
@@ -681,8 +683,8 @@ function readDirective(reader: Reader): LayoutDirective {
 
 /**
  * Reads a control-flow block: an `@if` with its `@else if` and `@else` branches, a `@for`, a `@switch` with its cases, a
- * `@hydrate`, a `@client` with its `@placeholder`, a `@try` with its `@catch`, or a `@defer` with its `@placeholder`,
- * `@loading` and `@error`.
+ * `@hydrate`, a `@client` with its `@placeholder`, a `@try` with its `@catch`, a `@defer` with its `@placeholder`,
+ * `@loading` and `@error`, or an `@await` with its `@loading` and `@error`.
  *
  * @param reader - The reader, on the `@` opening the block.
  * @param readBody - Reads what the braces of a branch hold, up to the `}`, which is left to the caller of the function.
@@ -699,6 +701,7 @@ function readBlock<Body>(reader: Reader, readBody: (reader: Reader) => Body): La
     case 'client':
     case 'try':
     case 'defer':
+    case 'await':
       break;
 
     case 'switch':

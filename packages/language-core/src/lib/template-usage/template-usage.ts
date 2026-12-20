@@ -42,6 +42,12 @@ function collectReactiveNames(ast: readonly ASTNode[], metadatas: readonly Compo
       }
     },
     let: ({ name }) => names.add(name),
+    // The error of the @error of an @await is set again when another error is selected
+    awaitBlock: ({ error }) => {
+      if (error?.name) {
+        names.add(error.name);
+      }
+    },
     template: ({ parameters }) => {
       for (let i = 0; i < parameters.length; i++) {
         names.add(parameters[i].name);
@@ -192,6 +198,21 @@ function collectComponents(nodes: readonly ASTNode[], position: Pick<ComponentUs
           collectComponents(node.placeholder.children, { ...position, dynamic: true }, metadatas, reactive, components);
         }
 
+        if (node.loading) {
+          collectComponents(node.loading.children, { ...position, dynamic: true }, metadatas, reactive, components);
+        }
+
+        if (node.error) {
+          collectComponents(node.error.children, { ...position, dynamic: true }, metadatas, reactive, components);
+        }
+        break;
+
+      /*
+        Every part of an @await may be created by the browser: whatever reaches them, its resources load there (the
+        ones of a module or a service, without owner, only there), selecting another branch when their status changes
+      */
+      case ASTNodeType.Await:
+        collectComponents(node.children, { ...position, dynamic: true }, metadatas, reactive, components);
         if (node.loading) {
           collectComponents(node.loading.children, { ...position, dynamic: true }, metadatas, reactive, components);
         }

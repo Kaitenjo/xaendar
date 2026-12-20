@@ -1,0 +1,8 @@
+@await () { … }                       Expected an expression.
+@await (user) { … } @loading { … } @loading { … }
+                                      @loading is declared twice for this @await
+@await (user) { … } @loading (after 1s) { … }
+                                      The @loading of an @await takes no parameters: it is rendered while one of its resources loads
+@await (name) { … }                   Type 'Signal<string>' does not satisfy the expected type '{ (): unknown; status(): string; error(): unknown; hasValue(): boolean; }'.
+{ user().name }                       Object is possibly 'undefined'.    (outside of the content of the @await)
+@error (error) { { error.message } }  'error' is of type 'unknown'.

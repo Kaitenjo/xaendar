@@ -944,6 +944,81 @@ describe('getTemplateDiagnostics narrowed signals', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of an @await', () => {
+  beforeAll(() => {
+    project.write('src/account.ts', [
+      'import { CustomElement, WebComponent } from \'@xaendar/core\';',
+      'import type { Signal } from \'@xaendar/core/signals\';',
+      // The shape of the resources of core, which the stubs of the project leave out
+      'interface ReadonlyResource<T> { (): T; status(): string; error(): unknown; hasValue(): this is ReadonlyResource<Exclude<T, undefined>>; }',
+      'interface Resource<T> extends ReadonlyResource<T> { hasValue(): this is Resource<Exclude<T, undefined>>; reload(): boolean; }',
+      'type User = { name: string };',
+      '@WebComponent({ selector: \'my-account\', templateUrl: \'./account.html\' })',
+      'export class Account extends CustomElement {',
+      '  declare user: Resource<User | undefined>;',
+      '  declare posts: ReadonlyResource<string[] | undefined>;',
+      '  declare name: Signal<string>;',
+      '  declare ready: boolean;',
+      '  declare store: { user: Resource<User | undefined> };',
+      '}',
+      ''
+    ].join('\n'));
+  });
+
+  /**
+   * Analyzes a source as the template of `Account` and returns its diagnostics as the text they are reported on and their message.
+   */
+  const diagnoseAccount = async (source: string) => {
+    const analysis = await analyzeTemplate(project.path('src/account.html'), source, new Map([[project.path('src/account.ts'), ['Account']]]));
+    return getTemplateDiagnostics(analysis).map(({ span, message }) => [source.slice(span.start, span.end), message]);
+  };
+
+  it('narrows the value of every resource in its content, the error of its @error unknown, and keeps undefined outside', async () => {
+    const source = [
+      '@await (user, posts) { { user().name } { posts().length } } @loading { loading } @error (error) { { error } }',
+      '@await (user) { } @loading { { user().name } } @error (error) { { error.message } }',
+      '{ user().name }'
+    ].join('\n');
+
+    // The value keeps undefined out of the content, where the resource is not narrowed
+    expect(await diagnoseAccount(source)).toEqual([
+      ['user()', 'Object is possibly \'undefined\'.'],
+      ['error', '\'error\' is of type \'unknown\'.'],
+      ['user()', 'Object is possibly \'undefined\'.']
+    ]);
+  }, TIMEOUT);
+
+  it('rejects an expression that is no resource', async () => {
+    const diagnostics = await diagnoseAccount('@await (name) { }');
+
+    expect(diagnostics).toEqual([['name', expect.stringContaining('does not satisfy the expected type')]]);
+  }, TIMEOUT);
+
+  it('rejects an operand that is no resource, the expression checked whole', async () => {
+    const diagnostics = await diagnoseAccount('@await (ready ? name : user) { }');
+
+    expect(diagnostics).toEqual([['ready ? name : user', expect.stringContaining('does not satisfy the expected type')]]);
+  }, TIMEOUT);
+
+  it('narrows a resource listed by its name in the templates its content declares, and one reached through a member in its content', async () => {
+    const source = [
+      '@await (user, store.user) {',
+      '  <template row()>{ user().name }</template>',
+      '  @render row();',
+      '  { store.user().name }',
+      '}'
+    ].join('\n');
+
+    expect(await diagnoseAccount(source)).toEqual([]);
+  }, TIMEOUT);
+
+  it('reports once, where it is written, the error of a resource written on several lines', async () => {
+    const diagnostics = await diagnoseAccount('@await (store\n  .usr) { }');
+
+    expect(diagnostics).toEqual([['usr', expect.stringContaining('Property \'usr\' does not exist')]]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of the iterable of a @for', () => {
   beforeAll(() => {
     project.write('src/listing.ts', [

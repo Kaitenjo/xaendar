@@ -137,6 +137,7 @@
       "templates/let": "@let",
       "templates/try": "@try e @catch",
       "templates/defer": "@defer",
+      "templates/await": "@await",
       "templates/element-refs": "Element ref",
       "templates/conditional-bindings": "Binding condizionali",
       "templates/reusable-templates": "Template e @render",
@@ -2469,7 +2470,7 @@
         "loadingErrorData": {
           "title": "Caricamento, errore, dati",
           "example1": "Caricare un utente",
-          "p1": "<code>params</code> legge <code>selected</code>: <code>undefined</code> non carica niente (<code>'idle'</code>), ogni altro id chiama il loader con quell'id e un <code>AbortSignal</code>. Un <code>@switch</code> su <code>user.status()</code> sceglie cosa mostrare. Il loader gira senza tracciamento: solo <code>params</code> decide quando gira di nuovo. <code>reload()</code> ricarica lo stesso utente, tenendo il valore nel frattempo (<code>'reloading'</code>).",
+          "p1": "<code>params</code> legge <code>selected</code>: <code>undefined</code> non carica niente (<code>'idle'</code>), ogni altro id chiama il loader con quell'id e un <code>AbortSignal</code>. Un <code>@switch</code> su <code>user.status()</code> sceglie cosa mostrare. Il blocco <a href=\"/it/templates/await\"><code>@await</code></a> fa la stessa scelta, con il contenuto che legge il valore senza <code>undefined</code>. Il loader gira senza tracciamento: solo <code>params</code> decide quando gira di nuovo. <code>reload()</code> ricarica lo stesso utente, tenendo il valore nel frattempo (<code>'reloading'</code>).",
           "p2": "<code>owner: this</code> lega la risorsa al componente: carica quando il componente è connesso, con gli input impostati, e la richiesta in corso viene annullata quando il componente viene distrutto, così nessuna risposta arriva a un componente che non c'è più. Tolto con le API del DOM, il componente è solo sospeso: la richiesta prosegue, e i params cambiati nel frattempo vengono caricati al suo ritorno."
         },
         "requestsThatOvertakeEach": {
@@ -4317,6 +4318,61 @@
           "td6": "Guarda l’elemento indicato dall’element ref, <code>visible</code> con le opzioni del suo observer."
         }
       },
+      "await": {
+        "eyebrow": "Template",
+        "title": "@await",
+        "lead": "Un blocco <code>@await</code> mostra i dati caricati da una o più <a href=\"/it/patterns/async-data\"><code>resource()</code></a>: il suo contenuto quando ognuna ha un valore, letto senza <code>undefined</code>, il <code>@loading</code> che lo segue mentre una carica, l'<code>@error</code> quando una fallisce, con il suo errore.",
+        "when": "<strong>Quando serve</strong>: ogni volta che una parte della pagina mostra ciò che restituisce una richiesta. La stessa scelta scritta con un <code>@if</code> o uno <code>@switch</code> su <code>status()</code> richiede un ramo per ogni stato e un controllo di ogni valore, che l'editor legge comunque come possibilmente <code>undefined</code>.",
+        "syntax": {
+          "title": "La sintassi",
+          "p1": "Tra parentesi le resource, separate da virgole: qualsiasi espressione che dà una resource, come <code>user</code> o <code>store.posts</code>, non chiamata. Nel contenuto ognuna si legge come un signal che contiene il suo valore: l'editor la restringe tramite <code>hasValue()</code>, quindi <code>user().name</code> non richiede <code>?.</code>. Fuori dal blocco il valore torna possibilmente <code>undefined</code>. Un <code>&lt;template&gt;</code> dichiarato nel contenuto legge ristretta una resource elencata per nome, non una raggiunta tramite un membro, come <code>store.posts</code>.",
+          "p2": "<code>@loading</code> e <code>@error</code> sono facoltativi e seguono il blocco, ognuno al massimo una volta, in qualsiasi ordine. <code>@loading</code> non prende parametri; <code>@error</code> dà all'errore un nome tra parentesi, facoltativo come in <code>catch {}</code>, di tipo <code>unknown</code>: va ristretto prima di leggerne i membri."
+        },
+        "selection": {
+          "title": "Quale ramo viene mostrato",
+          "p1": "Il blocco legge lo stato di ogni resource e mostra il primo ramo che si applica:",
+          "li1": "<code>@error</code>, quando una di esse è in <code>'error'</code>: l'errore è quello della prima di queste resource nell'elenco;",
+          "li2": "<code>@loading</code>, quando una di esse è <code>'loading'</code>, o <code>'reloading'</code> senza un valore;",
+          "li3": "il contenuto, quando ognuna ha un valore (<code>hasValue()</code>), anche una <code>'idle'</code> che ha il suo <code>defaultValue</code>;",
+          "li4": "niente altrimenti: una resource il cui valore è <code>undefined</code>, come una <code>'idle'</code> senza <code>defaultValue</code>, i cui params hanno dato <code>undefined</code>.",
+          "p2": "Una resource ricaricata con <code>reload()</code> è <code>'reloading'</code> con il suo valore, e tiene il contenuto: i suoi elementi restano, legati al valore mostrato, e il nuovo valore lo sostituisce quando arriva. Leggi <code>isLoading()</code> nel contenuto per mostrare l'aggiornamento. Nuovi params caricano da capo, mostrando di nuovo il <code>@loading</code>:"
+        },
+        "failure": {
+          "title": "Errori delle resource",
+          "p1": "L'<code>@error</code> viene mostrato con l'errore che il loader ha lanciato o con cui ha rifiutato, quello della prima resource in errore nell'elenco: quando una resource che la precede fallisce mentre è mostrato, l'errore cambia e si aggiorna solo ciò che lo legge. Quando la resource carica di nuovo, con <code>reload()</code> o nuovi params, il blocco mostra <code>@loading</code> e poi il contenuto.",
+          "p2": "Senza un <code>@error</code>, il blocco non mostra niente e segnala l'errore, come un errore che nessun codice cattura, ogni volta che inizia a mostrarlo. Il render non lo lancia mai: un <code>@try</code> attorno al blocco non lo cattura, perché una resource fallisce dopo il render."
+        },
+        "ssr": {
+          "title": "Con il rendering lato server",
+          "p1": "Il server attende le resource del componente, poi renderizza il ramo che selezionano. Nel browser il blocco lo adotta quando seleziona lo stesso ramo: una resource con una <code>key</code> prende il valore, o l'errore, trasferito dal server, quindi il contenuto viene adottato e niente carica di nuovo. Una resource senza <code>key</code> carica di nuovo nel browser: il blocco mostra il suo <code>@loading</code>, con un avviso, poi il contenuto."
+        },
+        "errors": {
+          "title": "Errori"
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "callout1": {
+            "heading": "Una resource senza owner",
+            "body": "<p>Sul server si attende solo una resource con un <code>owner</code>: una creata senza resta <code>'idle'</code>, e il blocco non renderizza niente, o il suo contenuto con il <code>defaultValue</code> della resource, finché il browser non la carica.</p>"
+          },
+          "callout2": {
+            "heading": "Un contenuto che cambia le sue resource",
+            "body": "<p>Un ramo che cambia i params delle resource per cui è mostrato, selezionando un altro ramo a ogni render, viene renderizzato al massimo 16 volte di fila, poi il blocco lancia un errore: decidi i params fuori dal blocco.</p>"
+          },
+          "callout3": {
+            "heading": "Non in un tag",
+            "body": "<p><code>@await</code> è un blocco del contenuto: non può scegliere i binding di un tag, come fa un binding condizionale.</p>"
+          }
+        },
+        "summary": {
+          "title": "Riepilogo",
+          "th1": "Sintassi",
+          "th2": "Descrizione",
+          "td1": "Renderizza il suo contenuto quando ogni resource ha un valore, ognuna letta senza <code>undefined</code>; <code>reload()</code> lo tiene.",
+          "td2": "Renderizzato mentre una resource carica, o ricarica senza un valore.",
+          "td3": "Renderizzato quando una resource fallisce, con l'errore della prima che fallisce, di tipo <code>unknown</code>; senza, l'errore viene segnalato."
+        }
+      },
       "reusableTemplates": {
         "eyebrow": "Template",
         "title": "Template riutilizzabili con @render",
@@ -5858,9 +5914,17 @@
       "cause": "Un @placeholder, un @loading o un @error scritto due volte dopo lo stesso @defer.",
       "fix": "Tienine uno: ogni blocco segue un @defer una volta, in qualunque ordine."
     },
-    "[Parser] @loading must follow the block of a @defer": {
-      "cause": "Un @loading, o un @error, non si trova subito dopo un @defer o uno dei blocchi che lo seguono.",
-      "fix": "Scrivilo subito dopo il @defer: @defer (idle) { … } @loading { … } @error (error) { … }."
+    "[Parser] @loading must follow the block of a @defer or of an @await": {
+      "cause": "Un @loading, o un @error, non subito dopo un @defer, un @await o uno dei blocchi che li seguono.",
+      "fix": "Scrivilo subito dopo il blocco: @defer (idle) { … } @loading { … } @error (error) { … }, oppure @await (user) { … } @loading { … } @error (error) { … }."
+    },
+    "[Parser] @loading is declared twice for this @await": {
+      "cause": "Un @await seguito da due blocchi @loading.",
+      "fix": "Tieni un solo @loading: viene mostrato mentre una qualsiasi delle resource carica."
+    },
+    "[Parser] The @loading of an @await takes no parameters: it is rendered while one of its resources loads": {
+      "cause": "Un @loading dopo un @await con parametri, come il minimum o l'after del @loading di un @defer.",
+      "fix": "Togli le parentesi: @await (user) { … } @loading { … }."
     },
     "[TypeChecker] The trigger \"visible\" watches the elements of the @placeholder, and this @defer renders none before its trigger: add a @placeholder holding an element, or name the element to watch with an element ref, such as hover(button)": {
       "cause": "Un @defer con visible, interaction o hover senza @placeholder, o con uno che non renderizza elementi (solo testo): quei trigger guardano gli elementi del @placeholder, quindi non scatterebbero mai.",
@@ -5961,6 +6025,10 @@
     "Error: A @for rendered 16 times in a row: its rows keep changing its items": {
       "cause": "Quando le righe vengono renderizzate, una riga scrive il signal letto dagli elementi (aggiungendo o sostituendo un elemento da un componente figlio o dall’onInit di una direttiva), e ogni render li cambia ancora: il @for renderizza di nuovo dopo ogni scrittura e si ferma dopo 16 render.",
       "fix": "Calcola gli elementi nel componente, prima che il @for li renderizzi: una riga non dovrebbe scrivere la lista a cui appartiene."
+    },
+    "Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one": {
+      "cause": "Un ramo dell'@await cambia, mentre si renderizza, i params delle resource che attende, selezionando un altro ramo, il cui render li cambia di nuovo.",
+      "fix": "Decidi i params delle resource fuori dal blocco, nella classe o in ciò che fa un utente, mai in ciò che renderizza un ramo."
     },
     "'task' is a template variable, not a signal: remove the parentheses and read it as task, since the variables of a template (@for, @let, parameters of a template) hold their values": {
       "cause": "Una variabile di @for, una @let o un parametro di un template chiamati come una funzione, qui nell’espressione di track: contengono valori, non signal.",

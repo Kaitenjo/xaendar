@@ -462,6 +462,53 @@ describe('Generator', () => {
     expect(code).not.toMatch(/this\.(render|div0Children|if1|for2)\b/);
   });
 
+  it('renders an @await as a block of three branches, a missing @loading null, the content of its @error declaring the error it reads', async () => {
+    const code = await generate('<td>@await (user) { <b>{ user().name }</b> } @error (e) { <i>{ e }</i> }</td>@await (a, b) { <u></u> } @loading { <s></s> } @await (c) { x } @error { <p></p> }<p></p>', ['user', 'a', 'b', 'c']);
+
+    expect(code).toContain([
+      'const await1$await = {',
+      '  resources: [await1$resource0, await1$resource1],',
+      '  update: _runAwait,',
+      '  effect: 0,',
+      '  branches: [{ block: await1, base: 8, size: 1, nodes: [0] }, { block: loading1, base: 8, size: 1, nodes: [0] }]',
+      '};'
+    ].join('\n'));
+    expect(code).toContain([
+      '  branches: [',
+      '    { block: await2, base: 9, size: 1, nodes: [0] },',
+      '    null,',
+      '    { block: error2, base: 9, size: 1, nodes: [0] }',
+      '  ]'
+    ].join('\n'));
+    expect(code).toContain([
+      'const td0__await0$await = {',
+      '  resources: [td0__await0$resource0],',
+      '  last: true,',
+      '  container: 2,',
+      '  update: _runAwait,',
+      '  effect: 2,',
+      '  branches: [',
+      '    { block: td0__await0, base: 10, size: 2, nodes: [1], sites: [td0__await0__b0$text0$binding] },',
+      '    null,',
+      '    { block: td0__error0, variable: 5, id: 0 }',
+      '  ]',
+      '};'
+    ].join('\n'));
+    expect(code).toContain('const _layout1 = { size: 9, nodes: 6, bindings: 7, sites: [td0__error0__i0$text0$binding], variables: [\'e\'] };');
+    expect(code).toContain('_await(root, context, null, await1$await);');
+    expect(code).toContain('_await(td0, context, null, td0__await0$await);');
+    expect(code).toContain([
+      'function td0__error0(td0__error0, parentContext, anchor, nodeStrategy, error) {',
+      '  const context = _scope(parentContext, _layout1, nodeStrategy);',
+      '  context[5] = error;',
+      '  _renderPlainElement(td0__error0, context, null, td0__error0__i0$element);',
+      '  return context;',
+      '}'
+    ].join('\n'));
+    expect(code).toContain('function await1$resource1(context) {\n  return this.b;\n}');
+    expect(code).toContain('function td0__await0__b0$text0(context) {\n  return this.user().name;\n}');
+  });
+
   it('renders the content of every flow-control block before the anchor of the block', async () => {
     const code = await generate('@if (a) { <i></i> }@switch (m) { @case (1) { <b></b> } @default { <u></u>@if (n) { <s></s> } } }@for (i of items; track i) { <li></li> }<p></p>');
 

@@ -137,6 +137,7 @@
       "templates/let": "@let",
       "templates/try": "@try and @catch",
       "templates/defer": "@defer",
+      "templates/await": "@await",
       "templates/element-refs": "Element refs",
       "templates/conditional-bindings": "Conditional bindings",
       "templates/reusable-templates": "Templates and @render",
@@ -2469,7 +2470,7 @@
         "loadingErrorData": {
           "title": "Loading, error, data",
           "example1": "Loading a user",
-          "p1": "<code>params</code> reads <code>selected</code>: <code>undefined</code> loads nothing (<code>'idle'</code>), any other id calls the loader with it and an <code>AbortSignal</code>. An <code>@switch</code> over <code>user.status()</code> picks what to show. The loader runs untracked: only <code>params</code> decides when it runs again. <code>reload()</code> loads the same user again, the value kept meanwhile (<code>'reloading'</code>).",
+          "p1": "<code>params</code> reads <code>selected</code>: <code>undefined</code> loads nothing (<code>'idle'</code>), any other id calls the loader with it and an <code>AbortSignal</code>. An <code>@switch</code> over <code>user.status()</code> picks what to show. The <a href=\"/en/templates/await\"><code>@await</code></a> block makes the same choice, its content reading the value without <code>undefined</code>. The loader runs untracked: only <code>params</code> decides when it runs again. <code>reload()</code> loads the same user again, the value kept meanwhile (<code>'reloading'</code>).",
           "p2": "<code>owner: this</code> ties the resource to the component: it loads once the component is connected, its inputs set, and the request in progress is aborted when the component is destroyed, so that no answer arrives for a component that is gone. Removed with the DOM APIs, the component is only suspended: the request goes on, and the params changed meanwhile load at its return."
         },
         "requestsThatOvertakeEach": {
@@ -4317,6 +4318,61 @@
           "td6": "Watches the element the element ref names, <code>visible</code> with the options of its observer."
         }
       },
+      "await": {
+        "eyebrow": "Templates",
+        "title": "@await",
+        "lead": "An <code>@await</code> block shows data loaded by one or more <a href=\"/en/patterns/async-data\"><code>resource()</code></a>s: its content once every one holds a value, read without <code>undefined</code>, the <code>@loading</code> following it while one loads, the <code>@error</code> when one fails, with its error.",
+        "when": "<strong>When it is needed</strong>: whenever a part of a page shows what a request returns. The same choice written with an <code>@if</code> or an <code>@switch</code> over <code>status()</code> needs a branch for each state and a check of each value, which the editor still reads as possibly <code>undefined</code>.",
+        "syntax": {
+          "title": "The syntax",
+          "p1": "Between parentheses the resources, separated by commas: any expression giving a resource, as <code>user</code> or <code>store.posts</code>, not called. In the content each one is read as a signal holding its value: the editor narrows it through <code>hasValue()</code>, so <code>user().name</code> needs no <code>?.</code>. Outside of the block the value is again possibly <code>undefined</code>. A <code>&lt;template&gt;</code> declared in the content reads narrowed a resource listed by its name, not one reached through a member, as <code>store.posts</code>.",
+          "p2": "<code>@loading</code> and <code>@error</code> are optional and follow the block, each at most once, in any order. <code>@loading</code> takes no parameters; <code>@error</code> gives the error a name between parentheses, optional as in <code>catch {}</code>, typed <code>unknown</code>: narrow it before reading its members."
+        },
+        "selection": {
+          "title": "Which branch is shown",
+          "p1": "The block reads the state of every resource, and shows the first branch that applies:",
+          "li1": "<code>@error</code>, when one of them is in <code>'error'</code>: the error is the one of the first such resource in the list;",
+          "li2": "<code>@loading</code>, when one of them is <code>'loading'</code>, or <code>'reloading'</code> without a value;",
+          "li3": "the content, when every one holds a value (<code>hasValue()</code>), an <code>'idle'</code> one holding its <code>defaultValue</code> too;",
+          "li4": "nothing otherwise: a resource whose value is <code>undefined</code>, as one <code>'idle'</code> without a <code>defaultValue</code>, whose params gave <code>undefined</code>.",
+          "p2": "A resource reloaded by <code>reload()</code> is <code>'reloading'</code> with its value, and keeps the content: its elements stay, bound to the value shown, and the new value replaces it once it arrives. Read <code>isLoading()</code> in the content to show the refresh. New params load from scratch, the <code>@loading</code> shown again:"
+        },
+        "failure": {
+          "title": "Errors of the resources",
+          "p1": "The <code>@error</code> is shown with the error the loader threw or rejected with, the one of the first resource in error in the list: when a resource before it fails while it is shown, the error changes and only what reads it is updated. Once the resource loads again, by <code>reload()</code> or new params, the block shows <code>@loading</code> then the content.",
+          "p2": "Without an <code>@error</code>, the block shows nothing and reports the error, as an error no code catches, each time it starts showing it. The render never throws it: a <code>@try</code> around the block does not catch it, since a resource fails after the render."
+        },
+        "ssr": {
+          "title": "With server-side rendering",
+          "p1": "The server waits for the resources of the component, then renders the branch they select. In the browser the block adopts it when it selects the same branch: a resource with a <code>key</code> takes the value, or the error, the server transferred, so the content is adopted and nothing loads again. A resource without <code>key</code> loads again in the browser: the block shows its <code>@loading</code>, with a warning, then the content."
+        },
+        "errors": {
+          "title": "Errors"
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "callout1": {
+            "heading": "A resource without owner",
+            "body": "<p>On the server only a resource with an <code>owner</code> is waited for: one created without it stays <code>'idle'</code>, and the block renders nothing, or its content with the <code>defaultValue</code> of the resource, until the browser loads it.</p>"
+          },
+          "callout2": {
+            "heading": "A content changing its resources",
+            "body": "<p>A branch that changes the params of the resources it is shown for, selecting another branch at each render, is rendered at most 16 times in a row, then the block throws: decide the params outside of the block.</p>"
+          },
+          "callout3": {
+            "heading": "Not in a tag",
+            "body": "<p><code>@await</code> is a block of the content: it cannot choose the bindings of a tag, as a conditional binding does.</p>"
+          }
+        },
+        "summary": {
+          "title": "Summary",
+          "th1": "Syntax",
+          "th2": "Description",
+          "td1": "Renders its content once every resource holds a value, each read without <code>undefined</code>; <code>reload()</code> keeps it.",
+          "td2": "Rendered while a resource loads, or reloads without a value.",
+          "td3": "Rendered when a resource fails, with the error of the first one failing, typed <code>unknown</code>; without it the error is reported."
+        }
+      },
       "reusableTemplates": {
         "eyebrow": "Templates",
         "title": "Reusable templates with @render",
@@ -5858,9 +5914,17 @@
       "cause": "A @placeholder, a @loading or an @error written twice after the same @defer.",
       "fix": "Keep one of them: each block follows a @defer once, in any order."
     },
-    "[Parser] @loading must follow the block of a @defer": {
-      "cause": "A @loading, or an @error, not right after a @defer or one of the blocks following it.",
-      "fix": "Write it right after the @defer: @defer (idle) { … } @loading { … } @error (error) { … }."
+    "[Parser] @loading must follow the block of a @defer or of an @await": {
+      "cause": "A @loading, or an @error, not right after a @defer, an @await or one of the blocks following them.",
+      "fix": "Write it right after the block: @defer (idle) { … } @loading { … } @error (error) { … }, or @await (user) { … } @loading { … } @error (error) { … }."
+    },
+    "[Parser] @loading is declared twice for this @await": {
+      "cause": "An @await followed by two @loading blocks.",
+      "fix": "Keep one @loading: it is shown while any of the resources loads."
+    },
+    "[Parser] The @loading of an @await takes no parameters: it is rendered while one of its resources loads": {
+      "cause": "A @loading after an @await with parameters, as the minimum or after of the @loading of a @defer.",
+      "fix": "Remove the parentheses: @await (user) { … } @loading { … }."
     },
     "[TypeChecker] The trigger \"visible\" watches the elements of the @placeholder, and this @defer renders none before its trigger: add a @placeholder holding an element, or name the element to watch with an element ref, such as hover(button)": {
       "cause": "A @defer with visible, interaction or hover without a @placeholder, or with one rendering no element (only text): those triggers watch the elements of the @placeholder, so they would never fire.",
@@ -5961,6 +6025,10 @@
     "Error: A @for rendered 16 times in a row: its rows keep changing its items": {
       "cause": "When rows render, a row writes the signal the items read (adding or replacing an item from a child component or a directive's onInit), and every render changes them again: the @for renders again after each write, and stops after 16 renders.",
       "fix": "Compute the items in the component, before the @for renders them: a row should not write the list it belongs to."
+    },
+    "Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one": {
+      "cause": "A branch of the @await changes, while it renders, the params of the resources it waits for, selecting another branch, whose render changes them again.",
+      "fix": "Decide the params of the resources outside of the block, in the class or in what a user does, never in what a branch renders."
     },
     "'task' is a template variable, not a signal: remove the parentheses and read it as task, since the variables of a template (@for, @let, parameters of a template) hold their values": {
       "cause": "A variable of @for, a @let or a parameter of a template called as a function, here in the track expression: they hold values, not signals.",

@@ -250,7 +250,7 @@
       ]
     },
     "control-flow": {
-      "begin": "(@(?:if|else\\s+if|for|switch|case))\\s*(\\()",
+      "begin": "(@(?:if|else\\s+if|for|switch|case|await))\\s*(\\()",
       "beginCaptures": {
         "1": { "name": "keyword.control.xaendar" },
         "2": { "name": "punctuation.section.condition.begin.xaendar" }

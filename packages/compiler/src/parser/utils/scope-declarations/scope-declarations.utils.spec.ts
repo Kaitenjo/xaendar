@@ -117,6 +117,9 @@ describe('isStructuralElement', () => {
       ['two @let in a @defer', '@defer { @let qq = 1; @let qq = 2; }', 'qq', 'a @let', 'a @let'],
       ['two @let in the @placeholder of a @defer', '@defer { x } @placeholder { @let qq = 1; @let qq = 2; }', 'qq', 'a @let', 'a @let'],
       ['two @let in the @loading of a @defer', '@defer { x } @loading { @let qq = 1; @let qq = 2; }', 'qq', 'a @let', 'a @let'],
+      ['two @let in an @await', '@await (a) { @let qq = 1; @let qq = 2; }', 'qq', 'a @let', 'a @let'],
+      ['two @let in the @loading of an @await', '@await (a) { x } @loading { @let qq = 1; @let qq = 2; }', 'qq', 'a @let', 'a @let'],
+      ['the error of the @error of an @await and a @let in it', '@await (a) { x } @error (err) { @let err = 1; }', 'err', 'the error of @error', 'a @let'],
       ['two element refs in the content of an element a structural directive is applied to', '<div *shown><p #qq></p><b #qq></b></div>', 'qq', 'an element ref', 'an element ref'],
       ['two @let in a block inside an element', '<div>@if (x) { @let qq = 1; <p>@let qq = 2;</p> }</div>', 'qq', 'a @let', 'a @let']
     ])('rejects %s in one scope, on the second one', (_description, template, name, first, second) => {

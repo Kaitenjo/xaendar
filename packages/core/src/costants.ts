@@ -257,12 +257,13 @@ export const HEADER = 5;
 export const CONTAINER_SLOTS = 3;
 /**
  * The slot of a container, from its first one, holding what the block shows: the scope of its content, `null`, the
- * rows of a `@for`, the branch of an `@if` or of a `@switch` rendered inline (see `InlineBranch`).
+ * rows of a `@for`, the branch of an `@if`, of a `@switch` or of an `@await` rendered inline (see `InlineBranch`).
  */
 export const CONTENT = 0;
 /**
- * The slot of the container of an `@if` or of a `@switch` holding the index of the branch rendered: `null` when it
- * renders none, `-1` before its first run, which adopts the nodes of the server.
+ * The slot of the container of an `@if`, of a `@switch` or of an `@await` holding the index of the branch rendered:
+ * `null` when it renders none, `-1` before its first run, which adopts the nodes of the server. An `@await` keeps the
+ * index of a branch it does not declare, which renders nothing.
  */
 export const BRANCH = 1;
 /**
@@ -418,11 +419,18 @@ export const _SSR_MARKERS = {
    * A `@defer`, holding its `@placeholder`, if any, which the browser adopts and replaces with the content of the block
    * once a trigger fires: `<!--xd-d-->…<!--/xd-d-->`.
    */
-  defer: 'xd-d'
+  defer: 'xd-d',
+  /**
+   * An `@await`, its detail the branch rendered: `0` the content, `1` the `@loading`, `2` the `@error`, written even when
+   * the block declares no such branch and renders nothing, none when no branch is selected:
+   * `<!--xd-a:0-->…<!--/xd-a-->`.
+   */
+  await: 'xd-a'
 } as const;
 
 /**
- * The most renders of an `@if`, a `@switch` or a `@for` in one run of its effect: past them, what it renders keeps
- * changing what it reads (its conditions, its items), and the block throws instead of rendering forever.
+ * The most renders of an `@if`, a `@switch`, an `@await` or a `@for` in one run of its effect: past them, what it renders
+ * keeps changing what it reads (its conditions, its resources, its items), and the block throws instead of rendering
+ * forever.
  */
 export const MAX_BLOCK_RENDERS = 16;

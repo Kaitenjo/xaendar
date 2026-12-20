@@ -12,9 +12,9 @@ export type LayoutBlock<Body> = {
    */
   readonly kind: 'block';
   /**
-   * The keyword opening the block: `if`, `for`, `switch`, `hydrate`, `client`, `try` or `defer`.
+   * The keyword opening the block: `if`, `for`, `switch`, `hydrate`, `client`, `try`, `defer` or `await`.
    */
-  readonly keyword: 'if' | 'for' | 'switch' | 'hydrate' | 'client' | 'try' | 'defer';
+  readonly keyword: 'if' | 'for' | 'switch' | 'hydrate' | 'client' | 'try' | 'defer' | 'await';
   /**
    * The expression a `@switch` is on, `undefined` for the other blocks.
    */

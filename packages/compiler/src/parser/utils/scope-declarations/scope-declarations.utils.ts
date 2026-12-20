@@ -179,6 +179,17 @@ function assertUniqueInNested(nodes: readonly ASTNode[]): void {
         }
         break;
 
+      case ASTNodeType.Await:
+        assertUniqueInScope(node.children, new Map());
+        if (node.loading) {
+          assertUniqueInScope(node.loading.children, new Map());
+        }
+
+        if (node.error) {
+          assertUniqueInScope(node.error.children, declareError(node.error.name, '@error'));
+        }
+        break;
+
       case ASTNodeType.Template:
         assertUniqueInScope(node.children, new Map(node.parameters.map(({ name }) => [name, 'a parameter of the template'])));
         break;

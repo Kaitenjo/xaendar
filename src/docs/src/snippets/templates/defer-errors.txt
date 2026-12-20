@@ -9,7 +9,7 @@
                                       @loading is declared twice for this @defer
 @defer { … } @placeholder (after 1s) { … }
                                       Unknown parameter "after 1s" of @placeholder: use minimum followed by a duration, such as minimum 500ms
-@loading { … }                        @loading must follow the block of a @defer
+@loading { … }                        @loading must follow the block of a @defer or of an @await
 @defer (visible) { … }                The trigger "visible" watches the elements of the @placeholder, and this @defer renders none before its trigger: add a @placeholder holding an element, or name the element to watch with an element ref, such as hover(button)
 @defer (hover(title)) { … }           Type 'string' does not satisfy the expected type 'Element'.
 @error (error) { { error.message } }  'error' is of type 'unknown'.

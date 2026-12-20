@@ -26,6 +26,10 @@ describe('findEvent', () => {
     ['in the @placeholder of a @defer', '@defer (idle) { <b></b> } @placeholder { <b (x)="f()"></b> }'],
     ['in the @loading of a @defer', '@defer (idle) { <b></b> } @placeholder { <b></b> } @loading { <b (x)="f()"></b> }'],
     ['in the @error of a @defer', '@defer (idle) { <b></b> } @loading { <b></b> } @error { <b (x)="f()"></b> }'],
+    ['in an @await', '@await (a) { <b (x)="f()"></b> }'],
+    ['in the @loading of an @await', '@await (a) { <b></b> } @loading { <b (x)="f()"></b> }'],
+    ['in the @error of an @await', '@await (a) { <b></b> } @loading { <b></b> } @error { <b (x)="f()"></b> }'],
+    ['in the @error of an @await without @loading', '@await (a) { <b></b> } @error { <b (x)="f()"></b> }'],
     ['in a conditional binding', '<a @if (b) { (x)="f()" }></a>'],
     ['in a later branch of a conditional binding', '<a @if (b) { c="1" } @else { (x)="f()" }></a>'],
     ['in a @switch binding', '<a @switch (b) { @case (1) { (x)="f()" } }></a>'],
@@ -44,6 +48,7 @@ describe('findEvent', () => {
     ['in a @if without an alternate', '@if (a) { <b></b> }'],
     ['in a @for without @empty, and in one with an @empty without listeners', '@for (item of items; track item) { <b></b> } @for (item of items; track item) { } @empty { <b></b> }'],
     ['in a @defer without the blocks following it', '@defer (idle) { <b></b> }'],
+    ['in an @await without the blocks following it', '@await (a) { <b></b> }'],
     ['in a @render, a @let and an interpolation', '@let a = 1; { a } @render row()']
   ])('finds nothing %s', (_case, template) => {
     expect(findEvent(parse(template))).toBeUndefined();

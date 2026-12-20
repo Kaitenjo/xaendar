@@ -80,6 +80,7 @@ describe('Parser', () => {
     ['a @render in a <textarea>', '<textarea>@render row()</textarea>', '@render row()'],
     ['an element with a structural directive in a <textarea>', '<textarea><span *shown>x</span></textarea>', '<span *shown>x</span>'],
     ['a block in a <noscript>', '<noscript>@defer { x }</noscript>', '@defer { x }'],
+    ['an @await in a <title>', '<title>@await (page) { { page().title } }</title>', '@await (page) { { page().title } }'],
     ['an @if in a <textarea> of an SVG <title>, whose children the parser of the browser reads as HTML', '<svg><title><textarea>@if (a) { x }</textarea></title></svg>', '@if (a) { x }'],
     ['an @if in an <xmp> of an SVG <desc>', '<svg><desc><xmp>@if (a) { x }</xmp></desc></svg>', '@if (a) { x }'],
     ['an @if in a <textarea> of a MathML <mtext>', '<math><mtext><textarea>@if (a) { x }</textarea></mtext></math>', '@if (a) { x }'],

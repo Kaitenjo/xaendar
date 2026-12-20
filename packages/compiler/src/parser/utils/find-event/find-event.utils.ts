@@ -56,6 +56,11 @@ function findNodeEvent(node: ASTNode): EventNode | undefined {
         ?? (node.loading ? findEvent(node.loading.children) : undefined)
         ?? (node.error ? findEvent(node.error.children) : undefined);
 
+    case ASTNodeType.Await:
+      return findEvent(node.children)
+        ?? (node.loading ? findEvent(node.loading.children) : undefined)
+        ?? (node.error ? findEvent(node.error.children) : undefined);
+
     default:
       // Texts, interpolations, imports, @render and @let declare no listener
       return undefined;

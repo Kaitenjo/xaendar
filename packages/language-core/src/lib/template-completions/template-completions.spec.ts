@@ -227,10 +227,11 @@ describe('getTemplateKeywordCompletions', () => {
       { name: '@client', kind: 'keyword', sortText: '4', replacementSpan, snippet: '@client {\n\t$0\n}', retrigger: false },
       { name: '@try', kind: 'keyword', sortText: '5', replacementSpan, snippet: '@try {\n\t$1\n} @catch (${2:error}) {\n\t$0\n}', retrigger: false },
       { name: '@defer', kind: 'keyword', sortText: '6', replacementSpan, snippet: '@defer (${1:idle}) {\n\t$0\n}', retrigger: false },
-      { name: '@render', kind: 'keyword', sortText: '7', replacementSpan, snippet: '@render $1($0)', retrigger: false },
-      { name: '@let', kind: 'keyword', sortText: '8', replacementSpan, snippet: '@let $1 = $0;', retrigger: false },
-      { name: '@else', kind: 'keyword', sortText: '9', replacementSpan, snippet: '@else {\n\t$0\n}', retrigger: false },
-      { name: '@else if', kind: 'keyword', sortText: '10', replacementSpan, snippet: '@else if ($1) {\n\t$0\n}', retrigger: true }
+      { name: '@await', kind: 'keyword', sortText: '7', replacementSpan, snippet: '@await ($1) {\n\t$0\n}', retrigger: true },
+      { name: '@render', kind: 'keyword', sortText: '8', replacementSpan, snippet: '@render $1($0)', retrigger: false },
+      { name: '@let', kind: 'keyword', sortText: '9', replacementSpan, snippet: '@let $1 = $0;', retrigger: false },
+      { name: '@else', kind: 'keyword', sortText: '10', replacementSpan, snippet: '@else {\n\t$0\n}', retrigger: false },
+      { name: '@else if', kind: 'keyword', sortText: '11', replacementSpan, snippet: '@else if ($1) {\n\t$0\n}', retrigger: true }
     ]);
   });
 
@@ -242,6 +243,12 @@ describe('getTemplateKeywordCompletions', () => {
       expect.objectContaining({ name: '@placeholder', snippet: '@placeholder {\n\t$0\n}' }),
       expect.objectContaining({ name: '@error', snippet: '@error (${1:error}) {\n\t$0\n}' })
     ]);
+  });
+
+  it('proposes the @loading and the @error following an @await not written yet, the @loading taking no parameters', () => {
+    const source = '@await (user) {\n} @error (failure) {\n}\n@';
+
+    expect(keywordsOf(source, source.length)?.at(-1)).toEqual(expect.objectContaining({ name: '@loading', snippet: '@loading {\n\t$0\n}', retrigger: false }));
   });
 
   it('proposes only @catch after a @try block, with the name of its error to fill', () => {
@@ -257,7 +264,7 @@ describe('getTemplateKeywordCompletions', () => {
   });
 
   it('leaves out the blocks of the rendering on the server in a project that does not declare it, sorting the others from the first', () => {
-    expect(namesIn('keywords-without-ssr', {})).toEqual([['@if', '0'], ['@for', '1'], ['@switch', '2'], ['@try', '3'], ['@defer', '4'], ['@render', '5'], ['@let', '6']]);
+    expect(namesIn('keywords-without-ssr', {})).toEqual([['@if', '0'], ['@for', '1'], ['@switch', '2'], ['@try', '3'], ['@defer', '4'], ['@await', '5'], ['@render', '6'], ['@let', '7']]);
   });
 
   it('proposes the blocks of the rendering on the server in a project declaring it', () => {

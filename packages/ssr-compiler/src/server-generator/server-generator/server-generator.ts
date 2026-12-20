@@ -1,6 +1,7 @@
 import { indent } from '@xaendar/common';
 import { assertImportableSymbol, ASTNodeType, createScope, declareScope, declareTemplateParameters, formatErrorWithPrefix, GeneratorContext, getRuntimeAlias, getTextSeparators, isLastRenderedChild, namesScope, ROOT_NODE, toRuntimeImport, type ASTNode, type ComponentOrDirectiveMetadata, type ContextCache, type ElementNamespace, type GeneratorFunctionToProcess, type SymbolImport, type TemplateNode } from '@xaendar/compiler';
 import { SSR_MARKERS } from '../../costants/ssr-markers.constants';
+import { generateServerAwait } from '../states/generate-server-await/generate-server-await.state';
 import { generateServerClient } from '../states/generate-server-client/generate-server-client.state';
 import { generateServerDefer } from '../states/generate-server-defer/generate-server-defer.state';
 import { generateServerElement } from '../states/generate-server-element/generate-server-element.state';
@@ -26,7 +27,7 @@ import { SERVER_RESOLVE_OPTIONS, toStatements } from '../utils/server-code/serve
  */
 const RUNTIME_IMPORTS: readonly string[] = [
   'import { _checkUrl, _declare, _forItems, _iterationVariables, _parseStyle, _read, _scope, _set, _setAttribute, _setAttributeInput, _setExpressionAttribute, _setExpressionExposedInput, _setExpressionInput, _setExpressionProperty, _setExpressionStyling, _setExposedInput, _setInput, _setProperty, _setStyling, _templateRef } from \'@xaendar/core\';',
-  'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrForeignElement, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTry } from \'@xaendar/ssr\';'
+  'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrAwait, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrForeignElement, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTry } from \'@xaendar/ssr\';'
 ];
 
 /**
@@ -71,6 +72,7 @@ export class ServerGenerator {
     [ASTNodeType.Client]: generateServerClient,
     [ASTNodeType.Try]: generateServerTry,
     [ASTNodeType.Defer]: generateServerDefer,
+    [ASTNodeType.Await]: generateServerAwait,
     [ASTNodeType.Import]: skipNode,
     // A template is declared at the start of its scope, its content is rendered by each @render calling it
     [ASTNodeType.Template]: skipNode,

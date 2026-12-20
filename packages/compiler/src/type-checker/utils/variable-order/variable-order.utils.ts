@@ -263,6 +263,22 @@ function checkNodes(nodes: readonly ASTNode[], check: OrderCheck): void {
         checkDefer(node, check);
         break;
 
+      case ASTNodeType.Await:
+        // Rendered as an @if: its resources are read where it is, and its parts may render in the first run
+        for (let j = 0; j < node.resources.length; j++) {
+          checkReads(node.resources[j], node.resourceSpans[j], check);
+        }
+
+        checkScope(node.children, check);
+        if (node.loading) {
+          checkScope(node.loading.children, check);
+        }
+
+        if (node.error) {
+          checkErrorScope(node.error, check);
+        }
+        break;
+
       case ASTNodeType.Template:
         checkTemplate(node, check);
         break;

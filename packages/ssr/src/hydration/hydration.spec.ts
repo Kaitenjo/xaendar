@@ -1587,6 +1587,77 @@ describe('hydration', () => {
     });
   });
 
+  describe('@await', () => {
+    it('adopts the content the server rendered for a resource whose value it transfers, then follows the resource', async () => {
+      /**
+       * A profile loading its user, on the server and in the browser.
+       */
+      class AwaitProfile extends CustomElement {
+        public readonly user = resource(() => 1, () => Promise.resolve(onServer ? 'Ada' : 'Bob'), { owner: this, key: 'await-profile' });
+      }
+      const profile = await register('await-profile', AwaitProfile, () => '<h2>Profile</h2>@await (user) {<b>{ user() }</b>} @loading {<i>loading</i>}<footer>end</footer>', ['user']);
+      const html = await renderToString(profile.Server);
+      const host = load(html) as AwaitProfile;
+      const bold = host.shadowRoot!.querySelector('b');
+      onServer = false;
+
+      profile.define();
+      await flush();
+
+      expect(html).toContain('<h2>Profile</h2><!--xd-a:0--><b><!---->Ada</b><!--/xd-a--><footer>end</footer>');
+      expect(host.shadowRoot!.querySelector('b')).toBe(bold);
+      expect(bold!.textContent).toBe('Ada');
+      host.user.reload();
+      await flush();
+      expect(host.shadowRoot!.querySelector('b')).toBe(bold);
+      expect(bold!.textContent).toBe('Bob');
+      expect(console.warn).not.toHaveBeenCalled();
+    });
+
+    it('adopts the @error the server rendered with the error it transfers, as the last block of its parent', async () => {
+      /**
+       * A profile whose user fails to load.
+       */
+      class FailingProfile extends CustomElement {
+        public readonly user = resource(() => 1, (): Promise<string> => Promise.reject(new Error('down')), { owner: this, key: 'await-failing' });
+      }
+      const profile = await register('await-failing', FailingProfile, () => '<section>@await (user) {<b>{ user() }</b>} @error (error) {<i>{ error.message }</i>}</section>', ['user']);
+      const html = await renderToString(profile.Server);
+      const host = load(html);
+      const italic = host.shadowRoot!.querySelector('i');
+      onServer = false;
+
+      profile.define();
+      await flush();
+
+      expect(html).toContain('<section><!--xd-a:2--><i><!---->down</i></section>');
+      expect(host.shadowRoot!.querySelector('i')).toBe(italic);
+      expect(italic!.textContent).toBe('down');
+      expect(console.warn).not.toHaveBeenCalled();
+    });
+
+    it('renders the @loading again, with a warning, for a resource without key loading again in the browser, then its content', async () => {
+      /**
+       * A profile whose user the page does not transfer.
+       */
+      class UnkeyedProfile extends CustomElement {
+        public readonly user = resource(() => 1, () => Promise.resolve('Ada'), { owner: this });
+      }
+      const profile = await register('await-unkeyed', UnkeyedProfile, () => '@await (user) {<b>{ user() }</b>} @loading {<i>loading</i>}<footer>end</footer>', ['user']);
+      const host = load(await renderToString(profile.Server));
+      const footer = host.shadowRoot!.querySelector('footer');
+      onServer = false;
+
+      profile.define();
+      expect(host.shadowRoot!.innerHTML).toBe('<i>loading</i><!--/xd-a--><footer>end</footer>');
+      expect(console.warn).toHaveBeenCalled();
+      await flush();
+
+      expect(host.shadowRoot!.innerHTML).toBe('<b>Ada</b><!--/xd-a--><footer>end</footer>');
+      expect(host.shadowRoot!.querySelector('footer')).toBe(footer);
+    });
+  });
+
   describe('static components', () => {
     /**
      * An interactive component a static one renders, with an input.

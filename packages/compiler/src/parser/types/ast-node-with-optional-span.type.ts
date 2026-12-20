@@ -2,6 +2,7 @@ import type { MaybeASTNodeWithSpan } from './maybe-ast-node-with-span.type';
 import type { CaseNode } from './nodes/case-node.type';
 import type { CatchNode } from './nodes/catch-node.type';
 import type { ClientNode } from './nodes/client-node.type';
+import type { AwaitNode } from './nodes/await-node.type';
 import type { DeferNode } from './nodes/defer-node.type';
 import type { ElementNode } from './nodes/element-node.type';
 import type { ElseIfNode } from './nodes/else-if-node.type';
@@ -46,5 +47,6 @@ export type ASTNodeWithOptionalSpan =
 | MaybeASTNodeWithSpan<CatchNode>
 | MaybeASTNodeWithSpan<EmptyNode>
 | MaybeASTNodeWithSpan<DeferNode>
+| MaybeASTNodeWithSpan<AwaitNode>
 | MaybeASTNodeWithSpan<LoadingNode>
 | MaybeASTNodeWithSpan<ErrorNode>;

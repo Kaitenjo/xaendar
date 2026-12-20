@@ -17,6 +17,7 @@ export type { TrustedTypePolicyFactory as _TrustedTypePolicyFactory } from '../t
 export { _applyAttributeInputs, _removeAttributeInput, _setAttributeInput } from './attribute-inputs/attribute-inputs.util';
 export { _mergeAttributes, _prepareAttributes, _setAttribute, _setExpressionAttribute, _setReactiveAttribute } from './attribute-binding/attribute-binding.util';
 export { _hasAttributeState } from './attribute-state/attribute-state.util';
+export { _await, _runAwait, _selectAwaited } from './await/await.util';
 export { _client } from './client/client.util';
 export { createComponent } from './component-creation/component-creation.util';
 export * from './component-runtime/component-runtime.util';

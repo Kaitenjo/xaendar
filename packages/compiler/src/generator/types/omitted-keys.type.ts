@@ -14,6 +14,7 @@ export type OmittedKeys = Exclude<ASTNodeType,
  | ASTNodeType.Client
  | ASTNodeType.Try
  | ASTNodeType.Defer
+ | ASTNodeType.Await
  | ASTNodeType.Import
  | ASTNodeType.Template
  | ASTNodeType.Render

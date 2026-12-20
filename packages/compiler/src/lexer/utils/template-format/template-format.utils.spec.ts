@@ -141,6 +141,18 @@ describe('formatTemplate', () => {
       ));
     });
 
+    it('indents the content of an @await and of the blocks following it, each one on the line of the brace before it', () => {
+      expect(format('@await(user,posts){<p></p>}@error(failure){<i></i>}@loading{<u></u>}')).toBe(lines(
+        '@await (user,posts) {',
+        '  <p></p>',
+        '} @error (failure) {',
+        '  <i></i>',
+        '} @loading {',
+        '  <u></u>',
+        '}'
+      ));
+    });
+
     it('indents a @defer without triggers, and the times of the blocks following it as written', () => {
       expect(format('@defer {<p></p>}@placeholder (minimum 1s){<b></b>}@loading (after 100ms,minimum 1s){<u></u>}')).toBe(lines(
         '@defer {',

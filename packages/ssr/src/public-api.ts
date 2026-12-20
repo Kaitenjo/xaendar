@@ -2,6 +2,7 @@ export * from './render-to-string/render-to-string';
 export type * from './types/render-inputs.type';
 export type * from './types/render-options.type';
 export type * from './types/server-page.type';
+export { _ssrAwait } from './utils/ssr-await/ssr-await.util';
 export { _escapeAttribute, _escapeRawText, _escapeText, _ssrAttribute } from './utils/escape/escape.util';
 export { _defineServerRender } from './utils/server-render-registry/server-render-registry.util';
 export { _ssrClientComponent, _ssrComponent, _ssrForeignElement, _ssrIsland, _ssrStartTag } from './utils/ssr-element/ssr-element.util';

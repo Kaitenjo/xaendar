@@ -207,7 +207,7 @@ const JSDOC_NAME_RE = /([ \t]+(?:\{[^}\n]*\}[ \t]+)?)([A-Za-z_$][\w$.]*)/y;
 /**
  * Control-flow keywords of the template language, longest first.
  */
-const CONTROL_FLOW_RE = /^@(else if|if|else|for|empty|switch|case|default|hydrate|client|placeholder|try|catch|defer|loading|error|import|let|render)\b/;
+const CONTROL_FLOW_RE = /^@(else if|if|else|for|empty|switch|case|default|hydrate|client|placeholder|try|catch|defer|await|loading|error|import|let|render)\b/;
 
 /**
  * Escapes the characters that are special in HTML.

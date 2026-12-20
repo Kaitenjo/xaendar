@@ -1,5 +1,6 @@
 import { ASTNodeType } from '../../parser/types/node.enum'
 import type { ClientNode } from '../../parser/types/nodes/client-node.type'
+import type { AwaitNode } from '../../parser/types/nodes/await-node.type'
 import type { DeferNode } from '../../parser/types/nodes/defer-node.type'
 import { ElementNode } from '../../parser/types/nodes/element-node.type'
 import { ForNode } from '../../parser/types/nodes/for-node.type'
@@ -36,6 +37,7 @@ export type GeneratorStates = {
   [ASTNodeType.Client]: GeneratorTransitionFunction<ClientNode>,
   [ASTNodeType.Try]: GeneratorTransitionFunction<TryNode>,
   [ASTNodeType.Defer]: GeneratorTransitionFunction<DeferNode>,
+  [ASTNodeType.Await]: GeneratorTransitionFunction<AwaitNode>,
   [ASTNodeType.Import]: GeneratorTransitionFunction<ImportNode>,
   [ASTNodeType.Template]: GeneratorTransitionFunction<TemplateNode>,
   [ASTNodeType.Render]: GeneratorTransitionFunction<RenderNode>,

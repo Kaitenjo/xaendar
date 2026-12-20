@@ -369,6 +369,18 @@ describe('xaendar-template grammar', () => {
     expect(scopesOf(template, 'failure')).toContain('variable.other.constant.xaendar');
   });
 
+  it('colors an @await, with its resources as expressions, and the blocks following it, with the name of the error of @error as a constant', () => {
+    const template = '@await (user, store.posts) { x } @loading { l } @error (failure) { e }';
+
+    for (const keyword of ['@await', '@loading', '@error']) {
+      expect(scopesOf(template, keyword)).toContain('keyword.control.xaendar');
+    }
+    expect(scopesOf(template, 'store')).toContain('meta.embedded.expression.xaendar');
+    expect(scopesOf(template, '{ x')).toContain('punctuation.section.block.begin.xaendar');
+    expect(scopesOf(template, '{ l')).toContain('punctuation.section.block.begin.xaendar');
+    expect(scopesOf(template, 'failure')).toContain('variable.other.constant.xaendar');
+  });
+
   it('colors a @hydrate, with its triggers and the expression of when', () => {
     const template = '@hydrate (idle, visible, interaction, load, when ready(a)) { x } <b></b>';
 

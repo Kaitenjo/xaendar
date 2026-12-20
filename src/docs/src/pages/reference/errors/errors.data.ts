@@ -625,8 +625,18 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
-    message: '[Parser] @loading must follow the block of a @defer',
+    message: '[Parser] @loading must follow the block of a @defer or of an @await',
     page: 'templates/defer'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] @loading is declared twice for this @await',
+    page: 'templates/await'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] The @loading of an @await takes no parameters: it is rendered while one of its resources loads',
+    page: 'templates/await'
   },
   {
     phase: 'Parser',
@@ -1187,6 +1197,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'Runtime',
     message: 'Error: A @for rendered 16 times in a row: its rows keep changing its items',
     page: 'templates/for'
+  },
+  {
+    phase: 'Runtime',
+    message: 'Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one',
+    page: 'templates/await'
   },
   {
     phase: 'Runtime',

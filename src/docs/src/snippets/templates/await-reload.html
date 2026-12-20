@@ -1,0 +1,10 @@
+@await (tasks) {
+  <ul class="{tasks.isLoading() ? 'stale' : ''}">   <!-- reload() keeps the tasks shown -->
+    @for (task of tasks(); track task.id) {
+      <li>{ task.title }</li>
+    }
+  </ul>
+  <button (click)="tasks.reload()">Refresh</button>
+} @loading {
+  <p>Loading…</p>
+}

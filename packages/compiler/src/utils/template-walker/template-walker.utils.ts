@@ -173,6 +173,23 @@ class TemplateWalker {
         this._walkDefer(node, variables);
         break;
 
+      case ASTNodeType.Await:
+        // Each part may render on the server too: the resources of a component settle before it renders, or load later
+        this._visitor.awaitBlock?.(node);
+        for (let i = 0; i < node.resources.length; i++) {
+          this._visitor.expression?.(node.resources[i], variables);
+        }
+
+        this.walkScope(node.children, variables);
+        if (node.loading) {
+          this.walkScope(node.loading.children, variables);
+        }
+
+        if (node.error) {
+          this._walkErrorScope(node.error, variables);
+        }
+        break;
+
       case ASTNodeType.Template: {
         this._visitor.template?.(node);
         // The content of a template is a scope of its own, declaring the parameters of the template, which their default values read too
@@ -477,7 +494,7 @@ class TemplateWalker {
 
   /**
    * Walks a block receiving an error, a scope of its own declaring the error under the name it gives it: the `@catch` of
-   * a `@try`, which the server renders as it does the content, or the `@error` of a `@defer`.
+   * a `@try`, which the server renders as it does the content, or the `@error` of a `@defer` or of an `@await`.
    *
    * @param node - The `@catch` or `@error` block.
    * @param variables - The variables declared in the scope enclosing the block.

@@ -62,10 +62,15 @@ const STYLING_MERGE_CODE = ['sharesNewKey', 'setTemplateStyling', 'insertEntry',
 const RESOURCE_CODE = ['RESOURCE_PROTOTYPE', 'ResourceNode', 'STANDALONE'];
 
 /**
+ * What the runtime keeps only for the `@await` blocks.
+ */
+const AWAIT_CODE = ['_runAwait', 'rankOf', 'takeFailure'];
+
+/**
  * The explanations of the errors a build for development throws, which one for production replaces with a short message,
  * or leaves out with the check of a mistake of the code.
  */
-const DEV_MESSAGES = ['a customized built-in element cannot be', 'a clone would hold a copy', 'only a templateUrl gives it', 'its rows keep changing its items', 'the content of each branch changes', 'an iterable (a Map, a Set', 'which runs again once it is inserted again', 'bound as an attribute', 'which another member binds already', 'is not a unit of CSS', 'the classes, the style and the parts are not', 'a structural directive holds no element'];
+const DEV_MESSAGES = ['a customized built-in element cannot be', 'a clone would hold a copy', 'only a templateUrl gives it', 'its rows keep changing its items', 'the content of each branch changes', 'changes the resources selecting', 'an iterable (a Map, a Set', 'which runs again once it is inserted again', 'bound as an attribute', 'which another member binds already', 'is not a unit of CSS', 'the classes, the style and the parts are not', 'a structural directive holds no element'];
 
 /**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
@@ -99,7 +104,7 @@ function found(code: string, names: string[]): string[] {
 
 describe('the bundle of @xaendar/core', () => {
   it('leaves the checks of the code and the explanations of the errors out of a build for production', async () => {
-    const exports = ['WebComponent', 'HostAttribute', 'Attribute', 'Reflected', 'createComponent', '_for', '_if', '_setProperty'];
+    const exports = ['WebComponent', 'HostAttribute', 'Attribute', 'Reflected', 'createComponent', '_await', '_for', '_if', '_setProperty'];
     expect(found(await bundle(exports, false, true), DEV_MESSAGES)).toEqual(DEV_MESSAGES);
     expect(found(await bundle(exports, false, false), DEV_MESSAGES)).toEqual([]);
   });
@@ -113,6 +118,13 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(['signal', 'computed', 'effect', 'untracked'], false, undefined, 'signals/index.ts'), RESOURCE_CODE)).toEqual([]);
     expect(found(await bundle(['CustomElement', 'CustomDirective', 'WebComponent', 'Property', 'createComponent']), RESOURCE_CODE)).toEqual([]);
     expect(found(await bundle(['resource'], false, undefined, 'signals/index.ts'), RESOURCE_CODE)).toEqual(RESOURCE_CODE);
+  });
+
+  it('leaves the @await blocks out of an application declaring none, and the resources out of the blocks', async () => {
+    expect(found(await bundle(['_if', '_switch', '_for', '_try', '_defer', '_serveResource']), AWAIT_CODE)).toEqual([]);
+    const code = await bundle(['_await']);
+    expect(found(code, AWAIT_CODE)).toEqual(AWAIT_CODE);
+    expect(found(code, RESOURCE_CODE)).toEqual([]);
   });
 
   it('leaves the transfer state of the resources out of an application not rendered on the server, and their server rendering out of every browser', async () => {

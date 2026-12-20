@@ -5,6 +5,7 @@ import type { SymbolImport } from '../../types/symbol-import.type.js';
 import { catchErrorWithPrefix, formatErrorWithPrefix } from '../../utils/catch-error-generation/catch-error-generation.utils.js';
 import { TypeCheckContext } from '../models/context/context.js';
 import { typeCheckClient } from '../states/type-check-client/type-check-client.state.js';
+import { typeCheckAwait } from '../states/type-check-await/type-check-await.state.js';
 import { typeCheckDefer } from '../states/type-check-defer/type-check-defer.state.js';
 import { declareFailedContentTemplates, typeCheckElement, typeCheckElementContent } from '../states/type-check-element/type-check-element.state.js';
 import { typeCheckFor } from '../states/type-check-for/type-check-for.state.js';
@@ -78,6 +79,7 @@ export class TypeChecker {
     [ASTNodeType.Client]: typeCheckClient,
     [ASTNodeType.Try]: typeCheckTry,
     [ASTNodeType.Defer]: typeCheckDefer,
+    [ASTNodeType.Await]: typeCheckAwait,
     [ASTNodeType.Import]: typeCheckImport,
     [ASTNodeType.Template]: typeCheckTemplate,
     [ASTNodeType.Render]: typeCheckRender,

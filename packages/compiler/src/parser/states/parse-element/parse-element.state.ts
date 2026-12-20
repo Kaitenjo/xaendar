@@ -50,7 +50,7 @@ import { isTwoWayBinding, parseTwoWayBinding } from '../parse-two-way-binding/pa
 /**
  * The nodes the HTML rendered on the server marks with comments: the blocks and the `@render`s.
  */
-const MARKED_NODES: ReadonlySet<ASTNodeType> = new Set([ASTNodeType.If, ASTNodeType.For, ASTNodeType.Switch, ASTNodeType.Hydrate, ASTNodeType.Client, ASTNodeType.Try, ASTNodeType.Defer, ASTNodeType.Render]);
+const MARKED_NODES: ReadonlySet<ASTNodeType> = new Set([ASTNodeType.If, ASTNodeType.For, ASTNodeType.Switch, ASTNodeType.Hydrate, ASTNodeType.Client, ASTNodeType.Try, ASTNodeType.Defer, ASTNodeType.Await, ASTNodeType.Render]);
 
 /**
  * Parses a TAG_OPEN_NAME token and the subsequent element ref or declaration of a template, attributes, class bindings,

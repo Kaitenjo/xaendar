@@ -131,6 +131,12 @@ describe('highlight', () => {
     expect(tokens(highlight('@hydrate (idle) {\n}', 'html'))).toEqual(['ctl:@hydrate', 'punc:(', 'var:idle', 'punc:)', 'punc:{', 'punc:}']);
   });
 
+  it('highlights an @await and its @loading and @error like the other blocks', () => {
+    expect(tokens(highlight('@await (user) {\n} @loading {\n} @error (e) {\n}', 'html'))).toEqual([
+      'ctl:@await', 'punc:(', 'var:user', 'punc:)', 'punc:{', 'punc:}', 'ctl:@loading', 'punc:{', 'punc:}', 'ctl:@error', 'punc:(', 'var:e', 'punc:)', 'punc:{', 'punc:}'
+    ]);
+  });
+
   it('highlights conditional bindings inside a tag', () => {
     expect(tokens(highlight(`<a @if (linked()) { href="/home" } @else { (click)="edit()" }>`, 'html'))).toEqual([
       'punc:<', 'tag:a', 'ctl:@if', 'punc:(', 'fn:linked', 'br1:(', 'br1:)', 'punc:)', 'punc:{', 'attr:href', 'punc:=', 'str:"/home"', 'punc:}',

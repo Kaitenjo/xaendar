@@ -73,6 +73,13 @@ describe('getDeferredModules', () => {
     expect(await getDeferredModules(nodes, contextWithModules())).toEqual(new Map([[hydrate, ['/src/b.ts', '/src/c.ts']]]));
   });
 
+  it('counts the content of an @await, of its @loading and of its @error in the @hydrate holding them', async () => {
+    const nodes = parse('@hydrate (idle) { @await (user) { <b-x></b-x> } @loading { <c-x></c-x> } @error { <d-x></d-x> } } @await (user) { <e-x></e-x> }');
+    const [hydrate] = hydrateNodes(nodes);
+
+    expect(await getDeferredModules(nodes, contextWithModules())).toEqual(new Map([[hydrate, ['/src/b.ts', '/src/c.ts', '/src/d.ts']]]));
+  });
+
   it('finds the modules of the components only the content of a @defer renders, leaving the ones of the blocks following it to the template', async () => {
     const nodes = parse('@defer (idle) { <b-x></b-x><a-y></a-y> } @placeholder { <a-x></a-x> } @loading { <c-x></c-x> } @error { <d-x></d-x> }');
     const [defer] = nodes;

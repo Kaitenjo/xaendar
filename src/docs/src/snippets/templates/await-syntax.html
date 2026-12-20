@@ -1,0 +1,10 @@
+@await (user, posts) {
+  <h2>{ user().name }</h2>
+  @for (post of posts(); track post.id) {
+    <app-post post="{post}" />
+  }
+} @loading {
+  <p>Loading…</p>
+} @error (error) {
+  <p>{ error instanceof Error ? error.message : 'Not available' }</p>
+}

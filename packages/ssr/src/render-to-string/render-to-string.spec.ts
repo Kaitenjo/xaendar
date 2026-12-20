@@ -1722,6 +1722,23 @@ describe('renderToString', () => {
       expect(await html).toBe(`<resource-page><template shadowrootmode="open"><resource-card><template shadowrootmode="open"><p><!---->ADA<!----> <!---->1<!----> <!---->2</p></template><b>light</b></resource-card><i>after</i></template></resource-page>${resourceScript({ 'user:ada': ['ADA'], count: [1], settled: [3] })}`);
     });
 
+    it('renders the branch of an @await its resources select once they settle: the content, the @error with its error, nothing for an idle one', async () => {
+      class AwaitCard extends CustomElement {
+        public readonly user = resource(() => 1, () => Promise.resolve('Ada'), { owner: this, key: 'await-user' });
+        public readonly failing = resource(() => 1, (): Promise<string> => Promise.reject(new Error('down')), { owner: this, key: 'await-failing' });
+        public readonly idle = resource(() => undefined, () => 'never', { owner: this });
+      }
+      customElements.define('await-card', AwaitCard);
+      _defineServerRender(AwaitCard, await compile([
+        '@await (user) {<p>{ user() }</p>} @loading {<i>loading</i>}',
+        '@await (user, failing) {<p>{ user() }</p>} @error (error) {<b>{ error.message }</b>}',
+        '@await (failing) {<p>shown</p>}',
+        '<hr />@await (idle) {<p>{ idle() }</p>} @loading {<i>loading</i>}'
+      ].join('')));
+
+      expect(await renderToString(AwaitCard)).toBe(`<await-card><template shadowrootmode="open"><!--xd-a:0--><p><!---->Ada</p><!--/xd-a--><!--xd-a:2--><b><!---->down</b><!--/xd-a--><!--xd-a:2--><!--/xd-a--><hr><!--xd-a--></template></await-card>${resourceScript({ 'await-user': ['Ada'], 'await-failing': [{ $: 'undefined' }, 'down'] })}`);
+    });
+
     it('renders a resource in error, transferring the message of its error, and loads nothing for undefined params', async () => {
       class FailingCard extends CustomElement {
         public readonly user = resource(() => 1, (): Promise<string> => Promise.reject(new Error('down')), { owner: this, key: 'user', defaultValue: 'nobody' });

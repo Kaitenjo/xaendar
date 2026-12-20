@@ -8,6 +8,7 @@ import type { CatchToken } from './tokens/catch-token.type';
 import type { ClientToken } from './tokens/client-token.type';
 import type { ConditionToken } from './tokens/condition-token.type';
 import type { DefaultToken } from './tokens/default-token.type';
+import type { AwaitToken } from './tokens/await-token.type';
 import type { DeferToken } from './tokens/defer-token.type';
 import type { DirectiveCloseToken } from './tokens/directive-close-token.type';
 import type { DirectiveToken } from './tokens/directive-token.type';
@@ -84,6 +85,7 @@ export type Token =
   | TryToken
   | CatchToken
   | DeferToken
+  | AwaitToken
   | LoadingToken
   | ErrorToken
   | EmptyToken

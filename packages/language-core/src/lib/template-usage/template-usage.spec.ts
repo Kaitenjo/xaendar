@@ -91,7 +91,8 @@ describe('getTemplateUsage', () => {
       ['a value nested in a reactive @if', '<x-child @if (open()) { @if (other) { label="a" } }></x-child>'],
       ['the item of a @for', '@for (item of items; track item) { <x-child label="{ item.name }"></x-child> }'],
       ['a @let', '@let name = title;<x-child label="{ name }"></x-child>'],
-      ['a parameter of a template', '<template row(value: string)><x-child label="{ value }"></x-child></template>']
+      ['a parameter of a template', '<template row(value: string)><x-child label="{ value }"></x-child></template>'],
+      ['the error of the @error of an @await', '@await (LIMIT) { } @error (failure) { <x-child label="{ failure }"></x-child> } @await (LIMIT) { } @error { }']
     ])('tells an input depends on a signal through %s', (_case, source) => {
       expect(firstUsage(source, ['total']).reactiveInputs).toBe(true);
     });
@@ -125,13 +126,18 @@ describe('getTemplateUsage', () => {
       ['the @placeholder of a @defer', '@defer (idle) { } @placeholder { <x-child></x-child> }'],
       ['the @loading of a @defer', '@defer (idle) { } @loading { <x-child></x-child> }'],
       ['the @error of a @defer', '@defer (idle) { } @error { <x-child></x-child> }'],
+      ['an @await of a resource', '@await (user) { <x-child></x-child> }'],
+      ['the @loading of an @await', '@await (user) { } @loading { <x-child></x-child> }'],
+      ['the @error of an @await', '@await (user) { } @error { <x-child></x-child> }'],
+      ['an @await of a constant, a resource of a module', '@await (LIMIT) { <x-child></x-child> }'],
+      ['an @await of the resource of a member', '@await (store.user) { <x-child></x-child> }'],
       ['an element in a reactive @if', '@if (open()) { <div><x-child></x-child></div> }'],
       ['a constant @if in a reactive one', '@if (open()) { @if (other) { <x-child></x-child> } }'],
       ['a @case reading a signal', '@switch (true) { @case (open()) { <x-child></x-child> } }'],
       ['a @switch another @case of which reads a signal', '@switch (kind) { @case (1, open()) { } @case (2) { <x-child></x-child> } }'],
       ['a @case reading a variable of the template', '@let limit = size; @switch (kind) { @case (limit) { <x-child></x-child> } }']
     ])('tells the browser may create a component in %s', (_case, source) => {
-      expect(firstUsage(source).dynamic).toBe(true);
+      expect(firstUsage(source, ['user']).dynamic).toBe(true);
     });
 
     it.each([

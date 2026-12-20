@@ -21,6 +21,7 @@ export type OmittedKeys = Exclude<TokenType,
  | TokenType.TRY
  | TokenType.CATCH
  | TokenType.DEFER
+ | TokenType.AWAIT
  | TokenType.LOADING
  | TokenType.ERROR
  | TokenType.EMPTY

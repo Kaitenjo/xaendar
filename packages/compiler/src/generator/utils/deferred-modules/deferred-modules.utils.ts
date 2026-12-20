@@ -141,6 +141,17 @@ export function collectTags(nodes: readonly ASTNode[], eager: Set<string>, defer
         break;
       }
 
+      case ASTNodeType.Await:
+        collectTags(node.children, eager, deferred, generatorContext, current);
+        if (node.loading) {
+          collectTags(node.loading.children, eager, deferred, generatorContext, current);
+        }
+
+        if (node.error) {
+          collectTags(node.error.children, eager, deferred, generatorContext, current);
+        }
+        break;
+
       case ASTNodeType.For:
         collectTags(node.children, eager, deferred, generatorContext, current);
         if (node.empty) {

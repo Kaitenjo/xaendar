@@ -64,6 +64,7 @@ const KEYWORD_SNIPPETS: Readonly<Record<KeywordContext['keywords'][number], stri
   'try': '@try {\n\t$1\n} @catch (${2:error}) {\n\t$0\n}',
   'catch': '@catch (${1:error}) {\n\t$0\n}',
   'defer': '@defer (${1:idle}) {\n\t$0\n}',
+  'await': '@await ($1) {\n\t$0\n}',
   'loading': '@loading {\n\t$0\n}',
   'error': '@error (${1:error}) {\n\t$0\n}',
   'import': '@import { $2 } from \'$1\';',
@@ -93,7 +94,7 @@ const RETRIGGERING_TRIGGERS: ReadonlySet<TriggerContext['names'][number]> = new 
  * The keywords whose snippet starts on an expression or on the path of a module, which have completions of their own:
  * the completions are proposed there again once the snippet is inserted.
  */
-const RETRIGGERING_KEYWORDS: ReadonlySet<KeywordContext['keywords'][number]> = new Set(['if', 'else if', 'for', 'switch', 'import']);
+const RETRIGGERING_KEYWORDS: ReadonlySet<KeywordContext['keywords'][number]> = new Set(['if', 'else if', 'for', 'switch', 'await', 'import']);
 
 /**
  * The keywords of the blocks only a project rendering on the server can write, which the type-check rejects elsewhere,

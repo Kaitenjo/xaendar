@@ -112,7 +112,10 @@ describe('getServerDependencies', () => {
     ['a template', '<template row()><x-outside></x-outside></template>@client { }'],
     ['a @hydrate', '@hydrate (idle) { <x-outside></x-outside> } @client { }'],
     ['a @try', '@try { <x-outside></x-outside> } @catch { } @client { }'],
-    ['a @catch', '@try { } @catch (error) { <x-outside></x-outside> } @client { }']
+    ['a @catch', '@try { } @catch (error) { <x-outside></x-outside> } @client { }'],
+    ['an @await', '@await (a) { <x-outside></x-outside> } @client { }'],
+    ['the @loading of an @await', '@await (a) { } @loading { <x-outside></x-outside> } @client { }'],
+    ['the @error of an @await', '@await (a) { } @error (e) { <x-outside></x-outside> } @client { }']
   ])('finds what is rendered in %s', async (_case, template) => {
     expect(await dependenciesOf(`${IMPORTS}${template}`, ['inside', 'outside'])).toEqual(['/src/outside.ts']);
   });
@@ -126,7 +129,10 @@ describe('getServerDependencies', () => {
     ['a @case', '@switch (a) { @case (1) { @client { } } }'],
     ['a @hydrate', '@hydrate (idle) { @client { } }'],
     ['a @try', '@try { @client { } } @catch { }'],
-    ['a @catch', '@try { } @catch { @client { } }']
+    ['a @catch', '@try { } @catch { @client { } }'],
+    ['an @await', '@await (a) { @client { } }'],
+    ['the @loading of an @await', '@await (a) { } @loading { @client { } }'],
+    ['the @error of an @await', '@await (a) { } @error { @client { } }']
   ])('finds a @client in %s', async (_case, template) => {
     expect(await dependenciesOf(`${IMPORTS}${template}`, ['inside'])).toEqual([]);
   });

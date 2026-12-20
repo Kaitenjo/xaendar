@@ -35,7 +35,7 @@ State belonging to a part of the page (a cart per shop, a level per tree node) i
 
 ## Async data
 
-Signals hold values, not promises: load with `resource()` of `@xaendar/core/signals` and render its status with `@switch`.
+Signals hold values, not promises: load with `resource()` of `@xaendar/core/signals` and render it with `@await` (or its status with `@switch` when each state needs its own markup).
 
 ```ts
 public readonly userId = signal<number | undefined>(undefined);
@@ -46,6 +46,19 @@ public readonly user = resource(
 );
 public readonly failure = computed(() => (this.user.error() as Error | undefined)?.message);
 ```
+
+```html
+@await (user) {
+  <p class="{user.isLoading() ? 'stale' : ''}">{ user().name }</p>   <!-- user() narrowed: no ?. -->
+} @loading {
+  <p>Loading…</p>
+} @error (error) {
+  <p>{ error instanceof Error ? error.message : 'Not available' }</p> <button (click)="user.reload()">Retry</button>
+}
+@if (user.status() === 'idle') { <p>Pick a user</p> }
+```
+
+The same with `@switch`, when each state needs its own markup:
 
 ```html
 @switch (user.status()) {

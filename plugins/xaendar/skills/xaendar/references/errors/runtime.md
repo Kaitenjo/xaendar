@@ -166,6 +166,11 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** When rows render, a row writes the signal the items read (adding or replacing an item from a child component or a directive's onInit), and every render changes them again: the @for renders again after each write, and stops after 16 renders.
 - **Fix:** Compute the items in the component, before the @for renders them: a row should not write the list it belongs to.
 
+### `Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one`
+
+- **Cause:** A branch of the @await changes, while it renders, the params of the resources it waits for (an input set by a child component, a directive's onInit), selecting another branch, whose render changes them again: the block stops after 16 renders.
+- **Fix:** Decide the params of the resources outside of the block, in the class or in what a user does, never in what a branch renders.
+
 ### `Error: A conditional binding applied 16 branches in a row: each branch changes the conditions selecting another one`
 
 - **Cause:** When a branch of a conditional binding of a tag is applied, one of its directives writes a signal the conditions read (in its onInit), and the branch it selects then writes them back: the branch is selected again after each write, and stops after 16 branches applied.

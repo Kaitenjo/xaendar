@@ -20,13 +20,22 @@ const DEFER_BLOCKS: ReadonlyMap<TokenType, KeywordContext['keywords'][number]> =
 ]);
 
 /**
+ * The blocks that may follow the one of a block, in any order and once each, by the token of the keyword of the block:
+ * the ones of a `@defer`, and the `@loading` and the `@error` of an `@await`.
+ */
+const FOLLOWING_BLOCKS: ReadonlyMap<TokenType, ReadonlyMap<TokenType, KeywordContext['keywords'][number]>> = new Map([
+  [TokenType.DEFER, DEFER_BLOCKS],
+  [TokenType.AWAIT, new Map([[TokenType.LOADING, 'loading'], [TokenType.ERROR, 'error']])]
+]);
+
+/**
  * Tells whether the keyword of a block is being written at an offset of a template, and which keywords can be written
  * there, by lexing the template up to the `@` starting it: the template may not compile (e.g. while the user is
  * typing), as long as it can be lexed up to there. The `@@` of a directive starts no keyword.
  *
  * @example
- * getKeywordContext('<p>a</p>\n@', 10);                // { keywords: ['if', 'for', 'switch', 'hydrate', 'client', 'try', 'defer', 'render', 'let'], span: { start: 9, end: 10 } }
- * getKeywordContext('@if (a) {\n}\n@el', 15);          // { keywords: ['if', 'for', 'switch', 'hydrate', 'client', 'try', 'defer', 'render', 'let', 'else', 'else if'], span: { start: 12, end: 15 } }
+ * getKeywordContext('<p>a</p>\n@', 10);                // { keywords: ['if', 'for', 'switch', 'hydrate', 'client', 'try', 'defer', 'await', 'render', 'let'], span: { start: 9, end: 10 } }
+ * getKeywordContext('@if (a) {\n}\n@el', 15);          // { keywords: ['if', 'for', 'switch', 'hydrate', 'client', 'try', 'defer', 'await', 'render', 'let', 'else', 'else if'], span: { start: 12, end: 15 } }
  * getKeywordContext('@switch (a) {\n  @', 16);         // { keywords: ['case', 'default'], span: { start: 15, end: 16 } }
  *
  * @param source - The source of the template.
@@ -55,7 +64,7 @@ export function getKeywordContext(source: string, offset: number): KeywordContex
   switch (state) {
     // The content of the template
     case LexerState.TEXT:
-      keywords = ['if', 'for', 'switch', 'hydrate', 'client', 'try', 'defer', 'render', 'let'];
+      keywords = ['if', 'for', 'switch', 'hydrate', 'client', 'try', 'defer', 'await', 'render', 'let'];
       break;
 
     // The bindings of a tag, of a conditional binding or of a directive
@@ -98,11 +107,11 @@ export function getKeywordContext(source: string, offset: number): KeywordContex
       return { keywords: ['catch'], span };
   }
 
-  // The blocks following a @defer, each one written once
-  const written = getDeferBlocks(tokens);
-  if (written) {
-    for (const [type, keyword] of DEFER_BLOCKS) {
-      if (!written.has(type)) {
+  // The blocks following a @defer or an @await, each one written once
+  const following = getFollowingBlocks(tokens);
+  if (following) {
+    for (const [type, keyword] of following.blocks) {
+      if (!following.written.has(type)) {
         keywords.push(keyword);
       }
     }
@@ -149,7 +158,7 @@ function findOpenBlock(tokens: readonly Token[], end: number): number {
  * so the last token is the end of the block.
  *
  * N.B. The lexer reads a `}` after the `@default never;` of a tag whether or not a `@switch` is open
- * (`<div @default never; }`): a BLOCK_CLOSE token may close no block, here and in {@link getDeferBlocks}.
+ * (`<div @default never; }`): a BLOCK_CLOSE token may close no block, here and in {@link getFollowingBlocks}.
  *
  * @param tokens - The tokens.
  * @returns The type of the token of the keyword, `undefined` if the tokens don't end with a block.
@@ -161,14 +170,15 @@ function getClosedBlockKeyword(tokens: readonly Token[]): TokenType | undefined 
 }
 
 /**
- * Finds the blocks following the one of a `@defer` written so far, when the tokens end with a `@defer` block or with one
- * of the blocks following it: the lexer keeps no whitespace between them, so each block ends right before the keyword
- * of the next one.
+ * Finds the blocks following the one of a `@defer` or of an `@await` written so far, when the tokens end with such a
+ * block or with one of the blocks following it: the lexer keeps no whitespace between them, so each block ends right
+ * before the keyword of the next one.
  *
  * @param tokens - The tokens.
- * @returns The tokens of the keywords of the blocks following the `@defer`, `undefined` if the tokens don't end with one.
+ * @returns The token of the keyword of the first block, the blocks that may follow it and the tokens of the keywords of
+ *   the ones written, `undefined` if the tokens don't end with one.
  */
-function getDeferBlocks(tokens: readonly Token[]): Set<TokenType> | undefined {
+export function getFollowingBlocks(tokens: readonly Token[]): { keyword: TokenType, blocks: ReadonlyMap<TokenType, KeywordContext['keywords'][number]>, written: Set<TokenType> } | undefined {
   const written = new Set<TokenType>();
   for (let end = tokens.length - 1; tokens[end]?.type === TokenType.BLOCK_CLOSE;) {
     const open = findOpenBlock(tokens, end);
@@ -177,8 +187,16 @@ function getDeferBlocks(tokens: readonly Token[]): Set<TokenType> | undefined {
     }
 
     const keyword = getBlockKeyword(tokens, open);
-    if (keyword === TokenType.DEFER) {
-      return written;
+    const blocks = FOLLOWING_BLOCKS.get(keyword);
+    if (blocks) {
+      // A block that does not follow this one (the @placeholder of a @defer after an @await) ends no list of them
+      for (const type of written) {
+        if (!blocks.has(type)) {
+          return undefined;
+        }
+      }
+
+      return { keyword, blocks, written };
     }
 
     if (!DEFER_BLOCKS.has(keyword)) {
