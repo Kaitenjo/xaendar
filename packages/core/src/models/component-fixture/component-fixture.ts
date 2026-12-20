@@ -2,6 +2,7 @@ import { keys } from '@xaendar/common';
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import type { Signal } from '../../signals/types/signal.type';
 import type { FixtureInputs } from '../../types/component-fixture/fixture-inputs.type';
+import type { WhenStableOptions } from '../../types/when-stable/when-stable-options.type';
 import { whenStable } from '../../utils/when-stable/when-stable.util';
 import type { CustomElement } from '../custom-element/custom-element';
 
@@ -90,13 +91,14 @@ export class ComponentFixture<Component extends CustomElement> {
   }
 
   /**
-   * Waits for the effects, the template updates and the queries the changes made so far scheduled (see the
-   * `whenStable` of `@xaendar/core/testing`).
+   * Waits for the effects, the template updates and the queries the changes made so far scheduled, then for the
+   * resources loading (see the `whenStable` of `@xaendar/core/testing`).
    *
+   * @param options - Whether to wait for the resources loading.
    * @returns Resolves once they ran.
    */
-  public whenStable(): Promise<void> {
-    return whenStable();
+  public whenStable(options?: WhenStableOptions): Promise<void> {
+    return whenStable(options);
   }
 
   /**

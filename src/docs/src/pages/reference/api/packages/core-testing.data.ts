@@ -38,12 +38,32 @@ export const CORE_TESTING_API: ApiPackage = {
     {
       name: 'whenStable',
       kind: 'function',
-      signature: 'function whenStable(): Promise<void>'
+      signature: 'function whenStable(options?: WhenStableOptions): Promise<void>',
+      members: [
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options?: WhenStableOptions'
+        }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'WhenStableOptions',
+      kind: 'type',
+      signature: 'type WhenStableOptions = {\n  resources?: boolean;\n};',
+      members: [
+        {
+          name: 'resources',
+          group: 'options',
+          signature: 'resources?: boolean'
+        }
+      ]
     },
     {
       name: 'ComponentFixture',
       kind: 'class',
-      signature: 'class ComponentFixture<Component extends CustomElement> {\n  readonly element: Component;\n  query<Name extends keyof HTMLElementTagNameMap>(selector: Name): HTMLElementTagNameMap[Name] | null;\n  query<Found extends Element = Element>(selector: string): Found | null;\n  queryAll<Name extends keyof HTMLElementTagNameMap>(selector: Name): HTMLElementTagNameMap[Name][];\n  queryAll<Found extends Element = Element>(selector: string): Found[];\n  setInputs(values: FixtureInputs<Component>): void;\n  whenStable(): Promise<void>;\n  destroy(): void;\n  [Symbol.dispose](): void;\n}',
+      signature: 'class ComponentFixture<Component extends CustomElement> {\n  readonly element: Component;\n  query<Name extends keyof HTMLElementTagNameMap>(selector: Name): HTMLElementTagNameMap[Name] | null;\n  query<Found extends Element = Element>(selector: string): Found | null;\n  queryAll<Name extends keyof HTMLElementTagNameMap>(selector: Name): HTMLElementTagNameMap[Name][];\n  queryAll<Found extends Element = Element>(selector: string): Found[];\n  setInputs(values: FixtureInputs<Component>): void;\n  whenStable(options?: WhenStableOptions): Promise<void>;\n  destroy(): void;\n  [Symbol.dispose](): void;\n}',
       members: [
         {
           name: 'element',
@@ -68,7 +88,7 @@ export const CORE_TESTING_API: ApiPackage = {
         {
           name: 'whenStable',
           group: 'methods',
-          signature: 'whenStable(): Promise<void>'
+          signature: 'whenStable(options?: WhenStableOptions): Promise<void>'
         },
         {
           name: 'destroy',

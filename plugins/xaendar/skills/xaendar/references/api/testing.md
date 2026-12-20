@@ -34,7 +34,7 @@ class ComponentFixture<Component extends CustomElement> {
   query<Found extends Element = Element>(selector: string): Found | null;  // tag selectors typed as querySelector
   queryAll<Found extends Element = Element>(selector: string): Found[];
   setInputs(values: FixtureInputs<Component>): void;  // throws for an input not given to createFixture
-  whenStable(): Promise<void>;
+  whenStable(options?: WhenStableOptions): Promise<void>;
   destroy(): void;                                     // idempotent; also [Symbol.dispose] for `using`
 }
 ```
@@ -52,10 +52,10 @@ Destroys every fixture not destroyed yet: call it in `afterEach`. One throwing d
 ### whenStable (function)
 
 ```ts
-whenStable(): Promise<void>
+whenStable(options?: { resources?: boolean }): Promise<void>   // WhenStableOptions
 ```
 
-Resolves in a task of its own, once the effects, template updates and queries (all microtasks) ran; works under fake timers. Does not wait for modules loading (`@defer` content): use `vi.waitFor`.
+Resolves in a task of its own, once the effects, template updates and queries (all microtasks) ran, then waits for the `resource()`s loading and what their values update in turn, until none loads (a run superseded or aborted is not waited for; a loader that never settles keeps it waiting, in the next tests of the file too, until its component is destroyed or the resource disposed: a component removed with the DOM APIs keeps loading); fake timers do not stop it, but a loader waiting for a faked timer settles only once the clock moves (`{ resources: false }` with `vi.advanceTimersByTimeAsync()`). `{ resources: false }` waits only for the effects, to read the state a resource shows while it loads. Does not wait for modules loading (`@defer` content): use `vi.waitFor`.
 
 ### getDeferBlocks (function)
 

@@ -234,7 +234,7 @@ interceptors provided through DI.
 2. ☑ `resource` in core: the signal, the owner, the narrowing of the compiler, the bundle cases, the `async-data`
    page and its examples (`'ready'` becoming `'resolved'`), the API pages, the plugin.
 3. ☑ The server wait per component and the transfer state of resources (core, ssr).
-4. ☐ Testing: `whenStable` and `createFixture` waiting for the resources loading (a registry for the tests only).
+4. ☑ Testing: `whenStable` and `createFixture` waiting for the resources loading (a registry for the tests only).
 5. ☐ The `@await` block: compiler, ssr-compiler (`_ssrAwait`), core, the language service, the grammar, the plugin.
 6. ☐ `@xaendar/http`.
 

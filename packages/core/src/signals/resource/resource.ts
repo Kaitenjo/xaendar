@@ -4,6 +4,7 @@ import type { _ResourceEntry, _ServerResource } from '../../types/server-resourc
 import { getActiveRuntime } from '../../utils/active-runtime/active-runtime.util';
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 import { isHydrating } from '../../utils/hydrating-components/hydrating-components.util';
+import { trackResourceRun } from '../../utils/resource-testing/resource-testing.util';
 import { _readPageTransferEntry, _readPageTransferState } from '../../utils/transfer-state/transfer-state.util';
 import { effect } from '../effect/effect';
 import { NODE } from '../node/node.symbol';
@@ -564,7 +565,10 @@ function load(node: ResourceNode, params: unknown, status: 'loading' | 'reloadin
   }
 
   node.set(undefined);
-  return (result as PromiseLike<unknown>).then(value => settle(node, controller, 'resolved', value), error => settle(node, controller, 'error', error));
+  const run = (result as PromiseLike<unknown>).then(value => settle(node, controller, 'resolved', value), error => settle(node, controller, 'error', error));
+  // Waited for by `whenStable` in the tests
+  trackResourceRun(run, controller.signal);
+  return run;
 }
 
 /**

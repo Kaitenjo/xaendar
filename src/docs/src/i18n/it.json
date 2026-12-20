@@ -2490,6 +2490,10 @@
           "p1": "Il server renderizza un componente quando le sue risorse hanno risposto: le avvia quando il componente è connesso, prima di <code>onInit</code>, e scrive il componente, shadow root compresa, quando i loro primi caricamenti sono conclusi, mentre i componenti accanto vengono renderizzati. Una <code>key</code> dà un nome ai dati che i params caricano: il server scrive sotto di essa il valore della risorsa nella pagina, e il browser parte da quello quando il componente si idrata, senza chiamare il loader:",
           "p2": "Senza <code>key</code> il browser carica di nuovo, e il template mostra il suo stato di caricamento sopra l'HTML del server. Un errore viaggia come il suo messaggio, riletto come un <code>Error</code>. Solo un componente che idrata l'HTML del server parte dai suoi valori: uno creato nel browser, come da una navigazione, carica i suoi. Due risorse della pagina che danno una key con valori diversi, o un valore che il transfer state non sa trasportare, lasciano fuori la key con un warning, e ogni risorsa che la dà carica di nuovo. Una risorsa senza <code>owner</code>, o di una direttiva, non carica sul server: dai al componente i suoi dati. Scritta la pagina, le richieste ancora in corso vengono annullate."
         },
+        "inTheTests": {
+          "title": "Nei test",
+          "p1": "<a href=\"/it/reference/api/core/testing/whenStable\"><code>whenStable()</code></a> di <code>@xaendar/core/testing</code>, e quello di una fixture, aspettano le risorse in caricamento, e ciò che i loro valori aggiornano a loro volta: una spec legge i dati che il componente ha caricato, con la sua richiesta simulata. Per leggere lo stato che mostra mentre carica, passa <code>{ resources: false }</code>, che aspetta solo gli effect, e dai al loader una promise che la spec risolve:"
+        },
         "edgeCases": {
           "title": "Casi limite",
           "callout2": {
@@ -2516,7 +2520,9 @@
           "td9": "Aggiornamento ottimistico",
           "td10": "<code>set()</code> o <code>update()</code>, poi <code>reload()</code>",
           "td11": "Rendering lato server",
-          "td12": "<code>key</code>: il server attende il valore e il browser parte da quello"
+          "td12": "<code>key</code>: il server attende il valore e il browser parte da quello",
+          "td13": "In una spec",
+          "td14": "<code>await fixture.whenStable()</code> aspetta i caricamenti; <code>{ resources: false }</code> per leggere lo stato di caricamento"
         }
       },
       "forms": {

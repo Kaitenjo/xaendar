@@ -22,8 +22,18 @@
     "description": "<p>Ciò che chiama un <code>afterEach</code>, così che nessun componente di un test resti nel documento, né i suoi effect in esecuzione, quando parte il successivo: ogni fixture è distrutta come dal suo <code>destroy</code>, una volta sola. Quando una lancia un errore, le altre vengono distrutte comunque, poi viene lanciato il primo errore.</p>"
   },
   "whenStable": {
-    "summary": "Aspetta gli effect, gli aggiornamenti dei template e le query che i cambiamenti fatti finora hanno programmato.",
-    "description": "<p>Gli effect e gli aggiornamenti dei template girano in microtask, come le query, aggiornate dai loro <code>MutationObserver</code>: <code>await whenStable()</code> si risolve in un task tutto suo, una volta girati tutti, così che il DOM, le query e ciò che scrivono gli effect si possano leggere. Funziona anche con i fake timer del test runner.</p><p>Non aspetta ciò che si carica in background, come i moduli di un blocco <code>@defer</code>: per quelli usa il <code>waitFor</code> del test runner. Non serve una fixture: un componente montato per tag aspetta allo stesso modo.</p>"
+    "summary": "Aspetta gli effect, gli aggiornamenti dei template e le query che i cambiamenti fatti finora hanno programmato, poi le risorse in caricamento.",
+    "description": "<p>Gli effect e gli aggiornamenti dei template girano in microtask, come le query, aggiornate dai loro <code>MutationObserver</code>: <code>await whenStable()</code> si risolve in un task tutto suo, una volta girati tutti, così che il DOM, le query e ciò che scrivono gli effect si possano leggere. Poi aspetta le <a href=\"/it/reference/api/core/signals/resource\"><code>resource()</code></a> in caricamento, e ciò che i loro valori aggiornano a loro volta, finché nessuna risorsa carica più: un test legge i dati che un componente carica senza aspettarli a mano. Un’esecuzione superata o annullata (nuovi params, <code>reload()</code>, il componente distrutto) non viene aspettata, ma un loader che non si conclude mai lo tiene in attesa, anche nei test successivi del file: risolvi la promise data a un loader, o chiudi la sua esecuzione distruggendo il suo componente (<code>destroyFixtures()</code> in un <code>afterEach</code>; un componente rimosso con le API del DOM continua a caricare) o con <code>[Symbol.dispose]()</code> di una risorsa senza owner. I fake timer del test runner non lo fermano, ma un loader che aspetta un timer da loro controllato si conclude solo quando l’orologio avanza: usa <code>{ resources: false }</code> con <code>vi.advanceTimersByTimeAsync()</code>, o i timer reali.</p><p>Non aspetta i moduli di un blocco <code>@defer</code>: per quelli usa il <code>waitFor</code> del test runner. Non serve una fixture: un componente montato per tag aspetta allo stesso modo.</p>",
+    "members": {
+      "options": "<p>Con <code>{ resources: false }</code> aspetta solo gli effect, gli aggiornamenti e le query: il test legge lo stato che una risorsa mostra mentre carica.</p>"
+    }
+  },
+  "WhenStableOptions": {
+    "summary": "Le opzioni di <a href=\"/it/reference/api/core/testing/whenStable\"><code>whenStable</code></a>.",
+    "description": "<p>Ciò che <code>whenStable</code> aspetta oltre agli effect, agli aggiornamenti e alle query.</p>",
+    "members": {
+      "resources": "<p>Se aspettare le risorse in caricamento, e ciò che i loro valori aggiornano a loro volta. Predefinito: <code>true</code>; <code>false</code> permette a un test di leggere lo stato di caricamento di un componente.</p>"
+    }
   },
   "ComponentFixture": {
     "summary": "Un componente montato da <a href=\"/it/reference/api/core/testing/createFixture\"><code>createFixture</code></a> per un test.",

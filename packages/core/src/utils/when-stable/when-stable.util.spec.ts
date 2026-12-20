@@ -9,6 +9,13 @@ await vi.hoisted(async () => {
 const { signal } = await import('../../signals/signal/signal');
 const { effect } = await import('../../signals/effect/effect');
 const { whenStable } = await import('./when-stable.util');
+const { resource } = await import('../../signals/resource/resource');
+const { testResources } = await import('../resource-testing/resource-testing.util');
+
+/**
+ * Gives a promise with the functions settling it.
+ */
+const deferred = <Value>() => Promise.withResolvers<Value>();
 
 afterEach(() => {
   vi.useRealTimers();
@@ -36,5 +43,86 @@ describe('whenStable()', () => {
     vi.useFakeTimers();
 
     await expect(whenStable()).resolves.toBeUndefined();
+  });
+
+  it('waits for no resource outside of the tests, before @xaendar/core/testing lets it', async () => {
+    const pending = deferred<string>();
+    const user = resource(() => 1, () => pending.promise);
+
+    await whenStable();
+
+    expect(user.status()).toBe('loading');
+    user[Symbol.dispose]();
+  });
+
+  describe('in the tests', () => {
+    it('waits for the resources loading, then for the loads their values start and what they update', async () => {
+      testResources();
+      // Twice: the registry is kept
+      testResources();
+      const id = signal(0);
+      const seen = new Array<string>();
+      const user = resource(() => id() || undefined, ({ params }) => new Promise<string>(resolve => setTimeout(() => resolve(`user ${params}`), 5)));
+      const posts = resource(() => user(), ({ params }) => new Promise<string>(resolve => setTimeout(() => resolve(`posts of ${params}`), 5)));
+      const watcher = effect(() => {
+        seen.push(posts() ?? 'none');
+      });
+
+      id.set(1);
+      await whenStable();
+
+      expect([user(), posts(), seen.at(-1)]).toEqual(['user 1', 'posts of user 1', 'posts of user 1']);
+      watcher();
+      user[Symbol.dispose]();
+      posts[Symbol.dispose]();
+    });
+
+    it('waits only for the effects with resources: false, the state of a resource loading read', async () => {
+      testResources();
+      const pending = deferred<string>();
+      const id = signal(0);
+      const user = resource(() => id() || undefined, () => pending.promise);
+
+      id.set(1);
+      await whenStable({ resources: false });
+      expect(user.status()).toBe('loading');
+
+      pending.resolve('Ada');
+      await whenStable();
+      expect([user.status(), user()]).toEqual(['resolved', 'Ada']);
+      user[Symbol.dispose]();
+    });
+
+    it('waits for no run its own loader aborted by writing the resource', async () => {
+      testResources();
+      const id = signal(0);
+      const user = resource(() => id() || undefined, (): Promise<string> => {
+        user.set('local');
+        return new Promise<string>(() => undefined);
+      });
+
+      id.set(1);
+      await whenStable();
+
+      expect([user.status(), user()]).toEqual(['local', 'local']);
+      user[Symbol.dispose]();
+    });
+
+    it('waits for no run aborted, whatever its loader does, nor a resource failing', async () => {
+      testResources();
+      const id = signal(1);
+      const user = resource(() => id(), ({ params }) => params === 1 ? new Promise<string>(() => undefined) : Promise.reject(new Error('down')));
+
+      id.set(2);
+      await whenStable();
+      expect([user.status(), (user.error() as Error).message]).toEqual(['error', 'down']);
+
+      // Disposed while loading for good: its run is aborted
+      id.set(1);
+      await whenStable({ resources: false });
+      user[Symbol.dispose]();
+      await whenStable();
+      expect(user.status()).toBe('idle');
+    });
   });
 });

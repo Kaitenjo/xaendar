@@ -22,8 +22,18 @@
     "description": "<p>What an <code>afterEach</code> calls, so that no component of a test is left in the document, nor its effects running, when the next one starts: each fixture is destroyed as by its <code>destroy</code>, once. When one throws, the others are destroyed all the same, then the first error is thrown.</p>"
   },
   "whenStable": {
-    "summary": "Waits for the effects, the template updates and the queries the changes made so far scheduled.",
-    "description": "<p>The effects and the updates of the templates run in microtasks, as do the queries, updated by their <code>MutationObserver</code>s: <code>await whenStable()</code> resolves in a task of its own, once every one ran, so that the DOM, the queries and what the effects write can be read. It works with the fake timers of the test runner too.</p><p>It does not wait for what loads in the background, such as the modules of a <code>@defer</code> block: wait for those with the <code>waitFor</code> of the test runner. It needs no fixture: a component mounted by tag waits the same way.</p>"
+    "summary": "Waits for the effects, the template updates and the queries the changes made so far scheduled, then for the resources loading.",
+    "description": "<p>The effects and the updates of the templates run in microtasks, as do the queries, updated by their <code>MutationObserver</code>s: <code>await whenStable()</code> resolves in a task of its own, once every one ran, so that the DOM, the queries and what the effects write can be read. It then waits for the <a href=\"/en/reference/api/core/signals/resource\"><code>resource()</code></a>s loading, and for what their values update in turn, until no resource loads any longer: a test reads the data a component loads without waiting for it by hand. A run superseded or aborted (new params, <code>reload()</code>, the component destroyed) is not waited for, but a loader that never settles keeps it waiting, in the next tests of the file too: settle the promise given to a loader, or end its run by destroying its component (<code>destroyFixtures()</code> in an <code>afterEach</code>; a component removed with the DOM APIs keeps loading) or with <code>[Symbol.dispose]()</code> of a resource without owner. The fake timers of the test runner do not stop it, but a loader waiting for a timer they control settles only once the clock moves: use <code>{ resources: false }</code> with <code>vi.advanceTimersByTimeAsync()</code>, or real timers.</p><p>It does not wait for the modules of a <code>@defer</code> block: wait for those with the <code>waitFor</code> of the test runner. It needs no fixture: a component mounted by tag waits the same way.</p>",
+    "members": {
+      "options": "<p>With <code>{ resources: false }</code> it waits only for the effects, the updates and the queries: the test reads the state a resource shows while it loads.</p>"
+    }
+  },
+  "WhenStableOptions": {
+    "summary": "The options of <a href=\"/en/reference/api/core/testing/whenStable\"><code>whenStable</code></a>.",
+    "description": "<p>What <code>whenStable</code> waits for besides the effects, the updates and the queries.</p>",
+    "members": {
+      "resources": "<p>Whether to wait for the resources loading, and for what their values update in turn. Defaults to <code>true</code>; <code>false</code> lets a test read the loading state of a component.</p>"
+    }
   },
   "ComponentFixture": {
     "summary": "A component mounted by <a href=\"/en/reference/api/core/testing/createFixture\"><code>createFixture</code></a> for a test.",

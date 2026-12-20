@@ -85,3 +85,41 @@ export class ProductPageComponent extends CustomElement {
   );
 }`
 };
+
+/**
+ * The snippet `user-card.xd.component.spec.ts`, shown by the page patterns/async-data.
+ */
+export const RESOURCE_SPEC: SourceFile = {
+  name: 'user-card.xd.component.spec.ts',
+  lang: 'ts',
+  code: `import { createFixture, destroyFixtures } from '@xaendar/core/testing';
+import { afterEach, expect, it, vi } from 'vitest';
+import { UserCardComponent } from './user-card.xd.component';
+import { fetchUser } from './users';
+
+vi.mock('./users', () => ({ fetchUser: vi.fn() }));
+
+afterEach(() => destroyFixtures());
+
+it('shows the user once loaded', async () => {
+  vi.mocked(fetchUser).mockResolvedValue({ id: 1, name: 'Ada' });
+  const fixture = createFixture(UserCardComponent, { inputs: { userId: 1 } });
+
+  // Waits for the request, then for what its value renders
+  await fixture.whenStable();
+  expect(fixture.element.user()?.name).toBe('Ada');
+});
+
+it('shows the loading state while the request runs', async () => {
+  const pending = Promise.withResolvers<{ id: number, name: string }>();
+  vi.mocked(fetchUser).mockReturnValue(pending.promise);
+  const fixture = createFixture(UserCardComponent, { inputs: { userId: 1 } });
+
+  // The effects only: the request is still running
+  await fixture.whenStable({ resources: false });
+  expect(fixture.element.user.status()).toBe('loading');
+  pending.resolve({ id: 1, name: 'Ada' });
+  await fixture.whenStable();
+  expect(fixture.element.user.status()).toBe('resolved');
+});`
+};

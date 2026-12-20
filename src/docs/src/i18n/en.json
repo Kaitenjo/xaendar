@@ -2490,6 +2490,10 @@
           "p1": "The server renders a component once its resources answered: it starts them when the component is connected, before <code>onInit</code>, and writes the component, its shadow root included, once their first loads settled, the components beside it rendering meanwhile. A <code>key</code> names the data the params load: the server writes the value of the resource under it into the page, and the browser starts from it when the component hydrates, without calling the loader:",
           "p2": "Without <code>key</code> the browser loads again, the template showing its loading state over the HTML of the server. An error goes as its message, read back as an <code>Error</code>. Only a component hydrating the HTML of the server starts from its values: one created in the browser, as by a navigation, loads its own. Two resources of the page giving a key with other values, or a value the transfer state cannot carry, leave the key out with a warning, and every resource giving it loads again. A resource without <code>owner</code>, or owned by a directive, does not load on the server: give the component its data. Once the page is written, the requests still running are aborted."
         },
+        "inTheTests": {
+          "title": "In the tests",
+          "p1": "<a href=\"/en/reference/api/core/testing/whenStable\"><code>whenStable()</code></a> of <code>@xaendar/core/testing</code>, and the one of a fixture, wait for the resources loading, and for what their values update in turn: a spec reads the data the component loaded, its request faked. To read the state it shows while it loads, pass <code>{ resources: false }</code>, which waits only for the effects, and give the loader a promise the spec settles:"
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout2": {
@@ -2516,7 +2520,9 @@
           "td9": "Optimistic update",
           "td10": "<code>set()</code> or <code>update()</code>, then <code>reload()</code>",
           "td11": "Server rendering",
-          "td12": "<code>key</code>: the server waits for the value and the browser starts from it"
+          "td12": "<code>key</code>: the server waits for the value and the browser starts from it",
+          "td13": "In a spec",
+          "td14": "<code>await fixture.whenStable()</code> waits for the loads; <code>{ resources: false }</code> to read the loading state"
         }
       },
       "forms": {
