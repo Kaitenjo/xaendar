@@ -193,7 +193,7 @@ Templates:
 
 - `xd build` (or `/xaendar:check`) prints template errors in red prefixed `Xaendar:`, then type-checks the project as `tsc --noEmit` (`[TypeChecker] Type check failed`); a stylesheet that does not compile ends with `Build failed` and `[plugin xaendar] RolldownError: Failed to compile style - <path>`. Any of them fails it. In a workspace it builds and checks the libraries, not the project testing them (`xd start` checks that).
 - `xd start` serves each file at once and type-checks it in the background with the templates: errors reach the terminal and the Vite overlay a moment later.
-- `xd test` (or `/xaendar:test`) runs the specs in happy-dom, printing the template errors of the components they import as `Xaendar:` blocks above the results.
+- `xd test` (or `/xaendar:test`) runs the specs in happy-dom, or in Chromium with a `test.browser` block at the root of `test` in `vite.config.ts` (see the test skill), printing the template errors of the components they import as `Xaendar:` blocks above the results.
 - This plugin's language server reports template errors while editing; `xd build` stays the final check.
 - Look up a message by grepping [references/errors/](references/errors/) for a distinctive part of its text (positions and paths are omitted there), then read only that entry (a `###` heading, its Cause and Fix).
 

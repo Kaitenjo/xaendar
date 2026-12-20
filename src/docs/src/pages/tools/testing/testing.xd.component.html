@@ -6,7 +6,7 @@
 @import { PROVIDERS_SPEC } from '../../reference/api/packages/core-testing.snippets.ts'
 @import { CHECKED_ROUTES_SPEC, GUARD_SPEC, HARNESS_SPEC } from '../../reference/api/packages/router-testing.snippets.ts'
 @import { DEFER_TESTING } from '../../templates/defer/defer.snippets.ts'
-@import { GENERATED_SPEC, HTTP_FAKE_SPEC } from './testing.snippets.ts'
+@import { BROWSER_SPEC, BROWSER_VITE_CONFIG, E2E_SPEC, GENERATED_SPEC, HTTP_FAKE_SPEC, PLAYWRIGHT_CONFIG } from './testing.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.tools.testing.eyebrow') }
@@ -81,6 +81,24 @@
 <docs-code snippet="{CHECKED_ROUTES_SPEC}" />
 <p @@htmlTranslation(key="pages.tools.testing.routing.p4") />
 
+<h2>
+  { t(i18n.translations(), 'pages.tools.testing.browser.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.testing.browser.p1") />
+<docs-code snippet="tools/test-browser-install.sh" />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p2") />
+<docs-code snippet="{BROWSER_VITE_CONFIG}" />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p3") />
+<docs-code snippet="{BROWSER_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p4") />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p5") />
+<docs-code snippet="tools/test-browser-gitignore.txt" />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p6") />
+<docs-code snippet="{PLAYWRIGHT_CONFIG}" />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p7") />
+<docs-code snippet="{E2E_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p8") />
+
 <section class="edge-cases">
   <h2>
     { t(i18n.translations(), 'pages.tools.testing.edgeCases.title') }
@@ -152,6 +170,14 @@
       <tr>
         <td @@htmlTranslation(key="pages.tools.testing.summary.td19") />
         <td @@htmlTranslation(key="pages.tools.testing.summary.td20") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td21") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td22") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td23") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td24") />
       </tr>
     </tbody>
   </table>

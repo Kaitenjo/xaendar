@@ -1,6 +1,6 @@
 ---
 name: test
-description: Write and run the specs of a Xaendar project with xd test (Vitest in happy-dom, with the Xaendar plugins and the Signal polyfill installed). Use when adding, fixing or running tests of components, directives or stores, or when a spec fails with "does not seem to have a Render Function".
+description: Write and run the specs of a Xaendar project with xd test (Vitest in happy-dom or in Chromium browser mode, with the Xaendar plugins and the Signal polyfill installed), and its end-to-end tests with Playwright. Use when adding, fixing or running tests of components, directives or stores, or when a spec fails with "does not seem to have a Render Function".
 argument-hint: component, directive or spec file
 allowed-tools: Bash(npx xd test*), Bash(npx xd build*), Read, Grep, Glob
 ---
@@ -9,7 +9,7 @@ allowed-tools: Bash(npx xd test*), Bash(npx xd build*), Read, Grep, Glob
 
 Arguments: `$ARGUMENTS` (what to test or which spec to fix; every spec when empty).
 
-`xd test` runs every `*.spec.ts` of the project once (it watches only in an interactive terminal) with the plugins of `xd build`, in happy-dom, after `loadSignals()`. It takes no file filter. Plain `vitest` cannot compile the components.
+`xd test` runs every `*.spec.ts` of the project once (it watches only in an interactive terminal) with the plugins of `xd build`, in happy-dom (or Chromium, see Browser mode), after `loadSignals()`. It takes no file filter. Plain `vitest` cannot compile the components.
 
 ## Writing a spec
 
@@ -105,6 +105,16 @@ it('shows the comments', async () => {
 
   `render('error', error)` shows the `@error` with that error; a part the block does not declare rejects.
 - `xd test` compiles the templates for the browser, also in a project with `ssr`: `renderToString` rejects there (`has no template compiled for the server`). Check the server rendering with `xd start` or `xd prerender`.
+
+## Browser mode
+
+For layout, real `ElementInternals`, the Navigation API, customized built-ins or trusted input, run the specs in Chromium (Vitest browser mode) instead of happy-dom:
+
+- Install `npm i -D @vitest/browser-playwright playwright`, then `npx playwright install chromium`.
+- In `vite.config.ts` (`defineConfig` of `vitest/config`), at the root of `test`: `test: { browser: { enabled: true, provider: playwright(), headless: true, instances: [{ browser: 'chromium' }] } }` (`playwright` from `@vitest/browser-playwright`). Every spec then runs in the browser. Never a browser project inside `test.projects`: it gets none of the plugins `xd test` passes and cannot import a component, so happy-dom and browser specs do not mix.
+- Specs stay the same (`createFixture`, `query`, `setInputs`, `await whenStable()` after a change). For trusted input use `userEvent` and `page` of `vitest/browser`: `await userEvent.click(fixture.query('button')!)`, `await page.getByRole('button', { name: 'Add one' }).click()`, `await expect.element(page.getByRole('status')).toHaveTextContent('1')`; the locators reach into open shadow roots. Drop the happy-dom workarounds (`Object.defineProperty` of sizes, the `attachInternals` stub).
+- `xd test` installs the global `Signal` and prepares `@xaendar/signals` for Vite itself, and keeps the type errors in the terminal, off the page. Failure screenshots go to `.vitest/attachments` of the project (add `.vitest` to `.gitignore`); `@vitest/coverage-v8` works.
+- End to end: Playwright (`@playwright/test`) against `xd start`, `xd preview` (port 4173, `--port`) or the `server.ts` of `ssr` (`npm run serve`, `PORT`, 3000), started by `webServer` with `reuseExistingServer: !process.env.CI` and `env: { BROWSER: 'none' }` (the generated `vite.config.ts` opens a browser); name the tests `*.e2e.ts`, not `*.spec.ts`. With `ssr`, listen to `page.on('console')` for `Xaendar:` hydration warnings. A test page mounting one component works only without `ssr`; there is no Playwright component-testing adapter.
 
 ## Running
 

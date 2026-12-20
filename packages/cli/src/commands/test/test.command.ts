@@ -1,6 +1,8 @@
 import { Command } from 'commander';
-import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import type { Plugin } from 'vite';
+import type { ViteUserConfig } from 'vitest/config';
 import type { CacheKeyIdGeneratorContext, CliOptions, VitestPluginContext } from 'vitest/node';
 import { startVitest } from 'vitest/node';
 import { findModulesDir } from '../../utils/cache-plugin/cache-plugin.utils';
@@ -19,11 +21,40 @@ const SIGNALS_SETUP_ID = 'virtual:xaendar-signals-setup';
 const NOT_CACHEABLE_RE = /\.xd\.component\.ts(\?|$)|virtual:xaendar-/;
 
 /**
+ * The folder, relative to the project, of the attachments of the specs (the screenshots of the failures in browser
+ * mode, the files given to `context.annotate`): Vitest puts them under the root of Vite by default, which is `src`.
+ */
+const ATTACHMENTS_DIR = '.vitest/attachments';
+
+/**
+ * Tells whether a package is installed in a `node_modules` of a directory or of one of its parents, where Node and
+ * Vite look for it.
+ *
+ * @param name - The name of the package.
+ * @param fromDir - The directory, absolute.
+ * @returns Whether the package is installed.
+ */
+function isInstalled(name: string, fromDir: string): boolean {
+  for (let dir = fromDir; ; dir = dirname(dir)) {
+    if (existsSync(resolve(dir, 'node_modules', name, 'package.json'))) {
+      return true;
+    }
+
+    if (dirname(dir) === dir) {
+      return false;
+    }
+  }
+}
+
+/**
  * Creates the plugin running the specs as the browser runs the application:
  * - it provides the virtual module that installs the global `Signal`, which the project does not carry as a file:
  *   its `main.ts` does it, and the specs do not run it;
  * - it keeps the modules compiled by the Xaendar plugin out of the file system cache of Vitest, which keys a
- *   module by its own content only: a changed template would leave its component compiled with the old one.
+ *   module by its own content only: a changed template would leave its component compiled with the old one;
+ * - in browser mode, it has Vite optimize `@xaendar/signals` before the first spec, puts the attachments of the
+ *   specs out of the sources (see `config`), and keeps the overlay of Vite off the page of the specs (see
+ *   `configureServer`).
  *
  * @returns The plugin.
  */
@@ -32,12 +63,35 @@ function createTestPlugin(): Plugin & { configureVitest(context: VitestPluginCon
 
   return {
     name: 'xaendar:test',
+    config(config: ViteUserConfig): ViteUserConfig {
+      return {
+        /*
+          In browser mode Vite optimizes the dependencies of the setup files before the specs run, crawling them from
+          their modules: the virtual setup module cannot be crawled, so `@xaendar/signals` was found late, its
+          optimization reloaded the page and every run failed. Only when it is installed: the repository and its
+          site lead it to its sources, which Vite would optimize into a second copy
+        */
+        optimizeDeps: isInstalled('@xaendar/signals', process.cwd()) ? { include: ['@xaendar/signals'] } : undefined,
+        test: config.test?.attachmentsDir ? undefined : { attachmentsDir: resolve(ATTACHMENTS_DIR) }
+      };
+    },
     resolveId(id) {
       // Vitest resolves the setup files against the root of the project before asking the plugins
       return id.endsWith(SIGNALS_SETUP_ID) ? resolvedId : undefined;
     },
     load(id) {
-      return id === resolvedId ? 'import { loadSignals } from \'@xaendar/signals\';\n\nloadSignals();' : undefined;
+      // Browser mode fetches the setup file by the path Vitest resolved against the root, never calling resolveId
+      return id === resolvedId || id.endsWith(`/${SIGNALS_SETUP_ID}`) ? 'import { loadSignals } from \'@xaendar/signals\';\n\nloadSignals();' : undefined;
+    },
+    configureServer(server) {
+      /*
+        The errors the plugins send to the browser, the type errors of the project among them, are printed in the
+        terminal too: in browser mode the overlay of Vite showing them would cover the page of the specs, and take
+        the clicks of userEvent and of the locators until they time out
+      */
+      const { hot } = server.environments.client;
+      const send = hot.send.bind(hot) as (...args: unknown[]) => void;
+      hot.send = ((...args: unknown[]) => (args[0] as { type?: string }).type === 'error' ? undefined : send(...args)) as typeof hot.send;
     },
     configureVitest(context) {
       context.defineCacheKeyGenerator(({ id }: CacheKeyIdGeneratorContext) => NOT_CACHEABLE_RE.test(id) ? false : undefined);
@@ -52,6 +106,8 @@ function createTestPlugin(): Plugin & { configureVitest(context: VitestPluginCon
  * import components as the browser does: in a DOM environment, with the global `Signal` installed
  * by `loadSignals()` before any spec. In a workspace (a library in the `libs` of `xaendar.json`), the specs of its
  * libraries run too: Vitest looks for the specs in the whole workspace, not only under the root of Vite (`src`).
+ * A `test.browser` block at the root of the `test` options of `vite.config.ts` runs every spec in a real browser
+ * instead (Vitest browser mode), with the same plugins.
  *
  * @param runVitest - The function starting Vitest. Vitest does not let its specs mock its own modules,
  *   so the specs of this command pass their own.

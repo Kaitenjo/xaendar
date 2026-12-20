@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The `test` skill runs the specs in Chromium with Vitest browser mode (the `test.browser` block of `vite.config.ts`, trusted input with `userEvent` and `page` of `vitest/browser`), and writes end-to-end tests with Playwright against `xd start`, `xd preview` or the `server.ts` of a project rendering on the server.",
+  "it": "La skill `test` esegue le spec in Chromium con la browser mode di Vitest (il blocco `test.browser` di `vite.config.ts`, input trusted con `userEvent` e `page` di `vitest/browser`), e scrive test end to end con Playwright contro `xd start`, `xd preview` o il `server.ts` di un progetto che renderizza sul server."
+}

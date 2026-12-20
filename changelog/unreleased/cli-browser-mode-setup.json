@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["cli"],
+  "en": "`xd test` runs the specs in Vitest browser mode, with a `test.browser` block at the root of `test` in `vite.config.ts`: the browser now loads the module installing the global `Signal`, `@xaendar/signals` installed in `node_modules` is prepared before the first spec so that no run fails on a page reload, the type errors of the project stay in the terminal instead of covering the page and taking the clicks, and the screenshots of the failed specs go to `.vitest/attachments` of the project instead of `src/.vitest` (unless `test.attachmentsDir` is set).",
+  "it": "`xd test` esegue le spec nella browser mode di Vitest, con un blocco `test.browser` alla radice di `test` in `vite.config.ts`: il browser ora carica il modulo che installa il `Signal` globale, `@xaendar/signals` installato in `node_modules` viene preparato prima della prima spec così che nessuna esecuzione fallisca per un ricaricamento della pagina, gli errori di tipo del progetto restano nel terminale invece di coprire la pagina e prenderne i click, e gli screenshot delle spec fallite finiscono in `.vitest/attachments` del progetto invece che in `src/.vitest` (a meno che `test.attachmentsDir` non sia impostato)."
+}

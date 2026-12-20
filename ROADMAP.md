@@ -262,11 +262,18 @@ using it; the API pages, the CLI page, the plugin's `test` skill and the docs-de
 `tools/testing` guide page of the site (Developer tools, after Build): running `xd test`, a component spec (a real
 example the site's specs run), `whenStable`, services, async data with a fake `provideHttp(withInterceptors([…]))`,
 `@defer`, routing with `startRouter`, the edge cases of happy-dom and a summary linking the API pages; the CLI page,
-the API pages and the guides of the router, `@defer`, async data and DI link to it.
+the API pages and the guides of the router, `@defer`, async data and DI link to it. Vitest browser mode under
+`xd test` (the setup module loaded by its path, `@xaendar/signals` optimized first when installed, the overlay of
+Vite kept off the page of the specs, the attachments in `.vitest/attachments` of the project) and its recipe in the
+guide's "Browser and Playwright" section and the plugin's `test` skill: the root-level `test.browser` block of
+`vite.config.ts`, `userEvent`/`page` of `vitest/browser`, Playwright end to end against `xd start`, `xd preview` or
+`server.ts` (`webServer`, `reuseExistingServer`, `BROWSER=none`), no component-testing adapter.
 
-**Still missing.** Harness-like helpers for the directives (`@@focusTrap`, `@@rovingFocus`) and the forms; a recipe
-for Vitest browser mode and Playwright; testing the SSR output and hydration mismatches; the sections of the guide
-page on each (directives and forms, SSR, browser), added with them.
+**Still missing.** Harness-like helpers for the directives (`@@focusTrap`, `@@rovingFocus`) and the forms; testing
+the SSR output and hydration mismatches; the sections of the guide page on each (directives and forms, SSR), added
+with them.
+
+**Deferred.** `xd test` forwarding file filters and Vitest options, then `--browser`.
 
 ## 4. Internationalization
 

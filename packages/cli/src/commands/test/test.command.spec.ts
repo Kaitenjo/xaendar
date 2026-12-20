@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { startVitest } from 'vitest/node';
 
 const { PLUGINS, enterProject, readXaendarConfig } = vi.hoisted(() => ({ PLUGINS: [{ name: 'babel' }, { name: 'xaendar' }], enterProject: vi.fn(), readXaendarConfig: vi.fn() }));
@@ -17,7 +17,10 @@ vi.mock('../../utils/cache-plugin/cache-plugin.utils', () => ({
   findModulesDir: () => '/workspace/node_modules'
 }));
 
-import { resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import type { ViteUserConfig } from 'vitest/config';
 import { testCommand } from './test.command';
 
 /**
@@ -42,6 +45,8 @@ function createVitest(keepServer: boolean) {
  * The members of the test plugin the specs call.
  */
 type TestPlugin = {
+  config: (config: ViteUserConfig) => ViteUserConfig;
+  configureServer: (server: { environments: { client: { hot: { send: (...args: unknown[]) => void } } } }) => void;
   resolveId: (id: string) => string | undefined;
   load: (id: string) => string | undefined;
   configureVitest: (context: { defineCacheKeyGenerator: (generator: (context: { id: string }) => string | false | undefined) => void }) => void;
@@ -60,8 +65,38 @@ async function runTestPlugin(): Promise<TestPlugin> {
   return plugins[0]!;
 }
 
+/**
+ * Creates a temporary project, with a folder of its sources, and `@xaendar/signals` in its `node_modules` or not.
+ *
+ * @param installed - Whether the project installs `@xaendar/signals`.
+ * @returns The folder of the project and the folder of its sources.
+ */
+function createProject(installed: boolean): { projectDir: string; sourcesDir: string } {
+  const projectDir = mkdtempSync(join(tmpdir(), 'xaendar-test-command-'));
+  const sourcesDir = join(projectDir, 'src');
+  mkdirSync(sourcesDir);
+  if (installed) {
+    mkdirSync(join(projectDir, 'node_modules', '@xaendar', 'signals'), { recursive: true });
+    writeFileSync(join(projectDir, 'node_modules', '@xaendar', 'signals', 'package.json'), '{ "name": "@xaendar/signals" }');
+  }
+
+  return { projectDir, sourcesDir };
+}
+
+/**
+ * The temporary projects the specs created, removed after each spec.
+ */
+const projectDirs = new Array<string>();
+
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  for (const dir of projectDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 describe('testCommand()', () => {
@@ -111,6 +146,54 @@ describe('testCommand()', () => {
     expect(setupPlugin!.resolveId('./other')).toBeUndefined();
     expect(setupPlugin!.load('\0virtual:xaendar-signals-setup')).toContain('loadSignals();');
     expect(setupPlugin!.load('./other')).toBeUndefined();
+  });
+
+  it('provides the setup module by the path Vitest resolved against the root, which browser mode fetches without resolving it', async () => {
+    const setupPlugin = await runTestPlugin();
+
+    expect(setupPlugin.load('/project/src/virtual:xaendar-signals-setup')).toContain('loadSignals();');
+    expect(setupPlugin.load('/project/src/not-virtual:xaendar-signals-setup')).toBeUndefined();
+  });
+
+  it('has Vite optimize @xaendar/signals before the specs when the project installs it, from any of its folders', async () => {
+    const { projectDir, sourcesDir } = createProject(true);
+    projectDirs.push(projectDir);
+    const plugin = await runTestPlugin();
+    vi.spyOn(process, 'cwd').mockReturnValue(sourcesDir);
+
+    expect(plugin.config({}).optimizeDeps).toEqual({ include: ['@xaendar/signals'] });
+  });
+
+  it('leaves the optimization of the dependencies alone when @xaendar/signals is not installed, but led to its sources', async () => {
+    const { projectDir } = createProject(false);
+    projectDirs.push(projectDir);
+    const plugin = await runTestPlugin();
+    vi.spyOn(process, 'cwd').mockReturnValue(projectDir);
+
+    expect(plugin.config({}).optimizeDeps).toBeUndefined();
+  });
+
+  it('puts the attachments of the specs into .vitest/attachments of the project, out of its sources, unless the configuration sets their folder', async () => {
+    const { projectDir } = createProject(false);
+    projectDirs.push(projectDir);
+    const plugin = await runTestPlugin();
+    vi.spyOn(process, 'cwd').mockReturnValue(projectDir);
+
+    expect(plugin.config({}).test).toEqual({ attachmentsDir: join(projectDir, '.vitest', 'attachments') });
+    expect(plugin.config({ test: { attachmentsDir: 'screenshots' } }).test).toBeUndefined();
+  });
+
+  it('keeps the errors sent to the browser, which the overlay of Vite would show over the specs, and sends the other messages', async () => {
+    const plugin = await runTestPlugin();
+    const send = vi.fn();
+    const server = { environments: { client: { hot: { send } } } };
+    plugin.configureServer(server);
+
+    server.environments.client.hot.send({ type: 'error', err: { message: 'Type check failed', stack: '' } });
+    server.environments.client.hot.send({ type: 'full-reload' });
+    server.environments.client.hot.send('xaendar:event', { id: 1 });
+
+    expect(send.mock.calls).toEqual([[{ type: 'full-reload' }], ['xaendar:event', { id: 1 }]]);
   });
 
   it('keeps the components and the virtual modules of the Xaendar plugin out of the module cache of Vitest', async () => {
