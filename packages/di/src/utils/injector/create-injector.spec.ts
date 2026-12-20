@@ -121,7 +121,7 @@ describe('createInjector', () => {
     const ROOT = new DIToken<string>('ROOT', { factory });
     const detached = document.createElement('div');
     const injector = createInjector([], createInjector([], detached));
-    expect(() => inject(injector, ROOT)).toThrow('the node injects DIToken(ROOT) before being connected');
+    expect(() => inject(injector, ROOT)).toThrow('an injector out of the DOM injects DIToken(ROOT) before being connected');
     expect(factory).not.toHaveBeenCalled();
     document.body.append(detached);
     expect(inject(injector, ROOT)).toBe('root');
@@ -215,7 +215,7 @@ describe('provideOn', () => {
     expect(inject(child(inner), NAME)).toBe('outer');
   });
 
-  it('gives one injector to several nodes, linked until the last one leaves it', () => {
+  it('gives one injector to several nodes, read through the ones above the node only', () => {
     const shared = createInjector([{ token: NAME, value: 'shared' }], document);
     const first = connect();
     const second = connect();
@@ -226,11 +226,95 @@ describe('provideOn', () => {
     const inner = connect(undefined, layout);
     provideOn(inner, createInjector([], shared));
     expect(inject(child(second), NAME)).toBe('shared');
+    expect(inject(child(inner), NAME)).toBe('layout');
     provideOn(first, null);
     expect(inject(child(first), NAME, { optional: true })).toBeUndefined();
-    expect(inject(child(inner), NAME)).toBe('layout');
-    provideOn(second, null);
+    // Still given to `second`, a sibling: read below `inner` as any other parent
     expect(inject(child(inner), NAME)).toBe('shared');
+  });
+
+  it('reads a parent injector given to a node that is no ancestor, and its parents', () => {
+    const grand = createInjector([{ token: OTHER, value: 'grand' }], document);
+    const parent = createInjector([{ token: NAME, value: 'parent' }], grand);
+    provideOn(connect(), parent);
+    const page = connect();
+    provideOn(page, createInjector([], parent));
+    expect(inject(child(page), NAME)).toBe('parent');
+    expect(inject(child(page), OTHER)).toBe('grand');
+  });
+
+  it('reads a parent injector given to a node removed without leaving it', () => {
+    const parent = createInjector([{ token: NAME, value: 'parent' }], document);
+    const outer = connect();
+    provideOn(outer, parent);
+    const layout = connect([{ token: NAME, value: 'layout' }], outer);
+    const inner = connect(undefined, layout);
+    provideOn(inner, createInjector([], parent));
+    expect(inject(child(inner), NAME)).toBe('layout');
+    outer.remove();
+    document.body.append(inner);
+    expect(inject(child(inner), NAME)).toBe('parent');
+  });
+
+  it('reads an injector the nodes given its children share at the outer level, once per lookup', () => {
+    const TAGS = new DIToken<readonly string[]>('TAGS');
+    const app = createInjector([{ token: TAGS, value: ['app'] }, { token: NAME, value: 'app' }], document);
+    const outer = connect();
+    provideOn(outer, createInjector([{ token: TAGS, value: ['outer'] }], app));
+    const layout = connect([{ token: NAME, value: 'layout' }], outer);
+    const inner = connect(undefined, layout);
+    provideOn(inner, createInjector([{ token: TAGS, value: ['inner'] }], app));
+    expect(inject(child(inner), TAGS, { merge: true })).toEqual(['app', 'outer', 'inner']);
+    expect(inject(child(inner), NAME)).toBe('layout');
+    expect(inject(inner, TAGS, { merge: true, self: true })).toEqual(['inner']);
+  });
+
+  it('reads an injector given to a node and to one below it at the outer node, once per lookup', () => {
+    const TAGS = new DIToken<readonly string[]>('TAGS');
+    const shared = createInjector([{ token: TAGS, value: ['shared'] }, { token: NAME, value: 'shared' }], document);
+    const outer = connect();
+    provideOn(outer, shared);
+    const layout = connect([{ token: NAME, value: 'layout' }], outer);
+    const inner = connect(undefined, layout);
+    provideOn(inner, shared);
+    expect(inject(child(inner), TAGS, { merge: true })).toEqual(['shared']);
+    expect(inject(child(inner), NAME)).toBe('layout');
+  });
+
+  it('stops the chain at the closest injector the nodes above read, past the ones they do not', () => {
+    const TAGS = new DIToken<readonly string[]>('TAGS');
+    const first = createInjector([{ token: TAGS, value: ['first'] }], document);
+    const second = createInjector([{ token: TAGS, value: ['second'] }], first);
+    const third = createInjector([{ token: TAGS, value: ['third'] }], second);
+    const top = connect();
+    provideOn(top, first);
+    const unrelated = connect(undefined, top);
+    provideOn(unrelated, createInjector([{ token: TAGS, value: ['unrelated'] }], document));
+    const disposed = connect(undefined, unrelated);
+    const gone = createInjector([], document);
+    provideOn(disposed, gone);
+    gone[Symbol.dispose]();
+    const middle = connect(undefined, disposed);
+    provideOn(middle, second);
+    const inner = connect(undefined, middle);
+    provideOn(inner, third);
+    expect(inject(child(inner), TAGS, { merge: true })).toEqual(['first', 'unrelated', 'second', 'third']);
+  });
+
+  it('refuses an injector descending from a node not connected, given to a connected node, as inject() refuses it', () => {
+    const TAGS = new DIToken<readonly string[]>('TAGS');
+    const detached = document.createElement('div');
+    const factory = vi.fn(() => 'injector');
+    const page = connect();
+    provideOn(page, createInjector([{ token: NAME, factory }, { token: TAGS, value: ['injector'] }], createInjector([], detached)));
+    const name = page.localName;
+    expect(() => inject(child(page), NAME)).toThrow(new Error(`the injector given to <${name}> injects DIToken(NAME) before being connected: the providers are found above it, once it is in its tree`));
+    expect(() => inject(child(page), TAGS, { merge: true })).toThrow(`the injector given to <${name}> injects DIToken(TAGS) before being connected`);
+    devMode.value = false;
+    expect(() => inject(child(page), NAME)).toThrow(new Error(`the injector given to <${name}> injects DIToken(NAME): not connected`));
+    expect(factory).not.toHaveBeenCalled();
+    document.body.append(detached);
+    expect(inject(child(page), NAME)).toBe('injector');
   });
 
   it('replaces the injector of a node, and leaves it with null', () => {

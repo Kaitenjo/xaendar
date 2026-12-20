@@ -463,9 +463,13 @@ export class ToolbarComponent extends CustomElement {
 export const OPEN_DIALOG: SourceFile = {
   name: 'open-dialog.ts',
   lang: 'ts',
-  code: `import { createInjector, provideOn } from '@xaendar/di';
+  code: `import { createInjector, inject, provideOn } from '@xaendar/di';
 import { DialogStore } from './dialog.store';
-import { DIALOG_TITLE } from './tokens';
+
+/**
+ * The providers of every dialog: one list, so one class shared by their injectors.
+ */
+const DIALOG_PROVIDERS = [DialogStore] as const;
 
 /**
  * Opens a dialog whose content injects a store of its own, as if a component around it gave it.
@@ -473,7 +477,9 @@ import { DIALOG_TITLE } from './tokens';
  * @returns Closes the dialog.
  */
 export function openDialog(title: string, content: HTMLElement): () => void {
-  const injector = createInjector([{ token: DIALOG_TITLE, value: title }, DialogStore], document);
+  const injector = createInjector(DIALOG_PROVIDERS, document);
+  // What changes at each call goes into a value of the injector, not into its providers
+  inject(injector, DialogStore).title.set(title);
   const dialog = document.createElement('dialog');
   // Before the dialog is connected: its content looks its values up once connected
   provideOn(dialog, injector);

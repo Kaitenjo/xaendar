@@ -659,11 +659,16 @@ export function disposeProviders(node: Node | Injector): void {
  * Its values are created with the injector as their node: a factory receives the injector as its `owner`, and what they
  * inject is looked up from the injector, never from the node it is given to. `[Symbol.dispose]()` disposes of them (see
  * {@link disposeProviders}) and unlinks the injector from the nodes it is given to; injected again, they are created
- * again. An injector whose parent is a node not connected cannot be injected from, as that node cannot.
+ * again. An injector descending from a node not connected cannot be injected from, as that node cannot, neither with
+ * `inject(injector, token)` nor through a node it is given to.
+ *
+ * The same list of providers gives the same class of injectors: a list written at each call creates a class at each
+ * call, collected with its injectors, which is fine where the calls are few (a test, a dialog opened by a click). Where
+ * they are many, keep the list in a constant of a module, and give what changes at each call to a value of the injector
+ * once it is created (a store set after it is injected) rather than as a provider of its own.
  *
  * @template Values - The types of the values, in the order of the providers.
- * @param providers - The providers, without initializers. The same list gives the same class of injectors: give a list
- *   kept, a constant of a module, rather than one written at each call.
+ * @param providers - The providers, without initializers: a constant of a module where the calls are many.
  * @param parent - The injector or the node the lookups go on from: `document` for the root.
  * @returns The injector.
  * @throws A `TypeError` when the providers hold an initializer (see {@link provideInitializer}): an injector out of the
@@ -671,7 +676,10 @@ export function disposeProviders(node: Node | Injector): void {
  *
  * @example
  * ```ts
- * const injector = createInjector([{ token: DialogRef, factory: () => new DialogRef() }, DialogStore], document);
+ * const DIALOG_PROVIDERS = [DialogStore] as const;
+ *
+ * const injector = createInjector(DIALOG_PROVIDERS, document);
+ * inject(injector, DialogStore).title.set(title);
  * provideOn(dialog, injector);
  * document.body.append(dialog);
  * // once closed
@@ -686,39 +694,37 @@ export function createInjector<const Values extends readonly unknown[]>(provider
 
 /**
  * Gives an injector out of the DOM (see {@link createInjector}) to a node, before it is connected: the lookups reaching
- * the node read, after the providers of its class, the ones of the injector, then the ones of the parents of the
- * injector given to no node, then go on above the node. They never read the node the injector descends from, nor an
- * injector given to a node, which the nodes above give in their turn: a class providing a token between two nodes given
- * injectors wins over the injector of the outer one. `self` reads the class of the node and these injectors,
- * `skipSelf` from the node passes over them all, `merge` merges each of them.
+ * the node read, after the providers of its class, the ones of the injector, then the ones of its parents that are
+ * injectors, then go on above the node. The chain stops at a node, the one the injector descends from being never read
+ * from below, and at the first injector a node above reads in its turn, the one given to an ancestor of the node or a
+ * parent of it: read there, at the outer level, it is read once per lookup, and a class providing a token between the
+ * two nodes wins over it. An injector given to a node that is no ancestor, a sibling or a node removed, is read as any
+ * other. `self` reads the class of the node and these injectors, `skipSelf` from the node passes over them all, `merge`
+ * merges each of them once.
  *
  * A node holds one injector: given another, it leaves the previous one, `null` leaving it. An injector may be given to
- * several nodes. Disposing of the injector unlinks it from all of them; disposing of the node (see
- * {@link disposeProviders}) leaves the injector as it is.
+ * several nodes, and a node removed or collected while holding it leaves nothing behind. Disposing of the injector
+ * unlinks it from all of them; disposing of the node (see {@link disposeProviders}) leaves the injector as it is. An
+ * injector descending from a node not connected throws as the lookups reach it, as that node would (see
+ * {@link inject}).
  *
  * @param node - The node: an element, or a shadow root.
  * @param injector - The injector, `null` to leave the one the node holds.
  *
  * @example
  * ```ts
- * provideOn(dialog, createInjector([DialogStore], document));
+ * provideOn(dialog, createInjector(DIALOG_PROVIDERS, document));
  * ```
  */
 export function provideOn(node: Node, injector: Injector | null): void {
   const target: InjectionNode = node;
-  const previous = target[LINKED];
-  const link = injector ? (injector as unknown as InjectionNode)[LINK] ??= { injector: injector as unknown as InjectionNode, count: 0 } : undefined;
-  if (previous === link) {
+  const link = injector ? (injector as unknown as InjectionNode)[LINK] ??= { injector: injector as unknown as InjectionNode } : undefined;
+  if (target[LINKED] === link) {
     return;
-  }
-
-  if (previous) {
-    previous.count--;
   }
 
   target[LINKED] = link;
   if (link) {
-    link.count++;
     linkedLookup = findLinked;
   }
 }
@@ -755,7 +761,8 @@ class OutOfDomInjector {
 
   /**
    * Whether its parent is connected, a node not connected keeping it from being injected from as it keeps the node (see
-   * {@link injectInto}): a value of the root would be kept for the wrong document.
+   * {@link injectInto}), directly or through a node it is given to (see {@link findLinked}): a value of the root would
+   * be kept for the wrong document.
    */
   get isConnected(): boolean {
     return this.parentNode.isConnected !== false;
@@ -810,33 +817,92 @@ function injectorClassOf(providers: readonly (GivenProvider | InitializerProvide
 
 /**
  * Gives the value of a token among the injectors out of the DOM a node reads (see {@link provideOn}): the one it is
- * given, then its parents given to no node, up to the first node or injector given to a node, which the lookup reaches
- * by the nodes above. A node given an injector disposed of since is unlinked.
+ * given, then its parents that are injectors, up to the first one the lookup reads above the node (see
+ * {@link endOfChain}), and never their node. A node given an injector disposed of since is unlinked.
  *
  * @param node - The node, given an injector.
  * @param token - The token.
  * @param merge - Whether the value of each injector is pushed among the levels of the merge running (see
  *   {@link lookupMerged}).
  * @returns The value, {@link NOT_FOUND} when no injector has a provider of the token, and always for a merge.
- * @throws When its value depends on itself, and what creating it throws.
+ * @throws When the injector descends from a node not connected, as {@link injectInto} throws for the node itself: its
+ *   values would look up from a tree it is not in. When its value depends on itself, and what creating it throws.
  */
 function findLinked(node: InjectionNode, token: Token<unknown>, merge: boolean | undefined): unknown {
   let current = node[LINKED]!.injector;
   if (!current) {
     node[LINKED] = undefined;
+    return NOT_FOUND;
   }
 
-  while (current) {
+  // Every injector of the chain descends from the same node or document: checking the first one checks them all
+  if (current.isConnected === false) {
+    throw notConnected(`the injector given to ${describe(node)}`, token);
+  }
+
+  const end = endOfChain(node, current);
+  while (current !== null && current !== end) {
     const value = findIn(current, token, merge);
     if (value !== NOT_FOUND && !merge) {
       return value;
     }
 
-    const parent = current.parentNode;
-    current = parent instanceof OutOfDomInjector && !parent[LINK]?.count ? parent : null;
+    const parent: InjectionNode | null = current.parentNode;
+    current = parent instanceof OutOfDomInjector ? parent : null;
   }
 
   return NOT_FOUND;
+}
+
+/**
+ * Finds where the chain of the injectors out of the DOM a node reads stops (see {@link findLinked}): at the first one
+ * the chain of an ancestor of the node also reaches, the injector given to the ancestor or one of its parents, which
+ * the lookup reads there, at the outer level. Decided by the nodes the lookup walks through (see {@link parentOf}), so
+ * that an injector given to a node elsewhere, a sibling or a node removed, is read as any other, and each injector is
+ * read once per lookup: a class between the two nodes wins over it, and a merge holds its value once.
+ *
+ * N.B. Deliberate, to save memory: the ancestors are walked again at each lookup reaching a node given an injector,
+ * rather than the injectors keeping the nodes they are given to, or the nodes how far their chain goes. It costs the
+ * lookups of the nodes given one only. Do not record the nodes in the injectors.
+ *
+ * @param node - The node, given an injector.
+ * @param first - The injector given to the node.
+ * @returns The first injector of the chain not to read, `null` when the chain is read up to a node or a document.
+ */
+function endOfChain(node: InjectionNode, first: InjectionNode): InjectionNode | null {
+  let end: InjectionNode | null = null;
+  for (let ancestor = parentOf(node); ancestor !== null && end !== first; ancestor = parentOf(ancestor)) {
+    let reached = ancestor[LINKED]?.injector;
+    while (reached instanceof OutOfDomInjector) {
+      if (inChain(first, end, reached)) {
+        // The parents of the injector reached are above it in the chain too
+        end = reached;
+        break;
+      }
+
+      reached = reached.parentNode;
+    }
+  }
+
+  return end;
+}
+
+/**
+ * Tells whether an injector out of the DOM is one of a chain read before it stops.
+ *
+ * @param first - The first injector of the chain.
+ * @param end - The first injector not to read, `null` for the whole chain.
+ * @param injector - The injector.
+ * @returns Whether the chain reads it.
+ */
+function inChain(first: InjectionNode, end: InjectionNode | null, injector: InjectionNode): boolean {
+  for (let current: InjectionNode = first; current !== end && current instanceof OutOfDomInjector; current = current.parentNode) {
+    if (current === injector) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
@@ -942,10 +1008,22 @@ export function toFlags(options: InjectOptions | undefined): number {
  */
 export function injectInto(node: InjectionNode, token: Token<unknown>, flags: number): unknown {
   if (node.isConnected === false) {
-    throw new Error(!DEV_MODE ? `${describe(node)} injects ${nameOf(token)}: not connected` : `${describe(node)} injects ${nameOf(token)} before being connected: the providers are found above it, once it is in its tree`);
+    throw notConnected(describe(node), token);
   }
 
   return lookup(node, token, flags);
+}
+
+/**
+ * Creates the error of a node injecting a token before being connected, or of an injector out of the DOM read below a
+ * node not connected (see {@link findLinked}).
+ *
+ * @param name - What injects, as the errors name it (see {@link describe}).
+ * @param token - The token.
+ * @returns The error.
+ */
+function notConnected(name: string, token: Token<unknown>): Error {
+  return new Error(!DEV_MODE ? `${name} injects ${nameOf(token)}: not connected` : `${name} injects ${nameOf(token)} before being connected: the providers are found above it, once it is in its tree`);
 }
 
 /**
@@ -994,8 +1072,8 @@ function lookup(node: InjectionNode, token: Token<unknown>, flags: number): unkn
 
 /**
  * Gives the value of a token among the providers of a node, creating it the first time: the ones of its class, then,
- * for a node given an injector out of the DOM (see {@link provideOn}), the ones of the injector and of the parents of
- * the injector given to no node (see {@link findLinked}).
+ * for a node given an injector out of the DOM (see {@link provideOn}), the ones of the injector and of its parents the
+ * nodes above do not read (see {@link findLinked}).
  *
  * @param node - The node.
  * @param token - The token.
@@ -2247,7 +2325,8 @@ function nameOf(token: Token<unknown>): string {
  * Names a node, as the errors do.
  *
  * @param node - The node.
- * @returns `<tag-name>` for an element, `the document` for a document, `the node` for anything else.
+ * @returns `<tag-name>` for an element, `the document` for a document, `an injector out of the DOM` for one (see
+ *   {@link createInjector}, whose type of node is 0), `the node` for anything else.
  */
 function describe(node: InjectionNode): string {
   const { localName, nodeType } = node;
@@ -2255,5 +2334,5 @@ function describe(node: InjectionNode): string {
     return `<${localName}>`;
   }
 
-  return nodeType === DOCUMENT_NODE ? 'the document' : 'the node';
+  return nodeType === DOCUMENT_NODE ? 'the document' : nodeType === 0 ? 'an injector out of the DOM' : 'the node';
 }
