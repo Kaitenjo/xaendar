@@ -73,11 +73,16 @@ export default function getViteConfig(name: string, dirName: string, options?: V
         }
       },
       afterBuild() {
-        const pkgImportRegex = /from (['"])(?:\.\.\/)*([^/'"]+)\/src\/public-api\1/g;
+        const entryPoints = readEntryPoints(resolve(dirName, '../../tsconfig.json'));
+        const sourceImportRegex = /from (['"])(?:\.\.\/)*([^'"]+\/src\/[^'"]+)\1/g;
         const dts = readdirSync(distDir, { recursive: true, encoding: 'utf-8' }).filter(entry => entry.endsWith('.d.ts')).map((entry) => join(distDir, entry));
         for (const filePath of dts) {
           const content = readFileSync(filePath, 'utf-8');
-          const result = content.replace(pkgImportRegex, (_match, quote, pkg) => `from ${quote}@xaendar/${pkg}${quote}`);
+          // An import of another package's sources becomes one of its entry point: `@xaendar/core`, `@xaendar/core/signals`
+          const result = content.replace(sourceImportRegex, (match, quote, path) => {
+            const specifier = entryPoints.get(path);
+            return specifier ? `from ${quote}${specifier}${quote}` : match;
+          });
 
           console.log(result === content, filePath);
           if (result !== content) {
@@ -266,6 +271,24 @@ type Declaration = {
    */
   statement: ts.Statement
 };
+
+/**
+ * Reads the entry points of the packages from the aliases of the root `tsconfig.json`: the specifier of each one by the
+ * path of its source under `packages/`, without extension (`core/src/signals/index` gives `@xaendar/core/signals`), as
+ * the declarations of another package import it once bundled.
+ *
+ * @param tsconfigPath Path of the root `tsconfig.json`.
+ * @returns The specifiers by path.
+ */
+function readEntryPoints(tsconfigPath: string): Map<string, string> {
+  const paths: Record<string, readonly string[]> = JSON.parse(readFileSync(tsconfigPath, 'utf-8')).compilerOptions.paths;
+  const entryPoints = new Map<string, string>();
+  for (const [specifier, [path]] of Object.entries(paths)) {
+    entryPoints.set(path.replace(/^\.\/packages\//, ''), specifier);
+  }
+
+  return entryPoints;
+}
 
 /**
  * Replaces, in the declaration file of an entry point, the copies of the declarations exported by the declaration file of
