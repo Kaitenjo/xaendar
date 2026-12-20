@@ -19,7 +19,7 @@ The directives of `@xaendar/router`, a library of its own (peer of `@xaendar/cor
 ```
 
 Angular's `routerLink` and `routerLinkActive` in one directive. Inputs:
-- `to` (`string | null`, `null` by default: no link): a path from the root of the application, one starting with `./` or `../` (from the current path, as an `href`) or `?…`/`#…`, as `router.navigate()` takes it;
+- `to` (`RouteTarget<To> | null`, `null` by default: no link; the class is `RouterLinkDirective<const To extends string = string>`): a path from the root of the application, one starting with `./` or `../` (from the current path, as an `href`) or `?…`/`#…`, as `router.navigate()` takes it. Once the table is registered (`Register` of `@xaendar/router`, [router.md](router.md) Typed routes) a target matching no route is an error of the template: a static value is typed as its literal (`to="/user/42"` fails), a template literal fills a parameter (`` to="{ `/users/${user.id}` }" ``), a `string` (`'/users/' + user.id`, `router.path()`) is never checked;
 - `query`, `queryHandling`: as `router.href()`;
 - `data`, `replace`, `force`, `viewTransition`, `scroll` (`'auto' | 'preserve'`): as `router.navigate()`;
 - `activeClass` (`string | null`, none by default);
@@ -45,6 +45,6 @@ On `<a>`/`<area>` it writes `href` = `router.href(to, { query, queryHandling })`
 Loads the page of a link before it is followed (`prefetch()` of `@xaendar/router`): the code of its lazy routes and, with `preloads`, the values they preload, which the navigation takes.
 
 - `on` (`'hover'`): `hover` loads once the pointer stayed 80 ms on the element, at once on focus and touch; `visible` as soon as the element is in view (`IntersectionObserver`, once per connection): only for the few links most readers follow.
-- `to` (`null`): the target as `navigate` takes it, for an element without `href`; `null` reads the `href` of the element (written by `@@routerLink` or by the template, base included).
+- `to` (`RouteTarget<To> | null`, `null`; `PrefetchDirective<const To extends string = string>`): the target as `navigate` takes it, checked as the one of `@@routerLink`, for an element without `href`; `null` reads the `href` of the element (written by `@@routerLink` or by the template, base included).
 - `preloads` (`false`): the routes' `preload` functions too (needs `withGuards()`); they run before any guard, so leave it off for a route whose preload relies on its guards.
 - Nothing for a reader saving data (`navigator.connection.saveData`), an URL out of the application, nor on the server; it never throws nor fails the page.

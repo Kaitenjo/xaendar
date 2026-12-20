@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "claude-plugin"
+  ],
+  "en": "The plugin registers the table of the routes so that the targets of the router are checked, types the guards, preloads and titles declared apart with the path of their route kept in a constant, and its reviewer reports a table never registered or computed, an inline guard returning a call to the router without an annotated return, a `Path` drifting from its route and static segments encoded on one side only.",
+  "it": "Il plugin registra la tabella delle route perché le destinazioni del router siano controllate, tipizza le guard, i preload e i titoli dichiarati a parte con il path della loro route tenuto in una costante, e il suo revisore segnala una tabella mai registrata o calcolata, una guard inline che restituisce una chiamata al router senza un ritorno annotato, un `Path` che si separa dalla sua route e segmenti statici codificati da un lato solo."
+}

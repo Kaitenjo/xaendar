@@ -1,4 +1,5 @@
 import { inject, type InjectOptions, type Token } from '@xaendar/di';
+import type { ActiveTarget, RouteTarget } from '../../types/route-path.type';
 import { rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { encodePath, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
@@ -1078,7 +1079,7 @@ export class Router {
    *   `errorComponent` shows it.
    * @throws {TypeError} Before the router starts.
    */
-  public navigate(target: string, options: NavigateOptions = {}): Promise<NavigationOutcome> {
+  public navigate<const Target extends string>(target: RouteTarget<Target>, options: NavigateOptions = {}): Promise<NavigationOutcome> {
     const navigation = this._navigation;
     if (!navigation) {
       throw new TypeError('The router navigates once started, by provideRouter in provideRoot');
@@ -1148,7 +1149,7 @@ export class Router {
    * @param options - The query added and its handling.
    * @returns The path, query and fragment of the URL (`/app/users/42?tab=posts`).
    */
-  public href(target: string, options?: HrefOptions): string {
+  public href<const Target extends string>(target: RouteTarget<Target>, options?: HrefOptions): string {
     // a path whose query owes nothing to the current one reads no signal: the binding of a link to it never runs again
     const first = target.charCodeAt(0);
     const relative = first === 63 /* ? */ || first === 35 /* # */ || first === 46 /* . */ || options?.queryHandling === 'merge' || options?.queryHandling === 'preserve';
@@ -1171,7 +1172,7 @@ export class Router {
    *    aria-current="{router.isActive('/users', { exact: true }) ? 'page' : null}">Users</a>
    * ```
    */
-  public isActive(target: string, options?: { readonly exact?: boolean }): boolean {
+  public isActive<const Target extends string>(target: ActiveTarget<Target>, options?: { readonly exact?: boolean }): boolean {
     const current = this.path();
     const path = trimSlashes(current);
     // a target starting with a dot segment is resolved from the path shown, as `href` resolves it

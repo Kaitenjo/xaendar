@@ -17,9 +17,20 @@ import type { GuardContext, MaybeAsync } from './guard.type';
  *   const { user } = await parent() as { user: User };
  *   return inject(Api).getPosts(user.teamId, { signal });
  * };
+ * // the parameters typed by the path of the route from the root
+ * const USER = 'users/:id';
+ * const profile: Preload<User, typeof USER> = ({ params, inject }) => inject(Api).getUser(params.id);
  * ```
+ *
+ * N.B. Deliberate: a method, so that a preload typed for the path of its route is accepted in the routes (the
+ * parameters of methods are bivariant).
+ *
+ * @template Value - The value it loads.
+ * @template Path - The path of the route from the root, which types `params`; any path by default.
  */
-export type Preload<Value = unknown> = (context: GuardContext, parent: () => Promise<Readonly<Record<string, unknown>>>) => MaybeAsync<Value>;
+export type Preload<Value = unknown, Path extends string = string> = {
+  bivariance(context: GuardContext<Path>, parent: () => Promise<Readonly<Record<string, unknown>>>): MaybeAsync<Value>;
+}['bivariance'];
 
 /**
  * The values a route loads before it is shown, by the key `router.preloaded()` gives each under.

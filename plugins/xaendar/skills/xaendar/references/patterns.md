@@ -153,9 +153,15 @@ Use `@xaendar/router` (api/router.md): routes as data, `provideRouter(routes, ..
 ```ts
 export const routes = defineRoutes([
   { path: '', component: HomePage },
+  { path: 'about', component: AboutPage },
   { path: 'users/:id', load: () => import('./user-page.xd.component').then(module => module.UserPageComponent) },
   { path: '**', component: NotFoundPage }
 ]);
+
+// the targets of navigate, href, isActive, prefetch, back and @@routerLink checked against the table
+declare module '@xaendar/router' {
+  interface Register { readonly routes: typeof routes }
+}
 ```
 
 ```html
@@ -169,6 +175,7 @@ export const routes = defineRoutes([
 ```
 
 - Links are plain `<a href>` (`router.href()` adds the base): the Navigation API intercepts them, no click listener. `@@routerLink` of `@xaendar/router-directives` writes the `href`, the active class and `aria-current` for you, and carries `data`/`replace`/`force`/`scroll="preserve"` (api/router-directives.md). Code navigates with `router.navigate(target, { data, force, replace, query, queryHandling })`.
+- Typed routes (types only): register the table as above (`xd new --routing` does) and a target matching no route is a compile error (`No route matches "/user/42"`), in templates too (`<a @@routerLink(to="/user/42")>`); a `string` computed at runtime, `?…`, `#…` and dot segments are never checked, nor are `redirectTo` targets (`checkLinks` of `@xaendar/router/testing` in a spec). Type a guard, a preload or a `title` declared apart with the path of its route from the root, kept in a constant the route uses too: `const USER = 'users/:id'`, `Preload<User, typeof USER>`, `CanActivate<typeof USER>`, `RouteTitle<typeof USER>` read `params.id` by name. An inline guard of the table returning a call to the router gets an annotated return (`(): GuardResult => …`), or the table collapses to `any`.
 - The page stays while only its query, fragment, parameters or data change: read them from the router's signals, never once in `onInit`. Another route, or `force: true`, destroys it and creates a new one: state that must survive goes in a service.
 - Data that must not appear in the URL goes in `data` (structured-cloneable; kept by back, forward and reloads; absent for a link followed or an URL typed).
 - Guards are plain functions in arrays on the routes (no classes, no DI decorators): `canMatch` (`false` tries the next route: two pages on one path, feature flags), `canActivate` (login, roles), `canDeactivate(element, context)` (unsaved changes, with the page shown). They answer `true`, `false`, a target string or `{ path, options }`, at once or as a promise, and reach the services of the root with `context.inject(Token)`, after an `await` too (never `inject()` of `@xaendar/di`, never the providers of an element). A route moved: `{ path: 'people/:id', redirectTo: '/users/:id' }`.

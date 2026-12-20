@@ -64,7 +64,7 @@
       "navigation": "<p>The Navigation API it follows, to read the history or to dispatch a navigation as a browser does.</p>",
       "outlet": "<p>The outlet showing the routes, in the <code>body</code> of the document.</p>",
       "page": "<p>The element of the page the outlet shows, <code>undefined</code> while it shows none (no route matched, a navigation refused at the first URL).</p>",
-      "navigate": "<p>Navigates as <code>router.navigate</code> does, then waits for the outlets to show the page: the outcome resolves before they update.</p>",
+      "navigate": "<p>Navigates as <code>router.navigate</code> does, then waits for the outlets to show the page: the outcome resolves before they update. Its target is checked against the registered table as the router's is (<a href=\"/en/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>).</p>",
       "back": "<p>Goes back as the button of the browser does, then waits for the outlets.</p>",
       "settled": "<p>Waits for the outlets to show what the router decided, after a navigation the spec started itself (<code>navigation.navigate</code>, <code>router.refresh()</code>).</p>"
     }

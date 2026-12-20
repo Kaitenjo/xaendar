@@ -76,13 +76,13 @@ export const ROUTER_TESTING_API: ApiPackage = {
     {
       name: 'RouterHarness',
       kind: 'type',
-      signature: 'type RouterHarness = Disposable & {\n  readonly router: Router;\n  readonly navigation: FakeNavigation;\n  readonly outlet: RouterOutlet;\n  page<Page extends Element = HTMLElement>(): Page | undefined;\n  navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>;\n  back(): Promise<void>;\n  settled(): Promise<void>;\n};',
+      signature: 'type RouterHarness = Disposable & {\n  readonly router: Router;\n  readonly navigation: FakeNavigation;\n  readonly outlet: RouterOutlet;\n  page<Page extends Element = HTMLElement>(): Page | undefined;\n  navigate<const Target extends string>(target: RouteTarget<Target>, options?: NavigateOptions): Promise<NavigationOutcome>;\n  back(): Promise<void>;\n  settled(): Promise<void>;\n};',
       members: [
         { name: 'router', group: 'properties', signature: 'readonly router: Router' },
         { name: 'navigation', group: 'properties', signature: 'readonly navigation: FakeNavigation' },
         { name: 'outlet', group: 'properties', signature: 'readonly outlet: RouterOutlet' },
         { name: 'page', group: 'methods', signature: 'page<Page extends Element = HTMLElement>(): Page | undefined' },
-        { name: 'navigate', group: 'methods', signature: 'navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>' },
+        { name: 'navigate', group: 'methods', signature: 'navigate<const Target extends string>(target: RouteTarget<Target>, options?: NavigateOptions): Promise<NavigationOutcome>' },
         { name: 'back', group: 'methods', signature: 'back(): Promise<void>' },
         { name: 'settled', group: 'methods', signature: 'settled(): Promise<void>' }
       ]

@@ -19,6 +19,12 @@ describe('appRoutesTs()', () => {
 export const routes = defineRoutes([
   { path: '', load: async () => (await import('./pages/home-page/home-page.xd.component')).HomePageComponent }
 ]);
+
+declare module '@xaendar/router' {
+  interface Register {
+    readonly routes: typeof routes;
+  }
+}
 `);
   });
 

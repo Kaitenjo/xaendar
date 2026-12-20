@@ -1,6 +1,7 @@
 import type { Token } from '@xaendar/di';
 import type { NavigateOptions } from './navigate-options.type';
 import type { PageResponse } from './page-response.type';
+import type { RouteParams } from './route-path.type';
 import type { Route } from './route.type';
 
 /**
@@ -86,8 +87,11 @@ export type GuardInject = {
 /**
  * What a guard is called with: the navigation it guards, the route it is declared on and the means to reach the
  * services of the application.
+ *
+ * @template Path - The path of the route from the root (`:lang/users/:id`), which types `params`; any path by default.
+ * @template FromPath - The path of the route shown when the navigation started, which types `from.params`.
  */
-export type GuardContext = {
+export type GuardContext<Path extends string = string, FromPath extends string = string> = {
   /**
    * The URL the navigation goes to, from the root of the application: path, query and fragment.
    */
@@ -99,7 +103,7 @@ export type GuardContext = {
   /**
    * The parameters of its routes: in a `canMatch`, the ones of the routes matched so far, the guarded one included.
    */
-  readonly params: Readonly<Record<string, string>>;
+  readonly params: RouteParams<Path>;
   /**
    * Its query parameters, the first value of a repeated one.
    */
@@ -114,7 +118,7 @@ export type GuardContext = {
   readonly from: {
     readonly url: string;
     readonly path: string;
-    readonly params: Readonly<Record<string, string>>;
+    readonly params: RouteParams<FromPath>;
   };
   /**
    * The type of the navigation, `initial` for the URL the page opens on.
@@ -190,14 +194,27 @@ export type GuardContext = {
  * Tells whether a route matches: `false` makes the router try the routes after it, as if its path did not match (two
  * pages on the same path, a feature flag, a route hidden behind the not-found one). Called for each navigation to a new
  * path reaching the route, the parameters of the same route changing included.
+ *
+ * N.B. Deliberate: a method, so that a guard typed for the path of its route is accepted in the routes (the parameters
+ * of methods are bivariant).
+ *
+ * @template Path - The path of the route from the root, which types `params` (`CanMatch<'users/:id'>`).
  */
-export type CanMatch = (context: GuardContext) => MaybeAsync<GuardResult>;
+export type CanMatch<Path extends string = string> = {
+  bivariance(context: GuardContext<Path>): MaybeAsync<GuardResult>;
+}['bivariance'];
 
 /**
  * Tells whether the navigation enters a route: called when the route was not shown (or with `force`, a reload), the
  * outermost route first.
+ *
+ * N.B. Deliberate: a method, as {@link CanMatch}.
+ *
+ * @template Path - The path of the route from the root, which types `params` (`CanActivate<'users/:id'>`).
  */
-export type CanActivate = (context: GuardContext) => MaybeAsync<GuardResult>;
+export type CanActivate<Path extends string = string> = {
+  bivariance(context: GuardContext<Path>): MaybeAsync<GuardResult>;
+}['bivariance'];
 
 /**
  * Tells whether the navigation leaves a route: called with the element of the route (`undefined` for a route showing
@@ -205,7 +222,11 @@ export type CanActivate = (context: GuardContext) => MaybeAsync<GuardResult>;
  *
  * N.B. Deliberate: a method, so that a guard typed for the class of its element is accepted in the routes whatever the
  * element (the parameters of methods are bivariant).
+ *
+ * @template Element - The class of the element of the route.
+ * @template Path - The path of the route from the root, which types `from.params`, the route being the one left:
+ *   `params` are the ones of the destination.
  */
-export type CanDeactivate<Element extends globalThis.Element = HTMLElement> = {
-  bivariance(element: Element | undefined, context: GuardContext): MaybeAsync<GuardResult>;
+export type CanDeactivate<Element extends globalThis.Element = HTMLElement, Path extends string = string> = {
+  bivariance(element: Element | undefined, context: GuardContext<string, Path>): MaybeAsync<GuardResult>;
 }['bivariance'];

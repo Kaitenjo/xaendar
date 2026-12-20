@@ -64,7 +64,7 @@
       "navigation": "<p>La Navigation API che segue, per leggere la cronologia o per emettere una navigazione come fa un browser.</p>",
       "outlet": "<p>L’outlet che mostra le route, nel <code>body</code> del documento.</p>",
       "page": "<p>L’elemento della pagina mostrata dall’outlet, <code>undefined</code> finché non ne mostra nessuna (nessuna route corrispondente, una navigazione rifiutata al primo URL).</p>",
-      "navigate": "<p>Naviga come <code>router.navigate</code>, poi attende che gli outlet mostrino la pagina: l’esito si risolve prima che si aggiornino.</p>",
+      "navigate": "<p>Naviga come <code>router.navigate</code>, poi attende che gli outlet mostrino la pagina: l’esito si risolve prima che si aggiornino. La sua destinazione è controllata rispetto alla tabella registrata come quella del router (<a href=\"/it/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>).</p>",
       "back": "<p>Torna indietro come il pulsante del browser, poi attende gli outlet.</p>",
       "settled": "<p>Attende che gli outlet mostrino ciò che il router ha deciso, dopo una navigazione avviata dalla spec stessa (<code>navigation.navigate</code>, <code>router.refresh()</code>).</p>"
     }

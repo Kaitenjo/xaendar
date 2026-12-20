@@ -50,6 +50,12 @@ export const routes = defineRoutes([
   { path: 'users', load: async () => (await import('./pages/users-page/users-page.xd.component')).UsersPageComponent },
   { path: '', load: async () => (await import('./pages/home-page/home-page.xd.component')).HomePageComponent }
 ]);
+
+declare module '@xaendar/router' {
+  interface Register {
+    readonly routes: typeof routes;
+  }
+}
 `);
     expect(log).toContain(`✔  Route "users" added to ${join('src', 'app.routes.ts')}`);
   });

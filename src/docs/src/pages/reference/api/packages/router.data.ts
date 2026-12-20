@@ -1,4 +1,5 @@
 import type { ApiPackage } from '../api.data';
+import { TYPED_LINK, TYPED_ROUTES } from '../../../patterns/router/router.snippets';
 import { BREADCRUMB, PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
@@ -26,9 +27,9 @@ export const ROUTER_API: ApiPackage = {
         '  readonly title: Getter<string | undefined>;',
         '  constructor();',
         '  start(): Promise<void> | undefined;',
-        '  navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>;',
-        '  href(target: string, options?: HrefOptions): string;',
-        '  isActive(target: string, options?: { readonly exact?: boolean }): boolean;',
+        '  navigate<const Target extends string>(target: RouteTarget<Target>, options?: NavigateOptions): Promise<NavigationOutcome>;',
+        '  href<const Target extends string>(target: RouteTarget<Target>, options?: HrefOptions): string;',
+        '  isActive<const Target extends string>(target: ActiveTarget<Target>, options?: { readonly exact?: boolean }): boolean;',
         '  refresh(): Promise<NavigationOutcome>;',
         '  cancel(): boolean;',
         '  [Symbol.dispose](): void;',
@@ -106,18 +107,18 @@ export const ROUTER_API: ApiPackage = {
         {
           name: 'navigate',
           group: 'methods',
-          signature: 'navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>',
+          signature: 'navigate<const Target extends string>(target: RouteTarget<Target>, options?: NavigateOptions): Promise<NavigationOutcome>',
           snippets: [NAVIGATE, OUTCOMES]
         },
         {
           name: 'href',
           group: 'methods',
-          signature: 'href(target: string, options?: HrefOptions): string'
+          signature: 'href<const Target extends string>(target: RouteTarget<Target>, options?: HrefOptions): string'
         },
         {
           name: 'isActive',
           group: 'methods',
-          signature: 'isActive(target: string, options?: { readonly exact?: boolean }): boolean'
+          signature: 'isActive<const Target extends string>(target: ActiveTarget<Target>, options?: { readonly exact?: boolean }): boolean'
         },
         {
           name: 'refresh',
@@ -139,6 +140,7 @@ export const ROUTER_API: ApiPackage = {
         { key: 'reading', snippets: [USER_PAGE, 'api/router/user-page.xd.component.html'] },
         { key: 'links', snippets: [APP_SHELL, 'api/router/app.xd.component.html'] },
         { key: 'navigating', snippets: [NAVIGATE] },
+        { key: 'typed', snippets: [TYPED_ROUTES, TYPED_LINK] },
         { key: 'guarding', snippets: [AUTH_GUARD] },
         { key: 'preloading', snippets: [PRELOAD] },
         { key: 'progress', snippets: [PROGRESS] },
@@ -189,6 +191,53 @@ export const ROUTER_API: ApiPackage = {
       guides: ['patterns/router']
     },
     {
+      name: 'Register',
+      kind: 'type',
+      signature: 'interface Register {}',
+      usage: [
+        { key: 'registering', snippets: [TYPED_ROUTES] },
+        { key: 'unchecked' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'RegisteredRoutes',
+      kind: 'type',
+      signature: 'type RegisteredRoutes = Register extends { readonly routes: infer Routes extends readonly Route[] } ? Routes : readonly Route[];',
+      guides: ['patterns/router']
+    },
+    {
+      name: 'RouteTarget',
+      kind: 'type',
+      signature: 'type RouteTarget<Target extends string, Routes = RegisteredRoutes> =\n  Target extends … ? Target : `No route matches "${Target}"`;',
+      usage: [
+        { key: 'checked', snippets: [TYPED_LINK] },
+        { key: 'limits' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'ActiveTarget',
+      kind: 'type',
+      signature: 'type ActiveTarget<Target extends string, Routes = RegisteredRoutes> =\n  Target extends … ? Target : `No route matches "${Target}"`;',
+      guides: ['patterns/router']
+    },
+    {
+      name: 'RoutePattern',
+      kind: 'type',
+      signature: 'type RoutePattern<Routes = RegisteredRoutes> = \'\' | \'users/:id\' | \'users/:id/edit\' | …;',
+      guides: ['patterns/router']
+    },
+    {
+      name: 'RouteParams',
+      kind: 'type',
+      signature: 'type RouteParams<Path extends string> = string extends Path\n  ? Readonly<Record<string, string>>\n  : { readonly [Name in …]: string };',
+      usage: [
+        { key: 'callbacks', snippets: [TYPED_ROUTES] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
       name: 'Route',
       kind: 'type',
       signature: 'type Route = ViewRoute | RedirectRoute;',
@@ -216,7 +265,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly preload?: Preloads;',
         '  readonly preloadOn?: readonly string[] | true;',
         '  readonly errorComponent?: CustomElementConstructor;',
-        '  readonly title?: string | ((context: TitleContext) => string);',
+        '  readonly title?: string | RouteTitle;',
         '  readonly status?: number;',
         '  readonly headers?: RouteHeaders;',
         '  readonly meta?: RouteMeta;',
@@ -282,7 +331,7 @@ export const ROUTER_API: ApiPackage = {
         {
           name: 'title',
           group: 'properties',
-          signature: 'readonly title?: string | ((context: TitleContext) => string)'
+          signature: 'readonly title?: string | RouteTitle'
         },
         {
           name: 'status',
@@ -366,7 +415,7 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'CanMatch',
       kind: 'type',
-      signature: 'type CanMatch = (context: GuardContext) => MaybeAsync<GuardResult>;',
+      signature: 'type CanMatch<Path extends string = string> = {\n  bivariance(context: GuardContext<Path>): MaybeAsync<GuardResult>;\n}[\'bivariance\'];',
       usage: [
         { key: 'samePath', snippets: [DASHBOARDS] }
       ],
@@ -375,7 +424,7 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'CanActivate',
       kind: 'type',
-      signature: 'type CanActivate = (context: GuardContext) => MaybeAsync<GuardResult>;',
+      signature: 'type CanActivate<Path extends string = string> = {\n  bivariance(context: GuardContext<Path>): MaybeAsync<GuardResult>;\n}[\'bivariance\'];',
       usage: [
         { key: 'signedIn', snippets: [AUTH_GUARD] }
       ],
@@ -384,7 +433,7 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'CanDeactivate',
       kind: 'type',
-      signature: 'type CanDeactivate<Element extends globalThis.Element = HTMLElement> =\n  (element: Element | undefined, context: GuardContext) => MaybeAsync<GuardResult>;',
+      signature: 'type CanDeactivate<Element extends globalThis.Element = HTMLElement, Path extends string = string> = {\n  bivariance(element: Element | undefined, context: GuardContext<string, Path>): MaybeAsync<GuardResult>;\n}[\'bivariance\'];',
       usage: [
         { key: 'unsaved', snippets: [UNSAVED_CHANGES] }
       ],
@@ -394,16 +443,16 @@ export const ROUTER_API: ApiPackage = {
       name: 'GuardContext',
       kind: 'type',
       signature: [
-        'type GuardContext = {',
+        'type GuardContext<Path extends string = string, FromPath extends string = string> = {',
         '  readonly url: string;',
         '  readonly path: string;',
-        '  readonly params: Readonly<Record<string, string>>;',
+        '  readonly params: RouteParams<Path>;',
         '  readonly query: Readonly<Record<string, string>>;',
         '  readonly data: unknown;',
         '  readonly from: {',
         '    readonly url: string;',
         '    readonly path: string;',
-        '    readonly params: Readonly<Record<string, string>>;',
+        '    readonly params: RouteParams<FromPath>;',
         '  };',
         '  readonly navigationType: NavigationType | \'initial\';',
         '  readonly route: Route;',
@@ -428,7 +477,7 @@ export const ROUTER_API: ApiPackage = {
         {
           name: 'params',
           group: 'properties',
-          signature: 'readonly params: Readonly<Record<string, string>>'
+          signature: 'readonly params: RouteParams<Path>'
         },
         {
           name: 'query',
@@ -443,7 +492,7 @@ export const ROUTER_API: ApiPackage = {
         {
           name: 'from',
           group: 'properties',
-          signature: 'readonly from: { readonly url: string; readonly path: string; readonly params: Readonly<Record<string, string>> }'
+          signature: 'readonly from: { readonly url: string; readonly path: string; readonly params: RouteParams<FromPath> }'
         },
         {
           name: 'navigationType',
@@ -590,7 +639,7 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'Preload',
       kind: 'type',
-      signature: 'type Preload<Value = unknown> = (\n  context: GuardContext,\n  parent: () => Promise<Readonly<Record<string, unknown>>>\n) => MaybeAsync<Value>;',
+      signature: 'type Preload<Value = unknown, Path extends string = string> = {\n  bivariance(\n    context: GuardContext<Path>,\n    parent: () => Promise<Readonly<Record<string, unknown>>>\n  ): MaybeAsync<Value>;\n}[\'bivariance\'];',
       usage: [
         { key: 'loading', snippets: [PRELOAD] },
         { key: 'parent' },
@@ -942,8 +991,8 @@ export const ROUTER_API: ApiPackage = {
       name: 'TitleContext',
       kind: 'type',
       signature: [
-        'type TitleContext = {',
-        '  readonly params: Readonly<Record<string, string>>;',
+        'type TitleContext<Path extends string = string> = {',
+        '  readonly params: RouteParams<Path>;',
         '  readonly query: Readonly<Record<string, string>>;',
         '  readonly preloaded: Readonly<Record<string, unknown>>;',
         '};'
@@ -952,7 +1001,7 @@ export const ROUTER_API: ApiPackage = {
         {
           name: 'params',
           group: 'properties',
-          signature: 'readonly params: Readonly<Record<string, string>>'
+          signature: 'readonly params: RouteParams<Path>'
         },
         {
           name: 'query',
@@ -967,6 +1016,15 @@ export const ROUTER_API: ApiPackage = {
       ],
       usage: [
         { key: 'titles', snippets: [TITLES] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'RouteTitle',
+      kind: 'type',
+      signature: 'type RouteTitle<Path extends string = string> = {\n  bivariance(context: TitleContext<Path>): string;\n}[\'bivariance\'];',
+      usage: [
+        { key: 'typed' }
       ],
       guides: ['patterns/router']
     },
@@ -1137,10 +1195,10 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'back',
       kind: 'function',
-      signature: 'function back(router: Router, fallback?: string): boolean',
+      signature: 'function back<const Target extends string = \'/\'>(router: Router, fallback?: RouteTarget<Target>): boolean',
       members: [
         { name: 'router', group: 'parameters', signature: 'router: Router' },
-        { name: 'fallback', group: 'parameters', signature: 'fallback?: string' }
+        { name: 'fallback', group: 'parameters', signature: 'fallback: RouteTarget<Target> = \'/\'' }
       ],
       guides: ['patterns/router']
     },
@@ -1180,10 +1238,10 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'prefetch',
       kind: 'function',
-      signature: 'function prefetch(router: Router, target: string | URL, options?: PrefetchOptions): Promise<void>',
+      signature: 'function prefetch<const Target extends string>(router: Router, target: RouteTarget<Target> | URL, options?: PrefetchOptions): Promise<void>',
       members: [
         { name: 'router', group: 'parameters', signature: 'router: Router' },
-        { name: 'target', group: 'parameters', signature: 'target: string | URL' },
+        { name: 'target', group: 'parameters', signature: 'target: RouteTarget<Target> | URL' },
         { name: 'options', group: 'parameters', signature: 'options?: PrefetchOptions' }
       ],
       usage: [

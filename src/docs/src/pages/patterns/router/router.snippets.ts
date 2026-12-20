@@ -88,3 +88,52 @@ export const prerenderParams = { '/:lang': langs, '/:lang/about': langs };
 <a href="{router.href(\`/\${router.params().lang}/about\`)}">About</a>
 <a href="{router.href(\`/it/\${router.path().split('/').slice(2).join('/')}\`)}" hreflang="it">Italiano</a>`
 };
+
+/**
+ * The snippet `typed-routes.ts`, shown by the page patterns/router.
+ */
+export const TYPED_ROUTES: SourceFile = {
+  name: 'typed-routes.ts',
+  lang: 'ts',
+  code: `// app.routes.ts
+import { type CanActivate, type GuardResult, type Preload, Router, defineRoutes } from '@xaendar/router';
+
+// the path of a route from the root, written once: in the table and in the types of its callbacks
+const USER = 'users/:id';
+
+const user: Preload<User, typeof USER> = ({ params, inject, signal }) => inject(Api).getUser(params.id, { signal });
+const signedIn: CanActivate<typeof USER> = ({ inject }) => inject(Session).signedIn() || '/login';
+
+export const routes = defineRoutes([
+  { path: '', component: HomePage },
+  { path: USER, component: UserPage, preload: { user }, canActivate: [signedIn] },
+  // an inline guard calling the router annotates its return: the table would read its own type
+  { path: 'admin', component: AdminPage, canActivate: [({ inject }): GuardResult => inject(Session).isAdmin() || (inject(Router).isActive('/admin') ? false : '/login')] },
+  { path: '**', component: NotFoundPage, status: 404 }
+]);
+
+declare module '@xaendar/router' {
+  interface Register {
+    readonly routes: typeof routes;
+  }
+}
+
+// anywhere in the application
+router.navigate('/users/42?tab=posts');  // ok
+router.navigate(\`/users/\${id}\`);          // ok: a computed segment fills a parameter
+router.navigate('/user/42');             // error: No route matches "/user/42"
+router.navigate(pathFromServer);         // a string is never checked: the router keeps it in the application
+`
+};
+
+/**
+ * The snippet `typed-link.xd.component.html`, shown by the page patterns/router.
+ */
+export const TYPED_LINK: SourceFile = {
+  name: 'typed-link.xd.component.html',
+  lang: 'html',
+  code: `<a @@routerLink(to="/users/42")>Ada</a>                     <!-- checked as its literal -->
+<a @@routerLink(to="{ \`/users/\${user.id}\` }")>{ user.name }</a>
+<a @@routerLink(to="/user/42")>Ada</a>                      <!-- error: No route matches "/user/42" -->
+`
+};

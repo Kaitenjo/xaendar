@@ -1,0 +1,10 @@
+{
+  "type": "feature",
+  "packages": [
+    "router",
+    "router-directives",
+    "cli"
+  ],
+  "en": "Typed routes: an application registers its table (`declare module '@xaendar/router' { interface Register { readonly routes: typeof routes } }`, which `xd new --routing` now writes in `app.routes.ts`), and `navigate`, `href`, `prefetch`, `back`, the harness of `startRouter` and the `to` of `@@routerLink` and `@@prefetch` refuse at compile time a target matching no route (`No route matches \"/user/42\"`), in templates too; `isActive` accepts the beginning of a route. A `string` computed at runtime, a query, a fragment and a dot segment are never checked. Guards, preloads and titles typed with the path of their route (`CanActivate<'users/:id'>`, `Preload<User, typeof USER>`, `RouteTitle<typeof USER>`) read their `params` by name; new types `Register`, `RegisteredRoutes`, `RouteTarget`, `ActiveTarget`, `RoutePattern`, `RouteParams` and `RouteTitle`. Nothing changes at runtime.",
+  "it": "Route tipizzate: un'applicazione registra la sua tabella (`declare module '@xaendar/router' { interface Register { readonly routes: typeof routes } }`, che `xd new --routing` ora scrive in `app.routes.ts`), e `navigate`, `href`, `prefetch`, `back`, l'harness di `startRouter` e il `to` di `@@routerLink` e `@@prefetch` rifiutano in compilazione una destinazione che non corrisponde a nessuna route (`No route matches \"/user/42\"`), anche nei template; `isActive` accetta l'inizio di una route. Una `string` calcolata a runtime, una query, un frammento e un dot segment non sono mai controllati. Guard, preload e titoli tipizzati con il path della loro route (`CanActivate<'users/:id'>`, `Preload<User, typeof USER>`, `RouteTitle<typeof USER>`) leggono i loro `params` per nome; nuovi tipi `Register`, `RegisteredRoutes`, `RouteTarget`, `ActiveTarget`, `RoutePattern`, `RouteParams` e `RouteTitle`. A runtime non cambia nulla."
+}

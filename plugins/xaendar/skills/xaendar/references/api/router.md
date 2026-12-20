@@ -19,7 +19,7 @@ type ViewRoute = {
   readonly preload?: Preloads;                             // { key: Preload }, read in router.preloaded()
   readonly preloadOn?: readonly string[] | true;           // the query keys its preloads depend on, true for any
   readonly errorComponent?: CustomElementConstructor;      // shown in place of the route when it fails
-  readonly title?: string | ((context: TitleContext) => string); // TitleContext: { params, query, preloaded }
+  readonly title?: string | RouteTitle;                    // RouteTitle<Path>: (context: TitleContext<Path>) => string; TitleContext: { params, query, preloaded }
   readonly status?: number;                                 // the HTTP status on the server (404 on a ** route), 200 by default
   readonly headers?: RouteHeaders;                         // response headers on the server ('Cache-Control'), the innermost route winning; never Content-Type nor Location (a type error)
   readonly meta?: RouteMeta;                               // never read by the router; complete RouteMeta
@@ -47,12 +47,43 @@ export const routes = defineRoutes([
 ]);
 ```
 
+### Typed routes: Register, RouteTarget, RouteParams
+
+```ts
+// app.routes.ts (written so by xd new --routing)
+export const routes = defineRoutes([...]);
+declare module '@xaendar/router' {
+  interface Register { readonly routes: typeof routes }
+}
+type RegisteredRoutes          // typeof routes once registered, else readonly Route[]
+type RouteTarget<Target extends string, Routes = RegisteredRoutes>   // Target when it matches a route, else `No route matches "${Target}"`
+type ActiveTarget<Target extends string, Routes = RegisteredRoutes>  // the same, the beginning of a route being enough (isActive)
+type RoutePattern<Routes = RegisteredRoutes>  // '' | 'users/:id' | 'users/:id/edit' | ':lang/guide/**' | … (catch-alls '**', ':lang/**' left out)
+type RouteParams<Path extends string>         // RouteParams<':lang/users/:id'> = { readonly lang: string; readonly id: string } (+ '**'); any record for string
+```
+
+Types only, nothing at runtime. With the table registered, `navigate`, `href`, `prefetch`, `back`, the `navigate` of `startRouter`'s harness and the `to` of `@@routerLink`/`@@prefetch` (generic `<const Target extends string>`, `RouteTarget<Target>`; the directives `<const To>`) refuse at compile time a target matching no route; `isActive` takes an `ActiveTarget`. The target is inferred as its literal and compared segment by segment, slashes, query and fragment set aside: `:name` takes any segment, `**` the rest, a route with `children` matches its own path, a leaf or a redirect its whole path only; a template literal segment (`` `/users/${id}` ``) fills a parameter. In a template the compiler types a static attribute value as its literal: `<a @@routerLink(to="/user/42")>` is an error there.
+
+- Never checked: a `string` (computed at runtime; the router still keeps it in the application), `?…`, `#…`, a dot segment (`./x`, `../x`, `.`, `..`), `''`, and every target of an unregistered table or one typed `readonly Route[]` / with a path computed at its root (a computed path deeper stands for one segment, its children unread).
+- Limits: `${string}` stands for one segment, though at runtime it may hold `/` or be empty; static segments are compared as written (`über-uns` never matches a route written `%C3%BCber-uns`, though the router matches both: write targets and routes alike); the targets of redirects (`redirectTo`, a guard's string or `RedirectCommand`) stay `string`: check them with `checkLinks` of `@xaendar/router/testing` in a spec.
+- An inline guard in the table whose return expression calls the router (`({ inject }) => inject(Router).isActive('/x') || '/login'`) makes the table circular: TypeScript collapses it to `any` and nothing is checked. Annotate the return (`({ inject }): GuardResult => …`), use a block body, or declare the guard apart.
+- Guards, preloads and titles take the path of their route from the root as their last type parameter (`CanActivate<'users/:id'>`, `CanMatch<Path>`, `CanDeactivate<EditorPage, Path>` for `from.params`, `Preload<User, Path>`, `RouteTitle<Path>`, `GuardContext<Path, FromPath>`, `TitleContext<Path>`): `params` is `RouteParams<Path>`. They are bivariant method types, so a callback typed for one path is accepted in any route: nothing ties the explicit `Path` to the route. Keep the path in a constant used by both (`const USER = 'users/:id'` → `{ path: USER, preload: { user } }` and `Preload<User, typeof USER>`); nested under `:lang`, the path from the root is `:lang/users/:id`.
+
+```ts
+const USER = 'users/:id';
+const user: Preload<User, typeof USER> = ({ params, inject, signal }) => inject(Api).getUser(params.id, { signal });
+const title: RouteTitle<typeof USER> = ({ params }) => `User ${params.id}`;
+// { path: USER, component: UserPage, preload: { user }, title }
+router.navigate(`/users/${id}`);   // ok
+router.navigate('/user/42');       // error: No route matches "/user/42"
+```
+
 ### Guards: CanMatch, CanActivate, CanDeactivate
 
 ```ts
-type CanMatch = (context: GuardContext) => MaybeAsync<GuardResult>
-type CanActivate = (context: GuardContext) => MaybeAsync<GuardResult>
-type CanDeactivate<E extends Element = HTMLElement> = (element: E | undefined, context: GuardContext) => MaybeAsync<GuardResult>  // bivariant
+type CanMatch<Path extends string = string> = (context: GuardContext<Path>) => MaybeAsync<GuardResult>  // bivariant method types, all three
+type CanActivate<Path extends string = string> = (context: GuardContext<Path>) => MaybeAsync<GuardResult>
+type CanDeactivate<E extends Element = HTMLElement, Path extends string = string> = (element: E | undefined, context: GuardContext<string, Path>) => MaybeAsync<GuardResult>  // Path: the route left, types from.params
 type MaybeAsync<Value> = Value | PromiseLike<Value>
 type GuardResult = boolean | string | RedirectCommand
 type RedirectCommand = {
@@ -62,13 +93,13 @@ type RedirectCommand = {
 } | ExternalRedirect
 type ExternalRedirect = { readonly url: string; readonly status?: RedirectStatus }  // out of the application: absolute http(s) URL
 type RedirectStatus = 301 | 302 | 303 | 307 | 308
-type GuardContext = {
+type GuardContext<Path extends string = string, FromPath extends string = string> = {
   readonly url: string;                                    // '/admin/logs?x=1#top', from the root of the application
   readonly path: string;                                   // '/admin/logs'
-  readonly params: Readonly<Record<string, string>>;       // in a canMatch: the routes matched so far only
+  readonly params: RouteParams<Path>;                      // in a canMatch: the routes matched so far only
   readonly query: Readonly<Record<string, string>>;        // first value of each parameter
   readonly data: unknown;                                  // the data of the navigation
-  readonly from: { readonly url: string; readonly path: string; readonly params: Readonly<Record<string, string>> };
+  readonly from: { readonly url: string; readonly path: string; readonly params: RouteParams<FromPath> };
   readonly navigationType: NavigationType | 'initial';     // 'initial' for the URL the page opens on
   readonly route: Route;                                   // the route the guard is declared on
   readonly inject: GuardInject;                            // inject(Token, { optional?, merge? }): the root's providers
@@ -97,7 +128,7 @@ Guards are plain functions in arrays on the routes: no classes, no DI decorators
 ### Preload, Preloads
 
 ```ts
-type Preload<Value = unknown> = (context: GuardContext, parent: () => Promise<Readonly<Record<string, unknown>>>) => MaybeAsync<Value>
+type Preload<Value = unknown, Path extends string = string> = (context: GuardContext<Path>, parent: () => Promise<Readonly<Record<string, unknown>>>) => MaybeAsync<Value>  // bivariant
 type Preloads = Readonly<Record<string, Preload>>
 ```
 
@@ -196,9 +227,9 @@ class Router {
   readonly error: Getter<unknown>;                                 // what failed, while an error page shows
   readonly title: Getter<string | undefined>;                      // the title of the routes, untemplated
   start(): Promise<void> | undefined;
-  navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>;
-  href(target: string, options?: HrefOptions): string;
-  isActive(target: string, options?: { readonly exact?: boolean }): boolean;
+  navigate<const Target extends string>(target: RouteTarget<Target>, options?: NavigateOptions): Promise<NavigationOutcome>;
+  href<const Target extends string>(target: RouteTarget<Target>, options?: HrefOptions): string;
+  isActive<const Target extends string>(target: ActiveTarget<Target>, options?: { readonly exact?: boolean }): boolean;   // targets checked once the table is registered (Typed routes)
   refresh(): Promise<NavigationOutcome>;                           // the preloads again, the elements kept
   cancel(): boolean;                                               // stops the navigation guarded or preloading
   [Symbol.dispose](): void;
@@ -249,7 +280,7 @@ A parameter of the query the page also writes (search, page number, sort, tab): 
 
 ```ts
 canGoBack(router: Router): boolean              // the entry before the page shown is a page of the application; reactive on the URL
-back(router: Router, fallback = '/'): boolean   // history back when canGoBack, else navigate(fallback, { replace: true }); true when it moved in the history
+back(router: Router, fallback: RouteTarget<Target> = '/'): boolean   // history back when canGoBack, else navigate(fallback, { replace: true }); true when it moved in the history
 public get canGoBack(): boolean { return canGoBack(this.router); }
 public goBack(): void { back(this.router, '/orders'); }
 // template: <button (click)="goBack()">{canGoBack ? 'Back' : 'All orders'}</button>
@@ -272,7 +303,7 @@ protected get crumbs() { return matchedRoutes(this.router).filter(level => level
 ### prefetch: loading a page before its navigation
 
 ```ts
-prefetch(router: Router, target: string | URL, options?: { readonly preloads?: boolean }): Promise<void>   // never rejects
+prefetch<const Target extends string>(router: Router, target: RouteTarget<Target> | URL, options?: { readonly preloads?: boolean }): Promise<void>   // never rejects
 ```
 
 Loads the classes of the lazy routes the URL matches (`load`, once) and, with `preloads: true` and `withGuards()`, calls their `preload` functions as a `push` navigation from the page shown would (the routes shown keep their values). `target`: as `navigate` takes it, or a `URL` (a link's, base included). No guard is called (a `canMatch` route counts as matching, a redirect loads nothing): never `preloads` for a route whose preload relies on its guards. The values wait 30 s for a navigation to the same path and query from the same page, which takes them (still loading or not) unless it has `data`, `force` or matches other routes; a preload that failed is called again by the navigation. Nothing on the server nor before the router starts. On a link use `@@prefetch` of `@xaendar/router-directives` ([router-directives.md](router-directives.md)).
@@ -311,7 +342,7 @@ Focus: by default the browser's (the `body` after a navigation). `withFocus()` g
 
 ### Titles and meta
 
-`title` of the innermost route matched declaring one, a string or `({ params, query, preloaded }) => string`, written to `document.title` after the page's state is set, through the template of `withTitle()`; a route without one, and an error page, get back the title the document had before the router wrote any (`index.html`'s; empty, the browser showing the URL, when the server wrote the first page's title into it), never the title of the page left, unless the page set `document.title` itself. Give every route a title, an error page setting its own. `router.title()` gives it untemplated (breadcrumbs). `meta` is the application's data on a route, typed by declaration merging:
+`title` of the innermost route matched declaring one, a string or a `RouteTitle` (`({ params, query, preloaded }) => string`, typed by its path as `RouteTitle<'users/:id'>`), written to `document.title` after the page's state is set, through the template of `withTitle()`; a route without one, and an error page, get back the title the document had before the router wrote any (`index.html`'s; empty, the browser showing the URL, when the server wrote the first page's title into it), never the title of the page left, unless the page set `document.title` itself. Give every route a title, an error page setting its own. `router.title()` gives it untemplated (breadcrumbs). `meta` is the application's data on a route, typed by declaration merging:
 
 ```ts
 declare module '@xaendar/router' {
@@ -353,7 +384,7 @@ installFakeNavigation(url?: string, state?: unknown): FakeNavigation & Disposabl
 class FakeNavigation { history: FakeHistoryEntry[] /* url, state, key */; index: number; intercepted; scrolls: string[]; currentEntry; canGoBack; entries(); back();
   navigate(url, options?); reload(options?); traverse(index, cancelable = false); traverseTo(key); dispatch(init: FakeNavigateInit) }
 startRouter(routes, options?: { url?, state?, features?: RouterFeature[], providers?: unknown[] }): Promise<RouterHarness>
-// RouterHarness (Disposable): router, navigation, outlet, page<E>() /* the element the outlet shows */, navigate(target, options?), back(), settled()
+// RouterHarness (Disposable): router, navigation, outlet, page<E>() /* the element the outlet shows */, navigate(target, options?) /* target checked as router.navigate's */, back(), settled()
 guardContext(context?: Partial<GuardContext>): GuardContext   // the context of a guard or preload called alone; path and query read from its url
 preloadParent(values?: Record<string, unknown>): () => Promise<Readonly<Record<string, unknown>>>   // the second argument of a preload called alone: preload(guardContext(...), preloadParent({ user }))
 checkRoutes(routes: readonly Route[]): RouteProblem[]   // { kind: 'duplicate' | 'unreachable' | 'wildcard' | 'redirect', path, route, by?, message }

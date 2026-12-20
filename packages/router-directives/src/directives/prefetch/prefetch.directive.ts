@@ -1,7 +1,7 @@
 import { CustomDirective, Directive, HostListener, Property } from '@xaendar/core';
 import { untracked, type InputSignal } from '@xaendar/core/signals';
 import { inject } from '@xaendar/di';
-import { Router } from '@xaendar/router';
+import { Router, type RouteTarget } from '@xaendar/router';
 import { PrefetchLink, type PrefetchTrigger } from '../../models/prefetch-link/prefetch-link.model';
 
 /**
@@ -19,7 +19,7 @@ import { PrefetchLink, type PrefetchTrigger } from '../../models/prefetch-link/p
 @Directive({
   selector: 'prefetch'
 })
-export class PrefetchDirective extends CustomDirective<HTMLElement> {
+export class PrefetchDirective<const To extends string = string> extends CustomDirective<HTMLElement> {
   /**
    * What the directive does for its element.
    */
@@ -33,10 +33,11 @@ export class PrefetchDirective extends CustomDirective<HTMLElement> {
   public accessor on!: InputSignal<PrefetchTrigger>;
 
   /**
-   * The target, as `router.navigate` takes it: `null` to read the `href` of the element.
+   * The target, as `router.navigate` takes it: `null` to read the `href` of the element. Checked against the routes of
+   * the application once registered, as the one of `@@routerLink`.
    */
-  @Property<InputSignal<string | null>>(null)
-  public accessor to!: InputSignal<string | null>;
+  @Property<InputSignal<RouteTarget<To> | null>>(null)
+  public accessor to!: InputSignal<RouteTarget<To> | null>;
 
   /**
    * Whether the routes also preload their values, which the navigation then takes: no guard is called first.

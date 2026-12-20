@@ -25,7 +25,8 @@ export function pageRoute(path: string, componentName: string, folder: string): 
 
 /**
  * Generates the content of `src/app.routes.ts`: the table of the routes of the application, which `bootstrap.ts`
- * gives the router, and `entry-server.ts` too in a project rendering on the server.
+ * gives the router, and `entry-server.ts` too in a project rendering on the server, registered for the types of the
+ * router (`Register`), which then check the targets of `navigate`, `href` and `@@routerLink` against it.
  *
  * @param routes - The routes of the table (see {@link pageRoute}): the home page of a new project by default.
  * @returns The source of `app.routes.ts`.
@@ -36,5 +37,11 @@ export function appRoutesTs(routes: readonly string[] = [pageRoute('', HOME_PAGE
 export const routes = defineRoutes([
   ${routes.join(',\n  ')}
 ]);
+
+declare module '@xaendar/router' {
+  interface Register {
+    readonly routes: typeof routes;
+  }
+}
 `;
 }

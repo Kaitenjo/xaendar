@@ -1,7 +1,7 @@
 import type { CanActivate, CanDeactivate, CanMatch, RedirectStatus } from './guard.type';
 import type { Preloads } from './preload.type';
 import type { RouteMeta } from './route-meta.type';
-import type { TitleContext } from './title-context.type';
+import type { RouteTitle } from './title-context.type';
 
 /**
  * A route of the table `provideRouter` takes: the segments of the path it matches, the element its outlet shows and the
@@ -112,7 +112,7 @@ export type ViewRoute = RouteBase & {
    * one of the innermost route matched declaring one wins. A function reads the parameters, the query and the values
    * preloaded (`({ preloaded }) => preloaded.user.name`).
    */
-  readonly title?: string | ((context: TitleContext) => string);
+  readonly title?: string | RouteTitle;
   /**
    * The status of the response of the page rendered on the server (`404` for a `**` route showing a page not found): the
    * one of the innermost route matched declaring one wins, 200 by default. The browser never reads it.

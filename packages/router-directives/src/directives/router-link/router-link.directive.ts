@@ -1,7 +1,7 @@
 import { CustomDirective, Directive, HostAttribute, HostListener, Property } from '@xaendar/core';
 import type { InputSignal } from '@xaendar/core/signals';
 import { inject } from '@xaendar/di';
-import { type QueryHandling, type QueryInput, Router } from '@xaendar/router';
+import { type QueryHandling, type QueryInput, Router, type RouteTarget } from '@xaendar/router';
 import { RouterLink } from '../../models/router-link/router-link.model';
 
 /**
@@ -39,7 +39,7 @@ import { RouterLink } from '../../models/router-link/router-link.model';
 @Directive({
   selector: 'routerLink'
 })
-export class RouterLinkDirective extends CustomDirective<HTMLElement> {
+export class RouterLinkDirective<const To extends string = string> extends CustomDirective<HTMLElement> {
   /**
    * The link, created at the start of the directive with the router of its element (`onInit`, before the host bindings).
    */
@@ -47,10 +47,12 @@ export class RouterLinkDirective extends CustomDirective<HTMLElement> {
 
   /**
    * The target, as `router.navigate()` takes it: a path from the root of the application (`/users/42`), or `?…`/`#…`
-   * resolved against the current URL; `null`, the default, for no link (no `href`, no role, clicks ignored).
+   * resolved against the current URL; `null`, the default, for no link (no `href`, no role, clicks ignored). Checked
+   * against the routes of the application once registered (`Register` of `@xaendar/router`), a static value as its
+   * literal.
    */
-  @Property<InputSignal<string | null>>(null)
-  public accessor to!: InputSignal<string | null>;
+  @Property<InputSignal<RouteTarget<To> | null>>(null)
+  public accessor to!: InputSignal<RouteTarget<To> | null>;
 
   /**
    * The query added to the target's, winning over it (`null` and `undefined` values left out).
