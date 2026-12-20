@@ -112,8 +112,9 @@ export type RenderedPage = {
    */
   readonly location?: string;
   /**
-   * Headers of the response, by name: the server answering the page sends them, a prerendered page has none. A
-   * header sent several times is an array, one value each (`Set-Cookie`).
+   * Headers of the response, by name: the server answering the page sends them, and `xd prerender` records them,
+   * without `Set-Cookie`, for the server of the application. A header sent several times is an array, one value each
+   * (`Set-Cookie`).
    */
   readonly headers?: Readonly<Record<string, string | string[]>>;
   /**

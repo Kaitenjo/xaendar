@@ -165,9 +165,9 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      `@xaendar/di`, to provide on an element at runtime (today the providers of a class and of the root only).
    - ☐ The values preloaded kept for a move in the history (back, forward) instead of preloaded again: an option of
      the route telling how long they stay fresh, since the values shown would otherwise be stale ones.
-   - ☐ The generated `server.ts` serving the pages `xd prerender` wrote before rendering the others: today the two
-     are alternative ways to deploy (the prerender overwrites the template `index.html` the server reads), so the
-     build must keep the template apart; `prerender: false` of a route already tells which pages are rendered.
+   - ☑ The generated `server.ts` serving the pages `xd prerender` wrote before rendering the others: `xd build` keeps
+     the template apart (`dist/server/index.html`), `xd prerender` lists the pages it wrote with their status and
+     headers (`dist/server/prerendered.json`, `Set-Cookie` left out), and the server answers those at their exact path.
 
 **Done when.** The docs site runs on it, SSR included, and an unused router costs nothing to `core`.
 

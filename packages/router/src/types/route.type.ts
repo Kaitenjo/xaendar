@@ -122,8 +122,9 @@ export type ViewRoute = RouteBase & {
    * Headers of the response of the page rendered on the server (`Cache-Control`, `X-Robots-Tag`): the ones of every
    * route matched, the innermost winning for a name (whatever its case: the names are given in lowercase), unless the
    * entry set that name itself; `Vary` and `Set-Cookie`, which hold a list, add up instead: the ones of the entry, of
-   * every route matched and of the guards. The browser never reads them, and a prerendered page has none. Never `Content-Type`
-   * nor `Location`, which the server writes itself (see {@link RouteHeaders}).
+   * every route matched and of the guards. The browser never reads them; `xd prerender` records them, without
+   * `Set-Cookie`, for the server. Never `Content-Type` nor `Location`, which the server writes itself (see
+   * {@link RouteHeaders}).
    */
   readonly headers?: RouteHeaders;
   /**

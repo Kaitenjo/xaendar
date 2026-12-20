@@ -9,7 +9,7 @@ import { buildProject } from '../../utils/build-project/build-project.utils';
 import { writeContentSecurityPolicy } from '../../utils/content-security-policy/content-security-policy.utils';
 import { findUnwritableRedirect, type PrerenderedRedirect, REDIRECT_FILES, writeRedirects, writeSitemap } from '../../utils/prerender-manifests/prerender-manifests.utils';
 import { findPrerenderPaths, type PrerenderParams } from '../../utils/prerender-paths/prerender-paths.utils';
-import { enterProject, readXaendarConfig, SSR_OUTLET } from '../../utils/xaendar-config/xaendar-config.utils';
+import { enterProject, readXaendarConfig, resolveSsrPaths, SSR_OUTLET } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
  * Creates and returns the `prerender` command (alias `p`), rendering the routes of the project into HTML files (see
@@ -28,6 +28,41 @@ export function prerenderCommand(): Command {
  * The path `xd prerender` renders to write `404.html`, which no route of a table names but a `**` one.
  */
 const NOT_FOUND_PATH = '/__xd-not-found__';
+
+/**
+ * A page `xd prerender` wrote that the server of the application answers as it is.
+ */
+type PrerenderedPage = {
+  /**
+   * Its file, relative to the build of the browser, with `/` separators whatever the system.
+   */
+  file: string;
+  /**
+   * The status it answered, only when it is not 200.
+   */
+  status?: number;
+  /**
+   * The headers it answered, but `Set-Cookie`.
+   */
+  headers?: Record<string, string | string[]>;
+};
+
+/**
+ * What `xd prerender` writes into the build of the server, `prerendered.json`, for the server of the application.
+ */
+type PrerenderManifest = {
+  /**
+   * The pages answering a status from 200 to 299, by route, as {@link toSameOriginPath} gives it (its query string
+   * included): the server answers a request for that exact path with the file.
+   */
+  pages: Record<string, PrerenderedPage>;
+  /**
+   * The other files the command wrote, relative to the build of the browser with `/` separators (the redirect pages,
+   * the pages answering 4xx, each `404.html`, the redirects of the host), which the server never serves: it renders
+   * their routes, with the request.
+   */
+  hidden: string[];
+};
 
 /**
  * What the entry of the server exports for `xd prerender`.
@@ -69,6 +104,11 @@ type ServerEntry = {
  * With `redirects` in the `ssr` of `xaendar.json`, the redirects are written for the host instead, in `_redirects` (after
  * the rules the build holds already) or `redirects.json` (`writeRedirects`), and their pages are not; with `sitemap`,
  * the URL of the site, `sitemap.xml` lists the pages written but the redirects and the ones answering an error.
+ *
+ * Last, it writes `prerendered.json` into the build of the server (see {@link PrerenderManifest}), so that the server of
+ * the application answers the pages answering 2xx with their files, with their status and their headers but
+ * `Set-Cookie`, left out with a warning since every visitor would get the cookie, and never serves the other files it
+ * wrote. A command stopped before writes none: the server then renders every page.
  *
  * Exits the process with code `1`, writing no page, when the project does not render on the server, its `index.html`
  * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files (`/index.html`,
@@ -174,6 +214,7 @@ async function prerender(): Promise<void> {
 
   const listedPages = new Array<string>();
   const redirects = new Array<PrerenderedRedirect>();
+  const manifest: PrerenderManifest = { pages: {}, hidden: [] };
   for (let i = 0; i < routes.length; i++) {
     const route = routes[i];
     const file = files[i];
@@ -210,11 +251,17 @@ async function prerender(): Promise<void> {
 
     await writePage(file, template, page, ssr.csp);
     console.log(`✔  ${route} → ${file}`);
+    if (isRedirectPage(page) || status < 200 || status >= 300) {
+      manifest.hidden.push(toManifestPath(clientDir, file));
+    } else {
+      manifest.pages[route] = toPrerenderedPage(route, toManifestPath(clientDir, file), page);
+    }
   }
 
   if (redirects.length) {
     const file = resolve(clientDir, REDIRECT_FILES[ssr.redirects!]);
     await writeFile(file, writeRedirects(ssr.redirects!, redirects, await readFile(file, 'utf-8').catch(() => '')));
+    manifest.hidden.push(toManifestPath(clientDir, file));
     console.log(`✔  ${redirects.length} redirect(s) → ${file}`);
   }
 
@@ -232,11 +279,57 @@ async function prerender(): Promise<void> {
     const page = toRenderedPage(await render(`${folder}${NOT_FOUND_PATH}`));
     if (page.status === 404) {
       await writePage(file, template, page, ssr.csp);
+      manifest.hidden.push(toManifestPath(clientDir, file));
       console.log(`✔  ${folder}/404 → ${file}`);
     } else {
       console.warn(`⚠  ${folder}${NOT_FOUND_PATH} answers ${page.status ?? 200}, not 404: another route than ** matches it, so ${folder || '/'} gets no 404.html.`);
     }
   }
+
+  // Written last: a command stopped before leaves none, and the server renders every page
+  const manifestFile = resolve(resolveSsrPaths(ssr).outDir, 'prerendered.json');
+  await writeFile(manifestFile, JSON.stringify(manifest, null, 2));
+  console.log(`✔  ${Object.keys(manifest.pages).length} page(s) → ${manifestFile}`);
+}
+
+/**
+ * Gives what the server of the application answers for a page: its file, its status when it is not 200, and its
+ * headers but `Set-Cookie`, which the server would send to every visitor (a session, a token), left out with a warning.
+ *
+ * @param route - The route of the page.
+ * @param file - Its file, as {@link toManifestPath} gives it.
+ * @param page - The page.
+ * @returns The page of `prerendered.json`.
+ */
+function toPrerenderedPage(route: string, file: string, page: RenderedPage): PrerenderedPage {
+  const prerendered: PrerenderedPage = { file };
+  if (page.status !== undefined && page.status !== 200) {
+    prerendered.status = page.status;
+  }
+
+  const headers = Object.entries(page.headers ?? {});
+  const kept = headers.filter(([name]) => name.toLowerCase() !== 'set-cookie');
+  if (kept.length < headers.length) {
+    console.warn(`⚠  The route ${route} sets a cookie while prerendered: the server would send it to every visitor; it is left out.`);
+  }
+
+  if (kept.length) {
+    prerendered.headers = Object.fromEntries(kept);
+  }
+
+  return prerendered;
+}
+
+/**
+ * Gives the path of a file the command wrote as `prerendered.json` holds it: relative to the build of the browser,
+ * with `/` separators, so that a manifest written on Windows is read on any system.
+ *
+ * @param clientDir - The folder of the build of the browser.
+ * @param file - The file, inside the folder.
+ * @returns Its path.
+ */
+function toManifestPath(clientDir: string, file: string): string {
+  return relative(clientDir, file).split(sep).join('/');
 }
 
 /**

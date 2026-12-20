@@ -1,5 +1,11 @@
+import { readFile, writeFile } from 'node:fs/promises';
 import { build, resolveConfig } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('node:fs/promises', () => ({
+  readFile: vi.fn(),
+  writeFile: vi.fn()
+}));
 
 vi.mock('vite', () => ({
   build: vi.fn(),
@@ -21,10 +27,16 @@ import { resolve } from 'node:path';
 import { readXaendarConfig } from '../xaendar-config/xaendar-config.utils';
 import { buildProject } from './build-project.utils';
 
+/**
+ * The `index.html` of the build of the browser.
+ */
+const TEMPLATE = '<body><!--xd-ssr--></body>';
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(build).mockResolvedValue(undefined as unknown as Awaited<ReturnType<typeof build>>);
   vi.mocked(resolveConfig).mockResolvedValue({ root: resolve('src'), build: { outDir: '../dist/client' } } as Awaited<ReturnType<typeof resolveConfig>>);
+  vi.mocked(readFile).mockResolvedValue(Buffer.from(TEMPLATE));
 });
 
 afterEach(() => {
@@ -37,6 +49,9 @@ describe('buildProject()', () => {
 
     expect(build).toHaveBeenCalledTimes(1);
     expect(build).toHaveBeenCalledWith({ plugins: PLUGINS });
+    // Without rendering on the server, no template is copied
+    expect(readFile).not.toHaveBeenCalled();
+    expect(writeFile).not.toHaveBeenCalled();
   });
 
   it('builds the entry for the server too when the project renders on the server, giving the file Vite wrote', async () => {
@@ -52,6 +67,42 @@ describe('buildProject()', () => {
       plugins: PLUGINS,
       build: { ssr: resolve('src/entry-server'), outDir: resolve('dist/server'), emptyOutDir: true, copyPublicDir: false, watch: null }
     });
+  });
+
+  it('copies the index.html of the build of the browser into the build of the server once built, which empties its folder', async () => {
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server', outDir: 'build/server' } });
+    vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
+
+    await buildProject();
+
+    expect(readFile).toHaveBeenCalledWith(resolve('dist/client/index.html'));
+    expect(writeFile).toHaveBeenCalledWith(resolve('build/server/index.html'), Buffer.from(TEMPLATE));
+    expect(vi.mocked(writeFile).mock.invocationCallOrder[0]).toBeGreaterThan(vi.mocked(build).mock.invocationCallOrder[1]);
+  });
+
+  it('exits once built when the build of the browser holds no index.html, which the server reads as the template of its pages', async () => {
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server' } });
+    vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
+    vi.mocked(readFile).mockRejectedValue(Object.assign(new Error('ENOENT: no such file or directory'), { code: 'ENOENT' }));
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(buildProject()).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  ${resolve('dist/client/index.html')} is missing: the server reads it as the template of its pages.`);
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it('throws any other failure reading the index.html of the build of the browser', async () => {
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server' } });
+    vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
+    const refused = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+    vi.mocked(readFile).mockRejectedValue(refused);
+
+    await expect(buildProject()).rejects.toBe(refused);
+    expect(writeFile).not.toHaveBeenCalled();
   });
 
   it.each(['dist', 'dist/client', '.'])('exits, building nothing, when the folder of the build of the server %s holds the one of the browser', async (outDir) => {
