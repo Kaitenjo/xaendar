@@ -158,7 +158,8 @@ export class HttpClient {
       url = new URL(request.url, (this._document as Document).baseURI);
     }
 
-    const sent = new Request(url, { method: request.method, headers: request.headers as [string, string][], body: request.body, credentials: request.credentials, signal: aborted });
+    // `duplex` required by fetch for a body that is a stream, ignored for any other
+    const sent = new Request(url, { method: request.method, headers: request.headers as [string, string][], body: request.body, credentials: request.credentials, signal: aborted, duplex: 'half' } as RequestInit);
     let credentialed = false;
     let next: HttpNext = reaching => {
       // N.B. Deliberate: the cookie added to the request reaching fetch, after the interceptors, whose URL decides it: an

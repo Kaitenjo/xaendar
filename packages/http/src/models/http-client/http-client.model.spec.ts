@@ -210,6 +210,18 @@ describe('HttpClient on the server', () => {
     expect(fetched.map(request => request.headers.get('cookie'))).toEqual(['session=abc', 'session=abc', 'session=abc', null, null, 'session=other']);
   });
 
+  it('sends a body that is a stream, through an interceptor and with the cookie', async () => {
+    const client = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'), withInterceptors([(request, next) => next(new Request(request, { headers: { 'x-trace': '1' } }))]));
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('chunk'));
+        controller.close();
+      }
+    });
+    await client.fetch({ url: 'api/upload', method: 'POST', body });
+    expect([fetched[0].headers.get('cookie'), fetched[0].headers.get('x-trace'), await fetched[0].text()]).toEqual(['session=abc', '1', 'chunk']);
+  });
+
   it('decides the cookie on the request reaching fetch, after the interceptors, which never see it', async () => {
     const seen: (string | null)[] = [];
     const moved: HttpInterceptor = (request, next) => {
