@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["core"],
+  "en": "`installFakeElementInternals()` of `@xaendar/core/testing` gives the components fake `ElementInternals` in happy-dom, which has none, so that a component holding `FormAssociatedDirective` of `@xaendar/forms` is tested as in the browser: its value (`formValue`), its validity, which blocks the submission of the form, its custom states, its form and its labels, the reset of the form and a disabled `<fieldset>` reaching it, with the errors the browser throws for a mistake. It installs nothing in a real browser, and puts everything back once disposed of.",
+  "it": "`installFakeElementInternals()` di `@xaendar/core/testing` dà ai componenti degli `ElementInternals` finti in happy-dom, che non ne ha, così che un componente con `FormAssociatedDirective` di `@xaendar/forms` si testi come nel browser: il suo valore (`formValue`), la sua validità, che blocca l'invio del form, i suoi stati custom, il suo form e le sue label, il reset del form e un `<fieldset>` disabilitato che lo raggiungono, con gli errori che il browser lancia per uno sbaglio. Non installa nulla in un browser vero, e rimette tutto a posto una volta eliminato."
+}

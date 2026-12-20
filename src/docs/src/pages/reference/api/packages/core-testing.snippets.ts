@@ -140,3 +140,42 @@ it('asks for the name once the user empties it', async () => {
   expect(field.errors().map(error => error.name)).toEqual(['valueMissing']);
 });`
 };
+
+/**
+ * The snippet `rating-form.xd.component.spec.ts`, shown by the API reference of core/testing: a form-associated
+ * component tested in happy-dom with fake `ElementInternals`.
+ */
+export const FAKE_INTERNALS_SPEC: SourceFile = {
+  name: 'rating-form.xd.component.spec.ts',
+  lang: 'ts',
+  code: `import type { FakeElementInternals } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, getDirective, installFakeElementInternals } from '@xaendar/core/testing';
+import { FormAssociatedDirective } from '@xaendar/forms';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { RatingFormComponent } from './rating-form.xd.component';
+
+let internals: Disposable;
+// Installed before the components attach their internals, disposed of after each test
+beforeEach(() => {
+  internals = installFakeElementInternals();
+});
+
+afterEach(() => {
+  destroyFixtures();
+  internals[Symbol.dispose]();
+});
+
+it('gives the form the rating chosen, and empties it when the form is reset', async () => {
+  const fixture = createFixture(RatingFormComponent);
+  const rating = fixture.query('ex-rating-input')!;
+  const fake = getDirective(rating, FormAssociatedDirective)!.internals as FakeElementInternals;
+
+  rating.shadowRoot!.querySelectorAll('button')[2].click();
+  await fixture.whenStable();
+  expect([fake.formValue, fake.validity.valid]).toEqual(['3', true]);
+
+  fixture.query<HTMLFormElement>('form')!.reset();
+  await fixture.whenStable();
+  expect(fake.formValue).toBeNull();
+});`
+};

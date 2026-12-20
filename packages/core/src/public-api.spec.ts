@@ -74,10 +74,11 @@ const DEV_MESSAGES = ['a customized built-in element cannot be', 'a clone would 
 
 /**
  * What only `@xaendar/core/testing` holds: the fixtures, the waiting for the work scheduled, the keyboard, focus and
- * input helpers, with the tab order they read, and the lookup of the directives applied to an element, written so that
- * `_getDirective` of the registry and the `getDirectives` of the queries, which core holds, do not match it.
+ * input helpers, with the tab order they read, the fake `ElementInternals`, and the lookup of the directives applied to
+ * an element, written so that `_getDirective` of the registry and the `getDirectives` of the queries, which core holds,
+ * do not match it.
  */
-const TESTING_CODE = ['destroyFixtures', 'whenStable', 'resourceRunsEnded', 'ComponentFixture', 'typeText', 'clearText', 'selectOption', 'setChecked', 'keyInitOf', 'dispatchKeyboardEvent', 'warnWithoutDocumentFocus', 'collectTabbables', 'isFocusable', 'function getDirective(', 'getDirectives(element, Directive)'];
+const TESTING_CODE = ['destroyFixtures', 'whenStable', 'resourceRunsEnded', 'ComponentFixture', 'typeText', 'clearText', 'selectOption', 'setChecked', 'keyInitOf', 'dispatchKeyboardEvent', 'warnWithoutDocumentFocus', 'collectTabbables', 'isFocusable', 'installFakeElementInternals', 'new FakeInternals(', 'function getDirective(', 'getDirectives(element, Directive)'];
 
 /**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of

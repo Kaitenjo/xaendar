@@ -1,6 +1,6 @@
 # `@xaendar/core/testing`
 
-Helpers for specs: mounting a component (`createFixture`), waiting for its updates (`whenStable`), driving its `@defer` blocks, using it as the user does with the keyboard, the focus and the fields (`press`, `tab`, `focus`, `blur`, `activeElement`, `typeText`, `clearText`, `selectOption`, `setChecked`), and reading the directives applied to an element (`getDirective`, `getDirectives`, `fixture.directive`).
+Helpers for specs: mounting a component (`createFixture`), waiting for its updates (`whenStable`), driving its `@defer` blocks, using it as the user does with the keyboard, the focus and the fields (`press`, `tab`, `focus`, `blur`, `activeElement`, `typeText`, `clearText`, `selectOption`, `setChecked`), reading the directives applied to an element (`getDirective`, `getDirectives`, `fixture.directive`), and fake `ElementInternals` for happy-dom (`installFakeElementInternals`).
 
 Importing it makes the `@defer` blocks rendered from then on findable by the specs, and `whenStable` wait for the resources loading from then on. How to run and write the specs (`xd test`, services, `httpResource` faked with an interceptor, routes) is in the `test` skill.
 
@@ -41,6 +41,25 @@ class ComponentFixture<Component extends CustomElement> {
 ```
 
 `query`/`queryAll` search the shadow root (the children when the component has no template), not nested shadow roots.
+
+### installFakeElementInternals (function)
+
+```ts
+installFakeElementInternals(): Disposable
+```
+
+Where `HTMLElement.prototype` has no `attachInternals` (happy-dom), installs one giving each custom element a fake `ElementInternals` behaving as the browser's; does nothing in a real browser or while another installation is in place. Explicit (never installed by the import): install before mounting, dispose after the test (`using` or `[Symbol.dispose]()` in `afterEach`), which restores the prototypes. The fake: `setFormValue(value, state = value)` kept (`formValue`, `formState`); `setValidity(flags, message, anchor)` throws a `TypeError` for a flag without message and a `NotFoundError` for an anchor outside the element's shadow-including tree; `validity` (`valid` derived), `validationMessage` (empty while valid or barred), `willValidate` (`false` with a `disabled` attribute, inside a `<fieldset disabled>` outside its first `<legend>`, or `readonly`); `checkValidity()`/`reportValidity()` dispatch a cancelable, non-bubbling `invalid`; `states` (a `Set`), `form` (closest form, or the one `form="id"` names in its tree), `labels` (an array), `shadowRoot`, `role` and ARIA properties as plain properties. Form members throw `NotSupportedError` on an element without `static formAssociated = true`; `attachInternals()` throws `NotSupportedError` on a non-custom element or the second time. Forms: `reset()` calls `formResetCallback` of the components they own after the native fields unless `reset` is cancelled; `checkValidity()`/`reportValidity()`/`requestSubmit()` include them; `disabled`/`<fieldset disabled>` changes call `formDisabledCallback` in a microtask. Not emulated: `FormData`, `form.elements`, `:state()`.
+
+### FakeElementInternals (type)
+
+```ts
+type FakeElementInternals = ElementInternals & {
+  readonly formValue: File | string | FormData | null;  // what setFormValue gave, null before
+  readonly formState: File | string | FormData | null;  // its state, the value when none was given
+};
+```
+
+Read through `getDirective(host, FormAssociatedDirective)!.internals as FakeElementInternals`.
 
 ### getDirective (function)
 

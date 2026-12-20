@@ -1,4 +1,5 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { installFakeElementInternals } from '@xaendar/core/testing';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CounterCardComponent } from './counter-card.xd.component';
 import { log } from './moved-card.log';
 import { MovedCardComponent } from './moved-card.xd.component';
@@ -23,9 +24,12 @@ function mount(): MovedCardComponent {
 
 describe('MovedCardComponent', () => {
   // happy-dom has no ElementInternals, which the buttons of the example set their role and state on
+  let internals: Disposable;
   beforeAll(() => {
-    Object.defineProperty(HTMLElement.prototype, 'attachInternals', { configurable: true, value: () => ({}) });
+    internals = installFakeElementInternals();
   });
+
+  afterAll(() => internals[Symbol.dispose]());
 
   afterEach(() => {
     document.body.replaceChildren();

@@ -1,5 +1,5 @@
-import { createFixture } from '@xaendar/core/testing';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createFixture, installFakeElementInternals } from '@xaendar/core/testing';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { NotificationComponent } from './notification.xd.component';
 import { NotificationsComponent } from './notifications.xd.component';
 
@@ -30,9 +30,12 @@ function notificationsOf(element: NotificationsComponent): NotificationComponent
 
 describe('NotificationsComponent', () => {
   // happy-dom has no ElementInternals, which the buttons of the example set their role and state on
+  let internals: Disposable;
   beforeAll(() => {
-    Object.defineProperty(HTMLElement.prototype, 'attachInternals', { configurable: true, value: () => ({}) });
+    internals = installFakeElementInternals();
   });
+
+  afterAll(() => internals[Symbol.dispose]());
 
   afterEach(() => document.body.replaceChildren());
 

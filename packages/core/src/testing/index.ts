@@ -7,6 +7,7 @@ export type { FixtureOptions } from '../types/component-fixture/fixture-options.
 export type { DeferBlockBehavior } from '../types/defer-testing/defer-block-behavior.type';
 export type { DeferBlockFixture } from '../types/defer-testing/defer-block-fixture.type';
 export type { DeferBlockState } from '../types/defer-testing/defer-block-state.type';
+export type { FakeElementInternals } from '../types/fake-element-internals/fake-element-internals.type';
 export type { ClearTextOptions } from '../types/user-input/clear-text-options.type';
 export type { PressOptions } from '../types/user-input/press-options.type';
 export type { TabOptions } from '../types/user-input/tab-options.type';
@@ -14,6 +15,7 @@ export type { TypeTextOptions } from '../types/user-input/type-text-options.type
 export type { WhenStableOptions } from '../types/when-stable/when-stable-options.type';
 export { createFixture, destroyFixtures } from '../utils/component-fixture/component-fixture.util';
 export { getDeferBlocks, setDeferBlockBehavior } from '../utils/defer-testing/defer-testing.util';
+export { installFakeElementInternals } from '../utils/fake-element-internals/fake-element-internals.util';
 export { getDirective, getDirectives } from '../utils/get-directive/get-directive.util';
 export { activeElement, blur, focus } from '../utils/user-input/focus.util';
 export { selectOption, setChecked } from '../utils/user-input/form-controls.util';

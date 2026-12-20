@@ -1,6 +1,6 @@
 import { DEFER_TESTING } from '../../../templates/defer/defer.snippets';
 import type { ApiPackage } from '../api.data';
-import { COUNTER_SPEC, DIRECTIVE_SPEC, KEYBOARD_SPEC, PROVIDERS_SPEC } from './core-testing.snippets';
+import { COUNTER_SPEC, DIRECTIVE_SPEC, FAKE_INTERNALS_SPEC, KEYBOARD_SPEC, PROVIDERS_SPEC } from './core-testing.snippets';
 
 /**
  * The symbols of `@xaendar/core/testing`.
@@ -145,6 +145,33 @@ export const CORE_TESTING_API: ApiPackage = {
       name: 'FixtureInputs',
       kind: 'type',
       signature: 'type FixtureInputs<Component extends CustomElement> = {\n  [Name in keyof ExposableBindings<BindableProperties<Component>, () => unknown>]?: /* the value the input accepts */;\n};'
+    },
+    {
+      name: 'installFakeElementInternals',
+      kind: 'function',
+      signature: 'function installFakeElementInternals(): Disposable',
+      usage: [
+        { key: 'formAssociated', snippets: [FAKE_INTERNALS_SPEC] }
+      ],
+      guides: ['tools/testing', 'patterns/forms']
+    },
+    {
+      name: 'FakeElementInternals',
+      kind: 'type',
+      signature: 'type FakeElementInternals = ElementInternals & {\n  readonly formValue: File | string | FormData | null;\n  readonly formState: File | string | FormData | null;\n};',
+      members: [
+        {
+          name: 'formValue',
+          group: 'properties',
+          signature: 'readonly formValue: File | string | FormData | null'
+        },
+        {
+          name: 'formState',
+          group: 'properties',
+          signature: 'readonly formState: File | string | FormData | null'
+        }
+      ],
+      guides: ['tools/testing', 'patterns/forms']
     },
     {
       name: 'getDirective',
