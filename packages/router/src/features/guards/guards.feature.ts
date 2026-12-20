@@ -584,12 +584,14 @@ function guarded(Base: typeof Router): typeof Router {
 
     /**
      * Runs the preloads of the routes shown again, as a reload does, keeping their elements: no guard is called, and the
-     * values replace the ones of `preloaded()` once they are all loaded.
+     * values replace the ones of `preloaded()` once they are all loaded. What `prefetch()` preloaded is dropped, older than
+     * what it loads, even when it shows no page (an error page, before the first navigation).
      *
      * @returns A promise of `done`, or of `cancelled` when a navigation began meanwhile, rejected with what a preload
      *   throws, the page and its values kept.
      */
     public override refresh(): Promise<NavigationOutcome> {
+      this._prefetched.clear();
       const from = this._state.get();
       if (from === INITIAL_STATE || from.failure || !this._navigation) {
         return super.refresh();

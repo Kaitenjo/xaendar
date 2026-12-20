@@ -276,6 +276,29 @@ describe('prefetch', () => {
       expect(kept.size).toBe(0);
     });
 
+    it('gives up the values prefetched at a refresh, an error page shown included', async () => {
+      let fail = false;
+      const user = vi.fn(async ({ params }: GuardContext) => `user ${params.id}`);
+      using app = await startRouter([
+        { path: '', component: Page },
+        { path: 'broken', component: Page, preload: { value: () => { if (fail) { throw new Error('down'); } return 1; } }, errorComponent: Page },
+        { path: 'users/:id', component: Page, preload: { user } }
+      ], { features: [withGuards()] });
+
+      await prefetch(app.router, '/users/2', { preloads: true });
+      await app.router.refresh();
+      await app.navigate('/users/2');
+      expect(user).toHaveBeenCalledTimes(2);
+
+      fail = true;
+      await app.navigate('/broken');
+      expect(app.router.error()).toBeInstanceOf(Error);
+      await prefetch(app.router, '/users/3', { preloads: true });
+      await app.router.refresh();
+      await app.navigate('/users/3');
+      expect(user).toHaveBeenCalledTimes(4);
+    });
+
     it('calls no preload again for a navigation superseded while the values prefetched failed', async () => {
       let fail!: (error: Error) => void;
       const slow = vi.fn(() => new Promise<string>((_, reject) => {

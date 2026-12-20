@@ -22,6 +22,12 @@ function caching(Base: typeof Router): typeof Router {
     private readonly _loaded = new WeakMap<object, number>();
 
     /**
+     * The values of the first page, maybe of the server or of a page prerendered at any time: never kept, whatever
+     * entry shows them again (a fragment, a query, a route nested below the same one).
+     */
+    private readonly _unkept = new WeakSet<object>();
+
+    /**
      * Gives back the values a route showed in the entry a move in the history goes back to, while they are fresh:
      * never for a navigation redirected, which shows another URL than the entry's.
      *
@@ -47,6 +53,12 @@ function caching(Base: typeof Router): typeof Router {
       const first = this._state.get() === INITIAL_STATE;
       super._apply(...shown);
       const entry = this._navigation?.currentEntry;
+      if (first) {
+        for (const values of this._state.get().preloads.values()) {
+          this._unkept.add(values);
+        }
+      }
+
       if (first || !entry) {
         return;
       }
@@ -64,7 +76,7 @@ function caching(Base: typeof Router): typeof Router {
       let kept: Map<RouteRecord, Readonly<Record<string, unknown>>> | undefined;
       if (!failure) {
         for (const [record, values] of preloads) {
-          if (record.route.preloadKeep !== undefined) {
+          if (record.route.preloadKeep !== undefined && !this._unkept.has(values)) {
             (kept ??= new Map()).set(record, values);
             if (!this._loaded.has(values)) {
               this._loaded.set(values, performance.now());

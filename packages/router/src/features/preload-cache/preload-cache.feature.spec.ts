@@ -186,6 +186,46 @@ describe('withPreloadCache', () => {
     expect(user).toHaveBeenCalledTimes(2);
   });
 
+  it('never keeps the values of the first page shown again by another entry, of the same path or below the same route', async () => {
+    const user = counted();
+    const posts = counted();
+    const harness = await start([
+      { path: '', component: ListPage },
+      { path: 'users/:id', component: ShellPage, preload: { user }, preloadKeep: true, children: [{ path: '' }, { path: 'posts', component: UserPage, preload: { posts } }] }
+    ], '/users/1');
+    await harness.navigate('/users/1#bio');
+    await harness.navigate('/users/1/posts');
+    await harness.navigate('/');
+    await harness.back();
+    await harness.back();
+    expect(user).toHaveBeenCalledTimes(2);
+    // shown again by an entry after the first page, the new values are kept
+    await traverse(harness, 3);
+    await harness.back();
+    expect(user).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives back the values of the entry a move in the history prevented then issued again goes to', async () => {
+    const user = counted();
+    const harness = await start([
+      { path: '', component: ListPage },
+      { path: 'users/:id', component: UserPage, preload: { user }, preloadKeep: true, canActivate: [async () => true] }
+    ]);
+    await harness.navigate('/users/1');
+    const first = harness.router.preloaded().user;
+    await harness.navigate('/');
+    void harness.navigation.traverse(1, true).finished!.catch(() => undefined);
+    // refused by the browser in the task preventing the move, issued again in the next one
+    for (let task = 0; task < 3; task++) {
+      await new Promise(resolve => setTimeout(resolve));
+    }
+
+    await harness.settled();
+    expect(harness.router.path()).toBe('/users/1');
+    expect(user).toHaveBeenCalledTimes(1);
+    expect(harness.router.preloaded().user).toBe(first);
+  });
+
   it('forgets an entry showing an error page, and the entries the history no longer holds', async () => {
     let fail = false;
     const user = vi.fn((context: { params: Readonly<Record<string, string>> }) => {
