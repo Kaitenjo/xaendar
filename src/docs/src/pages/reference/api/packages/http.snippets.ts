@@ -124,7 +124,9 @@ export const AUTH: SourceFile = {
   name: 'auth.interceptor.ts',
   lang: 'ts',
   code: `/**
- * Adds the token of the session to the requests of the API, never to another origin.
+ * Adds the token of the session to the requests of the API, never to another origin. A token the server does not
+ * have (kept in the storage of the browser) leaves its requests without it there: give the resources it authenticates
+ * \`transfer: false\`, or the browser adopts the value the server loaded as a guest.
  */
 export const auth: HttpInterceptor = (request, next, { inject }) => {
   const token = inject(Session).token();

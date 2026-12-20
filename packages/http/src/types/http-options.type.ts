@@ -14,7 +14,8 @@ export type HttpOptions = {
    */
   readonly origin: string | undefined;
   /**
-   * The origins the server forwards the cookies of the request of its page to, besides the one of the relative URLs.
+   * The origins the server forwards the cookies of the request of its page to with `credentials: 'include'`, besides
+   * the site (the origin of the relative URLs and the one the browser loads the page from).
    */
   readonly cookieOrigins: readonly string[];
 };

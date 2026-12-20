@@ -54,9 +54,10 @@ export type Sent = {
  * On the server, in the document of a page `@xaendar/ssr` renders: relative URLs are resolved against the origin of the
  * site, `withServerOrigin` or else `ssr.origin` (on the development server the origin of the request), never the
  * `Host` the request names elsewhere, which anyone writes (a request without such an origin throws); the `Cookie`
- * header of the request of the page is forwarded to that origin and, with `credentials: 'include'`, to the ones of
- * `withForwardedCookies` only, as the browser sends its cookies, never another header; the requests are aborted with
- * the page, and once the page is over (the root of its document disposed).
+ * header of the request of the page is forwarded to the site (that origin, and `ssr.origin`, the one the browser loads
+ * the page from) and, with `credentials: 'include'`, to the ones of `withForwardedCookies` only, as the browser sends
+ * its cookies, never another header; the requests are aborted with the page, and once the page is over (the root of
+ * its document disposed).
  *
  * @example
  * ```ts
