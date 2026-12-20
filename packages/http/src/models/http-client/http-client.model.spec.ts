@@ -203,11 +203,20 @@ describe('HttpClient on the server', () => {
     const client = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'), withForwardedCookies(['https://api.shop.example']));
     await client.fetch('api/me');
     await client.fetch('http://internal:8080/other');
-    await client.fetch('https://api.shop.example/orders');
-    await client.fetch('https://evil.example/steal');
+    await client.fetch({ url: 'https://api.shop.example/orders', credentials: 'include' });
+    await client.fetch({ url: 'https://evil.example/steal', credentials: 'include' });
     await client.fetch({ url: 'api/public', credentials: 'omit' });
     await client.fetch({ url: 'api/as', headers: { Cookie: 'session=other' } });
     expect(fetched.map(request => request.headers.get('cookie'))).toEqual(['session=abc', 'session=abc', 'session=abc', null, null, 'session=other']);
+  });
+
+  it('forwards to an origin given only with credentials include, as the browser sends its cookies there', async () => {
+    const client = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'), withForwardedCookies(['https://api.shop.example']));
+    await client.fetch('https://api.shop.example/orders');
+    await client.fetch({ url: 'https://api.shop.example/orders', credentials: 'same-origin' });
+    await client.fetch({ url: 'https://api.shop.example/orders', credentials: 'include' });
+    await client.fetch({ url: 'api/me', credentials: 'include' });
+    expect(fetched.map(request => request.headers.get('cookie'))).toEqual([null, null, 'session=abc', 'session=abc']);
   });
 
   it('sends a body that is a stream, through an interceptor and with the cookie', async () => {
@@ -235,7 +244,7 @@ describe('HttpClient on the server', () => {
     expect(fetched.map(request => [request.url, request.headers.get('cookie')])).toEqual([['https://partner.example/api/me', null], ['https://partner.example/a', null]]);
     const inward: HttpInterceptor = (request, next) => next(new Request(request.url.replace('https://cdn.example/', 'https://api.shop.example/'), request));
     const proxied = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'), withForwardedCookies(['https://api.shop.example']), withInterceptors([inward]));
-    await proxied.fetch('https://cdn.example/orders');
+    await proxied.fetch({ url: 'https://cdn.example/orders', credentials: 'include' });
     expect(fetched[2].headers.get('cookie')).toBe('session=abc');
     expect(seen).toEqual([null, null]);
   });

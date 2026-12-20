@@ -13,8 +13,8 @@ export type HttpFeature = {
    */
   readonly origin?: string;
   /**
-   * The origins the server forwards the cookies of the request of its page to, besides the one it resolves relative
-   * URLs against.
+   * The origins the server forwards the cookies of the request of its page to, with `credentials: 'include'`, besides
+   * the one it resolves relative URLs against.
    */
   readonly cookieOrigins?: readonly string[];
 };

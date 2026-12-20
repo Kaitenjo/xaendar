@@ -51,9 +51,10 @@ export type Sent = {
  *
  * On the server, in the document of a page `@xaendar/ssr` renders: relative URLs are resolved against the origin of the
  * site, `withServerOrigin` or else `ssr.origin` (on the development server the origin of the request), never the
- * `Host` the request names elsewhere, which anyone writes (a request without such an origin throws); the `Cookie` header of
- * the request of the page is forwarded to that origin and to the ones of `withForwardedCookies` only, never another
- * header; the requests are aborted with the page, and once the page is over (the root of its document disposed).
+ * `Host` the request names elsewhere, which anyone writes (a request without such an origin throws); the `Cookie`
+ * header of the request of the page is forwarded to that origin and, with `credentials: 'include'`, to the ones of
+ * `withForwardedCookies` only, as the browser sends its cookies, never another header; the requests are aborted with
+ * the page, and once the page is over (the root of its document disposed).
  *
  * @example
  * ```ts
@@ -164,7 +165,7 @@ export class HttpClient {
     let next: HttpNext = reaching => {
       // N.B. Deliberate: the cookie added to the request reaching fetch, after the interceptors, whose URL decides it: an
       // interceptor sending the request elsewhere (`new Request(other, request)` keeps its headers) would carry it there
-      if (SERVER && cookie && reaching.credentials !== 'omit' && !reaching.headers.has('cookie') && forwardsTo(new URL(reaching.url).origin, own, options.cookieOrigins)) {
+      if (SERVER && cookie && !reaching.headers.has('cookie') && forwardsTo(new URL(reaching.url).origin, reaching.credentials, own, options.cookieOrigins)) {
         const headers = new Headers(reaching.headers);
         headers.set('cookie', cookie);
         reaching = new Request(reaching, { headers });
@@ -205,15 +206,21 @@ function responseOf(sent: Sent): Response {
 }
 
 /**
- * Tells whether the server forwards the cookie of the page to an origin.
+ * Tells whether the server forwards the cookie of the page to a request, as the browser would send its cookies: to the
+ * origin of the site unless `credentials` is `omit`, to one of `withForwardedCookies`, another origin for the browser,
+ * only with `include`.
+ *
+ * N.B. Deliberate: the cookie forwarded where the browser sends none would render for the user a page the browser
+ * then loads again as a guest, the value of a request carrying the cookie never being transferred.
  *
  * @param origin - The origin of the request reaching `fetch`.
+ * @param credentials - Its credentials mode.
  * @param own - The origin of the site, `undefined` when none is known.
  * @param cookieOrigins - The origins of `withForwardedCookies`.
- * @returns `true` for the origin of the site and the ones given.
+ * @returns `true` when the cookie is forwarded.
  */
-function forwardsTo(origin: string, own: string | undefined, cookieOrigins: readonly string[]): boolean {
-  return origin === own || cookieOrigins.includes(origin);
+function forwardsTo(origin: string, credentials: RequestCredentials, own: string | undefined, cookieOrigins: readonly string[]): boolean {
+  return origin === own ? credentials !== 'omit' : credentials === 'include' && cookieOrigins.includes(origin);
 }
 
 /**
