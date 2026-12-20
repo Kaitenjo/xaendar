@@ -15,6 +15,7 @@ my-app/                 xd new my-app --style css   (css | scss | sass | less; r
 ├── xaendar.json        { "name", "generate": { "components": { "style": "css" } }, "customElements": ["sl-*"] }
 ├── tsconfig.json       also type-checks the templates: run xd from this folder
 ├── vite.config.ts      plain Vite config (root: 'src', port 4200): xd adds Babel (decorators) + xaendarPlugin()
+├── .gitignore          node_modules, dist, coverage, .vitest, .env
 └── src/
     ├── index.html      links styles.<ext>, loads main.ts
     ├── main.ts         loadSignals() from @xaendar/signals, then await import('./bootstrap')

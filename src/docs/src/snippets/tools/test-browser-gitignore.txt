@@ -1,2 +1,2 @@
-# .gitignore: the screenshots of the specs that failed, written by xd test
-.vitest
+# .gitignore, written by xd new: the screenshots of the specs that failed, written by xd test
+.vitest/
