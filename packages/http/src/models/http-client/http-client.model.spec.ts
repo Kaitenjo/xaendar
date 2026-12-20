@@ -286,6 +286,10 @@ describe('HttpClient on the server', () => {
     expect(fetched.map(request => request.headers.has('cookie'))).toEqual([false, false]);
     const guest = await clientOf({ [PAGE]: pageOf() });
     expect((await guest[SEND](prepareRequest('https://shop.example/api/me'), undefined)).credentialed).toBe(false);
+    // withServerOrigin alone names where the server reaches its API, not the origin the browser loads the page from
+    const internal = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'));
+    expect((await internal[SEND](prepareRequest('https://shop.example/api/me'), undefined)).credentialed).toBe(true);
+    expect((await internal[SEND](prepareRequest('api/me'), undefined)).credentialed).toBe(true);
   });
 
   it('aborts the requests with the page, the signal given, and once the root disposes of the client', async () => {

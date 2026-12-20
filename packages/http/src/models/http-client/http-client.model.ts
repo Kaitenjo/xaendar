@@ -180,8 +180,9 @@ export class HttpClient {
         }
 
         // Credentials it carried, or ones the browser may send it that the server could not: the cookies of another
-        // origin (`include`), the ones of the site when the server does not know its origin
-        credentialed = reaching.headers.has('cookie') || reaching.headers.has('authorization') || credentials === 'include' || !!cookie && own === undefined && credentials !== 'omit';
+        // origin (`include`), the ones of the site when the server does not know the origin the browser loads it from
+        // (withServerOrigin alone names where the server reaches its API)
+        credentialed = reaching.headers.has('cookie') || reaching.headers.has('authorization') || credentials === 'include' || !!cookie && loaded === undefined && credentials !== 'omit';
       }
 
       return fetch(reaching);
