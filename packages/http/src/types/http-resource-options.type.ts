@@ -1,0 +1,32 @@
+import type { ResourceOwner } from '@xaendar/core/signals';
+
+/**
+ * The options of `httpResource`.
+ *
+ * @template Value - The type of the value.
+ */
+export type HttpResourceOptions<Value> = {
+  /**
+   * The component or the directive the resource belongs to (`this` in a field initializer), as for `resource()`: it
+   * loads once the owner is connected, through the `HttpClient` of its document, and the server waits for it before
+   * writing the component. Without one it loads at once, in the browser only, with the client of `document`.
+   */
+  readonly owner?: ResourceOwner;
+  /**
+   * The value while the resource has none, as for `resource()`.
+   */
+  readonly defaultValue?: NoInfer<Value>;
+  /**
+   * Reads the value from a response whose status is in 200-299 (a status out of it is an `HttpError`): JSON by default,
+   * an empty body giving `undefined`. Give it to read text, a `Blob`, or to check the JSON (a schema).
+   */
+  readonly parse?: (response: Response) => Value | PromiseLike<Value>;
+  /**
+   * Whether the value of a `GET` the server loaded is written into the page for the browser, which then does not load it
+   * again while the component hydrates. By default `true` without `parse`, `false` with one (its value may be what JSON
+   * cannot carry: a `Date`, a `Blob`). Even when `true`, nothing is written for a request carrying credentials of the
+   * user (its `Cookie` header forwarded, an `Authorization` header an interceptor added) unless it is `true` explicitly,
+   * nor for a request that failed, which the browser loads again.
+   */
+  readonly transfer?: boolean;
+};

@@ -1,0 +1,230 @@
+import { inject, ProvideIn, type InjectOptions, type Token } from '@xaendar/di';
+import { DOCUMENT } from '../../tokens/document.token';
+import { HTTP_OPTIONS } from '../../tokens/http-options.token';
+import type { HttpContext, HttpInject, HttpNext } from '../../types/http-interceptor.type';
+import type { HttpOptions } from '../../types/http-options.type';
+import type { HttpRequest } from '../../types/http-request.type';
+import type { ServerPage } from '../../types/server-page.type';
+import { DEV, SERVER, SITE_ORIGIN } from '../../utils/build-flags/build-flags.utils';
+import { prepareRequest, type PreparedRequest } from '../../utils/request/request.utils';
+import { readJson, readText } from '../../utils/response/response.utils';
+
+/**
+ * The key under which `@xaendar/ssr` gives the document of a page its {@link ServerPage}.
+ */
+const PAGE = Symbol.for('xaendar.page');
+
+/**
+ * Sends a prepared request (see {@link HttpClient}), for `httpResource`.
+ */
+export const SEND = Symbol('send');
+
+/**
+ * What {@link HttpClient}'s `[SEND]` gives: the response, and whether the request reaching `fetch` carried credentials
+ * of the user (a `Cookie` or an `Authorization` header), on the server only.
+ */
+export type Sent = {
+  /**
+   * The response.
+   */
+  readonly response: Response;
+  /**
+   * Whether the request carried credentials, `false` in the browser.
+   */
+  readonly credentialed: boolean;
+};
+
+/**
+ * Sends the requests of a document through the interceptors `provideHttp` gives (`withInterceptors`), then `fetch`:
+ * one per document, created by the root the first time it is injected (`inject(this.element, HttpClient)`, or in a
+ * service `inject(HttpClient)`), without `provideHttp` too. Relative URLs are resolved against the `<base href>` of the
+ * page.
+ *
+ * On the server, in the document of a page `@xaendar/ssr` renders: relative URLs are resolved against the origin of the
+ * site, `withServerOrigin` or else `ssr.origin` (in development the origin of the request), never the `Host` the
+ * request names in production, which anyone writes (a request without such an origin throws); the `Cookie` header of
+ * the request of the page is forwarded to that origin and to the ones of `withForwardedCookies` only, never another
+ * header; the requests are aborted with the page, and once the page is over (the root of its document disposed).
+ *
+ * @example
+ * ```ts
+ * \@ProvideIn('root')
+ * export class Cart {
+ *   private readonly _http = inject(HttpClient);
+ *   public add(id: string): Promise<CartLine> {
+ *     return this._http.json<CartLine>({ url: 'api/cart', method: 'POST', body: { id } });
+ *   }
+ * }
+ * ```
+ */
+export class HttpClient {
+  static {
+    // Created by the root without a provider, as a class decorated with @ProvideIn('root')
+    ProvideIn('root')(this);
+  }
+
+  /**
+   * The document whose root created the client.
+   */
+  private readonly _document = inject(DOCUMENT);
+  /**
+   * The options `provideHttp` gave.
+   */
+  private readonly _options: HttpOptions = inject(HTTP_OPTIONS);
+  /**
+   * Aborts the requests of a page on the server once it is over, `undefined` in the browser.
+   */
+  private readonly _controller = SERVER ? new AbortController() : undefined;
+  /**
+   * What the interceptors receive.
+   */
+  private readonly _context: HttpContext = { inject: ((token: Token<unknown>, options?: InjectOptions) => inject(this._document, token, options as never)) as HttpInject };
+
+  /**
+   * Sends a request.
+   *
+   * @param request - The request, or the URL of a `GET`.
+   * @param signal - Aborts the request.
+   * @returns A promise of the response, whatever its status; rejected when no response comes (the network, an abort).
+   */
+  public fetch(request: string | HttpRequest, signal?: AbortSignal): Promise<Response> {
+    return this[SEND](prepareRequest(request), signal).then(responseOf);
+  }
+
+  /**
+   * Sends a request and reads the body of its response as JSON.
+   *
+   * @template Value - The type of the value, as the server answers it: nothing checks it.
+   * @param request - The request, or the URL of a `GET`.
+   * @param signal - Aborts the request.
+   * @returns A promise of the value, `undefined` for an empty body; rejected with an `HttpError` for a status out of
+   *   200-299.
+   */
+  public async json<Value = unknown>(request: string | HttpRequest, signal?: AbortSignal): Promise<Value> {
+    return await readJson(await this.fetch(request, signal)) as Value;
+  }
+
+  /**
+   * Sends a request and reads the body of its response as text.
+   *
+   * @param request - The request, or the URL of a `GET`.
+   * @param signal - Aborts the request.
+   * @returns A promise of the text; rejected with an `HttpError` for a status out of 200-299.
+   */
+  public async text(request: string | HttpRequest, signal?: AbortSignal): Promise<string> {
+    return readText(await this.fetch(request, signal));
+  }
+
+  /**
+   * Sends a prepared request through the interceptors.
+   *
+   * @param request - The request.
+   * @param signal - Aborts it.
+   * @returns A promise of the response and of whether the request reaching `fetch` carried credentials.
+   * @throws When the server cannot resolve a relative URL.
+   */
+  public async [SEND](request: PreparedRequest, signal: AbortSignal | undefined): Promise<Sent> {
+    const page = SERVER ? (this._document as unknown as { readonly [PAGE]?: ServerPage })[PAGE] : undefined;
+    let url: URL;
+    let { headers } = request;
+    let aborted = signal;
+    if (SERVER && page) {
+      const options = this._options;
+      const own = options.origin ?? (DEV ? requestOrigin(page) ?? SITE_ORIGIN : SITE_ORIGIN);
+      url = serverUrl(request.url, page, own);
+      const cookie = page.request?.headers.get('cookie');
+      if (cookie && request.credentials !== 'omit' && (url.origin === own || options.cookieOrigins.includes(url.origin)) && !headers.some(isCookie)) {
+        headers = headers.concat([['cookie', cookie]]);
+      }
+
+      const signals = [this._controller!.signal];
+      if (signal) {
+        signals.push(signal);
+      }
+
+      if (page.signal) {
+        signals.push(page.signal);
+      }
+
+      aborted = signals.length === 1 ? signals[0] : AbortSignal.any(signals);
+    } else {
+      url = new URL(request.url, (this._document as Document).baseURI);
+    }
+
+    const sent = new Request(url, { method: request.method, headers: headers as [string, string][], body: request.body, credentials: request.credentials, signal: aborted });
+    let credentialed = false;
+    let next: HttpNext = reaching => {
+      credentialed = SERVER && (reaching.headers.has('cookie') || reaching.headers.has('authorization'));
+      return fetch(reaching);
+    };
+
+    const { interceptors } = this._options;
+    for (let i = interceptors.length - 1; i >= 0; i--) {
+      const interceptor = interceptors[i];
+      const after = next;
+      next = intercepted => interceptor(intercepted, after, this._context);
+    }
+
+    const response = await next(sent);
+    return { response, credentialed };
+  }
+
+  /**
+   * Aborts the requests still running, once the page is over on the server: the root of its document disposes of the
+   * client.
+   */
+  public [Symbol.dispose](): void {
+    this._controller?.abort();
+  }
+}
+
+/**
+ * Gives the response a request got.
+ *
+ * @param sent - What the request got.
+ * @returns The response.
+ */
+function responseOf(sent: Sent): Response {
+  return sent.response;
+}
+
+/**
+ * Tells whether a header is the `Cookie` one.
+ *
+ * @param header - The header, its name in lower case.
+ * @returns `true` for `cookie`.
+ */
+function isCookie(header: readonly [string, string]): boolean {
+  return header[0] === 'cookie';
+}
+
+/**
+ * Gives the origin of the request of a page, which its `Host` header names: only the development server reads it.
+ *
+ * @param page - The page.
+ * @returns The origin, `undefined` without a request.
+ */
+function requestOrigin(page: ServerPage): string | undefined {
+  return page.request && new URL(page.request.url).origin;
+}
+
+/**
+ * Resolves the URL of a request on the server.
+ *
+ * @param url - The URL, as the request gives it.
+ * @param page - The page.
+ * @param origin - The origin of the site, `undefined` when none is known.
+ * @returns The absolute URL.
+ * @throws For a relative URL without an origin of the site.
+ */
+function serverUrl(url: string, page: ServerPage, origin: string | undefined): URL {
+  if (URL.canParse(url)) {
+    return new URL(url);
+  }
+
+  if (origin === undefined) {
+    throw new Error(`@xaendar/http: the server resolves the relative URL "${url}" against the origin of the site, which the project does not give: set "ssr.origin" in xaendar.json, or give provideHttp(withServerOrigin('https://…'))`);
+  }
+
+  return new URL(url, new URL(page.base, origin));
+}

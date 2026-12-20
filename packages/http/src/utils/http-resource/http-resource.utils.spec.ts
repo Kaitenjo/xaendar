@@ -1,0 +1,233 @@
+import type { ResourceLoader, ResourceOptions, ResourceOwner } from '@xaendar/core/signals';
+import { inject, resetRoot } from '@xaendar/di';
+import { loadSignals } from '@xaendar/signals';
+import { afterEach, beforeAll, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { HttpClient } from '../../models/http-client/http-client.model';
+import { HttpError } from '../../models/http-error/http-error.model';
+import type { ServerPage } from '../../types/server-page.type';
+import { httpResource } from './http-resource.utils';
+
+/**
+ * What httpResource gives resource(): its options, and the params its loader received, so that a spec reads the key of
+ * the transfer state for the request loaded.
+ */
+type Created = { readonly options: ResourceOptions<unknown, unknown>, readonly loaded: unknown[] };
+
+const created = vi.hoisted(() => new Array<Created>());
+vi.mock('@xaendar/core/signals', async importOriginal => {
+  const signals = await importOriginal<typeof import('@xaendar/core/signals')>();
+  return { ...signals, resource: (params: () => unknown, loader: ResourceLoader<unknown, unknown>, options: ResourceOptions<unknown, unknown>) => {
+    const record: Created = { options, loaded: [] };
+    created.push(record);
+    return signals.resource(params, context => {
+      record.loaded.push(context.params);
+      return loader(context);
+    }, options);
+  } };
+});
+
+// The flags of the build read through getters
+const flags = vi.hoisted(() => ({ server: true }));
+vi.mock('../build-flags/build-flags.utils', () => ({
+  get SERVER() {
+    return flags.server;
+  },
+  DEV: false,
+  SITE_ORIGIN: 'https://shop.example'
+}));
+
+const PAGE = Symbol.for('xaendar.page');
+const DISPOSED = Symbol.for('xaendar.disposed');
+
+/**
+ * A document of the browser, or of a page rendered on the server.
+ */
+type TestDocument = { readonly nodeType: 9, readonly parentNode: null, readonly baseURI: string, readonly [PAGE]?: ServerPage };
+
+const documents = new Array<TestDocument>();
+const fetched = new Array<Request>();
+const disposers = new Array<() => void>();
+let answer: (request: Request) => Response | Promise<Response>;
+let signals: typeof import('@xaendar/core/signals');
+
+/**
+ * Creates a document.
+ */
+function documentOf(page?: ServerPage): TestDocument {
+  const document: TestDocument = { nodeType: 9, parentNode: null, baseURI: 'https://shop.example/', ...(page ? { [PAGE]: page } : {}) };
+  documents.push(document);
+  return document;
+}
+
+/**
+ * An owner running its effects at once, as a component connected: a node of the document given, or a directive holding
+ * its element.
+ */
+function ownerOf(document: TestDocument, kind: 'component' | 'directive' = 'component'): ResourceOwner {
+  const effect: ResourceOwner['effect'] = (fn, options) => {
+    const dispose = signals.effect(fn, options);
+    disposers.push(dispose);
+    return dispose;
+  };
+  const element = { nodeType: 1, parentNode: document };
+  return kind === 'component' ? Object.assign(element, { effect }) : { element, effect } as ResourceOwner;
+}
+
+/**
+ * Waits until the loads started settle.
+ */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 10; i++) {
+    await new Promise(resolve => setTimeout(resolve));
+  }
+}
+
+/**
+ * The key a resource gives the transfer state for the last request it loaded.
+ */
+function keyOf(index: number): string | undefined {
+  const { options: { key }, loaded } = created[index];
+  return (key as ((params: unknown) => string | undefined) | undefined)?.(loaded.at(-1));
+}
+
+beforeAll(async () => {
+  loadSignals();
+  signals = await import('@xaendar/core/signals');
+});
+
+beforeEach(() => {
+  answer = request => Response.json({ url: request.url });
+  vi.stubGlobal('fetch', vi.fn((request: Request) => {
+    fetched.push(request);
+    return Promise.resolve(answer(request));
+  }));
+});
+
+afterEach(() => {
+  for (const dispose of disposers.splice(0)) {
+    dispose();
+  }
+
+  for (const document of documents.splice(0)) {
+    (globalThis as unknown as Record<symbol, (node: object) => void>)[DISPOSED]?.(document);
+  }
+
+  resetRoot();
+  vi.unstubAllGlobals();
+  fetched.length = 0;
+  created.length = 0;
+  flags.server = true;
+});
+
+describe('httpResource', () => {
+  it('loads the JSON of the request of a component through the client of its document', async () => {
+    const document = documentOf();
+    const id = signals.signal(1);
+    const user = httpResource<{ url: string }>(() => `api/users/${id()}`, { owner: ownerOf(document) });
+    expect(user.status()).toBe('loading');
+    await settle();
+    expect(user()).toEqual({ url: 'https://shop.example/api/users/1' });
+    expect(fetched[0].signal.aborted).toBe(false);
+    id.set(2);
+    await settle();
+    expect(user()).toEqual({ url: 'https://shop.example/api/users/2' });
+    expect(fetched).toHaveLength(2);
+  });
+
+  it('uses the element of a directive, and the document of the browser without owner', async () => {
+    const document = documentOf();
+    const viaDirective = httpResource(() => 'a', { owner: ownerOf(document, 'directive') });
+    vi.stubGlobal('document', documentOf());
+    const standalone = httpResource(() => 'b', { defaultValue: null });
+    disposers.push(() => standalone[Symbol.dispose]());
+    expect(standalone()).toBeNull();
+    await settle();
+    expect([viaDirective(), standalone()]).toEqual([{ url: 'https://shop.example/a' }, { url: 'https://shop.example/b' }]);
+    expect(inject(document as unknown as Node, HttpClient)).not.toBe(inject(globalThis.document, HttpClient));
+  });
+
+  it('loads nothing for undefined, nor again for an equal request', async () => {
+    const query = signals.signal<string | undefined>(undefined);
+    const results = httpResource(() => query() === undefined ? undefined : { url: 'search', params: { q: query() } }, { owner: ownerOf(documentOf()) });
+    await settle();
+    expect(results.status()).toBe('idle');
+    query.set('a');
+    await settle();
+    query.set('a');
+    await settle();
+    expect(fetched.map(request => request.url)).toEqual(['https://shop.example/search?q=a']);
+  });
+
+  it('gives an HttpError for a status out of 200-299, and reads the response with parse', async () => {
+    answer = request => request.url.endsWith('/missing') ? new Response('no', { status: 404 }) : new Response('plain text');
+    const document = documentOf();
+    const missing = httpResource(() => 'missing', { owner: ownerOf(document) });
+    const text = httpResource(() => 'notes', { owner: ownerOf(document), parse: response => response.text() });
+    const parsedMissing = httpResource(() => 'missing', { owner: ownerOf(document), parse: response => response.text() });
+    expectTypeOf(text()).toEqualTypeOf<string | undefined>();
+    expectTypeOf(() => httpResource<number[]>(() => 'n', { defaultValue: [] })()).returns.toEqualTypeOf<number[]>();
+    expectTypeOf(missing()).toEqualTypeOf<unknown>();
+    await settle();
+    expect(missing.error()).toBeInstanceOf(HttpError);
+    expect(missing.error()).toMatchObject({ status: 404 });
+    expect(text()).toBe('plain text');
+    expect(parsedMissing.status()).toBe('error');
+  });
+
+  it('aborts the request it no longer needs', async () => {
+    let resolve!: (response: Response) => void;
+    answer = () => new Promise(settled => {
+      resolve = settled;
+    });
+    const page = signals.signal(1);
+    httpResource(() => ({ url: 'items', params: { page: page() } }), { owner: ownerOf(documentOf()) });
+    await settle();
+    page.set(2);
+    await settle();
+    expect(fetched.map(request => request.signal.aborted)).toEqual([true, false]);
+    resolve(Response.json([]));
+  });
+
+  it('transfers the value of a GET read as JSON, keyed by its method and URL, never the one of another method', async () => {
+    const document = documentOf();
+    httpResource(() => ({ url: 'api/items', params: { page: 2 } }), { owner: ownerOf(document) });
+    httpResource(() => ({ url: 'api/items', method: 'POST', body: { q: 1 } }), { owner: ownerOf(document) });
+    await settle();
+    expect(keyOf(0)).toBe('http:GET api/items?page=2');
+    expect(keyOf(1)).toBeUndefined();
+  });
+
+  it('transfers nothing with parse unless asked, nor when told not to', async () => {
+    const document = documentOf();
+    httpResource(() => 'a', { owner: ownerOf(document), parse: response => response.text() });
+    httpResource(() => 'a', { owner: ownerOf(document), parse: response => response.text(), transfer: true });
+    httpResource(() => 'a', { owner: ownerOf(document), transfer: false });
+    await settle();
+    expect(created.map(({ options }) => options.key === undefined)).toEqual([true, false, true]);
+    expect(keyOf(1)).toBe('http:GET a');
+  });
+
+  it('transfers nothing on the server for a request carrying credentials of the user, unless asked, nor for one that failed', async () => {
+    answer = request => request.url.includes('broken') ? new Response('down', { status: 503 }) : Response.json({});
+    const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/', { headers: { cookie: 'session=abc' } }) };
+    const owner = ownerOf(documentOf(page));
+    const resources = [
+      httpResource(() => 'api/me', { owner }),
+      httpResource(() => 'api/me', { owner, transfer: true }),
+      httpResource(() => ({ url: 'api/public', credentials: 'omit' }), { owner }),
+      httpResource(() => ({ url: 'api/broken', credentials: 'omit' }), { owner, transfer: true }),
+      httpResource(() => 'https://evil.example/a', { owner })
+    ];
+    await settle();
+    expect(resources.map(resource => resource.status())).toEqual(['resolved', 'resolved', 'resolved', 'error', 'resolved']);
+    expect(created.map((_, index) => keyOf(index))).toEqual([undefined, 'http:GET api/me', 'http:GET api/public', undefined, 'http:GET https://evil.example/a']);
+  });
+
+  it('records nothing in the bundle of the browser', async () => {
+    flags.server = false;
+    answer = () => new Response('down', { status: 503 });
+    httpResource(() => 'api/me', { owner: ownerOf(documentOf()) });
+    await settle();
+    expect(keyOf(0)).toBe('http:GET api/me');
+  });
+});

@@ -1,0 +1,54 @@
+import { resolve } from 'node:path';
+import { build, type Rolldown } from 'vite';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * What the client keeps only to send the requests of a page rendered on the server: its page, the origin of the site,
+ * the cookies forwarded, the signals of the page, the requests not transferred.
+ */
+const SERVER_CODE = ['xaendar.page', 'origin of the site', 'cookieOrigins.includes', 'isCookie', 'AbortSignal.any', 'UNTRANSFERABLE.add'];
+
+/**
+ * Bundles a module importing the given exports of the package as the plugin of `@xaendar/build-tools` bundles an
+ * application, for the browser or the server, without comments, which may name what the code left out.
+ */
+async function bundle(code: string, server = false): Promise<string> {
+  const entry = resolve(import.meta.dirname, 'public-api.ts');
+  const output = await build({
+    configFile: false,
+    logLevel: 'silent',
+    define: { __XAENDAR_SERVER__: String(server), __XAENDAR_HYDRATION__: 'true', __XAENDAR_DEV__: 'false' },
+    resolve: { tsconfigPaths: true },
+    plugins: [{
+      name: 'entry',
+      resolveId: id => id === 'entry' ? '\0entry' : null,
+      load: id => id === '\0entry' ? code.replaceAll('@xaendar/http', entry) : null
+    }],
+    build: { write: false, minify: false, rolldownOptions: { input: 'entry', output: { comments: false } } }
+  }) as Rolldown.RolldownOutput;
+  return output.output.map(chunk => chunk.type === 'chunk' ? chunk.code : '').join('');
+}
+
+/**
+ * Tells which of the given names a bundle holds.
+ */
+function found(code: string, names: readonly string[]): string[] {
+  return names.filter(name => code.includes(name));
+}
+
+describe('the bundle of @xaendar/http', () => {
+  const application = `import { httpResource, provideHttp, withInterceptors, withServerOrigin } from '@xaendar/http';
+console.log(httpResource, provideHttp(withInterceptors([]), withServerOrigin('http://localhost:3000')));`;
+
+  it('leaves the code of the server out of the bundle of the browser', async () => {
+    const browser = await bundle(application);
+    expect(found(browser, SERVER_CODE)).toEqual([]);
+    expect(browser).toContain('baseURI');
+    expect(found(await bundle(application, true), SERVER_CODE)).toEqual(SERVER_CODE);
+  });
+
+  it('holds neither the client nor the resources for an application importing the features only', async () => {
+    const code = await bundle(`import { provideHttp, withInterceptors } from '@xaendar/http'; console.log(provideHttp(withInterceptors([])));`);
+    expect(found(code, ['class HttpClient', 'httpResource', 'ResourceNode'])).toEqual([]);
+  });
+});

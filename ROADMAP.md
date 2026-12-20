@@ -34,7 +34,7 @@ destroys).
 | # | Item | Peers having it | Priority | Status |
 | --- | --- | --- | --- | --- |
 | 1 | [Router](#1-router) | Angular, Vue, React (React Router), Stencil (router), Lit (`@lit-labs/router`) | P0 | ☑ |
-| 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ◐ |
+| 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ☑ |
 | 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ◐ |
 | 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☐ |
 | 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☐ |
@@ -173,8 +173,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
 
 ## 2. Async data: `resource` and HTTP
 
-**Today.** `patterns/async-data`: "Signals hold values, not promises": three signals written by hand (state, data,
-error). `@defer` and `@try` exist; nothing waits for data.
+**Today.** `resource()` in `@xaendar/core/signals`, the `@await` block, the server waiting for the resources of each
+component and transferring them, `whenStable` waiting for them, and `@xaendar/http` (steps below).
 
 **Missing.** A `resource(params, loader)` signal: re-runs the loader when the signals of `params` change, aborts the
 previous request (`AbortSignal`), exposes `value`, `status`, `error`, `isLoading`, `reload()`, `set()` for optimistic
@@ -238,7 +238,13 @@ interceptors provided through DI.
 3. ☑ The server wait per component and the transfer state of resources (core, ssr).
 4. ☑ Testing: `whenStable` and `createFixture` waiting for the resources loading (a registry for the tests only).
 5. ☑ The `@await` block: compiler, ssr-compiler (`_ssrAwait`), core, the language service, the grammar, the plugin.
-6. ☐ `@xaendar/http`.
+6. ☑ `@xaendar/http`: `httpResource`, `HttpClient` (a root class, no provider needed), `provideHttp` with
+   `withInterceptors`, `withServerOrigin`, `withForwardedCookies`. N.B. Changed while implementing it: in production the
+   server resolves relative URLs against `ssr.origin` or `withServerOrigin()` only, never the origin of the request,
+   which its `Host` header names (anyone writes it: the server would call that host with the cookies of the user); the
+   development server uses the request's. The transfer leaves out a request carrying a `Cookie` or an `Authorization`
+   header (an interceptor's too) and one that failed (core's `key` may give `undefined`), and with `parse` transfers
+   only with `transfer: true` (its value may be what JSON cannot carry).
 
 ## 3. Component testing utilities
 

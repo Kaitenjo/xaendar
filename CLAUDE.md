@@ -63,6 +63,7 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `directives` | library | types; peer core, internals | `@@animation`, `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap` |
 | `forms` | library | peer core | `FormAssociatedDirective`, `FormFieldDirective`, validators |
 | `router-directives` | library | peer core, di, router | `@@routerLink`: the link to a route (`href` with the base and the query, active class, `aria-current`, the options of `navigate`) and `@@prefetch` (the page of a link loaded before it is followed), apart so that neither `router` nor `directives` depends on the other's packages |
+| `http` | browser | peer core, di | `httpResource` (a `resource` fetching a request), `HttpClient` with interceptors given through DI (`provideHttp`, `withInterceptors`), on the server the origin of the site and the cookies of the page forwarded, the responses transferred to the browser |
 | `ssr` | browser (run by Node) | common, types; exact peer core, internals | runtime of the server rendering |
 | `compiler` | node | common, types; peer internals | template → render code + type-check |
 | `ssr-compiler` | node | common, compiler, types; peer internals | template → server render code |

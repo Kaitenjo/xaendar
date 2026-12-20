@@ -1,0 +1,55 @@
+import type { Token } from '@xaendar/di';
+
+/**
+ * Injects into an interceptor the value of a token the root of the document gives (`provideRoot`): an interceptor is
+ * called by the `HttpClient` of the document, not by an element.
+ */
+export type HttpInject = {
+  /**
+   * Injects the value of a token, `undefined` when no provider gives it.
+   */
+  <Value>(token: Token<Value>, options: { readonly optional: true; readonly merge?: false }): Value | undefined;
+  /**
+   * Injects the values of an array token, every provider's.
+   */
+  <Value extends readonly unknown[]>(token: Token<Value>, options: { readonly merge: true; readonly optional?: boolean }): Value;
+  /**
+   * Injects the value of a token.
+   */
+  <Value>(token: Token<Value>, options?: { readonly optional?: false; readonly merge?: false }): Value;
+};
+
+/**
+ * Sends a request on to the next interceptor, `fetch` after the last one.
+ */
+export type HttpNext = (request: Request) => Promise<Response>;
+
+/**
+ * What an interceptor is called with besides the request.
+ */
+export type HttpContext = {
+  /**
+   * Injects the values of the root of the document.
+   */
+  readonly inject: HttpInject;
+};
+
+/**
+ * A function every request of the `HttpClient` goes through, in the order `withInterceptors` gives them: it changes
+ * the request (a new `Request` from the one given), the response, or answers itself. It receives every request, the
+ * ones to other origins too: one adding a token checks where the request goes.
+ *
+ * @example
+ * ```ts
+ * const auth: HttpInterceptor = (request, next, { inject }) => {
+ *   const token = inject(Session).token();
+ *   if (!token || !request.url.startsWith('https://api.example.com/')) {
+ *     return next(request);
+ *   }
+ *   const headers = new Headers(request.headers);
+ *   headers.set('Authorization', `Bearer ${token}`);
+ *   return next(new Request(request, { headers }));
+ * };
+ * ```
+ */
+export type HttpInterceptor = (request: Request, next: HttpNext, context: HttpContext) => Promise<Response>;

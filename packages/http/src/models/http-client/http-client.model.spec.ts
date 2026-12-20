@@ -1,0 +1,230 @@
+import { DIToken, inject, provideRoot, resetRoot } from '@xaendar/di';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { withForwardedCookies } from '../../features/with-forwarded-cookies/with-forwarded-cookies.feature';
+import { withInterceptors } from '../../features/with-interceptors/with-interceptors.feature';
+import { withServerOrigin } from '../../features/with-server-origin/with-server-origin.feature';
+import type { HttpFeature } from '../../types/http-feature.type';
+import type { HttpInterceptor } from '../../types/http-interceptor.type';
+import type { ServerPage } from '../../types/server-page.type';
+import { provideHttp } from '../../utils/provide-http/provide-http.utils';
+import { prepareRequest } from '../../utils/request/request.utils';
+import { HttpError } from '../http-error/http-error.model';
+import { HttpClient, SEND } from './http-client.model';
+
+// The flags of the build read through getters, so that a spec checks the browser, development and the origin of the site
+const flags = vi.hoisted(() => ({ server: true, dev: false, origin: undefined as string | undefined }));
+vi.mock('../../utils/build-flags/build-flags.utils', () => ({
+  get SERVER() {
+    return flags.server;
+  },
+  get DEV() {
+    return flags.dev;
+  },
+  get SITE_ORIGIN() {
+    return flags.origin;
+  }
+}));
+
+const PAGE = Symbol.for('xaendar.page');
+const DISPOSED = Symbol.for('xaendar.disposed');
+
+/**
+ * A document as the root of `@xaendar/di` sees it: the one of the browser with its base, or the one of a page
+ * `@xaendar/ssr` renders.
+ */
+type TestDocument = { readonly nodeType: 9, readonly parentNode: null, readonly baseURI?: string, readonly [PAGE]?: ServerPage };
+
+const documents = new Array<TestDocument>();
+const fetched = new Array<Request>();
+let answer: (request: Request) => Response | Promise<Response>;
+
+/**
+ * Gives the client of a document whose root holds the providers of the features given.
+ */
+async function clientOf(document: Omit<TestDocument, 'nodeType' | 'parentNode'>, ...features: HttpFeature[]): Promise<HttpClient> {
+  const created: TestDocument = { nodeType: 9, parentNode: null, ...document };
+  documents.push(created);
+  resetRoot();
+  await provideRoot([...provideHttp(...features)]);
+  return inject(created as unknown as Node, HttpClient);
+}
+
+/**
+ * A page rendered on the server, answering a request with the given headers.
+ */
+function pageOf(options: { readonly base?: string, readonly cookie?: string, readonly signal?: AbortSignal, readonly url?: string } = {}): ServerPage {
+  const headers = options.cookie ? { cookie: options.cookie } : undefined;
+  return { base: options.base ?? '/', signal: options.signal, request: new Request(options.url ?? 'http://10.0.0.5:3000/shop/cart', { headers }) };
+}
+
+beforeEach(() => {
+  answer = () => Response.json({ ok: true });
+  vi.stubGlobal('fetch', vi.fn((request: Request) => {
+    fetched.push(request);
+    return Promise.resolve(answer(request));
+  }));
+});
+
+afterEach(() => {
+  for (const document of documents.splice(0)) {
+    (globalThis as unknown as Record<symbol, (node: object) => void>)[DISPOSED]?.(document);
+  }
+
+  resetRoot();
+  vi.unstubAllGlobals();
+  fetched.length = 0;
+  Object.assign(flags, { server: true, dev: false, origin: undefined });
+});
+
+describe('HttpClient in the browser', () => {
+  it('is created once per document by the root, without provideHttp', async () => {
+    const document = { nodeType: 9, parentNode: null, baseURI: 'https://shop.example/' } as unknown as Node;
+    documents.push(document as unknown as TestDocument);
+    expect(inject(document, HttpClient)).toBe(inject(document, HttpClient));
+  });
+
+  it('resolves a relative URL against the base of the page and sends the request as described', async () => {
+    const client = await clientOf({ baseURI: 'https://shop.example/app/' });
+    const response = await client.fetch({ url: 'api/cart', method: 'post', params: { at: 1 }, headers: { 'X-Id': '7' }, body: { id: 3 }, credentials: 'include' });
+    expect(await response.json()).toEqual({ ok: true });
+    const [request] = fetched;
+    expect(request.url).toBe('https://shop.example/app/api/cart?at=1');
+    expect(request.method).toBe('POST');
+    expect(request.credentials).toBe('include');
+    expect(Object.fromEntries(request.headers)).toEqual({ 'content-type': 'application/json', 'x-id': '7' });
+    expect(await request.text()).toBe('{"id":3}');
+  });
+
+  it('gives the response whatever its status, and reads JSON or text, rejecting a status out of 200-299', async () => {
+    const client = await clientOf({ baseURI: 'https://shop.example/' });
+    answer = request => request.url.endsWith('/missing') ? new Response('no', { status: 404 }) : new Response(request.url.endsWith('/empty') ? null : '{"id":1}');
+    expect((await client.fetch('missing')).status).toBe(404);
+    expect(await client.json('item')).toEqual({ id: 1 });
+    expect(await client.json('empty')).toBeUndefined();
+    expect(await client.text('item')).toBe('{"id":1}');
+    await expect(client.json('missing')).rejects.toBeInstanceOf(HttpError);
+    await expect(client.text('missing')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('aborts with the signal given', async () => {
+    const client = await clientOf({ baseURI: 'https://shop.example/' });
+    const controller = new AbortController();
+    void client.fetch('a', controller.signal);
+    controller.abort();
+    expect(fetched[0].signal.aborted).toBe(true);
+  });
+
+  it('sends each request through the interceptors, the first one called first, which inject from the root', async () => {
+    const TOKEN = new DIToken<string>('TOKEN', { factory: () => 'secret' });
+    const calls = new Array<string>();
+    const auth: HttpInterceptor = (request, next, { inject: read }) => {
+      calls.push('auth');
+      const headers = new Headers(request.headers);
+      headers.set('authorization', `Bearer ${read(TOKEN)}`);
+      return next(new Request(request, { headers }));
+    };
+    const log: HttpInterceptor = async (request, next) => {
+      calls.push(`log ${request.headers.get('authorization')}`);
+      const response = await next(request);
+      calls.push(`log ${response.status}`);
+      return response;
+    };
+    const cached: HttpInterceptor = (request, next) => request.url.endsWith('/cached') ? Promise.resolve(new Response('"cached"')) : next(request);
+    const client = await clientOf({ baseURI: 'https://shop.example/' }, withInterceptors([auth, log]), withInterceptors([cached]));
+    expect(await client.json('cached')).toBe('cached');
+    expect(fetched).toEqual([]);
+    expect(calls).toEqual(['auth', 'log Bearer secret', 'log 200']);
+    await client.fetch('live');
+    expect(fetched[0].headers.get('authorization')).toBe('Bearer secret');
+  });
+
+  it('tells no credentials and ignores a page, in the bundle of the browser', async () => {
+    flags.server = false;
+    const client = await clientOf({ baseURI: 'https://shop.example/', [PAGE]: pageOf({ cookie: 'session=1' }) }, withServerOrigin('http://internal:8080'));
+    const { response, credentialed } = await client[SEND](prepareRequest({ url: 'api', headers: { authorization: 'x' } }), undefined);
+    expect(response.ok).toBe(true);
+    expect(credentialed).toBe(false);
+    expect(fetched[0].url).toBe('https://shop.example/api');
+    client[Symbol.dispose]();
+  });
+});
+
+describe('HttpClient on the server', () => {
+  it('resolves a relative URL against the origin given and the base of the page, and passes an absolute one', async () => {
+    const client = await clientOf({ [PAGE]: pageOf({ base: '/shop/' }) }, withServerOrigin('http://internal:8080'));
+    await client.fetch('api/cart');
+    await client.fetch('/health');
+    await client.fetch('//cdn.example/a.json');
+    await client.fetch('https://other.example/data');
+    expect(fetched.map(request => request.url)).toEqual(['http://internal:8080/shop/api/cart', 'http://internal:8080/health', 'http://cdn.example/a.json', 'https://other.example/data']);
+  });
+
+  it('resolves against ssr.origin, never the origin of the request out of development', async () => {
+    flags.origin = 'https://shop.example';
+    const client = await clientOf({ [PAGE]: pageOf() });
+    await client.fetch('api');
+    expect(fetched[0].url).toBe('https://shop.example/api');
+  });
+
+  it('refuses a relative URL out of development without an origin of the site, the request naming its own', async () => {
+    const client = await clientOf({ [PAGE]: pageOf() });
+    await expect(client.fetch('api')).rejects.toThrow('@xaendar/http: the server resolves the relative URL "api" against the origin of the site, which the project does not give: set "ssr.origin" in xaendar.json, or give provideHttp(withServerOrigin(\'https://…\'))');
+    expect(fetched).toEqual([]);
+    await client.fetch('https://api.example/a');
+    expect(fetched).toHaveLength(1);
+  });
+
+  it('resolves against the origin of the request in development, else ssr.origin', async () => {
+    flags.dev = true;
+    flags.origin = 'https://shop.example';
+    const client = await clientOf({ [PAGE]: pageOf({ url: 'http://localhost:4200/' }) });
+    await client.fetch('api');
+    expect(fetched[0].url).toBe('http://localhost:4200/api');
+    const without = await clientOf({ [PAGE]: { base: '/', signal: undefined } });
+    await without.fetch('api');
+    expect(fetched[1].url).toBe('https://shop.example/api');
+  });
+
+  it('forwards the cookies of the request of the page to the origin of the site and to the ones given only', async () => {
+    const client = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'), withForwardedCookies(['https://api.shop.example']));
+    await client.fetch('api/me');
+    await client.fetch('http://internal:8080/other');
+    await client.fetch('https://api.shop.example/orders');
+    await client.fetch('https://evil.example/steal');
+    await client.fetch({ url: 'api/public', credentials: 'omit' });
+    await client.fetch({ url: 'api/as', headers: { Cookie: 'session=other' } });
+    expect(fetched.map(request => request.headers.get('cookie'))).toEqual(['session=abc', 'session=abc', 'session=abc', null, null, 'session=other']);
+  });
+
+  it('forwards nothing for a request without cookies, nor for a page without request', async () => {
+    const client = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://internal:8080'));
+    await client.fetch('api');
+    const prerendered = await clientOf({ [PAGE]: { base: '/', signal: undefined } }, withServerOrigin('http://internal:8080'));
+    await prerendered.fetch('api');
+    expect(fetched.map(request => request.headers.has('cookie'))).toEqual([false, false]);
+  });
+
+  it('tells whether the request reaching fetch carries credentials of the user', async () => {
+    const authorize: HttpInterceptor = (request, next) => request.url.endsWith('/token') ? next(new Request(request, { headers: { authorization: 'Bearer t' } })) : next(request);
+    const client = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'), withInterceptors([authorize]));
+    expect((await client[SEND](prepareRequest('api'), undefined)).credentialed).toBe(true);
+    expect((await client[SEND](prepareRequest({ url: 'api', credentials: 'omit' }), undefined)).credentialed).toBe(false);
+    expect((await client[SEND](prepareRequest({ url: 'token', credentials: 'omit' }), undefined)).credentialed).toBe(true);
+  });
+
+  it('aborts the requests with the page, the signal given, and once the root disposes of the client', async () => {
+    const page = new AbortController();
+    const client = await clientOf({ [PAGE]: pageOf({ signal: page.signal }) }, withServerOrigin('http://internal:8080'));
+    const given = new AbortController();
+    await client.fetch('a', given.signal);
+    await client.fetch('b');
+    given.abort();
+    expect(fetched.map(request => request.signal.aborted)).toEqual([true, false]);
+    page.abort();
+    expect(fetched[1].signal.aborted).toBe(true);
+    const alone = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://internal:8080'));
+    await alone.fetch('c');
+    alone[Symbol.dispose]();
+    expect(fetched[2].signal.aborted).toBe(true);
+  });
+});
