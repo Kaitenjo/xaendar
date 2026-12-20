@@ -457,7 +457,8 @@ function adopt(node: ResourceNode, params: unknown): boolean {
     return false;
   }
 
-  const entry = _readPageTransferEntry(_RESOURCE_STATE_KEY, keyOf(node.options!.key!, params)) as _ResourceEntry | undefined;
+  const key = keyOf(node.options!.key!, params);
+  const entry = key === undefined ? undefined : _readPageTransferEntry(_RESOURCE_STATE_KEY, key) as _ResourceEntry | undefined;
   if (!entry) {
     return false;
   }
@@ -494,8 +495,8 @@ export function _serveResource(resource: _ServerResource): PromiseLike<void> | u
  * into its text once it holds the key, so that a text throwing leaves the key out.
  *
  * @param resource - The resource, as the runtime received it.
- * @returns The key and the value, then the error for a resource in `error`; `undefined` for a resource without `key`, or
- *   not settled.
+ * @returns The key and the value, then the error for a resource in `error`; `undefined` for a resource without `key`, one
+ *   whose `key` function gives `undefined` for its params, or not settled.
  * @throws What the `key` function throws.
  */
 export function _transferResource(resource: _ServerResource): readonly [key: string, value: unknown] | readonly [key: string, value: unknown, error: unknown] | undefined {
@@ -508,6 +509,10 @@ export function _transferResource(resource: _ServerResource): readonly [key: str
   }
 
   const transferred = keyOf(key, loaded);
+  if (transferred === undefined) {
+    return undefined;
+  }
+
   return status === 'error' ? [transferred, node.value, node.error] : [transferred, node.value];
 }
 
@@ -516,9 +521,9 @@ export function _transferResource(resource: _ServerResource): readonly [key: str
  *
  * @param key - The `key` option of the resource.
  * @param params - The params.
- * @returns The key.
+ * @returns The key, `undefined` when the function tells to transfer nothing for the params.
  */
-function keyOf(key: string | ((params: never) => string), params: unknown): string {
+function keyOf(key: string | ((params: never) => string | undefined), params: unknown): string | undefined {
   return typeof key === 'function' ? key(params as never) : key;
 }
 

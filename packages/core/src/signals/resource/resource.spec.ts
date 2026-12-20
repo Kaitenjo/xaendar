@@ -739,6 +739,37 @@ describe('resource rendered on the server', () => {
     expect(_transferResource(served!)).toEqual(['text', undefined, 'refused']);
   });
 
+  it('loads the params whose key function gives undefined, never reading the page for them', () => {
+    transfer({ undefined: ['stale'] });
+    const loader = vi.fn(() => 'loaded');
+    const owner = startedOwner();
+    const user = hydrating(owner, () => standalone(resource(() => 1, loader, { owner, key: () => undefined })));
+    expect([user(), loader.mock.calls.length]).toEqual(['loaded', 1]);
+  });
+
+  it('transfers nothing for the params whose key function gives undefined once they are loaded', async () => {
+    const owner = laterOwner();
+    const browser = getActiveRuntime();
+    const served = new Array<_ServerResource>();
+    setActiveRuntime({ effect: () => () => undefined, getTransferState: () => undefined, onLeave: () => undefined, resource: (taken: _ServerResource) => {
+      served.push(taken);
+      return () => taken.onCleanup();
+    } } as never);
+    // The loader tells which params not to share, as a response to a request authenticated by cookies
+    const private_ = new WeakSet<object>();
+    try {
+      resource(() => ({ id: 1 }), ({ params }) => {
+        private_.add(params);
+        return 'mine';
+      }, { owner, key: params => private_.has(params) ? undefined : `user:${params.id}` });
+    } finally {
+      setActiveRuntime(browser);
+    }
+
+    _serveResource(served[0]);
+    expect(_transferResource(served[0])).toBeUndefined();
+  });
+
   it('loads without a transfer state in the page', () => {
     const owner = startedOwner();
     const user = hydrating(owner, () => standalone(resource(() => 1, () => 'Ada', { owner, key: 'user' })));

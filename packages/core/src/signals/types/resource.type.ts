@@ -85,8 +85,11 @@ export type ResourceOptions<Params, Value> = {
    * at its first run while the component hydrates, without calling its loader; a component created in the browser loads
    * its own. Without a key the browser loads again what the server loaded. It names the params too: the browser does not
    * compare them, and a key two resources of the page give with other values is not transferred (a warning tells it).
+   * A function giving `undefined` transfers nothing for those params: the server reads it once they are loaded, so it
+   * may leave out what the load told not to share (a response to a request authenticated by cookies), and the browser
+   * loads them again.
    */
-  readonly key?: string | ((params: Params) => string);
+  readonly key?: string | ((params: Params) => string | undefined);
 };
 
 /**
