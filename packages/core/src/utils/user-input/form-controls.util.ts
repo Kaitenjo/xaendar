@@ -1,3 +1,5 @@
+import { isDisabledByFieldset } from '@xaendar/internals';
+
 /**
  * Selects the options of a `<select>` as the user does: the options of the values given become selected, the others
  * not, then an `input` (bubbling and composed) and a `change` (bubbling) are dispatched, when the selection changed,
@@ -13,11 +15,12 @@
  *
  * @param select - The `<select>`.
  * @param values - The values of the options to select.
- * @throws If the `<select>` is disabled, if a `<select>` without `multiple` is given other than one value, or if a value
- *   names no option, or a disabled one, which the user cannot select.
+ * @throws If the `<select>` is disabled (by its own `disabled` or a disabled `<fieldset>`), if a `<select>` without
+ *   `multiple` is given other than one value, or if a value names no option, or a disabled one, which the user cannot
+ *   select.
  */
 export function selectOption(select: HTMLSelectElement, ...values: string[]): void {
-  if (select.disabled) {
+  if (select.disabled || isDisabledByFieldset(select)) {
     throw new Error('selectOption: the <select> is disabled, so the user cannot change it');
   }
 
@@ -61,15 +64,15 @@ export function selectOption(select: HTMLSelectElement, ...values: string[]): vo
  *
  * @param input - The checkbox or the radio.
  * @param checked - Whether it ends checked: `true` by default.
- * @throws If the input is neither a checkbox nor a radio, if it is disabled, or when asked to uncheck a radio, which the
- *   user does by checking another radio of its group.
+ * @throws If the input is neither a checkbox nor a radio, if it is disabled (by its own `disabled` or a disabled
+ *   `<fieldset>`), or when asked to uncheck a radio, which the user does by checking another radio of its group.
  */
 export function setChecked(input: HTMLInputElement, checked = true): void {
   if (input.type !== 'checkbox' && input.type !== 'radio') {
     throw new Error(`setChecked: the <input> is of type "${input.type}", not a checkbox nor a radio`);
   }
 
-  if (input.disabled) {
+  if (input.disabled || isDisabledByFieldset(input)) {
     throw new Error(`setChecked: the ${input.type} is disabled, so the user cannot change it`);
   }
 

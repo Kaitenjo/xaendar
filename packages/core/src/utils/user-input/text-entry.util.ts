@@ -10,6 +10,12 @@ import { dispatchKeyboardEvent, press } from './keyboard.util';
 type TextField = HTMLInputElement | HTMLTextAreaElement;
 
 /**
+ * The types of the fields `maxLength` applies to: the `<textarea>` and the `<input>` holding free text, a browser
+ * ignoring it on the others (`number`, `date`, …).
+ */
+const LENGTH_LIMITED_TYPES: ReadonlySet<string> = new Set(['text', 'search', 'url', 'tel', 'email', 'password', 'textarea']);
+
+/**
  * Types a text into a field as the user does, character by character, which happy-dom does not emulate and a synthetic
  * key event does not do in a browser. The field is focused first (see `focus`), then for each character:
  * - a `keydown` (see `press`; Shift held for a letter in uppercase);
@@ -17,8 +23,9 @@ type TextField = HTMLInputElement | HTMLTextAreaElement;
  *   `inputType` `insertText`, or `insertLineBreak` for a line break in a `<textarea>`, holding the character in `data`);
  * - when no listener prevented it either, the character inserted at the selection of the field (replacing the text
  *   selected; at its end for a type without selection, such as `email` or `number`), unless it would make the value
- *   longer than its `maxLength`, which happy-dom does not check when a value is set; then an `input` (bubbling and
- *   composed), so that a two-way binding or a form field reads the new value;
+ *   longer than its `maxLength`, which happy-dom does not check when a value is set (only for a `<textarea>` and an
+ *   `<input>` of type `text`, `search`, `url`, `tel`, `email` or `password`, as a browser ignores it on the others);
+ *   then an `input` (bubbling and composed), so that a two-way binding or a form field reads the new value;
  * - a `keyup`.
  *
  * A line break in an `<input>` presses Enter instead (see `press`), which submits its form. Once the text is typed, a
@@ -55,7 +62,7 @@ export function typeText(field: HTMLInputElement | HTMLTextAreaElement, text: st
       const start = replace ? 0 : field.selectionStart ?? value.length;
       const end = replace ? value.length : field.selectionEnd ?? value.length;
       const next = value.slice(0, start) + character + value.slice(end);
-      const fits = field.maxLength < 0 || next.length <= field.maxLength;
+      const fits = field.maxLength < 0 || next.length <= field.maxLength || !LENGTH_LIMITED_TYPES.has(field.type);
       edit(field, keyInitOfCharacter(character), character === '\n' ? 'insertLineBreak' : 'insertText', character === '\n' ? null : character, fits ? next : null, start + character.length);
     }
 

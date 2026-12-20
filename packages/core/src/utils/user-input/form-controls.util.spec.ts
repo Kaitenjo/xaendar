@@ -62,6 +62,16 @@ describe('selectOption', () => {
     select.disabled = true;
     expect(() => selectOption(select, 'a')).toThrow('selectOption: the <select> is disabled');
   });
+
+  it('throws for a <select> a disabled fieldset disables, not for one in its first legend', () => {
+    const fieldset = element<HTMLFieldSetElement>('<fieldset disabled><legend><select><option value="a">a</option><option value="b">b</option></select></legend><select><option value="a">a</option><option value="b">b</option></select></fieldset>');
+    const [inLegend, disabled] = Array.from(fieldset.querySelectorAll('select'));
+
+    expect(() => selectOption(disabled, 'b')).toThrow('selectOption: the <select> is disabled');
+    expect(disabled.value).toBe('a');
+    selectOption(inLegend, 'b');
+    expect(inLegend.value).toBe('b');
+  });
 });
 
 describe('setChecked', () => {
@@ -98,5 +108,15 @@ describe('setChecked', () => {
     expect(() => setChecked(element('<input>'))).toThrow('setChecked: the <input> is of type "text", not a checkbox nor a radio');
     expect(() => setChecked(element('<input type="checkbox" disabled>'))).toThrow('setChecked: the checkbox is disabled');
     expect(() => setChecked(element('<input type="radio" checked>'), false)).toThrow('setChecked: the user cannot uncheck a radio');
+  });
+
+  it('throws for a radio or a checkbox a disabled fieldset disables, not for one in its first legend', () => {
+    const fieldset = element<HTMLFieldSetElement>('<fieldset disabled><legend><input type="checkbox"></legend><input type="radio"></fieldset>');
+    const [inLegend, disabled] = Array.from(fieldset.querySelectorAll('input'));
+
+    expect(() => setChecked(disabled)).toThrow('setChecked: the radio is disabled');
+    expect(disabled.checked).toBe(false);
+    setChecked(inLegend);
+    expect(inLegend.checked).toBe(true);
   });
 });

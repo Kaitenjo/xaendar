@@ -180,7 +180,7 @@ typeText(field: HTMLInputElement | HTMLTextAreaElement, text: string, options?: 
 // TypeTextOptions = { replace?: boolean; change?: boolean }
 ```
 
-Focuses the field (throws when it cannot), then per character: `keydown`, cancelable `beforeinput` (`InputEvent`, `insertText`, `data`), the character inserted at the selection (at the end for `email`/`number`; refused past `maxLength`, or in a `readOnly` field, or when either event was prevented), `input` (bubbling, composed), `keyup`. `'\n'` inserts a line break in a `<textarea>` (`insertLineBreak`) and presses Enter in an `<input>`. Then `change` when the value changed, unless `change: false`. `replace: true` types over the whole value. The value is set as code sets it: a `number` field's sanitization applies.
+Focuses the field (throws when it cannot), then per character: `keydown`, cancelable `beforeinput` (`InputEvent`, `insertText`, `data`), the character inserted at the selection (at the end for `email`/`number`; refused past `maxLength`, which applies to a `<textarea>` and the `text`/`search`/`url`/`tel`/`email`/`password` inputs only, or in a `readOnly` field, or when either event was prevented), `input` (bubbling, composed), `keyup`. `'\n'` inserts a line break in a `<textarea>` (`insertLineBreak`) and presses Enter in an `<input>`. Then `change` when the value changed, unless `change: false`. `replace: true` types over the whole value. The value is set as code sets it: a `number` field's sanitization applies.
 
 ### clearText (function)
 
@@ -196,7 +196,7 @@ Select-all + Backspace: `keydown`, cancelable `beforeinput` (`deleteContentBackw
 selectOption(select: HTMLSelectElement, ...values: string[]): void
 ```
 
-Selects the options of the values, unselects the others (`multiple`), dispatches `input` and `change` when the selection changed (setting `value` dispatches nothing). Throws for a disabled `<select>`, other than one value without `multiple`, a value naming no option or a disabled one.
+Selects the options of the values, unselects the others (`multiple`), dispatches `input` and `change` when the selection changed (setting `value` dispatches nothing). Throws for a disabled `<select>` (by itself or a `<fieldset disabled>`), other than one value without `multiple`, a value naming no option or a disabled one.
 
 ### setChecked (function)
 
@@ -204,4 +204,4 @@ Selects the options of the values, unselects the others (`multiple`), dispatches
 setChecked(input: HTMLInputElement, checked?: boolean): void   // checked defaults to true
 ```
 
-`click()` only when the state differs (toggles, `input` + `change`; a prevented click restores it). Throws for a non-checkbox/radio, a disabled input, or unchecking a radio.
+`click()` only when the state differs (toggles, `input` + `change`; a prevented click restores it). Throws for a non-checkbox/radio, a disabled input (by itself or a `<fieldset disabled>`), or unchecking a radio.

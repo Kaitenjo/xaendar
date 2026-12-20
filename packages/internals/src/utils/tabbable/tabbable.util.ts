@@ -241,12 +241,13 @@ export function isShown(element: Element): boolean {
 
 /**
  * Tells whether a disabled `<fieldset>` disables a form control: one of its descendants, outside of its first
- * `<legend>`, which the browser cannot focus although its own `disabled` is `false`.
+ * `<legend>`, which the browser cannot focus nor change although its own `disabled` is `false` (happy-dom does not
+ * match it with `:disabled`).
  *
  * @param element - The element.
  * @returns `true` when a fieldset disables it.
  */
-function isDisabledByFieldset(element: HTMLElement): boolean {
+export function isDisabledByFieldset(element: Element): boolean {
   if (!element.matches(FORM_CONTROLS)) {
     return false;
   }

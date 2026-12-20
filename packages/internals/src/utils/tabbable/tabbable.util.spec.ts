@@ -6,7 +6,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { collectTabbables, deepActiveElement, isDisabled } = await import('./tabbable.util');
+const { collectTabbables, deepActiveElement, isDisabled, isDisabledByFieldset } = await import('./tabbable.util');
 
 /**
  * Creates a container in the body holding the HTML given.
@@ -197,6 +197,18 @@ describe('isDisabled', () => {
 
     expect(computed.get()).toBe(true);
     expect(Signal.subtle.introspectSources(computed)).toEqual([]);
+  });
+});
+
+describe('isDisabledByFieldset', () => {
+  it('tells the form controls a disabled fieldset holds outside of its first legend, an outer one disabling those of the legend', () => {
+    const element = container([
+      '<fieldset disabled><legend><input id="legend" /></legend><legend><input id="second" /></legend><select id="select"></select><a id="link" href="#">x</a>',
+      '<fieldset disabled><legend><button id="nested">n</button></legend></fieldset></fieldset><textarea id="outside"></textarea>'
+    ].join(''));
+
+    const disabled = Array.from(element.querySelectorAll('[id]'), item => [item.id, isDisabledByFieldset(item)]);
+    expect(disabled).toEqual([['legend', false], ['second', true], ['select', true], ['link', false], ['nested', true], ['outside', false]]);
   });
 });
 

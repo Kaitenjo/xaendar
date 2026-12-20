@@ -110,6 +110,19 @@ describe('typeText', () => {
     expect(events.filter(event => event.startsWith('keyup'))).toEqual(['keyup c', 'keyup d', 'keyup e']);
   });
 
+  it('applies maxLength only to a <textarea> and the types of <input> holding free text, as a browser', () => {
+    const limited = ['text', 'search', 'url', 'tel', 'email', 'password'].map(type => field(`<input type="${type}" maxlength="2">`));
+    const textarea = field<HTMLTextAreaElement>('<textarea maxlength="2"></textarea>');
+    const number = field('<input type="number" maxlength="2">');
+
+    for (const item of [...limited, textarea, number]) {
+      typeText(item, '123');
+    }
+
+    expect([...limited, textarea].map(item => item.value)).toEqual(new Array(7).fill('12'));
+    expect(number.value).toBe('123');
+  });
+
   it('inserts nothing for a character whose keydown or beforeinput a listener prevented, nor into a readOnly field', () => {
     const input = field('<input>');
     input.addEventListener('keydown', event => {
