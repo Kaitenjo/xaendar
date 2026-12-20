@@ -15,6 +15,21 @@ import { enterProject, isWorkspace, readXaendarConfig } from '../../utils/xaenda
 const SIGNALS_SETUP_ID = 'virtual:xaendar-signals-setup';
 
 /**
+ * The code of the virtual setup module: the global `Signal` first, then, for a project rendering on the server, the
+ * server DOM in a spec file of the `node` environment, before the spec imports `@xaendar/core` (Vitest evaluates the
+ * setup files first), as the entry of the server does: its components extend `HTMLElement` and define themselves in
+ * `customElements` when their modules are evaluated. A DOM environment (happy-dom, a browser) has a `document`, whose
+ * globals `loadServerDom()` would keep anyway.
+ *
+ * @param ssr - Whether the project renders on the server.
+ * @returns The code of the module.
+ */
+function createSetupCode(ssr: boolean): string {
+  const code = 'import { loadSignals } from \'@xaendar/signals\';\n\nloadSignals();';
+  return ssr ? `${code}\nif (typeof document === 'undefined') {\n  (await import('@xaendar/ssr/dom')).loadServerDom();\n}` : code;
+}
+
+/**
  * The modules whose compiled code depends on other files: the components, compiled with their template, their
  * stylesheet and the components their template imports, and the virtual modules of the templates and the stylesheets.
  */
@@ -49,17 +64,20 @@ function isInstalled(name: string, fromDir: string): boolean {
 /**
  * Creates the plugin running the specs as the browser runs the application:
  * - it provides the virtual module that installs the global `Signal`, which the project does not carry as a file:
- *   its `main.ts` does it, and the specs do not run it;
+ *   its `main.ts` does it, and the specs do not run it; for a project rendering on the server, the module installs the
+ *   server DOM too in the spec files of the `node` environment, which render on the server (see `createSetupCode`);
  * - it keeps the modules compiled by the Xaendar plugin out of the file system cache of Vitest, which keys a
  *   module by its own content only: a changed template would leave its component compiled with the old one;
  * - in browser mode, it has Vite optimize `@xaendar/signals` before the first spec, puts the attachments of the
  *   specs out of the sources (see `config`), and keeps the overlay of Vite off the page of the specs (see
  *   `configureServer`).
  *
+ * @param ssr - Whether the project renders on the server.
  * @returns The plugin.
  */
-function createTestPlugin(): Plugin & { configureVitest(context: VitestPluginContext): void } {
+function createTestPlugin(ssr: boolean): Plugin & { configureVitest(context: VitestPluginContext): void } {
   const resolvedId = `\0${SIGNALS_SETUP_ID}`;
+  const setupCode = createSetupCode(ssr);
 
   return {
     name: 'xaendar:test',
@@ -81,7 +99,7 @@ function createTestPlugin(): Plugin & { configureVitest(context: VitestPluginCon
     },
     load(id) {
       // Browser mode fetches the setup file by the path Vitest resolved against the root, never calling resolveId
-      return id === resolvedId || id.endsWith(`/${SIGNALS_SETUP_ID}`) ? 'import { loadSignals } from \'@xaendar/signals\';\n\nloadSignals();' : undefined;
+      return id === resolvedId || id.endsWith(`/${SIGNALS_SETUP_ID}`) ? setupCode : undefined;
     },
     configureServer(server) {
       /*
@@ -109,6 +127,11 @@ function createTestPlugin(): Plugin & { configureVitest(context: VitestPluginCon
  * A `test.browser` block at the root of the `test` options of `vite.config.ts` runs every spec in a real browser
  * instead (Vitest browser mode), with the same plugins.
  *
+ * In a project rendering on the server, a spec file declaring `// @vitest-environment node` renders on the server, with
+ * the server DOM and the templates compiled for the server (Vite's server environment), while the classes of the specs
+ * of the browser hold both renders (see the `transform` hook of `@xaendar/build-tools`), so that a spec renders a
+ * component into HTML and hydrates it.
+ *
  * @param runVitest - The function starting Vitest. Vitest does not let its specs mock its own modules,
  *   so the specs of this command pass their own.
  * @returns The configured `test` {@link Command} instance ready to be
@@ -120,10 +143,11 @@ export function testCommand(runVitest: typeof startVitest = startVitest): Comman
     .description('Run the tests of the project')
     .action(async () => {
       enterProject();
-      const plugins = [createTestPlugin(), ...createPlugins()];
+      const config = readXaendarConfig();
+      const plugins = [createTestPlugin(!!config?.ssr), ...createPlugins()];
       // The transformed modules are cached in the node_modules of the project, as the cache of Vite is (see createCachePlugin)
       const options: CliOptions = { environment: 'happy-dom', setupFiles: [SIGNALS_SETUP_ID], fsModuleCachePath: resolve(findModulesDir(process.cwd()), '.vitest-cache') };
-      if (isWorkspace(readXaendarConfig())) {
+      if (isWorkspace(config)) {
         options.dir = process.cwd();
       }
 

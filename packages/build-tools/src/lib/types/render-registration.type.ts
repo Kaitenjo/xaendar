@@ -14,4 +14,9 @@ export type RenderRegistration = {
    * The export of the style module holding the stylesheet.
    */
   readonly styleExport: string;
+  /**
+   * The name the render function is imported under, after `__<class>_`: `render` when omitted. The specs of the browser
+   * import the render of the server too, under another name (see the `transform` hook).
+   */
+  readonly renderName?: string;
 };

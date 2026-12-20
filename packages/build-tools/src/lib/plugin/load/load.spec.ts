@@ -313,6 +313,22 @@ describe('createLoadHook()', () => {
     expect(result).toEqual({ code: 'export const css = ".a { color: red; }";\n', map: { mappings: '' }, moduleType: 'js' });
   });
 
+  it('compiles the modules the specs of the browser import for the server with the strategy of the server, in the environment of the browser', async () => {
+    const existing = resolvePosixPath('/src/foo', './existing.xd.component.ts');
+    const template = '@import { A } from \'./existing.xd.component.ts\'\n<a-b></a-b>';
+    vi.mocked(compileServer).mockResolvedValue('function render(out) {}');
+    const state = createState({ [TEMPLATE_PATH]: template, [existing]: '', [STYLE_PATH]: '.a { color: red; }' });
+    const ctx = createPluginContext();
+
+    const templateModule = await load(state, ctx, `\0${createTemplateModuleSpecifier(TEMPLATE_PATH, ['items', 'count'], [], true)}`);
+    const styleModule = await load(state, ctx, `\0${createStyleModuleSpecifier(STYLE_PATH, true)}`);
+
+    expect(compileServer).toHaveBeenCalledWith(template, { signals: ['count', 'items'], templateDir: '/src/foo', shadowingMembers: [], customElements: [], cache: expect.any(Object) });
+    expect(compile).not.toHaveBeenCalled();
+    expect(templateModule).toEqual({ code: `import ${JSON.stringify(existing)};\nfunction render(out) {}\n\nexport { render };\n`, map: { mappings: '' }, moduleType: 'js' });
+    expect(styleModule).toEqual({ code: 'export const css = ".a { color: red; }";\n', map: { mappings: '' }, moduleType: 'js' });
+  });
+
   it('raises an error when the template cannot be read', async () => {
     const ctx = createPluginContext();
 

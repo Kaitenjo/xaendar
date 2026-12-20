@@ -148,6 +148,27 @@ describe('testCommand()', () => {
     expect(setupPlugin!.load('./other')).toBeUndefined();
   });
 
+  it('installs nothing but the signals in a project not rendering on the server', async () => {
+    readXaendarConfig.mockReturnValueOnce({ name: 'app' });
+    const setupPlugin = await runTestPlugin();
+
+    expect(setupPlugin.load('\0virtual:xaendar-signals-setup')).toBe('import { loadSignals } from \'@xaendar/signals\';\n\nloadSignals();');
+  });
+
+  it('installs the server DOM after the signals in a spec file without DOM, of a project rendering on the server, before the spec imports core', async () => {
+    readXaendarConfig.mockReturnValueOnce({ name: 'app', ssr: { entry: 'src/entry-server' } });
+    const setupPlugin = await runTestPlugin();
+
+    expect(setupPlugin.load('\0virtual:xaendar-signals-setup')).toBe([
+      'import { loadSignals } from \'@xaendar/signals\';',
+      '',
+      'loadSignals();',
+      'if (typeof document === \'undefined\') {',
+      '  (await import(\'@xaendar/ssr/dom\')).loadServerDom();',
+      '}'
+    ].join('\n'));
+  });
+
   it('provides the setup module by the path Vitest resolved against the root, which browser mode fetches without resolving it', async () => {
     const setupPlugin = await runTestPlugin();
 

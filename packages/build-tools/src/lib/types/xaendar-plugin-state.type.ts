@@ -58,6 +58,12 @@ export type XaendarPluginState = {
    */
   isBuild: boolean;
   /**
+   * Whether the plugin serves the specs of Vitest: the browser (happy-dom, browser mode) then registers on each class
+   * of a component rendering on the server its render of the server too (see the `transform` hook), so that a spec
+   * renders it into HTML and hydrates that HTML. Set once the Vite config is resolved.
+   */
+  specServerRender?: boolean;
+  /**
    * The type-checks the dev server runs in the background, created by the first file it serves.
    */
   typeCheckQueue?: TypeCheckQueue;

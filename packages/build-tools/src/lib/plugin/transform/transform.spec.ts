@@ -744,6 +744,72 @@ describe('createTransformHook()', () => {
     expect(result).toEqual(expect.objectContaining({ code: 'original code' }));
   });
 
+  describe('in the specs of Vitest', () => {
+    /**
+     * The registration of the render of the server, imported under another name than the one of the browser.
+     */
+    const SPEC_SERVER_REGISTRATION = { ...SERVER_STRATEGY.registration, renderName: 'serverRender' };
+
+    beforeEach(() => {
+      vi.mocked(createTemplateModuleSpecifier).mockImplementation((path, signals, shadowing, server) => `template:${path}:${signals}:${shadowing}${server ? ':server' : ''}`);
+      vi.mocked(createStyleModuleSpecifier).mockImplementation((path, server) => `style:${path}${server ? ':server' : ''}`);
+      vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
+    });
+
+    it('registers both renders on the class of a component rendering on the server, in the browser, the one of the server from the modules compiled for it', async () => {
+      vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata({ styleUrls: ['./foo.css'] })]]));
+      const state = { ...createState(), ssr: { entry: '/src/entry-server.ts' }, styles: ['src/base.css'], specServerRender: true };
+
+      await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+
+      const templatePath = resolvePosixPath(dirname(COMPONENT_PATH), './foo.xd.component.html');
+      const stylePaths = [resolvePosixPath('/project', 'src/base.css'), resolvePosixPath(dirname(COMPONENT_PATH), './foo.css')];
+      expect(injectTemplate).toHaveBeenCalledTimes(2);
+      expect(injectTemplate).toHaveBeenNthCalledWith(1, expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', `template:${templatePath}:count:name`, CLIENT_STRATEGY.registration, stylePaths.map(path => `style:${path}`));
+      expect(injectTemplate).toHaveBeenNthCalledWith(2, expect.anything(), expect.anything(), vi.mocked(injectTemplate).mock.calls[0][2], 'FooComponent', `template:${templatePath}:count:name:server`, SPEC_SERVER_REGISTRATION, stylePaths.map(path => `style:${path}:server`));
+      // The browser type-checks the template once, as anywhere else
+      expect(compile).toHaveBeenCalledOnce();
+    });
+
+    it('imports no style module of the server for a component without stylesheet', async () => {
+      vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+      const library = { name: '@acme/ui', root: dirname(dirname(COMPONENT_PATH)), entry: '/src/public-api.ts', ssr: true, customElements: [] };
+      const state = { ...createState(), strategies: { client: CLIENT_STRATEGY, server: SERVER_STRATEGY }, libraries: [library], specServerRender: true };
+
+      await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+
+      expect(injectTemplate).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', expect.stringMatching(/:server$/), SPEC_SERVER_REGISTRATION, undefined);
+    });
+
+    it('registers the render of the browser alone for a component rendering only there, or outside of the specs', async () => {
+      vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+      const library = { name: '@acme/ui', root: dirname(dirname(COMPONENT_PATH)), entry: '/src/public-api.ts', ssr: false, customElements: [] };
+      const ssr = { entry: '/src/entry-server.ts' };
+
+      // A library of the workspace not rendering on the server, whatever the project does
+      await createTransformHook({ ...createState(), ssr, libraries: [library], specServerRender: true }).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+      // A project not rendering on the server
+      await createTransformHook({ ...createState(), specServerRender: true }).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+      // The server of a project not rendering there, with a library of the workspace rendering there
+      await createTransformHook({ ...createState(), strategies: { client: CLIENT_STRATEGY, server: CLIENT_STRATEGY }, libraries: [{ ...library, ssr: true }], specServerRender: true }).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+      // Outside of the specs
+      await createTransformHook({ ...createState(), ssr }).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+
+      expect(injectTemplate).toHaveBeenCalledTimes(4);
+      for (const call of vi.mocked(injectTemplate).mock.calls) {
+        expect(call[5]).toBe(CLIENT_STRATEGY.registration);
+      }
+    });
+
+    it('registers the render of the server alone in the server environment of the specs (a spec file of the node environment)', async () => {
+      vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+
+      await createTransformHook({ ...createState(), ssr: { entry: '/src/entry-server.ts' }, specServerRender: true }).call(createPluginContext('server'), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+
+      expect(injectTemplate).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', expect.not.stringMatching(/:server$/), SERVER_STRATEGY.registration, undefined);
+    });
+  });
+
   it('logs an error and returns null when template compilation throws', async () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
     const metadata = createMetadata();

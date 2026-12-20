@@ -15,6 +15,7 @@ import { clearStyleDependenciesForComponent, registerStyleDependency } from '../
 import { registerShim, removeShims } from '../../registry/shim-registry/shim-registry';
 import { registerTemplatePath, removeComponentPath } from '../../registry/template-registry/template-registry';
 import { registerTransformedFile } from '../../registry/transform-registry/transform-registry';
+import type { RenderRegistration } from '../../types/render-registration.type';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { resolvePosixPath } from '../../utils/path/path.utils';
@@ -44,6 +45,13 @@ import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifi
  * The strategy of the environment (see `XaendarPluginState['strategies']`) gives the registration and whether anything
  * is type-checked: for the rendering on the server, a component registers its modules compiled for the server via
  * `_defineServerRender`, and nothing is type-checked, since the environment of the browser checks the same files.
+ *
+ * Under Vitest, the browser (happy-dom, browser mode) of a project or library rendering on the server registers both on
+ * each class of a component rendering there: `_defineRender` with its modules, then `_defineServerRender` with the
+ * modules compiled for the server (the `server` flag of their ids, see `createTemplateModuleSpecifier`), so that a spec
+ * renders the component into HTML and hydrates that HTML. The registries are distinct (core's and the one of
+ * `@xaendar/ssr`): each side reads its own. Nothing changes outside Vitest, nor in its server environment (a spec file of
+ * the `node` environment), which registers the render of the server alone.
  *
  * In the build of a project rendering on the server, the module of the static components is checked as any other one,
  * then compiled for the browser to the imports of the components they render: their classes are not defined, and their
@@ -160,6 +168,13 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
     const magicString = new MagicString(code);
 
     const moduleImports = new Map<string, string>();
+    /*
+      Under Vitest the browser registers the render of the server too, on the same class, imported under another name
+      from the modules compiled for the server: a spec renders the component into HTML, then hydrates that HTML
+    */
+    const serverRegistration: RenderRegistration | undefined = state.specServerRender && ssr && !strategy.server && state.strategies.server.server
+      ? { ...state.strategies.server.registration, renderName: 'serverRender' }
+      : undefined;
     for (const [className, metadata] of metadatas.entries()) {
       const { styleUrls, templateUrl } = metadata;
       // A selector can be defined only once at runtime: it must not be shared with any other component
@@ -282,7 +297,11 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
       }
 
       try {
-        injectTemplate(magicString, jsSourceFile, moduleImports, className, createTemplateModuleSpecifier(templatePath, componentMembers.reactiveMembers, componentMembers.shadowingMembers), strategy.registration, styleModuleSpecifiers.length ? styleModuleSpecifiers : undefined);
+        const { reactiveMembers, shadowingMembers } = componentMembers;
+        injectTemplate(magicString, jsSourceFile, moduleImports, className, createTemplateModuleSpecifier(templatePath, reactiveMembers, shadowingMembers), strategy.registration, styleModuleSpecifiers.length ? styleModuleSpecifiers : undefined);
+        if (serverRegistration) {
+          injectTemplate(magicString, jsSourceFile, moduleImports, className, createTemplateModuleSpecifier(templatePath, reactiveMembers, shadowingMembers, true), serverRegistration, stylePaths.length ? stylePaths.map(path => createStyleModuleSpecifier(path, true)) : undefined);
+        }
       } catch (err) {
         state.logError(err, `Failed to inject template into component - ${componentPath}`);
         return fail();

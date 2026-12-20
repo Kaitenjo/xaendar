@@ -5,11 +5,13 @@ import type MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
 import { ClassDeclaration, ClassLikeDeclaration, ClassStaticBlockDeclaration, CompilerOptions, createSourceFile, Diagnostic, Expression, forEachChild, isBinaryExpression, isCallExpression, isClassDeclaration, isClassExpression, isClassStaticBlockDeclaration, isExpressionStatement, isIdentifier, isParenthesizedExpression, isPropertyAccessExpression, Node, ScriptTarget, SourceFile, SyntaxKind } from 'typescript';
 import { LANG_JS_FLAG, RESOLVED_STYLE_MODULE_PREFIX, STYLE_MODULE_PREFIX, STYLE_PATH_PARAM } from '../../costants/style-module-prefix';
+import { SERVER_MODULE_FLAG } from '../../costants/server-module-flag';
 import { RESOLVED_TEMPLATE_MODULE_PREFIX, TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
 import { registerDependency } from '../../registry/dependency-registry/dependency-registry';
 import { getLibrarySelectorOwner, getMetadata, getSelectorKey, getSelectorOwner, registerMetadata, registerSelectors } from '../../registry/metadata-registry/metadata-registry';
 import type { RenderRegistration } from '../../types/render-registration.type';
 import type { SelectorOwner } from '../../types/selector-owner.type';
+import type { StyleModuleRequest } from '../../types/style-module-request.type';
 import type { TemplateModuleRequest } from '../../types/template-module-request.type';
 import type { TemplateModules } from '../../types/template-modules.type';
 import { resolvePosixPath, toPosixPath } from '../../utils/path/path.utils';
@@ -72,24 +74,28 @@ export function extractImportedComponentPaths(templateSource: string, templateDi
  * The trailing `lang.js` query flag makes the id look like a JavaScript request to the
  * extension-based checks of the dev server (same convention used by Vue SFC sub-modules).
  *
+ * The `server` flag, before it, names the module rendering the template on the server whatever the environment loading
+ * it, which the specs of the browser import besides the module of the browser (see the `transform` hook).
+ *
  * @param templatePath - Absolute path of the template file.
  * @param signals - Signal members of the component class.
  * @param shadowingMembers - Members of the component class named like a global identifier.
+ * @param server - Whether the module renders the template on the server whatever the environment loading it.
  * @returns The import specifier, resolved by the plugin `resolveId` hook.
  */
-export function createTemplateModuleSpecifier(templatePath: string, signals: readonly string[], shadowingMembers: readonly string[] = []): string {
+export function createTemplateModuleSpecifier(templatePath: string, signals: readonly string[], shadowingMembers: readonly string[] = [], server = false): string {
   const path = escapeModulePath(toPosixPath(templatePath));
   const encode = (names: readonly string[]) => [...names].sort().join(',');
   const shadowing = shadowingMembers.length ? `&shadowing=${encode(shadowingMembers)}` : '';
-  return `${TEMPLATE_MODULE_PREFIX}${path}?signals=${encode(signals)}${shadowing}&lang.js`;
+  return `${TEMPLATE_MODULE_PREFIX}${path}?signals=${encode(signals)}${shadowing}${server ? `&${SERVER_MODULE_FLAG}` : ''}&lang.js`;
 }
 
 /**
  * Decodes the resolved id of a template module built from {@link createTemplateModuleSpecifier}.
  *
  * @param id - The resolved module id.
- * @returns The template path, signals and shadowing members encoded in the id, or `undefined` if `id`
- *   doesn't identify a template module.
+ * @returns The template path, signals and shadowing members encoded in the id, with `server` when the module renders on
+ *   the server whatever the environment loading it, or `undefined` if `id` doesn't identify a template module.
  */
 export function parseTemplateModuleId(id: string): TemplateModuleRequest | undefined {
   const queryIndex = id.lastIndexOf('?');
@@ -100,13 +106,14 @@ export function parseTemplateModuleId(id: string): TemplateModuleRequest | undef
   const query = new URLSearchParams(slice(id, queryIndex + 1));
   const signals = query.get('signals');
   const shadowingMembers = query.get('shadowing');
-  return {
+  const request: TemplateModuleRequest = {
     templatePath: unescapeModulePath(slice(id, RESOLVED_TEMPLATE_MODULE_PREFIX.length, queryIndex)),
     // An empty list is encoded as `signals=`, which `split` would turn into `['']`
     signals: signals ? signals.split(',') : [],
     // Omitted from the id when there are none
     shadowingMembers: shadowingMembers ? shadowingMembers.split(',') : []
   };
+  return query.has(SERVER_MODULE_FLAG) ? { ...request, server: true } : request;
 }
 
 /**
@@ -221,28 +228,35 @@ export function generateServerTemplateModule(compiledFunctions: string, dependen
  * resolve to a second module, never invalidated when the style file changes. Only its `%` is escaped (see
  * {@link escapeModulePath}).
  *
+ * The `server` flag, before the path, names the module exporting the text of the stylesheet whatever the environment
+ * loading it, which the specs of the browser import besides the module of the browser (see the `transform` hook).
+ *
  * @param stylePath - Absolute path of the style file.
+ * @param server - Whether the module exports the text of the stylesheet whatever the environment loading it.
  * @returns The import specifier, resolved by the plugin `resolveId` hook.
  */
-export function createStyleModuleSpecifier(stylePath: string): string {
+export function createStyleModuleSpecifier(stylePath: string, server = false): string {
   const path = escapeModulePath(toPosixPath(stylePath));
-  return `${STYLE_MODULE_PREFIX}${STYLE_PATH_PARAM}${path}${LANG_JS_FLAG}`;
+  return `${STYLE_MODULE_PREFIX}${server ? `${SERVER_MODULE_FLAG}&` : ''}${STYLE_PATH_PARAM}${path}${LANG_JS_FLAG}`;
 }
 
 /**
  * Decodes the resolved id of a style module built from {@link createStyleModuleSpecifier}.
  *
  * @param id - The resolved module id.
- * @returns The style path encoded in the id, or `undefined` if `id` doesn't identify a style module.
+ * @returns The style path encoded in the id, with `server` when the module exports the text of the stylesheet whatever
+ *   the environment loading it, or `undefined` if `id` doesn't identify a style module.
  */
-export function parseStyleModuleId(id: string): string | undefined {
-  const pathPrefix = `${RESOLVED_STYLE_MODULE_PREFIX}${STYLE_PATH_PARAM}`;
+export function parseStyleModuleId(id: string): StyleModuleRequest | undefined {
+  const server = id.startsWith(`${RESOLVED_STYLE_MODULE_PREFIX}${SERVER_MODULE_FLAG}&`);
+  const pathPrefix = `${RESOLVED_STYLE_MODULE_PREFIX}${server ? `${SERVER_MODULE_FLAG}&` : ''}${STYLE_PATH_PARAM}`;
   if (!id.startsWith(pathPrefix) || !id.endsWith(LANG_JS_FLAG)) {
     return undefined;
   }
 
   // The path is taken as is, since it may contain characters with a meaning in a query (e.g. `&`)
-  return unescapeModulePath(slice(id, pathPrefix.length, -LANG_JS_FLAG.length));
+  const stylePath = unescapeModulePath(slice(id, pathPrefix.length, -LANG_JS_FLAG.length));
+  return server ? { stylePath, server } : { stylePath };
 }
 
 /**
@@ -328,17 +342,19 @@ export function generateServerStyleModule(cssText: string | undefined): string {
  * @param sourceFile - The AST of the file's ORIGINAL (pre-injection) source,
  *   shared across every component declared in it.
  * @param moduleImports - The template and style modules already imported in the file, keyed by
- *   module specifier and mapped to the local binding of their export. Must be created once per
- *   file, empty, and shared across every component declared in it: the component finding it
- *   empty is the first one of the file.
+ *   module specifier and mapped to the local binding of their export, and the packages whose registering function the
+ *   file imports, mapped to it. Must be created once per file, empty, and shared across every component declared in it:
+ *   the component finding no package of its registration there is the first one of the file registering through it (a
+ *   component of the specs of the browser registers through `@xaendar/core` and `@xaendar/ssr`).
  * @param className - The name of the target class in this file.
  * @param templateModuleSpecifier - The import specifier of the compiled template module
  *   (see {@link createTemplateModuleSpecifier}).
+ * @param registration - How the class registers them: via `_defineRender` of `@xaendar/core` in the browser, via
+ *   `_defineServerRender` of `@xaendar/ssr` for the server, whose modules export the code rendering the template into
+ *   HTML and the text of the stylesheet. Called once per registration: the specs of the browser register both.
  * @param styleModuleSpecifiers - The import specifiers of the compiled style modules (see
  *   {@link createStyleModuleSpecifier}), in the order the stylesheets are adopted: the styles of the project, then the
  *   ones of the component. Registered as one array, each module imported once per file.
- * @param server - Whether the file is evaluated on the server: its modules then export the code rendering the
- *   template into HTML and the text of the stylesheet, registered via `_defineServerRender` of `@xaendar/ssr`.
  * @throws When no class named `className` is found, or none of them has the static block applying
  *   its decorators — meaning the babel decorators plugin didn't run before xaendarPlugin().
  */
@@ -354,12 +370,14 @@ export function injectTemplate(code: MagicString, sourceFile: SourceFile, module
     throw `Could not find the static block applying the decorators of class "${className}" in the transpiled output. Make sure @rolldown/plugin-babel with @babel/plugin-proposal-decorators runs before xaendarPlugin() in your Vite config.`;
   }
 
-  const { define, module, styleExport } = registration;
-  const first = moduleImports.size === 0;
-  const renderName = insertModuleImport(code, moduleImports, 'render', `__${className}_render`, templateModuleSpecifier);
+  const { define, module, styleExport, renderName = 'render' } = registration;
+  // The first component of the file registering through this package imports its function
+  const first = !moduleImports.has(module);
+  const renderLocal = insertModuleImport(code, moduleImports, 'render', `__${className}_${renderName}`, templateModuleSpecifier);
   const styleNames = styleModuleSpecifiers?.map((specifier, index) => insertModuleImport(code, moduleImports, styleExport, `__${className}_${styleExport}${index ? index : ''}`, specifier));
-  insertRenderRegistration(code, sourceFile, registrationBlock, define, renderName, styleNames);
+  insertRenderRegistration(code, sourceFile, registrationBlock, define, renderLocal, styleNames);
   if (first) {
+    moduleImports.set(module, define);
     insertRequiredImports(code, define, module);
   }
 }

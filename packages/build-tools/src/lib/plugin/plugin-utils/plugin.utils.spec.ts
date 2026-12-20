@@ -150,6 +150,12 @@ describe('createTemplateModuleSpecifier()', () => {
     expect(parseTemplateModuleId(`\0${specifier}`)).toEqual({ templatePath: '/foo.html', signals: ['$count', 'größe'], shadowingMembers: ['ñame'] });
   });
 
+  it('flags the module rendering on the server whatever the environment loading it, after the members', () => {
+    expect(createTemplateModuleSpecifier('/foo.html', ['count'], ['name'], true)).toBe('virtual:xaendar-template:/foo.html?signals=count&shadowing=name&server&lang.js');
+    expect(createTemplateModuleSpecifier('/foo.html', [], [], true)).toBe('virtual:xaendar-template:/foo.html?signals=&server&lang.js');
+    expect(createTemplateModuleSpecifier('/foo.html', [], [], false)).toBe(createTemplateModuleSpecifier('/foo.html', []));
+  });
+
   it('does not mutate the given signals', () => {
     const signals = ['b', 'a'];
     createTemplateModuleSpecifier('/foo.html', signals);
@@ -177,6 +183,11 @@ describe('parseTemplateModuleId()', () => {
 
   it('decodes the shadowing members', () => {
     expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/foo.html', [], ['name'])}`)).toEqual({ templatePath: '/foo.html', signals: [], shadowingMembers: ['name'] });
+  });
+
+  it('decodes the flag of the module rendering on the server, missing from the others', () => {
+    expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/a?b/foo.html', ['count'], ['name'], true)}`)).toStrictEqual({ templatePath: '/a?b/foo.html', signals: ['count'], shadowingMembers: ['name'], server: true });
+    expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/foo.html', ['server'])}`)).toStrictEqual({ templatePath: '/foo.html', signals: ['server'], shadowingMembers: [] });
   });
 
   it('returns undefined for ids of other modules', () => {
@@ -265,12 +276,23 @@ describe('createStyleModuleSpecifier()', () => {
   it('does not end the specifier with the style file extension', () => {
     expect(createStyleModuleSpecifier('/foo.css')).not.toMatch(/\.css(?:$|\?)/);
   });
+
+  it('flags the module exporting the text of the stylesheet whatever the environment loading it, before the path', () => {
+    expect(createStyleModuleSpecifier('/src/foo&server.css', true)).toBe('virtual:xaendar-style?server&path=/src/foo&server.css&lang.js');
+    expect(createStyleModuleSpecifier('/foo.css', false)).toBe(createStyleModuleSpecifier('/foo.css'));
+  });
 });
 
 describe('parseStyleModuleId()', () => {
   it('decodes the style path of a resolved style module id', () => {
-    expect(parseStyleModuleId(`\0${createStyleModuleSpecifier('C:/my src/foo&bar.css')}`)).toBe('C:/my src/foo&bar.css');
-    expect(parseStyleModuleId(`\0${createStyleModuleSpecifier('/a%zz/b~25~7E%41~/foo.css')}`)).toBe('/a%zz/b~25~7E%41~/foo.css');
+    expect(parseStyleModuleId(`\0${createStyleModuleSpecifier('C:/my src/foo&bar.css')}`)).toStrictEqual({ stylePath: 'C:/my src/foo&bar.css' });
+    expect(parseStyleModuleId(`\0${createStyleModuleSpecifier('/a%zz/b~25~7E%41~/foo.css')}`)).toStrictEqual({ stylePath: '/a%zz/b~25~7E%41~/foo.css' });
+  });
+
+  it('decodes the flag of the module exporting the text of the stylesheet, a path holding it read as a path', () => {
+    expect(parseStyleModuleId(`\0${createStyleModuleSpecifier('/src/foo&server.css', true)}`)).toStrictEqual({ stylePath: '/src/foo&server.css', server: true });
+    expect(parseStyleModuleId(`\0${createStyleModuleSpecifier('/src/foo&server', false)}`)).toStrictEqual({ stylePath: '/src/foo&server' });
+    expect(parseStyleModuleId('\0virtual:xaendar-style?server&lang.js')).toBeUndefined();
   });
 
   it('returns undefined for ids of other modules', () => {
@@ -368,7 +390,7 @@ describe('injectTemplate()', () => {
   function inject(source: string, first: boolean, className: string, ...styleModuleSpecifiers: string[]): string {
     const sourceFile = createSourceFile('component.js', source, ScriptTarget.Latest, true, ScriptKind.JS);
     const s = new MagicString(source);
-    const moduleImports = new Map<string, string>(first ? [] : [['virtual:xaendar-template:/other.html?signals=&lang.js', '__Other_render']]);
+    const moduleImports = new Map<string, string>(first ? [] : [['virtual:xaendar-template:/other.html?signals=&lang.js', '__Other_render'], ['@xaendar/core', '_defineRender']]);
     injectTemplate(s, sourceFile, moduleImports, className, specifier, CLIENT_STRATEGY.registration, styleModuleSpecifiers.length ? styleModuleSpecifiers : undefined);
     return s.toString();
   }
@@ -441,6 +463,51 @@ describe('injectTemplate()', () => {
     ].join('\n'))).toBe(true);
     expect(result).toContain('static { _defineServerRender(this, __Foo_render, [__Foo_css]); }');
     expect(result).not.toContain('_defineRender');
+  });
+
+  it('registers both renders of a component in the specs of the browser, each package imported once per file, the render of the server under its own name', () => {
+    const source = [
+      'class Foo {',
+      '  static { [_Foo, _initClass] = _applyDecs(this, [], []).c; }',
+      '}',
+      'class Bar {',
+      '  static { [_Bar, _initClass2] = _applyDecs(this, [], []).c; }',
+      '}'
+    ].join('\n');
+    const serverSpecifier = 'virtual:xaendar-template:/foo.html?signals=&server&lang.js';
+    const serverStyleSpecifier = 'virtual:xaendar-style?server&path=/foo.css&lang.js';
+    const serverRegistration = { ...SERVER_STRATEGY.registration, renderName: 'serverRender' };
+    const sourceFile = createSourceFile('component.js', source, ScriptTarget.Latest, true, ScriptKind.JS);
+    const s = new MagicString(source);
+    const moduleImports = new Map<string, string>();
+
+    for (const className of ['Foo', 'Bar']) {
+      injectTemplate(s, sourceFile, moduleImports, className, specifier, CLIENT_STRATEGY.registration, [styleSpecifier]);
+      injectTemplate(s, sourceFile, moduleImports, className, serverSpecifier, serverRegistration, [serverStyleSpecifier]);
+    }
+
+    expect(s.toString()).toBe([
+      'import { _defineServerRender } from \'@xaendar/ssr\';',
+      `import { css as __Foo_css } from ${JSON.stringify(serverStyleSpecifier)};`,
+      `import { render as __Foo_serverRender } from ${JSON.stringify(serverSpecifier)};`,
+      'import { _defineRender } from \'@xaendar/core\';',
+      `import { sheet as __Foo_sheet } from ${JSON.stringify(styleSpecifier)};`,
+      `import { render as __Foo_render } from ${JSON.stringify(specifier)};`,
+      'class Foo {',
+      '  static { _defineRender(this, __Foo_render, [__Foo_sheet]); }',
+      '',
+      '  static { _defineServerRender(this, __Foo_serverRender, [__Foo_css]); }',
+      '',
+      '  static { [_Foo, _initClass] = _applyDecs(this, [], []).c; }',
+      '}',
+      'class Bar {',
+      '  static { _defineRender(this, __Foo_render, [__Foo_sheet]); }',
+      '',
+      '  static { _defineServerRender(this, __Foo_serverRender, [__Foo_css]); }',
+      '',
+      '  static { [_Bar, _initClass2] = _applyDecs(this, [], []).c; }',
+      '}'
+    ].join('\n'));
   });
 
   it('registers the render function in a static block before the static initializer block', () => {
