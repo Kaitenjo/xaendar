@@ -1,25 +1,14 @@
-import { installFakeElementInternals } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, installFakeElementInternals, whenStable } from '@xaendar/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CounterCardComponent } from './counter-card.xd.component';
 import { log } from './moved-card.log';
 import { MovedCardComponent } from './moved-card.xd.component';
 
 /**
- * Waits for the template and for the queries, updated a microtask after it.
- */
-const flush = () => new Promise<void>(resolve => setTimeout(resolve));
-
-/**
  * Mounts the example in the document.
  */
 function mount(): MovedCardComponent {
-  const element = document.createElement('ex-moved-card');
-  if (!(element instanceof MovedCardComponent)) {
-    throw new Error('ex-moved-card is not defined');
-  }
-
-  document.body.append(element);
-  return element;
+  return createFixture(MovedCardComponent).element;
 }
 
 describe('MovedCardComponent', () => {
@@ -32,20 +21,20 @@ describe('MovedCardComponent', () => {
   afterAll(() => internals[Symbol.dispose]());
 
   afterEach(() => {
-    document.body.replaceChildren();
+    destroyFixtures();
     log.set([]);
     vi.useRealTimers();
   });
 
   it('keeps the count of the card it moves between the columns, suspending and resuming it, never rendering it again', async () => {
     const element = mount();
-    await flush();
+    await whenStable();
     const card = element.card();
     const paragraph = card.shadowRoot!.querySelector('p');
     card.increment();
 
     element.move();
-    await flush();
+    await whenStable();
 
     expect(card).toBeInstanceOf(CounterCardComponent);
     expect(card.parentElement).toBe(element.right());
@@ -54,7 +43,7 @@ describe('MovedCardComponent', () => {
     expect(log().map(line => line.text)).toEqual(['onInit', 'onDisconnect, count 1', 'onConnect, count 1']);
 
     element.move();
-    await flush();
+    await whenStable();
     expect(card.parentElement).toBe(element.left());
   });
 
@@ -83,11 +72,9 @@ describe('MovedCardComponent', () => {
   });
 
   it('stops counting the seconds once the framework destroys the card', () => {
-    const element = mount();
-    const card = element.card();
+    const fixture = createFixture(MovedCardComponent);
 
-    element.remove();
-    card.onDestroy();
+    fixture.destroy();
 
     expect(log().map(line => line.text)).toContain('onDestroy');
   });

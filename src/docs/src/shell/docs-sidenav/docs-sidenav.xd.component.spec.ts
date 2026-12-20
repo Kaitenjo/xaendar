@@ -1,4 +1,4 @@
-import { createFixture, destroyFixtures } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, focus, whenStable } from '@xaendar/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { NAV } from '../../core/routes/routes';
 import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
@@ -16,10 +16,10 @@ afterAll(() => stopDocs(docs));
  * Clicks a button of the navigation, then waits for the template to render the change.
  */
 async function click(root: ShadowRoot, selector: string): Promise<void> {
-  const button = root.querySelector<HTMLButtonElement>(selector);
-  button!.focus();
-  button!.click();
-  await new Promise(resolve => setTimeout(resolve));
+  const button = root.querySelector<HTMLButtonElement>(selector)!;
+  focus(button);
+  button.click();
+  await whenStable();
 }
 
 describe('DocsSidenavComponent', () => {
@@ -45,12 +45,12 @@ describe('DocsSidenavComponent', () => {
     const root = createFixture(DocsSidenavComponent).element.shadowRoot!;
     const current = (): string[] => [...root.querySelectorAll('[aria-current]')].map(link => `${link.getAttribute('href')} ${link.getAttribute('aria-current')}`);
     await docs.router.navigate('installation');
-    await new Promise(resolve => setTimeout(resolve));
+    await whenStable();
     expect(current()).toEqual(['/en/installation page']);
 
     // A page of a group, in the column of the pages
     await docs.router.navigate('essentials/signals');
-    await new Promise(resolve => setTimeout(resolve));
+    await whenStable();
     expect(current()).toEqual(['/en/essentials/signals page']);
   });
 });

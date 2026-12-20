@@ -1,5 +1,6 @@
-import { createFixture, destroyFixtures, press } from '@xaendar/core/testing';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createFixture, destroyFixtures, focus, press } from '@xaendar/core/testing';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { loadExampleFiles } from '../../core/sources/sources';
 import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { DocsExampleComponent } from './docs-example.xd.component';
 
@@ -15,10 +16,14 @@ afterAll(() => stopDocs(root));
  * Mounts an example and waits for its source files.
  */
 async function mount() {
-  const fixture = createFixture(DocsExampleComponent, { inputs: { name: 'signals/overview/counter' } });
+  const name = 'signals/overview/counter';
+  const fixture = createFixture(DocsExampleComponent, { inputs: { name } });
   const root = fixture.element.shadowRoot!;
-  // the sources are imported through the server of Vite, slower than the default second when every spec runs
-  await vi.waitFor(() => expect(root.querySelector('.tab')).not.toBeNull(), { timeout: 10_000 });
+  // the sources are modules the server of Vite transforms, slow when every spec runs: the test imports the same ones,
+  // whose promises the import of the component shares, then waits for the component to show them
+  await loadExampleFiles(name);
+  await fixture.whenStable();
+  expect(root.querySelector('.tab')).not.toBeNull();
   const list = root.querySelector<HTMLElement>('.tabs')!;
   const separator = root.querySelector<HTMLElement>('.splitter')!;
   // happy-dom lays nothing out
@@ -106,7 +111,7 @@ describe('DocsExampleComponent', { timeout: 15_000 }, () => {
     expect(tabs.every(tab => tab.getAttribute('aria-controls') === panel.id)).toBe(true);
     expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0]!.id);
 
-    tabs[0]!.focus();
+    focus(tabs[0]!);
     press('arrowdown');
     await fixture.whenStable();
     expect(root.activeElement).toBe(tabs[1]);

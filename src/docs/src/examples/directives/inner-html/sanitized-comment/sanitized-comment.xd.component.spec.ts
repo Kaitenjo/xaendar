@@ -1,32 +1,20 @@
+import { createFixture, destroyFixtures, typeText, whenStable } from '@xaendar/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SanitizedCommentComponent } from './sanitized-comment.xd.component';
-
-/**
- * Waits for the effects, which run again in a microtask.
- */
-const flush = () => new Promise<void>(resolve => setTimeout(resolve));
 
 /**
  * Mounts the example in the document.
  */
 function mount(): SanitizedCommentComponent {
-  const element = document.createElement('ex-sanitized-comment');
-  if (!(element instanceof SanitizedCommentComponent)) {
-    throw new Error('ex-sanitized-comment is not defined');
-  }
-
-  document.body.append(element);
-  return element;
+  return createFixture(SanitizedCommentComponent).element;
 }
 
 describe('SanitizedCommentComponent', () => {
-  afterEach(() => {
-    document.body.replaceChildren();
-  });
+  afterEach(() => destroyFixtures());
 
   it('renders the comment without what can run code, and lists what was removed', async () => {
     const element = mount();
-    await flush();
+    await whenStable();
 
     const root = element.shadowRoot!;
     const comment = root.querySelector('.comment')!;
@@ -39,11 +27,10 @@ describe('SanitizedCommentComponent', () => {
 
   it('renders again the HTML typed, forgetting what was removed from the previous one', async () => {
     const element = mount();
-    await flush();
+    await whenStable();
     const textarea = element.shadowRoot!.querySelector('textarea')!;
-    textarea.value = '<em>fine</em>';
-    textarea.dispatchEvent(new Event('input'));
-    await flush();
+    typeText(textarea, '<em>fine</em>', { replace: true });
+    await whenStable();
 
     const root = element.shadowRoot!;
     expect(root.querySelector('.comment')!.innerHTML).toBe('<em>fine</em>');

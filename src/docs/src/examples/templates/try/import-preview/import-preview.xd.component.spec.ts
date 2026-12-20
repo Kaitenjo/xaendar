@@ -1,23 +1,12 @@
-import { installFakeElementInternals } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, installFakeElementInternals, whenStable } from '@xaendar/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ImportPreviewComponent } from './import-preview.xd.component';
-
-/**
- * Waits for the template, updated a microtask after a change.
- */
-const flush = () => new Promise<void>(resolve => setTimeout(resolve));
 
 /**
  * Mounts the example in the document.
  */
 function mount(): ImportPreviewComponent {
-  const element = document.createElement('ex-import-preview');
-  if (!(element instanceof ImportPreviewComponent)) {
-    throw new Error('ex-import-preview is not defined');
-  }
-
-  document.body.append(element);
-  return element;
+  return createFixture(ImportPreviewComponent).element;
 }
 
 /**
@@ -36,7 +25,7 @@ describe('ImportPreviewComponent', () => {
 
   afterAll(() => internals[Symbol.dispose]());
 
-  afterEach(() => document.body.replaceChildren());
+  afterEach(() => destroyFixtures());
 
   it('shows the @catch of the broken row only, the other rows rendered', () => {
     const rows = rowsOf(mount());
@@ -51,7 +40,7 @@ describe('ImportPreviewComponent', () => {
 
     element.addBrokenRow();
     element.addRow();
-    await flush();
+    await whenStable();
 
     expect(rowsOf(element).map(([, failed]) => failed)).toEqual([false, true, false, true, false]);
     expect(rowsOf(element)[4][0]).toBe('Alan, 41');

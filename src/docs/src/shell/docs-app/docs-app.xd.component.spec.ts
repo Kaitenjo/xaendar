@@ -1,4 +1,4 @@
-import { createFixture, destroyFixtures, press } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, press, whenStable } from '@xaendar/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { DocsAppComponent } from './docs-app.xd.component';
@@ -11,11 +11,6 @@ beforeAll(async () => {
 
 afterAll(() => stopDocs(docs));
 
-/**
- * Waits for the templates to render the changes made.
- */
-const rendered = (): Promise<void> => new Promise(resolve => setTimeout(resolve));
-
 describe('DocsAppComponent', () => {
   afterEach(() => destroyFixtures());
 
@@ -25,12 +20,12 @@ describe('DocsAppComponent', () => {
     expect(menu.getAttribute('aria-expanded')).toBe('false');
 
     menu.click();
-    await rendered();
+    await whenStable();
     expect(menu.getAttribute('aria-expanded')).toBe('true');
     expect(app.shadowRoot!.querySelector('.nav')!.classList.contains('nav--open')).toBe(true);
 
     const escape = press('escape', app.shadowRoot!.querySelector('docs-sidenav')!);
-    await rendered();
+    await whenStable();
     expect(escape.defaultPrevented).toBe(true);
     expect(menu.getAttribute('aria-expanded')).toBe('false');
     expect(app.shadowRoot!.querySelector('docs-topbar')!.shadowRoot!.activeElement).toBe(menu);

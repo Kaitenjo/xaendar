@@ -1,3 +1,4 @@
+import { createFixture, destroyFixtures, whenStable } from '@xaendar/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnimatedListComponent } from './animated-list.xd.component';
 
@@ -14,21 +15,10 @@ if (!('moveBefore' in Element.prototype)) {
 }
 
 /**
- * Waits for the effects, which run again in a microtask, and for the promises settled.
- */
-const flush = () => new Promise<void>(resolve => setTimeout(resolve));
-
-/**
  * Mounts the example in the document.
  */
 function mount(): AnimatedListComponent {
-  const element = document.createElement('ex-animated-list');
-  if (!(element instanceof AnimatedListComponent)) {
-    throw new Error('ex-animated-list is not defined');
-  }
-
-  document.body.append(element);
-  return element;
+  return createFixture(AnimatedListComponent).element;
 }
 
 /**
@@ -66,7 +56,7 @@ describe('AnimatedListComponent', () => {
   });
 
   afterEach(() => {
-    document.body.replaceChildren();
+    destroyFixtures();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -77,7 +67,7 @@ describe('AnimatedListComponent', () => {
 
     expect(rows.map(row => row.className)).toEqual(['fade-in', 'fade-in', 'fade-in']);
     endAnimation(rows[0]);
-    await flush();
+    await whenStable();
 
     expect(rows.map(row => row.className)).toEqual(['', 'fade-in', 'fade-in']);
   });
@@ -87,13 +77,13 @@ describe('AnimatedListComponent', () => {
     const row = rowsOf(element)[1];
 
     element.complete(2);
-    await flush();
+    await whenStable();
 
     expect(textsOf(element)).toEqual(['Write the specs', 'Review the pull request', 'Update the docs']);
     expect(row.classList.contains('fade-out')).toBe(true);
     expect(row.hasAttribute('inert')).toBe(true);
     endAnimation(row);
-    await flush();
+    await whenStable();
 
     expect(textsOf(element)).toEqual(['Write the specs', 'Update the docs']);
   });
@@ -103,17 +93,17 @@ describe('AnimatedListComponent', () => {
     const leaving = rowsOf(element)[2];
 
     element.complete(3);
-    await flush();
+    await whenStable();
     element.rotate();
     element.add();
-    await flush();
+    await whenStable();
     element.tasks.update(tasks => tasks.concat({ id: 3, label: 'Update the docs' }));
-    await flush();
+    await whenStable();
 
     // The row leaving stays where it was: the row moved after it, the one coming back at the end
     expect(textsOf(element)).toEqual(['Task 4', 'Review the pull request', 'Update the docs', 'Write the specs', 'Update the docs']);
     endAnimation(leaving);
-    await flush();
+    await whenStable();
 
     expect(textsOf(element)).toEqual(['Task 4', 'Review the pull request', 'Write the specs', 'Update the docs']);
     expect(rowsOf(element)[3]).not.toBe(leaving);
@@ -122,7 +112,7 @@ describe('AnimatedListComponent', () => {
   it('lets the last row leave while the content of the @empty enters', async () => {
     const element = mount();
     element.tasks.set([]);
-    await flush();
+    await whenStable();
 
     expect(textsOf(element)).toEqual(['Write the specs', 'Review the pull request', 'Update the docs', 'Nothing left to do']);
     const rows = rowsOf(element);
@@ -130,7 +120,7 @@ describe('AnimatedListComponent', () => {
       endAnimation(rows[i]);
     }
 
-    await flush();
+    await whenStable();
 
     expect(textsOf(element)).toEqual(['Nothing left to do']);
   });

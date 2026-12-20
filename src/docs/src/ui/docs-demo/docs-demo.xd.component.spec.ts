@@ -1,6 +1,7 @@
 import { _scope, _setExpressionInput } from '@xaendar/core';
-import { createFixture, destroyFixtures, press, whenStable } from '@xaendar/core/testing';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createFixture, destroyFixtures, focus, press, whenStable } from '@xaendar/core/testing';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { loadDemoFiles } from '../../core/sources/sources';
 import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { DocsDemoComponent } from './docs-demo.xd.component';
 
@@ -24,6 +25,17 @@ function mount(name: string): DocsDemoComponent {
 }
 
 /**
+ * Shows the source files of a demo and waits for them. They are modules the server of Vite transforms, at their first
+ * import slower than any timeout when every spec runs: the test imports the same modules, whose promises the import of
+ * the component shares, then waits for the component to show them.
+ */
+async function showCode(element: DocsDemoComponent): Promise<void> {
+  element.toggleCode();
+  await loadDemoFiles(element.name());
+  await whenStable();
+}
+
+/**
  * Builds the component without rendering it, to read what it computes from its inputs.
  */
 function create(name: string): DocsDemoComponent {
@@ -36,7 +48,8 @@ function create(name: string): DocsDemoComponent {
   return element;
 }
 
-describe('DocsDemoComponent', () => {
+// The first import of the source files, transformed by the server of Vite, is slow when every spec runs
+describe('DocsDemoComponent', { timeout: 15_000 }, () => {
   afterEach(() => destroyFixtures());
 
   /*
@@ -60,8 +73,8 @@ describe('DocsDemoComponent', () => {
     const element = mount('react');
 
     expect(element.files()).toEqual([]);
-    element.toggleCode();
-    await vi.waitFor(() => expect(element.files().length).toBeGreaterThan(0));
+    await showCode(element);
+    expect(element.files().length).toBeGreaterThan(0);
     expect(element.files().map(file => file.name)).toContain('src/App.tsx');
     expect(element.current().code).toContain('onchanged');
   });
@@ -69,9 +82,8 @@ describe('DocsDemoComponent', () => {
   it('shows the source files in tabs the arrows move through, each selecting its file in the panel it names', async () => {
     const element = mount('react');
     const root = element.shadowRoot!;
-    element.toggleCode();
-    await vi.waitFor(() => expect(root.querySelectorAll('[role="tab"]').length).toBeGreaterThan(1));
-    await whenStable();
+    await showCode(element);
+    expect(root.querySelectorAll('[role="tab"]').length).toBeGreaterThan(1);
     const tabs = [...root.querySelectorAll<HTMLElement>('[role="tab"]')];
     const panel = root.querySelector('[role="tabpanel"]')!;
 
@@ -80,7 +92,7 @@ describe('DocsDemoComponent', () => {
     expect(tabs.every(tab => tab.getAttribute('aria-controls') === panel.id)).toBe(true);
     expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0]!.id);
 
-    tabs[0]!.focus();
+    focus(tabs[0]!);
     press('arrowright');
     await whenStable();
     expect(root.activeElement).toBe(tabs[1]);
@@ -93,9 +105,8 @@ describe('DocsDemoComponent', () => {
   it('focuses a tab clicked, which the Tab key then reaches', async () => {
     const element = mount('react');
     const root = element.shadowRoot!;
-    element.toggleCode();
-    await vi.waitFor(() => expect(root.querySelectorAll('[role="tab"]').length).toBeGreaterThan(1));
-    await whenStable();
+    await showCode(element);
+    expect(root.querySelectorAll('[role="tab"]').length).toBeGreaterThan(1);
     const tabs = [...root.querySelectorAll<HTMLElement>('[role="tab"]')];
 
     tabs[1]!.click();

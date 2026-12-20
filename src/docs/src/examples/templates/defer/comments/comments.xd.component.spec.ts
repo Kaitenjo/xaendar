@@ -1,23 +1,12 @@
-import { getDeferBlocks, installFakeElementInternals, setDeferBlockBehavior } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, getDeferBlocks, installFakeElementInternals, setDeferBlockBehavior, whenStable } from '@xaendar/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CommentsComponent } from './comments.xd.component';
-
-/**
- * Waits for the triggers of the `@defer`, armed once the template holding it is rendered.
- */
-const flush = () => new Promise<void>(resolve => setTimeout(resolve));
 
 /**
  * Mounts the example in the document.
  */
 function mount(): CommentsComponent {
-  const element = document.createElement('ex-comments');
-  if (!(element instanceof CommentsComponent)) {
-    throw new Error('ex-comments is not defined');
-  }
-
-  document.body.append(element);
-  return element;
+  return createFixture(CommentsComponent).element;
 }
 
 /**
@@ -36,7 +25,7 @@ describe('CommentsComponent', () => {
 
   afterEach(() => {
     setDeferBlockBehavior('playthrough');
-    document.body.replaceChildren();
+    destroyFixtures();
   });
 
   it('shows the button of the @placeholder, not the comments', () => {
@@ -50,7 +39,8 @@ describe('CommentsComponent', () => {
 
   it('shows the comments in place of the button once it is clicked and their module is loaded', async () => {
     const root = mount().shadowRoot!;
-    await flush();
+    // The triggers of the @defer are armed once the template holding it is rendered
+    await whenStable();
 
     root.querySelector<HTMLElement>('ex-button')!.dispatchEvent(new Event('mouseover', { bubbles: true }));
     root.querySelector<HTMLElement>('ex-button')!.click();

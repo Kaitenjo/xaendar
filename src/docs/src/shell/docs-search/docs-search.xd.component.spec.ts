@@ -1,4 +1,4 @@
-import { createFixture, destroyFixtures, press, whenStable } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, focus, press, typeText, whenStable } from '@xaendar/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { DocsSearchComponent } from './docs-search.xd.component';
@@ -18,10 +18,9 @@ afterAll(() => stopDocs(docs));
 async function search(query: string): Promise<{ root: ShadowRoot; field: HTMLInputElement }> {
   const root = createFixture(DocsSearchComponent).element.shadowRoot!;
   const field = root.querySelector('input')!;
-  field.focus();
+  focus(field);
   await import('../../pages/reference/api/api.data');
-  field.value = query;
-  field.dispatchEvent(new Event('input', { bubbles: true }));
+  typeText(field, query);
   await whenStable();
   return { root, field };
 }

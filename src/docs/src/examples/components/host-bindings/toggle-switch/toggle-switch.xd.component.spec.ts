@@ -1,23 +1,13 @@
-import { press } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, press, whenStable } from '@xaendar/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ToggleSwitchComponent } from './toggle-switch.xd.component';
 import { ToggleComponent } from './toggle.xd.component';
 
 /**
- * Waits for the effects, which run again in a microtask.
- */
-const flush = () => new Promise<void>(resolve => setTimeout(resolve));
-
-/**
  * Mounts the example in the document.
  */
 function mount(): { element: ToggleSwitchComponent, airplane: ToggleComponent, wifi: ToggleComponent } {
-  const element = document.createElement('ex-toggle-switch');
-  if (!(element instanceof ToggleSwitchComponent)) {
-    throw new Error('ex-toggle-switch is not defined');
-  }
-
-  document.body.append(element);
+  const element = createFixture(ToggleSwitchComponent).element;
   const [airplane, wifi] = Array.from(element.shadowRoot!.querySelectorAll('ex-toggle'));
   if (!(airplane instanceof ToggleComponent) || !(wifi instanceof ToggleComponent)) {
     throw new Error('ex-toggle is not defined');
@@ -41,7 +31,7 @@ function attributesOf(toggle: ToggleComponent) {
 }
 
 describe('ToggleSwitchComponent', () => {
-  afterEach(() => document.body.replaceChildren());
+  afterEach(() => destroyFixtures());
 
   it('writes the role, the state and the focus order on the hosts once connected', () => {
     const { airplane } = mount();
@@ -53,7 +43,7 @@ describe('ToggleSwitchComponent', () => {
     const { element, airplane } = mount();
 
     airplane.click();
-    await flush();
+    await whenStable();
 
     expect(airplane.on()).toBe(true);
     expect(element.airplane()).toBe(true);
@@ -66,7 +56,7 @@ describe('ToggleSwitchComponent', () => {
     airplane.append(label);
 
     label.click();
-    await flush();
+    await whenStable();
 
     expect(airplane.on()).toBe(true);
   });
@@ -88,33 +78,32 @@ describe('ToggleSwitchComponent', () => {
     const { airplane, wifi } = mount();
 
     airplane.click();
-    await flush();
+    await whenStable();
     expect(attributesOf(wifi)).toMatchObject({ locked: '', disabled: 'true', tabindex: '-1' });
 
     wifi.click();
-    await flush();
+    await whenStable();
     expect(wifi.on()).toBe(false);
 
     airplane.click();
-    await flush();
+    await whenStable();
     expect(attributesOf(wifi)).toMatchObject({ locked: null, disabled: 'false', tabindex: '0' });
   });
 
   it('keeps the attributes, the class and the listeners when code moves it with the DOM APIs, writing again the changes it missed', async () => {
-    const { element, airplane } = mount();
+    const { airplane } = mount();
     airplane.click();
-    await flush();
+    await whenStable();
     const parent = airplane.parentNode!;
 
     airplane.remove();
     expect(attributesOf(airplane)).toEqual({ role: 'switch', checked: 'true', disabled: 'false', tabindex: '0', locked: null, on: true });
     airplane.click();
-    await flush();
+    await whenStable();
     expect(airplane.on()).toBe(false);
     expect(attributesOf(airplane)).toMatchObject({ checked: 'true' });
 
     parent.append(airplane);
     expect(attributesOf(airplane)).toMatchObject({ role: 'switch', checked: 'false', on: false });
-    element.remove();
   });
 });
