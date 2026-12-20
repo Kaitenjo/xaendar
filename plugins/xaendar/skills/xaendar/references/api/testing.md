@@ -67,7 +67,7 @@ Read through `getDirective(host, FormAssociatedDirective)!.internals as FakeElem
 getDirective<D extends CustomDirective>(element: Element, Directive: Constructor<D>): D | undefined
 ```
 
-The first directive of the class (subclasses match) applied to the element, as the queries find it: a host directive of the component the element is, else one a template, `createComponent` or `createFixture` applied; `undefined` when none, or once it is destroyed. Reads a directive's state without a `@Query.ref` in the component: `expect(getDirective(input, FormFieldDirective)!.errors().map(error => error.name)).toEqual(['valueMissing'])`.
+The first directive of the class (subclasses match) applied to the element, as the queries find it: a host directive of the component the element is, else one a template, `createComponent` or `createFixture` applied; `undefined` when none, or once a directive a template applied is destroyed (the host directives of a destroyed component are still returned). Reads a directive's state without a `@Query.ref` in the component: `expect(getDirective(input, FormFieldDirective)!.errors().map(error => error.name)).toEqual(['valueMissing'])`.
 
 ### getDirectives (function)
 
