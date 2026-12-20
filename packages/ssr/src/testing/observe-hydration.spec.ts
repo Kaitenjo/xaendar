@@ -245,6 +245,25 @@ describe('observeHydration', () => {
     ]);
   });
 
+  it('reports the nodes inserted in a @placeholder still there, the marker opening its block removed, until every node of it is gone', () => {
+    const { root } = host('<!--xd-d--><i>wait</i><!--/xd-d--><hr><!--xd-d--><s>wait</s><!--xd-if--><b>kept</b>');
+    const report = observeHydration(root);
+    const [first, close, last, marker] = Array.from(root.childNodes).filter(node => node.nodeType === Node.COMMENT_NODE);
+
+    // A @defer whose trigger does not fire, then the last block of the shadow root losing but one node of its @placeholder
+    first.remove();
+    const text = root.insertBefore(document.createTextNode('x'), close);
+    last.remove();
+    marker.remove();
+    root.querySelector('s')!.remove();
+    const appended = root.appendChild(document.createElement('u'));
+
+    expect(report().mismatches).toEqual([
+      { kind: 'created', node: text, parent: root },
+      { kind: 'created', node: appended, parent: root }
+    ]);
+  });
+
   it('reports a <style> removed after the start of a shadow root, and one removed from an element', () => {
     const { root } = host('<p><style>p</style></p><style>late</style>');
     const report = observeHydration(root);

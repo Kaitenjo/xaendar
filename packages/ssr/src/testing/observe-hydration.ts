@@ -24,12 +24,13 @@ const SWAPPING_BLOCKS: readonly string[] = [_SSR_MARKERS.client, _SSR_MARKERS.de
 /**
  * The blocks of the server replacing their `@placeholder` (see {@link SWAPPING_BLOCKS}), found in the trees observed
  * at the start: the nodes the server rendered in them, and each block by the marker opening it, with the node holding
- * it and the marker closing it, before which the browser inserts its parts, `null` for the last block of its parent,
- * which has none and appends them.
+ * it, the marker closing it, before which the browser inserts its parts, `null` for the last block of its parent,
+ * which has none and appends them, and the nodes of its `@placeholder`: the ones the server rendered between its
+ * markers, the markers left out, which the block removes when it swaps it.
  */
 interface SwappingBlocks {
   readonly nodes: Set<Node>;
-  readonly blocks: Map<Comment, { readonly parent: Node, readonly end: Node | null }>;
+  readonly blocks: Map<Comment, { readonly parent: Node, readonly end: Node | null, readonly placeholder: readonly Node[] }>;
 }
 
 /**
@@ -51,7 +52,8 @@ const OBSERVED: MutationObserverInit = { childList: true, subtree: true, attribu
  * attributes `data-xd-*` the browser removes, and the empty texts it creates (an interpolation the server rendered
  * empty), are left out: they are what any hydration does. So is the `@placeholder` of a `@client`, or of a `@defer`
  * whose trigger fires, replaced by the nodes the block inserts before the marker closing it, or at the end of its
- * parent for the last one: what is written in an adopted `@placeholder` before it goes is still compared, and the
+ * parent for the last one: what is written in an adopted `@placeholder` before it goes is still compared, as what the
+ * browser writes and creates in one still there once the hydration is over (a trigger that did not fire), and the
  * warnings tell the one the browser renders other than the server. The inline style the server moved into a rule of its
  * `<style data-xd-style>` is compared as any attribute, its value on the server being the declarations of the rule:
  * only the browser writing them back in the element is left out. Each tree is observed with the shadow roots it holds,
@@ -164,6 +166,7 @@ function findSwappingBlocks(root: Node, blocks: SwappingBlocks): void {
 
     let end: Node | null = null;
     let depth = 0;
+    const placeholder = new Array<Node>();
     for (let node = open.nextSibling; node; node = node.nextSibling) {
       const data = node.nodeType === Node.COMMENT_NODE ? (node as Comment).data : null;
       if (data === `/${kind}` && !depth--) {
@@ -176,9 +179,12 @@ function findSwappingBlocks(root: Node, blocks: SwappingBlocks): void {
       }
 
       blocks.nodes.add(node);
+      if (data === null || !isMarker(data)) {
+        placeholder.push(node);
+      }
     }
 
-    blocks.blocks.set(open as Comment, { parent: open.parentNode!, end });
+    blocks.blocks.set(open as Comment, { parent: open.parentNode!, end, placeholder });
   }
 }
 
@@ -276,33 +282,46 @@ function isRendered(node: Node, blockNodes: ReadonlySet<Node>): boolean {
 
 /**
  * Finds the nodes the blocks replacing their `@placeholder` inserted in its place once the hydration is over: the ones
- * right before the marker closing a block, or at the end of the parent of the last one, inserted after the hydration
- * removed the marker opening it. The records tell neither where a node was inserted (happy-dom gives no siblings) nor
- * by what: a node inserted earlier there (a text the server rendered empty) is told apart by the order of the records,
- * which is the one of the mutations in a tree.
+ * right before the marker closing a block, or at the end of the parent of the last one, inserted after the record
+ * removing the last node of its `@placeholder` (the marker opening it for a `@placeholder` the server rendered with
+ * none). A block is swapped only once its `@placeholder` is gone: the hydration removed the marker opening it and every
+ * node of its `@placeholder`, none back in its parent at the stop. One still there (a `@defer` whose trigger did not
+ * fire) has no parts, so that a node the browser created in it, inserted after the marker went, is still reported. The
+ * records tell neither where a node was inserted (happy-dom gives no siblings) nor by what: a node inserted earlier
+ * there (a text the server rendered empty) is told apart by the order of the records, which is the one of the
+ * mutations in a tree.
  *
  * @param records - The mutations.
  * @param blocks - The blocks replacing their `@placeholder`.
  * @returns The nodes the blocks inserted, the ones of their parts and of the blocks these hold.
  */
 function findBlockParts(records: readonly MutationRecord[], blocks: SwappingBlocks): Set<Node> {
-  // The index of the last record inserting each node, and of the one removing each marker opening a block
+  // The index of the last record inserting each node, and of the last one removing it
   const inserted = new Map<Node, number>();
-  const opened = new Map<Node, number>();
+  const removed = new Map<Node, number>();
   for (let i = 0; i < records.length; i++) {
     const { type, addedNodes, removedNodes } = records[i];
     if (type === 'childList') {
       addedNodes.forEach(node => inserted.set(node, i));
-      removedNodes.forEach(node => opened.set(node, i));
+      removedNodes.forEach(node => removed.set(node, i));
     }
   }
 
   const parts = new Set<Node>();
-  for (const [open, { parent, end }] of blocks.blocks) {
-    const removal = opened.get(open);
+  for (const [open, { parent, end, placeholder }] of blocks.blocks) {
+    let removal = removed.get(open);
     // Not adopted, or its end removed: the warnings tell it
     if (removal === undefined || end && end.parentNode !== parent) {
       continue;
+    }
+
+    // Its `@placeholder` still there: what was inserted is compared. A node no longer in its parent was recorded removed
+    if (placeholder.some(node => node.parentNode === parent)) {
+      continue;
+    }
+
+    for (let i = 0; i < placeholder.length; i++) {
+      removal = Math.max(removal, removed.get(placeholder[i])!);
     }
 
     for (let node = end ? end.previousSibling : parent.lastChild; node && (inserted.get(node) ?? -1) > removal; node = node.previousSibling) {

@@ -253,6 +253,27 @@ describe('hydrateFixture', () => {
     warn.mockRestore();
   });
 
+  it('reports the nodes the browser creates in the @placeholder of a @defer whose trigger does not fire, kept since, the last of the shadow root and one before a node', async () => {
+    /**
+     * A page whose @placeholders hold an interpolation the server renders empty and the browser fills.
+     */
+    class Waiting extends CustomElement {
+      public static renders = 0;
+      public readonly text = Waiting.renders++ ? 'filled' : '';
+    }
+    const { Class } = await define(Waiting, [
+      '@defer (interaction) {<b>content</b>} @placeholder {<i>wait</i>{ text }}<hr />',
+      '@defer (interaction) {<u>content</u>} @placeholder {<s>wait</s>{ text }}'
+    ].join(''));
+
+    const fixture = await hydrateFixture(Class, undefined, { mismatches: 'report' });
+    const root = fixture.element.shadowRoot!;
+    const [first, last] = Array.from(root.childNodes).filter(node => (node as Node).nodeType === Node.TEXT_NODE);
+
+    expect(fixture.report).toEqual({ mismatches: [{ kind: 'created', node: first, parent: root }, { kind: 'created', node: last, parent: root }], errors: [] });
+    expect(root.textContent).toBe('waitfilledwaitfilled');
+  });
+
   it('only reports the differences when asked', async () => {
     /**
      * A component rendering another text at each render.
