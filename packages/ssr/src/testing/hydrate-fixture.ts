@@ -27,6 +27,10 @@ import { observeHydration } from './observe-hydration';
  * fires meanwhile (`idle`), replacing the `@placeholder` of the server with its content is no difference: what the
  * browser writes in an adopted `@placeholder` before it goes, and the warnings of one it renders otherwise, are.
  *
+ * Fixtures hydrated at the same time (`Promise.all`) each get the warnings of all, nothing telling which hydration
+ * wrote them, so that a difference in one fails the others too: hydrate them one after another to check each one. The
+ * error of a microtask goes to the fixtures hydrating when it was queued (see `observeHydration`).
+ *
  * @example
  * ```ts
  * afterEach(() => destroyFixtures());
@@ -65,6 +69,10 @@ export async function hydrateFixture<Component extends CustomElement>(component:
  * hydrates as it is inserted. The fixture resolves once its updates and its resources settled (`whenStable`). Its
  * `destroy`, or `destroyFixtures`, destroys the components, as the framework removing them, and removes what was
  * inserted, the target given staying.
+ *
+ * Fixtures hydrated at the same time (`Promise.all`) each get the warnings of all, nothing telling which hydration
+ * wrote them, so that a difference in one fails the others too: hydrate them one after another to check each one. The
+ * error of a microtask goes to the fixtures hydrating when it was queued (see `observeHydration`).
  *
  * @example
  * ```ts

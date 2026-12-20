@@ -61,7 +61,8 @@ const OBSERVED: MutationObserverInit = { childList: true, subtree: true, attribu
  *
  * Observations overlapping (fixtures hydrated with `Promise.all`) each collect every warning and error written while
  * they observe, the ones of the others too, nothing telling which hydration wrote it: an error thrown in a microtask
- * goes to the observations still running when it is thrown, and is thrown, as it would have been, once none is.
+ * goes to the observations running when the microtask was queued, the ones still running when it is thrown, and is
+ * thrown, as it would have been, once none of them is.
  * `console.warn` and `queueMicrotask` are put back once the last one stops, whatever the order they stop in, unless the
  * test replaced them meanwhile (a spy), which is left as it is.
  *
