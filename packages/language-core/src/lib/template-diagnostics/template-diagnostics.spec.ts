@@ -33,6 +33,20 @@ describe('getTemplateDiagnostics of an exportparts', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of the i18n markers', () => {
+  it('reports nothing for the markers, which are no attributes nor inputs of the elements', async () => {
+    const source = '@import { Child } from \'./child\';\n<my-child label="a" i18n.title="The title" title="x" i18n="d@@id">Hello, { title }!</my-child>\n<button i18n.title title="Close" i18n>Go <b>on</b></button>';
+
+    expect(await diagnose(source)).toEqual([]);
+  }, TIMEOUT);
+
+  it('reports a marker the parser rejects on the marker', async () => {
+    expect(await diagnose('<p i18n.title>Hello</p>')).toEqual([
+      ['i18n.title', expect.stringContaining('i18n.title marks the attribute title, which <p> does not write'), DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of a template importing a symbol named like a type of the DOM', () => {
   it.each([
     ['Event', '<b (foo)="select($event.timeStamp)">x</b>'],

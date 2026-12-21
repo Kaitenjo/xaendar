@@ -23,6 +23,16 @@ describe('compile', () => {
     vi.restoreAllMocks();
   });
 
+  it('compiles a template with the i18n markers as the same template without them', async () => {
+    const marked = '<h1 i18n="a|b@@c">Hello, { name() }!</h1><button i18n.title="Close it" title="Close" type="button" i18n>Go <b>on</b></button><a-b i18n.title="d" title="x"><i i18n>Text</i></a-b>';
+    const plain = '<h1>Hello, { name() }!</h1><button title="Close" type="button">Go <b>on</b></button><a-b title="x"><i>Text</i></a-b>';
+    const { javascript, typescript } = await compile(marked, { baseDir: '/base', signals: ['name'], customElements: ['a-b'], cache: createCache() });
+    const expected = await compile(plain, { baseDir: '/base', signals: ['name'], customElements: ['a-b'], cache: createCache() });
+
+    expect(javascript).toBe(expected.javascript);
+    expect(typescript.text).toBe(expected.typescript.text);
+  });
+
   it('generates only javascript when no base directory is provided', async () => {
     const result = await compile('hello', { signals: [], cache: createCache() });
     expect(result).toContain('function render(nodeStrategy) {');

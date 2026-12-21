@@ -31,6 +31,7 @@ import type { Span } from '../../../types/span.type';
 import { getChildrenNamespace, getElementNamespace, readTagName } from '../../../utils/element-namespace/element-namespace.utils';
 import { splitScopedSelector } from '../../../utils/element-selector/element-selector.utils';
 import { isStructuralElement } from '../../utils/scope-declarations/scope-declarations.utils';
+import { assertI18nMessage, takeI18n } from '../../utils/i18n-marker/i18n-marker.utils';
 import { assertStandardTemplate, serializeTemplateContent } from '../../utils/template-content/template-content.utils';
 import { parseTemplateParameters } from '../../utils/template-parameters/template-parameters.utils';
 import { parseTypeArguments } from '../../utils/type-arguments/type-arguments.utils';
@@ -65,7 +66,8 @@ const MARKED_NODES: ReadonlySet<ASTNodeType> = new Set([ASTNodeType.If, ASTNodeT
  * @param token - The TAG_OPEN_NAME token containing the tag name, and the text of the type arguments if the element declares them.
  * @returns The parsed `ElementNode`, or `TemplateNode` for a `<template>` declaring a template.
  * The `is` attribute of a customized built-in element (`<button is="copy-button">`) is taken out of the attributes into
- * `ElementNode.is` (see {@link takeIs}).
+ * `ElementNode.is` (see {@link takeIs}), and the `i18n` and `i18n.<attribute>` attributes marking a message into
+ * `ElementNode.i18n` and `ElementNode.i18nAttributes` (see `takeI18n`).
  *
  * @throws If the element is a `<script>` or a `<style>` (see {@link assertAllowedTag}), an attribute names `class`,
  *   `style`, `part` or `attr.` with upper-case letters (but on a `<template>` declaring a template, see
@@ -73,7 +75,8 @@ const MARKED_NODES: ReadonlySet<ASTNodeType> = new Set([ASTNodeType.If, ASTNodeT
  *   than one element ref
  *   or one it may not render, a `<template>` declaring a template declares anything but its name and its parameters, a
  *   standard `<template>` declares a shadow root or its content binds anything, the `is` attribute is not a static
- *   custom element name on a native element, or the element is not closed correctly.
+ *   custom element name on a native element, an `i18n` marker is invalid (see `takeI18n`) or its content is not a message
+ *   (see `assertI18nMessage`), or the element is not closed correctly.
  */
 export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, token: TagOpenNameToken): MaybeASTNodeWithSpan<ElementNode> | MaybeASTNodeWithSpan<TemplateNode> {
   cursor.advance();
@@ -176,6 +179,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   }
 
   const is = takeIs(tagName, attributes, conditionalBindings);
+  const { i18n, i18nAttributes } = takeI18n(tagName, attributes, conditionalBindings);
   const keyOf = declaration || isValidCustomElementName(is?.value ?? tagName, false) ? writtenAttributeKey : nativeAttributeKey;
   // Named as written: the key of an attribute of a native element is in lower case
   assertUniqueAttributes(attributes, conditionalBindings, keyOf, (_key, attribute) => `Attribute "${keyOf === writtenAttributeKey ? attribute.name : attribute.attribute ?? attribute.name}" is bound more than once on <${tagName}>`);
@@ -233,6 +237,15 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
       node.scopeSpan = scopeSpan;
     }
 
+    // Markers of messages, taken out of the attributes: no later stage sees them as attributes or inputs
+    if (i18n) {
+      node.i18n = i18n;
+    }
+
+    if (i18nAttributes) {
+      node.i18nAttributes = i18nAttributes;
+    }
+
     if (ref) {
       assertNameableElement(node, ref);
       node.ref = ref;
@@ -255,6 +268,10 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
     case TokenType.TAG_SELF_CLOSE:
       cursor.advance();
       setTemplateContent(node, cursor.namespace);
+      if (i18n) {
+        assertI18nMessage(tagName, node.children, i18n);
+      }
+
       return node;
 
     // A keyword going on with a block, among attributes where no conditional binding goes on with it
@@ -303,6 +320,10 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
       // Where a @render writes the template is not known here: below a <select>, the browser reads this text as markup
       throw new Error(`<${tagName}> cannot hold an interpolation inside a <template>: a @render may write it where the parser of the browser reads its content as markup, as below a <select>, so its value would be elements of the page. Write the element where it is shown`, { cause: nameSpan });
     }
+  }
+
+  if (i18n) {
+    assertI18nMessage(tagName, children, i18n);
   }
 
   // Consume closing tag </div>

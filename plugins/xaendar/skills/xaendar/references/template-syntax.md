@@ -86,6 +86,21 @@ The whole template language of `*.xd.component.html` files. Templates are HTML5 
 - The tag must be the one the component declares in `extends`, and a customized built-in element is never written by its selector (`<copy-button>`), nor an autonomous one with `is`: the type-check reports both.
 - The children of the tag are its content, as on the native element; a component whose tag accepts a shadow root (`div`, `section`…) and declares a template shows them through its `<slot>`.
 
+## Messages: `i18n`
+
+```html
+<h1 i18n="greeting|The title of the home page@@home.title">Hello, { user.name }!</h1>
+<button i18n.title="The close button" title="Close" type="button">Close</button>
+<p i18n>Read the <a href="/terms">terms</a> before you continue.</p>
+```
+
+The attributes `i18n` and `i18n.<attribute>` mark a translatable message. They are not attributes of the DOM: nothing is written for them yet (the compiled code and the server HTML are those of the template without them), the compiler only validates them and can extract the messages they mark (`extractMessages`); the translation itself comes with the next steps of the roadmap. `i18n` is reserved on every element, components included, and is written in lower case.
+
+- `i18n` marks the content of the element as one message; `i18n.title` marks the value of the static attribute `title` (written as `title` or `attr.title`, with a value) of the same element. Both can be on one element, each once; `i18n` and `i18n.x` are written without a value (`<h1 i18n>`) or with the value `meaning|description@@id`, each part optional: the text after the last `@@` is the id (letters, digits, `_`, `.`, `:`, `-`), before it the text up to the first `|` is the meaning and the rest the description for the translators (without `|`, all of it is the description). Parts are trimmed. The id is the one given, else a hash of the text and the meaning (the description never enters it): the same text with another meaning is another message.
+- The message is the text of the template with its whitespace collapsed to single spaces and trimmed. An interpolation is a placeholder named after its expression (`{ user.name }` is `{user_name}`, a call with no arguments, `a.b()`, is `{a_b}`, any other expression `{INTERPOLATION}`, `{INTERPOLATION_1}`…; the same expression is one placeholder), and an element nested in the text a pair of placeholders, `<1>…</1>` (`<1/>` when it holds nothing), numbered in the order they open: a translation can move them, not change them.
+- What an `i18n` element may hold: at least one text with a character other than whitespace, and only text, interpolations and elements; the elements nested in it carry no `i18n`/`i18n.x` and no structural directive (`*name`, or a conditional binding applying one). A block (`@if`, `@for`, `@switch`…), `@let`, `@render` or `<template>` inside is an error: mark the content of each branch apart (`@if (done()) { <span i18n>Done</span> }`).
+- Compile errors, all on the attribute: `i18n` written twice on an element (or the same `i18n.x`), bound to an expression (`i18n="{ x }"`), written by a conditional binding (`<h1 @if (a()) { i18n }>`), on a `<template>` of any kind, with an id holding other characters, in upper case (`I18N`, `I18n.title`), `i18n.` with no name, `i18n.x` when the element writes no static attribute `x` with a value, and `i18n` on an element with no text.
+
 ## Element refs
 
 ```html

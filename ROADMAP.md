@@ -319,19 +319,29 @@ handled with SSR, type-checking of the parameters of each message by the languag
 - `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
   `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
 
-**Steps.** (Step 1 is done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the guide page waits for step 7.)
+**Steps.** (Steps 1 and 2 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the `i18n` attributes in the compiler. The guide page waits for step 8.)
 
 1. ~~`@xaendar/i18n` with the formatters and the `locale` signal~~ (useful before any translation).
-2. compiler: `i18n`, `i18n.<attribute>`, `@plural`, `@select` parsed, ids, placeholders, type-check; both generators
-   writing the source message.
-3. compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.
-4. `xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations.
-5. One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
+2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~
+3. compiler: `@plural`, `@select` parsed, type-checked, their ids and placeholders; both generators writing the source
+   message.
+4. compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.
+5. `xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations (`findConflictingMessages`).
+6. One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
    prerender and `server.ts` per locale, `xd new --i18n`.
-6. Runtime mode: bindings reading `locale`, precompiled catalogs loaded lazily, the locale of each request on the
+7. Runtime mode: bindings reading `locale`, precompiled catalogs loaded lazily, the locale of each request on the
    server (URL prefix or `Accept-Language`) and its catalog transferred before hydration.
-7. Language service (completions, diagnostics of placeholders, hover with the id), the guide page and the API pages,
+8. Language service (completions, diagnostics of placeholders, hover with the id), the guide page and the API pages,
    the plugin.
+
+**Step 2: done.** The parser takes `i18n` and `i18n.<attribute>` out of the attributes into `ElementNode.i18n` and
+`ElementNode.i18nAttributes` (`I18nMarker`: meaning, description, id, span), validated (written once, static, not in a
+branch, not on a `<template>`, in lower case; content with text and only text, interpolations and unmarked elements
+without structural directives; the attribute of `i18n.x` written statically with a value), so the generated code and the
+type-check are those of the template without the markers. `extractMessages(ast)` gives each message its text in the
+catalog format (whitespace collapsed, `\`, `{`, `}`, `<` escaped, `{name}` for interpolations, `<N>…</N>` and `<N/>` for
+nested elements), its placeholder table and its id (the `@@id`, else a digest of the meaning and the text);
+`findConflictingMessages` lists the ids shared by different messages, for `xd extract-i18n` to report.
 
 ## 5. Interop: Custom Elements Manifest and framework wrappers
 

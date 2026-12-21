@@ -20204,7 +20204,7 @@ function getWellformedEdit(textEdit) {
 }
 
 // ../packages/language-server/src/lib/server/server.ts
-var import_node45 = __toESM(require_main3(), 1);
+var import_node47 = __toESM(require_main3(), 1);
 
 // ../packages/common/src/utils/case/case.util.ts
 function toKebabCase(str) {
@@ -25732,6 +25732,165 @@ function parseAwait(cursor, parseNode, token) {
   return node;
 }
 
+// ../packages/compiler/src/parser/utils/unique-attributes/unique-attributes.utils.ts
+function assertUniqueAttributes(attributes, conditionalBindings, keyOf, describeDuplicate2, bound = /* @__PURE__ */ new Set(), visited = /* @__PURE__ */ new Map()) {
+  for (let i2 = 0; i2 < attributes.length; i2++) {
+    const attribute = attributes[i2];
+    const key = keyOf(attribute);
+    if (bound.has(key)) {
+      throw new Error(describeDuplicate2(key, attribute, visited.get(key)), { cause: attribute.span });
+    }
+    bound.add(key);
+    visited.set(key, attribute);
+  }
+  assertUniqueInBranches2(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueAttributes(branch.attributes, branch.conditionalBindings, keyOf, describeDuplicate2, boundInBranch, visited));
+}
+function readAttributeName(name) {
+  return name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+}
+function assertUniqueInBranches2(conditionalBindings, declared, assertUnique) {
+  for (let i2 = 0; i2 < conditionalBindings.length; i2++) {
+    const { branches } = conditionalBindings[i2];
+    const declaredInBranches = /* @__PURE__ */ new Set();
+    for (let j = 0; j < branches.length; j++) {
+      const declaredInBranch = new Set(declared);
+      assertUnique(branches[j], declaredInBranch);
+      for (const name of declaredInBranch) {
+        declaredInBranches.add(name);
+      }
+    }
+    for (const name of declaredInBranches) {
+      declared.add(name);
+    }
+  }
+}
+
+// ../packages/compiler/src/parser/utils/i18n-marker/i18n-marker.utils.ts
+var ATTRIBUTE_PREFIX = "i18n.";
+var ID = /^[A-Za-z0-9_.:-]+$/;
+function parseI18nValue(value, span) {
+  const at = value.lastIndexOf("@@");
+  const head = at === -1 ? value : value.slice(0, at);
+  const id = at === -1 ? "" : trimAsciiWhitespace(value.slice(at + 2));
+  if (id && !ID.test(id)) {
+    throw new Error(`"${id}" is not a valid id of a message: write the id after @@ with letters, digits and _ . : - only, e.g. i18n="Greeting of the home page@@home.greeting"`, { cause: span });
+  }
+  const bar = head.indexOf("|");
+  const meaning = bar === -1 ? "" : trimAsciiWhitespace(head.slice(0, bar));
+  const description = trimAsciiWhitespace(bar === -1 ? head : head.slice(bar + 1));
+  return {
+    ...meaning && { meaning },
+    ...description && { description },
+    ...id && { id },
+    span
+  };
+}
+function takeI18n(tagName, attributes, conditionalBindings) {
+  assertNoBranchI18n(tagName, conditionalBindings);
+  const markers = attributes.filter(isI18nAttribute);
+  if (!markers.length) {
+    return {};
+  }
+  if (tagName === "template") {
+    throw new Error("A <template> cannot be marked with i18n: a message is the content of an element, or one of its static attributes. Mark the elements inside the template, e.g. <h1 i18n>\u2026</h1>", { cause: markers[0].span });
+  }
+  for (let i2 = 0; i2 < markers.length; i2++) {
+    attributes.splice(attributes.indexOf(markers[i2]), 1);
+  }
+  let i18n;
+  const i18nAttributes = [];
+  const marked = /* @__PURE__ */ new Set();
+  for (let i2 = 0; i2 < markers.length; i2++) {
+    const { name, value, span } = markers[i2];
+    const attribute = name.slice(ATTRIBUTE_PREFIX.length);
+    if (typeof value !== "string") {
+      throw new Error(`${name} on <${tagName}> must be static, e.g. ${name}="description@@id": the message is the text of the template, a bound value is not known when it is compiled`, { cause: span });
+    }
+    if (!name.toLowerCase().startsWith(ATTRIBUTE_PREFIX)) {
+      if (i18n) {
+        throw new Error(`Attribute "i18n" is written more than once on <${tagName}>`, { cause: span });
+      }
+      i18n = parseI18nValue(value, span);
+    } else {
+      const key = readAttributeName(attribute);
+      if (!attribute) {
+        throw new Error(`${name} names no attribute: write i18n. followed by the name of the attribute holding the message, e.g. <${tagName} i18n.title="description" title="Close">`, { cause: span });
+      }
+      if (marked.has(key)) {
+        throw new Error(`Attribute "${name}" is written more than once on <${tagName}>`, { cause: span });
+      }
+      marked.add(key);
+      assertMarkedAttribute(tagName, name, key, attributes, span);
+      i18nAttributes.push({ ...parseI18nValue(value, span), attribute });
+    }
+  }
+  return {
+    ...i18n && { i18n },
+    ...i18nAttributes.length && { i18nAttributes }
+  };
+}
+function assertMarkedAttribute(tagName, name, key, attributes, span) {
+  const written = attributes.filter(({ name: name2, attribute: attribute2 }) => readAttributeName(attribute2 ?? name2) === key);
+  if (written.some(({ value: value2, bare }) => typeof value2 === "string" && !bare)) {
+    return;
+  }
+  const attribute = name.slice(ATTRIBUTE_PREFIX.length);
+  if (!written.length) {
+    throw new Error(`${name} marks the attribute ${attribute}, which <${tagName}> does not write: add a static ${attribute}="\u2026", the text of the message, e.g. <${tagName} ${name} ${attribute}="Close">`, { cause: span });
+  }
+  const [{ value }] = written;
+  throw new Error(`${name} marks the attribute ${attribute} of <${tagName}>, whose ${typeof value === "string" ? "value is missing" : "value is bound to an expression"}: the message is the static text of the attribute, e.g. ${attribute}="Close"`, { cause: span });
+}
+function assertNoBranchI18n(tagName, conditionalBindings) {
+  for (let i2 = 0; i2 < conditionalBindings.length; i2++) {
+    const { branches } = conditionalBindings[i2];
+    for (let j = 0; j < branches.length; j++) {
+      const branch = branches[j];
+      const marker = branch.attributes.find(isI18nAttribute);
+      if (marker) {
+        throw new Error(`${marker.name} of <${tagName}> cannot be written by a branch: a message is written as a static attribute of the element, e.g. <${tagName} ${marker.name}="description">`, { cause: marker.span });
+      }
+      assertNoBranchI18n(tagName, branch.conditionalBindings);
+    }
+  }
+}
+function isI18nAttribute({ name }) {
+  const lower = name.toLowerCase();
+  return lower === "i18n" || lower.startsWith(ATTRIBUTE_PREFIX);
+}
+function assertI18nMessage(tagName, children, marker) {
+  assertMessageNodes(tagName, children);
+  if (!holdsText(children)) {
+    throw new Error(`<${tagName}> is marked with i18n but holds no text: a message is a text, which interpolations and elements may be written in, e.g. <${tagName} i18n>Hello, { name() }!</${tagName}>`, { cause: marker.span });
+  }
+}
+function assertMessageNodes(tagName, nodes) {
+  for (let i2 = 0; i2 < nodes.length; i2++) {
+    const node = nodes[i2];
+    switch (node.type) {
+      case 3 /* Text */:
+      case 4 /* Interpolation */:
+        break;
+      case 0 /* Element */: {
+        const marker = node.i18n ?? node.i18nAttributes?.[0];
+        if (marker) {
+          throw new Error(`<${node.tagName}> cannot be marked with i18n inside the message of <${tagName}>: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only`, { cause: marker.span });
+        }
+        if (isStructuralElement(node)) {
+          throw new Error(`<${node.tagName}> cannot apply a structural directive inside the message of <${tagName}>: the message holds its content in every translation. Mark the content of each branch apart`, { cause: node.nameSpan });
+        }
+        assertMessageNodes(tagName, node.children);
+        break;
+      }
+      default:
+        throw new Error(`A message holds only text, interpolations and elements: a block, a @let, a @render or a <template> cannot be written inside <${tagName}>, marked with i18n. Mark the content of each branch apart, e.g. @if (done()) { <span i18n>Done</span> }`, { cause: node.span });
+    }
+  }
+}
+function holdsText(nodes) {
+  return nodes.some((node) => node.type === 3 /* Text */ && isNotBlank(node.value) || node.type === 0 /* Element */ && holdsText(node.children));
+}
+
 // ../packages/compiler/src/parser/utils/template-content/template-content.utils.ts
 var SHADOW_ROOT_ATTRIBUTES = /* @__PURE__ */ new Set(["shadowrootmode", "shadowrootclonable", "shadowrootdelegatesfocus", "shadowrootserializable", "shadowrootslotassignment"]);
 function assertStandardTemplate(element) {
@@ -25890,39 +26049,6 @@ function parseTypeArguments(text, offset) {
     }
     return { text: type, span };
   });
-}
-
-// ../packages/compiler/src/parser/utils/unique-attributes/unique-attributes.utils.ts
-function assertUniqueAttributes(attributes, conditionalBindings, keyOf, describeDuplicate2, bound = /* @__PURE__ */ new Set(), visited = /* @__PURE__ */ new Map()) {
-  for (let i2 = 0; i2 < attributes.length; i2++) {
-    const attribute = attributes[i2];
-    const key = keyOf(attribute);
-    if (bound.has(key)) {
-      throw new Error(describeDuplicate2(key, attribute, visited.get(key)), { cause: attribute.span });
-    }
-    bound.add(key);
-    visited.set(key, attribute);
-  }
-  assertUniqueInBranches2(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueAttributes(branch.attributes, branch.conditionalBindings, keyOf, describeDuplicate2, boundInBranch, visited));
-}
-function readAttributeName(name) {
-  return name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
-}
-function assertUniqueInBranches2(conditionalBindings, declared, assertUnique) {
-  for (let i2 = 0; i2 < conditionalBindings.length; i2++) {
-    const { branches } = conditionalBindings[i2];
-    const declaredInBranches = /* @__PURE__ */ new Set();
-    for (let j = 0; j < branches.length; j++) {
-      const declaredInBranch = new Set(declared);
-      assertUnique(branches[j], declaredInBranch);
-      for (const name of declaredInBranch) {
-        declaredInBranches.add(name);
-      }
-    }
-    for (const name of declaredInBranches) {
-      declared.add(name);
-    }
-  }
 }
 
 // ../node_modules/entities/dist/decode-codepoint.js
@@ -26407,8 +26533,8 @@ function parseInterpolation(cursor, _parseNode, token) {
 }
 
 // ../packages/compiler/src/parser/states/parse-attribute/parse-attribute.state.ts
-var ATTRIBUTE_PREFIX = "attr.";
-var LOWER_CASE_NAME = /^(?:(?:class|style|part)(?=\.|$)|attr(?=\.))/i;
+var ATTRIBUTE_PREFIX2 = "attr.";
+var LOWER_CASE_NAME = /^(?:(?:class|style|part|i18n)(?=\.|$)|attr(?=\.))/i;
 function assertAttributeCase(cursor, token) {
   const [name] = token.parts;
   const written = LOWER_CASE_NAME.exec(name)?.[0];
@@ -26424,10 +26550,10 @@ function parseAttribute(cursor, parseNode, token) {
     const unbracketed = name.slice(1, name.endsWith("]") ? -1 : void 0);
     throw new Error(`"${name}" is not a binding: brackets declare only a two-way binding, [(name)]="signal": write ${unbracketed}="{ expression }"`, { cause: nameSpan });
   }
-  if (!name.startsWith(ATTRIBUTE_PREFIX)) {
+  if (!name.startsWith(ATTRIBUTE_PREFIX2)) {
     return node;
   }
-  const attribute = name.slice(ATTRIBUTE_PREFIX.length);
+  const attribute = name.slice(ATTRIBUTE_PREFIX2.length);
   const key = attribute.toLowerCase();
   switch (key) {
     case "":
@@ -27286,6 +27412,7 @@ function parseElement(cursor, parseNode, token) {
     }
   }
   const is = takeIs(tagName, attributes, conditionalBindings);
+  const { i18n, i18nAttributes } = takeI18n(tagName, attributes, conditionalBindings);
   const keyOf = declaration || isValidCustomElementName(is?.value ?? tagName, false) ? writtenAttributeKey : nativeAttributeKey;
   assertUniqueAttributes(attributes, conditionalBindings, keyOf, (_key, attribute) => `Attribute "${keyOf === writtenAttributeKey ? attribute.name : attribute.attribute ?? attribute.name}" is bound more than once on <${tagName}>`);
   assertUniqueClassBindings(classBindings, conditionalBindings, tagName);
@@ -27333,6 +27460,12 @@ function parseElement(cursor, parseNode, token) {
       node.scope = scope;
       node.scopeSpan = scopeSpan;
     }
+    if (i18n) {
+      node.i18n = i18n;
+    }
+    if (i18nAttributes) {
+      node.i18nAttributes = i18nAttributes;
+    }
     if (ref) {
       assertNameableElement(node, ref);
       node.ref = ref;
@@ -27352,6 +27485,9 @@ function parseElement(cursor, parseNode, token) {
     case 2 /* TAG_SELF_CLOSE */:
       cursor.advance();
       setTemplateContent(node, cursor.namespace);
+      if (i18n) {
+        assertI18nMessage(tagName, node.children, i18n);
+      }
       return node;
     // A keyword going on with a block, among attributes where no conditional binding goes on with it
     case 13 /* ELSE */:
@@ -27390,6 +27526,9 @@ function parseElement(cursor, parseNode, token) {
     if (inDeclaredTemplate && isRawTextElement(tagName) && children.some((child) => child.type === 4 /* Interpolation */)) {
       throw new Error(`<${tagName}> cannot hold an interpolation inside a <template>: a @render may write it where the parser of the browser reads its content as markup, as below a <select>, so its value would be elements of the page. Write the element where it is shown`, { cause: nameSpan });
     }
+  }
+  if (i18n) {
+    assertI18nMessage(tagName, children, i18n);
   }
   cursor.advance();
   const closing = cursor.getCurrentToken().value;
@@ -32565,6 +32704,9 @@ async function resolveScopeMetadatas(local, scope, cache) {
   return copies;
 }
 
+// ../packages/compiler/src/i18n/message-text/message-text.utils.ts
+var MEMBER_CHAIN = new RegExp(`^${IDENTIFIER}(?:\\.${IDENTIFIER})*(?:\\(\\))?$`, "u");
+
 // ../packages/compiler/src/lexer/utils/binding-context/binding-context.utils.ts
 var NAME_END = /[\s(){}"'=<>/@*]/;
 function getBindingContext(source, offset) {
@@ -36747,7 +36889,7 @@ var import_typescript46 = __toESM(require_typescript(), 1);
 // ../packages/language-server/src/lib/server-handlers/server-handlers.ts
 var import_promises = require("fs/promises");
 var import_node_path15 = require("path");
-var import_node44 = __toESM(require_main3(), 1);
+var import_node46 = __toESM(require_main3(), 1);
 
 // ../packages/language-server/src/lib/template-registry/template-registry.ts
 var import_fast_glob = __toESM(require_out4(), 1);
@@ -36920,7 +37062,7 @@ var Debouncer = class {
 
 // ../packages/language-server/src/lib/utils/lsp/lsp.utils.ts
 var import_typescript48 = __toESM(require_typescript(), 1);
-var import_node43 = __toESM(require_main3(), 1);
+var import_node45 = __toESM(require_main3(), 1);
 
 // ../node_modules/vscode-uri/lib/esm/index.mjs
 var t = { 975(t2) {
@@ -37271,13 +37413,13 @@ function getDocument(fileName, getOpenDocument) {
 function toSeverity(category) {
   switch (category) {
     case import_typescript48.DiagnosticCategory.Error:
-      return import_node43.DiagnosticSeverity.Error;
+      return import_node45.DiagnosticSeverity.Error;
     case import_typescript48.DiagnosticCategory.Warning:
-      return import_node43.DiagnosticSeverity.Warning;
+      return import_node45.DiagnosticSeverity.Warning;
     case import_typescript48.DiagnosticCategory.Suggestion:
-      return import_node43.DiagnosticSeverity.Hint;
+      return import_node45.DiagnosticSeverity.Hint;
     default:
-      return import_node43.DiagnosticSeverity.Information;
+      return import_node45.DiagnosticSeverity.Information;
   }
 }
 function toCompletionItemKind(kind) {
@@ -37285,30 +37427,30 @@ function toCompletionItemKind(kind) {
     case import_typescript48.ScriptElementKind.memberVariableElement:
     case import_typescript48.ScriptElementKind.memberGetAccessorElement:
     case import_typescript48.ScriptElementKind.memberSetAccessorElement:
-      return import_node43.CompletionItemKind.Field;
+      return import_node45.CompletionItemKind.Field;
     case import_typescript48.ScriptElementKind.memberFunctionElement:
-      return import_node43.CompletionItemKind.Method;
+      return import_node45.CompletionItemKind.Method;
     case import_typescript48.ScriptElementKind.functionElement:
-      return import_node43.CompletionItemKind.Function;
+      return import_node45.CompletionItemKind.Function;
     case import_typescript48.ScriptElementKind.variableElement:
     case import_typescript48.ScriptElementKind.letElement:
     case import_typescript48.ScriptElementKind.constElement:
-      return import_node43.CompletionItemKind.Variable;
+      return import_node45.CompletionItemKind.Variable;
     case import_typescript48.ScriptElementKind.classElement:
-      return import_node43.CompletionItemKind.Class;
+      return import_node45.CompletionItemKind.Class;
     case import_typescript48.ScriptElementKind.directory:
-      return import_node43.CompletionItemKind.Folder;
+      return import_node45.CompletionItemKind.Folder;
     case import_typescript48.ScriptElementKind.scriptElement:
-      return import_node43.CompletionItemKind.File;
+      return import_node45.CompletionItemKind.File;
     case "event":
-      return import_node43.CompletionItemKind.Event;
+      return import_node45.CompletionItemKind.Event;
     case "component":
-      return import_node43.CompletionItemKind.Class;
+      return import_node45.CompletionItemKind.Class;
     case "directive":
     case import_typescript48.ScriptElementKind.keyword:
-      return import_node43.CompletionItemKind.Keyword;
+      return import_node45.CompletionItemKind.Keyword;
     default:
-      return import_node43.CompletionItemKind.Text;
+      return import_node45.CompletionItemKind.Text;
   }
 }
 
@@ -37320,12 +37462,12 @@ var PROJECT_CONFIG_FILE = /^[jt]sconfig.*\.json$/;
 var DECORATOR_FILE = /\.(html|css|scss|sass|less)$/;
 var WATCHERS = [
   // The client reports a folder created, moved or deleted alone, not the files it holds
-  { globPattern: "**/*", kind: import_node44.WatchKind.Create | import_node44.WatchKind.Delete },
-  { globPattern: "**/*.ts", kind: import_node44.WatchKind.Change },
-  { globPattern: "**/*.{html,css,scss,sass,less}", kind: import_node44.WatchKind.Change },
-  { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: import_node44.WatchKind.Change },
-  { globPattern: "**/tsconfig*.json", kind: import_node44.WatchKind.Change },
-  { globPattern: "**/jsconfig*.json", kind: import_node44.WatchKind.Change }
+  { globPattern: "**/*", kind: import_node46.WatchKind.Create | import_node46.WatchKind.Delete },
+  { globPattern: "**/*.ts", kind: import_node46.WatchKind.Change },
+  { globPattern: "**/*.{html,css,scss,sass,less}", kind: import_node46.WatchKind.Change },
+  { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: import_node46.WatchKind.Change },
+  { globPattern: "**/tsconfig*.json", kind: import_node46.WatchKind.Change },
+  { globPattern: "**/jsconfig*.json", kind: import_node46.WatchKind.Change }
 ];
 var VALIDATION_DELAY = 250;
 var DEFAULT_PRINT_WIDTH = 120;
@@ -37405,11 +37547,11 @@ var XaendarLanguageServer = class {
     this._reportsWorkspaceFolders = !!capabilities?.workspace?.workspaceFolders;
     return {
       capabilities: {
-        textDocumentSync: import_node44.TextDocumentSyncKind.Incremental,
+        textDocumentSync: import_node46.TextDocumentSyncKind.Incremental,
         definitionProvider: true,
         hoverProvider: true,
         completionProvider: { triggerCharacters: [".", "(", "<", "@", "*", "/"] },
-        codeActionProvider: { codeActionKinds: [import_node44.CodeActionKind.QuickFix, import_node44.CodeActionKind.SourceOrganizeImports] },
+        codeActionProvider: { codeActionKinds: [import_node46.CodeActionKind.QuickFix, import_node46.CodeActionKind.SourceOrganizeImports] },
         documentFormattingProvider: true,
         semanticTokensProvider: {
           legend: { tokenTypes: [...TEMPLATE_SEMANTIC_TOKEN_TYPES], tokenModifiers: [...TEMPLATE_SEMANTIC_TOKEN_MODIFIERS] },
@@ -37429,7 +37571,7 @@ var XaendarLanguageServer = class {
         this._connection.workspace.onDidChangeWorkspaceFolders((event) => this.onDidChangeWorkspaceFolders(event).catch((error) => this._logError(error)));
       }
       if (this._watchesFiles) {
-        await this._connection.client.register(import_node44.DidChangeWatchedFilesNotification.type, { watchers: WATCHERS });
+        await this._connection.client.register(import_node46.DidChangeWatchedFilesNotification.type, { watchers: WATCHERS });
       }
       await this._registry.build(this._workspaceRoots);
     } finally {
@@ -37536,7 +37678,7 @@ var XaendarLanguageServer = class {
         this._scheduleOpenComponentsValidation();
         continue;
       }
-      if (type === import_node44.FileChangeType.Deleted) {
+      if (type === import_node46.FileChangeType.Deleted) {
         this._registry.remove(fileName);
       }
       await this._onTypeScriptFileChanged(fileName);
@@ -37575,7 +37717,7 @@ var XaendarLanguageServer = class {
     }
     const analysis = await this._getCurrentAnalysis(document2);
     const hover = analysis && getTemplateHover(analysis, document2.offsetAt(position));
-    return hover ? { contents: { kind: import_node44.MarkupKind.Markdown, value: hover.contents }, range: toRange(document2, hover.span) } : null;
+    return hover ? { contents: { kind: import_node46.MarkupKind.Markdown, value: hover.contents }, range: toRange(document2, hover.span) } : null;
   }
   /**
    * Proposes the changes of the imports of a template: removing the unused import under the cursor (quick fix), and
@@ -37594,19 +37736,19 @@ var XaendarLanguageServer = class {
     const source = document2.getText();
     const analysis = (await this._getAnalysis(document2))?.analysis;
     const actions = new Array();
-    const unused = analysis?.source === source && isWantedKind(import_node44.CodeActionKind.QuickFix, only) ? findUnusedImports(analysis) : void 0;
+    const unused = analysis?.source === source && isWantedKind(import_node46.CodeActionKind.QuickFix, only) ? findUnusedImports(analysis) : void 0;
     if (unused) {
       const [start, end] = [document2.offsetAt(range.start), document2.offsetAt(range.end)];
       for (let i2 = 0; i2 < unused.length; i2++) {
         const change = start <= unused[i2].span.end && end >= unused[i2].span.start ? removeTemplateImport(source, unused[i2]) : void 0;
         if (change) {
-          actions.push({ title: `Remove unused import '${unused[i2].name}'`, kind: import_node44.CodeActionKind.QuickFix, isPreferred: true, edit: { changes: { [document2.uri]: [{ range: toRange(document2, change.span), newText: change.newText }] } } });
+          actions.push({ title: `Remove unused import '${unused[i2].name}'`, kind: import_node46.CodeActionKind.QuickFix, isPreferred: true, edit: { changes: { [document2.uri]: [{ range: toRange(document2, change.span), newText: change.newText }] } } });
         }
       }
     }
-    const organization = isWantedKind(import_node44.CodeActionKind.SourceOrganizeImports, only) ? organizeTemplateImports(source, analysis) : void 0;
+    const organization = isWantedKind(import_node46.CodeActionKind.SourceOrganizeImports, only) ? organizeTemplateImports(source, analysis) : void 0;
     if (organization) {
-      actions.push({ title: "Organize imports", kind: import_node44.CodeActionKind.SourceOrganizeImports, edit: { changes: { [document2.uri]: [{ range: toRange(document2, organization.span), newText: organization.newText }] } } });
+      actions.push({ title: "Organize imports", kind: import_node46.CodeActionKind.SourceOrganizeImports, edit: { changes: { [document2.uri]: [{ range: toRange(document2, organization.span), newText: organization.newText }] } } });
     }
     return actions;
   }
@@ -37651,7 +37793,7 @@ var XaendarLanguageServer = class {
    * @returns The semantic tokens, encoded.
    */
   async onSemanticTokens({ textDocument }) {
-    const builder = new import_node44.SemanticTokensBuilder();
+    const builder = new import_node46.SemanticTokensBuilder();
     const document2 = this._documents.get(textDocument.uri);
     const analysis = document2 && await this._getCurrentAnalysis(document2);
     const tokens = analysis ? getTemplateSemanticTokens(analysis) : [];
@@ -37732,7 +37874,7 @@ var XaendarLanguageServer = class {
       diagnostics: getTemplateDiagnostics(result).map(({ span, message, category, code, unnecessary }) => {
         const diagnostic = { range: toRange(document2, span), message, severity: toSeverity(category), code, source: "xaendar" };
         if (unnecessary) {
-          diagnostic.tags = [import_node44.DiagnosticTag.Unnecessary];
+          diagnostic.tags = [import_node46.DiagnosticTag.Unnecessary];
         }
         return diagnostic;
       })
@@ -37756,7 +37898,7 @@ var XaendarLanguageServer = class {
     await this._connection.sendDiagnostics({
       uri,
       version,
-      diagnostics: diagnostics.map(({ span, message, warning }) => ({ range: toRange(document2, span), message, severity: warning ? import_node44.DiagnosticSeverity.Warning : import_node44.DiagnosticSeverity.Error, source: "xaendar" }))
+      diagnostics: diagnostics.map(({ span, message, warning }) => ({ range: toRange(document2, span), message, severity: warning ? import_node46.DiagnosticSeverity.Warning : import_node46.DiagnosticSeverity.Error, source: "xaendar" }))
     });
   }
   /**
@@ -37824,7 +37966,7 @@ var XaendarLanguageServer = class {
         item.textEdit = { range: toRange(document2, replacementSpan), newText: snippet ?? name };
       }
       if (snippet) {
-        item.insertTextFormat = import_node44.InsertTextFormat.Snippet;
+        item.insertTextFormat = import_node46.InsertTextFormat.Snippet;
       }
       if (retrigger) {
         item.command = { title: "Suggest", command: "editor.action.triggerSuggest" };
@@ -37885,11 +38027,11 @@ var XaendarLanguageServer = class {
    * @param type - The change.
    */
   async _onFolderChanged(path, type) {
-    if (type === import_node44.FileChangeType.Deleted) {
+    if (type === import_node46.FileChangeType.Deleted) {
       if (this._registry.removeFolder(path)) {
         this._scheduleOpenTemplatesValidation();
       }
-    } else if (type === import_node44.FileChangeType.Created && this._isIndexed(path) && await isDirectory(path)) {
+    } else if (type === import_node46.FileChangeType.Created && this._isIndexed(path) && await isDirectory(path)) {
       await this._registry.indexFolder(path);
       this._scheduleOpenTemplatesValidation();
     }
@@ -37946,7 +38088,7 @@ function isWantedKind(kind, only) {
 }
 
 // ../packages/language-server/src/lib/server/server.ts
-new XaendarLanguageServer((0, import_node45.createConnection)(import_node45.ProposedFeatures.all), new import_node45.TextDocuments(TextDocument)).listen();
+new XaendarLanguageServer((0, import_node47.createConnection)(import_node47.ProposedFeatures.all), new import_node47.TextDocuments(TextDocument)).listen();
 /*! Bundled license information:
 
 is-extglob/index.js:
