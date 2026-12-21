@@ -1,10 +1,12 @@
 import { type ComponentContentTemplateMetadata, type ComponentMetadata, type ExtensionRegistry, resolveShimPosition, type Span, walkTemplate } from '@xaendar/compiler';
 import { displayPartsToString, forEachChild, isIdentifier, isPropertyDeclaration, isTupleTypeNode, isTypeReferenceNode, type LanguageService, type Node, type QuickInfo, type TypeNode } from 'typescript';
 import { findDefinitionTarget } from '../template-definition/template-definition';
+import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import type { DefinitionTarget } from '../types/definition-target.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateHover } from '../types/template-hover.type';
 import { getComponentParts } from '../utils/component-parts/component-parts.utils';
+import { askExtensions } from '../utils/extension-editor/extension-editor.utils';
 import { toTemplateSpan } from '../utils/template-span/template-span.utils';
 
 /**
@@ -14,14 +16,18 @@ import { toTemplateSpan } from '../utils/template-span/template-span.utils';
  * - an attribute or an event bound to a component or directive: the ones of its `@Property` or `@Event` accessor;
  * - an identifier of an expression or the handler of an event: what TypeScript knows about it.
  *
+ * Where there is nothing of these to show, the extensions of the compiler are asked, the innermost node of one holding the
+ * offset first (see `ExtensionEditor.hover`).
+ *
  * @param analysis - The analysis of the template.
  * @param offset - The offset in the template.
+ * @param report - Told of the errors the extensions throw, which are skipped.
  * @returns The hover, `undefined` if there is nothing to show at the offset.
  */
-export function getTemplateHover(analysis: TemplateAnalysis, offset: number): TemplateHover | undefined {
+export function getTemplateHover(analysis: TemplateAnalysis, offset: number, report?: ExtensionErrorReporter): TemplateHover | undefined {
   const target = findDefinitionTarget(analysis, offset);
   const hover = target ? getDeclarationHover(analysis, target) : getTypeScriptHover(analysis, offset);
-  return addComponentSections(analysis, offset, hover);
+  return addComponentSections(analysis, offset, hover) ?? askExtensions(analysis, offset, 'editor.hover', (editor, node, context) => editor.hover?.(node, context), report);
 }
 
 /**

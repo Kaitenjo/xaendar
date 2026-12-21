@@ -1303,8 +1303,8 @@ var require_semaphore = __commonJS({
         this._waiting = [];
       }
       lock(thunk) {
-        return new Promise((resolve7, reject) => {
-          this._waiting.push({ thunk, resolve: resolve7, reject });
+        return new Promise((resolve8, reject) => {
+          this._waiting.push({ thunk, resolve: resolve8, reject });
           this.runNext();
         });
       }
@@ -2924,9 +2924,9 @@ ${JSON.stringify(message, null, 4)}`);
           if (typeof cancellationStrategy.sender.enableCancellation === "function") {
             cancellationStrategy.sender.enableCancellation(requestMessage);
           }
-          return new Promise(async (resolve7, reject) => {
+          return new Promise(async (resolve8, reject) => {
             const resolveWithCleanup = (r2) => {
-              resolve7(r2);
+              resolve8(r2);
               cancellationStrategy.sender.cleanup(id);
               disposable?.dispose();
             };
@@ -8533,8 +8533,8 @@ var require_server = __commonJS({
         if (value instanceof Promise) {
           return value;
         } else if (Is2.thenable(value)) {
-          return new Promise((resolve7, reject) => {
-            value.then((resolved) => resolve7(resolved), (error) => reject(error));
+          return new Promise((resolve8, reject) => {
+            value.then((resolved) => resolve8(resolved), (error) => reject(error));
           });
         } else {
           return Promise.resolve(value);
@@ -8818,7 +8818,7 @@ var require_files = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.FileSystem = void 0;
     exports2.uriToFilePath = uriToFilePath;
-    exports2.resolve = resolve7;
+    exports2.resolve = resolve8;
     exports2.resolveGlobalNodePath = resolveGlobalNodePath;
     exports2.resolveGlobalYarnPath = resolveGlobalYarnPath;
     exports2.resolveModulePath = resolveModulePath3;
@@ -8847,7 +8847,7 @@ var require_files = __commonJS({
     function isWindows() {
       return process.platform === "win32";
     }
-    function resolve7(moduleName, nodePath, cwd, tracer) {
+    function resolve8(moduleName, nodePath, cwd, tracer) {
       const nodePathKey = "NODE_PATH";
       const app = [
         "var p = process;",
@@ -8866,7 +8866,7 @@ var require_files = __commonJS({
         "}",
         "});"
       ].join("");
-      return new Promise((resolve8, reject) => {
+      return new Promise((resolve9, reject) => {
         const env = process.env;
         const newEnv = /* @__PURE__ */ Object.create(null);
         Object.keys(env).forEach((key) => newEnv[key] = env[key]);
@@ -8898,7 +8898,7 @@ var require_files = __commonJS({
             if (message2.c === "r") {
               cp.send({ c: "e" });
               if (message2.s) {
-                resolve8(message2.r);
+                resolve9(message2.r);
               } else {
                 reject(new Error(`Failed to resolve module: ${moduleName}`));
               }
@@ -9022,17 +9022,17 @@ var require_files = __commonJS({
         if (!path.isAbsolute(nodePath)) {
           nodePath = path.join(workspaceRoot, nodePath);
         }
-        return resolve7(moduleName, nodePath, nodePath, tracer).then((value) => {
+        return resolve8(moduleName, nodePath, nodePath, tracer).then((value) => {
           if (FileSystem.isParent(nodePath, value)) {
             return value;
           } else {
             return Promise.reject(new Error(`Failed to load ${moduleName} from node path location.`));
           }
         }).then(void 0, (_error) => {
-          return resolve7(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
+          return resolve8(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
         });
       } else {
-        return resolve7(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
+        return resolve8(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
       }
     }
   }
@@ -9115,10 +9115,10 @@ var require_ril = __commonJS({
         return api_1.Disposable.create(() => this.stream.off("end", listener));
       }
       write(data, encoding) {
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           const callback = (error) => {
             if (error === void 0 || error === null) {
-              resolve7();
+              resolve8();
             } else {
               reject(error);
             }
@@ -9413,10 +9413,10 @@ var require_main = __commonJS({
     }
     function createClientPipeTransport(pipeName, encoding = "utf-8") {
       let connectResolve;
-      const connected = new Promise((resolve7, _reject) => {
-        connectResolve = resolve7;
+      const connected = new Promise((resolve8, _reject) => {
+        connectResolve = resolve8;
       });
-      return new Promise((resolve7, reject) => {
+      return new Promise((resolve8, reject) => {
         const server = (0, net_1.createServer)((socket) => {
           server.close();
           connectResolve([
@@ -9427,7 +9427,7 @@ var require_main = __commonJS({
         server.on("error", reject);
         server.listen(pipeName, () => {
           server.removeListener("error", reject);
-          resolve7({
+          resolve8({
             onConnected: () => {
               return connected;
             },
@@ -9447,10 +9447,10 @@ var require_main = __commonJS({
     }
     function createClientSocketTransport(port, encoding = "utf-8") {
       let connectResolve;
-      const connected = new Promise((resolve7, _reject) => {
-        connectResolve = resolve7;
+      const connected = new Promise((resolve8, _reject) => {
+        connectResolve = resolve8;
       });
-      return new Promise((resolve7, reject) => {
+      return new Promise((resolve8, reject) => {
         const server = (0, net_1.createServer)((socket) => {
           server.close();
           connectResolve([
@@ -9467,7 +9467,7 @@ var require_main = __commonJS({
             return;
           }
           const boundPort = address.port;
-          resolve7({
+          resolve8({
             port: () => boundPort,
             onConnected: () => {
               return connected;
@@ -18729,41 +18729,41 @@ var require_queue = __commonJS({
       queue.drained = drained;
       return queue;
       function push(value) {
-        var p2 = new Promise(function(resolve7, reject) {
+        var p2 = new Promise(function(resolve8, reject) {
           pushCb(value, function(err, result) {
             if (err) {
               reject(err);
               return;
             }
-            resolve7(result);
+            resolve8(result);
           });
         });
         p2.catch(noop);
         return p2;
       }
       function unshift(value) {
-        var p2 = new Promise(function(resolve7, reject) {
+        var p2 = new Promise(function(resolve8, reject) {
           unshiftCb(value, function(err, result) {
             if (err) {
               reject(err);
               return;
             }
-            resolve7(result);
+            resolve8(result);
           });
         });
         p2.catch(noop);
         return p2;
       }
       function drained() {
-        var p2 = new Promise(function(resolve7) {
+        var p2 = new Promise(function(resolve8) {
           process.nextTick(function() {
             if (queue.idle()) {
-              resolve7();
+              resolve8();
             } else {
               var previousDrain = queue.drain;
               queue.drain = function() {
                 if (typeof previousDrain === "function") previousDrain();
-                resolve7();
+                resolve8();
                 queue.drain = previousDrain;
               };
             }
@@ -19249,9 +19249,9 @@ var require_stream3 = __commonJS({
         });
       }
       _getStat(filepath) {
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           this._stat(filepath, this._fsStatSettings, (error, stats) => {
-            return error === null ? resolve7(stats) : reject(error);
+            return error === null ? resolve8(stats) : reject(error);
           });
         });
       }
@@ -19275,10 +19275,10 @@ var require_async5 = __commonJS({
         this._readerStream = new stream_1.default(this._settings);
       }
       dynamic(root, options) {
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           this._walkAsync(root, options, (error, entries) => {
             if (error === null) {
-              resolve7(entries);
+              resolve8(entries);
             } else {
               reject(error);
             }
@@ -19288,10 +19288,10 @@ var require_async5 = __commonJS({
       async static(patterns, options) {
         const entries = [];
         const stream = this._readerStream.static(patterns, options);
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           stream.once("error", reject);
           stream.on("data", (entry) => entries.push(entry));
-          stream.once("end", () => resolve7(entries));
+          stream.once("end", () => resolve8(entries));
         });
       }
     };
@@ -21706,6 +21706,17 @@ var ExtensionRegistry = class {
       keywords.push({ extension, context: role === "block" ? "content" : { after: parent }, ...described, keyword });
     }
     return keywords;
+  }
+  /**
+   * Finds what an extension gives the editor: the functions the language server asks for the hover, the definition and
+   * the semantic tokens of its nodes.
+   *
+   * @param extension - The name of the extension.
+   * @returns What the extension describes for the editor, `undefined` when the registry holds no such extension or it
+   *   gives the editor nothing.
+   */
+  getEditor(extension) {
+    return this._byName.get(extension)?.editor;
   }
   /**
    * Finds the kind of the block a branch follows.
@@ -29961,6 +29972,7 @@ var PART_NAME = /^[^\s,:]+$/;
 var CONTENT_TEMPLATE_KINDS = ["optional", "required", "all"];
 var DECLARATION_FILE = /\.d\.[cm]?ts$/;
 var packages = /* @__PURE__ */ new Map();
+var extensionPackages = /* @__PURE__ */ new Map();
 function readLibraryMetadata(declarationFile, exportedName) {
   if (!DECLARATION_FILE.test(declarationFile)) {
     return void 0;
@@ -29993,6 +30005,77 @@ function readLibrary(root) {
   const library = loadLibrary(root, readPackageJson(root));
   packages.set(root, { mtime, library });
   return library;
+}
+function findCompilerExtensionEntries(projectDir) {
+  const root = toPosixPath(projectDir);
+  const entries = new Array();
+  if ((0, import_node_fs2.existsSync)(`${root}/package.json`)) {
+    collectCompilerExtensions(root, readDependencyNames(readPackageJson(root), true), /* @__PURE__ */ new Set(), entries);
+  }
+  return entries.sort((a3, b2) => a3.name < b2.name ? -1 : 1);
+}
+function findCompilerExtensionEntry(dir, name) {
+  const root = findDependencyRoot(toPosixPath(dir), name);
+  const extension = root === void 0 ? void 0 : readExtensionPackage(root);
+  return extension && toEntry(extension);
+}
+function collectCompilerExtensions(dir, names, visited, entries) {
+  for (let i2 = 0; i2 < names.length; i2++) {
+    const root = findDependencyRoot(dir, names[i2]);
+    if (root !== void 0 && !visited.has(root)) {
+      visited.add(root);
+      const extension = readExtensionPackage(root);
+      if (extension) {
+        entries.push(toEntry(extension));
+        collectCompilerExtensions(root, readDependencyNames(extension.packageJson, false), visited, entries);
+      }
+    }
+  }
+}
+function readExtensionPackage(root) {
+  const mtime = (0, import_node_fs2.statSync)(`${root}/package.json`).mtimeMs;
+  const cached = extensionPackages.get(root);
+  if (cached?.mtime === mtime) {
+    return cached.extension;
+  }
+  const packageJson = readPackageJson(root);
+  const path = packageJson.xaendar?.compilerExtension;
+  let extension;
+  if (path !== void 0) {
+    const name = packageJson.name ?? root;
+    if (!isPackagePath(path)) {
+      throw new Error(`The compiler extension of ${name}, ${String(path)}, is not a file of the package: write xaendar.compilerExtension of its package.json as a path inside it, e.g. ./compiler.js`);
+    }
+    extension = { name, version: packageJson.version ?? "", file: import_node_path.posix.join(root, path), packageJson };
+  }
+  extensionPackages.set(root, { mtime, extension });
+  return extension;
+}
+function toEntry({ name, version, file }) {
+  let mtimeMs;
+  try {
+    mtimeMs = (0, import_node_fs2.statSync)(file).mtimeMs;
+  } catch (error) {
+    throw new Error(`Cannot find the compiler extension of ${name}, ${file}: build the package, or write xaendar.compilerExtension of its package.json as the path of its module`, { cause: error });
+  }
+  return { name, version, file, mtimeMs };
+}
+function readDependencyNames(packageJson, development) {
+  const groups = [packageJson.dependencies, packageJson.peerDependencies, packageJson.optionalDependencies];
+  if (development) {
+    groups.push(packageJson.devDependencies);
+  }
+  const names = new Array();
+  for (let i2 = 0; i2 < groups.length; i2++) {
+    const group = groups[i2];
+    if (group) {
+      const keys = Object.keys(group);
+      for (let j = 0; j < keys.length; j++) {
+        names.push(keys[j]);
+      }
+    }
+  }
+  return names;
 }
 function loadLibrary(root, packageJson) {
   const manifestPath = packageJson.xaendar?.manifest;
@@ -33329,10 +33412,135 @@ async function resolveScopeMetadatas(local, scope, cache) {
   return copies;
 }
 
+// ../packages/compiler/src/extension/utils/define-extension/define-extension.utils.ts
+function defineExtension(extension) {
+  if (extension.apiVersion !== EXTENSION_API_VERSION) {
+    throw new Error(`Extension "${extension.name}" is written for the API ${extension.apiVersion} of the compiler, which provides the API ${EXTENSION_API_VERSION}: update the extension, or the compiler`);
+  }
+  return Object.freeze(extension);
+}
+
 // ../packages/compiler/src/extension/utils/load-compiler-extensions/load-compiler-extensions.utils.ts
 var import_node_fs3 = require("fs");
 var import_node_path2 = require("path");
 var import_node_url = require("url");
+var NO_EXTENSIONS = { extensions: [], registry: EMPTY_REGISTRY, fingerprint: "", sources: [] };
+var loaded = /* @__PURE__ */ new Map();
+async function loadCompilerExtensions(projectDir, options = {}) {
+  const candidates = findCandidates(projectDir, options.compilerExtensions ?? [], options.configDir ?? projectDir);
+  if (!candidates.length) {
+    loaded.delete((0, import_node_path2.resolve)(projectDir));
+    return NO_EXTENSIONS;
+  }
+  const fingerprint = candidates.map(({ entry: { name, version, file, mtimeMs } }) => `${name}@${version}:${file}:${mtimeMs}`).join("|");
+  const key = (0, import_node_path2.resolve)(projectDir);
+  const cached = loaded.get(key);
+  if (cached?.fingerprint === fingerprint) {
+    return cached.extensions;
+  }
+  const extensions = loadCandidates(candidates, fingerprint);
+  loaded.set(key, { fingerprint, extensions });
+  try {
+    return await extensions;
+  } catch (error) {
+    loaded.delete(key);
+    throw error;
+  }
+}
+function findCandidates(projectDir, listed, configDir) {
+  const candidates = listed.map((specifier) => findListed(specifier, configDir));
+  const files = new Set(candidates.map(({ entry }) => entry.file));
+  const dependencies = findCompilerExtensionEntries(projectDir);
+  for (let i2 = 0; i2 < dependencies.length; i2++) {
+    const entry = dependencies[i2];
+    if (!files.has(entry.file)) {
+      candidates.push({ entry, listed: false, package: entry.name, label: `${entry.name} (dependency)` });
+    }
+  }
+  return candidates;
+}
+function findListed(specifier, configDir) {
+  const label = `${specifier} (compilerExtensions of xaendar.json)`;
+  if (specifier.startsWith(".")) {
+    const file = (0, import_node_path2.resolve)(configDir, specifier).replaceAll("\\", "/");
+    let mtimeMs;
+    try {
+      mtimeMs = (0, import_node_fs3.statSync)(file).mtimeMs;
+    } catch (error) {
+      throw new Error(`Cannot find the compiler extension ${label}, ${file}: write the path of its module relative to the folder of xaendar.json, e.g. "./tools/compiler-extension.js"`, { cause: error });
+    }
+    return { entry: { name: specifier, version: "", file, mtimeMs }, listed: true, package: void 0, label };
+  }
+  const entry = findCompilerExtensionEntry(configDir, specifier);
+  if (!entry) {
+    throw new Error(`Cannot find the compiler extension ${label}: install the package, and declare its module in its package.json as "xaendar": { "compilerExtension": "./compiler.js" } (or list the path of a file, e.g. "./tools/compiler-extension.js")`);
+  }
+  return { entry, listed: true, package: entry.name, label };
+}
+async function loadCandidates(candidates, fingerprint) {
+  const extensions = new Array();
+  const sources = new Array();
+  const names = /* @__PURE__ */ new Map();
+  for (let i2 = 0; i2 < candidates.length; i2++) {
+    const candidate = candidates[i2];
+    const { entry: { file, version, mtimeMs }, listed } = candidate;
+    const found = await importExtensions(candidate);
+    for (let j = 0; j < found.length; j++) {
+      const extension = found[j];
+      const first = names.get(extension.name);
+      if (first) {
+        throw new Error(`The compiler extension "${extension.name}" is provided twice, by ${first.label}, ${first.entry.file}, and by ${candidate.label}, ${file}: list or install it once`);
+      }
+      names.set(extension.name, candidate);
+      extensions.push(extension);
+      sources.push({ extension: extension.name, package: candidate.package, version, file, mtimeMs, listed });
+    }
+  }
+  try {
+    return { extensions, registry: createRegistry(extensions), fingerprint, sources };
+  } catch (error) {
+    throw new Error(`The compiler extensions of the project cannot be used together: ${error.message}`, { cause: error });
+  }
+}
+async function importExtensions({ entry: { file, mtimeMs }, label }) {
+  let exported;
+  try {
+    const module2 = await import(
+      /* @vite-ignore */
+      `${(0, import_node_url.pathToFileURL)(file).href}?v=${mtimeMs}`
+    );
+    exported = module2.default ?? module2.extensions;
+  } catch (error) {
+    throw new Error(`Cannot load the compiler extension of ${label}, ${file}: ${error.message}`, { cause: error });
+  }
+  if (exported === void 0) {
+    throw new Error(`The compiler extension of ${label}, ${file}, exports none: export default defineExtension({ name: '@acme/fake', apiVersion: EXTENSION_API_VERSION, \u2026 }), or an array of them`);
+  }
+  const items = Array.isArray(exported) ? exported : [exported];
+  const extensions = new Array(items.length);
+  for (let i2 = 0; i2 < items.length; i2++) {
+    const item = items[i2];
+    if (!isExtension(item)) {
+      throw new Error(`The compiler extension of ${label}, ${file}, is not valid: ${describe(item)} is not a compiler extension, which has a name and an apiVersion: export default defineExtension({ name: '@acme/fake', apiVersion: EXTENSION_API_VERSION, \u2026 })`);
+    }
+    try {
+      extensions[i2] = defineExtension(item);
+      createRegistry([extensions[i2]]);
+    } catch (error) {
+      throw new Error(`The compiler extension of ${label}, ${file}, is not valid: ${error.message}`, { cause: error });
+    }
+  }
+  return extensions;
+}
+function isExtension(value) {
+  return typeof value === "object" && value !== null && typeof value.name === "string" && typeof value.apiVersion === "number";
+}
+function describe(value) {
+  if (value === null) {
+    return "null";
+  }
+  return Array.isArray(value) ? "an array" : `a value of type ${typeof value}`;
+}
 
 // ../packages/compiler/src/i18n/message-text/message-text.utils.ts
 var MEMBER_CHAIN = new RegExp(`^${IDENTIFIER}(?:\\.${IDENTIFIER})*(?:\\(\\))?$`, "u");
@@ -35253,11 +35461,11 @@ function readEntries(options, member, name, sourceFile) {
     if (key === void 0 || !value || !(0, import_typescript26.isIdentifier)(value)) {
       throw new Error(`The ${member} of the scope "${name}" of ${sourceFile.fileName} must be written as 'name': Class, the class imported or declared by the module: the compiler reads them without running the code`);
     }
-    entries.push(toEntry(key, value.text, sourceFile));
+    entries.push(toEntry2(key, value.text, sourceFile));
   }
   return entries;
 }
-function toEntry(key, local, sourceFile) {
+function toEntry2(key, local, sourceFile) {
   const { fileName } = sourceFile;
   const baseDir = fileName.slice(0, Math.max(fileName.lastIndexOf("/"), fileName.lastIndexOf("\\")));
   for (let i2 = 0; i2 < sourceFile.statements.length; i2++) {
@@ -36227,6 +36435,15 @@ function readSecurity(fromDir) {
   const config = readConfig(fromDir);
   return config && !findLibrary2(config, fromDir) ? config.config.security : void 0;
 }
+function readCompilerExtensions(fromDir) {
+  const config = readConfig(fromDir);
+  const list = config?.config.compilerExtensions;
+  return Array.isArray(list) && list.every((item) => typeof item === "string") ? { compilerExtensions: list, configDir: config.dir } : void 0;
+}
+function findCompilerExtensionsProject(fromDir) {
+  const nearest = (0, import_typescript35.findConfigFile)(fromDir, import_typescript35.sys.fileExists, "package.json") ?? (0, import_typescript35.findConfigFile)(fromDir, import_typescript35.sys.fileExists, "xaendar.json");
+  return nearest ? { projectDir: (0, import_node_path8.dirname)(nearest), options: readCompilerExtensions(fromDir) ?? {} } : void 0;
+}
 function readConfig(fromDir) {
   const configPath = (0, import_typescript35.findConfigFile)(fromDir, import_typescript35.sys.fileExists, "xaendar.json");
   if (configPath) {
@@ -36709,9 +36926,9 @@ function getTemplateKeywordCompletions(templatePath, source, offset, registry) {
   if (!context) {
     return void 0;
   }
-  const { keywords, span, clientPlaceholder } = context;
+  const { keywords, span, clientPlaceholder, extensions = [] } = context;
   const available = readSsr((0, import_node_path13.dirname)(templatePath)) === false ? keywords.filter((keyword) => !isServerKeyword(keyword, !!clientPlaceholder)) : keywords;
-  return available.map((keyword, index) => ({
+  const completions = available.map((keyword, index) => ({
     name: `@${keyword}`,
     kind: import_typescript39.ScriptElementKind.keyword,
     sortText: String(index),
@@ -36719,6 +36936,18 @@ function getTemplateKeywordCompletions(templatePath, source, offset, registry) {
     snippet: KEYWORD_SNIPPETS[keyword],
     retrigger: RETRIGGERING_KEYWORDS.has(keyword)
   }));
+  for (let i2 = 0; i2 < extensions.length; i2++) {
+    const { keyword, detail, insert } = extensions[i2];
+    completions.push({
+      name: `@${keyword}`,
+      kind: import_typescript39.ScriptElementKind.keyword,
+      sortText: String(available.length + i2),
+      detail,
+      replacementSpan: span,
+      snippet: insert === void 0 ? void 0 : `@${insert}`
+    });
+  }
+  return completions;
 }
 function isServerKeyword(keyword, clientPlaceholder) {
   return SERVER_KEYWORDS.has(keyword) || keyword === "placeholder" && clientPlaceholder;
@@ -37025,9 +37254,59 @@ function findNode(node, position) {
 // ../packages/language-core/src/lib/template-definition/template-definition.ts
 var import_node_path14 = require("path");
 var import_typescript40 = __toESM(require_typescript(), 1);
-function getTemplateDefinition(analysis, offset) {
+
+// ../packages/language-core/src/lib/utils/extension-editor/extension-editor.utils.ts
+function findExtensionNodes({ ast, metadatas, registry, templatePath, source }, offset) {
+  const found = new Array();
+  if (!registry || registry.isEmpty) {
+    return found;
+  }
+  walkTemplate(ast, metadatas, {
+    extensionNode: (node) => {
+      if (node.span.start <= offset && offset <= node.span.end) {
+        const branch = node.branches.find(({ span }) => span.start <= offset && offset <= span.end);
+        const context = { templatePath, source, offset, branch };
+        found.push({ node, context });
+      }
+    }
+  }, false, registry);
+  return found.reverse();
+}
+function askExtensions(analysis, offset, hook, ask, report2) {
+  const nodes = findExtensionNodes(analysis, offset);
+  for (let i2 = 0; i2 < nodes.length; i2++) {
+    const { node, context } = nodes[i2];
+    const editor = analysis.registry.getEditor(node.extension);
+    if (editor) {
+      const answer = callExtension(node.extension, hook, () => ask(editor, node, context), report2);
+      if (answer !== void 0) {
+        return answer;
+      }
+    }
+  }
+  return void 0;
+}
+function callExtension(extension, hook, call, report2) {
+  try {
+    return call();
+  } catch (error) {
+    report2?.(error, extension, hook);
+    return void 0;
+  }
+}
+
+// ../packages/language-core/src/lib/template-definition/template-definition.ts
+function getTemplateDefinition(analysis, offset, report2) {
   const target = findDefinitionTarget(analysis, offset);
-  return target ? [...target.definitions] : getTypeScriptDefinitions(analysis, offset);
+  const definitions = target ? [...target.definitions] : getTypeScriptDefinitions(analysis, offset);
+  if (definitions.length) {
+    return definitions;
+  }
+  const found = askExtensions(analysis, offset, "editor.definition", (editor, node, context) => {
+    const extensionDefinitions = editor.definition?.(node, context);
+    return extensionDefinitions?.length ? extensionDefinitions : void 0;
+  }, report2);
+  return found ? [...found] : [];
 }
 function findDefinitionTarget(analysis, offset) {
   return findInnermostSpan(collectTargets(analysis), offset);
@@ -37383,10 +37662,10 @@ function getTemplateFormatting(source, options, registry) {
 
 // ../packages/language-core/src/lib/template-hover/template-hover.ts
 var import_typescript44 = __toESM(require_typescript(), 1);
-function getTemplateHover(analysis, offset) {
+function getTemplateHover(analysis, offset, report2) {
   const target = findDefinitionTarget(analysis, offset);
   const hover = target ? getDeclarationHover(analysis, target) : getTypeScriptHover(analysis, offset);
-  return addComponentSections(analysis, offset, hover);
+  return addComponentSections(analysis, offset, hover) ?? askExtensions(analysis, offset, "editor.hover", (editor, node, context) => editor.hover?.(node, context), report2);
 }
 function addComponentSections({ ast, metadatas, languageService, registry }, offset, hover) {
   let sections;
@@ -37493,7 +37772,7 @@ ${(0, import_typescript44.displayPartsToString)(quickInfo.displayParts)}
 var import_typescript45 = __toESM(require_typescript(), 1);
 var TEMPLATE_SEMANTIC_TOKEN_TYPES = ["property", "event", "decorator", "variable", "function"];
 var TEMPLATE_SEMANTIC_TOKEN_MODIFIERS = ["readonly"];
-function getTemplateSemanticTokens({ ast, metadatas, registry }) {
+function getTemplateSemanticTokens({ ast, metadatas, registry }, report2) {
   const tokens = new Array();
   walkTemplate(ast, metadatas, {
     attribute: (node, owner) => {
@@ -37533,9 +37812,22 @@ function getTemplateSemanticTokens({ ast, metadatas, registry }) {
     // The name a @render calls: an expression it calls is visited as one
     render: (node) => (0, import_typescript45.isIdentifier)(node.calleeExpression) && addToken(tokens, node.calleeSpan, "function"),
     let: (node) => addToken(tokens, node.nameSpan, "variable", ["readonly"]),
-    expression: (expression, variables) => collectVariableReads(expression, expression, variables, (span) => addToken(tokens, span, "variable", ["readonly"]))
+    expression: (expression, variables) => collectVariableReads(expression, expression, variables, (span) => addToken(tokens, span, "variable", ["readonly"])),
+    extensionNode: (node) => collectExtensionTokens(tokens, node, registry, report2)
   }, false, registry);
   return tokens.sort((first, second) => first.span.start - second.span.start);
+}
+function collectExtensionTokens(tokens, node, registry, report2) {
+  const semanticTokens = registry?.getEditor(node.extension)?.semanticTokens;
+  const given = semanticTokens && callExtension(node.extension, "editor.semanticTokens", () => semanticTokens(node), report2);
+  for (let i2 = 0; i2 < (given?.length ?? 0); i2++) {
+    const { span, type, modifiers = [] } = given[i2];
+    if (span.end > span.start && TEMPLATE_SEMANTIC_TOKEN_TYPES.includes(type) && modifiers.every((modifier) => TEMPLATE_SEMANTIC_TOKEN_MODIFIERS.includes(modifier))) {
+      tokens.push({ span, type, modifiers: [...modifiers] });
+    } else {
+      report2?.(new Error(`The token ${JSON.stringify({ span, type, modifiers })} is not valid: its span is empty, or its type or modifiers are not in the legend (${TEMPLATE_SEMANTIC_TOKEN_TYPES.join(", ")}; ${TEMPLATE_SEMANTIC_TOKEN_MODIFIERS.join(", ")})`), node.extension, "editor.semanticTokens");
+    }
+  }
 }
 function collectVariableReads(node, parent, variables, collect) {
   const isMemberName3 = ((0, import_typescript45.isPropertyAccessExpression)(parent) || (0, import_typescript45.isPropertyAssignment)(parent)) && parent.name === node;
@@ -37555,12 +37847,108 @@ var import_typescript46 = __toESM(require_typescript(), 1);
 
 // ../packages/language-server/src/lib/server-handlers/server-handlers.ts
 var import_promises = require("fs/promises");
-var import_node_path16 = require("path");
+var import_node_path17 = require("path");
+var import_node_url2 = require("url");
 var import_node48 = __toESM(require_main3(), 1);
+
+// ../packages/language-server/src/lib/project-extensions/project-extensions.ts
+var import_node_path15 = require("path");
+var ProjectExtensions = class {
+  /**
+   * Creates the registry of the projects.
+   *
+   * @param _handlers - What it tells the server while it loads.
+   */
+  constructor(_handlers) {
+    this._handlers = _handlers;
+  }
+  _handlers;
+  /**
+   * What is held of each project, keyed by its folder, its `xaendar.json` folder and the list it gives.
+   */
+  _projects = /* @__PURE__ */ new Map();
+  /**
+   * Gives the compiler extensions of the project holding a template, loading them the first time, and again after
+   * `invalidate`. An extension that cannot be loaded is logged and left out: the project is analyzed without any of them,
+   * the syntax they add shown as errors.
+   *
+   * @param templatePath - The path of the template.
+   * @returns The registry of the extensions, `undefined` for a template of no project, of a project without extensions
+   *   or whose extensions cannot be loaded: it is analyzed as before.
+   */
+  get(templatePath) {
+    const project = findCompilerExtensionsProject((0, import_node_path15.dirname)(templatePath));
+    if (!project) {
+      return Promise.resolve(void 0);
+    }
+    const { projectDir, options } = project;
+    const key = [projectDir, options.configDir ?? "", ...options.compilerExtensions ?? []].join("\0");
+    const state = this._projects.getOrInsertComputed(key, () => ({ loading: void 0, loaded: /* @__PURE__ */ new Map(), watched: /* @__PURE__ */ new Set() }));
+    state.loading ??= this._load(state, projectDir, options);
+    return state.loading;
+  }
+  /**
+   * Forgets what was loaded, so that the next `get` of each project loads its extensions again: they are the same objects
+   * while nothing they come from changed (see `loadCompilerExtensions`).
+   */
+  invalidate() {
+    for (const state of this._projects.values()) {
+      state.loading = void 0;
+    }
+  }
+  /**
+   * Tells whether a file is one the extensions of a project are loaded from, which the server reloads them when it changes.
+   *
+   * @param fileName - The path of the file.
+   * @returns `true` if it is.
+   */
+  watches(fileName) {
+    const key = normalizeFileName2(fileName);
+    for (const { watched } of this._projects.values()) {
+      if (watched.has(key)) {
+        return true;
+      }
+    }
+    return false;
+  }
+  /**
+   * Loads the extensions of a project, logging what goes wrong.
+   *
+   * @param state - What is held of the project.
+   * @param projectDir - The folder of the project.
+   * @param options - What its `xaendar.json` lists.
+   * @returns The registry, `undefined` when the project has no extension or they cannot be loaded.
+   */
+  async _load(state, projectDir, options) {
+    try {
+      const { registry, sources } = await loadCompilerExtensions(projectDir, options);
+      const changed = /* @__PURE__ */ new Set();
+      for (const { extension, file, mtimeMs } of sources) {
+        const before = state.loaded.get(normalizeFileName2(file));
+        if (before !== void 0 && before !== mtimeMs) {
+          changed.add(extension);
+        }
+      }
+      if (changed.size) {
+        this._handlers.warn(`Xaendar: reload the window to load the new code of ${[...changed].join(", ")}: a module imported stays in memory, with the code it had`);
+      }
+      state.loaded = new Map(sources.map(({ file, mtimeMs }) => [normalizeFileName2(file), mtimeMs]));
+      state.watched = new Set(state.loaded.keys());
+      this._handlers.watch(sources.map(({ file }) => file));
+      return registry.isEmpty ? void 0 : registry;
+    } catch (error) {
+      this._handlers.error(new Error(`The compiler extensions of ${projectDir} cannot be loaded, the syntax they add is shown as errors: ${error.message}`, { cause: error }));
+      const listed = (options.compilerExtensions ?? []).filter((specifier) => specifier.startsWith(".")).map((specifier) => (0, import_node_path15.resolve)(options.configDir, specifier));
+      state.watched = new Set(listed.map(normalizeFileName2));
+      this._handlers.watch(listed);
+      return void 0;
+    }
+  }
+};
 
 // ../packages/language-server/src/lib/template-registry/template-registry.ts
 var import_fast_glob = __toESM(require_out4(), 1);
-var import_node_path15 = require("path");
+var import_node_path16 = require("path");
 var import_typescript47 = __toESM(require_typescript(), 1);
 var COMPONENT_FILE_SUFFIX = ".xd.component.ts";
 var TemplateRegistry = class {
@@ -37634,7 +38022,7 @@ var TemplateRegistry = class {
         if (!templateUrl) {
           continue;
         }
-        const templateKey = normalizeFileName2((0, import_node_path15.resolve)((0, import_node_path15.dirname)(componentPath), templateUrl));
+        const templateKey = normalizeFileName2((0, import_node_path16.resolve)((0, import_node_path16.dirname)(componentPath), templateUrl));
         const components = this._components.getOrInsertComputed(templateKey, () => /* @__PURE__ */ new Map());
         components.getOrInsertComputed(componentPath, () => []).push(className);
         templates.add(templateKey);
@@ -37704,7 +38092,7 @@ var Debouncer = class {
     this.cancel(key);
     this._timers.set(key, setTimeout(() => {
       this._timers.delete(key);
-      new Promise((resolve7) => resolve7(task())).catch(this._onError);
+      new Promise((resolve8) => resolve8(task())).catch(this._onError);
     }, this._delay));
   }
   /**
@@ -38125,6 +38513,7 @@ function toCompletionItemKind(kind) {
 var TEMPLATE_SUFFIX = ".xd.component.html";
 var TYPESCRIPT_SUFFIX = ".ts";
 var XAENDAR_CONFIG_FILE = "xaendar.json";
+var PACKAGE_FILE = /^package(-lock)?\.json$/;
 var PROJECT_CONFIG_FILE = /^[jt]sconfig.*\.json$/;
 var DECORATOR_FILE = /\.(html|css|scss|sass|less)$/;
 var WATCHERS = [
@@ -38133,6 +38522,9 @@ var WATCHERS = [
   { globPattern: "**/*.ts", kind: import_node48.WatchKind.Change },
   { globPattern: "**/*.{html,css,scss,sass,less}", kind: import_node48.WatchKind.Change },
   { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: import_node48.WatchKind.Change },
+  // The extensions of the compiler a project depends on
+  { globPattern: "**/package.json", kind: import_node48.WatchKind.Change },
+  { globPattern: "**/package-lock.json", kind: import_node48.WatchKind.Change },
   { globPattern: "**/tsconfig*.json", kind: import_node48.WatchKind.Change },
   { globPattern: "**/jsconfig*.json", kind: import_node48.WatchKind.Change }
 ];
@@ -38165,6 +38557,33 @@ var XaendarLanguageServer = class {
    */
   _analyses = /* @__PURE__ */ new Map();
   /**
+   * The compiler extensions of each project, loaded before its templates are analyzed.
+   */
+  _projects = new ProjectExtensions({
+    error: (error) => this._logError(error),
+    warn: (message) => this._connection.console.warn(message),
+    watch: (files) => void this._watchExtensionFiles(files)
+  });
+  /**
+   * The errors the extensions threw from their functions for the editor, already logged: each one is logged once, until
+   * the extensions are loaded again.
+   */
+  _reportedExtensionErrors = /* @__PURE__ */ new Set();
+  /**
+   * The modules of the extensions the client was asked to watch.
+   */
+  _watchedExtensionFiles = /* @__PURE__ */ new Set();
+  /**
+   * Told of the errors the extensions throw from their functions for the editor: logs them, once each.
+   */
+  _reportExtensionError = (error, extension, hook) => {
+    const key = `${extension}\0${hook}\0${error instanceof Error ? error.message : String(error)}`;
+    if (!this._reportedExtensionErrors.has(key)) {
+      this._reportedExtensionErrors.add(key);
+      this._logError(`The compiler extension "${extension}" failed in ${hook}, which is skipped for the request: ${error instanceof Error ? error.stack : String(error)}`);
+    }
+  };
+  /**
    * The absolute paths of the workspace folders.
    */
   _workspaceRoots = new Array();
@@ -38172,6 +38591,11 @@ var XaendarLanguageServer = class {
    * Whether the client answers the requests for its settings.
    */
   _hasConfiguration = false;
+  /**
+   * Whether the client takes a folder and a pattern as the pattern of a watcher, which the modules of the compiler
+   * extensions are watched with.
+   */
+  _watchesRelativePatterns = false;
   /**
    * Whether the client watches the files the server asks for: without it the components of a template are looked for
    * next to it when the index has none.
@@ -38211,6 +38635,7 @@ var XaendarLanguageServer = class {
     this._workspaceRoots = workspaceFolders?.map(({ uri }) => fromUri(uri)) ?? (rootUri ? [fromUri(rootUri)] : []);
     this._hasConfiguration = !!capabilities?.workspace?.configuration;
     this._watchesFiles = !!capabilities?.workspace?.didChangeWatchedFiles?.dynamicRegistration;
+    this._watchesRelativePatterns = !!capabilities?.workspace?.didChangeWatchedFiles?.relativePatternSupport;
     this._reportsWorkspaceFolders = !!capabilities?.workspace?.workspaceFolders;
     return {
       capabilities: {
@@ -38325,12 +38750,18 @@ var XaendarLanguageServer = class {
     for (let i2 = 0; i2 < changes.length; i2++) {
       const { uri, type } = changes[i2];
       const fileName = fromUri(uri);
-      if ((0, import_node_path16.basename)(fileName) === XAENDAR_CONFIG_FILE) {
+      if ((0, import_node_path17.basename)(fileName) === XAENDAR_CONFIG_FILE) {
+        this._dropExtensions();
         this._scheduleOpenTemplatesValidation();
         this._scheduleOpenComponentsValidation();
         continue;
       }
-      if (PROJECT_CONFIG_FILE.test((0, import_node_path16.basename)(fileName))) {
+      if (PACKAGE_FILE.test((0, import_node_path17.basename)(fileName)) || this._projects.watches(fileName)) {
+        this._dropExtensions();
+        this._scheduleOpenTemplatesValidation();
+        continue;
+      }
+      if (PROJECT_CONFIG_FILE.test((0, import_node_path17.basename)(fileName))) {
         this._analyses.clear();
         this._scheduleOpenTemplatesValidation();
         this._scheduleOpenComponentsValidation();
@@ -38368,7 +38799,7 @@ var XaendarLanguageServer = class {
       return this._toLocations(await getComponentDefinition(fromUri(document2.uri), document2.getText(), offset), document2);
     }
     const analysis = (await this._getAnalysis(document2))?.analysis;
-    return analysis ? this._toLocations(getTemplateDefinition(analysis, offset), document2) : [];
+    return analysis ? this._toLocations(getTemplateDefinition(analysis, offset, this._reportExtensionError), document2) : [];
   }
   /**
    * Shows the signature and the JSDoc of the component, directive, property, event or symbol of an expression under
@@ -38383,7 +38814,7 @@ var XaendarLanguageServer = class {
       return null;
     }
     const analysis = await this._getCurrentAnalysis(document2);
-    const hover = analysis && getTemplateHover(analysis, document2.offsetAt(position));
+    const hover = analysis && getTemplateHover(analysis, document2.offsetAt(position), this._reportExtensionError);
     return hover ? { contents: { kind: import_node48.MarkupKind.Markdown, value: hover.contents }, range: toRange(document2, hover.span) } : null;
   }
   /**
@@ -38433,11 +38864,12 @@ var XaendarLanguageServer = class {
     if (!document2 || !isTemplate(document2)) {
       return [];
     }
+    const registry = await this._projects.get(fromUri(document2.uri));
     const formatting = getTemplateFormatting(document2.getText(), {
       indent: options.insertSpaces ? " ".repeat(options.tabSize) : "	",
       indentWidth: options.tabSize,
       printWidth: await this._getPrintWidth(document2.uri)
-    });
+    }, registry);
     return formatting ? [{ range: toRange(document2, formatting.span), newText: formatting.newText }] : [];
   }
   /**
@@ -38463,7 +38895,7 @@ var XaendarLanguageServer = class {
     const builder = new import_node48.SemanticTokensBuilder();
     const document2 = this._documents.get(textDocument.uri);
     const analysis = document2 && await this._getCurrentAnalysis(document2);
-    const tokens = analysis ? getTemplateSemanticTokens(analysis) : [];
+    const tokens = analysis ? getTemplateSemanticTokens(analysis, this._reportExtensionError) : [];
     for (let i2 = 0; i2 < tokens.length; i2++) {
       const { span, type, modifiers } = tokens[i2];
       const { line: line2, character } = document2.positionAt(span.start);
@@ -38496,7 +38928,8 @@ var XaendarLanguageServer = class {
     const offset = document2.offsetAt(position);
     const templatePath = fromUri(document2.uri);
     const components = this._registry.resolve(templatePath);
-    const completions = isTemplate(document2) ? getTemplateImportPathCompletions(templatePath, document2.getText(), offset) ?? await getTemplateImportCompletions(templatePath, document2.getText(), offset) ?? await getTemplateContentTemplateCompletions(templatePath, document2.getText(), offset) ?? await getTemplateSelectorCompletions(templatePath, document2.getText(), offset) ?? getTemplateKeywordCompletions(templatePath, document2.getText(), offset) ?? getTemplateTriggerCompletions(document2.getText(), offset) ?? await getTemplateExportPartsCompletions(templatePath, document2.getText(), offset) ?? getTemplateStyleCompletions(document2.getText(), offset) ?? getTemplateKeyEventCompletions(document2.getText(), offset) ?? await getTemplateSourceBindingCompletions(templatePath, document2.getText(), offset) ?? (components && await getTemplateExpressionCompletions(templatePath, document2.getText(), offset, components, context?.triggerCharacter)) : void 0;
+    const registry = isTemplate(document2) ? await this._projects.get(templatePath) : void 0;
+    const completions = isTemplate(document2) ? getTemplateImportPathCompletions(templatePath, document2.getText(), offset) ?? await getTemplateImportCompletions(templatePath, document2.getText(), offset) ?? await getTemplateContentTemplateCompletions(templatePath, document2.getText(), offset, registry) ?? await getTemplateSelectorCompletions(templatePath, document2.getText(), offset, registry) ?? getTemplateKeywordCompletions(templatePath, document2.getText(), offset, registry) ?? getTemplateTriggerCompletions(document2.getText(), offset, registry) ?? await getTemplateExportPartsCompletions(templatePath, document2.getText(), offset, registry) ?? getTemplateStyleCompletions(document2.getText(), offset, registry) ?? getTemplateKeyEventCompletions(document2.getText(), offset, registry) ?? await getTemplateSourceBindingCompletions(templatePath, document2.getText(), offset, registry) ?? (components && await getTemplateExpressionCompletions(templatePath, document2.getText(), offset, components, context?.triggerCharacter, registry)) : void 0;
     if (completions) {
       return this._toCompletionItems(completions, document2);
     }
@@ -38525,15 +38958,16 @@ var XaendarLanguageServer = class {
     const templatePath = fromUri(uri);
     let components = this._registry.resolve(templatePath);
     if (document2 && !components && !this._watchesFiles) {
-      await this._registry.indexFolder((0, import_node_path16.dirname)(templatePath), false);
+      await this._registry.indexFolder((0, import_node_path17.dirname)(templatePath), false);
       components = this._registry.resolve(templatePath);
     }
     if (!document2 || !components) {
       await this._connection.sendDiagnostics({ uri, diagnostics: [] });
       return void 0;
     }
+    const registry = await this._projects.get(templatePath);
     const { version } = document2;
-    const result = await analyzeTemplate(templatePath, document2.getText(), components);
+    const result = await analyzeTemplate(templatePath, document2.getText(), components, registry);
     this._analyses.set(uri, { version, result });
     await this._connection.sendDiagnostics({
       uri,
@@ -38592,6 +39026,38 @@ var XaendarLanguageServer = class {
   async _getCurrentAnalysis(document2) {
     const analysis = (await this._getAnalysis(document2))?.analysis;
     return analysis?.source === document2.getText() ? analysis : void 0;
+  }
+  /**
+   * Forgets the compiler extensions loaded, so that the templates are analyzed with the ones their projects have now,
+   * and what the editor knows of the templates analyzed with the former ones, which the caller validates again.
+   */
+  _dropExtensions() {
+    this._projects.invalidate();
+    this._reportedExtensionErrors.clear();
+    this._analyses.clear();
+  }
+  /**
+   * Asks the client to watch the modules the compiler extensions of a project are loaded from, which are reloaded when
+   * one changes. A client that cannot watch a file outside a pattern of its own (the Claude plugin has none) is not asked:
+   * it reloads them when the server starts again.
+   *
+   * @param files - The paths of the modules, the ones already watched left out.
+   */
+  async _watchExtensionFiles(files) {
+    const added = this._watchesFiles && this._watchesRelativePatterns ? files.filter((file) => !this._watchedExtensionFiles.has(file)) : [];
+    if (!added.length) {
+      return;
+    }
+    for (let i2 = 0; i2 < added.length; i2++) {
+      this._watchedExtensionFiles.add(added[i2]);
+    }
+    try {
+      await this._connection.client.register(import_node48.DidChangeWatchedFilesNotification.type, {
+        watchers: added.map((file) => ({ globPattern: { baseUri: (0, import_node_url2.pathToFileURL)((0, import_node_path17.dirname)(file)).href, pattern: (0, import_node_path17.basename)(file) }, kind: import_node48.WatchKind.Create | import_node48.WatchKind.Change | import_node48.WatchKind.Delete }))
+      });
+    } catch (error) {
+      this._logError(error);
+    }
   }
   /**
    * Logs in the output of the client an error thrown while handling a document, instead of ending the process.
@@ -38711,7 +39177,7 @@ var XaendarLanguageServer = class {
    * @returns `true` if the index covers it.
    */
   _isIndexed(path) {
-    return this._workspaceRoots.some((root) => (0, import_node_path16.relative)(root, path).split(import_node_path16.sep).every((segment) => !segment.startsWith(".") && segment !== "node_modules" && segment !== "dist"));
+    return this._workspaceRoots.some((root) => (0, import_node_path17.relative)(root, path).split(import_node_path17.sep).every((segment) => !segment.startsWith(".") && segment !== "node_modules" && segment !== "dist"));
   }
   /**
    * Schedules the validation of every open template.

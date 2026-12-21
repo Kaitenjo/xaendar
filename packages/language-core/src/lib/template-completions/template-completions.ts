@@ -221,6 +221,9 @@ export async function getTemplateExpressionCompletions(templatePath: string, sou
  * The blocks of the rendering on the server are left out when the nearest `xaendar.json` declares no `ssr`, as the
  * type-check rejects them there: without the file where the project renders is not known, and they are proposed.
  *
+ * The keywords of the blocks the extensions of the compiler add follow, as they describe them (`ExtensionEditor.keywords`):
+ * the detail shown beside them, and the snippet writing the block after its `@` (`insert`, the keyword alone by default).
+ *
  * @param templatePath - The path of the template.
  * @param source - The current source of the template.
  * @param offset - The offset in the template.
@@ -233,9 +236,9 @@ export function getTemplateKeywordCompletions(templatePath: string, source: stri
     return undefined;
   }
 
-  const { keywords, span, clientPlaceholder } = context;
+  const { keywords, span, clientPlaceholder, extensions = [] } = context;
   const available = readSsr(dirname(templatePath)) === false ? keywords.filter(keyword => !isServerKeyword(keyword, !!clientPlaceholder)) : keywords;
-  return available.map((keyword, index): TemplateCompletion => ({
+  const completions = available.map((keyword, index): TemplateCompletion => ({
     name: `@${keyword}`,
     kind: ScriptElementKind.keyword,
     sortText: String(index),
@@ -243,6 +246,21 @@ export function getTemplateKeywordCompletions(templatePath: string, source: stri
     snippet: KEYWORD_SNIPPETS[keyword],
     retrigger: RETRIGGERING_KEYWORDS.has(keyword)
   }));
+
+  // The keywords of the extensions come after the ones of the compiler, in the order the extensions describe them
+  for (let i = 0; i < extensions.length; i++) {
+    const { keyword, detail, insert } = extensions[i];
+    completions.push({
+      name: `@${keyword}`,
+      kind: ScriptElementKind.keyword,
+      sortText: String(available.length + i),
+      detail,
+      replacementSpan: span,
+      snippet: insert === undefined ? undefined : `@${insert}`
+    });
+  }
+
+  return completions;
 }
 
 /**

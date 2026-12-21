@@ -408,6 +408,17 @@ all its stages.
   a project with none compiles as before. `language-core` takes the registry as an optional parameter of its analyses
   and reads the list with `readCompilerExtensions`, but loads nothing: the language server passes none until part (c).
   A library's templates needing an extension on the consumer's side are out of scope.
+  **(c) done:** the language server loads the extensions of the project of each template (`ProjectExtensions`: the
+  folder of the nearest `package.json` with the list of the nearest `xaendar.json`, `loadCompilerExtensions`, one
+  registry per project, none global) before analyzing it, and gives it to every analysis, completion and the formatting;
+  a failing load is logged and the project goes on without them. The bundle keeps the dynamic `import()` of the module
+  of an extension (checked on `server.cjs` and on the server of the VS Code extension with a real ESM module). The server
+  watches `package.json`, `package-lock.json`, `xaendar.json` and the modules of the extensions: a change drops the
+  loads and validates the open templates again; a module changed since it was loaded is warned once ("reload the
+  window"). The editor surfaces: the keywords of the extensions in the completions, and `editor.hover`,
+  `editor.definition` and `editor.semanticTokens` (new in `ExtensionEditor`), each wrapped so that a throwing one is
+  logged once and skipped. Left to (d) and (e): the `i18n` extension, the rules of writing an extension, the plugin and
+  the guide.
 
 **Step 2: done.** The parser takes `i18n` and `i18n.<attribute>` out of the attributes into `ElementNode.i18n` and
 `ElementNode.i18nAttributes` (`I18nMarker`: meaning, description, id, span), validated (written once, static, not in a

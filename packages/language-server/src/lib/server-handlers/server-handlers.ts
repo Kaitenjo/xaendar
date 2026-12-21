@@ -1,8 +1,10 @@
-import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
+import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type ExtensionErrorReporter, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
 import { stat } from 'node:fs/promises';
 import { basename, dirname, relative, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 import { type CodeAction, CodeActionKind, type CodeActionParams, type CompletionItem, type CompletionParams, type Connection, type DefinitionParams, type Diagnostic, DiagnosticSeverity, DiagnosticTag, DidChangeWatchedFilesNotification, type DidChangeWatchedFilesParams, type DocumentFormattingParams, FileChangeType, type FileSystemWatcher, type Hover, type HoverParams, type InitializeParams, type InitializeResult, InsertTextFormat, type LocationLink, MarkupKind, type SemanticTokens, SemanticTokensBuilder, type SemanticTokensParams, type TextDocuments, TextDocumentSyncKind, type TextEdit, WatchKind, type WorkspaceFoldersChangeEvent } from 'vscode-languageserver/node';
+import { ProjectExtensions } from '../project-extensions/project-extensions';
 import { COMPONENT_FILE_SUFFIX, TemplateRegistry } from '../template-registry/template-registry';
 import type { DocumentAnalysis } from '../types/document-analysis.type';
 import { Debouncer } from '../utils/debounce/debounce.utils';
@@ -24,6 +26,12 @@ const TYPESCRIPT_SUFFIX = '.ts';
 const XAENDAR_CONFIG_FILE = 'xaendar.json';
 
 /**
+ * The files of a project whose change can change its compiler extensions: the dependencies providing them are declared in
+ * its `package.json`, and installed from its lock file.
+ */
+const PACKAGE_FILE = /^package(-lock)?\.json$/;
+
+/**
  * The configuration files of a TypeScript project, whose compiler options the templates are checked with.
  */
 const PROJECT_CONFIG_FILE = /^[jt]sconfig.*\.json$/;
@@ -42,6 +50,9 @@ const WATCHERS: FileSystemWatcher[] = [
   { globPattern: '**/*.ts', kind: WatchKind.Change },
   { globPattern: '**/*.{html,css,scss,sass,less}', kind: WatchKind.Change },
   { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: WatchKind.Change },
+  // The extensions of the compiler a project depends on
+  { globPattern: '**/package.json', kind: WatchKind.Change },
+  { globPattern: '**/package-lock.json', kind: WatchKind.Change },
   { globPattern: '**/tsconfig*.json', kind: WatchKind.Change },
   { globPattern: '**/jsconfig*.json', kind: WatchKind.Change }
 ];
@@ -80,6 +91,34 @@ export class XaendarLanguageServer {
    */
   private readonly _analyses = new Map<string, DocumentAnalysis>();
   /**
+   * The compiler extensions of each project, loaded before its templates are analyzed.
+   */
+  private readonly _projects = new ProjectExtensions({
+    error: error => this._logError(error),
+    warn: message => this._connection.console.warn(message),
+    watch: files => void this._watchExtensionFiles(files)
+  });
+  /**
+   * The errors the extensions threw from their functions for the editor, already logged: each one is logged once, until
+   * the extensions are loaded again.
+   */
+  private readonly _reportedExtensionErrors = new Set<string>();
+  /**
+   * The modules of the extensions the client was asked to watch.
+   */
+  private readonly _watchedExtensionFiles = new Set<string>();
+  /**
+   * Told of the errors the extensions throw from their functions for the editor: logs them, once each.
+   */
+  private readonly _reportExtensionError: ExtensionErrorReporter = (error, extension, hook) => {
+    // Told apart by what they say: the stack of the same error differs from a request to the next
+    const key = `${extension}\0${hook}\0${error instanceof Error ? error.message : String(error)}`;
+    if (!this._reportedExtensionErrors.has(key)) {
+      this._reportedExtensionErrors.add(key);
+      this._logError(`The compiler extension "${extension}" failed in ${hook}, which is skipped for the request: ${error instanceof Error ? error.stack : String(error)}`);
+    }
+  };
+  /**
    * The absolute paths of the workspace folders.
    */
   private _workspaceRoots = new Array<string>();
@@ -87,6 +126,11 @@ export class XaendarLanguageServer {
    * Whether the client answers the requests for its settings.
    */
   private _hasConfiguration = false;
+  /**
+   * Whether the client takes a folder and a pattern as the pattern of a watcher, which the modules of the compiler
+   * extensions are watched with.
+   */
+  private _watchesRelativePatterns = false;
   /**
    * Whether the client watches the files the server asks for: without it the components of a template are looked for
    * next to it when the index has none.
@@ -137,6 +181,7 @@ export class XaendarLanguageServer {
     this._workspaceRoots = workspaceFolders?.map(({ uri }) => fromUri(uri)) ?? (rootUri ? [fromUri(rootUri)] : []);
     this._hasConfiguration = !!capabilities?.workspace?.configuration;
     this._watchesFiles = !!capabilities?.workspace?.didChangeWatchedFiles?.dynamicRegistration;
+    this._watchesRelativePatterns = !!capabilities?.workspace?.didChangeWatchedFiles?.relativePatternSupport;
     this._reportsWorkspaceFolders = !!capabilities?.workspace?.workspaceFolders;
 
     return {
@@ -265,8 +310,17 @@ export class XaendarLanguageServer {
       const fileName = fromUri(uri);
       // Its ssr decides whether the blocks of the templates and the ssr option of the decorators are allowed
       if (basename(fileName) === XAENDAR_CONFIG_FILE) {
+        // It lists the compiler extensions of the project
+        this._dropExtensions();
         this._scheduleOpenTemplatesValidation();
         this._scheduleOpenComponentsValidation();
+        continue;
+      }
+
+      // The dependencies providing the compiler extensions, and the modules of the extensions
+      if (PACKAGE_FILE.test(basename(fileName)) || this._projects.watches(fileName)) {
+        this._dropExtensions();
+        this._scheduleOpenTemplatesValidation();
         continue;
       }
 
@@ -316,7 +370,7 @@ export class XaendarLanguageServer {
     }
 
     const analysis = (await this._getAnalysis(document))?.analysis;
-    return analysis ? this._toLocations(getTemplateDefinition(analysis, offset), document) : [];
+    return analysis ? this._toLocations(getTemplateDefinition(analysis, offset, this._reportExtensionError), document) : [];
   }
 
   /**
@@ -333,7 +387,7 @@ export class XaendarLanguageServer {
     }
 
     const analysis = await this._getCurrentAnalysis(document);
-    const hover = analysis && getTemplateHover(analysis, document.offsetAt(position));
+    const hover = analysis && getTemplateHover(analysis, document.offsetAt(position), this._reportExtensionError);
     return hover ? { contents: { kind: MarkupKind.Markdown, value: hover.contents }, range: toRange(document, hover.span) } : null;
   }
 
@@ -390,11 +444,12 @@ export class XaendarLanguageServer {
       return [];
     }
 
+    const registry = await this._projects.get(fromUri(document.uri));
     const formatting = getTemplateFormatting(document.getText(), {
       indent: options.insertSpaces ? ' '.repeat(options.tabSize) : '\t',
       indentWidth: options.tabSize,
       printWidth: await this._getPrintWidth(document.uri)
-    });
+    }, registry);
 
     return formatting ? [{ range: toRange(document, formatting.span), newText: formatting.newText }] : [];
   }
@@ -425,7 +480,7 @@ export class XaendarLanguageServer {
     const document = this._documents.get(textDocument.uri);
     const analysis = document && await this._getCurrentAnalysis(document);
 
-    const tokens = analysis ? getTemplateSemanticTokens(analysis) : [];
+    const tokens = analysis ? getTemplateSemanticTokens(analysis, this._reportExtensionError) : [];
     for (let i = 0; i < tokens.length; i++) {
       const { span, type, modifiers } = tokens[i];
       const { line, character } = document!.positionAt(span.start);
@@ -461,18 +516,20 @@ export class XaendarLanguageServer {
     const offset = document.offsetAt(position);
     const templatePath = fromUri(document.uri);
     const components = this._registry.resolve(templatePath);
+    // The syntax the extensions add is read by every completion: the project is loaded first
+    const registry = isTemplate(document) ? await this._projects.get(templatePath) : undefined;
     const completions = isTemplate(document)
       ? getTemplateImportPathCompletions(templatePath, document.getText(), offset)
         ?? await getTemplateImportCompletions(templatePath, document.getText(), offset)
-        ?? await getTemplateContentTemplateCompletions(templatePath, document.getText(), offset)
-        ?? await getTemplateSelectorCompletions(templatePath, document.getText(), offset)
-        ?? getTemplateKeywordCompletions(templatePath, document.getText(), offset)
-        ?? getTemplateTriggerCompletions(document.getText(), offset)
-        ?? await getTemplateExportPartsCompletions(templatePath, document.getText(), offset)
-        ?? getTemplateStyleCompletions(document.getText(), offset)
-        ?? getTemplateKeyEventCompletions(document.getText(), offset)
-        ?? await getTemplateSourceBindingCompletions(templatePath, document.getText(), offset)
-        ?? (components && await getTemplateExpressionCompletions(templatePath, document.getText(), offset, components, context?.triggerCharacter))
+        ?? await getTemplateContentTemplateCompletions(templatePath, document.getText(), offset, registry)
+        ?? await getTemplateSelectorCompletions(templatePath, document.getText(), offset, registry)
+        ?? getTemplateKeywordCompletions(templatePath, document.getText(), offset, registry)
+        ?? getTemplateTriggerCompletions(document.getText(), offset, registry)
+        ?? await getTemplateExportPartsCompletions(templatePath, document.getText(), offset, registry)
+        ?? getTemplateStyleCompletions(document.getText(), offset, registry)
+        ?? getTemplateKeyEventCompletions(document.getText(), offset, registry)
+        ?? await getTemplateSourceBindingCompletions(templatePath, document.getText(), offset, registry)
+        ?? (components && await getTemplateExpressionCompletions(templatePath, document.getText(), offset, components, context?.triggerCharacter, registry))
       : undefined;
     if (completions) {
       return this._toCompletionItems(completions, document);
@@ -516,8 +573,10 @@ export class XaendarLanguageServer {
       return undefined;
     }
 
+    // Loaded before the text and the version are read: the template may change while the extensions load
+    const registry = await this._projects.get(templatePath);
     const { version } = document;
-    const result = await analyzeTemplate(templatePath, document.getText(), components);
+    const result = await analyzeTemplate(templatePath, document.getText(), components, registry);
     this._analyses.set(uri, { version, result });
 
     await this._connection.sendDiagnostics({
@@ -586,6 +645,42 @@ export class XaendarLanguageServer {
   private async _getCurrentAnalysis(document: TextDocument): Promise<TemplateAnalysis | undefined> {
     const analysis = (await this._getAnalysis(document))?.analysis;
     return analysis?.source === document.getText() ? analysis : undefined;
+  }
+
+  /**
+   * Forgets the compiler extensions loaded, so that the templates are analyzed with the ones their projects have now,
+   * and what the editor knows of the templates analyzed with the former ones, which the caller validates again.
+   */
+  private _dropExtensions(): void {
+    this._projects.invalidate();
+    this._reportedExtensionErrors.clear();
+    this._analyses.clear();
+  }
+
+  /**
+   * Asks the client to watch the modules the compiler extensions of a project are loaded from, which are reloaded when
+   * one changes. A client that cannot watch a file outside a pattern of its own (the Claude plugin has none) is not asked:
+   * it reloads them when the server starts again.
+   *
+   * @param files - The paths of the modules, the ones already watched left out.
+   */
+  private async _watchExtensionFiles(files: readonly string[]): Promise<void> {
+    const added = this._watchesFiles && this._watchesRelativePatterns ? files.filter(file => !this._watchedExtensionFiles.has(file)) : [];
+    if (!added.length) {
+      return;
+    }
+
+    for (let i = 0; i < added.length; i++) {
+      this._watchedExtensionFiles.add(added[i]);
+    }
+
+    try {
+      await this._connection.client.register(DidChangeWatchedFilesNotification.type, {
+        watchers: added.map(file => ({ globPattern: { baseUri: pathToFileURL(dirname(file)).href, pattern: basename(file) }, kind: WatchKind.Create | WatchKind.Change | WatchKind.Delete }))
+      });
+    } catch (error) {
+      this._logError(error);
+    }
   }
 
   /**

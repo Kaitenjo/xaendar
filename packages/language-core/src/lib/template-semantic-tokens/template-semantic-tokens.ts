@@ -1,5 +1,7 @@
-import { forEachExpressionChild, getTemplateSpan, readHandlerHead, type Span, walkTemplate } from '@xaendar/compiler';
+import { type ExtensionNode, type ExtensionRegistry, forEachExpressionChild, getTemplateSpan, readHandlerHead, type Span, walkTemplate } from '@xaendar/compiler';
 import { isIdentifier, isPropertyAccessExpression, isPropertyAssignment, type Node } from 'typescript';
+import { callExtension } from '../utils/extension-editor/extension-editor.utils';
+import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateSemanticTokenModifier } from '../types/template-semantic-token-modifier.type';
 import type { TemplateSemanticTokenType } from '../types/template-semantic-token-type.type';
@@ -26,10 +28,14 @@ export const TEMPLATE_SEMANTIC_TOKEN_MODIFIERS = ['readonly'] as const;
  *
  * The tag names, of components too, and the native attributes and events are left to the grammar.
  *
+ * The extensions of the compiler color the parts of their own nodes (see `ExtensionEditor.semanticTokens`) with the types
+ * and the modifiers of the legend: a token with another one, or with an empty span, is left out and reported.
+ *
  * @param analysis - The analysis of the template.
+ * @param report - Told of the errors the extensions throw, and of the tokens they write out of the legend, which are skipped.
  * @returns The semantic tokens.
  */
-export function getTemplateSemanticTokens({ ast, metadatas, registry }: TemplateAnalysis): TemplateSemanticToken[] {
+export function getTemplateSemanticTokens({ ast, metadatas, registry }: TemplateAnalysis, report?: ExtensionErrorReporter): TemplateSemanticToken[] {
   const tokens = new Array<TemplateSemanticToken>();
   walkTemplate(ast, metadatas, {
     attribute: (node, owner) => {
@@ -73,10 +79,32 @@ export function getTemplateSemanticTokens({ ast, metadatas, registry }: Template
     // The name a @render calls: an expression it calls is visited as one
     render: node => isIdentifier(node.calleeExpression) && addToken(tokens, node.calleeSpan, 'function'),
     let: node => addToken(tokens, node.nameSpan, 'variable', ['readonly']),
-    expression: (expression, variables) => collectVariableReads(expression, expression, variables, span => addToken(tokens, span, 'variable', ['readonly']))
+    expression: (expression, variables) => collectVariableReads(expression, expression, variables, span => addToken(tokens, span, 'variable', ['readonly'])),
+    extensionNode: node => collectExtensionTokens(tokens, node, registry, report)
   }, false, registry);
 
   return tokens.sort((first, second) => first.span.start - second.span.start);
+}
+
+/**
+ * Adds the semantic tokens an extension gives one of its nodes.
+ *
+ * @param tokens - The semantic tokens, filled.
+ * @param node - The node.
+ * @param registry - The compiler extensions of the project.
+ * @param report - Told of the errors and of the tokens out of the legend.
+ */
+function collectExtensionTokens(tokens: TemplateSemanticToken[], node: ExtensionNode, registry: ExtensionRegistry | undefined, report: ExtensionErrorReporter | undefined): void {
+  const semanticTokens = registry?.getEditor(node.extension)?.semanticTokens;
+  const given = semanticTokens && callExtension(node.extension, 'editor.semanticTokens', () => semanticTokens(node), report);
+  for (let i = 0; i < (given?.length ?? 0); i++) {
+    const { span, type, modifiers = [] } = given![i];
+    if (span.end > span.start && TEMPLATE_SEMANTIC_TOKEN_TYPES.includes(type) && modifiers.every(modifier => TEMPLATE_SEMANTIC_TOKEN_MODIFIERS.includes(modifier))) {
+      tokens.push({ span, type, modifiers: [...modifiers] });
+    } else {
+      report?.(new Error(`The token ${JSON.stringify({ span, type, modifiers })} is not valid: its span is empty, or its type or modifiers are not in the legend (${TEMPLATE_SEMANTIC_TOKEN_TYPES.join(', ')}; ${TEMPLATE_SEMANTIC_TOKEN_MODIFIERS.join(', ')})`), node.extension, 'editor.semanticTokens');
+    }
+  }
 }
 
 /**

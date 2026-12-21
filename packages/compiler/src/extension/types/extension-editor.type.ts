@@ -1,9 +1,16 @@
 import type { Dictionary } from '@xaendar/types';
+import type { ExtensionDefinitionFunction } from './extension-definition-function.type';
 import type { ExtensionEditorKeyword } from './extension-editor-keyword.type';
+import type { ExtensionHoverFunction } from './extension-hover-function.type';
 import type { ExtensionLayoutRule } from './extension-layout-rule.type';
+import type { ExtensionSemanticTokensFunction } from './extension-semantic-tokens-function.type';
 
 /**
- * What an extension gives the editor tooling.
+ * What an extension gives the editor tooling. The language server calls its functions for the nodes of the extension
+ * only, and wraps each call: one that throws is logged and skipped for the request, the editor answering as if the
+ * extension had nothing to say.
+ *
+ * Extensions run inside the language server, which bundles its own copy of TypeScript: they must not import `typescript`.
  */
 export type ExtensionEditor = {
   /**
@@ -16,4 +23,16 @@ export type ExtensionEditor = {
    * left as written. The blocks the generic lexer reads are laid out as the ones of the compiler.
    */
   layout?: Dictionary<string, ExtensionLayoutRule>;
+  /**
+   * What the editor shows when the cursor rests on a node of the extension, where it has nothing else to show.
+   */
+  hover?: ExtensionHoverFunction;
+  /**
+   * What the editor leads to from a node of the extension, where it has nowhere else to lead.
+   */
+  definition?: ExtensionDefinitionFunction;
+  /**
+   * What the editor colors in each node of the extension, with the legend of the language server.
+   */
+  semanticTokens?: ExtensionSemanticTokensFunction;
 };

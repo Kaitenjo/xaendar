@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { readCompilerExtensions, readCustomElements, readSecurity, readSsr, readStrictEvents } from './xaendar-config.utils';
+import { findCompilerExtensionsProject, readCompilerExtensions, readCustomElements, readSecurity, readSsr, readStrictEvents } from './xaendar-config.utils';
 
 let root: string;
 let counter = 0;
@@ -204,5 +204,34 @@ describe('readCompilerExtensions()', () => {
     expect(readCompilerExtensions(withoutField)).toBeUndefined();
     expect(readCompilerExtensions(notStrings)).toBeUndefined();
     expect(readCompilerExtensions(notList)).toBeUndefined();
+  });
+});
+
+describe('findCompilerExtensionsProject()', () => {
+  it('finds the folder of the nearest package.json, with the list of the nearest xaendar.json', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ compilerExtensions: ['./tools/extension.js'] }));
+    const app = join(dir, 'apps', 'web');
+    mkdirSync(join(app, 'src'), { recursive: true });
+    writeFileSync(join(app, 'package.json'), '{}');
+
+    expect(findCompilerExtensionsProject(join(app, 'src'))).toEqual({ projectDir: app, options: { compilerExtensions: ['./tools/extension.js'], configDir: dir } });
+  });
+
+  it('gives no list to a project whose xaendar.json lists none', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'package.json'), '{}');
+    writeFileSync(join(dir, 'xaendar.json'), '{}');
+
+    expect(findCompilerExtensionsProject(dir)).toEqual({ projectDir: dir, options: {} });
+  });
+
+  it('falls back on the folder of the xaendar.json without a package.json, and finds none without either', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ compilerExtensions: ['@acme/i18n'] }));
+    mkdirSync(join(dir, 'src'));
+
+    expect(findCompilerExtensionsProject(join(dir, 'src'))).toEqual({ projectDir: dir, options: { compilerExtensions: ['@acme/i18n'], configDir: dir } });
+    expect(findCompilerExtensionsProject(freshDir())).toBeUndefined();
   });
 });

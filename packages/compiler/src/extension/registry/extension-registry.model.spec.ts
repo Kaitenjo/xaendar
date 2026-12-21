@@ -107,6 +107,12 @@ describe('ExtensionRegistry', () => {
       expect(registry.getLayoutRule('nothing')).toBeUndefined();
     });
 
+    it('finds what an extension gives the editor', () => {
+      expect(registry.getEditor('@acme/fake')).toBe(fakeExtension.editor);
+      expect(registry.getEditor('another')).toBeUndefined();
+      expect(createRegistry([block()]).getEditor('a')).toBeUndefined();
+    });
+
     it('finds the block a branch follows', () => {
       expect(registry.getBranchParent('@acme/fake', 'other')).toBe('shout');
       expect(registry.getBranchParent('@acme/fake', 'shout')).toBeUndefined();

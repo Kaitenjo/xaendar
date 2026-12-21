@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -96,9 +96,9 @@ describe('loadCompilerExtensions()', () => {
     expect(registry.extensions).toEqual(extensions);
     expect(Object.isFrozen(extensions[0])).toBe(true);
     expect(sources).toEqual([
-      { extension: '@acme/alpha', package: '@acme/alpha', version: '', file: `${root}/app/node_modules/@acme/alpha/compiler.js`, listed: false },
-      { extension: '@acme/alpha-more', package: '@acme/alpha', version: '', file: `${root}/app/node_modules/@acme/alpha/compiler.js`, listed: false },
-      { extension: '@acme/zeta', package: '@acme/zeta', version: '2.1.0', file: `${root}/app/node_modules/@acme/zeta/compiler.js`, listed: false }
+      { extension: '@acme/alpha', package: '@acme/alpha', version: '', file: `${root}/app/node_modules/@acme/alpha/compiler.js`, mtimeMs: statSync(`${root}/app/node_modules/@acme/alpha/compiler.js`).mtimeMs, listed: false },
+      { extension: '@acme/alpha-more', package: '@acme/alpha', version: '', file: `${root}/app/node_modules/@acme/alpha/compiler.js`, mtimeMs: statSync(`${root}/app/node_modules/@acme/alpha/compiler.js`).mtimeMs, listed: false },
+      { extension: '@acme/zeta', package: '@acme/zeta', version: '2.1.0', file: `${root}/app/node_modules/@acme/zeta/compiler.js`, mtimeMs: statSync(`${root}/app/node_modules/@acme/zeta/compiler.js`).mtimeMs, listed: false }
     ]);
     expect(fingerprint).toMatch(/^@acme\/alpha@:.*compiler\.js:\d+(\.\d+)?\|@acme\/zeta@2\.1\.0:/);
   });

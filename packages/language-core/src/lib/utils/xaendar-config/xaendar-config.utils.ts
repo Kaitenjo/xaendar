@@ -1,6 +1,7 @@
 import type { LoadCompilerExtensionsOptions, SecurityOptions } from '@xaendar/compiler';
 import { dirname } from 'node:path';
 import { findConfigFile, readConfigFile, sys } from 'typescript';
+import type { CompilerExtensionsProject } from '../../types/compiler-extensions-project.type';
 import type { XaendarConfigFile } from '../../types/xaendar-config-file.type';
 import type { XaendarLibraryConfig } from '../../types/xaendar-library-config.type';
 import { normalizeFileName, resolvePosixPath } from '../path/path.utils';
@@ -81,6 +82,20 @@ export function readCompilerExtensions(fromDir: string): LoadCompilerExtensionsO
   const config = readConfig(fromDir);
   const list = config?.config.compilerExtensions;
   return Array.isArray(list) && list.every(item => typeof item === 'string') ? { compilerExtensions: list, configDir: config!.dir } : undefined;
+}
+
+/**
+ * Finds the project holding a template, which the language server loads the compiler extensions of: the folder of the
+ * nearest `package.json` (the dependencies providing an extension are found from it), else the one of the nearest
+ * `xaendar.json`, and what that file lists (see {@link readCompilerExtensions}). Nothing is read but the files naming them.
+ *
+ * @param fromDir - Directory to start searching from, typically the directory of the template.
+ * @returns The project, `undefined` when no `package.json` nor `xaendar.json` is found above the directory, where a
+ *   template has no extension to load.
+ */
+export function findCompilerExtensionsProject(fromDir: string): CompilerExtensionsProject | undefined {
+  const nearest = findConfigFile(fromDir, sys.fileExists, 'package.json') ?? findConfigFile(fromDir, sys.fileExists, 'xaendar.json');
+  return nearest ? { projectDir: dirname(nearest), options: readCompilerExtensions(fromDir) ?? {} } : undefined;
 }
 
 /**

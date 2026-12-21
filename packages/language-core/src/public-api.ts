@@ -13,10 +13,12 @@ export * from './lib/template-part-warnings/template-part-warnings';
 export * from './lib/template-semantic-tokens/template-semantic-tokens';
 export * from './lib/template-usage/template-usage';
 export * from './lib/template-warnings/template-warnings';
+export type * from './lib/types/compiler-extensions-project.type';
 export type * from './lib/types/component-diagnostic.type';
 export type * from './lib/types/component-usage.type';
 export type * from './lib/types/definition-target.type';
 export type * from './lib/types/export-candidate.type';
+export type * from './lib/types/extension-error-reporter.type';
 export type * from './lib/types/import-candidate.type';
 export type * from './lib/types/resolved-module.type';
 export type * from './lib/types/shim-class.type';
@@ -42,4 +44,4 @@ export { NOT_IMPORTABLE } from './lib/utils/module-entries/module-entries.utils'
 export * from './lib/utils/module-path/module-path.utils';
 export * from './lib/utils/path/path.utils';
 export * from './lib/utils/shim/shim.utils';
-export { readCompilerExtensions } from './lib/utils/xaendar-config/xaendar-config.utils';
+export { findCompilerExtensionsProject, readCompilerExtensions } from './lib/utils/xaendar-config/xaendar-config.utils';

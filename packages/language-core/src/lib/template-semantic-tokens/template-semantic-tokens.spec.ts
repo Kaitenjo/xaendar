@@ -1,6 +1,6 @@
-import { createRegistry } from '@xaendar/compiler';
+import { createRegistry, defineExtension, type ExtensionNode, type ExtensionSemanticToken } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { COUNTER_FIXTURE, createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import { getTemplateSemanticTokens, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES } from './template-semantic-tokens';
@@ -173,5 +173,48 @@ describe('getTemplateSemanticTokens of the syntax of a compiler extension', () =
       ['label', 'property'],
       ['loud', 'variable', 'readonly']
     ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateSemanticTokens with the tokens of a compiler extension', () => {
+  const source = '@shout (title) { inner } @other { none }';
+  const analyzeWith = async (semanticTokens: (node: ExtensionNode) => readonly ExtensionSemanticToken[] | undefined) =>
+    (await project.analyze(source, createRegistry([defineExtension({ ...fakeExtension, editor: { semanticTokens } })]))).analysis!;
+  const described = (analysis: Awaited<ReturnType<typeof analyzeWith>>, report?: () => void) => getTemplateSemanticTokens(analysis, report).map(({ span, type, modifiers }) => [source.slice(span.start, span.end), type, ...modifiers]);
+
+  it('adds what the extension colors in its nodes, sorted with the others', async () => {
+    const analysis = await analyzeWith(node => [
+      { span: { start: node.span.start, end: node.span.start + 6 }, type: 'decorator' },
+      { span: { start: source.indexOf('@other'), end: source.indexOf('@other') + 6 }, type: 'function', modifiers: ['readonly'] }
+    ]);
+
+    expect(described(analysis)).toEqual([['@shout', 'decorator'], ['@other', 'function', 'readonly']]);
+  }, TIMEOUT);
+
+  it('leaves out and reports the tokens out of the legend and the empty ones', async () => {
+    const report = vi.fn();
+    const analysis = await analyzeWith(() => [
+      { span: { start: 0, end: 6 }, type: 'keyword' as never },
+      { span: { start: 0, end: 6 }, type: 'variable', modifiers: ['deprecated' as never] },
+      { span: { start: 3, end: 3 }, type: 'variable' },
+      { span: { start: 0, end: 6 }, type: 'variable' }
+    ]);
+
+    expect(described(analysis, report)).toEqual([['@shout', 'variable']]);
+    expect(report).toHaveBeenCalledTimes(3);
+    expect(report.mock.calls[0]).toEqual([expect.objectContaining({ message: expect.stringContaining('not in the legend') }), '@acme/fake', 'editor.semanticTokens']);
+  }, TIMEOUT);
+
+  it('reports the error of an extension and colors the rest, as without it', async () => {
+    const report = vi.fn();
+    const analysis = await analyzeWith(() => { throw new Error('broken'); });
+
+    expect(described(analysis, report)).toEqual([]);
+    expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/fake', 'editor.semanticTokens');
+  }, TIMEOUT);
+
+  it('accepts an extension answering nothing, or giving the editor no function for the tokens', async () => {
+    expect(described(await analyzeWith(() => undefined))).toEqual([]);
+    expect(getTemplateSemanticTokens((await project.analyze(source, createRegistry([fakeExtension]))).analysis!)).toEqual([]);
   }, TIMEOUT);
 });

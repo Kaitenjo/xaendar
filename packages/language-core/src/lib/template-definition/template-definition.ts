@@ -2,8 +2,10 @@ import { type ComponentOrDirectiveMetadata, resolveShimPosition, type Span, type
 import { dirname } from 'node:path';
 import { type CompilerOptions, isIdentifier, isVariableStatement } from 'typescript';
 import type { DefinitionTarget } from '../types/definition-target.type';
+import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateDefinition } from '../types/template-definition.type';
+import { askExtensions } from '../utils/extension-editor/extension-editor.utils';
 import { resolveModulePath } from '../utils/module-path/module-path.utils';
 import { normalizeFileName } from '../utils/path/path.utils';
 import { findInnermostSpan, toTemplateSpan } from '../utils/template-span/template-span.utils';
@@ -17,13 +19,26 @@ import { findInnermostSpan, toTemplateSpan } from '../utils/template-span/templa
  * - an identifier of an expression or the handler of an event: what TypeScript finds in the shim, the variables
  *   declared by the template (e.g. the item of a `@for`) being reported in the template itself.
  *
+ * Where these find none, the extensions of the compiler are asked, the innermost node of one holding the offset first (see
+ * `ExtensionEditor.definition`).
+ *
  * @param analysis - The analysis of the template.
  * @param offset - The offset in the template.
+ * @param report - Told of the errors the extensions throw, which are skipped.
  * @returns The definitions found, none if the offset is not on a symbol.
  */
-export function getTemplateDefinition(analysis: TemplateAnalysis, offset: number): TemplateDefinition[] {
+export function getTemplateDefinition(analysis: TemplateAnalysis, offset: number, report?: ExtensionErrorReporter): TemplateDefinition[] {
   const target = findDefinitionTarget(analysis, offset);
-  return target ? [...target.definitions] : getTypeScriptDefinitions(analysis, offset);
+  const definitions = target ? [...target.definitions] : getTypeScriptDefinitions(analysis, offset);
+  if (definitions.length) {
+    return definitions;
+  }
+
+  const found = askExtensions(analysis, offset, 'editor.definition', (editor, node, context) => {
+    const extensionDefinitions = editor.definition?.(node, context);
+    return extensionDefinitions?.length ? extensionDefinitions : undefined;
+  }, report);
+  return found ? [...found] : [];
 }
 
 /**

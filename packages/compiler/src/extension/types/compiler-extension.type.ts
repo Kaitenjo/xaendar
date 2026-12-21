@@ -17,6 +17,10 @@ import type { ExtensionWalkFunction } from './extension-walk-function.type';
  *
  * Keeping the client and the server generator of a node consistent is up to the extension: the compiler checks only that
  * every node it registers has every stage (see `createRegistry`).
+ *
+ * The language server loads the module of an extension from the project, with a dynamic `import()` in its own process, and
+ * bundles its own copy of TypeScript: an extension must not import `typescript` (the nodes it handles carry the
+ * expressions already parsed).
  */
 export type CompilerExtension = {
   /**

@@ -1,0 +1,117 @@
+import { type ExtensionRegistry, loadCompilerExtensions, type LoadCompilerExtensionsOptions } from '@xaendar/compiler';
+import { findCompilerExtensionsProject, normalizeFileName } from '@xaendar/language-core';
+import { dirname, resolve } from 'node:path';
+import type { ProjectExtensionsHandlers } from '../types/project-extensions-handlers.type';
+import type { ProjectExtensionsState } from '../types/project-extensions-state.type';
+
+/**
+ * The compiler extensions of the projects a language server serves, one by project: the language service reads a template
+ * synchronously, so the server asks for the registry of its project (`get`) before analyzing it, and the load, a dynamic
+ * `import()` of code of the project, is made once and kept until a file that may change it changes (`invalidate`).
+ *
+ * A project is the folder of the nearest `package.json` of a template with the list its `xaendar.json` gives (see
+ * `findCompilerExtensionsProject`). Nothing here is global: two projects in one server have the registries of their own.
+ *
+ * Node never frees an ES module it imported: when the module of an extension changed, the new code is loaded under another
+ * URL, but what it imports keeps its old code, so the user is told to reload the window.
+ */
+export class ProjectExtensions {
+  /**
+   * What is held of each project, keyed by its folder, its `xaendar.json` folder and the list it gives.
+   */
+  private readonly _projects = new Map<string, ProjectExtensionsState>();
+
+  /**
+   * Creates the registry of the projects.
+   *
+   * @param _handlers - What it tells the server while it loads.
+   */
+  constructor(private readonly _handlers: ProjectExtensionsHandlers) { }
+
+  /**
+   * Gives the compiler extensions of the project holding a template, loading them the first time, and again after
+   * `invalidate`. An extension that cannot be loaded is logged and left out: the project is analyzed without any of them,
+   * the syntax they add shown as errors.
+   *
+   * @param templatePath - The path of the template.
+   * @returns The registry of the extensions, `undefined` for a template of no project, of a project without extensions
+   *   or whose extensions cannot be loaded: it is analyzed as before.
+   */
+  public get(templatePath: string): Promise<ExtensionRegistry | undefined> {
+    const project = findCompilerExtensionsProject(dirname(templatePath));
+    if (!project) {
+      return Promise.resolve(undefined);
+    }
+
+    const { projectDir, options } = project;
+    const key = [projectDir, options.configDir ?? '', ...options.compilerExtensions ?? []].join('\0');
+    const state = this._projects.getOrInsertComputed(key, () => ({ loading: undefined, loaded: new Map(), watched: new Set() }));
+    state.loading ??= this._load(state, projectDir, options);
+    return state.loading;
+  }
+
+  /**
+   * Forgets what was loaded, so that the next `get` of each project loads its extensions again: they are the same objects
+   * while nothing they come from changed (see `loadCompilerExtensions`).
+   */
+  public invalidate(): void {
+    for (const state of this._projects.values()) {
+      state.loading = undefined;
+    }
+  }
+
+  /**
+   * Tells whether a file is one the extensions of a project are loaded from, which the server reloads them when it changes.
+   *
+   * @param fileName - The path of the file.
+   * @returns `true` if it is.
+   */
+  public watches(fileName: string): boolean {
+    const key = normalizeFileName(fileName);
+    for (const { watched } of this._projects.values()) {
+      if (watched.has(key)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Loads the extensions of a project, logging what goes wrong.
+   *
+   * @param state - What is held of the project.
+   * @param projectDir - The folder of the project.
+   * @param options - What its `xaendar.json` lists.
+   * @returns The registry, `undefined` when the project has no extension or they cannot be loaded.
+   */
+  private async _load(state: ProjectExtensionsState, projectDir: string, options: LoadCompilerExtensionsOptions): Promise<ExtensionRegistry | undefined> {
+    try {
+      const { registry, sources } = await loadCompilerExtensions(projectDir, options);
+      const changed = new Set<string>();
+      for (const { extension, file, mtimeMs } of sources) {
+        const before = state.loaded.get(normalizeFileName(file));
+        if (before !== undefined && before !== mtimeMs) {
+          changed.add(extension);
+        }
+      }
+
+      if (changed.size) {
+        // The module is imported again under another URL, the modules it imports stay as they were
+        this._handlers.warn(`Xaendar: reload the window to load the new code of ${[...changed].join(', ')}: a module imported stays in memory, with the code it had`);
+      }
+
+      state.loaded = new Map(sources.map(({ file, mtimeMs }) => [normalizeFileName(file), mtimeMs]));
+      state.watched = new Set(state.loaded.keys());
+      this._handlers.watch(sources.map(({ file }) => file));
+      return registry.isEmpty ? undefined : registry;
+    } catch (error) {
+      this._handlers.error(new Error(`The compiler extensions of ${projectDir} cannot be loaded, the syntax they add is shown as errors: ${(error as Error).message}`, { cause: error }));
+      // The files `xaendar.json` lists are watched, so that fixing one loads the extensions again (the list comes with its folder)
+      const listed = (options.compilerExtensions ?? []).filter(specifier => specifier.startsWith('.')).map(specifier => resolve(options.configDir!, specifier));
+      state.watched = new Set(listed.map(normalizeFileName));
+      this._handlers.watch(listed);
+      return undefined;
+    }
+  }
+}

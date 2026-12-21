@@ -737,6 +737,11 @@ describe('the completions inside the blocks of a compiler extension', () => {
     const key = `${block}<div (keydown.`;
 
     expect(getTemplateKeywordCompletions(path(), keyword, keyword.length, registry)?.map(({ name }) => name)).toContain('@if');
+    const proposed = getTemplateKeywordCompletions(path(), keyword, keyword.length, registry)!;
+    expect(proposed.filter(({ name }) => name === '@shout' || name === '@bang' || name === '@other').map(({ name, kind, detail, snippet, sortText, replacementSpan }) => [name, kind, detail, snippet, sortText, replacementSpan])).toEqual([
+      ['@shout', 'keyword', 'Renders its content with a text in capitals', '@shout (${1:text}) {\n  $0\n}', String(proposed.length - 2), { start: block.length, end: keyword.length }],
+      ['@bang', 'keyword', undefined, undefined, String(proposed.length - 1), { start: block.length, end: keyword.length }]
+    ]);
     expect(getTemplateTriggerCompletions(trigger, trigger.length, registry)?.map(({ name }) => name)).toContain('idle');
     expect(getTemplateStyleCompletions(style, style.length, registry)?.map(({ name }) => name)).toContain('font-size');
     expect(getTemplateKeyEventCompletions(key, key.length, registry)?.map(({ name }) => name)).toContain('enter');
@@ -758,4 +763,32 @@ describe('the completions inside the blocks of a compiler extension', () => {
     expect((await getTemplateExportPartsCompletions(path(), parts, parts.length, registry))?.map(({ name }) => name)).toEqual(['label']);
     expect(await getTemplateContentTemplateCompletions(path(), contents, contents.length, registry)).toBeUndefined();
   }, TIMEOUT);
+});
+
+describe('the keywords of the extensions in getTemplateKeywordCompletions', () => {
+  const registry = createRegistry([fakeExtension]);
+  const path = () => project.path('src/app.html');
+
+  it('proposes them after the ones of the compiler, as their extension describes them', () => {
+    const source = '@';
+    const proposed = getTemplateKeywordCompletions(path(), source, 1, registry)!;
+
+    expect(proposed.slice(-2).map(({ name, detail, snippet }) => [name, detail, snippet])).toEqual([
+      ['@shout', 'Renders its content with a text in capitals', '@shout (${1:text}) {\n  $0\n}'],
+      ['@bang', undefined, undefined]
+    ]);
+    expect(proposed.map(({ sortText }) => sortText)).toEqual(proposed.map((_, index) => String(index)));
+  });
+
+  it('proposes the branches of an extension only after its block', () => {
+    const after = '@shout (title) { a } @';
+    const elsewhere = '@if (x) { a } @';
+
+    expect(getTemplateKeywordCompletions(path(), after, after.length, registry)?.map(({ name, detail }) => [name, detail]).filter(([name]) => name === '@other')).toEqual([['@other', 'Renders when the text of the @shout is empty']]);
+    expect(getTemplateKeywordCompletions(path(), elsewhere, elsewhere.length, registry)?.map(({ name }) => name)).not.toContain('@other');
+  });
+
+  it('proposes none without extensions', () => {
+    expect(getTemplateKeywordCompletions(path(), '@', 1)?.map(({ name }) => name)).not.toContain('@shout');
+  });
 });

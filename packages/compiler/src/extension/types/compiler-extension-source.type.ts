@@ -20,6 +20,11 @@ export type CompilerExtensionSource = {
    */
   readonly file: string;
   /**
+   * The time the module was modified at, as the fingerprint of the extensions holds it: the editor tells a module that
+   * changed since it was loaded by it.
+   */
+  readonly mtimeMs: number;
+  /**
    * Whether the `compilerExtensions` of the `xaendar.json` of the project list it, rather than a dependency of the project
    * providing it.
    */

@@ -1,8 +1,8 @@
-import { ASTNodeType, createRegistry } from '@xaendar/compiler';
+import { ASTNodeType, createRegistry, defineExtension } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
 import { readFileSync } from 'node:fs';
 import type { LanguageService } from 'typescript';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { COUNTER_FIXTURE, createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
@@ -234,5 +234,39 @@ describe('getTemplateDefinition in the blocks of a compiler extension', () => {
 
     expect(getTemplateDefinition(extended!, source.indexOf('my-child') + 2).map(({ fileName }) => fileName.replaceAll('\\\\', '/').split('/').pop())).toEqual(['child.ts']);
     expect(getTemplateDefinition(extended!, source.indexOf('label') + 2)).toHaveLength(1);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDefinition with the definition of a compiler extension', () => {
+  const source = '@import { Child } from \'./child\';\n@shout (title) { <my-child label="{loud}"></my-child> } @other { none }';
+  const origin = { start: source.indexOf('@shout'), end: source.indexOf('@shout') + 6 };
+  const definition = vi.fn((_node: unknown, { offset }: { offset: number }) => offset === origin.start + 1 ? [{ fileName: '/work/shout.ts', span: { start: 0, end: 5 }, origin }] : offset === origin.start + 2 ? [] : undefined);
+  const extended = defineExtension({ ...fakeExtension, editor: { definition } });
+
+  it('asks the extension where the compiler leads nowhere, for its nodes only', async () => {
+    const { analysis: extension } = await project.analyze(source, createRegistry([extended]));
+
+    expect(getTemplateDefinition(extension!, origin.start + 1)).toEqual([{ fileName: '/work/shout.ts', span: { start: 0, end: 5 }, origin }]);
+    // It leads nowhere, or the offset is in no node of the extension
+    expect(getTemplateDefinition(extension!, origin.start + 2)).toEqual([]);
+    expect(getTemplateDefinition(extension!, origin.start + 3)).toEqual([]);
+    expect(getTemplateDefinition(extension!, 2)).toEqual([]);
+  }, TIMEOUT);
+
+  it('leads where the compiler does before asking the extension', async () => {
+    definition.mockClear();
+    const { analysis: extension } = await project.analyze(source, createRegistry([extended]));
+
+    expect(getTemplateDefinition(extension!, source.indexOf('my-child') + 2)).toHaveLength(1);
+    expect(definition).not.toHaveBeenCalled();
+  }, TIMEOUT);
+
+  it('reports the error of an extension and leads nowhere, as without it', async () => {
+    const failing = defineExtension({ ...fakeExtension, editor: { definition: () => { throw new Error('broken'); } } });
+    const { analysis: extension } = await project.analyze(source, createRegistry([failing]));
+    const report = vi.fn();
+
+    expect(getTemplateDefinition(extension!, origin.start + 1, report)).toEqual([]);
+    expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/fake', 'editor.definition');
   }, TIMEOUT);
 });

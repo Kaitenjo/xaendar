@@ -5,6 +5,7 @@ import type { ExtensionNode } from '../../parser/types/nodes/extension-node.type
 import type { CompilerExtension } from '../types/compiler-extension.type';
 import type { ExtensionBlock } from '../types/extension-block.type';
 import type { ExtensionClientGeneratorFunction } from '../types/extension-client-generator-function.type';
+import type { ExtensionEditor } from '../types/extension-editor.type';
 import type { ExtensionKeyword } from '../types/extension-keyword.type';
 import type { ExtensionKeywordProposal } from '../types/extension-keyword-proposal.type';
 import type { ExtensionLayoutRule } from '../types/extension-layout-rule.type';
@@ -215,6 +216,18 @@ export class ExtensionRegistry {
     }
 
     return keywords;
+  }
+
+  /**
+   * Finds what an extension gives the editor: the functions the language server asks for the hover, the definition and
+   * the semantic tokens of its nodes.
+   *
+   * @param extension - The name of the extension.
+   * @returns What the extension describes for the editor, `undefined` when the registry holds no such extension or it
+   *   gives the editor nothing.
+   */
+  public getEditor(extension: string): ExtensionEditor | undefined {
+    return this._byName.get(extension)?.editor;
   }
 
   /**

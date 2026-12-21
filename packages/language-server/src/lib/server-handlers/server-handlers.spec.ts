@@ -1,15 +1,27 @@
-import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateDefinition, getTemplateDiagnostics, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, type TemplateAnalysis, type TemplateAnalysisResult } from '@xaendar/language-core';
+import { createRegistry } from '@xaendar/compiler';
+import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateDefinition, getTemplateDiagnostics, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, type TemplateAnalysis, type TemplateAnalysisResult } from '@xaendar/language-core';
 import { DiagnosticCategory } from 'typescript';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { CompletionItemKind, type Connection, DiagnosticSeverity, DiagnosticTag, FileChangeType, InsertTextFormat, type TextDocuments } from 'vscode-languageserver/node';
 import { URI } from 'vscode-uri';
 import { XaendarLanguageServer } from './server-handlers';
+import type { ProjectExtensionsHandlers } from '../types/project-extensions-handlers.type';
 
 const registry = vi.hoisted(() => ({ build: vi.fn(), index: vi.fn(), indexFolder: vi.fn(), remove: vi.fn(), removeFolder: vi.fn(), resolve: vi.fn() }));
+
+const projects = vi.hoisted(() => ({ get: vi.fn(), invalidate: vi.fn(), watches: vi.fn(), handlers: undefined as unknown as ProjectExtensionsHandlers }));
+
+vi.mock('../project-extensions/project-extensions', () => ({
+  ProjectExtensions: vi.fn(function (handlers: ProjectExtensionsHandlers) {
+    projects.handlers = handlers;
+    return projects;
+  })
+}));
 
 vi.mock('../template-registry/template-registry', () => ({
   COMPONENT_FILE_SUFFIX: '.xd.component.ts',
@@ -34,6 +46,10 @@ vi.mock('@xaendar/language-core', async importOriginal => ({
   getTemplateImportCompletions: vi.fn(async () => undefined),
   getTemplateImportPathCompletions: vi.fn(() => undefined),
   getTemplateSelectorCompletions: vi.fn(async () => undefined),
+  getTemplateContentTemplateCompletions: vi.fn(async () => undefined),
+  getTemplateExportPartsCompletions: vi.fn(async () => undefined),
+  getTemplateTriggerCompletions: vi.fn(() => undefined),
+  getTemplateStyleCompletions: vi.fn(() => undefined),
   setDocumentOverlay: vi.fn(),
   removeDocumentOverlay: vi.fn(),
   removeTemplateAnalysis: vi.fn(),
@@ -75,7 +91,7 @@ function setup(...documents: TextDocument[]) {
     languages: { semanticTokens: { on: capture('semanticTokens') } },
     listen: vi.fn(),
     sendDiagnostics: vi.fn(),
-    console: { error: vi.fn() }
+    console: { error: vi.fn(), warn: vi.fn() }
   };
   const openDocuments = new Map(documents.map(document => [document.uri, document]));
   const textDocuments = {
@@ -100,6 +116,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers();
   registry.resolve.mockReturnValue(components);
+  projects.get.mockResolvedValue(undefined);
+  projects.watches.mockReturnValue(false);
   vi.mocked(getTemplateImportCompletions).mockResolvedValue(undefined);
   vi.mocked(getTemplateImportPathCompletions).mockReturnValue(undefined);
   vi.mocked(getTemplateSelectorCompletions).mockResolvedValue(undefined);
@@ -225,7 +243,7 @@ describe('XaendarLanguageServer', () => {
 
       expect(registry.build).toHaveBeenCalledWith(roots);
       expect(analyzeTemplate).toHaveBeenCalledTimes(1);
-      expect(analyzeTemplate).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), openDocuments.get(TEMPLATE_URI)!.getText(), components);
+      expect(analyzeTemplate).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), openDocuments.get(TEMPLATE_URI)!.getText(), components, undefined);
     });
 
     it('asks the client to watch the files and the folders, and follows the workspace folders, when the client can', async () => {
@@ -243,6 +261,8 @@ describe('XaendarLanguageServer', () => {
           { globPattern: '**/*.ts', kind: 2 },
           { globPattern: '**/*.{html,css,scss,sass,less}', kind: 2 },
           { globPattern: '**/xaendar.json', kind: 2 },
+          { globPattern: '**/package.json', kind: 2 },
+          { globPattern: '**/package-lock.json', kind: 2 },
           { globPattern: '**/tsconfig*.json', kind: 2 },
           { globPattern: '**/jsconfig*.json', kind: 2 }
         ]
@@ -343,7 +363,7 @@ describe('XaendarLanguageServer', () => {
 
     expect(await server.validate(TEMPLATE_URI)).toBe(result);
     expect(registry.indexFolder).toHaveBeenCalledExactlyOnceWith(dirname(pathOf(TEMPLATE_URI)), false);
-    expect(analyzeTemplate).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), components);
+    expect(analyzeTemplate).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), components, undefined);
   });
 
   describe('document changes', () => {
@@ -552,7 +572,7 @@ describe('XaendarLanguageServer', () => {
       await vi.runAllTimersAsync();
 
       expect(analyzeTemplate).toHaveBeenCalledTimes(1);
-      expect(analyzeTemplate).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), '<b>{ title }</b>', expect.anything());
+      expect(analyzeTemplate).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), '<b>{ title }</b>', expect.anything(), undefined);
       expect(getComponentDiagnostics).toHaveBeenCalledExactlyOnceWith(pathOf(COMPONENT_URI), '');
       expect(invalidateTemplateMetadata).not.toHaveBeenCalled();
     });
@@ -651,7 +671,7 @@ describe('XaendarLanguageServer', () => {
 
       const locations = await server.onDefinition({ textDocument: { uri: TEMPLATE_URI }, position: { line: 0, character: 6 } });
 
-      expect(getTemplateDefinition).toHaveBeenCalledWith(result.analysis, 6);
+      expect(getTemplateDefinition).toHaveBeenCalledWith(result.analysis, 6, expect.any(Function));
       expect(locations).toEqual([
         { targetUri: COMPONENT_URI, targetRange: { start: { line: 1, character: 2 }, end: { line: 1, character: 7 } }, targetSelectionRange: { start: { line: 1, character: 2 }, end: { line: 1, character: 7 } }, originSelectionRange: { start: { line: 0, character: 6 }, end: { line: 0, character: 11 } } },
         { targetUri: 'file:///src/missing.ts', targetRange: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, targetSelectionRange: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } } }
@@ -698,7 +718,7 @@ describe('XaendarLanguageServer', () => {
         contents: { kind: 'markdown', value: contents },
         range: { start: { line: 0, character: 1 }, end: { line: 0, character: 6 } }
       });
-      expect(getTemplateHover).toHaveBeenCalledWith(result.analysis, 3);
+      expect(getTemplateHover).toHaveBeenCalledWith(result.analysis, 3, expect.any(Function));
     });
 
     it('shows nothing where there is nothing to show, in a template that doesn\'t compile, or in a document that is not open', async () => {
@@ -754,7 +774,7 @@ describe('XaendarLanguageServer', () => {
 
       const edits = await server.onDocumentFormatting(request(true, 4));
 
-      expect(getTemplateFormatting).toHaveBeenCalledWith('<p></p>', { indent: '    ', indentWidth: 4, printWidth: 120 });
+      expect(getTemplateFormatting).toHaveBeenCalledWith('<p></p>', { indent: '    ', indentWidth: 4, printWidth: 120 }, undefined);
       expect(edits).toEqual([{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 7 } }, newText: '<p>\n</p>\n' }]);
     });
 
@@ -763,7 +783,7 @@ describe('XaendarLanguageServer', () => {
 
       await server.onDocumentFormatting(request(false, 4));
 
-      expect(getTemplateFormatting).toHaveBeenCalledWith('<p></p>', { indent: '\t', indentWidth: 4, printWidth: 120 });
+      expect(getTemplateFormatting).toHaveBeenCalledWith('<p></p>', { indent: '\t', indentWidth: 4, printWidth: 120 }, undefined);
     });
 
     it('reads the width of the lines from the settings of the client', async () => {
@@ -774,7 +794,7 @@ describe('XaendarLanguageServer', () => {
       await server.onDocumentFormatting(request());
 
       expect(connection.workspace.getConfiguration).toHaveBeenCalledWith({ scopeUri: TEMPLATE_URI, section: 'xaendar.format' });
-      expect(getTemplateFormatting).toHaveBeenCalledWith('<p></p>', expect.objectContaining({ printWidth: 80 }));
+      expect(getTemplateFormatting).toHaveBeenCalledWith('<p></p>', expect.objectContaining({ printWidth: 80 }), undefined);
     });
 
     it.each([
@@ -788,7 +808,7 @@ describe('XaendarLanguageServer', () => {
 
       await server.onDocumentFormatting(request());
 
-      expect(getTemplateFormatting).toHaveBeenCalledWith('<p></p>', expect.objectContaining({ printWidth: 120 }));
+      expect(getTemplateFormatting).toHaveBeenCalledWith('<p></p>', expect.objectContaining({ printWidth: 120 }), undefined);
     });
 
     it('does not ask for the settings when the client cannot give them', async () => {
@@ -925,7 +945,7 @@ describe('XaendarLanguageServer', () => {
 
       const items = await server.onCompletion({ textDocument: { uri: TEMPLATE_URI }, position: { line: 1, character: 1 }, context: { triggerKind: 2, triggerCharacter: '@' } });
 
-      expect(getTemplateKeywordCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), 9);
+      expect(getTemplateKeywordCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), 9, undefined);
       const range = { start: { line: 1, character: 0 }, end: { line: 1, character: 1 } };
       expect(items).toEqual([{
         label: '@if',
@@ -951,7 +971,7 @@ describe('XaendarLanguageServer', () => {
 
       const items = await server.onCompletion({ textDocument: { uri: TEMPLATE_URI }, position: { line: 0, character: 19 }, context: { triggerKind: 2, triggerCharacter: '(' } });
 
-      expect(getTemplateExpressionCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), 19, components, '(');
+      expect(getTemplateExpressionCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), 19, components, '(', undefined);
       expect(items).toEqual([{ label: '$event', kind: CompletionItemKind.Variable, sortText: '0', textEdit: { range: { start: { line: 0, character: 17 }, end: { line: 0, character: 19 } }, newText: '$event' } }]);
       expect(analyzeTemplate).not.toHaveBeenCalled();
     });
@@ -971,7 +991,7 @@ describe('XaendarLanguageServer', () => {
 
       const items = await server.onCompletion({ textDocument: { uri: TEMPLATE_URI }, position: { line: 1, character: 3 } });
 
-      expect(getTemplateSelectorCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), 36);
+      expect(getTemplateSelectorCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), 36, undefined);
       expect(items).toEqual([{ label: 'my-el', kind: CompletionItemKind.Class, sortText: '0', textEdit: { range: { start: { line: 1, character: 1 }, end: { line: 1, character: 3 } }, newText: 'my-el' } }]);
       expect(analyzeTemplate).not.toHaveBeenCalled();
     });
@@ -1041,7 +1061,7 @@ describe('XaendarLanguageServer', () => {
       const items = await server.onCompletion({ textDocument: { uri: TEMPLATE_URI }, position: { line: 1, character: 4 } });
 
       // The template is not analyzed: its imports are read from the source
-      expect(getTemplateSourceBindingCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), 11);
+      expect(getTemplateSourceBindingCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), 11, undefined);
       expect(analyzeTemplate).not.toHaveBeenCalled();
       const range = { start: { line: 1, character: 2 }, end: { line: 1, character: 4 } };
       expect(items).toEqual([
@@ -1070,5 +1090,186 @@ describe('XaendarLanguageServer', () => {
 
     expect(analyzeTemplate).not.toHaveBeenCalled();
     expect(disposeProjectLanguageServices).toHaveBeenCalled();
+  });
+});
+
+describe('XaendarLanguageServer and the compiler extensions of the projects', () => {
+  const extensions = createRegistry([]);
+
+  it('loads the extensions of the project before analyzing a template with them, and reads the template after the load', async () => {
+    const document = template('<b>{ title }</b>', 1);
+    const { server } = setup(document);
+    let finishLoading!: () => void;
+    projects.get.mockReturnValue(new Promise(resolve => {
+      finishLoading = () => resolve(extensions);
+    }));
+    vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ item }</b>'));
+
+    const validation = server.validate(TEMPLATE_URI);
+    await Promise.resolve();
+    expect(analyzeTemplate).not.toHaveBeenCalled();
+    // The template changes while the extensions load: the version and the text read afterwards go together
+    TextDocument.update(document, [{ text: '<b>{ item }</b>' }], 2);
+    finishLoading();
+    await validation;
+
+    expect(projects.get).toHaveBeenCalledWith(pathOf(TEMPLATE_URI));
+    expect(analyzeTemplate).toHaveBeenCalledExactlyOnceWith(pathOf(TEMPLATE_URI), '<b>{ item }</b>', components, extensions);
+  });
+
+  it('gives the registry of the project to the formatting and to every completion of a template', async () => {
+    const source = '<b>{ title }</b>';
+    const document = template(source);
+    const { server } = setup(document);
+    projects.get.mockResolvedValue(extensions);
+    const request = { textDocument: { uri: TEMPLATE_URI }, position: { line: 0, character: 3 } };
+    vi.mocked(getTemplateKeywordCompletions).mockReturnValue(undefined);
+    vi.mocked(analyzeTemplate).mockResolvedValue({ analysis: undefined, error: undefined, ast: [] });
+
+    await server.onDocumentFormatting({ textDocument: { uri: TEMPLATE_URI }, options: { tabSize: 2, insertSpaces: true } });
+    await server.onCompletion(request);
+
+    expect(getTemplateFormatting).toHaveBeenCalledWith(source, expect.anything(), extensions);
+    expect(getTemplateContentTemplateCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, extensions);
+    expect(getTemplateSelectorCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, extensions);
+    expect(getTemplateKeywordCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, extensions);
+    expect(getTemplateTriggerCompletions).toHaveBeenCalledWith(source, 3, extensions);
+    expect(getTemplateExportPartsCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, extensions);
+    expect(getTemplateStyleCompletions).toHaveBeenCalledWith(source, 3, extensions);
+    expect(getTemplateSourceBindingCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, extensions);
+    expect(getTemplateExpressionCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, components, undefined, extensions);
+  });
+
+  it('loads no extension for a component file', async () => {
+    const component = TextDocument.create(COMPONENT_URI, 'typescript', 1, 'class App {}');
+    const { server } = setup(component);
+
+    await server.onCompletion({ textDocument: { uri: COMPONENT_URI }, position: { line: 0, character: 3 } });
+
+    expect(projects.get).not.toHaveBeenCalled();
+  });
+
+  it('logs once an error an extension throws from its functions for the editor', async () => {
+    const document = template('<b>{ title }</b>');
+    const { server, connection } = setup(document);
+    const report = (error: unknown) => {
+      const { calls } = vi.mocked(getTemplateHover).mock;
+      calls[calls.length - 1][2]!(error, '@acme/fake', 'editor.hover');
+    };
+    vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf(document.getText()));
+
+    await server.onHover({ textDocument: { uri: TEMPLATE_URI }, position: { line: 0, character: 3 } });
+    report(new Error('broken'));
+    report(new Error('broken'));
+    report('plain');
+    report(new Error('broken'));
+
+    expect(connection.console.error).toHaveBeenCalledTimes(2);
+    expect(connection.console.error).toHaveBeenNthCalledWith(1, expect.stringMatching(/^Xaendar: The compiler extension "@acme\/fake" failed in editor\.hover, which is skipped for the request: Error: broken/));
+    expect(connection.console.error).toHaveBeenNthCalledWith(2, expect.stringContaining('request: plain'));
+  });
+
+  it('logs again an error once the extensions are loaded again', async () => {
+    const document = template('<b>{ title }</b>');
+    const { server, connection } = setup(document);
+    vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf(document.getText()));
+    await server.onSemanticTokens({ textDocument: { uri: TEMPLATE_URI } });
+    const [, report] = vi.mocked(getTemplateSemanticTokens).mock.calls[0];
+
+    report!(new Error('broken'), 'a', 'editor.semanticTokens');
+    report!(new Error('broken'), 'a', 'editor.semanticTokens');
+    await server.onDidChangeWatchedFiles({ changes: [{ uri: 'file:///package.json', type: FileChangeType.Changed }] });
+    report!(new Error('broken'), 'a', 'editor.semanticTokens');
+
+    expect(connection.console.error).toHaveBeenCalledTimes(2);
+  });
+
+  describe('when a file of a project changes', () => {
+    it.each(['file:///work/package.json', 'file:///work/package-lock.json', 'file:///xaendar.json'])('loads the extensions of the projects again and validates the open templates again when %s changes', async uri => {
+      const { server } = setup(template(), TextDocument.create(COMPONENT_URI, 'typescript', 1, ''));
+      vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
+      await server.validate(TEMPLATE_URI);
+      vi.mocked(analyzeTemplate).mockClear();
+      projects.get.mockClear();
+
+      await server.onDidChangeWatchedFiles({ changes: [{ uri, type: FileChangeType.Changed }] });
+      expect(projects.invalidate).toHaveBeenCalledOnce();
+      await vi.runAllTimersAsync();
+
+      // The analysis made with the former extensions is not served again
+      await server.onHover({ textDocument: { uri: TEMPLATE_URI }, position: { line: 0, character: 3 } });
+      expect(analyzeTemplate).toHaveBeenCalledTimes(1);
+      expect(projects.get).toHaveBeenCalledTimes(1);
+      expect(invalidateTemplateMetadata).not.toHaveBeenCalled();
+    });
+
+    it('does the same when the module of an extension changes, creating or deleting it too, and nothing else of the template', async () => {
+      const { server } = setup(template());
+      vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
+      projects.watches.mockImplementation(fileName => fileName === '/work/tools/extension.js');
+
+      await server.onDidChangeWatchedFiles({ changes: [{ uri: 'file:///work/other.js', type: FileChangeType.Changed }] });
+      expect(projects.invalidate).not.toHaveBeenCalled();
+
+      await server.onDidChangeWatchedFiles({ changes: [{ uri: 'file:///work/tools/extension.js', type: FileChangeType.Created }, { uri: 'file:///work/tools/extension.js', type: FileChangeType.Deleted }] });
+      await vi.runAllTimersAsync();
+
+      expect(projects.invalidate).toHaveBeenCalledTimes(2);
+      expect(analyzeTemplate).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('what the projects tell the server', () => {
+    const watchingClient = { workspaceFolders: null, capabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: true, relativePatternSupport: true } } } } as never;
+
+    it('logs the extensions that cannot be loaded and the ones whose code changed', () => {
+      const { connection } = setup();
+      projects.handlers.error(new Error('no extension'));
+      projects.handlers.warn('Xaendar: reload the window');
+
+      expect(connection.console.error).toHaveBeenCalledWith(expect.stringMatching(/^Xaendar: Error: no extension/));
+      expect(connection.console.warn).toHaveBeenCalledWith('Xaendar: reload the window');
+    });
+
+    it('asks the client to watch the modules of the extensions once, by the folder holding them and their name', async () => {
+      const { server, connection } = setup();
+      server.onInitialize(watchingClient);
+
+      projects.handlers.watch(['/work/tools/extension.js']);
+      projects.handlers.watch(['/work/tools/extension.js', '/work/node_modules/@acme/i18n/compiler.js']);
+      projects.handlers.watch(['/work/tools/extension.js']);
+      await vi.runAllTimersAsync();
+
+      expect(connection.client.register).toHaveBeenCalledTimes(2);
+      expect(connection.client.register).toHaveBeenNthCalledWith(1, expect.objectContaining({ method: 'workspace/didChangeWatchedFiles' }), {
+        watchers: [{ globPattern: { baseUri: pathToFileURL('/work/tools').href, pattern: 'extension.js' }, kind: 7 }]
+      });
+      expect(connection.client.register).toHaveBeenNthCalledWith(2, expect.anything(), {
+        watchers: [{ globPattern: { baseUri: pathToFileURL('/work/node_modules/@acme/i18n').href, pattern: 'compiler.js' }, kind: 7 }]
+      });
+    });
+
+    it('asks nothing of a client that cannot watch files or take a pattern relative to a folder', async () => {
+      const { server, connection } = setup();
+      server.onInitialize({ workspaceFolders: null, capabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: true } } } } as never);
+      projects.handlers.watch(['/work/tools/extension.js']);
+      server.onInitialize({ workspaceFolders: null, capabilities: { workspace: { didChangeWatchedFiles: { relativePatternSupport: true } } } } as never);
+      projects.handlers.watch(['/work/tools/extension.js']);
+      projects.handlers.watch([]);
+      await vi.runAllTimersAsync();
+
+      expect(connection.client.register).not.toHaveBeenCalled();
+    });
+
+    it('logs the error of a client refusing the watchers, and goes on', async () => {
+      const { server, connection } = setup();
+      server.onInitialize(watchingClient);
+      connection.client.register.mockRejectedValue(new Error('refused'));
+
+      projects.handlers.watch(['/work/tools/extension.js']);
+      await vi.runAllTimersAsync();
+
+      expect(connection.console.error).toHaveBeenCalledWith(expect.stringMatching(/^Xaendar: Error: refused/));
+    });
   });
 });

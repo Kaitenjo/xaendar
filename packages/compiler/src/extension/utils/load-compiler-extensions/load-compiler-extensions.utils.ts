@@ -172,7 +172,7 @@ async function loadCandidates(candidates: readonly Candidate[], fingerprint: str
   const names = new Map<string, Candidate>();
   for (let i = 0; i < candidates.length; i++) {
     const candidate = candidates[i];
-    const { entry: { file, version }, listed } = candidate;
+    const { entry: { file, version, mtimeMs }, listed } = candidate;
     const found = await importExtensions(candidate);
     for (let j = 0; j < found.length; j++) {
       const extension = found[j];
@@ -183,7 +183,7 @@ async function loadCandidates(candidates: readonly Candidate[], fingerprint: str
 
       names.set(extension.name, candidate);
       extensions.push(extension);
-      sources.push({ extension: extension.name, package: candidate.package, version, file, listed });
+      sources.push({ extension: extension.name, package: candidate.package, version, file, mtimeMs, listed });
     }
   }
 
