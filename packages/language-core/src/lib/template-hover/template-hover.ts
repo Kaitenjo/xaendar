@@ -1,4 +1,4 @@
-import { type ComponentContentTemplateMetadata, type ComponentMetadata, resolveShimPosition, type Span, walkTemplate } from '@xaendar/compiler';
+import { type ComponentContentTemplateMetadata, type ComponentMetadata, type ExtensionRegistry, resolveShimPosition, type Span, walkTemplate } from '@xaendar/compiler';
 import { displayPartsToString, forEachChild, isIdentifier, isPropertyDeclaration, isTupleTypeNode, isTypeReferenceNode, type LanguageService, type Node, type QuickInfo, type TypeNode } from 'typescript';
 import { findDefinitionTarget } from '../template-definition/template-definition';
 import type { DefinitionTarget } from '../types/definition-target.type';
@@ -33,18 +33,18 @@ export function getTemplateHover(analysis: TemplateAnalysis, offset: number): Te
  * @param hover - The hover found, if any.
  * @returns The hover, with the sections of the component on its tag name.
  */
-function addComponentSections({ ast, metadatas, languageService }: TemplateAnalysis, offset: number, hover: TemplateHover | undefined): TemplateHover | undefined {
+function addComponentSections({ ast, metadatas, languageService, registry }: TemplateAnalysis, offset: number, hover: TemplateHover | undefined): TemplateHover | undefined {
   let sections: string | undefined;
   let span: Span | undefined;
   walkTemplate(ast, metadatas, {
     element: (node, component) => {
       const name = [node.nameSpan, node.closeNameSpan].find(candidate => candidate && candidate.start <= offset && offset <= candidate.end);
       if (name && component) {
-        sections = joinSections(describeParts(component), describeContentTemplates(component, languageService));
+        sections = joinSections(describeParts(component, registry), describeContentTemplates(component, languageService));
         span = name;
       }
     }
-  });
+  }, false, registry);
 
   if (!sections) {
     return hover;
@@ -68,10 +68,11 @@ function joinSections(parts: string | undefined, contentTemplates: string | unde
  * Describes the parts a component exposes to `::part()`, when they are known.
  *
  * @param component - The component.
+ * @param registry - The compiler extensions of the project, which its template may use.
  * @returns The section, `undefined` when the component exposes none or they are not known.
  */
-function describeParts(component: ComponentMetadata): string | undefined {
-  const parts = getComponentParts(component);
+function describeParts(component: ComponentMetadata, registry: ExtensionRegistry | undefined): string | undefined {
+  const parts = getComponentParts(component, undefined, registry);
   if (!parts || (!parts.names.length && !parts.open)) {
     return undefined;
   }

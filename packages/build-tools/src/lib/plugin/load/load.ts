@@ -141,12 +141,14 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, request:
     // A template of a library of the workspace is compiled with the options of the library
     const library = findWorkspaceLibrary(state.libraries, templatePath);
     const customElements = library?.customElements ?? state.customElements;
+    // Without extensions no registry is given, as when the plugin is not configured yet: the compilation is the one of a project without any
+    const extensions = state.extensions?.registry;
 
     let nodes: ASTNode[];
     let compiledFunctions: string;
     let dependencies: readonly string[];
     try {
-      nodes = parseTemplate(templateSource);
+      nodes = parseTemplate(templateSource, extensions);
       /*
         The modules the template imports are imported by its module too, so the bundler keeps them in the chunk graph
         of the template: the files declaring the components and the directives, also the ones imported through a
@@ -159,22 +161,22 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, request:
       }
 
       dependencies = modules.imported;
-      compiledFunctions = await strategy.compile(templateSource, { signals, templateDir, shadowingMembers, customElements, cache, islands: state.staticComponents?.islands.get(templatePath) });
+      compiledFunctions = await strategy.compile(templateSource, { signals, templateDir, shadowingMembers, customElements, extensions, cache, islands: state.staticComponents?.islands.get(templatePath) });
       if (strategy.filterDependencies) {
-        dependencies = await strategy.filterDependencies(templateSource, dependencies, { templateDir, cache });
+        dependencies = await strategy.filterDependencies(templateSource, dependencies, { templateDir, extensions, cache });
       }
     } catch (err) {
       return context.error(`Failed to compile template - ${templatePath}\n${err}`);
     }
 
     if (strategy.server) {
-      const warnings = getTemplateWarnings(nodes, shadowingMembers);
+      const warnings = getTemplateWarnings(nodes, shadowingMembers, extensions);
       for (let i = 0; i < warnings.length; i++) {
         context.warn(`${templatePath}\n${describeTemplateWarning(templateSource, warnings[i])}`);
       }
     } else {
       const { metadatas } = await resolveTemplateImports(nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import), templateDir, cache);
-      const warnings = getExportPartsWarnings(nodes, metadatas);
+      const warnings = getExportPartsWarnings(nodes, metadatas, undefined, extensions);
       for (let i = 0; i < warnings.length; i++) {
         context.warn(`${templatePath}\n${describeTemplateWarning(templateSource, warnings[i])}`);
       }

@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '@xaendar/compiler';
 import type { TemplateAnalysisResult } from './template-analysis-result.type';
 
 /**
@@ -20,9 +21,9 @@ export type FixtureProject = {
    */
   readonly write: (relativePath: string, text: string) => void;
   /**
-   * Analyzes a source as the template of `App`.
+   * Analyzes a source as the template of `App`, with the compiler extensions of a registry when given.
    */
-  readonly analyze: (source: string) => Promise<TemplateAnalysisResult>;
+  readonly analyze: (source: string, registry?: ExtensionRegistry) => Promise<TemplateAnalysisResult>;
   /**
    * Deletes the project.
    */

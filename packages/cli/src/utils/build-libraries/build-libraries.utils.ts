@@ -16,7 +16,8 @@ import { assertNoLibraryStyles } from '../xaendar-config/xaendar-config.utils';
  * named, by the name of its package or of its folder, with the libraries of the workspace it depends on. A library is
  * built after the ones it depends on, which it reads from their builds, as an application installing them does; the
  * others in the order of the `libs` of `xaendar.json`. A library not declaring `strictEvents` takes the one of the
- * workspace; the `security` of the workspace does not apply, since the project using the library sets it.
+ * workspace, and every one loads the compiler extensions the workspace lists (`compilerExtensions`) beside the ones of
+ * its own dependencies; the `security` of the workspace does not apply, since the project using the library sets it.
  *
  * Exits the process with code `1` when no library has the name given, or a library depends on itself through the
  * libraries it depends on.
@@ -41,7 +42,7 @@ export async function buildLibraries(project: XaendarProject, name?: string): Pr
     assertNoLibraryStyles(libraryName, libs[libraryName]);
     const { outDir, ssr, customElements, strictEvents = project.config.strictEvents, entry, entries } = libs[libraryName];
     const libraryOutDir = resolve(project.dir, outDir ?? `dist/${basename(root)}`);
-    const options = { name: libraryName, root, entry, entries, outDir: libraryOutDir, ssr: ssr === true, customElements, strictEvents, plugins: [createBabelPlugin(), createCachePlugin(project.dir)], xaendarVersion: version };
+    const options = { name: libraryName, root, entry, entries, outDir: libraryOutDir, ssr: ssr === true, customElements, compilerExtensions: project.config.compilerExtensions, strictEvents, plugins: [createBabelPlugin(), createCachePlugin(project.dir)], xaendarVersion: version };
     await buildLibrary(dependencies.length ? Object.assign(options, { dependencies: toBuildDependencies(dependencies, outDirs) }) : options);
     outDirs.set(libraryName, libraryOutDir);
     console.log(`✔  ${libraryName} → ${libraryOutDir}`);

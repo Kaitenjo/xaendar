@@ -29,7 +29,7 @@ export const TEMPLATE_SEMANTIC_TOKEN_MODIFIERS = ['readonly'] as const;
  * @param analysis - The analysis of the template.
  * @returns The semantic tokens.
  */
-export function getTemplateSemanticTokens({ ast, metadatas }: TemplateAnalysis): TemplateSemanticToken[] {
+export function getTemplateSemanticTokens({ ast, metadatas, registry }: TemplateAnalysis): TemplateSemanticToken[] {
   const tokens = new Array<TemplateSemanticToken>();
   walkTemplate(ast, metadatas, {
     attribute: (node, owner) => {
@@ -74,7 +74,7 @@ export function getTemplateSemanticTokens({ ast, metadatas }: TemplateAnalysis):
     render: node => isIdentifier(node.calleeExpression) && addToken(tokens, node.calleeSpan, 'function'),
     let: node => addToken(tokens, node.nameSpan, 'variable', ['readonly']),
     expression: (expression, variables) => collectVariableReads(expression, expression, variables, span => addToken(tokens, span, 'variable', ['readonly']))
-  });
+  }, false, registry);
 
   return tokens.sort((first, second) => first.span.start - second.span.start);
 }

@@ -1,4 +1,4 @@
-import { findPackageLibraries } from '@xaendar/compiler';
+import { findPackageLibraries, loadCompilerExtensions } from '@xaendar/compiler';
 import type { HookHandler, Plugin, UserConfig } from 'vite';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { findLibraryBuildLibraries, getPackageLibrariesConfig } from '../../utils/package-libraries/package-libraries.utils';
@@ -26,16 +26,22 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  * entries (see `getLibraryAliases`). The compiled libraries the project depends on, found from the directory Vite is
  * launched from, share the packages of Xaendar with it, and are optimized when the dev server starts (see
  * `getPackageLibrariesConfig`). The ones of a library `buildLibrary` builds are found from its own `package.json` and
- * the builds of the libraries of the workspace it depends on (see `findLibraryBuildLibraries`).
+ * the builds of the libraries of the workspace it depends on (see `findLibraryBuildLibraries`). It loads the compiler
+ * extensions of the project, the ones it lists (`compilerExtensions` of `xaendar.json`) and the ones of the packages it
+ * depends on (the ones of the library built, found from its folder), into `state.extensions`, which every compilation
+ * reads: a package that cannot be loaded fails the build, naming it.
  *
  * @param state - The shared plugin state, with the rendering on the server, the security, the libraries of the workspace
  *   and the library built, whose `packageLibraries` are set.
  * @returns The `config` hook handler.
- * @throws If a trusted origin of the security is not an origin.
+ * @throws If a trusted origin of the security is not an origin, or a compiler extension cannot be loaded (see
+ *   `loadCompilerExtensions`).
  */
-export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries'>): NonNullable<HookHandler<Plugin['config']>> {
-  return function config(_config, { mode }) {
+export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries' | 'compilerExtensionNames' | 'extensions'>): NonNullable<HookHandler<Plugin['config']>> {
+  return async function config(_config, { mode }) {
     state.packageLibraries = state.library ? findLibraryBuildLibraries(state.library) : findPackageLibraries(process.cwd());
+    // The extensions listed in `xaendar.json` are resolved from where it is, the directory the commands run from
+    state.extensions = await loadCompilerExtensions(state.library?.root ?? process.cwd(), { compilerExtensions: state.compilerExtensionNames, configDir: process.cwd() });
     const config: UserConfig = { define: { __XAENDAR_DEV__: mode === 'production' ? 'false' : 'true', __XAENDAR_HYDRATION__: state.ssr ? 'true' : 'false', __XAENDAR_SECURITY__: toRuntimeSecurity(state.security) } };
     if (state.ssr?.origin) {
       config.define!.__XAENDAR_ORIGIN__ = JSON.stringify(state.ssr.origin);

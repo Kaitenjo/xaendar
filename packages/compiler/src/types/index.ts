@@ -1,4 +1,5 @@
 export * from './class-type-parameter.type';
+export * from './compiler-extension-entry.type';
 export * from './component-content-template-metadata.type';
 export * from './component-declaration.type';
 export * from './component-event-metadata.type';

@@ -162,7 +162,7 @@ export function createFixtureProject(): FixtureProject {
     root,
     path,
     write,
-    analyze: source => analyzeTemplate(path('src/app.html'), source, new Map([[path('src/app.ts'), ['App']]])),
+    analyze: (source, registry) => analyzeTemplate(path('src/app.html'), source, new Map([[path('src/app.ts'), ['App']]]), registry),
     dispose: () => rmSync(root, { recursive: true, force: true })
   };
 }

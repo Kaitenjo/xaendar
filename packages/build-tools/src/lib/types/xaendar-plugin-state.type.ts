@@ -1,4 +1,4 @@
-import type { PackageLibrary, SecurityOptions } from '@xaendar/compiler';
+import type { LoadedCompilerExtensions, PackageLibrary, SecurityOptions } from '@xaendar/compiler';
 import type { CompilerOptions } from 'typescript';
 import type { Environment, Logger, ViteDevServer } from 'vite';
 import type { NodeCompilerHost } from '../models/node-compiler-host/node-compiler-host.model';
@@ -89,6 +89,16 @@ export type XaendarPluginState = {
    * when it depends on none.
    */
   packageLibraries?: readonly PackageLibrary[];
+  /**
+   * The compiler extensions the project lists in its `xaendar.json`, as the options give them.
+   */
+  compilerExtensionNames?: readonly string[];
+  /**
+   * The compiler extensions of the project, loaded when Vite is configured (the ones it lists, then the ones of the
+   * packages it depends on), `undefined` before. Every call of the compiler gets their registry (`extensions.registry`,
+   * the empty one when the project has none).
+   */
+  extensions?: LoadedCompilerExtensions;
   /**
    * What the build found out about the components of a project rendering on the server, `undefined` anywhere else.
    */

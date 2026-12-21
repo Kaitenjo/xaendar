@@ -4,6 +4,8 @@ import { dirname, join } from 'node:path';
 import type { CompilerOptions } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { createRegistry, type LoadedCompilerExtensions } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 
 vi.mock('@xaendar/language-core', async importOriginal => ({
   ...await importOriginal<typeof import('@xaendar/language-core')>(),
@@ -46,8 +48,9 @@ const component = (name: string, body = '', header = '', options = ''): string =
  * @param files - The content of the files, by their path relative to the project.
  * @param ssrEntry - The entry of the server.
  * @param outside - The files outside of the project.
+ * @param extensions - The compiler extensions of the project.
  */
-async function analyze(files: Record<string, string>, ssrEntry = 'entry-server', outside: readonly string[] = []) {
+async function analyze(files: Record<string, string>, ssrEntry = 'entry-server', outside: readonly string[] = [], extensions?: LoadedCompilerExtensions) {
   const dir = `${root}/case-${counter++}`;
   const fileNames = new Array<string>();
   for (const [path, content] of Object.entries(files)) {
@@ -65,6 +68,7 @@ async function analyze(files: Record<string, string>, ssrEntry = 'entry-server',
     projectFileNames: fileNames,
     root: dir,
     ssr: { entry: ssrEntry },
+    extensions,
     host: { readFile: (path: string) => { try { return readFileSync(path, 'utf8'); } catch { return undefined; } } },
     logInfo
   } as unknown as XaendarPluginState;
@@ -283,6 +287,23 @@ describe('findStaticComponents', () => {
     expect(result.interactive.get('x-outer')).toBe('its template cannot be read');
     expect(result.interactive.get('x-broken')).toBe('its template cannot be read');
     expect(result.interactive.get('x-missing')).toBe('its template cannot be read');
+  });
+
+  it('reads the templates written with a compiler extension through its registry, and asks it whether a block needs the browser', async () => {
+    const extensions = { extensions: [fakeExtension], registry: createRegistry([fakeExtension]), fingerprint: 'x', sources: [] } as LoadedCompilerExtensions;
+    const files = {
+      'plain.xd.component.ts': component('plain'),
+      'plain.html': '@shout (\'hi\') { <p>x</p> } @other { y }',
+      'reading.xd.component.ts': component('reading', '  name = \'\';'),
+      'reading.html': '@shout (name) { <p>x</p> }'
+    };
+
+    const without = await analyze(files);
+    const { result } = await analyze(files, 'entry-server', [], extensions);
+
+    expect(without.result.interactive.get('x-plain')).toBe('its template cannot be read');
+    expect(result.statics).toEqual(['x-plain']);
+    expect(result.interactive.has('x-reading')).toBe(true);
   });
 
   it('keeps a component rendering a component outside of the project', async () => {

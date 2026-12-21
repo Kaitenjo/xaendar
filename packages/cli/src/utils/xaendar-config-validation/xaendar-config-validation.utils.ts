@@ -54,6 +54,12 @@ const BOOLEAN: ConfigRule = { kind: 'value', expected: 'true or false', test: va
  */
 const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string');
 const STRINGS: ConfigRule = { kind: 'value', expected: 'an array of strings', test: isStrings };
+// The compiler extensions of the project: the name of a package, or a path starting with `.` (`./tools/compiler.js`)
+const COMPILER_EXTENSIONS: ConfigRule = {
+  kind: 'value',
+  expected: 'an array of the names of packages or of paths starting with "." that are not empty, as ["@acme/xaendar-forms", "./tools/compiler.js"]',
+  test: value => isStrings(value) && value.every(item => item !== '')
+};
 // The routes to prerender, or `true` for the route table of the entry
 const PRERENDER: ConfigRule = {
   kind: 'value',
@@ -102,6 +108,7 @@ const XAENDAR_CONFIG: ConfigRule = {
   kind: 'object',
   fields: {
     customElements: STRINGS,
+    compilerExtensions: COMPILER_EXTENSIONS,
     strictEvents: BOOLEAN,
     security: {
       kind: 'object',

@@ -182,6 +182,16 @@ describe('xaendarPlugin()', () => {
     expect(vi.mocked(createTransformHook).mock.calls[1][0].strictEvents).toBe(true);
   });
 
+  it('stores the compiler extensions listed in xaendar.json in the state, none by default, the ones of a library built from its own options first', () => {
+    xaendarPlugin({ compilerExtensions: ['@acme/ext', './local.js'] });
+    xaendarPlugin();
+    xaendarPlugin({ compilerExtensions: ['@acme/ignored'], library: { name: 'charts', root: '/ws/libraries/charts', compilerExtensions: ['@acme/ext'] } });
+
+    expect(vi.mocked(createTransformHook).mock.calls[0][0].compilerExtensionNames).toEqual(['@acme/ext', './local.js']);
+    expect(vi.mocked(createTransformHook).mock.calls[1][0].compilerExtensionNames).toEqual([]);
+    expect(vi.mocked(createTransformHook).mock.calls[2][0].compilerExtensionNames).toEqual(['@acme/ext']);
+  });
+
   it('stores the rendering on the server in the state, none by default', () => {
     xaendarPlugin({ ssr: { entry: 'src/entry-server.ts' } });
     xaendarPlugin();

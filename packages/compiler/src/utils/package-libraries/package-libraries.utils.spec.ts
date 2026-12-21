@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, parse } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { LibraryManifest } from '../../types/library-manifest/library-manifest.type';
-import { findLibrary, findPackageLibraries, readLibrary, readLibraryClass, readLibraryMetadata } from './package-libraries.utils';
+import { findCompilerExtensionEntries, findCompilerExtensionEntry, findLibrary, findPackageLibraries, readLibrary, readLibraryClass, readLibraryMetadata } from './package-libraries.utils';
 
 /**
  * Temporary directory holding the fixture projects.
@@ -311,5 +311,84 @@ describe('findPackageLibraries()', () => {
   it('finds nothing in a folder without a package.json or depending on no library', () => {
     expect(findPackageLibraries(`${root}/nothing`)).toBeUndefined();
     expect(findPackageLibraries(`${root}/empty`)).toBeUndefined();
+  });
+});
+
+describe('findCompilerExtensionEntries()', () => {
+  /**
+   * Writes a package providing a compiler extension, or declaring one badly.
+   *
+   * @param project - The folder of the project, under the temporary directory.
+   * @param name - The name of the package.
+   * @param fields - The fields of its `package.json`, replacing the ones of a package providing `./compiler.js`.
+   * @param file - Whether the module of the extension is written.
+   */
+  function writeExtension(project: string, name: string, fields?: object, file = true): void {
+    write({
+      [`${project}/node_modules/${name}/package.json`]: Object.assign({ name, version: '3.0.1', xaendar: { compilerExtension: './compiler.js' } }, fields),
+      ...file && { [`${project}/node_modules/${name}/compiler.js`]: 'export default {};\n' }
+    });
+  }
+
+  it('finds the extensions of the dependencies and of the ones providing an extension, sorted by name, each package once', () => {
+    write({ 'ext/package.json': { name: 'ext', dependencies: { '@acme/zeta': '1', '@acme/alpha': '1', plain: '1' }, devDependencies: { '@acme/dev': '1' } }, 'ext/node_modules/plain/package.json': { name: 'plain', dependencies: { '@acme/hidden': '1' } } });
+    writeExtension('ext', '@acme/zeta', { dependencies: { '@acme/alpha': '1', '@acme/deep': '1' } });
+    writeExtension('ext', '@acme/alpha');
+    writeExtension('ext', '@acme/dev');
+    writeExtension('ext', '@acme/deep', { version: undefined, name: undefined });
+    writeExtension('ext', '@acme/hidden');
+    const entries = findCompilerExtensionEntries(`${root}/ext`);
+
+    expect(entries.map(({ name, version }) => [name, version])).toEqual([[`${root}/ext/node_modules/@acme/deep`, ''], ['@acme/alpha', '3.0.1'], ['@acme/dev', '3.0.1'], ['@acme/zeta', '3.0.1']]);
+    expect(entries[1]).toEqual({ name: '@acme/alpha', version: '3.0.1', file: `${root}/ext/node_modules/@acme/alpha/compiler.js`, mtimeMs: expect.any(Number) });
+  });
+
+  it('reads the modification time of the module each time, and a package again once its package.json changes', () => {
+    write({ 'time/package.json': { name: 'time', dependencies: { '@acme/one': '1' } } });
+    writeExtension('time', '@acme/one');
+    const [first] = findCompilerExtensionEntries(`${root}/time`);
+
+    const later = new Date(Date.now() + 120_000);
+    utimesSync(`${root}/time/node_modules/@acme/one/compiler.js`, later, later);
+    expect(findCompilerExtensionEntries(`${root}/time`)[0].mtimeMs).toBeGreaterThan(first.mtimeMs);
+
+    writeExtension('time', '@acme/one', { xaendar: { compilerExtension: './other.js' } });
+    write({ 'time/node_modules/@acme/one/other.js': 'export default {};\n' });
+    utimesSync(`${root}/time/node_modules/@acme/one/package.json`, later, later);
+    expect(findCompilerExtensionEntries(`${root}/time`)[0].file).toBe(`${root}/time/node_modules/@acme/one/other.js`);
+  });
+
+  it('finds nothing in a folder without a package.json or depending on no extension', () => {
+    expect(findCompilerExtensionEntries(`${root}/nothing`)).toEqual([]);
+    expect(findCompilerExtensionEntries(`${root}/empty`)).toEqual([]);
+    expect(findCompilerExtensionEntries(app)).toEqual([]);
+  });
+
+  it('throws on a module that is not a file of the package, or that is missing', () => {
+    write({ 'bad-ext/package.json': { name: 'bad-ext', dependencies: { '@evil/outside': '1' } } });
+    writeExtension('bad-ext', '@evil/outside', { xaendar: { compilerExtension: '../compiler.js' } });
+    expect(() => findCompilerExtensionEntries(`${root}/bad-ext`)).toThrow('The compiler extension of @evil/outside, ../compiler.js, is not a file of the package: write xaendar.compilerExtension of its package.json as a path inside it, e.g. ./compiler.js');
+
+    writeExtension('bad-ext', '@evil/outside', { xaendar: { compilerExtension: 3 } });
+    utimesSync(`${root}/bad-ext/node_modules/@evil/outside/package.json`, new Date(Date.now() + 240_000), new Date(Date.now() + 240_000));
+    expect(() => findCompilerExtensionEntries(`${root}/bad-ext`)).toThrow('The compiler extension of @evil/outside, 3, is not a file of the package');
+
+    writeExtension('bad-ext', '@evil/outside', undefined, false);
+    rmSync(`${root}/bad-ext/node_modules/@evil/outside/compiler.js`, { force: true });
+    utimesSync(`${root}/bad-ext/node_modules/@evil/outside/package.json`, new Date(Date.now() + 360_000), new Date(Date.now() + 360_000));
+    expect(() => findCompilerExtensionEntries(`${root}/bad-ext`)).toThrow(`Cannot find the compiler extension of @evil/outside, ${root}/bad-ext/node_modules/@evil/outside/compiler.js: build the package`);
+  });
+});
+
+describe('findCompilerExtensionEntry()', () => {
+  it('finds the extension of a package imported from a folder, as Node finds the package', () => {
+    write({ 'one/node_modules/@acme/solo/package.json': { name: '@acme/solo', version: '1.0.0', xaendar: { compilerExtension: './compiler.js' } }, 'one/node_modules/@acme/solo/compiler.js': 'export default {};\n', 'one/src/deep/file.txt': '' });
+
+    expect(findCompilerExtensionEntry(`${root}/one/src/deep`, '@acme/solo')).toMatchObject({ name: '@acme/solo', version: '1.0.0', file: `${root}/one/node_modules/@acme/solo/compiler.js` });
+  });
+
+  it('finds nothing for a package that is not installed or provides no extension', () => {
+    expect(findCompilerExtensionEntry(app, 'not-installed')).toBeUndefined();
+    expect(findCompilerExtensionEntry(app, 'plain')).toBeUndefined();
   });
 });

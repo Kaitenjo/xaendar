@@ -1,3 +1,4 @@
+import { loadCompilerExtensions } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { existsSync } from 'node:fs';
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
@@ -66,14 +67,16 @@ export function buildLibrary(options: BuildLibraryOptions): Promise<void> {
 async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   clearMetadataRegistry();
   disposeLanguageService();
-  const library: LibraryBuild = Object.assign({ dependencies: options.dependencies }, resolveWorkspaceLibraries([options], process.cwd())![0]);
+  const library: LibraryBuild = Object.assign({ dependencies: options.dependencies, compilerExtensions: options.compilerExtensions }, resolveWorkspaceLibraries([options], process.cwd())![0]);
   const outDir = toRealPath(resolvePosixPath(process.cwd(), options.outDir));
   assertSafeOutDir(outDir, library.root, toRealPath(resolvePosixPath(process.cwd(), '.')));
   const packageJson: LibraryPackageJson = JSON.parse(await readFile(`${library.root}/package.json`, 'utf-8'));
   assertPackageName(packageJson, library);
   const program = createLibraryProgram(library, outDir);
   const analysis = await analyzeLibrary(library, program);
-  const manifest = createLibraryManifest(packageJson, analysis, program, library, options.xaendarVersion);
+  // The same ones the Xaendar plugin loads for the build (they are loaded once per project), so a failure comes before any work
+  const { registry } = await loadCompilerExtensions(library.root, { compilerExtensions: options.compilerExtensions, configDir: process.cwd() });
+  const manifest = createLibraryManifest(packageJson, analysis, program, library, options.xaendarVersion, registry);
   // Before the builds, which empty the folder of the package: a failure leaves the package built before as it is
   checkLibraryDeclarations(program);
   const xaendarPackages = new Set<string>();

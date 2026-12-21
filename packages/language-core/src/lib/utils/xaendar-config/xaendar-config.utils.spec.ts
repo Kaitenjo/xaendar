@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { readCustomElements, readSecurity, readSsr, readStrictEvents } from './xaendar-config.utils';
+import { readCompilerExtensions, readCustomElements, readSecurity, readSsr, readStrictEvents } from './xaendar-config.utils';
 
 let root: string;
 let counter = 0;
@@ -168,5 +168,41 @@ describe('readStrictEvents()', () => {
 
     expect(readStrictEvents(join(dir, 'libraries', 'ui'))).toBe(false);
     expect(readStrictEvents(join(dir, 'libraries', 'charts'))).toBe(true);
+  });
+});
+
+describe('readCompilerExtensions()', () => {
+  it('reads the list of the nearest xaendar.json with the folder of the file, walking up parent directories, and loads nothing', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ compilerExtensions: ['@acme/i18n', './tools/extension.js'] }));
+    const nested = join(dir, 'src', 'app');
+    mkdirSync(nested, { recursive: true });
+
+    expect(readCompilerExtensions(nested)).toEqual({ compilerExtensions: ['@acme/i18n', './tools/extension.js'], configDir: dir });
+  });
+
+  it('reads the list of a workspace for its libraries too', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ compilerExtensions: ['@acme/i18n'], libs: { ui: { root: 'libraries/ui' } } }));
+    mkdirSync(join(dir, 'libraries', 'ui'), { recursive: true });
+
+    expect(readCompilerExtensions(join(dir, 'libraries', 'ui'))).toEqual({ compilerExtensions: ['@acme/i18n'], configDir: dir });
+  });
+
+  it('returns undefined without a readable file, without the field, or when it is not a list of strings', () => {
+    const malformed = freshDir();
+    writeFileSync(join(malformed, 'xaendar.json'), '{');
+    const withoutField = freshDir();
+    writeFileSync(join(withoutField, 'xaendar.json'), JSON.stringify({ ssr: {} }));
+    const notStrings = freshDir();
+    writeFileSync(join(notStrings, 'xaendar.json'), JSON.stringify({ compilerExtensions: ['@acme/i18n', 3] }));
+    const notList = freshDir();
+    writeFileSync(join(notList, 'xaendar.json'), JSON.stringify({ compilerExtensions: '@acme/i18n' }));
+
+    expect(readCompilerExtensions(freshDir())).toBeUndefined();
+    expect(readCompilerExtensions(malformed)).toBeUndefined();
+    expect(readCompilerExtensions(withoutField)).toBeUndefined();
+    expect(readCompilerExtensions(notStrings)).toBeUndefined();
+    expect(readCompilerExtensions(notList)).toBeUndefined();
   });
 });

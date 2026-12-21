@@ -1,4 +1,5 @@
-import { TemplateError } from '@xaendar/compiler';
+import { createRegistry, TemplateError } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { readFileSync, rmSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getTemplateHover } from '../template-hover/template-hover';
@@ -133,6 +134,37 @@ describe('analyzeTemplate', () => {
     expect(failed.ast).toBeUndefined();
 
     removeTemplateAnalysis(path);
+    expect((await analyzeTemplate(path, '<div>', components)).analysis).toBeUndefined();
+  }, TIMEOUT);
+
+  it('analyzes a template with the syntax of the compiler extensions of the project, which it keeps for every later reading of the tree', async () => {
+    const registry = createRegistry([fakeExtension]);
+    const source = '@import { Child } from \'./child\';\n@shout (title) { <my-child label="{loud}"></my-child> } @other { none }';
+    const { analysis, error } = await project.analyze(source, registry);
+
+    expect(error).toBeUndefined();
+    expect(analysis!.registry).toBe(registry);
+    expect(analysis!.typeCheck.text).toContain('const __shout');
+    // Without the extension the block is an error, as in a project that has none
+    expect((await project.analyze(source)).error).toBeInstanceOf(TemplateError);
+  }, TIMEOUT);
+
+  it('keeps the last analysis of a template for each set of extensions, and forgets all of them once it is removed', async () => {
+    const components = new Map([[project.path('src/app.ts'), ['App']]]);
+    const path = project.path('src/extended.html');
+    const registry = createRegistry([fakeExtension]);
+    const other = createRegistry([{ ...fakeExtension, name: 'other' }]);
+    const plain = await analyzeTemplate(path, '<b>{ title }</b>', components);
+    const extended = await analyzeTemplate(path, '@shout (title) { <b>{loud}</b> }', components, registry);
+
+    const failed = await analyzeTemplate(path, '<b>{ title }</b><div>', components, registry);
+    expect(failed.analysis).toBe(extended.analysis);
+    expect(failed.registry).toBe(registry);
+    expect((await analyzeTemplate(path, '<div>', components)).analysis).toBe(plain.analysis);
+    expect((await analyzeTemplate(path, '<div>', components, other)).analysis).toBeUndefined();
+
+    removeTemplateAnalysis(path);
+    expect((await analyzeTemplate(path, '<div>', components, registry)).analysis).toBeUndefined();
     expect((await analyzeTemplate(path, '<div>', components)).analysis).toBeUndefined();
   }, TIMEOUT);
 

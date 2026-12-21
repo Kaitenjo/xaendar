@@ -273,6 +273,7 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
             strictEvents: library?.strictEvents ?? state.strictEvents,
             // A library declares no security: its templates must work in any project, so they are checked with the defaults
             security: library ? undefined : state.security,
+            extensions: state.extensions?.registry,
             cache: {
               getOrInsert: (classNameOrSelector, path) => getMetadataOrExtract(classNameOrSelector, path, state.compilerOptions),
               getImport: (imported, local, baseDir, path) => getImportOrExtract(imported, local, baseDir, path, state.compilerOptions),

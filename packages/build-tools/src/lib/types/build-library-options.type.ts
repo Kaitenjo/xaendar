@@ -24,4 +24,10 @@ export type BuildLibraryOptions = XaendarLibraryOptions & {
    * rather than from their sources. Their builds are written first.
    */
   readonly dependencies?: Readonly<Record<string, string>>;
+  /**
+   * The compiler extensions the workspace lists in its `xaendar.json` (see `XaendarPluginOptions['compilerExtensions']`),
+   * which its libraries compile their templates with, besides the ones of the packages the library depends on. Defaults to
+   * none.
+   */
+  readonly compilerExtensions?: readonly string[];
 };

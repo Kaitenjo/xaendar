@@ -1,4 +1,4 @@
-import type { SecurityOptions } from '@xaendar/compiler';
+import type { LoadCompilerExtensionsOptions, SecurityOptions } from '@xaendar/compiler';
 import { dirname } from 'node:path';
 import { findConfigFile, readConfigFile, sys } from 'typescript';
 import type { XaendarConfigFile } from '../../types/xaendar-config-file.type';
@@ -64,6 +64,23 @@ export function readStrictEvents(fromDir: string): boolean {
 export function readSecurity(fromDir: string): SecurityOptions | undefined {
   const config = readConfig(fromDir);
   return config && !findLibrary(config, fromDir) ? config.config.security : undefined;
+}
+
+/**
+ * Reads the compiler extensions the nearest `xaendar.json` lists (`"compilerExtensions": ["@acme/i18n", "./tools/extension.js"]`),
+ * walking up from a directory, with the folder of the file they are resolved from: what `loadCompilerExtensions` of the
+ * compiler takes. Nothing is loaded: the project holding a template may be one the language server never loads the
+ * extensions of, and loading them (a dynamic `import()` of code of the project) is up to it. The list of a workspace holds
+ * for its libraries too: it is the one list of the file.
+ *
+ * @param fromDir - Directory to start searching for `xaendar.json` from, typically the directory of the template.
+ * @returns The list and the folder of the file, `undefined` when the file cannot be found or read, or lists none (a list
+ *   that is not made of strings, being written, counts as none).
+ */
+export function readCompilerExtensions(fromDir: string): LoadCompilerExtensionsOptions | undefined {
+  const config = readConfig(fromDir);
+  const list = config?.config.compilerExtensions;
+  return Array.isArray(list) && list.every(item => typeof item === 'string') ? { compilerExtensions: list, configDir: config!.dir } : undefined;
 }
 
 /**

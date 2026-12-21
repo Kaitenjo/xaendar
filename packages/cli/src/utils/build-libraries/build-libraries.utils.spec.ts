@@ -74,6 +74,18 @@ describe('buildLibraries()', () => {
     expect(console.log).toHaveBeenCalledWith(`✔  charts → ${resolve(dir, 'out/charts')}`);
   });
 
+  it('gives every library the compiler extensions the workspace lists', async () => {
+    const project = writeWorkspace({
+      '@acme/ui': [{ root: 'libraries/ui' }, {}],
+      charts: [{ root: 'libraries/charts' }, {}]
+    });
+    project.config.compilerExtensions = ['@acme/xaendar-forms'];
+
+    await buildLibraries(project);
+
+    expect(vi.mocked(buildLibrary).mock.calls.map(([options]) => options.compilerExtensions)).toEqual([['@acme/xaendar-forms'], ['@acme/xaendar-forms']]);
+  });
+
   it('builds a library with its strictEvents, the one of the workspace when it declares none', async () => {
     const project = writeWorkspace({
       '@acme/ui': [{ root: 'libraries/ui' }, {}],

@@ -1,3 +1,5 @@
+import { createRegistry } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { COUNTER_FIXTURE, createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
@@ -158,6 +160,18 @@ describe('getTemplateSemanticTokens', () => {
       ['shout', 'variable', 'readonly'],
       ['label', 'variable', 'readonly'],
       ['shout', 'variable', 'readonly']
+    ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateSemanticTokens of the syntax of a compiler extension', () => {
+  it('colors what the blocks of an extension hold, the variables they declare for their content included', async () => {
+    const source = '@import { Child } from \'./child\';\n@shout (title) { <my-child label="{loud}"></my-child> } @other { none }';
+    const { analysis } = await project.analyze(source, createRegistry([fakeExtension]));
+
+    expect(getTemplateSemanticTokens(analysis!).map(({ span, type, modifiers }) => [source.slice(span.start, span.end), type, ...modifiers])).toEqual([
+      ['label', 'property'],
+      ['loud', 'variable', 'readonly']
     ]);
   }, TIMEOUT);
 });

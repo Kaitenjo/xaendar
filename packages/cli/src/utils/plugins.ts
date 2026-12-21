@@ -24,7 +24,8 @@ export function createPlugins(staticReport?: boolean): PluginOption[] {
 
 /**
  * Reads the options of the Xaendar plugin from the `xaendar.json` of the project in the working directory: the
- * patterns of the custom elements of other libraries (`"customElements": ["sl-*"]`), whether the templates warn about
+ * patterns of the custom elements of other libraries (`"customElements": ["sl-*"]`), the compiler extensions the project
+ * lists (`compilerExtensions`, which the plugin loads, with the ones of its dependencies), whether the templates warn about
  * the events their elements do not declare (`"strictEvents": false` turns the warning off), what the compiler checks in
  * the bindings that could run code (`security`), the stylesheets of the project (`styles`, resolved against it), the entry of the rendering on
  * the server, resolved against the project, when the project renders its pages there, with whether the build searches
@@ -38,6 +39,7 @@ function readPluginOptions(): XaendarPluginOptions {
   const ssr = config?.ssr && { entry: resolveSsrPaths(config.ssr).entry, staticComponents: config.ssr.staticComponents === true, origin: config.ssr.origin };
   return {
     customElements: config?.customElements,
+    compilerExtensions: config?.compilerExtensions,
     strictEvents: config?.strictEvents,
     security: config?.security,
     styles: config?.styles?.map(style => resolve(process.cwd(), style)),

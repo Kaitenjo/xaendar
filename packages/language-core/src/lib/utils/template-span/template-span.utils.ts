@@ -1,4 +1,4 @@
-import { type ASTNode, findTemplateMapping, type Span, TemplateError, type TypeCheckResult, walkTemplate } from '@xaendar/compiler';
+import { type ASTNode, type ExtensionRegistry, findTemplateMapping, type Span, TemplateError, type TypeCheckResult, walkTemplate } from '@xaendar/compiler';
 import type { SourceFile } from 'typescript';
 
 /**
@@ -36,9 +36,10 @@ export function toTemplateSpan(typeCheck: TypeCheckResult, shimFile: SourceFile,
  *
  * @param error - The error.
  * @param ast - The top-level nodes of the template, when it could be parsed.
+ * @param registry - The compiler extensions, which tell what the nodes of an extension hold.
  * @returns The span of the error, the start of the template for an error without span.
  */
-export function getErrorSpan(error: Error, ast: readonly ASTNode[] | undefined): Span {
+export function getErrorSpan(error: Error, ast: readonly ASTNode[] | undefined, registry?: ExtensionRegistry): Span {
   if (!(error instanceof TemplateError)) {
     return { start: 0, end: 0 };
   }
@@ -69,7 +70,7 @@ export function getErrorSpan(error: Error, ast: readonly ASTNode[] | undefined):
       event: node => {
         named.push({ span: node.span, name: node.nameSpan });
       }
-    });
+    }, false, registry);
   }
 
   return named.find(node => node.span.start === span.start && node.span.end === span.end)?.name ?? span;
@@ -81,15 +82,16 @@ export function getErrorSpan(error: Error, ast: readonly ASTNode[] | undefined):
  *
  * @param ast - The top-level nodes of the template.
  * @param offset - The offset.
+ * @param registry - The compiler extensions, which tell what the nodes of an extension hold.
  * @returns The span of the tag name of the innermost element containing the offset, if any.
  */
-export function getEnclosingElementName(ast: readonly ASTNode[], offset: number): Span | undefined {
+export function getEnclosingElementName(ast: readonly ASTNode[], offset: number, registry?: ExtensionRegistry): Span | undefined {
   const elements = new Array<{ span: Span, name: Span }>();
   walkTemplate(ast, [], {
     element: node => {
       elements.push({ span: node.span, name: node.nameSpan });
     }
-  });
+  }, false, registry);
 
   return findInnermostSpan(elements, offset)?.name;
 }

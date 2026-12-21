@@ -26,6 +26,13 @@ export type XaendarPluginOptions = {
    */
   readonly security?: CompileOptions['security'];
   /**
+   * The compiler extensions the project lists in its `xaendar.json` (`compilerExtensions`): names of packages, or paths of
+   * files starting with `.` (`./tools/compiler-extension.js`), resolved from the directory Vite is launched from, where
+   * the file is. They are loaded first, in the order they are written, before the ones of the packages the project depends
+   * on (see `loadCompilerExtensions` of `@xaendar/compiler`). Defaults to none.
+   */
+  readonly compilerExtensions?: readonly string[];
+  /**
    * The stylesheets of the project (`.css`, `.scss`, `.sass` or `.less`), absolute or relative to the root of Vite: every
    * component of the project rendering a template adopts them, in their order, before its own. The components of the
    * libraries never get them: a library shares its styles with its own stylesheets. Defaults to none.
@@ -73,5 +80,5 @@ export type XaendarPluginOptions = {
    * the server, without an entry rendering pages. The libraries of the workspace it depends on are read from their
    * builds.
    */
-  readonly library?: XaendarLibraryOptions & Pick<BuildLibraryOptions, 'dependencies'>;
+  readonly library?: XaendarLibraryOptions & Pick<BuildLibraryOptions, 'dependencies' | 'compilerExtensions'>;
 };

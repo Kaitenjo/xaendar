@@ -30,7 +30,8 @@ vi.mock('../plugin-utils/plugin.utils', async (importOriginal) => {
   };
 });
 
-import { compile, type CompileOptions } from '@xaendar/compiler';
+import { compile, createRegistry, type CompileOptions, type LoadedCompilerExtensions } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { compileServer, getServerDependencies } from '@xaendar/ssr-compiler';
 import type { PluginContext } from 'rolldown';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
@@ -115,6 +116,18 @@ describe('createLoadHook()', () => {
     expect(compile).toHaveBeenCalledWith('template source', { signals: ['count', 'items'], templateDir: '/src/foo', shadowingMembers: [], customElements: [], cache: { getOrInsert: expect.any(Function), getImport: expect.any(Function), set: registerMetadata } });
     expect(result).toEqual({ code: expect.stringContaining('function render() {}\n\nexport { render };'), map: { mappings: '' }, moduleType: 'js' });
     expect(ctx.addWatchFile).toHaveBeenCalledWith(TEMPLATE_PATH);
+  });
+
+  it('compiles the template with the registry of the compiler extensions of the project, on the browser and on the server', async () => {
+    const registry = createRegistry([fakeExtension]);
+    const state = { ...createState({ [TEMPLATE_PATH]: '@shout (name()) { <b>x</b> } @other { y }' }), extensions: { extensions: [fakeExtension], registry, fingerprint: 'x', sources: [] } as LoadedCompilerExtensions };
+    vi.mocked(compileServer).mockResolvedValue('function render(out) {}');
+
+    await load(state, createPluginContext(), TEMPLATE_MODULE_ID);
+    await load(state, createPluginContext('server'), TEMPLATE_MODULE_ID);
+
+    expect(compile).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ extensions: registry }));
+    expect(compileServer).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ extensions: registry }));
   });
 
   it('extracts the metadata of the imported components with the project compiler options', async () => {

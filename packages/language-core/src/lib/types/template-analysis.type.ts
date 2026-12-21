@@ -1,4 +1,4 @@
-import type { ASTNode, ComponentOrDirectiveMetadata, SymbolImport, TypeCheckResult } from '@xaendar/compiler';
+import type { ASTNode, ComponentOrDirectiveMetadata, ExtensionRegistry, SymbolImport, TypeCheckResult } from '@xaendar/compiler';
 import type { LanguageService } from 'typescript';
 import type { TemplateImport } from './template-import.type';
 
@@ -31,6 +31,11 @@ export type TemplateAnalysis = {
    * The other symbols imported by the template: functions, constants, enums, classes, types, namespaces.
    */
   readonly symbols: readonly SymbolImport[];
+  /**
+   * The compiler extensions the template was analyzed with, which every later reading of its nodes (hover, definition,
+   * semantic tokens, diagnostics, imports) takes: `undefined` for a project without any.
+   */
+  readonly registry?: ExtensionRegistry;
   /**
    * The members of the component named like a global identifier, which they shadow in the template.
    */

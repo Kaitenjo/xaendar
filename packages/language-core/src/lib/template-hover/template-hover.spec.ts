@@ -1,3 +1,5 @@
+import { createRegistry } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import type { LanguageService, QuickInfo } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
@@ -185,5 +187,14 @@ describe('getTemplateHover of a component reading templates from its content', (
     const hover = getTemplateHover((await listProject.analyze(source)).analysis!, source.indexOf('my-list') + 1);
 
     expect(hover?.contents).toMatch(/\*\*Parts\*\*: `label`\n\n\*\*Content templates\*\*: `row/);
+  }, TIMEOUT);
+});
+
+describe('getTemplateHover in the blocks of a compiler extension', () => {
+  it('shows the JSDoc of the class on the tag name of a component inside a block of an extension', async () => {
+    const source = '@import { Child } from \'./child\';\n@shout (title) { <my-child label="{loud}"></my-child> } @other { none }';
+    const { analysis: extended } = await project.analyze(source, createRegistry([fakeExtension]));
+
+    expect(getTemplateHover(extended!, source.indexOf('my-child') + 2)?.contents).toContain('A child component.');
   }, TIMEOUT);
 });

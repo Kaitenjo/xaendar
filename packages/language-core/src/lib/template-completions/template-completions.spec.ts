@@ -1,3 +1,5 @@
+import { createRegistry } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { readFileSync } from 'node:fs';
 import type { LanguageService } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -712,4 +714,48 @@ describe('getTemplateTriggerCompletions', () => {
 
     expect(getTemplateTriggerCompletions(source, source.length)).toBeUndefined();
   });
+});
+
+describe('the completions inside the blocks of a compiler extension', () => {
+  const registry = createRegistry([fakeExtension]);
+  const imports = '@import { Child } from \'./child\';\n';
+  const path = () => project.path('src/extended.html');
+
+  it('proposes the bindings of a component, and its selector, written inside a block of an extension', async () => {
+    const binding = `${imports}@shout (title) { <my-child (`;
+    const selector = `${imports}@shout (title) { <my-`;
+
+    expect((await getTemplateSourceBindingCompletions(path(), binding, binding.length, registry))?.map(({ name }) => name)).toEqual(['closed', 'picked']);
+    expect((await getTemplateSelectorCompletions(path(), selector, selector.length, registry))?.map(({ name }) => name)).toContain('my-child');
+  }, TIMEOUT);
+
+  it('proposes the blocks, the triggers, the styles and the key events written inside a block of an extension', () => {
+    const block = '@shout (title) { ';
+    const keyword = `${block}@`;
+    const trigger = `${block}@defer (`;
+    const style = `${block}<div style.fo`;
+    const key = `${block}<div (keydown.`;
+
+    expect(getTemplateKeywordCompletions(path(), keyword, keyword.length, registry)?.map(({ name }) => name)).toContain('@if');
+    expect(getTemplateTriggerCompletions(trigger, trigger.length, registry)?.map(({ name }) => name)).toContain('idle');
+    expect(getTemplateStyleCompletions(style, style.length, registry)?.map(({ name }) => name)).toContain('font-size');
+    expect(getTemplateKeyEventCompletions(key, key.length, registry)?.map(({ name }) => name)).toContain('enter');
+    expect(getTemplateBindingCompletions([], `${block}<my-child (`, block.length + 11, registry)).toEqual([]);
+  });
+
+  it('proposes the members of the component in an expression written inside a block of an extension', async () => {
+    const source = '@shout (title) { { ite } }';
+    const completions = await getTemplateExpressionCompletions(path(), source, source.indexOf('ite') + 3, new Map([[project.path('src/app.ts'), ['App']]]), undefined, registry);
+
+    expect(completions?.map(({ name }) => name)).toContain('items');
+  }, TIMEOUT);
+
+  it('proposes the content templates and the parts of a component written inside a block of an extension', async () => {
+    const parts = `${imports}@shout (title) { <my-child exportparts="`;
+    const contents = `${imports}@shout (title) { <my-child><template `;
+    project.write('src/child.html', '<b part="label"></b>');
+
+    expect((await getTemplateExportPartsCompletions(path(), parts, parts.length, registry))?.map(({ name }) => name)).toEqual(['label']);
+    expect(await getTemplateContentTemplateCompletions(path(), contents, contents.length, registry)).toBeUndefined();
+  }, TIMEOUT);
 });

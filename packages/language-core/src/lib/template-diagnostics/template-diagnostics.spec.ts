@@ -1,3 +1,5 @@
+import { createRegistry } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { createSourceFile, type Diagnostic, DiagnosticCategory, type LanguageService, ScriptTarget } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { analyzeTemplate } from '../template-analysis/template-analysis';
@@ -1229,5 +1231,22 @@ describe('getTemplateDiagnostics of an exhaustive @switch', () => {
     expect(await diagnoseStatus('@switch (label()) { @case (\'a\') { a } @default never; }')).toEqual([
       ['@default never;', '@switch is not exhaustive: no @case covers string. Add the missing @case, or replace @default never; with a @default branch.', DiagnosticCategory.Error]
     ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of the syntax of a compiler extension', () => {
+  it('reports the errors on the elements inside the blocks of an extension, on the name of their tag', async () => {
+    const source = '@import { Child } from \'./child\';\n@shout (title) { <my-child></my-child> }';
+    const diagnostics = getTemplateDiagnostics(await project.analyze(source, createRegistry([fakeExtension])));
+
+    expect(diagnostics.map(({ span }) => source.slice(span.start, span.end))).toEqual(['my-child']);
+  }, TIMEOUT);
+
+  it('reports the error of a template that cannot be parsed even with the extensions, on its span', async () => {
+    const source = '@shout (title) { <b> }';
+    const diagnostics = getTemplateDiagnostics(await project.analyze(source, createRegistry([fakeExtension])));
+
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0].category).toBe(DiagnosticCategory.Error);
   }, TIMEOUT);
 });

@@ -1,4 +1,4 @@
-import { type ASTNode, ASTNodeType, type ClassDeclarationWithName, type ComponentMetadata, type ComponentOrDirectiveMetadata, type DirectiveMetadata, extractComponentMembers, type ImportNode, parseImportStatements, parseTemplate, resolveScopeMetadatas, type SymbolImport, TemplateError, typeCheckTemplateTolerant } from '@xaendar/compiler';
+import { type ASTNode, ASTNodeType, type ClassDeclarationWithName, type ComponentMetadata, type ComponentOrDirectiveMetadata, type DirectiveMetadata, type ExtensionRegistry, extractComponentMembers, type ImportNode, parseImportStatements, parseTemplate, resolveScopeMetadatas, type SymbolImport, TemplateError, typeCheckTemplateTolerant } from '@xaendar/compiler';
 import { dirname, resolve } from 'node:path';
 import { type CompilerOptions, createSourceFile, isClassDeclaration, type Program, ScriptTarget } from 'typescript';
 import { getProjectLanguageService, type ProjectLanguageService, readDocument } from '../language-service/language-service';
@@ -19,7 +19,8 @@ import { getSymbolKind } from '../utils/symbol-kind/symbol-kind.utils';
 import { readCustomElements, readSecurity, readSsr, readStrictEvents } from '../utils/xaendar-config/xaendar-config.utils';
 
 /**
- * The last successful analysis of each template, keyed by its normalized path.
+ * The last successful analysis of each template, keyed by its normalized path, and by the extensions it was analyzed with
+ * (see {@link getAnalysisKey}).
  */
 const lastAnalyses = new Map<string, TemplateAnalysis>();
 
@@ -39,17 +40,20 @@ const metadataCaches = new Map<ProjectLanguageService, { options: string, cache:
  * @param templatePath - The path of the template.
  * @param source - The current source of the template, unsaved changes included.
  * @param components - The files of the components using the template, mapped to the names of their classes using it.
+ * @param registry - The compiler extensions of the project, which parse, type-check and describe the syntax they add;
+ *   without them the template is analyzed as a project without extensions does. The last successful analysis is kept for
+ *   each registry, since another one gives another tree.
  * @returns The analysis, or the error preventing the template from being compiled together with the last successful analysis.
  */
-export async function analyzeTemplate(templatePath: string, source: string, components: ReadonlyMap<string, readonly string[]>): Promise<TemplateAnalysisResult> {
-  const key = normalizeFileName(templatePath);
-  const result = await analyze(templatePath, source, components, 'typecheck');
+export async function analyzeTemplate(templatePath: string, source: string, components: ReadonlyMap<string, readonly string[]>, registry?: ExtensionRegistry): Promise<TemplateAnalysisResult> {
+  const key = getAnalysisKey(templatePath, registry);
+  const result = await analyze(templatePath, source, components, 'typecheck', registry);
   if (result.analysis) {
     lastAnalyses.set(key, result.analysis);
     return result;
   }
 
-  return { analysis: lastAnalyses.get(key), error: result.error, ast: result.ast };
+  return { analysis: lastAnalyses.get(key), error: result.error, ast: result.ast, registry };
 }
 
 /**
@@ -60,10 +64,11 @@ export async function analyzeTemplate(templatePath: string, source: string, comp
  * @param templatePath - The path of the template.
  * @param source - The version of the template.
  * @param components - The files of the components using the template, mapped to the names of their classes using it.
+ * @param registry - The compiler extensions of the project (see {@link analyzeTemplate}).
  * @returns The analysis, `undefined` if the version cannot be compiled.
  */
-export async function analyzeCompletionTemplate(templatePath: string, source: string, components: ReadonlyMap<string, readonly string[]>): Promise<TemplateAnalysis | undefined> {
-  return (await analyze(templatePath, source, components, 'completion')).analysis;
+export async function analyzeCompletionTemplate(templatePath: string, source: string, components: ReadonlyMap<string, readonly string[]>, registry?: ExtensionRegistry): Promise<TemplateAnalysis | undefined> {
+  return (await analyze(templatePath, source, components, 'completion', registry)).analysis;
 }
 
 /**
@@ -73,9 +78,10 @@ export async function analyzeCompletionTemplate(templatePath: string, source: st
  * @param source - The source of the template.
  * @param components - The files of the components using the template, mapped to the names of their classes using it.
  * @param shimName - The name of the shim (see `createShim`).
+ * @param registry - The compiler extensions of the project.
  * @returns The analysis, or the error preventing the template from being compiled.
  */
-async function analyze(templatePath: string, source: string, components: ReadonlyMap<string, readonly string[]>, shimName: string): Promise<TemplateAnalysisResult> {
+async function analyze(templatePath: string, source: string, components: ReadonlyMap<string, readonly string[]>, shimName: string, registry?: ExtensionRegistry): Promise<TemplateAnalysisResult> {
   // TypeScript names the files of the program, the shim included, with forward slashes
   const componentFiles = new Map([...components].map(([fileName, classNames]) => [toPosixPath(fileName), classNames]));
   const templateDir = dirname(templatePath);
@@ -84,13 +90,13 @@ async function analyze(templatePath: string, source: string, components: Readonl
   let ast: ASTNode[] | undefined;
 
   try {
-    ast = parseTemplate(source);
+    ast = parseTemplate(source, registry);
     const { shadowingMembers, reactiveMembers, dependencies, classes } = extractMembers(componentFiles, project, options);
     const { imports, symbols, scoped, errors: importErrors } = await resolveImports(ast, templateDir, cache, options);
     // The components and the directives of the scopes are found by their qualified selector (`legacy:acme-button`)
     const metadatas = imports.map(({ metadata }) => metadata).concat(scoped);
     const ssr = readSsr(templateDir);
-    const { errors: typeCheckErrors, ...typeCheck } = await typeCheckTemplateTolerant(source, ast, metadatas, shadowingMembers, readCustomElements(templateDir), symbols, reactiveMembers, ssr, readStrictEvents(templateDir), readSecurity(templateDir)?.rejectUnsafeBindings);
+    const { errors: typeCheckErrors, ...typeCheck } = await typeCheckTemplateTolerant(source, ast, metadatas, shadowingMembers, readCustomElements(templateDir), symbols, reactiveMembers, ssr, readStrictEvents(templateDir), readSecurity(templateDir)?.rejectUnsafeBindings, registry);
     const shim = createShim(classes, typeCheck, project, shimName);
     
     const analysis: TemplateAnalysis = {
@@ -100,6 +106,7 @@ async function analyze(templatePath: string, source: string, components: Readonl
       imports,
       metadatas,
       symbols,
+      registry,
       shadowingMembers,
       ssr,
       errors: [...importErrors, ...typeCheckErrors],
@@ -109,11 +116,25 @@ async function analyze(templatePath: string, source: string, components: Readonl
       languageService,
       dependencies: new Set([...dependencies, ...metadatas.flatMap(({ modulePath }) => [normalizeFileName(modulePath), ...cache.getDependencies(modulePath)]), ...symbols.map(({ modulePath }) => normalizeFileName(modulePath)), ...findComponentTemplates(metadatas)])
     };
-    return { analysis, error: undefined, ast };
+    return { analysis, error: undefined, ast, registry };
   } catch (error) {
     // The compiler throws its errors as `Error`s: the lexer and the parser turn the texts their states throw into a `TemplateError`
-    return { analysis: undefined, error: error as Error, ast };
+    return { analysis: undefined, error: error as Error, ast, registry };
   }
+}
+
+/**
+ * Gives the key the last successful analysis of a template is kept under: its path, and the extensions it was analyzed
+ * with when it has any, so that changing them (the extensions of the project loaded again) never gives the tree of a
+ * template parsed with others.
+ *
+ * @param templatePath - The path of the template.
+ * @param registry - The compiler extensions of the project.
+ * @returns The key.
+ */
+function getAnalysisKey(templatePath: string, registry: ExtensionRegistry | undefined): string {
+  const key = normalizeFileName(templatePath);
+  return registry?.isEmpty === false ? `${key}\0${registry.key}` : key;
 }
 
 /**
@@ -280,7 +301,13 @@ export function resolveExportCandidates(templatePath: string): ExportCandidate[]
  * @param templatePath - The path of the template.
  */
 export function removeTemplateAnalysis(templatePath: string): void {
-  lastAnalyses.delete(normalizeFileName(templatePath));
+  const key = normalizeFileName(templatePath);
+  for (const analysisKey of lastAnalyses.keys()) {
+    // Under the extensions it was analyzed with, each one
+    if (analysisKey === key || analysisKey.startsWith(`${key}\0`)) {
+      lastAnalyses.delete(analysisKey);
+    }
+  }
 }
 
 /**

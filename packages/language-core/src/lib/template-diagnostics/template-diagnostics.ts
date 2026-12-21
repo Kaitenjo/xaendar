@@ -1,4 +1,4 @@
-import { type ASTNode, describeExhaustiveSwitch, describeVariableCall, findEventCheck, resolveTemplateSpan, type Span, TemplateError, toTemplateMessage } from '@xaendar/compiler';
+import { type ASTNode, describeExhaustiveSwitch, type ExtensionRegistry, describeVariableCall, findEventCheck, resolveTemplateSpan, type Span, TemplateError, toTemplateMessage } from '@xaendar/compiler';
 import { type Diagnostic, DiagnosticCategory, flattenDiagnosticMessageText } from 'typescript';
 import { findUnusedImports } from '../template-imports/template-imports';
 import { getExportPartsWarnings } from '../template-part-warnings/template-part-warnings';
@@ -27,9 +27,9 @@ import { getEnclosingElementName, getErrorSpan, toTemplateSpan } from '../utils/
  * @param result - The analysis of the template.
  * @returns The problems found.
  */
-export function getTemplateDiagnostics({ analysis, error, ast }: TemplateAnalysisResult): TemplateDiagnostic[] {
+export function getTemplateDiagnostics({ analysis, error, ast, registry }: TemplateAnalysisResult): TemplateDiagnostic[] {
   if (error) {
-    return [toTemplateDiagnostic(error, ast)];
+    return [toTemplateDiagnostic(error, ast, registry)];
   }
 
   const { languageService, shimPath, errors, bodyLineOffset } = analysis!;
@@ -40,7 +40,7 @@ export function getTemplateDiagnostics({ analysis, error, ast }: TemplateAnalysi
   }
 
   const diagnostics = [
-    ...errors.map(templateError => toTemplateDiagnostic(templateError, ast)),
+    ...errors.map(templateError => toTemplateDiagnostic(templateError, ast, registry)),
     ...shimDiagnostics
       .map(diagnostic => {
         const span = locateDiagnostic(analysis!, diagnostic);
@@ -66,14 +66,14 @@ export function getTemplateDiagnostics({ analysis, error, ast }: TemplateAnalysi
     }
   }
 
-  const parts = getExportPartsWarnings(analysis!.ast, analysis!.metadatas);
+  const parts = getExportPartsWarnings(analysis!.ast, analysis!.metadatas, undefined, registry);
   for (let i = 0; i < parts.length; i++) {
     diagnostics.push({ ...parts[i], category: DiagnosticCategory.Warning });
   }
 
   const { ssr, shadowingMembers } = analysis!;
   if (ssr) {
-    const warnings = getTemplateWarnings(analysis!.ast, shadowingMembers);
+    const warnings = getTemplateWarnings(analysis!.ast, shadowingMembers, registry);
     for (let i = 0; i < warnings.length; i++) {
       diagnostics.push({ ...warnings[i], category: DiagnosticCategory.Warning });
     }
@@ -87,11 +87,12 @@ export function getTemplateDiagnostics({ analysis, error, ast }: TemplateAnalysi
  *
  * @param error - The error.
  * @param ast - The top-level nodes of the template, when it could be parsed.
+ * @param registry - The compiler extensions the template was analyzed with.
  * @returns The problem.
  */
-function toTemplateDiagnostic(error: Error, ast: readonly ASTNode[] | undefined): TemplateDiagnostic {
+function toTemplateDiagnostic(error: Error, ast: readonly ASTNode[] | undefined, registry: ExtensionRegistry | undefined): TemplateDiagnostic {
   return {
-    span: getErrorSpan(error, ast),
+    span: getErrorSpan(error, ast, registry),
     message: error instanceof TemplateError ? error.detail : error.message,
     category: DiagnosticCategory.Error
   };
@@ -104,7 +105,7 @@ function toTemplateDiagnostic(error: Error, ast: readonly ASTNode[] | undefined)
  * @param diagnostic - The diagnostic.
  * @returns The span of the template the diagnostic is reported on.
  */
-function locateDiagnostic({ typeCheck, bodyLineOffset, ast }: TemplateAnalysis, diagnostic: Diagnostic): Span {
+function locateDiagnostic({ typeCheck, bodyLineOffset, ast, registry }: TemplateAnalysis, diagnostic: Diagnostic): Span {
   const { file, start = 0, length = 0 } = diagnostic;
   const located = file && toTemplateSpan(typeCheck, file, bodyLineOffset, start, length);
   if (located) {
@@ -119,5 +120,5 @@ function locateDiagnostic({ typeCheck, bodyLineOffset, ast }: TemplateAnalysis, 
     line--;
   }
 
-  return (mapped && getEnclosingElementName(ast, mapped.start)) ?? { start: 0, end: 0 };
+  return (mapped && getEnclosingElementName(ast, mapped.start, registry)) ?? { start: 0, end: 0 };
 }

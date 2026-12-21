@@ -14,8 +14,8 @@ import type { UnusedImport } from '../types/unused-import.type';
  * @returns The unused imports, the components and directives first, each group in the order they are written in,
  *   `undefined` if the template uses all of them.
  */
-export function findUnusedImports(analysis: Pick<TemplateAnalysis, 'ast' | 'imports' | 'metadatas' | 'symbols' | 'typeCheck' | 'bodyLineOffset' | 'shimPath' | 'languageService'>): UnusedImport[] | undefined {
-  const { ast, imports, metadatas, symbols } = analysis;
+export function findUnusedImports(analysis: Pick<TemplateAnalysis, 'ast' | 'imports' | 'metadatas' | 'symbols' | 'typeCheck' | 'bodyLineOffset' | 'shimPath' | 'languageService' | 'registry'>): UnusedImport[] | undefined {
+  const { ast, imports, metadatas, symbols, registry } = analysis;
   const used = new Set<ComponentOrDirectiveMetadata>();
   // The local names of the scopes qualifying a tag or a directive, which the type-check code never references
   const usedScopes = new Set<string>();
@@ -27,7 +27,7 @@ export function findUnusedImports(analysis: Pick<TemplateAnalysis, 'ast' | 'impo
       }
     }
   };
-  walkTemplate(ast, metadatas, { element: (_node, component) => use(component), directive: (_node, directive) => use(directive) });
+  walkTemplate(ast, metadatas, { element: (_node, component) => use(component), directive: (_node, directive) => use(directive) }, false, registry);
 
   let unused: UnusedImport[] | undefined;
   for (let i = 0; i < imports.length; i++) {

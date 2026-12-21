@@ -50,6 +50,13 @@ describe('createPlugins()', () => {
     expect(xaendarPlugin).toHaveBeenCalledWith({ customElements: ['sl-*'] });
   });
 
+  it('passes the compiler extensions listed in the xaendar.json of the project to the xaendar plugin, which loads them with the ones of the dependencies', () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app', compilerExtensions: ['@acme/xaendar-forms', './tools/compiler.js'] }));
+    createPlugins();
+
+    expect(xaendarPlugin).toHaveBeenCalledWith({ compilerExtensions: ['@acme/xaendar-forms', './tools/compiler.js'] });
+  });
+
   it('passes the strictEvents of the xaendar.json of the project and of its libraries, and the security of the project, to the xaendar plugin', () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'ws', strictEvents: false, security: { urls: 'warn' }, libs: { ui: { root: 'libraries/ui', strictEvents: true } } }));
     createPlugins();
@@ -77,7 +84,7 @@ describe('createPlugins()', () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app' }));
     createPlugins();
 
-    expect(vi.mocked(xaendarPlugin).mock.calls).toStrictEqual([[{ customElements: undefined, strictEvents: undefined, security: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }], [{ customElements: undefined, strictEvents: undefined, security: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }]]);
+    expect(vi.mocked(xaendarPlugin).mock.calls).toStrictEqual([[{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }], [{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }]]);
   });
 
   it('passes the libraries of the workspace, their folders resolved against it', () => {

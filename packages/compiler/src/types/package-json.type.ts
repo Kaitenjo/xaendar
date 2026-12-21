@@ -31,7 +31,18 @@ export type PackageJson = {
    */
   readonly optionalDependencies?: Readonly<Record<string, string>>;
   /**
-   * What Xaendar reads of a compiled library: the path of its manifest, relative to the root of the package.
+   * What Xaendar reads of the package: the path of the manifest of a compiled library, and the one of the module of a
+   * compiler extension, both relative to the root of the package.
    */
-  readonly xaendar?: { readonly manifest?: string };
+  readonly xaendar?: {
+    /**
+     * The path of the manifest of a compiled library (`./xaendar-manifest.json`).
+     */
+    readonly manifest?: string;
+    /**
+     * The path of the module of the compiler extension the package provides (`./compiler.js`): an ES module whose default
+     * export is a `CompilerExtension` (see `defineExtension`) or an array of them.
+     */
+    readonly compilerExtension?: string;
+  };
 };

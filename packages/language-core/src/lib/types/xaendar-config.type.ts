@@ -23,6 +23,11 @@ export type XaendarConfig = {
    */
   readonly security?: SecurityOptions;
   /**
+   * The compiler extensions the project lists: names of packages, or paths of files starting with `.`, resolved from the
+   * folder of the file. The language service only reads the list: loading the extensions is up to the language server.
+   */
+  readonly compilerExtensions?: readonly string[];
+  /**
    * The libraries of the workspace, keyed by the name of their package: the files of a library are compiled with its
    * own options.
    */

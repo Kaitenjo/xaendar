@@ -111,6 +111,8 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     ssr: options.ssr,
     libraries,
     library: options.library && Object.assign({ dependencies: options.library.dependencies }, libraries![0]),
+    // The libraries are built with the extensions of the workspace, listed once for all of them
+    compilerExtensionNames: options.library?.compilerExtensions ?? options.compilerExtensions ?? [],
     staticReport: options.staticReport ?? false,
     setLogger: value => logger = value,
     logInfo: message => (logger ?? console).info(message),

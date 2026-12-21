@@ -44,7 +44,7 @@ export function findDefinitionTarget(analysis: TemplateAnalysis, offset: number)
  * @param analysis - The analysis of the template.
  * @returns The parts, with their definitions.
  */
-function collectTargets({ ast, metadatas, imports, symbols, templatePath, languageService }: TemplateAnalysis): DefinitionTarget[] {
+function collectTargets({ ast, metadatas, imports, symbols, templatePath, languageService, registry }: TemplateAnalysis): DefinitionTarget[] {
   const targets = new Array<DefinitionTarget>();
   for (let i = 0; i < imports.length; i++) {
     const { specifier, metadata } = imports[i];
@@ -67,7 +67,7 @@ function collectTargets({ ast, metadatas, imports, symbols, templatePath, langua
     attribute: (node, owner) => addTarget(targets, node.nameSpan, owner?.properties.get(node.name)?.declaration),
     // The listener of a two-way binding shares the name of its input, which leads to the same accessor
     event: (node, owner) => !node.twoWay && addTarget(targets, node.nameSpan, owner?.events.get(node.name)?.declaration)
-  });
+  }, false, registry);
 
   return targets;
 }

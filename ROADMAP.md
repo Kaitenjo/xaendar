@@ -398,6 +398,16 @@ all its stages.
   `@xaendar/compiler/testing` (`compileWith`, `fakeExtension`) entries exist. Left to the next parts: attribute
   prefixes (`i18n.` of part d), discovery, the loading in the tools and the editor surfaces beyond the keyword proposals
   and the layout.
+  **(b) done:** a package provides an extension with `"xaendar": { "compilerExtension": "./compiler.js" }` in its
+  `package.json` and `xaendar.json` lists more (`compilerExtensions`: package names or paths from its folder).
+  `findCompilerExtensionEntries` finds them without loading (the editor reads it for free), `loadCompilerExtensions`
+  (cached by a fingerprint of name, version, file and mtime, the listed ones first, then the dependencies by name, a
+  name twice an error naming both) loads them and builds the registry; a changed extension takes a new process. The
+  Vite plugin loads them in its `config` hook (`XaendarPluginOptions.compilerExtensions`, filled by the CLI, also for
+  `buildLibrary`) and gives the registry to every compilation, type-check, analysis of static components and manifest;
+  a project with none compiles as before. `language-core` takes the registry as an optional parameter of its analyses
+  and reads the list with `readCompilerExtensions`, but loads nothing: the language server passes none until part (c).
+  A library's templates needing an extension on the consumer's side are out of scope.
 
 **Step 2: done.** The parser takes `i18n` and `i18n.<attribute>` out of the attributes into `ElementNode.i18n` and
 `ElementNode.i18nAttributes` (`I18nMarker`: meaning, description, id, span), validated (written once, static, not in a

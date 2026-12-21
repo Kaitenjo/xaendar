@@ -1303,8 +1303,8 @@ var require_semaphore = __commonJS({
         this._waiting = [];
       }
       lock(thunk) {
-        return new Promise((resolve6, reject) => {
-          this._waiting.push({ thunk, resolve: resolve6, reject });
+        return new Promise((resolve7, reject) => {
+          this._waiting.push({ thunk, resolve: resolve7, reject });
           this.runNext();
         });
       }
@@ -2924,9 +2924,9 @@ ${JSON.stringify(message, null, 4)}`);
           if (typeof cancellationStrategy.sender.enableCancellation === "function") {
             cancellationStrategy.sender.enableCancellation(requestMessage);
           }
-          return new Promise(async (resolve6, reject) => {
+          return new Promise(async (resolve7, reject) => {
             const resolveWithCleanup = (r2) => {
-              resolve6(r2);
+              resolve7(r2);
               cancellationStrategy.sender.cleanup(id);
               disposable?.dispose();
             };
@@ -8533,8 +8533,8 @@ var require_server = __commonJS({
         if (value instanceof Promise) {
           return value;
         } else if (Is2.thenable(value)) {
-          return new Promise((resolve6, reject) => {
-            value.then((resolved) => resolve6(resolved), (error) => reject(error));
+          return new Promise((resolve7, reject) => {
+            value.then((resolved) => resolve7(resolved), (error) => reject(error));
           });
         } else {
           return Promise.resolve(value);
@@ -8818,7 +8818,7 @@ var require_files = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.FileSystem = void 0;
     exports2.uriToFilePath = uriToFilePath;
-    exports2.resolve = resolve6;
+    exports2.resolve = resolve7;
     exports2.resolveGlobalNodePath = resolveGlobalNodePath;
     exports2.resolveGlobalYarnPath = resolveGlobalYarnPath;
     exports2.resolveModulePath = resolveModulePath3;
@@ -8847,7 +8847,7 @@ var require_files = __commonJS({
     function isWindows() {
       return process.platform === "win32";
     }
-    function resolve6(moduleName, nodePath, cwd, tracer) {
+    function resolve7(moduleName, nodePath, cwd, tracer) {
       const nodePathKey = "NODE_PATH";
       const app = [
         "var p = process;",
@@ -8866,7 +8866,7 @@ var require_files = __commonJS({
         "}",
         "});"
       ].join("");
-      return new Promise((resolve7, reject) => {
+      return new Promise((resolve8, reject) => {
         const env = process.env;
         const newEnv = /* @__PURE__ */ Object.create(null);
         Object.keys(env).forEach((key) => newEnv[key] = env[key]);
@@ -8898,7 +8898,7 @@ var require_files = __commonJS({
             if (message2.c === "r") {
               cp.send({ c: "e" });
               if (message2.s) {
-                resolve7(message2.r);
+                resolve8(message2.r);
               } else {
                 reject(new Error(`Failed to resolve module: ${moduleName}`));
               }
@@ -9022,17 +9022,17 @@ var require_files = __commonJS({
         if (!path.isAbsolute(nodePath)) {
           nodePath = path.join(workspaceRoot, nodePath);
         }
-        return resolve6(moduleName, nodePath, nodePath, tracer).then((value) => {
+        return resolve7(moduleName, nodePath, nodePath, tracer).then((value) => {
           if (FileSystem.isParent(nodePath, value)) {
             return value;
           } else {
             return Promise.reject(new Error(`Failed to load ${moduleName} from node path location.`));
           }
         }).then(void 0, (_error) => {
-          return resolve6(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
+          return resolve7(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
         });
       } else {
-        return resolve6(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
+        return resolve7(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
       }
     }
   }
@@ -9115,10 +9115,10 @@ var require_ril = __commonJS({
         return api_1.Disposable.create(() => this.stream.off("end", listener));
       }
       write(data, encoding) {
-        return new Promise((resolve6, reject) => {
+        return new Promise((resolve7, reject) => {
           const callback = (error) => {
             if (error === void 0 || error === null) {
-              resolve6();
+              resolve7();
             } else {
               reject(error);
             }
@@ -9413,10 +9413,10 @@ var require_main = __commonJS({
     }
     function createClientPipeTransport(pipeName, encoding = "utf-8") {
       let connectResolve;
-      const connected = new Promise((resolve6, _reject) => {
-        connectResolve = resolve6;
+      const connected = new Promise((resolve7, _reject) => {
+        connectResolve = resolve7;
       });
-      return new Promise((resolve6, reject) => {
+      return new Promise((resolve7, reject) => {
         const server = (0, net_1.createServer)((socket) => {
           server.close();
           connectResolve([
@@ -9427,7 +9427,7 @@ var require_main = __commonJS({
         server.on("error", reject);
         server.listen(pipeName, () => {
           server.removeListener("error", reject);
-          resolve6({
+          resolve7({
             onConnected: () => {
               return connected;
             },
@@ -9447,10 +9447,10 @@ var require_main = __commonJS({
     }
     function createClientSocketTransport(port, encoding = "utf-8") {
       let connectResolve;
-      const connected = new Promise((resolve6, _reject) => {
-        connectResolve = resolve6;
+      const connected = new Promise((resolve7, _reject) => {
+        connectResolve = resolve7;
       });
-      return new Promise((resolve6, reject) => {
+      return new Promise((resolve7, reject) => {
         const server = (0, net_1.createServer)((socket) => {
           server.close();
           connectResolve([
@@ -9467,7 +9467,7 @@ var require_main = __commonJS({
             return;
           }
           const boundPort = address.port;
-          resolve6({
+          resolve7({
             port: () => boundPort,
             onConnected: () => {
               return connected;
@@ -18059,11 +18059,11 @@ var require_out = __commonJS({
       async.read(path, getSettings(optionsOrSettingsOrCallback), callback);
     }
     exports2.stat = stat2;
-    function statSync5(path, optionsOrSettings) {
+    function statSync6(path, optionsOrSettings) {
       const settings = getSettings(optionsOrSettings);
       return sync.read(path, settings);
     }
-    exports2.statSync = statSync5;
+    exports2.statSync = statSync6;
     function getSettings(settingsOrOptions = {}) {
       if (settingsOrOptions instanceof settings_1.default) {
         return settingsOrOptions;
@@ -18729,41 +18729,41 @@ var require_queue = __commonJS({
       queue.drained = drained;
       return queue;
       function push(value) {
-        var p2 = new Promise(function(resolve6, reject) {
+        var p2 = new Promise(function(resolve7, reject) {
           pushCb(value, function(err, result) {
             if (err) {
               reject(err);
               return;
             }
-            resolve6(result);
+            resolve7(result);
           });
         });
         p2.catch(noop);
         return p2;
       }
       function unshift(value) {
-        var p2 = new Promise(function(resolve6, reject) {
+        var p2 = new Promise(function(resolve7, reject) {
           unshiftCb(value, function(err, result) {
             if (err) {
               reject(err);
               return;
             }
-            resolve6(result);
+            resolve7(result);
           });
         });
         p2.catch(noop);
         return p2;
       }
       function drained() {
-        var p2 = new Promise(function(resolve6) {
+        var p2 = new Promise(function(resolve7) {
           process.nextTick(function() {
             if (queue.idle()) {
-              resolve6();
+              resolve7();
             } else {
               var previousDrain = queue.drain;
               queue.drain = function() {
                 if (typeof previousDrain === "function") previousDrain();
-                resolve6();
+                resolve7();
                 queue.drain = previousDrain;
               };
             }
@@ -19249,9 +19249,9 @@ var require_stream3 = __commonJS({
         });
       }
       _getStat(filepath) {
-        return new Promise((resolve6, reject) => {
+        return new Promise((resolve7, reject) => {
           this._stat(filepath, this._fsStatSettings, (error, stats) => {
-            return error === null ? resolve6(stats) : reject(error);
+            return error === null ? resolve7(stats) : reject(error);
           });
         });
       }
@@ -19275,10 +19275,10 @@ var require_async5 = __commonJS({
         this._readerStream = new stream_1.default(this._settings);
       }
       dynamic(root, options) {
-        return new Promise((resolve6, reject) => {
+        return new Promise((resolve7, reject) => {
           this._walkAsync(root, options, (error, entries) => {
             if (error === null) {
-              resolve6(entries);
+              resolve7(entries);
             } else {
               reject(error);
             }
@@ -19288,10 +19288,10 @@ var require_async5 = __commonJS({
       async static(patterns, options) {
         const entries = [];
         const stream = this._readerStream.static(patterns, options);
-        return new Promise((resolve6, reject) => {
+        return new Promise((resolve7, reject) => {
           stream.once("error", reject);
           stream.on("data", (entry) => entries.push(entry));
-          stream.once("end", () => resolve6(entries));
+          stream.once("end", () => resolve7(entries));
         });
       }
     };
@@ -33329,6 +33329,11 @@ async function resolveScopeMetadatas(local, scope, cache) {
   return copies;
 }
 
+// ../packages/compiler/src/extension/utils/load-compiler-extensions/load-compiler-extensions.utils.ts
+var import_node_fs3 = require("fs");
+var import_node_path2 = require("path");
+var import_node_url = require("url");
+
 // ../packages/compiler/src/i18n/message-text/message-text.utils.ts
 var MEMBER_CHAIN = new RegExp(`^${IDENTIFIER}(?:\\.${IDENTIFIER})*(?:\\(\\))?$`, "u");
 
@@ -35283,7 +35288,7 @@ function findVariable2(statement, name) {
 
 // ../packages/compiler/src/utils/template-parts/template-parts.utils.ts
 var NOT_A_NAME = /[\s:]/;
-function collectTemplateParts(ast) {
+function collectTemplateParts(ast, registry) {
   const names = new Array();
   const declared = /* @__PURE__ */ new Set();
   const rendered = new Array();
@@ -35320,7 +35325,7 @@ function collectTemplateParts(ast) {
     element: (node) => read(node.attributes, node.partBindings, node.conditionalBindings),
     template: (node) => declared.add(node.declaration.name),
     render: (node) => rendered.push(node.callee)
-  });
+  }, false, registry);
   if (rendered.some((callee) => !declared.has(callee))) {
     open = true;
   }
@@ -35365,8 +35370,8 @@ function readName2(text, start, end) {
 }
 
 // ../packages/language-core/src/lib/component-definition/component-definition.ts
-var import_node_fs3 = require("fs");
-var import_node_path3 = require("path");
+var import_node_fs4 = require("fs");
+var import_node_path4 = require("path");
 var import_typescript28 = __toESM(require_typescript(), 1);
 
 // ../packages/language-core/src/lib/utils/component-options/component-options.utils.ts
@@ -35395,7 +35400,7 @@ function findStringOptions(decorator, names) {
 }
 
 // ../packages/language-core/src/lib/utils/path/path.utils.ts
-var import_node_path2 = require("path");
+var import_node_path3 = require("path");
 function normalizeFileName2(fileName) {
   return toPosixPath2(fileName).replace(/^[A-Z]:/, (drive) => drive.toLowerCase());
 }
@@ -35403,7 +35408,7 @@ function toPosixPath2(path) {
   return path.replace(/\\/g, "/");
 }
 function resolvePosixPath(...segments) {
-  return toPosixPath2((0, import_node_path2.resolve)(...segments));
+  return toPosixPath2((0, import_node_path3.resolve)(...segments));
 }
 
 // ../packages/language-core/src/lib/utils/template-span/template-span.utils.ts
@@ -35420,7 +35425,7 @@ function toTemplateSpan3(typeCheck, shimFile, bodyLineOffset, start, length) {
   const templateStart = original.start + character - columnStart;
   return { start: templateStart, end: Math.min(templateStart + length, original.end) };
 }
-function getErrorSpan(error, ast) {
+function getErrorSpan(error, ast, registry) {
   if (!(error instanceof TemplateError)) {
     return { start: 0, end: 0 };
   }
@@ -35449,17 +35454,17 @@ function getErrorSpan(error, ast) {
       event: (node) => {
         named.push({ span: node.span, name: node.nameSpan });
       }
-    });
+    }, false, registry);
   }
   return named.find((node) => node.span.start === span.start && node.span.end === span.end)?.name ?? span;
 }
-function getEnclosingElementName(ast, offset) {
+function getEnclosingElementName(ast, offset, registry) {
   const elements = new Array();
   walkTemplate(ast, [], {
     element: (node) => {
       elements.push({ span: node.span, name: node.nameSpan });
     }
-  });
+  }, false, registry);
   return findInnermostSpan(elements, offset)?.name;
 }
 function findInnermostSpan(spans, offset) {
@@ -35496,21 +35501,21 @@ async function extractComponents(fileName, text) {
   }
 }
 function resolveUrls(fileName, urls) {
-  const componentDir = (0, import_node_path3.dirname)(fileName);
-  return urls.filter((url) => url !== void 0).map((url) => resolvePosixPath(componentDir, url)).filter((path) => (0, import_node_fs3.existsSync)(path));
+  const componentDir = (0, import_node_path4.dirname)(fileName);
+  return urls.filter((url) => url !== void 0).map((url) => resolvePosixPath(componentDir, url)).filter((path) => (0, import_node_fs4.existsSync)(path));
 }
 
 // ../packages/language-core/src/lib/component-diagnostics/component-diagnostics.ts
-var import_node_fs7 = require("fs");
-var import_node_path9 = require("path");
+var import_node_fs8 = require("fs");
+var import_node_path10 = require("path");
 var import_typescript37 = __toESM(require_typescript(), 1);
 
 // ../packages/language-core/src/lib/template-analysis/template-analysis.ts
-var import_node_path8 = require("path");
+var import_node_path9 = require("path");
 var import_typescript36 = __toESM(require_typescript(), 1);
 
 // ../packages/language-core/src/lib/language-service/language-service.ts
-var import_node_fs4 = require("fs");
+var import_node_fs5 = require("fs");
 var import_typescript29 = __toESM(require_typescript(), 1);
 var documentOverlays = /* @__PURE__ */ new Map();
 var lastEntryVersion = 0;
@@ -35779,7 +35784,7 @@ var ProjectLanguageService = class {
       return known;
     }
     try {
-      const version = String((0, import_node_fs4.statSync)(fileName).mtimeMs);
+      const version = String((0, import_node_fs5.statSync)(fileName).mtimeMs);
       this._realFileVersions.set(key, version);
       return version;
     } catch {
@@ -35835,11 +35840,11 @@ function readOnce(facts, path, read) {
 var import_typescript31 = __toESM(require_typescript(), 1);
 
 // ../packages/language-core/src/lib/utils/module-entries/module-entries.utils.ts
-var import_node_fs5 = require("fs");
+var import_node_fs6 = require("fs");
 var NOT_IMPORTABLE = /\.(d|spec|test)\.ts$/;
 function listModuleEntries(directory) {
   try {
-    return (0, import_node_fs5.readdirSync)(directory, { withFileTypes: true }).flatMap((entry) => {
+    return (0, import_node_fs6.readdirSync)(directory, { withFileTypes: true }).flatMap((entry) => {
       if (entry.isDirectory()) {
         return entry.name.startsWith(".") || entry.name === "node_modules" ? [] : [{ name: `${entry.name}/`, isDirectory: true }];
       }
@@ -35851,8 +35856,8 @@ function listModuleEntries(directory) {
 }
 
 // ../packages/language-core/src/lib/utils/module-path/module-path.utils.ts
-var import_node_fs6 = require("fs");
-var import_node_path4 = require("path");
+var import_node_fs7 = require("fs");
+var import_node_path5 = require("path");
 var import_typescript30 = __toESM(require_typescript(), 1);
 var DEFAULT_COMPILER_OPTIONS2 = { module: import_typescript30.ModuleKind.ESNext, moduleResolution: import_typescript30.ModuleResolutionKind.Bundler };
 function resolveModule(baseDir, modulePath, compilerOptions = DEFAULT_COMPILER_OPTIONS2) {
@@ -35867,13 +35872,13 @@ function resolveModulePath2(baseDir, modulePath, compilerOptions) {
   return resolveModule(baseDir, modulePath, compilerOptions)?.fileName;
 }
 function toModulePath(baseDir, fileName) {
-  const path = import_node_path4.posix.relative(normalizeFileName2(baseDir), normalizeFileName2(fileName)).replace(/\.ts$/, "");
+  const path = import_node_path5.posix.relative(normalizeFileName2(baseDir), normalizeFileName2(fileName)).replace(/\.ts$/, "");
   return path.startsWith("../") ? path : `./${path}`;
 }
 function resolveRelativePath(baseDir, modulePath) {
   const resolvedPath = resolvePosixPath(baseDir, modulePath);
   const candidates = [resolvedPath, `${resolvedPath}.ts`, `${resolvedPath}/index.ts`];
-  return candidates.find((candidate) => (0, import_node_fs6.statSync)(candidate, { throwIfNoEntry: false })?.isFile());
+  return candidates.find((candidate) => (0, import_node_fs7.statSync)(candidate, { throwIfNoEntry: false })?.isFile());
 }
 
 // ../packages/language-core/src/lib/template-metadata-cache/template-metadata-cache.ts
@@ -36108,7 +36113,7 @@ var TemplateMetadataCache = class {
 };
 
 // ../packages/language-core/src/lib/utils/compiler-options/compiler-options.utils.ts
-var import_node_path5 = require("path");
+var import_node_path6 = require("path");
 var import_typescript32 = __toESM(require_typescript(), 1);
 function loadTsConfig(fromDir) {
   const configPath = (0, import_typescript32.findConfigFile)(fromDir, import_typescript32.sys.fileExists, "tsconfig.json");
@@ -36116,7 +36121,7 @@ function loadTsConfig(fromDir) {
     return { options: {}, fileNames: [] };
   }
   const configFile = (0, import_typescript32.readConfigFile)(configPath, import_typescript32.sys.readFile);
-  const parsed = (0, import_typescript32.parseJsonConfigFileContent)(configFile.config, import_typescript32.sys, (0, import_node_path5.dirname)(configPath));
+  const parsed = (0, import_typescript32.parseJsonConfigFileContent)(configFile.config, import_typescript32.sys, (0, import_node_path6.dirname)(configPath));
   return { options: parsed.options, fileNames: parsed.fileNames };
 }
 function findTsConfigPath(fromDir) {
@@ -36148,7 +36153,7 @@ function findExportName(sourceFile, klass) {
 }
 
 // ../packages/language-core/src/lib/utils/shim/shim.utils.ts
-var import_node_path6 = require("path");
+var import_node_path7 = require("path");
 function createShim(componentData, typecheckBody, project, name = "typecheck") {
   const entries = Array.from(componentData.entries());
   const [[firstPath, [firstClass]]] = entries;
@@ -36169,7 +36174,7 @@ function buildTypecheckShim(componentData, shimPath, body) {
       classNames.push(name);
       specifiers[j] = exportName === name ? name : `${exportName} as ${name}`;
     }
-    prefixLines[i2] = `import { ${specifiers.join(", ")} } from '${toModulePath((0, import_node_path6.dirname)(shimPath), path)}';`;
+    prefixLines[i2] = `import { ${specifiers.join(", ")} } from '${toModulePath((0, import_node_path7.dirname)(shimPath), path)}';`;
   }
   prefixLines[prefixLinesLength - 2] = `declare const root: ${classNames.map((className) => `InstanceType<typeof ${className}>`).join(" & ")};`;
   return {
@@ -36198,7 +36203,7 @@ function getSymbolKind(checker, symbol) {
 }
 
 // ../packages/language-core/src/lib/utils/xaendar-config/xaendar-config.utils.ts
-var import_node_path7 = require("path");
+var import_node_path8 = require("path");
 var import_typescript35 = __toESM(require_typescript(), 1);
 function readCustomElements(fromDir) {
   const config = readConfig(fromDir);
@@ -36226,7 +36231,7 @@ function readConfig(fromDir) {
   const configPath = (0, import_typescript35.findConfigFile)(fromDir, import_typescript35.sys.fileExists, "xaendar.json");
   if (configPath) {
     const { config, error } = (0, import_typescript35.readConfigFile)(configPath, import_typescript35.sys.readFile);
-    return error ? void 0 : { config, dir: (0, import_node_path7.dirname)(configPath) };
+    return error ? void 0 : { config, dir: (0, import_node_path8.dirname)(configPath) };
   }
 }
 function findLibrary2({ config, dir }, fromDir) {
@@ -36240,31 +36245,31 @@ function findLibrary2({ config, dir }, fromDir) {
 // ../packages/language-core/src/lib/template-analysis/template-analysis.ts
 var lastAnalyses = /* @__PURE__ */ new Map();
 var metadataCaches = /* @__PURE__ */ new Map();
-async function analyzeTemplate(templatePath, source, components) {
-  const key = normalizeFileName2(templatePath);
-  const result = await analyze(templatePath, source, components, "typecheck");
+async function analyzeTemplate(templatePath, source, components, registry) {
+  const key = getAnalysisKey(templatePath, registry);
+  const result = await analyze(templatePath, source, components, "typecheck", registry);
   if (result.analysis) {
     lastAnalyses.set(key, result.analysis);
     return result;
   }
-  return { analysis: lastAnalyses.get(key), error: result.error, ast: result.ast };
+  return { analysis: lastAnalyses.get(key), error: result.error, ast: result.ast, registry };
 }
-async function analyzeCompletionTemplate(templatePath, source, components) {
-  return (await analyze(templatePath, source, components, "completion")).analysis;
+async function analyzeCompletionTemplate(templatePath, source, components, registry) {
+  return (await analyze(templatePath, source, components, "completion", registry)).analysis;
 }
-async function analyze(templatePath, source, components, shimName) {
+async function analyze(templatePath, source, components, shimName, registry) {
   const componentFiles = new Map([...components].map(([fileName, classNames]) => [toPosixPath2(fileName), classNames]));
-  const templateDir = (0, import_node_path8.dirname)(templatePath);
+  const templateDir = (0, import_node_path9.dirname)(templatePath);
   const { options, fileNames, project, cache } = getProjectContext(templateDir);
   const languageService = project.getLanguageService(options, fileNames);
   let ast;
   try {
-    ast = parseTemplate(source);
+    ast = parseTemplate(source, registry);
     const { shadowingMembers, reactiveMembers, dependencies, classes } = extractMembers(componentFiles, project, options);
     const { imports, symbols, scoped, errors: importErrors } = await resolveImports(ast, templateDir, cache, options);
     const metadatas = imports.map(({ metadata }) => metadata).concat(scoped);
     const ssr = readSsr(templateDir);
-    const { errors: typeCheckErrors, ...typeCheck } = await typeCheckTemplateTolerant(source, ast, metadatas, shadowingMembers, readCustomElements(templateDir), symbols, reactiveMembers, ssr, readStrictEvents(templateDir), readSecurity(templateDir)?.rejectUnsafeBindings);
+    const { errors: typeCheckErrors, ...typeCheck } = await typeCheckTemplateTolerant(source, ast, metadatas, shadowingMembers, readCustomElements(templateDir), symbols, reactiveMembers, ssr, readStrictEvents(templateDir), readSecurity(templateDir)?.rejectUnsafeBindings, registry);
     const shim = createShim(classes, typeCheck, project, shimName);
     const analysis = {
       templatePath,
@@ -36273,6 +36278,7 @@ async function analyze(templatePath, source, components, shimName) {
       imports,
       metadatas,
       symbols,
+      registry,
       shadowingMembers,
       ssr,
       errors: [...importErrors, ...typeCheckErrors],
@@ -36282,16 +36288,20 @@ async function analyze(templatePath, source, components, shimName) {
       languageService,
       dependencies: /* @__PURE__ */ new Set([...dependencies, ...metadatas.flatMap(({ modulePath }) => [normalizeFileName2(modulePath), ...cache.getDependencies(modulePath)]), ...symbols.map(({ modulePath }) => normalizeFileName2(modulePath)), ...findComponentTemplates(metadatas)])
     };
-    return { analysis, error: void 0, ast };
+    return { analysis, error: void 0, ast, registry };
   } catch (error) {
-    return { analysis: void 0, error, ast };
+    return { analysis: void 0, error, ast, registry };
   }
 }
+function getAnalysisKey(templatePath, registry) {
+  const key = normalizeFileName2(templatePath);
+  return registry?.isEmpty === false ? `${key}\0${registry.key}` : key;
+}
 function findComponentTemplates(metadatas) {
-  return metadatas.flatMap((metadata) => metadata.type === "component" && !("library" in metadata) && metadata.templateUrl ? [normalizeFileName2((0, import_node_path8.resolve)((0, import_node_path8.dirname)(metadata.modulePath), metadata.templateUrl))] : []);
+  return metadatas.flatMap((metadata) => metadata.type === "component" && !("library" in metadata) && metadata.templateUrl ? [normalizeFileName2((0, import_node_path9.resolve)((0, import_node_path9.dirname)(metadata.modulePath), metadata.templateUrl))] : []);
 }
 async function resolveTemplateImports(templatePath, source) {
-  const templateDir = (0, import_node_path8.dirname)(templatePath);
+  const templateDir = (0, import_node_path9.dirname)(templatePath);
   const { cache } = getProjectContext(templateDir);
   const metadatas = new Array();
   const statements = parseImportStatements(source);
@@ -36319,7 +36329,7 @@ async function pushScopeMetadatas(metadatas, cache, imported, local, templateDir
   }
 }
 async function resolveModuleMetadatas(templatePath, modulePath) {
-  const templateDir = (0, import_node_path8.dirname)(templatePath);
+  const templateDir = (0, import_node_path9.dirname)(templatePath);
   const { cache } = getProjectContext(templateDir);
   const metadatas = await cache.getModuleMetadatas(templateDir, modulePath);
   if (metadatas?.size) {
@@ -36327,7 +36337,7 @@ async function resolveModuleMetadatas(templatePath, modulePath) {
   }
 }
 async function resolveDeclarations(fileName) {
-  const { fileNames, cache } = getProjectContext((0, import_node_path8.dirname)(fileName));
+  const { fileNames, cache } = getProjectContext((0, import_node_path9.dirname)(fileName));
   return await cache.getDeclarations(fileNames);
 }
 async function resolveImportCandidates(templatePath) {
@@ -36339,7 +36349,7 @@ async function resolveImportCandidates(templatePath) {
   const candidates = new Array();
   for (const [fileName, metadatas] of declarations) {
     for (const metadata of metadatas.values()) {
-      const isOwner = metadata.type === "component" && !!metadata.templateUrl && normalizeFileName2((0, import_node_path8.resolve)((0, import_node_path8.dirname)(fileName), metadata.templateUrl)) === templateKey;
+      const isOwner = metadata.type === "component" && !!metadata.templateUrl && normalizeFileName2((0, import_node_path9.resolve)((0, import_node_path9.dirname)(fileName), metadata.templateUrl)) === templateKey;
       if (!isOwner) {
         candidates.push({ fileName, metadata });
       }
@@ -36348,12 +36358,12 @@ async function resolveImportCandidates(templatePath) {
   return candidates.length ? candidates : void 0;
 }
 function resolveModuleExports(templatePath, modulePath) {
-  const context = getProjectContext((0, import_node_path8.dirname)(templatePath));
-  const fileName = resolveModulePath2((0, import_node_path8.dirname)(templatePath), modulePath, context.options);
+  const context = getProjectContext((0, import_node_path9.dirname)(templatePath));
+  const fileName = resolveModulePath2((0, import_node_path9.dirname)(templatePath), modulePath, context.options);
   return fileName ? listExports(getProgram(context), fileName) : void 0;
 }
 function resolveExportCandidates(templatePath) {
-  const context = getProjectContext((0, import_node_path8.dirname)(templatePath));
+  const context = getProjectContext((0, import_node_path9.dirname)(templatePath));
   const { fileNames } = context;
   const program = getProgram(context);
   let candidates;
@@ -36368,7 +36378,12 @@ function resolveExportCandidates(templatePath) {
   return candidates;
 }
 function removeTemplateAnalysis(templatePath) {
-  lastAnalyses.delete(normalizeFileName2(templatePath));
+  const key = normalizeFileName2(templatePath);
+  for (const analysisKey of lastAnalyses.keys()) {
+    if (analysisKey === key || analysisKey.startsWith(`${key}\0`)) {
+      lastAnalyses.delete(analysisKey);
+    }
+  }
 }
 function invalidateTemplateMetadata(fileName) {
   for (const { cache } of metadataCaches.values()) {
@@ -36463,8 +36478,8 @@ async function resolveImports(ast, templateDir, cache, options) {
 async function getComponentDiagnostics(fileName, text) {
   const sourceFile = (0, import_typescript37.createSourceFile)(fileName, text, import_typescript37.ScriptTarget.Latest, true);
   const diagnostics = findMissingFiles(sourceFile);
-  const { options } = loadTsConfig((0, import_node_path9.dirname)(fileName));
-  const errors = findWebComponentErrors(sourceFile, true, readSsr((0, import_node_path9.dirname)(fileName)), options);
+  const { options } = loadTsConfig((0, import_node_path10.dirname)(fileName));
+  const errors = findWebComponentErrors(sourceFile, true, readSsr((0, import_node_path10.dirname)(fileName)), options);
   if (errors.length) {
     diagnostics.push(...errors);
   }
@@ -36486,14 +36501,14 @@ async function getComponentDiagnostics(fileName, text) {
 }
 function findMissingFiles(sourceFile) {
   const diagnostics = new Array();
-  const componentDir = (0, import_node_path9.dirname)(sourceFile.fileName);
+  const componentDir = (0, import_node_path10.dirname)(sourceFile.fileName);
   const declarations = getWebComponentDeclarations(sourceFile);
   for (let i2 = 0; i2 < declarations.length; i2++) {
     const options = findStringOptions(declarations[i2].decorator, ["templateUrl", "styleUrl"]);
     for (let j = 0; j < options.length; j++) {
       const { name, literal } = options[j];
       const path = resolvePosixPath(componentDir, literal.text);
-      if (!(0, import_node_fs7.existsSync)(path)) {
+      if (!(0, import_node_fs8.existsSync)(path)) {
         diagnostics.push({ message: `Could not find ${name === "templateUrl" ? "template" : "style"} at ${path}`, span: toSpan(literal) });
       }
     }
@@ -36530,13 +36545,13 @@ function toSpan(literal) {
 }
 
 // ../packages/language-core/src/lib/template-completions/template-completions.ts
-var import_node_path12 = require("path");
+var import_node_path13 = require("path");
 var import_typescript39 = __toESM(require_typescript(), 1);
 
 // ../packages/language-core/src/lib/utils/component-parts/component-parts.utils.ts
-var import_node_path10 = require("path");
+var import_node_path11 = require("path");
 var templateParts = /* @__PURE__ */ new Map();
-function getComponentParts(metadata, read = readDocument) {
+function getComponentParts(metadata, read = readDocument, registry) {
   if (metadata.type !== "component") {
     return void 0;
   }
@@ -36547,19 +36562,19 @@ function getComponentParts(metadata, read = readDocument) {
   if (!templateUrl) {
     return { names: [] };
   }
-  const path = (0, import_node_path10.resolve)((0, import_node_path10.dirname)(modulePath), templateUrl);
+  const path = (0, import_node_path11.resolve)((0, import_node_path11.dirname)(modulePath), templateUrl);
   const text = read(path);
   if (text === void 0) {
     return void 0;
   }
-  const key = normalizeFileName2(path);
+  const key = registry?.isEmpty === false ? `${normalizeFileName2(path)}\0${registry.key}` : normalizeFileName2(path);
   const cached = templateParts.get(key);
   if (cached?.text === text) {
     return cached.parts;
   }
   let parts;
   try {
-    parts = collectTemplateParts(parseTemplate(text));
+    parts = collectTemplateParts(parseTemplate(text, registry), registry);
   } catch {
     parts = void 0;
   }
@@ -36568,7 +36583,7 @@ function getComponentParts(metadata, read = readDocument) {
 }
 
 // ../packages/language-core/src/lib/utils/css-properties/css-properties.utils.ts
-var import_node_path11 = require("path");
+var import_node_path12 = require("path");
 var import_typescript38 = __toESM(require_typescript(), 1);
 var DECLARATION_RE = /interface CSSStyle(?:Declaration|Properties)\b[^{]*\{/g;
 var PROPERTY_RE = /^ {4}(\w+): string;$/gm;
@@ -36578,7 +36593,7 @@ function getCssProperties(readFile = import_typescript38.sys.readFile) {
   if (properties) {
     return properties;
   }
-  const source = readFile((0, import_node_path11.join)((0, import_node_path11.dirname)((0, import_typescript38.getDefaultLibFilePath)({})), "lib.dom.d.ts")) ?? "";
+  const source = readFile((0, import_node_path12.join)((0, import_node_path12.dirname)((0, import_typescript38.getDefaultLibFilePath)({})), "lib.dom.d.ts")) ?? "";
   const names = /* @__PURE__ */ new Set(["float"]);
   for (const { index } of source.matchAll(DECLARATION_RE)) {
     for (const [, name] of source.slice(index, source.indexOf("\n}", index)).matchAll(PROPERTY_RE)) {
@@ -36642,13 +36657,13 @@ function getTemplateCompletions(analysis, offset) {
   const completions = analysis.languageService.getCompletionsAtPosition(analysis.shimPath, shimPosition.position, {});
   return completions?.entries.map(({ name, kind, sortText }) => ({ name, kind, sortText })) ?? [];
 }
-async function getTemplateExpressionCompletions(templatePath, source, offset, components, triggerCharacter) {
-  const context = getExpressionContext(source, offset);
+async function getTemplateExpressionCompletions(templatePath, source, offset, components, triggerCharacter, registry) {
+  const context = getExpressionContext(source, offset, registry);
   if (!context) {
     return void 0;
   }
   const { kind, span } = context;
-  const analysis = triggerCharacter !== "(" || kind === "argument" || kind === "condition" || kind === "render" ? await analyzeCompletionTemplate(templatePath, context.source, components) : void 0;
+  const analysis = triggerCharacter !== "(" || kind === "argument" || kind === "condition" || kind === "render" ? await analyzeCompletionTemplate(templatePath, context.source, components, registry) : void 0;
   const identifier = analysis && findShimPosition(analysis, span.start);
   if (!identifier) {
     return [];
@@ -36689,13 +36704,13 @@ async function getTemplateExpressionCompletions(templatePath, source, offset, co
   }
   return proposed;
 }
-function getTemplateKeywordCompletions(templatePath, source, offset) {
-  const context = getKeywordContext(source, offset);
+function getTemplateKeywordCompletions(templatePath, source, offset, registry) {
+  const context = getKeywordContext(source, offset, registry);
   if (!context) {
     return void 0;
   }
   const { keywords, span, clientPlaceholder } = context;
-  const available = readSsr((0, import_node_path12.dirname)(templatePath)) === false ? keywords.filter((keyword) => !isServerKeyword(keyword, !!clientPlaceholder)) : keywords;
+  const available = readSsr((0, import_node_path13.dirname)(templatePath)) === false ? keywords.filter((keyword) => !isServerKeyword(keyword, !!clientPlaceholder)) : keywords;
   return available.map((keyword, index) => ({
     name: `@${keyword}`,
     kind: import_typescript39.ScriptElementKind.keyword,
@@ -36708,8 +36723,8 @@ function getTemplateKeywordCompletions(templatePath, source, offset) {
 function isServerKeyword(keyword, clientPlaceholder) {
   return SERVER_KEYWORDS.has(keyword) || keyword === "placeholder" && clientPlaceholder;
 }
-function getTemplateTriggerCompletions(source, offset) {
-  const context = getTriggerContext(source, offset);
+function getTemplateTriggerCompletions(source, offset, registry) {
+  const context = getTriggerContext(source, offset, registry);
   if (!context) {
     return void 0;
   }
@@ -36723,8 +36738,8 @@ function getTemplateTriggerCompletions(source, offset) {
     retrigger: RETRIGGERING_TRIGGERS.has(name)
   }));
 }
-function getTemplateStyleCompletions(source, offset) {
-  const context = getBindingContext(source, offset);
+function getTemplateStyleCompletions(source, offset, registry) {
+  const context = getBindingContext(source, offset, registry);
   if (context?.kind !== "attribute" || context.directive !== void 0) {
     return void 0;
   }
@@ -36743,8 +36758,8 @@ function getTemplateStyleCompletions(source, offset) {
   const span = { start: offset - unit.length, end: offset };
   return [...CSS_UNITS].map((name) => ({ name, kind: import_typescript39.ScriptElementKind.keyword, sortText: "0", replacementSpan: span }));
 }
-function getTemplateKeyEventCompletions(source, offset) {
-  const context = getBindingContext(source, offset);
+function getTemplateKeyEventCompletions(source, offset, registry) {
+  const context = getBindingContext(source, offset, registry);
   if (context?.kind !== "event") {
     return void 0;
   }
@@ -36760,8 +36775,8 @@ function getTemplateKeyEventCompletions(source, offset) {
   const completions = parts.map((name) => ({ name, kind: import_typescript39.ScriptElementKind.keyword, sortText: "1", replacementSpan: span }));
   return written.includes("code") ? completions : COMMON_KEYS.map((name) => ({ name, kind: import_typescript39.ScriptElementKind.constElement, sortText: "0", replacementSpan: span })).concat(completions);
 }
-function getTemplateBindingCompletions(metadatas, source, offset) {
-  const context = getBindingContext(source, offset);
+function getTemplateBindingCompletions(metadatas, source, offset, registry) {
+  const context = getBindingContext(source, offset, registry);
   if (!context) {
     return void 0;
   }
@@ -36783,14 +36798,14 @@ function getTemplateBindingCompletions(metadatas, source, offset) {
   const twoWayBindings = models.map((name) => ({ name: `[(${name})]`, kind: import_typescript39.ScriptElementKind.memberVariableElement, sortText: "0", replacementSpan: span }));
   return properties2.concat(twoWayBindings, events);
 }
-async function getTemplateSourceBindingCompletions(templatePath, source, offset) {
-  if (!getBindingContext(source, offset)) {
+async function getTemplateSourceBindingCompletions(templatePath, source, offset, registry) {
+  if (!getBindingContext(source, offset, registry)) {
     return void 0;
   }
-  return getTemplateBindingCompletions(await resolveTemplateImports(templatePath, source), source, offset);
+  return getTemplateBindingCompletions(await resolveTemplateImports(templatePath, source), source, offset, registry);
 }
-async function getTemplateSelectorCompletions(templatePath, source, offset) {
-  const context = getSelectorContext(source, offset);
+async function getTemplateSelectorCompletions(templatePath, source, offset, registry) {
+  const context = getSelectorContext(source, offset, registry);
   if (!context) {
     return void 0;
   }
@@ -36808,7 +36823,7 @@ async function getTemplateSelectorCompletions(templatePath, source, offset) {
   }
   const candidates = await resolveImportCandidates(templatePath);
   if (candidates) {
-    const templateDir = (0, import_node_path12.dirname)(templatePath);
+    const templateDir = (0, import_node_path13.dirname)(templatePath);
     const locals = new Set(parseImportStatements(source).flatMap(({ specifiers }) => specifiers.map(({ local }) => local)));
     for (let i2 = 0; i2 < candidates.length; i2++) {
       const { fileName, metadata } = candidates[i2];
@@ -36831,8 +36846,8 @@ function toImportedName(className, locals) {
   }
   return `${className} as ${className}${index}`;
 }
-async function getTemplateContentTemplateCompletions(templatePath, source, offset) {
-  const context = getContentTemplateContext(source, offset);
+async function getTemplateContentTemplateCompletions(templatePath, source, offset, registry) {
+  const context = getContentTemplateContext(source, offset, registry);
   if (!context) {
     return void 0;
   }
@@ -36848,7 +36863,7 @@ async function getTemplateContentTemplateCompletions(templatePath, source, offse
   }
   return completions;
 }
-async function getTemplateExportPartsCompletions(templatePath, source, offset) {
+async function getTemplateExportPartsCompletions(templatePath, source, offset, registry) {
   const before = source.slice(0, offset);
   const match = EXPORT_PARTS_RE.exec(before);
   if (!match) {
@@ -36856,7 +36871,7 @@ async function getTemplateExportPartsCompletions(templatePath, source, offset) {
   }
   const value = match[3];
   const nameEnd = match.index + match[0].indexOf(match[1]) + match[1].length;
-  const context = getBindingContext(source, nameEnd);
+  const context = getBindingContext(source, nameEnd, registry);
   if (context?.kind !== "attribute" || context.directive !== void 0 || source.slice(context.span.start, nameEnd) !== match[1]) {
     return void 0;
   }
@@ -36866,7 +36881,7 @@ async function getTemplateExportPartsCompletions(templatePath, source, offset) {
   }
   const selector = context.is ?? context.tagName;
   const component = (await resolveTemplateImports(templatePath, source)).find((metadata) => metadata.type === "component" && metadata.selector === selector);
-  const parts = component && getComponentParts(component);
+  const parts = component && getComponentParts(component, void 0, registry);
   if (!parts) {
     return void 0;
   }
@@ -36919,7 +36934,7 @@ function getTemplateImportPathCompletions(templatePath, source, offset) {
   if (!directory.startsWith(".")) {
     return [];
   }
-  return listModuleEntries(resolvePosixPath((0, import_node_path12.dirname)(templatePath), directory)).map(({ name, isDirectory: isDirectory2 }) => ({
+  return listModuleEntries(resolvePosixPath((0, import_node_path13.dirname)(templatePath), directory)).map(({ name, isDirectory: isDirectory2 }) => ({
     name,
     kind: isDirectory2 ? import_typescript39.ScriptElementKind.directory : import_typescript39.ScriptElementKind.scriptElement,
     sortText: isDirectory2 ? "0" : "1",
@@ -36987,7 +37002,7 @@ function getExportCompletions({ symbols, imports }, templatePath, source, compon
   const declared = new Set(symbols.map(({ local }) => local).concat(imports.map(({ specifier }) => specifier.local)));
   const imported = new Set(symbols.map(({ modulePath, imported: name }) => `${normalizeFileName2(modulePath)}#${name}`));
   const owners = new Set(Array.from(components.keys(), normalizeFileName2));
-  const templateDir = (0, import_node_path12.dirname)(templatePath);
+  const templateDir = (0, import_node_path13.dirname)(templatePath);
   const completions = new Array();
   for (let i2 = 0; i2 < candidates.length; i2++) {
     const { fileName, name, kind } = candidates[i2];
@@ -37008,7 +37023,7 @@ function findNode(node, position) {
 }
 
 // ../packages/language-core/src/lib/template-definition/template-definition.ts
-var import_node_path13 = require("path");
+var import_node_path14 = require("path");
 var import_typescript40 = __toESM(require_typescript(), 1);
 function getTemplateDefinition(analysis, offset) {
   const target = findDefinitionTarget(analysis, offset);
@@ -37017,7 +37032,7 @@ function getTemplateDefinition(analysis, offset) {
 function findDefinitionTarget(analysis, offset) {
   return findInnermostSpan(collectTargets(analysis), offset);
 }
-function collectTargets({ ast, metadatas, imports, symbols, templatePath, languageService }) {
+function collectTargets({ ast, metadatas, imports, symbols, templatePath, languageService, registry }) {
   const targets = new Array();
   for (let i2 = 0; i2 < imports.length; i2++) {
     const { specifier, metadata } = imports[i2];
@@ -37025,7 +37040,7 @@ function collectTargets({ ast, metadatas, imports, symbols, templatePath, langua
     addTarget(targets, specifier.localSpan, getClassDefinition(metadata));
   }
   walkTemplate(ast, metadatas, {
-    importNode: (node) => addTarget(targets, node.pathSpan, getModuleDefinition((0, import_node_path13.dirname)(templatePath), node.path, languageService.getProgram().getCompilerOptions())),
+    importNode: (node) => addTarget(targets, node.pathSpan, getModuleDefinition((0, import_node_path14.dirname)(templatePath), node.path, languageService.getProgram().getCompilerOptions())),
     element: (node, component) => {
       if (node.scopeSpan) {
         addTarget(targets, node.scopeSpan, getScopeDefinition(symbols.find(({ scope }) => scope?.name === node.scope), languageService));
@@ -37037,7 +37052,7 @@ function collectTargets({ ast, metadatas, imports, symbols, templatePath, langua
     attribute: (node, owner) => addTarget(targets, node.nameSpan, owner?.properties.get(node.name)?.declaration),
     // The listener of a two-way binding shares the name of its input, which leads to the same accessor
     event: (node, owner) => !node.twoWay && addTarget(targets, node.nameSpan, owner?.events.get(node.name)?.declaration)
-  });
+  }, false, registry);
   return targets;
 }
 function getClassDefinition(metadata) {
@@ -37106,7 +37121,7 @@ var import_typescript43 = __toESM(require_typescript(), 1);
 
 // ../packages/language-core/src/lib/template-imports/template-imports.ts
 function findUnusedImports(analysis) {
-  const { ast, imports, metadatas, symbols } = analysis;
+  const { ast, imports, metadatas, symbols, registry } = analysis;
   const used = /* @__PURE__ */ new Set();
   const usedScopes = /* @__PURE__ */ new Set();
   const use = (metadata) => {
@@ -37117,7 +37132,7 @@ function findUnusedImports(analysis) {
       }
     }
   };
-  walkTemplate(ast, metadatas, { element: (_node, component) => use(component), directive: (_node, directive) => use(directive) });
+  walkTemplate(ast, metadatas, { element: (_node, component) => use(component), directive: (_node, directive) => use(directive) }, false, registry);
   let unused;
   for (let i2 = 0; i2 < imports.length; i2++) {
     const { node, specifier, metadata } = imports[i2];
@@ -37161,7 +37176,7 @@ function organizeTemplateImports(source, analysis) {
 }
 
 // ../packages/language-core/src/lib/template-part-warnings/template-part-warnings.ts
-function getExportPartsWarnings(ast, metadatas, read) {
+function getExportPartsWarnings(ast, metadatas, read, registry) {
   const warnings = new Array();
   walkTemplate(ast, metadatas, {
     element: (node, component) => {
@@ -37169,7 +37184,7 @@ function getExportPartsWarnings(ast, metadatas, read) {
       if (!attributes?.length) {
         return;
       }
-      const parts = getComponentParts(component, read);
+      const parts = getComponentParts(component, read, registry);
       if (!parts || parts.open) {
         return;
       }
@@ -37184,7 +37199,7 @@ function getExportPartsWarnings(ast, metadatas, read) {
         }
       }
     }
-  });
+  }, false, registry);
   return warnings;
 }
 function collectExportParts(attributes, conditionalBindings, found = new Array()) {
@@ -37209,7 +37224,7 @@ function describeMissingPart(name, { selector, extends: extended }, names) {
 
 // ../packages/language-core/src/lib/template-warnings/template-warnings.ts
 var import_typescript41 = __toESM(require_typescript(), 1);
-function getTemplateWarnings(ast, shadowingMembers) {
+function getTemplateWarnings(ast, shadowingMembers, registry) {
   const warnings = new Array();
   const declared = new Set(shadowingMembers);
   walkTemplate(ast, [], {
@@ -37230,7 +37245,7 @@ function getTemplateWarnings(ast, shadowingMembers) {
         }
       }
     }
-  }, true);
+  }, true, registry);
   return warnings;
 }
 function findGlobalReads(expression) {
@@ -37292,9 +37307,9 @@ function checkConflict(diagnostics, name, checker, rootType, shimFile) {
 }
 
 // ../packages/language-core/src/lib/template-diagnostics/template-diagnostics.ts
-function getTemplateDiagnostics({ analysis, error, ast }) {
+function getTemplateDiagnostics({ analysis, error, ast, registry }) {
   if (error) {
-    return [toTemplateDiagnostic(error, ast)];
+    return [toTemplateDiagnostic(error, ast, registry)];
   }
   const { languageService, shimPath, errors, bodyLineOffset } = analysis;
   const shimDiagnostics = [...languageService.getSyntacticDiagnostics(shimPath), ...languageService.getSemanticDiagnostics(shimPath)];
@@ -37303,7 +37318,7 @@ function getTemplateDiagnostics({ analysis, error, ast }) {
     shimDiagnostics.push(...conflicts);
   }
   const diagnostics = [
-    ...errors.map((templateError) => toTemplateDiagnostic(templateError, ast)),
+    ...errors.map((templateError) => toTemplateDiagnostic(templateError, ast, registry)),
     ...shimDiagnostics.map((diagnostic) => {
       const span = locateDiagnostic(analysis, diagnostic);
       const eventCheck = findEventCheck(analysis.typeCheck, span, diagnostic.code);
@@ -37325,27 +37340,27 @@ function getTemplateDiagnostics({ analysis, error, ast }) {
       diagnostics.push({ span: unused[i2].span, message: `'${unused[i2].name}' is declared but never used.`, category: import_typescript43.DiagnosticCategory.Suggestion, unnecessary: true });
     }
   }
-  const parts = getExportPartsWarnings(analysis.ast, analysis.metadatas);
+  const parts = getExportPartsWarnings(analysis.ast, analysis.metadatas, void 0, registry);
   for (let i2 = 0; i2 < parts.length; i2++) {
     diagnostics.push({ ...parts[i2], category: import_typescript43.DiagnosticCategory.Warning });
   }
   const { ssr, shadowingMembers } = analysis;
   if (ssr) {
-    const warnings = getTemplateWarnings(analysis.ast, shadowingMembers);
+    const warnings = getTemplateWarnings(analysis.ast, shadowingMembers, registry);
     for (let i2 = 0; i2 < warnings.length; i2++) {
       diagnostics.push({ ...warnings[i2], category: import_typescript43.DiagnosticCategory.Warning });
     }
   }
   return diagnostics;
 }
-function toTemplateDiagnostic(error, ast) {
+function toTemplateDiagnostic(error, ast, registry) {
   return {
-    span: getErrorSpan(error, ast),
+    span: getErrorSpan(error, ast, registry),
     message: error instanceof TemplateError ? error.detail : error.message,
     category: import_typescript43.DiagnosticCategory.Error
   };
 }
-function locateDiagnostic({ typeCheck, bodyLineOffset, ast }, diagnostic) {
+function locateDiagnostic({ typeCheck, bodyLineOffset, ast, registry }, diagnostic) {
   const { file, start = 0, length = 0 } = diagnostic;
   const located = file && toTemplateSpan3(typeCheck, file, bodyLineOffset, start, length);
   if (located) {
@@ -37357,12 +37372,12 @@ function locateDiagnostic({ typeCheck, bodyLineOffset, ast }, diagnostic) {
     mapped2 = resolveTemplateSpan(typeCheck.mappingTable, { line: line2, character: 0 });
     line2--;
   }
-  return (mapped2 && getEnclosingElementName(ast, mapped2.start)) ?? { start: 0, end: 0 };
+  return (mapped2 && getEnclosingElementName(ast, mapped2.start, registry)) ?? { start: 0, end: 0 };
 }
 
 // ../packages/language-core/src/lib/template-formatting/template-formatting.ts
-function getTemplateFormatting(source, options) {
-  const formatted = formatTemplate(source, options);
+function getTemplateFormatting(source, options, registry) {
+  const formatted = formatTemplate(source, options, registry);
   return formatted === void 0 || formatted === source ? void 0 : { span: { start: 0, end: source.length }, newText: formatted };
 }
 
@@ -37373,18 +37388,18 @@ function getTemplateHover(analysis, offset) {
   const hover = target ? getDeclarationHover(analysis, target) : getTypeScriptHover(analysis, offset);
   return addComponentSections(analysis, offset, hover);
 }
-function addComponentSections({ ast, metadatas, languageService }, offset, hover) {
+function addComponentSections({ ast, metadatas, languageService, registry }, offset, hover) {
   let sections;
   let span;
   walkTemplate(ast, metadatas, {
     element: (node, component) => {
       const name = [node.nameSpan, node.closeNameSpan].find((candidate) => candidate && candidate.start <= offset && offset <= candidate.end);
       if (name && component) {
-        sections = joinSections(describeParts(component), describeContentTemplates(component, languageService));
+        sections = joinSections(describeParts(component, registry), describeContentTemplates(component, languageService));
         span = name;
       }
     }
-  });
+  }, false, registry);
   if (!sections) {
     return hover;
   }
@@ -37397,8 +37412,8 @@ function joinSections(parts, contentTemplates) {
 
 ${contentTemplates}` : parts ?? contentTemplates;
 }
-function describeParts(component) {
-  const parts = getComponentParts(component);
+function describeParts(component, registry) {
+  const parts = getComponentParts(component, void 0, registry);
   if (!parts || !parts.names.length && !parts.open) {
     return void 0;
   }
@@ -37478,7 +37493,7 @@ ${(0, import_typescript44.displayPartsToString)(quickInfo.displayParts)}
 var import_typescript45 = __toESM(require_typescript(), 1);
 var TEMPLATE_SEMANTIC_TOKEN_TYPES = ["property", "event", "decorator", "variable", "function"];
 var TEMPLATE_SEMANTIC_TOKEN_MODIFIERS = ["readonly"];
-function getTemplateSemanticTokens({ ast, metadatas }) {
+function getTemplateSemanticTokens({ ast, metadatas, registry }) {
   const tokens = new Array();
   walkTemplate(ast, metadatas, {
     attribute: (node, owner) => {
@@ -37519,7 +37534,7 @@ function getTemplateSemanticTokens({ ast, metadatas }) {
     render: (node) => (0, import_typescript45.isIdentifier)(node.calleeExpression) && addToken(tokens, node.calleeSpan, "function"),
     let: (node) => addToken(tokens, node.nameSpan, "variable", ["readonly"]),
     expression: (expression, variables) => collectVariableReads(expression, expression, variables, (span) => addToken(tokens, span, "variable", ["readonly"]))
-  });
+  }, false, registry);
   return tokens.sort((first, second) => first.span.start - second.span.start);
 }
 function collectVariableReads(node, parent, variables, collect) {
@@ -37540,12 +37555,12 @@ var import_typescript46 = __toESM(require_typescript(), 1);
 
 // ../packages/language-server/src/lib/server-handlers/server-handlers.ts
 var import_promises = require("fs/promises");
-var import_node_path15 = require("path");
+var import_node_path16 = require("path");
 var import_node48 = __toESM(require_main3(), 1);
 
 // ../packages/language-server/src/lib/template-registry/template-registry.ts
 var import_fast_glob = __toESM(require_out4(), 1);
-var import_node_path14 = require("path");
+var import_node_path15 = require("path");
 var import_typescript47 = __toESM(require_typescript(), 1);
 var COMPONENT_FILE_SUFFIX = ".xd.component.ts";
 var TemplateRegistry = class {
@@ -37619,7 +37634,7 @@ var TemplateRegistry = class {
         if (!templateUrl) {
           continue;
         }
-        const templateKey = normalizeFileName2((0, import_node_path14.resolve)((0, import_node_path14.dirname)(componentPath), templateUrl));
+        const templateKey = normalizeFileName2((0, import_node_path15.resolve)((0, import_node_path15.dirname)(componentPath), templateUrl));
         const components = this._components.getOrInsertComputed(templateKey, () => /* @__PURE__ */ new Map());
         components.getOrInsertComputed(componentPath, () => []).push(className);
         templates.add(templateKey);
@@ -37689,7 +37704,7 @@ var Debouncer = class {
     this.cancel(key);
     this._timers.set(key, setTimeout(() => {
       this._timers.delete(key);
-      new Promise((resolve6) => resolve6(task())).catch(this._onError);
+      new Promise((resolve7) => resolve7(task())).catch(this._onError);
     }, this._delay));
   }
   /**
@@ -38310,12 +38325,12 @@ var XaendarLanguageServer = class {
     for (let i2 = 0; i2 < changes.length; i2++) {
       const { uri, type } = changes[i2];
       const fileName = fromUri(uri);
-      if ((0, import_node_path15.basename)(fileName) === XAENDAR_CONFIG_FILE) {
+      if ((0, import_node_path16.basename)(fileName) === XAENDAR_CONFIG_FILE) {
         this._scheduleOpenTemplatesValidation();
         this._scheduleOpenComponentsValidation();
         continue;
       }
-      if (PROJECT_CONFIG_FILE.test((0, import_node_path15.basename)(fileName))) {
+      if (PROJECT_CONFIG_FILE.test((0, import_node_path16.basename)(fileName))) {
         this._analyses.clear();
         this._scheduleOpenTemplatesValidation();
         this._scheduleOpenComponentsValidation();
@@ -38510,7 +38525,7 @@ var XaendarLanguageServer = class {
     const templatePath = fromUri(uri);
     let components = this._registry.resolve(templatePath);
     if (document2 && !components && !this._watchesFiles) {
-      await this._registry.indexFolder((0, import_node_path15.dirname)(templatePath), false);
+      await this._registry.indexFolder((0, import_node_path16.dirname)(templatePath), false);
       components = this._registry.resolve(templatePath);
     }
     if (!document2 || !components) {
@@ -38696,7 +38711,7 @@ var XaendarLanguageServer = class {
    * @returns `true` if the index covers it.
    */
   _isIndexed(path) {
-    return this._workspaceRoots.some((root) => (0, import_node_path15.relative)(root, path).split(import_node_path15.sep).every((segment) => !segment.startsWith(".") && segment !== "node_modules" && segment !== "dist"));
+    return this._workspaceRoots.some((root) => (0, import_node_path16.relative)(root, path).split(import_node_path16.sep).every((segment) => !segment.startsWith(".") && segment !== "node_modules" && segment !== "dist"));
   }
   /**
    * Schedules the validation of every open template.

@@ -1,4 +1,4 @@
-import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTriggerContext, type KeywordContext, parseExportParts, parseImportStatements, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
+import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, type ExtensionRegistry, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTriggerContext, type KeywordContext, parseExportParts, parseImportStatements, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
 import { CSS_UNITS, KEY_MODIFIERS, toModelChangeEvent } from '@xaendar/internals';
 import { dirname } from 'node:path';
 import { type Declaration, forEachChild, type Identifier, isClassDeclaration, isImportDeclaration, isNamespaceImport, isVariableDeclaration, isVariableStatement, type Node, ScriptElementKind, type SourceFile, type Symbol, SymbolFlags, type TypeChecker } from 'typescript';
@@ -147,16 +147,17 @@ export function getTemplateCompletions(analysis: TemplateAnalysis, offset: numbe
  * @param offset - The offset in the template.
  * @param components - The files of the components using the template, mapped to the names of their classes using it.
  * @param triggerCharacter - The character whose typing triggered the completion, if any.
+ * @param registry - The compiler extensions of the project, which the blocks and the elements they add are read with.
  * @returns The completions, none if the closed template doesn't compile either, `undefined` if the offset is not in an expression.
  */
-export async function getTemplateExpressionCompletions(templatePath: string, source: string, offset: number, components: ReadonlyMap<string, readonly string[]>, triggerCharacter?: string): Promise<TemplateCompletion[] | undefined> {
-  const context = getExpressionContext(source, offset);
+export async function getTemplateExpressionCompletions(templatePath: string, source: string, offset: number, components: ReadonlyMap<string, readonly string[]>, triggerCharacter?: string, registry?: ExtensionRegistry): Promise<TemplateCompletion[] | undefined> {
+  const context = getExpressionContext(source, offset, registry);
   if (!context) {
     return undefined;
   }
 
   const { kind, span } = context;
-  const analysis = triggerCharacter !== '(' || kind === 'argument' || kind === 'condition' || kind === 'render' ? await analyzeCompletionTemplate(templatePath, context.source, components) : undefined;
+  const analysis = triggerCharacter !== '(' || kind === 'argument' || kind === 'condition' || kind === 'render' ? await analyzeCompletionTemplate(templatePath, context.source, components, registry) : undefined;
   // The identifier is not in the type-check body of an element failing type-checking, e.g. missing a required property
   const identifier = analysis && findShimPosition(analysis, span.start);
   if (!identifier) {
@@ -223,10 +224,11 @@ export async function getTemplateExpressionCompletions(templatePath: string, sou
  * @param templatePath - The path of the template.
  * @param source - The current source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The compiler extensions of the project, which the blocks and the elements they add are read with.
  * @returns The completions, `undefined` if the offset is not on the keyword of a block.
  */
-export function getTemplateKeywordCompletions(templatePath: string, source: string, offset: number): TemplateCompletion[] | undefined {
-  const context = getKeywordContext(source, offset);
+export function getTemplateKeywordCompletions(templatePath: string, source: string, offset: number, registry?: ExtensionRegistry): TemplateCompletion[] | undefined {
+  const context = getKeywordContext(source, offset, registry);
   if (!context) {
     return undefined;
   }
@@ -264,10 +266,11 @@ function isServerKeyword(keyword: KeywordContext['keywords'][number], clientPlac
  *
  * @param source - The current source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The compiler extensions of the project, which the blocks and the elements they add are read with.
  * @returns The completions, `undefined` if the offset is not on the name of a trigger or of a parameter.
  */
-export function getTemplateTriggerCompletions(source: string, offset: number): TemplateCompletion[] | undefined {
-  const context = getTriggerContext(source, offset);
+export function getTemplateTriggerCompletions(source: string, offset: number, registry?: ExtensionRegistry): TemplateCompletion[] | undefined {
+  const context = getTriggerContext(source, offset, registry);
   if (!context) {
     return undefined;
   }
@@ -290,10 +293,11 @@ export function getTemplateTriggerCompletions(source: string, offset: number): T
  *
  * @param source - The current source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The compiler extensions of the project, which the blocks and the elements they add are read with.
  * @returns The completions, `undefined` if the offset is not on the name of a style binding of an element.
  */
-export function getTemplateStyleCompletions(source: string, offset: number): TemplateCompletion[] | undefined {
-  const context = getBindingContext(source, offset);
+export function getTemplateStyleCompletions(source: string, offset: number, registry?: ExtensionRegistry): TemplateCompletion[] | undefined {
+  const context = getBindingContext(source, offset, registry);
   if (context?.kind !== 'attribute' || context.directive !== undefined) {
     return undefined;
   }
@@ -325,10 +329,11 @@ export function getTemplateStyleCompletions(source: string, offset: number): Tem
  *
  * @param source - The current source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The compiler extensions of the project, which the blocks and the elements they add are read with.
  * @returns The completions, `undefined` if the offset is not on the name of a key event.
  */
-export function getTemplateKeyEventCompletions(source: string, offset: number): TemplateCompletion[] | undefined {
-  const context = getBindingContext(source, offset);
+export function getTemplateKeyEventCompletions(source: string, offset: number, registry?: ExtensionRegistry): TemplateCompletion[] | undefined {
+  const context = getBindingContext(source, offset, registry);
   if (context?.kind !== 'event') {
     return undefined;
   }
@@ -362,11 +367,12 @@ export function getTemplateKeyEventCompletions(source: string, offset: number): 
  * @param metadatas - The metadata of the components and directives imported by the template.
  * @param source - The current source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The compiler extensions of the project, which the blocks and the elements they add are read with.
  * @returns The completions, none on an element that is not an imported component, `undefined` if the offset is not
  *   on the name of an attribute or event.
  */
-export function getTemplateBindingCompletions(metadatas: readonly ComponentOrDirectiveMetadata[], source: string, offset: number): TemplateCompletion[] | undefined {
-  const context = getBindingContext(source, offset);
+export function getTemplateBindingCompletions(metadatas: readonly ComponentOrDirectiveMetadata[], source: string, offset: number, registry?: ExtensionRegistry): TemplateCompletion[] | undefined {
+  const context = getBindingContext(source, offset, registry);
   if (!context) {
     return undefined;
   }
@@ -404,16 +410,17 @@ export function getTemplateBindingCompletions(metadatas: readonly ComponentOrDir
  * @param templatePath - The path of the template.
  * @param source - The current source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The compiler extensions of the project, which the blocks and the elements they add are read with.
  * @returns The completions, none on an element that is not an imported component, `undefined` if the offset is not
  *   on the name of an attribute or event.
  */
-export async function getTemplateSourceBindingCompletions(templatePath: string, source: string, offset: number): Promise<TemplateCompletion[] | undefined> {
+export async function getTemplateSourceBindingCompletions(templatePath: string, source: string, offset: number, registry?: ExtensionRegistry): Promise<TemplateCompletion[] | undefined> {
   // The imports are only resolved on the name of a binding
-  if (!getBindingContext(source, offset)) {
+  if (!getBindingContext(source, offset, registry)) {
     return undefined;
   }
 
-  return getTemplateBindingCompletions(await resolveTemplateImports(templatePath, source), source, offset);
+  return getTemplateBindingCompletions(await resolveTemplateImports(templatePath, source), source, offset, registry);
 }
 
 /**
@@ -427,11 +434,12 @@ export async function getTemplateSourceBindingCompletions(templatePath: string, 
  * @param templatePath - The path of the template.
  * @param source - The current source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The compiler extensions of the project, which the blocks and the elements they add are read with.
  * @returns The completions, none when nothing is imported and the project declares nothing else, `undefined` if the
  *   offset is not on a selector.
  */
-export async function getTemplateSelectorCompletions(templatePath: string, source: string, offset: number): Promise<TemplateCompletion[] | undefined> {
-  const context = getSelectorContext(source, offset);
+export async function getTemplateSelectorCompletions(templatePath: string, source: string, offset: number, registry?: ExtensionRegistry): Promise<TemplateCompletion[] | undefined> {
+  const context = getSelectorContext(source, offset, registry);
   if (!context) {
     return undefined;
   }
@@ -498,11 +506,12 @@ function toImportedName(className: string, locals: ReadonlySet<string>): string 
  * @param templatePath - The path of the template.
  * @param source - The current source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The compiler extensions of the project, which the blocks and the elements they add are read with.
  * @returns The completions, `undefined` if the offset is not on the name of a `<template>` inside the element of a
  *   component reading templates from its content.
  */
-export async function getTemplateContentTemplateCompletions(templatePath: string, source: string, offset: number): Promise<TemplateCompletion[] | undefined> {
-  const context = getContentTemplateContext(source, offset);
+export async function getTemplateContentTemplateCompletions(templatePath: string, source: string, offset: number, registry?: ExtensionRegistry): Promise<TemplateCompletion[] | undefined> {
+  const context = getContentTemplateContext(source, offset, registry);
   if (!context) {
     return undefined;
   }
@@ -530,10 +539,11 @@ export async function getTemplateContentTemplateCompletions(templatePath: string
  * @param templatePath - The path of the template.
  * @param source - The current source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The compiler extensions of the project, which the blocks and the elements they add are read with.
  * @returns The completions, `undefined` if the offset is not in the value of an `exportparts` of a component whose
  *   parts are known.
  */
-export async function getTemplateExportPartsCompletions(templatePath: string, source: string, offset: number): Promise<TemplateCompletion[] | undefined> {
+export async function getTemplateExportPartsCompletions(templatePath: string, source: string, offset: number, registry?: ExtensionRegistry): Promise<TemplateCompletion[] | undefined> {
   const before = source.slice(0, offset);
   const match = EXPORT_PARTS_RE.exec(before);
   if (!match) {
@@ -542,7 +552,7 @@ export async function getTemplateExportPartsCompletions(templatePath: string, so
 
   const value = match[3];
   const nameEnd = match.index + match[0].indexOf(match[1]) + match[1].length;
-  const context = getBindingContext(source, nameEnd);
+  const context = getBindingContext(source, nameEnd, registry);
   if (context?.kind !== 'attribute' || context.directive !== undefined || source.slice(context.span.start, nameEnd) !== match[1]) {
     return undefined;
   }
@@ -554,7 +564,7 @@ export async function getTemplateExportPartsCompletions(templatePath: string, so
 
   const selector = context.is ?? context.tagName;
   const component = (await resolveTemplateImports(templatePath, source)).find(metadata => metadata.type === 'component' && metadata.selector === selector);
-  const parts = component && getComponentParts(component);
+  const parts = component && getComponentParts(component, undefined, registry);
   if (!parts) {
     return undefined;
   }

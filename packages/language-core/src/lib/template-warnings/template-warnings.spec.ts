@@ -1,4 +1,5 @@
-import { parseTemplate } from '@xaendar/compiler';
+import { createRegistry, parseTemplate } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { describe, expect, it } from 'vitest';
 import { getTemplateWarnings } from './template-warnings';
 
@@ -13,6 +14,13 @@ const warn = (source: string, shadowingMembers: readonly string[] = []) => getTe
 const reads = (source: string, shadowingMembers?: readonly string[]) => warn(source, shadowingMembers).map(([text]) => text);
 
 describe('getTemplateWarnings', () => {
+  it('reads the expressions the blocks of a compiler extension hold, which it renders on the server too', () => {
+    const registry = createRegistry([fakeExtension]);
+    const source = '@shout (document.title) { <b>{ window.name }</b> }';
+
+    expect(getTemplateWarnings(parseTemplate(source, registry), [], registry).map(({ span }) => source.slice(span.start, span.end))).toEqual(['document', 'window']);
+  });
+
   describe('in a project rendering on the server', () => {
     it('says nothing about the blocks', () => {
       expect(warn('@hydrate (idle) { a } @client { b }')).toEqual([]);

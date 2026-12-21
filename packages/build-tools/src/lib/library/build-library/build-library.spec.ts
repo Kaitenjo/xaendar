@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const REGISTRY = vi.hoisted(() => ({ isEmpty: false, key: 'ext' }));
+
+vi.mock('@xaendar/compiler', () => ({
+  loadCompilerExtensions: vi.fn(async () => ({ registry: REGISTRY }))
+}));
+
 vi.mock('vite', () => ({
   build: vi.fn()
 }));
@@ -48,6 +54,7 @@ vi.mock('../library-package/library-package.utils', () => ({
   createLibraryPackageJson: vi.fn(() => ({ name: '@acme/ui' }))
 }));
 
+import { loadCompilerExtensions } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { existsSync, realpathSync } from 'node:fs';
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
@@ -106,7 +113,8 @@ describe('buildLibrary()', () => {
     expect(readFile).toHaveBeenCalledWith(`${ROOT}/package.json`, 'utf-8');
     expect(createLibraryProgram).toHaveBeenCalledWith(library, OUT_DIR);
     expect(analyzeLibrary).toHaveBeenCalledWith(library, PROGRAM);
-    expect(createLibraryManifest).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, ANALYSIS, PROGRAM, library, '1.2.0');
+    expect(createLibraryManifest).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, ANALYSIS, PROGRAM, library, '1.2.0', REGISTRY);
+    expect(loadCompilerExtensions).toHaveBeenCalledExactlyOnceWith(ROOT, { compilerExtensions: undefined, configDir: '/ws' });
     expect(createLibraryBuildConfig).toHaveBeenCalledExactlyOnceWith(library, plugins, ANALYSIS, OUT_DIR, EXTERNAL, false);
     expect(build).toHaveBeenCalledExactlyOnceWith({ server: false });
     const xaendarPackages = vi.mocked(createExternalMatcher).mock.calls[0][1];

@@ -131,19 +131,19 @@ async function readComponents(file: string, importedByCode: boolean, state: Xaen
  * @returns What it needs, and the modules it imports a directive or another symbol from: the build reports the errors of
  *   a template that cannot be read, which is interactive.
  */
-async function readTemplate(templatePath: string, metadata: ComponentMetadata, sourceFile: SourceFile, { compilerOptions, host }: XaendarPluginState): Promise<TemplateRead> {
+async function readTemplate(templatePath: string, metadata: ComponentMetadata, sourceFile: SourceFile, { compilerOptions, host, extensions }: XaendarPluginState): Promise<TemplateRead> {
   const source = host.readFile(templatePath);
   if (source === undefined) {
     return { logic: 'its template cannot be read', components: [], imports: [] };
   }
 
   try {
-    const nodes = parseTemplate(source);
+    const nodes = parseTemplate(source, extensions?.registry);
     const importNodes = nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import);
     const { metadatas, symbols } = await resolveTemplateImports(importNodes, dirname(templatePath), {
       getImport: (imported, local, baseDir, path) => getImportOrExtract(imported, local, baseDir, path, compilerOptions)
     });
-    const usage = getTemplateUsage(nodes, metadatas, symbols, extractComponentMembers(sourceFile, metadata.typescriptNodes.klass, compilerOptions));
+    const usage = getTemplateUsage(nodes, metadatas, symbols, extractComponentMembers(sourceFile, metadata.typescriptNodes.klass, compilerOptions), extensions?.registry);
     return { ...usage, imports: collectImportedModules(importNodes, metadatas, symbols) };
   } catch {
     return { logic: 'its template cannot be read', components: [], imports: [] };

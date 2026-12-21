@@ -1,4 +1,5 @@
-import { ASTNodeType } from '@xaendar/compiler';
+import { ASTNodeType, createRegistry } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { readFileSync } from 'node:fs';
 import type { LanguageService } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -223,5 +224,15 @@ describe('getTemplateDefinition of a compiled library', () => {
     expect(library.metadatas).toMatchObject([{ selector: 'kit-badge', library: { name: '@acme/kit' } }]);
     expect(findDefinitionTarget(library, library.source.indexOf('Badge') + 1)).toBeUndefined();
     expect(findDefinitionTarget(library, library.source.indexOf('kit-badge') + 1)).toBeUndefined();
+  }, TIMEOUT);
+});
+
+describe('getTemplateDefinition in the blocks of a compiler extension', () => {
+  it('leads the tag name and the input of a component inside a block of an extension to its class', async () => {
+    const source = '@import { Child } from \'./child\';\n@shout (title) { <my-child label="{loud}"></my-child> } @other { none }';
+    const { analysis: extended } = await project.analyze(source, createRegistry([fakeExtension]));
+
+    expect(getTemplateDefinition(extended!, source.indexOf('my-child') + 2).map(({ fileName }) => fileName.replaceAll('\\\\', '/').split('/').pop())).toEqual(['child.ts']);
+    expect(getTemplateDefinition(extended!, source.indexOf('label') + 2)).toHaveLength(1);
   }, TIMEOUT);
 });

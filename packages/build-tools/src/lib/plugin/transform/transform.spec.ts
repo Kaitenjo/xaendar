@@ -544,6 +544,17 @@ describe('createTransformHook()', () => {
     expect(clearDependenciesForComponent).not.toHaveBeenCalled();
   });
 
+  it('type-checks the template with the registry of the compiler extensions of the project', async () => {
+    const metadata = createMetadata();
+    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', metadata]]));
+    const registry = { isEmpty: false, key: 'ext' };
+    const state = { ...createState(), extensions: { extensions: [], registry, fingerprint: 'x', sources: [] } } as unknown as XaendarPluginState;
+
+    await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+
+    expect(compile).toHaveBeenCalledWith('template source', expect.objectContaining({ extensions: registry }));
+  });
+
   it('compiles the module of static components for the browser to the imports of what they render and their classes, once checked', async () => {
     const metadata = createMetadata();
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', metadata]]));

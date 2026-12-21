@@ -42,3 +42,4 @@ export { NOT_IMPORTABLE } from './lib/utils/module-entries/module-entries.utils'
 export * from './lib/utils/module-path/module-path.utils';
 export * from './lib/utils/path/path.utils';
 export * from './lib/utils/shim/shim.utils';
+export { readCompilerExtensions } from './lib/utils/xaendar-config/xaendar-config.utils';

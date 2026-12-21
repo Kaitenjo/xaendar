@@ -1,4 +1,5 @@
-import type { ComponentOrDirectiveMetadata } from '@xaendar/compiler';
+import { createRegistry, type ComponentOrDirectiveMetadata } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -114,6 +115,13 @@ describe('createLibraryManifest()', () => {
     expect(createLibraryManifest({}, analysisOf([]), program, LIBRARY, '1.2.0').version).toBe('0.0.0');
     const plain = createLibraryManifest({}, analysisOf([['card#Card', component('Card', 'boolean')]]), program, LIBRARY, '1.2.0');
     expect(plain.declarations['card#Card'].inputs).toEqual([{ name: 'size', type: 'boolean' }]);
+  });
+
+  it('reads the parts of a template written with a compiler extension through its registry', () => {
+    writeFileSync(`${root}/src/card.html`, '@shout (name()) { <header part="header"></header> } @other { <p part="other"></p> }');
+    const card = { ...component('Card', 'boolean'), templateUrl: './card.html' } as ComponentOrDirectiveMetadata;
+
+    expect(createLibraryManifest({}, analysisOf([['card#Card', card]]), program, LIBRARY, '1.2.0', createRegistry([fakeExtension])).declarations['card#Card'].parts).toEqual({ names: ['header', 'other'] });
   });
 
   it('describes the parts the template of a component exposes, read from its file', () => {

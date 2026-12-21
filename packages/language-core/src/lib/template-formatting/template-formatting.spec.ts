@@ -1,3 +1,5 @@
+import { createRegistry } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { describe, expect, it } from 'vitest';
 import { getTemplateFormatting } from './template-formatting';
 
@@ -14,6 +16,13 @@ describe('getTemplateFormatting', () => {
     const source = '<button   i18n.title="The title@@t"  title="Close" i18n="a | b @@c">Go</button>';
 
     expect(getTemplateFormatting(source, options)).toEqual({ span: { start: 0, end: source.length }, newText: '<button i18n.title="The title@@t" title="Close" i18n="a | b @@c">Go</button>\n' });
+  });
+
+  it('lays out the blocks of a compiler extension when given its extensions, and leaves the template as it is without them', () => {
+    const source = '@shout (name()) { <b>x</b> } @other { y }';
+
+    expect(getTemplateFormatting(source, options, createRegistry([fakeExtension]))?.newText).toBe('@shout (name()) {\n  <b>x</b>\n} @other { y }\n');
+    expect(getTemplateFormatting(source, options)).toBeUndefined();
   });
 
   it('changes nothing for a template that is already formatted, or whose layout cannot be read', () => {

@@ -1,4 +1,4 @@
-import type { ASTNode } from '@xaendar/compiler';
+import type { ASTNode, ExtensionRegistry } from '@xaendar/compiler';
 import type { TemplateAnalysis } from './template-analysis.type';
 
 /**
@@ -18,4 +18,8 @@ export type TemplateAnalysisResult = {
    * The top-level nodes of the template when it could be parsed, even if it failed type-checking afterwards.
    */
   readonly ast: readonly ASTNode[] | undefined;
+  /**
+   * The compiler extensions the template was analyzed with, `undefined` for a project without any.
+   */
+  readonly registry?: ExtensionRegistry;
 };

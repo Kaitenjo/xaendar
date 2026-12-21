@@ -12,6 +12,12 @@ export type XaendarConfig = {
    */
   customElements?: string[];
   /**
+   * The compiler extensions the project uses besides the ones of the packages it depends on, which provide them in their
+   * `package.json` (`xaendar.compilerExtension`): the names of packages, or paths starting with `.`, resolved from the
+   * folder of this file. They come first, in the order written; the extensions of the dependencies follow, by name.
+   */
+  compilerExtensions?: string[];
+  /**
    * Whether the templates warn about the events their elements do not declare (`(bubbling)` on a `<div>`), which a
    * binding hears only when they are dispatched on the element or bubble up to it: `false` turns the warning off, in
    * the build and in the editor. Defaults to `true`.
