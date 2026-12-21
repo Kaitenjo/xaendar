@@ -319,20 +319,74 @@ handled with SSR, type-checking of the parameters of each message by the languag
 - `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
   `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
 
-**Steps.** (Steps 1 and 2 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the `i18n` attributes in the compiler. The guide page waits for step 8.)
+**Steps.** (Steps 1 and 2 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the `i18n` attributes in the compiler. The guide page waits for step 9.)
 
 1. ~~`@xaendar/i18n` with the formatters and the `locale` signal~~ (useful before any translation).
 2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~
-3. compiler: `@plural`, `@select` parsed, type-checked, their ids and placeholders; both generators writing the source
-   message.
-4. compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.
-5. `xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations (`findConflictingMessages`).
-6. One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
+3. Extensible compiler (see below): extensions registering their own lexer, parser, type-check and client and server
+   generator behavior, found in the dependencies of the project; the `i18n` attribute of step 2 moves into the
+   extension of `@xaendar/i18n`.
+4. compiler extension of `@xaendar/i18n`: `@plural`, `@select` parsed, type-checked, their ids and placeholders; both
+   generators writing the source message.
+5. compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.
+6. `xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations (`findConflictingMessages`).
+7. One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
    prerender and `server.ts` per locale, `xd new --i18n`.
-7. Runtime mode: bindings reading `locale`, precompiled catalogs loaded lazily, the locale of each request on the
+8. Runtime mode: bindings reading `locale`, precompiled catalogs loaded lazily, the locale of each request on the
    server (URL prefix or `Accept-Language`) and its catalog transferred before hydration.
-8. Language service (completions, diagnostics of placeholders, hover with the id), the guide page and the API pages,
+9. Language service (completions, diagnostics of placeholders, hover with the id), the guide page and the API pages,
    the plugin.
+
+**Step 3: the extensible compiler (decided with the owner).** Whoever does not use `@xaendar/i18n` gets none of its
+syntax: no `@plural`, no `@select`, `i18n` an ordinary attribute name. So the compiler takes extensions, and the
+extension of `@xaendar/i18n` is the first. The goal is the most open compiler possible: an extension adds blocks,
+attributes, even new lexer states, and the code of each stage. Keeping its client and server generators consistent is
+the responsibility of the extension's developer; the compiler only checks that every node an extension registers has
+all its stages.
+
+- **Shape.** A `CompilerExtension`: `name` and `apiVersion` (checked, a mismatch fails fast), then, all optional:
+  `lexer` (keywords of blocks, attribute prefixes, lexer states of its own), `parser` (one function per node),
+  `typeCheck`, `clientGenerator` and `serverGenerator` (one function per node), `walk` (children, scopes and reads of
+  a node), `usage` (static or interactive, for static components and the server's dependencies), `runtimeImports`
+  (the helpers its generated code names, for the client's import and the server's `RUNTIME_IMPORTS`) and `editor`
+  (keywords with their context, hover, definition, completions, semantic tokens, formatter layout).
+- **Open tables.** Node and token types of an extension are strings (the enums stay closed); the tables of every stage
+  (lexer states, parser by token, type-checker, both generators, the walker) stay and each call merges the ones of its
+  extensions in. The registry is passed explicitly to `Lexer`, `Parser`, `TypeChecker`, `Generator`, `ServerGenerator`,
+  `compile`, `parseTemplate` and the helpers of the editor (`getKeywordContext`, `tokenizeTolerant`, `formatTemplate`),
+  never kept globally; the cache of parsed templates keys on the extensions too. Without extensions the output is the
+  one of today, byte for byte.
+- **One scopes function.** The ~15 exhaustive switches over the node type (`assertUniqueInNested`, `findNodeEvent`, the
+  template walker, `getNestedNodes`, `variable-order`, `trigger-targets`, `server-blocks`, `deferred-modules`,
+  `block-position`, `getBlockIdentifier`, `server-dependencies`, `template-usage`, the completions and the formatter
+  layout) read a node's children and scopes from one function that asks the extension for unknown nodes; an unknown
+  node counts as interactive.
+- **Public surface.** A new entry, `@xaendar/compiler/extension`, exports what an extension needs and is private today
+  (`TypeChecker`, `TypeCheckContext`, `typeCheckScope`, the line builders, `mappedExpression`, the state types of both
+  generators), as `ssr-compiler` already uses it; and `@xaendar/compiler/testing`, `compileWith(extensions,
+  template)`, for an extension's own specs. Every extension carries paired specs, client against server.
+- **Discovery.** A dependency declares its extension in its `package.json`: `"xaendar": { "compilerExtension":
+  "./compiler.js" }`; `@xaendar/i18n` does, so installing it is enough. `xaendar.json` takes `compilerExtensions`, a
+  list of packages or local files, for the ones a project writes itself (listed first; then the dependencies by name; a
+  name given twice is an error). The model is `findPackageLibraries`: found from the project folder, cached on the
+  `mtime` of the `package.json`; loaded once per project with `import()`, outside the synchronous compile paths, and
+  the loaded list (names, versions, mtimes) is the fingerprint of every cache.
+- **Consumers.** `build-tools` loads them in its `config` hook next to `findPackageLibraries`; the CLI reads the list
+  of `xaendar.json`; `language-core` takes them as an argument of its analyses, loaded per project root by the
+  language server. A missing or throwing extension fails the build with a diagnostic on `package.json` or
+  `xaendar.json`; in the editor it is logged and skipped, the syntax then shown as errors.
+- **Language server.** The bundle (`server.cjs`) loads the extensions of the user's `node_modules` as it already loads
+  the user's TypeScript (`createRequire` from the project folder); a dynamic `import()` of an ES module must survive
+  the bundler (to verify, else hidden from it). The server watches `package.json` and `xaendar.json`; a changed
+  extension's code needs a window reload (Node never frees an imported module). Extensions must not import
+  `typescript`.
+- **Editor.** Keywords, hover, definition, completions, semantic tokens and layout come from the extension through the
+  language server; no TextMate grammar is added for now (the static one stays, semantic tokens color the rest).
+- **Order.** (a) the registry and the open tables in `compiler`, `ssr-compiler` and the helpers of the editor, with the
+  `extension` and `testing` entries, a fake extension in the specs; (b) discovery and loading, in `compiler`,
+  `build-tools`, the CLI and `language-core`; (c) the editor surfaces and the loading in the language server;
+  (d) the `i18n` extension: `i18n` and `i18n.<attribute>` and `extractMessages` move out of the core into
+  `@xaendar/i18n`, `compiler` keeps no i18n rule; (e) the rules, the plugin and the guide of writing an extension.
 
 **Step 2: done.** The parser takes `i18n` and `i18n.<attribute>` out of the attributes into `ElementNode.i18n` and
 `ElementNode.i18nAttributes` (`I18nMarker`: meaning, description, id, span), validated (written once, static, not in a
