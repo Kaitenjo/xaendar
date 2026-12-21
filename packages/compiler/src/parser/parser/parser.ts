@@ -5,10 +5,13 @@ import { isImportSeparator } from '../../lexer/utils/import-header/import-header
 import { TemplateError } from '../../models/template-error/template-error.model.js';
 import type { Span } from '../../types/span.type.js';
 import { isSpan } from '../../utils/span/span.utils.js';
+import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model.js';
+import type { ExtensionToken } from '../../lexer/types/tokens/extension-token.type.js';
 import { ParserCursor } from '../models/parser-cursor/parser-cursor.model.js';
 import { parseClient, parseOrphanPlaceholder } from '../states/parse-client/parse-client.state.js';
 import { parseAwait } from '../states/parse-await/parse-await.state.js';
 import { parseDefer, parseOrphanError, parseOrphanLoading } from '../states/parse-defer/parse-defer.state.js';
+import { parseExtensionBlock, parseOrphanExtension } from '../states/parse-extension/parse-extension.state.js';
 import { parseElement, parseOrphanEndTag } from '../states/parse-element/parse-element.state.js';
 import { parseForControlFlow, parseOrphanEmpty } from '../states/parse-for/parse-for.state.js';
 import { parseHydrate } from '../states/parse-hydrate/parse-hydrate.state.js';
@@ -23,6 +26,7 @@ import { parseOrphanCatch, parseTry } from '../states/parse-try/parse-try.state.
 import { ASTNode } from '../types/ast.type.js';
 import { ASTNodeType } from '../types/node.enum.js';
 import { ParserStates } from '../types/parser-states.type.js';
+import type { ParserTransitionFunction } from '../types/parser-transition-function.type.js';
 import { assertUniqueDeclarations } from '../utils/scope-declarations/scope-declarations.utils.js';
 
 /**
@@ -96,12 +100,15 @@ export class Parser {
    *
    * @param input - The full source text to operate on.
    * @param tokens - Array of tokens produced by the Lexer.
+   * @param _registry - The extensions, whose tokens and nodes the parser reads besides its own. Without one it reads what
+   *   it always did.
    */
   constructor(
     private readonly _input: string,
-    tokens: Token[]
+    tokens: Token[],
+    private readonly _registry?: ExtensionRegistry
   ) {
-    this._cursor = new ParserCursor(this._input, tokens);
+    this._cursor = new ParserCursor(this._input, tokens, _registry);
   }
 
   /**
@@ -123,7 +130,7 @@ export class Parser {
 
     // Once the whole template is parsed: a scope may declare a name after the scopes nested into it
     try {
-      assertUniqueDeclarations(nodes);
+      assertUniqueDeclarations(nodes, this._registry);
     } catch (err) {
       const { message, cause: span } = err as Error & { cause: Span };
       throw this._templateError(message, span, span.start, span.end);
@@ -147,7 +154,7 @@ export class Parser {
     const startOffset = token.span.start;
     
     try {
-      const state = this._states[token.type];
+      const state = token.type === TokenType.EXTENSION ? this._getExtensionState(token) : this._states[token.type];
 
       if (!state) {
         throw `No transition function for token of type ${TokenType[token.type]}`;
@@ -178,6 +185,27 @@ export class Parser {
       const span = err instanceof Error && isSpan(err.cause) ? err.cause : { start: startOffset, end: stateEndIndex };
       throw this._templateError(message, span, startOffset, stateEndIndex);
     }
+  }
+
+  /**
+   * Finds the function parsing a token of an extension: the parser function the extension gives for its kind, else the
+   * generic one of the block its lexer declares, or the one rejecting the keyword of a block following another one.
+   *
+   * @param token - The token.
+   * @returns The function, `undefined` when the extension gives none for the token.
+   */
+  private _getExtensionState(token: ExtensionToken): ParserTransitionFunction<ExtensionToken> | undefined {
+    const parse = this._registry?.getParser(token.extension, token.kind);
+    if (parse) {
+      return parse as ParserTransitionFunction<ExtensionToken>;
+    }
+
+    const block = this._registry?.getBlock(token.extension, token.kind);
+    if (token.role === 'branch') {
+      return parseOrphanExtension;
+    }
+
+    return block && token.role === 'block' ? (cursor, parseNode) => parseExtensionBlock(cursor, parseNode, token, block) : undefined;
   }
 
   /**

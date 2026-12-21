@@ -1,4 +1,4 @@
-import { ASTNodeType, getElementSelector, parseTemplate, resolveTemplateImports, type ASTNode, type ConditionalBindingBranchNode, type ImportNode } from '@xaendar/compiler';
+import { ASTNodeType, getElementSelector, getNodeScopes, parseTemplate, resolveTemplateImports, type ASTNode, type ConditionalBindingBranchNode, type ExtensionRegistry, type ImportNode } from '@xaendar/compiler';
 import { isClientComponent } from '../server-generator/utils/client-component/client-component.utils';
 import type { ServerCompileOptions } from '../types/server-compile-options.type';
 
@@ -11,11 +11,11 @@ import type { ServerCompileOptions } from '../types/server-compile-options.type'
  *
  * @param input - The source of the template.
  * @param dependencyPaths - The absolute paths of the modules the template imports.
- * @param options - The directory of the template and the cache resolving its imports.
+ * @param options - The directory of the template, the cache resolving its imports and the extensions, if any.
  * @returns The paths of the modules the server evaluates.
  */
-export async function getServerDependencies(input: string, dependencyPaths: readonly string[], options: Required<Pick<ServerCompileOptions, 'templateDir' | 'cache'>>): Promise<readonly string[]> {
-  const nodes = parseTemplate(input);
+export async function getServerDependencies(input: string, dependencyPaths: readonly string[], options: Required<Pick<ServerCompileOptions, 'templateDir' | 'cache'>> & Pick<ServerCompileOptions, 'extensions'>): Promise<readonly string[]> {
+  const nodes = parseTemplate(input, options.extensions);
   const importNodes = nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import);
   if (!importNodes.length) {
     return dependencyPaths;
@@ -23,7 +23,7 @@ export async function getServerDependencies(input: string, dependencyPaths: read
 
   const { metadatas } = await resolveTemplateImports(importNodes, options.templateDir, options.cache);
   const selectors = new Set<string>();
-  if (!collectSelectors(nodes, selectors) && !metadatas.some(isClientComponent)) {
+  if (!collectSelectors(nodes, selectors, options.extensions) && !metadatas.some(isClientComponent)) {
     return dependencyPaths;
   }
 
@@ -47,7 +47,7 @@ export async function getServerDependencies(input: string, dependencyPaths: read
  * @param selectors - The selectors, filled as they are found.
  * @returns `true` when the nodes hold a `@client` or a `@defer` block.
  */
-function collectSelectors(nodes: readonly ASTNode[], selectors: Set<string>): boolean {
+function collectSelectors(nodes: readonly ASTNode[], selectors: Set<string>, registry?: ExtensionRegistry): boolean {
   let client = false;
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
@@ -55,21 +55,21 @@ function collectSelectors(nodes: readonly ASTNode[], selectors: Set<string>): bo
       case ASTNodeType.Element:
         selectors.add(getElementSelector(node));
         collectBindingSelectors(node, selectors);
-        client = collectSelectors(node.children, selectors) || client;
+        client = collectSelectors(node.children, selectors, registry) || client;
         break;
 
       case ASTNodeType.If:
       case ASTNodeType.ElseIf:
-        client = collectSelectors(node.children, selectors) || client;
+        client = collectSelectors(node.children, selectors, registry) || client;
         if (node.alternate) {
-          client = collectSelectors([node.alternate], selectors) || client;
+          client = collectSelectors([node.alternate], selectors, registry) || client;
         }
         break;
 
       case ASTNodeType.For:
-        client = collectSelectors(node.children, selectors) || client;
+        client = collectSelectors(node.children, selectors, registry) || client;
         if (node.empty) {
-          client = collectSelectors(node.empty.children, selectors) || client;
+          client = collectSelectors(node.empty.children, selectors, registry) || client;
         }
         break;
 
@@ -78,23 +78,23 @@ function collectSelectors(nodes: readonly ASTNode[], selectors: Set<string>): bo
       case ASTNodeType.Case:
       case ASTNodeType.Template:
       case ASTNodeType.Hydrate:
-        client = collectSelectors(node.children, selectors) || client;
+        client = collectSelectors(node.children, selectors, registry) || client;
         break;
 
       case ASTNodeType.Try:
-        client = collectSelectors(node.children, selectors) || client;
-        client = collectSelectors(node.catch.children, selectors) || client;
+        client = collectSelectors(node.children, selectors, registry) || client;
+        client = collectSelectors(node.catch.children, selectors, registry) || client;
         break;
 
       // Each branch may render on the server
       case ASTNodeType.Await:
-        client = collectSelectors(node.children, selectors) || client;
+        client = collectSelectors(node.children, selectors, registry) || client;
         if (node.loading) {
-          client = collectSelectors(node.loading.children, selectors) || client;
+          client = collectSelectors(node.loading.children, selectors, registry) || client;
         }
 
         if (node.error) {
-          client = collectSelectors(node.error.children, selectors) || client;
+          client = collectSelectors(node.error.children, selectors, registry) || client;
         }
         break;
 
@@ -103,7 +103,14 @@ function collectSelectors(nodes: readonly ASTNode[], selectors: Set<string>): bo
       case ASTNodeType.Defer:
         client = true;
         if (node.placeholder) {
-          collectSelectors(node.placeholder.children, selectors);
+          collectSelectors(node.placeholder.children, selectors, registry);
+        }
+        break;
+
+      // The server renders the content of each scope of a node of an extension, whichever it opens
+      case ASTNodeType.Extension:
+        for (const { nodes: scope } of getNodeScopes(node, registry).scopes) {
+          client = collectSelectors(scope, selectors, registry) || client;
         }
         break;
 

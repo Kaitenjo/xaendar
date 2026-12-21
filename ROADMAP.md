@@ -387,6 +387,17 @@ all its stages.
   `build-tools`, the CLI and `language-core`; (c) the editor surfaces and the loading in the language server;
   (d) the `i18n` extension: `i18n` and `i18n.<attribute>` and `extractMessages` move out of the core into
   `@xaendar/i18n`, `compiler` keeps no i18n rule; (e) the rules, the plugin and the guide of writing an extension.
+  **(a) done:** `ExtensionRegistry` (`createRegistry`, `defineExtension`, `EXTENSION_API_VERSION`) is an optional last
+  argument of `Lexer`, `Parser`, `TypeChecker`, `Generator`, `ServerGenerator`, `compile`, `compileServer`,
+  `parseTemplate`, `typeCheckTemplate(Tolerant)`, `getServerDependencies`, `getTemplateUsage`, `walkTemplate` and the
+  helpers of the editor (`getKeywordContext` with `extensions` proposals, `formatTemplate`, the contexts of
+  expressions, bindings and triggers). An extension declares blocks with branches the generic lexer and parser read
+  (`ExtensionNode`, one `TokenType.EXTENSION` and `ASTNodeType.Extension` marker, the extension and kind carried as
+  strings) or its own lexer states and parser functions; `getNodeScopes` reads what an extension node holds for every
+  walk; the helpers of its generated code are imported (`runtimeImports`). The `@xaendar/compiler/extension` and
+  `@xaendar/compiler/testing` (`compileWith`, `fakeExtension`) entries exist. Left to the next parts: attribute
+  prefixes (`i18n.` of part d), discovery, the loading in the tools and the editor surfaces beyond the keyword proposals
+  and the layout.
 
 **Step 2: done.** The parser takes `i18n` and `i18n.<attribute>` out of the attributes into `ElementNode.i18n` and
 `ElementNode.i18nAttributes` (`I18nMarker`: meaning, description, id, span), validated (written once, static, not in a

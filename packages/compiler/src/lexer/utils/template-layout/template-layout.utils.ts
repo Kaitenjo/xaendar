@@ -1,4 +1,6 @@
 import { isVoidElement } from '@xaendar/internals';
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
+import type { ExtensionLayoutRule } from '../../../extension/types/extension-layout-rule.type';
 import type { LayoutAtom } from '../../types/template-layout/layout-atom.type';
 import type { LayoutAttribute } from '../../types/template-layout/layout-attribute.type';
 import type { LayoutBlock } from '../../types/template-layout/layout-block.type';
@@ -103,13 +105,15 @@ class TemplateLayoutError extends Error { }
  * braces) is not, and the layout cannot be read.
  *
  * @param source - The text of the template, with `\n` line breaks.
+ * @param registry - The extensions: the blocks they give a layout for are read as the ones of the compiler, the others
+ *   are not read.
  * @returns The content of the template, `undefined` if its layout cannot be read (a tag or a block that is not closed, a
  *   closing tag that doesn't match, a character that is not valid in the text, more groups nested into one another
  *   than `MAX_LAYOUT_DEPTH`).
  */
-export function parseTemplateLayout(source: string): LayoutAtom[] | undefined {
+export function parseTemplateLayout(source: string, registry?: ExtensionRegistry): LayoutAtom[] | undefined {
   try {
-    return readContent({ source, position: 0, depth: 0, namespace: 'html' }, 'document');
+    return readContent({ source, position: 0, depth: 0, namespace: 'html', registry }, 'document');
   } catch {
     return undefined;
   }
@@ -707,8 +711,10 @@ function readBlock<Body>(reader: Reader, readBody: (reader: Reader) => Body): La
     case 'switch':
       return readSwitch(reader, readBody);
 
-    default:
-      return fail(`@${keyword} does not open a block`);
+    default: {
+      const rule = reader.registry?.getLayoutRule(keyword);
+      return rule ? readExtensionBlock(reader, keyword, rule, readBody) : fail(`@${keyword} does not open a block`);
+    }
   }
 
   const branches = [readBranch(reader, keyword, readBody)];
@@ -741,6 +747,25 @@ function readBlock<Body>(reader: Reader, readBody: (reader: Reader) => Body): La
 }
 
 /**
+ * Reads a block of an extension, as the generic lexer reads it: its keyword, its parameters between parentheses if it
+ * takes some, its braces, then the blocks following its content, in any order and once each.
+ *
+ * @param reader - The reader, after the keyword.
+ * @param keyword - The keyword of the block.
+ * @param rule - How the extension lays the block out.
+ * @param readBody - Reads what the braces of a branch hold.
+ * @returns The block.
+ * @throws If a branch is not valid.
+ */
+function readExtensionBlock<Body>(reader: Reader, keyword: string, rule: ExtensionLayoutRule, readBody: (reader: Reader) => Body): LayoutBlock<Body> {
+  const branches = [readBranch(reader, keyword, readBody, false, (rule.parameters ?? 'required') !== 'required')];
+  const following = rule.branches ?? [];
+  const optional = new Set(following.filter(branch => (branch.parameters ?? 'none') !== 'required').map(branch => branch.keyword));
+  readFollowingBranches(reader, following.map(branch => branch.keyword), branches, readBody, optional);
+  return { kind: 'block', keyword, branches };
+}
+
+/**
  * Reads the branches following the first one of a block, in any order and once each, up to a node that is not one of
  * them. The comments written before a branch are read with it.
  *
@@ -748,9 +773,10 @@ function readBlock<Body>(reader: Reader, readBody: (reader: Reader) => Body): La
  * @param keywords - The keywords of the branches that may follow it.
  * @param branches - The branches of the block, filled as they are read.
  * @param readBody - Reads what the braces of a branch hold.
+ * @param optional - The keywords of the branches that need no condition, besides the ones of the compiler.
  * @throws If a branch is not valid.
  */
-function readFollowingBranches<Body>(reader: Reader, keywords: readonly string[], branches: Array<LayoutBranch<Body>>, readBody: (reader: Reader) => Body): void {
+function readFollowingBranches<Body>(reader: Reader, keywords: readonly string[], branches: Array<LayoutBranch<Body>>, readBody: (reader: Reader) => Body, optional?: ReadonlySet<string>): void {
   const remaining = keywords.slice();
   for (;;) {
     const afterBlock = reader.position;
@@ -764,7 +790,7 @@ function readFollowingBranches<Body>(reader: Reader, keywords: readonly string[]
 
     const [keyword] = remaining.splice(index, 1);
     reader.position += keyword.length + 1;
-    branches.push(withComments(readBranch(reader, keyword, readBody), before));
+    branches.push(withComments(readBranch(reader, keyword, readBody, false, optional?.has(keyword) ?? UNCONDITIONAL_BRANCHES.has(keyword)), before));
   }
 }
 
@@ -838,7 +864,7 @@ function isStacked(reader: Reader): boolean {
  * @returns The branch.
  * @throws If the condition or the braces are missing or not closed.
  */
-function readBranch<Body>(reader: Reader, keyword: string, readBody: (reader: Reader) => Body, stackable = false): LayoutBranch<Body> {
+function readBranch<Body>(reader: Reader, keyword: string, readBody: (reader: Reader) => Body, stackable = false, unconditional = UNCONDITIONAL_BRANCHES.has(keyword)): LayoutBranch<Body> {
   skipWhitespace(reader);
   const branch: { -readonly [Key in keyof LayoutBranch<Body>]: LayoutBranch<Body>[Key] } = { keyword };
   if (reader.source[reader.position] === '(') {
@@ -848,7 +874,7 @@ function readBranch<Body>(reader: Reader, keyword: string, readBody: (reader: Re
     }
 
     skipWhitespace(reader);
-  } else if (!UNCONDITIONAL_BRANCHES.has(keyword)) {
+  } else if (!unconditional) {
     fail(`@${keyword} needs a condition`);
   }
 

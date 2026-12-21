@@ -623,14 +623,15 @@ export function getTextIdentifier(prefix = 'text', parentNode: string, index: st
 
 /**
  * Generates a unique variable name for a control-flow block (if, else-if, else,
- * for, switch, case, or default).
+ * for, switch, case, or default), or one of an extension.
  *
- * @param prefix - The block type prefix (`'if'`, `'elseIf'`, `'else'`, etc.).
+ * @param prefix - The block type prefix (`'if'`, `'elseIf'`, `'else'`, etc.): the one of a block of an extension is its
+ *   own, which no other block uses.
  * @param parentNode - The variable name of the parent node.
  * @param index - A suffix to disambiguate sibling blocks.
  * @returns A unique variable name string for the block.
  */
-export function getBlockIdentifier(prefix: 'if' | 'elseIf' | 'else' | 'for' | 'switch' | 'case' | 'default' | 'hydrate' | 'client' | 'placeholder' | 'try' | 'catch' | 'defer' | 'loading' | 'error' | 'render' | 'empty' | 'await', parentNode: string, index: string): string {
+export function getBlockIdentifier(prefix: string, parentNode: string, index: string): string {
   return getIdentifier(prefix, parentNode, index);
 }
 

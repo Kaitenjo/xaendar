@@ -4,6 +4,8 @@ import type { Span } from '../../types/span.type';
 import { LexerState } from '../types/lexer-state.enum';
 import { TokenType } from '../types/token-type.enum';
 import { Lexer } from './lexer';
+import { createRegistry } from '../../extension/utils/create-registry/create-registry.utils';
+import { fakeExtension } from '../../testing/fake-extension/fake-extension.constant';
 
 /**
  * A token as the tests read it: the fields some tokens don't carry are optional.
@@ -780,5 +782,36 @@ describe('Lexer.tokenizeTolerant', () => {
     const result = new Lexer('<p>text</p><b>more</b>').tokenizeTolerant(token => token.type === TokenType.TAG_CLOSE_NAME);
 
     expect(result.tokens.map(({ type }) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_OPEN_END, TokenType.TEXT, TokenType.TAG_CLOSE_NAME]);
+  });
+});
+
+describe('Lexer with extensions', () => {
+  const own = (state: string) => createRegistry([{
+    name: 'x',
+    apiVersion: 1,
+    lexer: { blocks: [{ keyword: 'own', state: 'own' }], states: { own: () => ({ state: state as never }) } },
+    parser: { own: () => ({}) as never },
+    typeCheck: { own: () => [] },
+    clientGenerator: { own: async () => undefined }
+  }]);
+
+  it('reads the states of the extensions besides its own, by their qualified name', () => {
+    const registry = createRegistry([fakeExtension]);
+
+    expect(new Lexer('@bang 2;a', registry).tokenize().map(({ type }) => TokenType[type])).toEqual(['EXTENSION', 'EXTENSION', 'TEXT']);
+  });
+
+  it('rejects a state nothing declares, whether an extension names it or not, saying how the extensions name theirs', () => {
+    const message = 'Unknown lexer state "nope": a lexer state of an extension is named as the qualified name of the state, e.g. state: \'@acme/fake:count\'';
+
+    expect(() => new Lexer('@own ', own('nope')).tokenize()).toThrow(message);
+  });
+
+  it('does not give the states of the extensions to a lexer without them', () => {
+    expect(() => new Lexer('@bang 2;a').tokenize()).toThrow('Unknown flow-control keyword');
+  });
+
+  it('keeps reading the template after a keyword of an extension that reads its own state', () => {
+    expect(new Lexer('@own ', own(LexerState.TEXT)).tokenize().map(({ type }) => TokenType[type])).toEqual(['EXTENSION']);
   });
 });

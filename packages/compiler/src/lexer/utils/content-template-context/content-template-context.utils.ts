@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import { isVoidElement } from '@xaendar/internals';
 import { Lexer } from '../../lexer/lexer';
 import type { ContentTemplateContext } from '../../types/content-template-context.type';
@@ -22,10 +23,11 @@ const TEMPLATE_NAME_RE = new RegExp(`<template\\s+(${IDENTIFIER})?$`, 'u');
  *
  * @param source - The source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The extensions, whose keywords and lexer states the template may use.
  * @returns The element the template is given to, `undefined` if the offset is not on the name of a `<template>` or
  *   the `<template>` is in no element.
  */
-export function getContentTemplateContext(source: string, offset: number): ContentTemplateContext | undefined {
+export function getContentTemplateContext(source: string, offset: number, registry?: ExtensionRegistry): ContentTemplateContext | undefined {
   const before = source.slice(0, offset);
   const match = TEMPLATE_NAME_RE.exec(before);
   if (!match) {
@@ -33,7 +35,7 @@ export function getContentTemplateContext(source: string, offset: number): Conte
   }
 
   // The text before the cursor may end inside the construct being written: read it as far as it goes
-  const { tokens, error } = new Lexer(before.slice(0, match.index)).tokenizeTolerant();
+  const { tokens, error } = new Lexer(before.slice(0, match.index), registry).tokenizeTolerant();
   if (error) {
     return undefined;
   }

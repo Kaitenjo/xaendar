@@ -1,3 +1,5 @@
+import { getNodeScopes } from '../../../extension/utils/node-scopes/node-scopes.utils';
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import type { ElementNamespace } from '../../../types/element-namespace.type';
 import { getChildrenNamespace, getElementNamespace } from '../../../utils/element-namespace/element-namespace.utils';
 import type { ASTNode } from '../../types/ast.type';
@@ -61,10 +63,11 @@ export function visitScopeDeclarations(nodes: readonly ASTNode[], namespace: Ele
  * type-check. A scope nested into another one may declare a name of it again, hiding it.
  *
  * @param nodes - The top-level nodes of the template.
+ * @param registry - The extensions, which tell the scopes their nodes open.
  * @throws When a name is declared twice in one scope, on the second declaration.
  */
-export function assertUniqueDeclarations(nodes: readonly ASTNode[]): void {
-  assertUniqueInScope(nodes, new Map());
+export function assertUniqueDeclarations(nodes: readonly ASTNode[], registry?: ExtensionRegistry): void {
+  assertUniqueInScope(nodes, new Map(), registry);
 }
 
 /**
@@ -84,8 +87,9 @@ export function describeDuplicate(name: string, first: string, second: string): 
  *
  * @param nodes - The nodes of the scope.
  * @param declared - What the block or the template opening the scope declares, by name.
+ * @param registry - The extensions.
  */
-function assertUniqueInScope(nodes: readonly ASTNode[], declared: Map<string, string>): void {
+function assertUniqueInScope(nodes: readonly ASTNode[], declared: Map<string, string>, registry?: ExtensionRegistry): void {
   // The namespaces of the elements don't matter here
   visitScopeDeclarations(nodes, 'html', {
     ref: (_element, { name, nameSpan }) => declare(declared, name, 'an element ref', nameSpan),
@@ -93,7 +97,7 @@ function assertUniqueInScope(nodes: readonly ASTNode[], declared: Map<string, st
     let: ({ name, nameSpan }) => declare(declared, name, 'a @let', nameSpan)
   });
 
-  assertUniqueInNested(nodes);
+  assertUniqueInNested(nodes, registry);
 }
 
 /**
@@ -120,79 +124,90 @@ function declare(declared: Map<string, string>, name: string, role: string, span
  * {@link assertUniqueDeclarations}).
  *
  * @param nodes - The nodes.
+ * @param registry - The extensions.
  */
-function assertUniqueInNested(nodes: readonly ASTNode[]): void {
+function assertUniqueInNested(nodes: readonly ASTNode[], registry?: ExtensionRegistry): void {
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
     switch (node.type) {
       case ASTNodeType.Element:
         if (isStructuralElement(node)) {
-          assertUniqueInScope(node.children, new Map());
+          assertUniqueInScope(node.children, new Map(), registry);
         } else {
-          assertUniqueInNested(node.children);
+          assertUniqueInNested(node.children, registry);
         }
         break;
 
       case ASTNodeType.If:
-        assertUniqueInBranches(node);
+        assertUniqueInBranches(node, registry);
         break;
 
       case ASTNodeType.For:
-        assertUniqueInScope(node.children, declareForVariables(node));
+        assertUniqueInScope(node.children, declareForVariables(node), registry);
         if (node.empty) {
-          assertUniqueInScope(node.empty.children, new Map());
+          assertUniqueInScope(node.empty.children, new Map(), registry);
         }
         break;
 
       case ASTNodeType.Switch:
         for (let j = 0; j < node.children.length; j++) {
-          assertUniqueInScope(node.children[j].children, new Map());
+          assertUniqueInScope(node.children[j].children, new Map(), registry);
         }
         break;
 
       case ASTNodeType.Hydrate:
-        assertUniqueInScope(node.children, new Map());
+        assertUniqueInScope(node.children, new Map(), registry);
         break;
 
       case ASTNodeType.Client:
-        assertUniqueInScope(node.children, new Map());
+        assertUniqueInScope(node.children, new Map(), registry);
         if (node.placeholder) {
-          assertUniqueInScope(node.placeholder.children, new Map());
+          assertUniqueInScope(node.placeholder.children, new Map(), registry);
         }
         break;
 
       case ASTNodeType.Try:
-        assertUniqueInScope(node.children, new Map());
-        assertUniqueInScope(node.catch.children, declareError(node.catch.name, '@catch'));
+        assertUniqueInScope(node.children, new Map(), registry);
+        assertUniqueInScope(node.catch.children, declareError(node.catch.name, '@catch'), registry);
         break;
 
       case ASTNodeType.Defer:
-        assertUniqueInScope(node.children, new Map());
+        assertUniqueInScope(node.children, new Map(), registry);
         for (const part of [node.placeholder, node.loading]) {
           if (part) {
-            assertUniqueInScope(part.children, new Map());
+            assertUniqueInScope(part.children, new Map(), registry);
           }
         }
 
         if (node.error) {
-          assertUniqueInScope(node.error.children, declareError(node.error.name, '@error'));
+          assertUniqueInScope(node.error.children, declareError(node.error.name, '@error'), registry);
         }
         break;
 
       case ASTNodeType.Await:
-        assertUniqueInScope(node.children, new Map());
+        assertUniqueInScope(node.children, new Map(), registry);
         if (node.loading) {
-          assertUniqueInScope(node.loading.children, new Map());
+          assertUniqueInScope(node.loading.children, new Map(), registry);
         }
 
         if (node.error) {
-          assertUniqueInScope(node.error.children, declareError(node.error.name, '@error'));
+          assertUniqueInScope(node.error.children, declareError(node.error.name, '@error'), registry);
         }
         break;
 
       case ASTNodeType.Template:
-        assertUniqueInScope(node.children, new Map(node.parameters.map(({ name }) => [name, 'a parameter of the template'])));
+        assertUniqueInScope(node.children, new Map(node.parameters.map(({ name }) => [name, 'a parameter of the template'])), registry);
         break;
+
+      // The scopes a node of an extension opens, with the variables it declares
+      case ASTNodeType.Extension: {
+        const { scopes } = getNodeScopes(node, registry);
+        for (let j = 0; j < scopes.length; j++) {
+          const { nodes: scopeNodes, variables = [] } = scopes[j];
+          assertUniqueInScope(scopeNodes, new Map(variables.map(({ name, role }) => [name, role])), registry);
+        }
+        break;
+      }
 
       default:
         // The other nodes open no scope
@@ -205,11 +220,12 @@ function assertUniqueInNested(nodes: readonly ASTNode[]): void {
  * Checks the branches of an `@if` chain, each one a scope of its own (see {@link assertUniqueDeclarations}).
  *
  * @param node - The `@if`, `@else if` or `@else` branch, followed by the next ones.
+ * @param registry - The extensions.
  */
-function assertUniqueInBranches(node: IfNode | ElseIfNode | ElseNode): void {
-  assertUniqueInScope(node.children, new Map());
+function assertUniqueInBranches(node: IfNode | ElseIfNode | ElseNode, registry?: ExtensionRegistry): void {
+  assertUniqueInScope(node.children, new Map(), registry);
   if (node.type !== ASTNodeType.Else && node.alternate) {
-    assertUniqueInBranches(node.alternate);
+    assertUniqueInBranches(node.alternate, registry);
   }
 }
 

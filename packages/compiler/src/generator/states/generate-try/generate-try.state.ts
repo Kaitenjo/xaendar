@@ -31,7 +31,7 @@ export async function generateTry(node: TryNode, parentNode: string, index: stri
   const catchContext = new GeneratorContext(generatorContext);
   // An error its content does not read is neither declared nor kept (see `readsName`)
   let precode: string | undefined;
-  if (readsName(node.catch.children, name)) {
+  if (readsName(node.catch.children, name, generatorContext.registry)) {
     catchContext.addIdentifier(name, 'value');
     precode = `context[${catchContext.addressOf(name)!.slot}] = error;`;
   }

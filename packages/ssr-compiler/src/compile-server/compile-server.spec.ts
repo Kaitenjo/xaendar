@@ -1,6 +1,8 @@
 import type { ContextCache } from '@xaendar/compiler';
 import { describe, expect, it, vi } from 'vitest';
 import { compileServer } from './compile-server';
+import { createRegistry } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 
 /**
  * A cache resolving every import to a symbol of the same module.
@@ -107,5 +109,17 @@ describe('compileServer', () => {
 
     expect(cache.getImport).not.toHaveBeenCalled();
     expect(code).toContain('_escapeText(this.format(1))');
+  });
+});
+
+describe('compileServer with extensions', () => {
+  it('compiles the nodes of the extensions given, with their functions for the server', async () => {
+    const code = await compileServer('@bang 2;', { signals: [], cache: createCache(), extensions: createRegistry([fakeExtension]) });
+
+    expect(code).toContain('out.push(\'!!\')');
+  });
+
+  it('rejects the nodes of an extension it is not given', async () => {
+    await expect(compileServer('@bang 2;', { signals: [], cache: createCache() })).rejects.toThrow('Unknown flow-control keyword');
   });
 });

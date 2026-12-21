@@ -1,4 +1,4 @@
-import { LexerState } from '../lexer-state.enum';
+import type { LexerStateName } from '../lexer-state-name.type';
 import type { TokenWithOptionalSpan } from '../token-with-optional-span.type';
 
 /**
@@ -17,7 +17,7 @@ export type LexerTransitionFunctionReturnType = {
    * This is always required and represents the logical continuation
    * of the lexing process after the current state has finished consuming input.
    */
-  state: LexerState
+  state: LexerStateName
   /**
    * Tokens produced while consuming input in the current state.
    *

@@ -1,4 +1,5 @@
 import { LexerState } from '../../types/lexer-state.enum';
+import type { LexerStateName } from '../../types/lexer-state-name.type';
 
 /**
  * Resolves the state lexing the bindings of a tag once a binding has been consumed.
@@ -12,7 +13,7 @@ import { LexerState } from '../../types/lexer-state.enum';
  * @param openingState - The state found at the stack position of the construct the binding belongs to, if any.
  * @returns The state lexing the body of the construct, or `TAG_BODY` if the binding is declared directly in the tag body.
  */
-export function resolveTagBodyState(openingState: LexerState | undefined): LexerState {
+export function resolveTagBodyState(openingState: LexerStateName | undefined): LexerState {
   switch (openingState) {
     case LexerState.FLOW_CONTROL_BLOCK:
       return LexerState.CONDITIONAL_BINDING_BODY;

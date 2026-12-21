@@ -20204,7 +20204,7 @@ function getWellformedEdit(textEdit) {
 }
 
 // ../packages/language-server/src/lib/server/server.ts
-var import_node47 = __toESM(require_main3(), 1);
+var import_node49 = __toESM(require_main3(), 1);
 
 // ../packages/common/src/utils/case/case.util.ts
 function toKebabCase(str) {
@@ -20217,287 +20217,6 @@ var RAW_TEXT_ELEMENTS = new Map(["script", "style", "textarea", "title", "xmp", 
 // ../packages/common/src/utils/string/string.util.ts
 function slice(value, start, end) {
   return JSON.parse(JSON.stringify(value.slice(start, end)));
-}
-
-// ../packages/compiler/src/parser/types/node.enum.ts
-var ASTNodeType = /* @__PURE__ */ ((ASTNodeType2) => {
-  ASTNodeType2[ASTNodeType2["Element"] = 0] = "Element";
-  ASTNodeType2[ASTNodeType2["Attribute"] = 1] = "Attribute";
-  ASTNodeType2[ASTNodeType2["Event"] = 2] = "Event";
-  ASTNodeType2[ASTNodeType2["Text"] = 3] = "Text";
-  ASTNodeType2[ASTNodeType2["Interpolation"] = 4] = "Interpolation";
-  ASTNodeType2[ASTNodeType2["If"] = 5] = "If";
-  ASTNodeType2[ASTNodeType2["Else"] = 6] = "Else";
-  ASTNodeType2[ASTNodeType2["ElseIf"] = 7] = "ElseIf";
-  ASTNodeType2[ASTNodeType2["For"] = 8] = "For";
-  ASTNodeType2[ASTNodeType2["Switch"] = 9] = "Switch";
-  ASTNodeType2[ASTNodeType2["Case"] = 10] = "Case";
-  ASTNodeType2[ASTNodeType2["Import"] = 11] = "Import";
-  ASTNodeType2[ASTNodeType2["IfBinding"] = 12] = "IfBinding";
-  ASTNodeType2[ASTNodeType2["SwitchBinding"] = 13] = "SwitchBinding";
-  ASTNodeType2[ASTNodeType2["ConditionalBindingBranch"] = 14] = "ConditionalBindingBranch";
-  ASTNodeType2[ASTNodeType2["Directive"] = 15] = "Directive";
-  ASTNodeType2[ASTNodeType2["StructuralDirective"] = 16] = "StructuralDirective";
-  ASTNodeType2[ASTNodeType2["Template"] = 17] = "Template";
-  ASTNodeType2[ASTNodeType2["Render"] = 18] = "Render";
-  ASTNodeType2[ASTNodeType2["Let"] = 19] = "Let";
-  ASTNodeType2[ASTNodeType2["ClassBinding"] = 20] = "ClassBinding";
-  ASTNodeType2[ASTNodeType2["PartBinding"] = 21] = "PartBinding";
-  ASTNodeType2[ASTNodeType2["Hydrate"] = 22] = "Hydrate";
-  ASTNodeType2[ASTNodeType2["Client"] = 23] = "Client";
-  ASTNodeType2[ASTNodeType2["Placeholder"] = 24] = "Placeholder";
-  ASTNodeType2[ASTNodeType2["Try"] = 25] = "Try";
-  ASTNodeType2[ASTNodeType2["Catch"] = 26] = "Catch";
-  ASTNodeType2[ASTNodeType2["Defer"] = 27] = "Defer";
-  ASTNodeType2[ASTNodeType2["Loading"] = 28] = "Loading";
-  ASTNodeType2[ASTNodeType2["Error"] = 29] = "Error";
-  ASTNodeType2[ASTNodeType2["Empty"] = 30] = "Empty";
-  ASTNodeType2[ASTNodeType2["StyleBinding"] = 31] = "StyleBinding";
-  ASTNodeType2[ASTNodeType2["Await"] = 32] = "Await";
-  return ASTNodeType2;
-})(ASTNodeType || {});
-
-// ../packages/compiler/src/utils/element-namespace/element-namespace.utils.ts
-var SVG_TAG_NAMES = new Map(["altGlyph", "altGlyphDef", "altGlyphItem", "animateColor", "animateMotion", "animateTransform", "clipPath", "feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix", "feDiffuseLighting", "feDisplacementMap", "feDistantLight", "feDropShadow", "feFlood", "feFuncA", "feFuncB", "feFuncG", "feFuncR", "feGaussianBlur", "feImage", "feMerge", "feMergeNode", "feMorphology", "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile", "feTurbulence", "foreignObject", "glyphRef", "linearGradient", "radialGradient", "textPath"].map((name) => [name.toLowerCase(), name]));
-var SVG_HTML_INTEGRATION_POINTS = /* @__PURE__ */ new Set(["foreignObject", "desc", "title"]);
-var MATHML_TEXT_INTEGRATION_POINTS = /* @__PURE__ */ new Set(["mi", "mo", "mn", "ms", "mtext"]);
-var HTML_ENCODINGS = /* @__PURE__ */ new Set(["text/html", "application/xhtml+xml"]);
-function getElementNamespace(tagName, namespace) {
-  switch (tagName) {
-    case "svg":
-      return "svg";
-    case "math":
-      return "mathml";
-    default:
-      return namespace;
-  }
-}
-function getChildrenNamespace(tagName, namespace, attributes) {
-  switch (namespace) {
-    case "svg":
-      return SVG_HTML_INTEGRATION_POINTS.has(tagName) ? "html" : namespace;
-    case "mathml":
-      return MATHML_TEXT_INTEGRATION_POINTS.has(tagName) || tagName === "annotation-xml" && readsHtmlEncoding(attributes) ? "html" : namespace;
-    default:
-      return namespace;
-  }
-}
-function readTagName(tagName, namespace) {
-  const name = tagName.toLowerCase();
-  return getElementNamespace(name, namespace) === "svg" ? SVG_TAG_NAMES.get(name) ?? name : name;
-}
-function readsHtmlEncoding(attributes) {
-  const encoding = attributes?.find(({ name, attribute }) => (attribute ?? name).toLowerCase() === "encoding")?.value;
-  return typeof encoding === "string" && HTML_ENCODINGS.has(encoding.toLowerCase());
-}
-
-// ../packages/compiler/src/parser/utils/for-variables/for-variables.utils.ts
-var FOR_IMPLICIT_VARIABLES = ["$index", "$first", "$last", "$even", "$odd", "$count"];
-function getForVariables(node) {
-  const variables = new Array();
-  if (node.itemAlias) {
-    variables.push(node.itemAlias);
-  }
-  for (let i2 = 0; i2 < FOR_IMPLICIT_VARIABLES.length; i2++) {
-    const implicit = FOR_IMPLICIT_VARIABLES[i2];
-    variables.push(node.implicitAliases.get(implicit) ?? implicit);
-  }
-  return variables;
-}
-
-// ../packages/compiler/src/parser/utils/scope-declarations/scope-declarations.utils.ts
-function visitScopeDeclarations(nodes, namespace, visitor) {
-  for (let i2 = 0; i2 < nodes.length; i2++) {
-    const node = nodes[i2];
-    switch (node.type) {
-      case 0 /* Element */: {
-        const elementNamespace = getElementNamespace(node.tagName, namespace);
-        if (node.ref) {
-          visitor.ref?.(node, node.ref, elementNamespace);
-        }
-        if (!isStructuralElement(node)) {
-          visitScopeDeclarations(node.children, getChildrenNamespace(node.tagName, elementNamespace, node.attributes), visitor);
-        }
-        break;
-      }
-      case 17 /* Template */:
-        visitor.template?.(node, namespace);
-        break;
-      case 19 /* Let */:
-        visitor.let?.(node);
-        break;
-    }
-  }
-}
-function assertUniqueDeclarations(nodes) {
-  assertUniqueInScope(nodes, /* @__PURE__ */ new Map());
-}
-function describeDuplicate(name, first, second) {
-  return `'${name}' is declared twice in the same scope, as ${first} and as ${second}: give one of them another name.`;
-}
-function assertUniqueInScope(nodes, declared) {
-  visitScopeDeclarations(nodes, "html", {
-    ref: (_element, { name, nameSpan }) => declare(declared, name, "an element ref", nameSpan),
-    template: ({ declaration: { name, nameSpan } }) => declare(declared, name, "a template", nameSpan),
-    let: ({ name, nameSpan }) => declare(declared, name, "a @let", nameSpan)
-  });
-  assertUniqueInNested(nodes);
-}
-function declare(declared, name, role, span) {
-  const first = declared.get(name);
-  if (first && (first !== role || role !== "a template")) {
-    throw new Error(describeDuplicate(name, first, role), { cause: span });
-  }
-  declared.set(name, role);
-}
-function assertUniqueInNested(nodes) {
-  for (let i2 = 0; i2 < nodes.length; i2++) {
-    const node = nodes[i2];
-    switch (node.type) {
-      case 0 /* Element */:
-        if (isStructuralElement(node)) {
-          assertUniqueInScope(node.children, /* @__PURE__ */ new Map());
-        } else {
-          assertUniqueInNested(node.children);
-        }
-        break;
-      case 5 /* If */:
-        assertUniqueInBranches(node);
-        break;
-      case 8 /* For */:
-        assertUniqueInScope(node.children, declareForVariables(node));
-        if (node.empty) {
-          assertUniqueInScope(node.empty.children, /* @__PURE__ */ new Map());
-        }
-        break;
-      case 9 /* Switch */:
-        for (let j = 0; j < node.children.length; j++) {
-          assertUniqueInScope(node.children[j].children, /* @__PURE__ */ new Map());
-        }
-        break;
-      case 22 /* Hydrate */:
-        assertUniqueInScope(node.children, /* @__PURE__ */ new Map());
-        break;
-      case 23 /* Client */:
-        assertUniqueInScope(node.children, /* @__PURE__ */ new Map());
-        if (node.placeholder) {
-          assertUniqueInScope(node.placeholder.children, /* @__PURE__ */ new Map());
-        }
-        break;
-      case 25 /* Try */:
-        assertUniqueInScope(node.children, /* @__PURE__ */ new Map());
-        assertUniqueInScope(node.catch.children, declareError(node.catch.name, "@catch"));
-        break;
-      case 27 /* Defer */:
-        assertUniqueInScope(node.children, /* @__PURE__ */ new Map());
-        for (const part of [node.placeholder, node.loading]) {
-          if (part) {
-            assertUniqueInScope(part.children, /* @__PURE__ */ new Map());
-          }
-        }
-        if (node.error) {
-          assertUniqueInScope(node.error.children, declareError(node.error.name, "@error"));
-        }
-        break;
-      case 32 /* Await */:
-        assertUniqueInScope(node.children, /* @__PURE__ */ new Map());
-        if (node.loading) {
-          assertUniqueInScope(node.loading.children, /* @__PURE__ */ new Map());
-        }
-        if (node.error) {
-          assertUniqueInScope(node.error.children, declareError(node.error.name, "@error"));
-        }
-        break;
-      case 17 /* Template */:
-        assertUniqueInScope(node.children, new Map(node.parameters.map(({ name }) => [name, "a parameter of the template"])));
-        break;
-      default:
-        break;
-    }
-  }
-}
-function assertUniqueInBranches(node) {
-  assertUniqueInScope(node.children, /* @__PURE__ */ new Map());
-  if (node.type !== 6 /* Else */ && node.alternate) {
-    assertUniqueInBranches(node.alternate);
-  }
-}
-function declareForVariables({ itemAlias, implicitAliases }) {
-  const declared = /* @__PURE__ */ new Map();
-  if (itemAlias) {
-    declared.set(itemAlias, "the item of the @for");
-  }
-  for (let i2 = 0; i2 < FOR_IMPLICIT_VARIABLES.length; i2++) {
-    const implicit = FOR_IMPLICIT_VARIABLES[i2];
-    const alias = implicitAliases.get(implicit);
-    declared.set(alias ?? implicit, alias ? `the alias of ${implicit}` : `the implicit variable ${implicit} of the @for`);
-  }
-  return declared;
-}
-function declareError(name, keyword) {
-  return new Map(name ? [[name, `the error of ${keyword}`]] : []);
-}
-function isStructuralElement({ structuralDirectives, conditionalBindings }) {
-  return !!structuralDirectives.length || conditionalBindings.some(appliesStructuralDirectives);
-}
-function appliesStructuralDirectives({ branches }) {
-  return branches.some(isStructuralElement);
-}
-
-// ../packages/compiler/src/models/template-error/template-error.model.ts
-var TemplateError = class extends Error {
-  /**
-   * Creates a template error.
-   *
-   * @param message - The formatted message: the stage prefix, the position and the excerpt of the template.
-   * @param span - The span of the template the error refers to.
-   * @param detail - The description of the error alone, without prefix, position and excerpt.
-   */
-  constructor(message, span, detail) {
-    super(message);
-    this.span = span;
-    this.detail = detail;
-    this.name = "TemplateError";
-    this.stack = "";
-  }
-  span;
-  detail;
-  /**
-   * Returns the formatted message, so that interpolating the error prints exactly what a thrown string would.
-   *
-   * @returns The formatted message.
-   */
-  toString() {
-    return this.message;
-  }
-};
-
-// ../packages/compiler/src/utils/span/span.utils.ts
-function isSpan(value) {
-  return !!value && typeof value === "object" && "start" in value && "end" in value;
-}
-function findSpan(input, text, from) {
-  const start = input.indexOf(text, from);
-  return start === -1 ? { start: from, end: from } : { start, end: start + text.length };
-}
-
-// ../packages/compiler/src/utils/catch-error-generation/catch-error-generation.utils.ts
-function formatErrorWithPrefix(prefix, input, err) {
-  if (err instanceof Error) {
-    const { message, cause, stack } = err;
-    if (isSpan(cause)) {
-      return new TemplateError(`[${prefix}] ${message}
-----> ${slice(input, cause.start, cause.end)}`, { start: cause.start, end: cause.end }, message);
-    }
-    const error = new Error(`[${prefix}] ${message}`);
-    error.stack = stack;
-    return error;
-  } else {
-    return new Error(`[${prefix}] ${err}`);
-  }
-}
-function catchErrorWithPrefix(prefix, input, err) {
-  throw formatErrorWithPrefix(prefix, input, err);
 }
 
 // ../packages/compiler/src/generator/utils/generator/generator.utils.ts
@@ -21128,6 +20847,366 @@ function isConstantExpression(expression) {
   return !collectReads(expression).length;
 }
 
+// ../packages/compiler/src/parser/types/node.enum.ts
+var ASTNodeType = /* @__PURE__ */ ((ASTNodeType2) => {
+  ASTNodeType2[ASTNodeType2["Element"] = 0] = "Element";
+  ASTNodeType2[ASTNodeType2["Attribute"] = 1] = "Attribute";
+  ASTNodeType2[ASTNodeType2["Event"] = 2] = "Event";
+  ASTNodeType2[ASTNodeType2["Text"] = 3] = "Text";
+  ASTNodeType2[ASTNodeType2["Interpolation"] = 4] = "Interpolation";
+  ASTNodeType2[ASTNodeType2["If"] = 5] = "If";
+  ASTNodeType2[ASTNodeType2["Else"] = 6] = "Else";
+  ASTNodeType2[ASTNodeType2["ElseIf"] = 7] = "ElseIf";
+  ASTNodeType2[ASTNodeType2["For"] = 8] = "For";
+  ASTNodeType2[ASTNodeType2["Switch"] = 9] = "Switch";
+  ASTNodeType2[ASTNodeType2["Case"] = 10] = "Case";
+  ASTNodeType2[ASTNodeType2["Import"] = 11] = "Import";
+  ASTNodeType2[ASTNodeType2["IfBinding"] = 12] = "IfBinding";
+  ASTNodeType2[ASTNodeType2["SwitchBinding"] = 13] = "SwitchBinding";
+  ASTNodeType2[ASTNodeType2["ConditionalBindingBranch"] = 14] = "ConditionalBindingBranch";
+  ASTNodeType2[ASTNodeType2["Directive"] = 15] = "Directive";
+  ASTNodeType2[ASTNodeType2["StructuralDirective"] = 16] = "StructuralDirective";
+  ASTNodeType2[ASTNodeType2["Template"] = 17] = "Template";
+  ASTNodeType2[ASTNodeType2["Render"] = 18] = "Render";
+  ASTNodeType2[ASTNodeType2["Let"] = 19] = "Let";
+  ASTNodeType2[ASTNodeType2["ClassBinding"] = 20] = "ClassBinding";
+  ASTNodeType2[ASTNodeType2["PartBinding"] = 21] = "PartBinding";
+  ASTNodeType2[ASTNodeType2["Hydrate"] = 22] = "Hydrate";
+  ASTNodeType2[ASTNodeType2["Client"] = 23] = "Client";
+  ASTNodeType2[ASTNodeType2["Placeholder"] = 24] = "Placeholder";
+  ASTNodeType2[ASTNodeType2["Try"] = 25] = "Try";
+  ASTNodeType2[ASTNodeType2["Catch"] = 26] = "Catch";
+  ASTNodeType2[ASTNodeType2["Defer"] = 27] = "Defer";
+  ASTNodeType2[ASTNodeType2["Loading"] = 28] = "Loading";
+  ASTNodeType2[ASTNodeType2["Error"] = 29] = "Error";
+  ASTNodeType2[ASTNodeType2["Empty"] = 30] = "Empty";
+  ASTNodeType2[ASTNodeType2["StyleBinding"] = 31] = "StyleBinding";
+  ASTNodeType2[ASTNodeType2["Await"] = 32] = "Await";
+  ASTNodeType2[ASTNodeType2["Extension"] = 33] = "Extension";
+  return ASTNodeType2;
+})(ASTNodeType || {});
+
+// ../packages/compiler/src/extension/utils/node-scopes/node-scopes.utils.ts
+function getNodeScopes(node, registry) {
+  const walk = registry?.getWalker(node);
+  if (walk) {
+    return walk(node);
+  }
+  const expressions = node.parameters.map(({ expression, span }) => ({ expression, span }));
+  const scopes = [{ nodes: node.children }];
+  for (let i2 = 0; i2 < node.branches.length; i2++) {
+    const { parameters, children } = node.branches[i2];
+    for (let j = 0; j < parameters.length; j++) {
+      const { expression, span } = parameters[j];
+      expressions.push({ expression, span });
+    }
+    scopes.push({ nodes: children });
+  }
+  return { expressions, scopes };
+}
+
+// ../packages/compiler/src/type-checker/utils/visit-nodes/visit-nodes.utils.ts
+function visitNodes(nodes, visit, registry) {
+  for (let i2 = 0; i2 < nodes.length; i2++) {
+    const node = nodes[i2];
+    visit(node);
+    const nested = getNestedNodes(node, registry);
+    for (let j = 0; nested && j < nested.length; j++) {
+      visitNodes(nested[j], visit, registry);
+    }
+  }
+}
+function getNestedNodes(node, registry) {
+  switch (node.type) {
+    case 23 /* Client */:
+      return node.placeholder ? [node.children, node.placeholder.children] : [node.children];
+    case 25 /* Try */:
+      return [node.children, node.catch.children];
+    case 27 /* Defer */:
+    case 32 /* Await */: {
+      const lists = [node.children];
+      if (node.type === 27 /* Defer */ && node.placeholder) {
+        lists.push(node.placeholder.children);
+      }
+      if (node.loading) {
+        lists.push(node.loading.children);
+      }
+      if (node.error) {
+        lists.push(node.error.children);
+      }
+      return lists;
+    }
+    case 5 /* If */:
+    case 7 /* ElseIf */:
+      return node.alternate ? [node.children, [node.alternate]] : [node.children];
+    case 9 /* Switch */:
+      return node.children.map(({ children }) => children);
+    case 8 /* For */:
+      return node.empty ? [node.children, node.empty.children] : [node.children];
+    case 0 /* Element */:
+    case 6 /* Else */:
+    case 17 /* Template */:
+    case 22 /* Hydrate */:
+      return [node.children];
+    case 33 /* Extension */:
+      return getNodeScopes(node, registry).scopes.map(({ nodes }) => nodes);
+    default:
+      return void 0;
+  }
+}
+
+// ../packages/compiler/src/utils/element-namespace/element-namespace.utils.ts
+var SVG_TAG_NAMES = new Map(["altGlyph", "altGlyphDef", "altGlyphItem", "animateColor", "animateMotion", "animateTransform", "clipPath", "feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix", "feDiffuseLighting", "feDisplacementMap", "feDistantLight", "feDropShadow", "feFlood", "feFuncA", "feFuncB", "feFuncG", "feFuncR", "feGaussianBlur", "feImage", "feMerge", "feMergeNode", "feMorphology", "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile", "feTurbulence", "foreignObject", "glyphRef", "linearGradient", "radialGradient", "textPath"].map((name) => [name.toLowerCase(), name]));
+var SVG_HTML_INTEGRATION_POINTS = /* @__PURE__ */ new Set(["foreignObject", "desc", "title"]);
+var MATHML_TEXT_INTEGRATION_POINTS = /* @__PURE__ */ new Set(["mi", "mo", "mn", "ms", "mtext"]);
+var HTML_ENCODINGS = /* @__PURE__ */ new Set(["text/html", "application/xhtml+xml"]);
+function getElementNamespace(tagName, namespace) {
+  switch (tagName) {
+    case "svg":
+      return "svg";
+    case "math":
+      return "mathml";
+    default:
+      return namespace;
+  }
+}
+function getChildrenNamespace(tagName, namespace, attributes) {
+  switch (namespace) {
+    case "svg":
+      return SVG_HTML_INTEGRATION_POINTS.has(tagName) ? "html" : namespace;
+    case "mathml":
+      return MATHML_TEXT_INTEGRATION_POINTS.has(tagName) || tagName === "annotation-xml" && readsHtmlEncoding(attributes) ? "html" : namespace;
+    default:
+      return namespace;
+  }
+}
+function readTagName(tagName, namespace) {
+  const name = tagName.toLowerCase();
+  return getElementNamespace(name, namespace) === "svg" ? SVG_TAG_NAMES.get(name) ?? name : name;
+}
+function readsHtmlEncoding(attributes) {
+  const encoding = attributes?.find(({ name, attribute }) => (attribute ?? name).toLowerCase() === "encoding")?.value;
+  return typeof encoding === "string" && HTML_ENCODINGS.has(encoding.toLowerCase());
+}
+
+// ../packages/compiler/src/parser/utils/for-variables/for-variables.utils.ts
+var FOR_IMPLICIT_VARIABLES = ["$index", "$first", "$last", "$even", "$odd", "$count"];
+function getForVariables(node) {
+  const variables = new Array();
+  if (node.itemAlias) {
+    variables.push(node.itemAlias);
+  }
+  for (let i2 = 0; i2 < FOR_IMPLICIT_VARIABLES.length; i2++) {
+    const implicit = FOR_IMPLICIT_VARIABLES[i2];
+    variables.push(node.implicitAliases.get(implicit) ?? implicit);
+  }
+  return variables;
+}
+
+// ../packages/compiler/src/parser/utils/scope-declarations/scope-declarations.utils.ts
+function visitScopeDeclarations(nodes, namespace, visitor) {
+  for (let i2 = 0; i2 < nodes.length; i2++) {
+    const node = nodes[i2];
+    switch (node.type) {
+      case 0 /* Element */: {
+        const elementNamespace = getElementNamespace(node.tagName, namespace);
+        if (node.ref) {
+          visitor.ref?.(node, node.ref, elementNamespace);
+        }
+        if (!isStructuralElement(node)) {
+          visitScopeDeclarations(node.children, getChildrenNamespace(node.tagName, elementNamespace, node.attributes), visitor);
+        }
+        break;
+      }
+      case 17 /* Template */:
+        visitor.template?.(node, namespace);
+        break;
+      case 19 /* Let */:
+        visitor.let?.(node);
+        break;
+    }
+  }
+}
+function assertUniqueDeclarations(nodes, registry) {
+  assertUniqueInScope(nodes, /* @__PURE__ */ new Map(), registry);
+}
+function describeDuplicate(name, first, second) {
+  return `'${name}' is declared twice in the same scope, as ${first} and as ${second}: give one of them another name.`;
+}
+function assertUniqueInScope(nodes, declared, registry) {
+  visitScopeDeclarations(nodes, "html", {
+    ref: (_element, { name, nameSpan }) => declare(declared, name, "an element ref", nameSpan),
+    template: ({ declaration: { name, nameSpan } }) => declare(declared, name, "a template", nameSpan),
+    let: ({ name, nameSpan }) => declare(declared, name, "a @let", nameSpan)
+  });
+  assertUniqueInNested(nodes, registry);
+}
+function declare(declared, name, role, span) {
+  const first = declared.get(name);
+  if (first && (first !== role || role !== "a template")) {
+    throw new Error(describeDuplicate(name, first, role), { cause: span });
+  }
+  declared.set(name, role);
+}
+function assertUniqueInNested(nodes, registry) {
+  for (let i2 = 0; i2 < nodes.length; i2++) {
+    const node = nodes[i2];
+    switch (node.type) {
+      case 0 /* Element */:
+        if (isStructuralElement(node)) {
+          assertUniqueInScope(node.children, /* @__PURE__ */ new Map(), registry);
+        } else {
+          assertUniqueInNested(node.children, registry);
+        }
+        break;
+      case 5 /* If */:
+        assertUniqueInBranches(node, registry);
+        break;
+      case 8 /* For */:
+        assertUniqueInScope(node.children, declareForVariables(node), registry);
+        if (node.empty) {
+          assertUniqueInScope(node.empty.children, /* @__PURE__ */ new Map(), registry);
+        }
+        break;
+      case 9 /* Switch */:
+        for (let j = 0; j < node.children.length; j++) {
+          assertUniqueInScope(node.children[j].children, /* @__PURE__ */ new Map(), registry);
+        }
+        break;
+      case 22 /* Hydrate */:
+        assertUniqueInScope(node.children, /* @__PURE__ */ new Map(), registry);
+        break;
+      case 23 /* Client */:
+        assertUniqueInScope(node.children, /* @__PURE__ */ new Map(), registry);
+        if (node.placeholder) {
+          assertUniqueInScope(node.placeholder.children, /* @__PURE__ */ new Map(), registry);
+        }
+        break;
+      case 25 /* Try */:
+        assertUniqueInScope(node.children, /* @__PURE__ */ new Map(), registry);
+        assertUniqueInScope(node.catch.children, declareError(node.catch.name, "@catch"), registry);
+        break;
+      case 27 /* Defer */:
+        assertUniqueInScope(node.children, /* @__PURE__ */ new Map(), registry);
+        for (const part of [node.placeholder, node.loading]) {
+          if (part) {
+            assertUniqueInScope(part.children, /* @__PURE__ */ new Map(), registry);
+          }
+        }
+        if (node.error) {
+          assertUniqueInScope(node.error.children, declareError(node.error.name, "@error"), registry);
+        }
+        break;
+      case 32 /* Await */:
+        assertUniqueInScope(node.children, /* @__PURE__ */ new Map(), registry);
+        if (node.loading) {
+          assertUniqueInScope(node.loading.children, /* @__PURE__ */ new Map(), registry);
+        }
+        if (node.error) {
+          assertUniqueInScope(node.error.children, declareError(node.error.name, "@error"), registry);
+        }
+        break;
+      case 17 /* Template */:
+        assertUniqueInScope(node.children, new Map(node.parameters.map(({ name }) => [name, "a parameter of the template"])), registry);
+        break;
+      // The scopes a node of an extension opens, with the variables it declares
+      case 33 /* Extension */: {
+        const { scopes } = getNodeScopes(node, registry);
+        for (let j = 0; j < scopes.length; j++) {
+          const { nodes: scopeNodes, variables = [] } = scopes[j];
+          assertUniqueInScope(scopeNodes, new Map(variables.map(({ name, role }) => [name, role])), registry);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+}
+function assertUniqueInBranches(node, registry) {
+  assertUniqueInScope(node.children, /* @__PURE__ */ new Map(), registry);
+  if (node.type !== 6 /* Else */ && node.alternate) {
+    assertUniqueInBranches(node.alternate, registry);
+  }
+}
+function declareForVariables({ itemAlias, implicitAliases }) {
+  const declared = /* @__PURE__ */ new Map();
+  if (itemAlias) {
+    declared.set(itemAlias, "the item of the @for");
+  }
+  for (let i2 = 0; i2 < FOR_IMPLICIT_VARIABLES.length; i2++) {
+    const implicit = FOR_IMPLICIT_VARIABLES[i2];
+    const alias = implicitAliases.get(implicit);
+    declared.set(alias ?? implicit, alias ? `the alias of ${implicit}` : `the implicit variable ${implicit} of the @for`);
+  }
+  return declared;
+}
+function declareError(name, keyword) {
+  return new Map(name ? [[name, `the error of ${keyword}`]] : []);
+}
+function isStructuralElement({ structuralDirectives, conditionalBindings }) {
+  return !!structuralDirectives.length || conditionalBindings.some(appliesStructuralDirectives);
+}
+function appliesStructuralDirectives({ branches }) {
+  return branches.some(isStructuralElement);
+}
+
+// ../packages/compiler/src/models/template-error/template-error.model.ts
+var TemplateError = class extends Error {
+  /**
+   * Creates a template error.
+   *
+   * @param message - The formatted message: the stage prefix, the position and the excerpt of the template.
+   * @param span - The span of the template the error refers to.
+   * @param detail - The description of the error alone, without prefix, position and excerpt.
+   */
+  constructor(message, span, detail) {
+    super(message);
+    this.span = span;
+    this.detail = detail;
+    this.name = "TemplateError";
+    this.stack = "";
+  }
+  span;
+  detail;
+  /**
+   * Returns the formatted message, so that interpolating the error prints exactly what a thrown string would.
+   *
+   * @returns The formatted message.
+   */
+  toString() {
+    return this.message;
+  }
+};
+
+// ../packages/compiler/src/utils/span/span.utils.ts
+function isSpan(value) {
+  return !!value && typeof value === "object" && "start" in value && "end" in value;
+}
+function findSpan(input, text, from) {
+  const start = input.indexOf(text, from);
+  return start === -1 ? { start: from, end: from } : { start, end: start + text.length };
+}
+
+// ../packages/compiler/src/utils/catch-error-generation/catch-error-generation.utils.ts
+function formatErrorWithPrefix(prefix, input, err) {
+  if (err instanceof Error) {
+    const { message, cause, stack } = err;
+    if (isSpan(cause)) {
+      return new TemplateError(`[${prefix}] ${message}
+----> ${slice(input, cause.start, cause.end)}`, { start: cause.start, end: cause.end }, message);
+    }
+    const error = new Error(`[${prefix}] ${message}`);
+    error.stack = stack;
+    return error;
+  } else {
+    return new Error(`[${prefix}] ${err}`);
+  }
+}
+function catchErrorWithPrefix(prefix, input, err) {
+  throw formatErrorWithPrefix(prefix, input, err);
+}
+
 // ../packages/compiler/src/utils/symbol-imports/symbol-imports.utils.ts
 var RESERVED_NAMES = /* @__PURE__ */ new Set(["root", "$event", "globalThis", "ReturnType", "InstanceType"]);
 function assertImportableSymbol({ local, localSpan }) {
@@ -21447,6 +21526,378 @@ function readAttribute(element, name) {
   return void 0;
 }
 
+// ../packages/compiler/src/costants/builtin-keywords.constant.ts
+var BUILTIN_KEYWORDS = ["for", "if", "empty", "else", "switch", "case", "default", "hydrate", "client", "placeholder", "render", "let", "import", "try", "catch", "defer", "loading", "error", "await"];
+
+// ../packages/compiler/src/costants/extension-api-version.constant.ts
+var EXTENSION_API_VERSION = 1;
+
+// ../packages/compiler/src/extension/utils/state-name/state-name.utils.ts
+function getExtensionStateName(extension, state) {
+  return `${extension}:${state}`;
+}
+
+// ../packages/compiler/src/extension/registry/extension-registry.model.ts
+var EXTENSION_IDS = /* @__PURE__ */ new WeakMap();
+var nextExtensionId = 0;
+var ExtensionRegistry = class {
+  /**
+   * The extensions, in the order they are given.
+   */
+  extensions;
+  /**
+   * What identifies the set of extensions, for the caches keyed by what a compilation reads: empty without extensions, so
+   * that their keys are the ones of a compilation without a registry.
+   */
+  key;
+  /**
+   * The keywords the extensions declare, by keyword.
+   */
+  _keywords = /* @__PURE__ */ new Map();
+  /**
+   * The blocks the extensions declare, by extension and kind.
+   */
+  _blocks = /* @__PURE__ */ new Map();
+  /**
+   * The lexer states of the extensions, by qualified name.
+   */
+  _states = /* @__PURE__ */ new Map();
+  /**
+   * The extensions, by name.
+   */
+  _byName = /* @__PURE__ */ new Map();
+  /**
+   * The kinds of the nodes the extensions register, by extension.
+   */
+  _kinds = new Array();
+  /**
+   * Whether the registry holds no extension.
+   *
+   * @returns `true` when it holds none.
+   */
+  get isEmpty() {
+    return !this.extensions.length;
+  }
+  /**
+   * The lexer states of the extensions, by qualified name (see `getExtensionStateName`).
+   *
+   * @returns The states.
+   */
+  get lexerStates() {
+    return this._states;
+  }
+  /**
+   * Builds the registry of a list of extensions.
+   *
+   * @param extensions - The extensions.
+   * @throws When an extension is not valid: see `createRegistry`.
+   */
+  constructor(extensions) {
+    this.extensions = extensions;
+    this.key = extensions.map(getExtensionKey).join("|");
+    for (let i2 = 0; i2 < extensions.length; i2++) {
+      this._register(extensions[i2]);
+    }
+  }
+  /**
+   * Finds what a keyword written after a `@` is, for the lexer.
+   *
+   * @param keyword - The keyword, without the `@`.
+   * @returns What the extensions declare for it, `undefined` when none does.
+   */
+  getKeyword(keyword) {
+    return this._keywords.get(keyword);
+  }
+  /**
+   * Finds a block an extension declares.
+   *
+   * @param extension - The name of the extension.
+   * @param kind - The kind of the node of the block.
+   * @returns The block, `undefined` when the extension declares none of this kind.
+   */
+  getBlock(extension, kind) {
+    return this._blocks.get(`${extension}:${kind}`);
+  }
+  /**
+   * Finds the parser function of a token of an extension.
+   *
+   * @param extension - The name of the extension.
+   * @param kind - The kind of the token.
+   * @returns The function, `undefined` when the extension gives none.
+   */
+  getParser(extension, kind) {
+    return this._byName.get(extension)?.parser?.[kind];
+  }
+  /**
+   * Finds the type-check function of a node.
+   *
+   * @param node - The node.
+   * @returns The function, `undefined` when its extension gives none.
+   */
+  getTypeChecker({ extension, kind }) {
+    return this._byName.get(extension)?.typeCheck?.[kind];
+  }
+  /**
+   * Finds the function generating the code of a node for the browser.
+   *
+   * @param node - The node.
+   * @returns The function, `undefined` when its extension gives none.
+   */
+  getClientGenerator({ extension, kind }) {
+    return this._byName.get(extension)?.clientGenerator?.[kind];
+  }
+  /**
+   * Finds the function generating the code of a node for the server.
+   *
+   * @param node - The node.
+   * @returns The function, `undefined` when its extension gives none.
+   */
+  getServerGenerator({ extension, kind }) {
+    return this._byName.get(extension)?.serverGenerator?.[kind];
+  }
+  /**
+   * Finds the function telling what a node holds.
+   *
+   * @param node - The node.
+   * @returns The function, `undefined` when its extension gives none: the node is read as the generic parser writes it.
+   */
+  getWalker({ extension, kind }) {
+    return this._byName.get(extension)?.walk?.[kind];
+  }
+  /**
+   * Tells whether a node needs the browser: an extension saying nothing of it, or one the registry does not know,
+   * counts as interactive.
+   *
+   * @param node - The node.
+   * @returns `true` when it needs the browser.
+   */
+  isInteractive(node) {
+    const usage = this._byName.get(node.extension)?.usage?.[node.kind];
+    return (typeof usage === "function" ? usage(node) : usage) !== "static";
+  }
+  /**
+   * Lists the helpers the generated code of the extensions names.
+   *
+   * @param target - Whether the code is the one of the browser or of the server.
+   * @param used - The names of the extensions the template holds a node of: the helpers of the others are left out.
+   *   Every extension when omitted.
+   * @returns The imports, in the order of the extensions.
+   */
+  getRuntimeImports(target, used) {
+    const imports = new Array();
+    for (let i2 = 0; i2 < this.extensions.length; i2++) {
+      const { name, runtimeImports } = this.extensions[i2];
+      if (!used || used.has(name)) {
+        imports.push(...runtimeImports?.[target] ?? []);
+      }
+    }
+    return imports;
+  }
+  /**
+   * Lists the keywords the editor proposes: the ones the extensions describe, and the ones of their blocks and branches
+   * they leave out.
+   *
+   * @returns The keywords, with the name of the extension.
+   */
+  getEditorKeywords() {
+    const keywords = new Array();
+    for (const { extension, keyword, role, parent } of this._keywords.values()) {
+      const described = this._byName.get(extension)?.editor?.keywords?.find((entry) => entry.keyword === keyword);
+      keywords.push({ extension, context: role === "block" ? "content" : { after: parent }, ...described, keyword });
+    }
+    return keywords;
+  }
+  /**
+   * Finds the kind of the block a branch follows.
+   *
+   * @param extension - The name of the extension.
+   * @param kind - The kind of the token of the branch.
+   * @returns The kind of the block, `undefined` when the extension declares no branch of this kind.
+   */
+  getBranchParent(extension, kind) {
+    for (const entry of this._keywords.values()) {
+      if (entry.role === "branch" && entry.extension === extension && entry.kind === kind) {
+        return entry.parent;
+      }
+    }
+    return void 0;
+  }
+  /**
+   * Finds how the formatter lays out a block an extension declares: the one the extension describes for a block reading
+   * its own lexer states, else the one of the block the generic lexer reads.
+   *
+   * @param keyword - The keyword of the block.
+   * @returns The rule, `undefined` for a block the formatter cannot read.
+   */
+  getLayoutRule(keyword) {
+    const entry = this._keywords.get(keyword);
+    if (entry?.role !== "block") {
+      return void 0;
+    }
+    const described = this._byName.get(entry.extension)?.editor?.layout?.[keyword];
+    if (described || entry.state) {
+      return described;
+    }
+    const { branches } = this._blocks.get(`${entry.extension}:${entry.kind}`);
+    return { parameters: entry.parameters, branches };
+  }
+  /**
+   * Checks that every node the extensions register has its function for the server, which only the registry of a server
+   * generator needs (see `createRegistry`).
+   *
+   * @throws When an extension registers a node it gives no function for the server for.
+   */
+  assertServerStages() {
+    for (let i2 = 0; i2 < this._kinds.length; i2++) {
+      const { extension, kind } = this._kinds[i2];
+      if (!extension.serverGenerator?.[kind]) {
+        throw new Error(`Extension "${extension.name}" registers the node "${kind}" without a generator for the server: add serverGenerator.${kind}, or the template cannot be rendered on the server`);
+      }
+    }
+  }
+  /**
+   * Registers an extension: checks it and fills the tables with what it declares.
+   *
+   * @param extension - The extension.
+   * @throws When it is not valid.
+   */
+  _register(extension) {
+    const { name, apiVersion, lexer } = extension;
+    if (typeof name !== "string" || !name || name.includes(":")) {
+      throw new Error(`An extension needs a name, with no colon: the name of its package, e.g. name: '@acme/fake'`);
+    }
+    if (apiVersion !== EXTENSION_API_VERSION) {
+      throw new Error(`Extension "${name}" is written for the API ${apiVersion} of the compiler, which provides the API ${EXTENSION_API_VERSION}: update the extension, or the compiler`);
+    }
+    if (this._byName.has(name)) {
+      throw new Error(`Two extensions are named "${name}": a project lists each extension once`);
+    }
+    this._byName.set(name, extension);
+    const states = Object.keys(lexer?.states ?? {});
+    for (let i2 = 0; i2 < states.length; i2++) {
+      this._registerState(extension, states[i2]);
+    }
+    const blocks = lexer?.blocks ?? [];
+    for (let i2 = 0; i2 < blocks.length; i2++) {
+      this._registerBlock(extension, blocks[i2]);
+    }
+    this._registerKinds(extension);
+    for (const imports of [extension.runtimeImports?.client, extension.runtimeImports?.server]) {
+      for (let i2 = 0; i2 < (imports?.length ?? 0); i2++) {
+        if (!imports[i2].module) {
+          throw new Error(`Extension "${name}" imports helpers from no module: runtimeImports takes entries as { module: '@acme/fake/runtime', names: ['_shout'] }`);
+        }
+      }
+    }
+  }
+  /**
+   * Registers a lexer state of an extension.
+   *
+   * @param extension - The extension.
+   * @param state - The name of the state.
+   * @throws When the name holds a colon, which qualified names separate the extension with.
+   */
+  _registerState(extension, state) {
+    if (!state || state.includes(":")) {
+      throw new Error(`Extension "${extension.name}" names a lexer state "${state}": a state is named with no colon, e.g. states: { count }, which the lexer reaches as ${getExtensionStateName(extension.name, "count")}`);
+    }
+    this._states.set(getExtensionStateName(extension.name, state), extension.lexer.states[state]);
+  }
+  /**
+   * Registers the keyword of a block of an extension, and the ones of its branches.
+   *
+   * @param extension - The extension.
+   * @param block - The block.
+   * @throws When a keyword is not valid or is already declared, or the lexer state the block names is not declared.
+   */
+  _registerBlock(extension, block) {
+    const { name } = extension;
+    const kind = block.kind ?? block.keyword;
+    let state;
+    if (block.state !== void 0) {
+      state = getExtensionStateName(name, block.state);
+      if (!this._states.has(state)) {
+        throw new Error(`Extension "${name}" reads @${block.keyword} with the lexer state "${block.state}", which it does not declare: add it to lexer.states`);
+      }
+    }
+    this._registerKeyword({ extension: name, keyword: block.keyword, kind, role: "block", parameters: block.parameters ?? "required", state });
+    this._blocks.set(`${name}:${kind}`, block);
+    const branches = block.branches ?? [];
+    for (let i2 = 0; i2 < branches.length; i2++) {
+      const { keyword, kind: branchKind = keyword, parameters = "none" } = branches[i2];
+      this._registerKeyword({ extension: name, keyword, kind: branchKind, role: "branch", parameters, parent: kind });
+    }
+  }
+  /**
+   * Registers a keyword.
+   *
+   * @param entry - The keyword.
+   * @throws When it is not a word of lower case letters, or the compiler or an extension declares it already.
+   */
+  _registerKeyword(entry) {
+    const { extension, keyword } = entry;
+    if (!/^[a-z]+$/.test(keyword)) {
+      throw new Error(`Extension "${extension}" declares the keyword "${keyword}": a keyword is a word of lower case letters, e.g. { keyword: 'plural' }, written @plural`);
+    }
+    if (BUILTIN_KEYWORDS.includes(keyword)) {
+      throw new Error(`Extension "${extension}" declares the keyword @${keyword}, which the compiler uses already: name it another way, e.g. @my${keyword}`);
+    }
+    const other = this._keywords.get(keyword);
+    if (other) {
+      throw new Error(`Extension "${extension}" declares the keyword @${keyword}, which the extension "${other.extension}" declares already: a keyword belongs to one extension`);
+    }
+    this._keywords.set(keyword, entry);
+  }
+  /**
+   * Registers the kinds of the nodes of an extension, and checks that each one can be parsed, type-checked and generated for
+   * the browser.
+   *
+   * @param extension - The extension.
+   * @throws When a node lacks one of these stages.
+   */
+  _registerKinds(extension) {
+    const { name, parser, typeCheck, clientGenerator, serverGenerator } = extension;
+    const kinds = /* @__PURE__ */ new Set();
+    for (const block of extension.lexer?.blocks ?? []) {
+      kinds.add(block.kind ?? block.keyword);
+    }
+    for (const stage of [typeCheck, clientGenerator, serverGenerator]) {
+      for (const kind of Object.keys(stage ?? {})) {
+        kinds.add(kind);
+      }
+    }
+    for (const kind of kinds) {
+      const block = this._blocks.get(`${name}:${kind}`);
+      if (!parser?.[kind] && (!block || block.state !== void 0)) {
+        throw new Error(`Extension "${name}" registers the node "${kind}" without a parser: declare a block of this kind in lexer.blocks, or add parser.${kind}`);
+      }
+      if (!typeCheck?.[kind]) {
+        throw new Error(`Extension "${name}" registers the node "${kind}" without a type-check: add typeCheck.${kind}`);
+      }
+      if (!clientGenerator?.[kind]) {
+        throw new Error(`Extension "${name}" registers the node "${kind}" without a generator for the browser: add clientGenerator.${kind}`);
+      }
+      this._kinds.push({ extension, kind });
+    }
+  }
+};
+function getExtensionKey(extension) {
+  let id = EXTENSION_IDS.get(extension);
+  if (id === void 0) {
+    id = nextExtensionId++;
+    EXTENSION_IDS.set(extension, id);
+  }
+  return `${extension.name}@${extension.apiVersion}#${id}`;
+}
+
+// ../packages/compiler/src/extension/utils/create-registry/create-registry.utils.ts
+function createRegistry(extensions = []) {
+  return new ExtensionRegistry(extensions);
+}
+
+// ../packages/compiler/src/costants/empty-registry.constant.ts
+var EMPTY_REGISTRY = createRegistry([]);
+
 // ../packages/compiler/src/models/compiler-context/compiler-context.model.ts
 var CompilerContext = class {
   /**
@@ -21513,6 +21964,27 @@ var CompilerContext = class {
    * (e.g. $event)
    */
   _unresolvableIdentifiers = /* @__PURE__ */ new Map();
+  /**
+   * The extensions of the compilation, set in the root scope.
+   */
+  _registry;
+  /**
+   * The extensions of the compilation, which the functions of an extension and the stages walking the nodes read through
+   * the scope: the one of the root scope, which every scope of the template reaches through its parent.
+   *
+   * @returns The registry, the one holding no extension when none was set.
+   */
+  get registry() {
+    return this._registry ?? this.parent?.registry ?? EMPTY_REGISTRY;
+  }
+  /**
+   * Sets the extensions of the compilation, in the root scope.
+   *
+   * @param value - The registry.
+   */
+  set registry(value) {
+    this._registry = value;
+  }
   /**
    * The number of identifiers declared in this scope taking a slot of its runtime scope, not in its ancestor scopes: the
    * variables its runtime scope holds after its header.
@@ -21908,8 +22380,8 @@ function isCustomElementSelector(selector) {
 }
 
 // ../packages/compiler/src/utils/template-walker/template-walker.utils.ts
-function walkTemplate(ast, metadatas, visitor, server = false) {
-  new TemplateWalker(metadatas, visitor, server).walkScope(ast, /* @__PURE__ */ new Set());
+function walkTemplate(ast, metadatas, visitor, server = false, registry) {
+  new TemplateWalker(metadatas, visitor, server, registry).walkScope(ast, /* @__PURE__ */ new Set());
 }
 var TemplateWalker = class {
   /**
@@ -21918,15 +22390,18 @@ var TemplateWalker = class {
    * @param _metadatas - The metadata of the components and directives imported by the template.
    * @param _visitor - The callbacks to invoke.
    * @param _server - Whether to walk only what the server renders.
+   * @param _registry - The extensions.
    */
-  constructor(_metadatas, _visitor, _server) {
+  constructor(_metadatas, _visitor, _server, _registry) {
     this._metadatas = _metadatas;
     this._visitor = _visitor;
     this._server = _server;
+    this._registry = _registry;
   }
   _metadatas;
   _visitor;
   _server;
+  _registry;
   /**
    * Walks the nodes of a scope, whose element refs, templates and `@let` are visible in the whole of it (see
    * `visitScopeDeclarations`).
@@ -22049,8 +22524,33 @@ var TemplateWalker = class {
         this._visitor.let?.(node);
         this._visitor.expression?.(node.value, variables);
         break;
+      case 33 /* Extension */:
+        this._walkExtension(node, variables);
+        break;
       default:
         break;
+    }
+  }
+  /**
+   * Walks a node of an extension: the expressions it evaluates where it is, and each scope it opens, which declares the
+   * variables its extension gives it.
+   *
+   * @param node - The node.
+   * @param variables - The variables declared in the scope of the node.
+   */
+  _walkExtension(node, variables) {
+    this._visitor.extensionNode?.(node);
+    const { expressions, scopes } = getNodeScopes(node, this._registry);
+    for (let i2 = 0; i2 < expressions.length; i2++) {
+      this._visitor.expression?.(expressions[i2].expression, variables);
+    }
+    for (let i2 = 0; i2 < scopes.length; i2++) {
+      const { nodes, variables: declared, expressions: scopeExpressions } = scopes[i2];
+      const scopeVariables = declared?.length ? /* @__PURE__ */ new Set([...variables, ...declared.map(({ name }) => name)]) : variables;
+      for (let j = 0; j < (scopeExpressions?.length ?? 0); j++) {
+        this._visitor.expression?.(scopeExpressions[j].expression, scopeVariables);
+      }
+      this.walkScope(nodes, scopeVariables);
     }
   }
   /**
@@ -22478,7 +22978,8 @@ var TokenType = /* @__PURE__ */ ((TokenType2) => {
   TokenType2[TokenType2["EMPTY"] = 40] = "EMPTY";
   TokenType2[TokenType2["CAST"] = 41] = "CAST";
   TokenType2[TokenType2["AWAIT"] = 42] = "AWAIT";
-  TokenType2[TokenType2["EOF"] = 43] = "EOF";
+  TokenType2[TokenType2["EXTENSION"] = 43] = "EXTENSION";
+  TokenType2[TokenType2["EOF"] = 44] = "EOF";
   return TokenType2;
 })(TokenType || {});
 
@@ -23667,8 +24168,9 @@ function lexFlowControlBlock(cursor, context) {
 }
 
 // ../packages/compiler/src/lexer/states/lex-flow-control/lex-flow-control.ts
+var EXTENSION_KEYWORD = /[a-z]+(?=[ \t\r\n])/y;
 var NEVER_KEYWORD = new RegExp(`never(?!${IDENTIFIER_PART})`, "uy");
-var KEYWORDS = new Map(["for", "if", "empty", "else", "switch", "case", "default", "hydrate", "client", "placeholder", "render", "let", "import", "try", "catch", "defer", "loading", "error", "await"].map((keyword) => [keyword, new RegExp(`${keyword}[ \\t\\r\\n]`, "y")]));
+var KEYWORDS = new Map(BUILTIN_KEYWORDS.map((keyword) => [keyword, new RegExp(`${keyword}[ \\t\\r\\n]`, "y")]));
 function lexFlowControl(cursor, context) {
   let retVal;
   cursor.advance();
@@ -23782,9 +24284,37 @@ function lexFlowControl(cursor, context) {
       pushState: true
     };
   } else {
-    throw "Unknown flow-control keyword";
+    const keyword = findExtensionKeyword(cursor, context);
+    if (!keyword) {
+      throw "Unknown flow-control keyword";
+    }
+    retVal = lexExtensionKeyword(cursor, keyword);
   }
   return retVal;
+}
+function findExtensionKeyword(cursor, context) {
+  const { registry } = context;
+  if (!registry) {
+    return void 0;
+  }
+  EXTENSION_KEYWORD.lastIndex = cursor.currentChar.index + 1;
+  const word = EXTENSION_KEYWORD.exec(cursor.source)?.[0];
+  return word ? registry.getKeyword(word) : void 0;
+}
+function lexExtensionKeyword(cursor, keyword) {
+  cursor.advance(keyword.keyword.length + 1);
+  const type = { type: 43 /* EXTENSION */, extension: keyword.extension, kind: keyword.kind, role: keyword.role };
+  if (keyword.state) {
+    return { state: keyword.state, tokens: [type] };
+  }
+  if (keyword.parameters === "required") {
+    return { state: "flow-control-condition" /* FLOW_CONTROL_CONDITION */, tokens: [type], pushState: true };
+  }
+  if (!cursor.peekMatchAfterSpaces("(")) {
+    return { state: "flow-control-block" /* FLOW_CONTROL_BLOCK */, tokens: [type] };
+  }
+  cursor.skipSpaces();
+  return { state: "flow-control-condition" /* FLOW_CONTROL_CONDITION */, tokens: [type], pushState: true };
 }
 function matchesKeyword(cursor, keyword) {
   return cursor.peekMatch(KEYWORDS.get(keyword));
@@ -24844,15 +25374,24 @@ var Lexer = class {
    *
    * @param _input - The full template text to tokenise. A byte order mark starting it is passed over: it tells the
    *   encoding of the file, which whoever read the file left there, and is no content of the template.
+   * @param _registry - The extensions, whose keywords and lexer states are read besides the ones of the compiler. Without
+   *   one, or with one holding none, the lexer reads what it always did.
    */
-  constructor(_input) {
+  constructor(_input, _registry) {
     this._input = _input;
+    this._registry = _registry;
     this._cursor = new LexerCursor(this._input);
+    if (_registry && !_registry.isEmpty) {
+      for (const [name, state] of _registry.lexerStates) {
+        this._states[name] = state;
+      }
+    }
     if (this._input.charCodeAt(0) === BYTE_ORDER_MARK) {
       this._cursor.advance();
     }
   }
   _input;
+  _registry;
   /**
    * Cursor for navigating the input character stream.
    */
@@ -24972,10 +25511,16 @@ var Lexer = class {
     const cursor = this._cursor;
     let stateStartIndex = -1;
     const context = { history: this._stack, tokens: this._tokens };
+    if (this._registry && !this._registry.isEmpty) {
+      context.registry = this._registry;
+    }
     while (!eof) {
       try {
         stateStartIndex = cursor.currentChar.index + 1;
         const transitionFunction = this._states[this._state];
+        if (!transitionFunction) {
+          throw `Unknown lexer state "${this._state}": a lexer state of an extension is named as the qualified name of the state, e.g. state: '@acme/fake:count'`;
+        }
         const { state, tokens, popState, pushState } = transitionFunction(cursor, context);
         if (tokens?.length) {
           const stateEndIndex = cursor.currentChar.index + 1;
@@ -25107,12 +25652,15 @@ var ParserCursor = class extends Cursor {
    *
    * @param input - The full source text to operate on. 
    * @param _tokens - The array of tokens to navigate.
+   * @param registry - The extensions of the compilation, which the functions parsing their tokens read.
    */
-  constructor(input, _tokens) {
+  constructor(input, _tokens, registry = EMPTY_REGISTRY) {
     super(input);
     this._tokens = _tokens;
+    this.registry = registry;
   }
   _tokens;
+  registry;
   /**
    * The namespace the nodes being parsed are created in: set by the element parsing its children, for their time.
    */
@@ -25155,7 +25703,7 @@ var ParserCursor = class extends Cursor {
    * giving EOF instead of starting over from the first token.
    */
   _currentToken = {
-    value: { type: 43 /* EOF */ },
+    value: { type: 44 /* EOF */ },
     index: -1
   };
   /**
@@ -25207,7 +25755,7 @@ var ParserCursor = class extends Cursor {
     }
     const newIndex = this._currentToken.index + chars;
     if (newIndex >= this._tokens.length) {
-      this._currentToken.value = { type: 43 /* EOF */ };
+      this._currentToken.value = { type: 44 /* EOF */ };
       this._currentToken.index = this._tokens.length;
     } else {
       this._currentToken.index = newIndex;
@@ -25258,7 +25806,7 @@ var ParserCursor = class extends Cursor {
    * Peeks a single token at the given absolute index.
    */
   peekOneToken(index) {
-    return index < this._tokens.length ? this._tokens[index] : { type: 43 /* EOF */ };
+    return index < this._tokens.length ? this._tokens[index] : { type: 44 /* EOF */ };
   }
 };
 
@@ -25294,6 +25842,17 @@ function findNodeEvent(node) {
       return findEvent(node.children) ?? (node.placeholder ? findEvent(node.placeholder.children) : void 0) ?? (node.loading ? findEvent(node.loading.children) : void 0) ?? (node.error ? findEvent(node.error.children) : void 0);
     case 32 /* Await */:
       return findEvent(node.children) ?? (node.loading ? findEvent(node.loading.children) : void 0) ?? (node.error ? findEvent(node.error.children) : void 0);
+    // What a node of an extension holds is the one it gives, without the extensions of the compilation: the generic shape
+    case 33 /* Extension */: {
+      const { scopes } = getNodeScopes(node);
+      for (let i2 = 0; i2 < scopes.length; i2++) {
+        const event = findEvent(scopes[i2].nodes);
+        if (event) {
+          return event;
+        }
+      }
+      return void 0;
+    }
     default:
       return void 0;
   }
@@ -25327,7 +25886,7 @@ function findBindingEvent(bindings) {
 function parseBlockChildren(cursor, parseNode) {
   const children = new Array();
   while (cursor.peek().type !== 20 /* BLOCK_CLOSE */) {
-    if (cursor.peek().type === 43 /* EOF */) {
+    if (cursor.peek().type === 44 /* EOF */) {
       throw "Unexpected end of template: expected BLOCK_CLOSE";
     }
     const child = parseNode();
@@ -25730,6 +26289,70 @@ function parseAwait(cursor, parseNode, token) {
     node.span.end = cursor.getCurrentToken().value.span.end;
   }
   return node;
+}
+
+// ../packages/compiler/src/parser/states/parse-extension/parse-extension.state.ts
+function parseExtensionBlock(cursor, parseNode, token, block) {
+  const parameters = parseHead(cursor, `@${block.keyword}`, block.parameters ?? "required");
+  const node = {
+    type: 33 /* Extension */,
+    extension: token.extension,
+    kind: token.kind,
+    parameters,
+    children: parseBlockChildren(cursor, parseNode),
+    branches: [],
+    data: {},
+    span: { start: token.span.start, end: cursor.getCurrentToken().value.span.end }
+  };
+  const declared = block.branches ?? [];
+  const written = /* @__PURE__ */ new Set();
+  for (let next = cursor.peek(); next.type === 43 /* EXTENSION */ && next.role === "branch" && next.extension === token.extension; next = cursor.peek()) {
+    const branch = declared.find(({ keyword, kind = keyword }) => kind === next.kind);
+    if (!branch) {
+      break;
+    }
+    if (written.has(next.kind) && !branch.repeatable) {
+      throw new Error(`A @${block.keyword} declares its @${branch.keyword} once: merge the two blocks, or write the second in the first`, { cause: next.span });
+    }
+    written.add(next.kind);
+    const start = next.span.start;
+    const branchParameters = parseHead(cursor, `@${branch.keyword}`, branch.parameters ?? "none");
+    const children = parseBlockChildren(cursor, parseNode);
+    const end = cursor.getCurrentToken().value.span.end;
+    const branchNode = { kind: next.kind, parameters: branchParameters, children, span: { start, end } };
+    node.branches.push(branchNode);
+    node.span.end = end;
+  }
+  for (let i2 = 0; i2 < declared.length; i2++) {
+    const { keyword, kind = keyword, required } = declared[i2];
+    if (required && !written.has(kind)) {
+      throw new Error(`A @${block.keyword} needs its @${keyword}: write @${keyword} { \u2026 } after its content`, { cause: token.span });
+    }
+  }
+  return node;
+}
+function parseOrphanExtension(_cursor, _parseNode, token) {
+  throw new Error(`@${token.kind} must follow the content of a block that declares it, e.g. a @${token.kind} written right after the closing brace of the block it belongs to`, { cause: token.span });
+}
+function parseHead(cursor, keyword, mode) {
+  cursor.advance();
+  const next = cursor.peek();
+  const parameters = new Array();
+  if (next.type === 18 /* CONDITION */) {
+    const conditionSpan = cursor.findConditionSpan(next);
+    if (mode === "none") {
+      throw new Error(`${keyword} takes no parameters: write ${keyword} { \u2026 }`, { cause: conditionSpan });
+    }
+    const parts = splitTopLevel(next.parts[0]);
+    for (let i2 = 0; i2 < parts.length; i2++) {
+      const { text, start } = parts[i2];
+      const span = { start: conditionSpan.start + start, end: conditionSpan.start + start + text.length };
+      parameters.push({ text, expression: validateExpression(text, span.start).node, span });
+    }
+    cursor.advance();
+  }
+  cursor.advance();
+  return parameters;
 }
 
 // ../packages/compiler/src/parser/utils/unique-attributes/unique-attributes.utils.ts
@@ -27330,7 +27953,7 @@ function parseTemplateDeclaration(cursor, token) {
 }
 
 // ../packages/compiler/src/parser/states/parse-element/parse-element.state.ts
-var MARKED_NODES = /* @__PURE__ */ new Set([5 /* If */, 8 /* For */, 9 /* Switch */, 22 /* Hydrate */, 23 /* Client */, 25 /* Try */, 27 /* Defer */, 32 /* Await */, 18 /* Render */]);
+var MARKED_NODES = /* @__PURE__ */ new Set([5 /* If */, 8 /* For */, 9 /* Switch */, 22 /* Hydrate */, 23 /* Client */, 25 /* Try */, 27 /* Defer */, 32 /* Await */, 18 /* Render */, 33 /* Extension */]);
 function parseElement(cursor, parseNode, token) {
   cursor.advance();
   const written = token.parts[0];
@@ -27747,7 +28370,7 @@ function assertScopedTag(scope, tagName, scopeSpan, nameSpan) {
 function isTagClose(cursor, tagName, written) {
   const nextToken = cursor.peek();
   switch (nextToken.type) {
-    case 43 /* EOF */:
+    case 44 /* EOF */:
       throw new Error(`Expected closing tag ${tagName} while file is over`);
     // In a block, a `}` closes it: the elements opened in the block close before it. The token spans the text before it
     case 20 /* BLOCK_CLOSE */:
@@ -28095,12 +28718,16 @@ var Parser = class {
    *
    * @param input - The full source text to operate on.
    * @param tokens - Array of tokens produced by the Lexer.
+   * @param _registry - The extensions, whose tokens and nodes the parser reads besides its own. Without one it reads what
+   *   it always did.
    */
-  constructor(_input, tokens) {
+  constructor(_input, tokens, _registry) {
     this._input = _input;
-    this._cursor = new ParserCursor(this._input, tokens);
+    this._registry = _registry;
+    this._cursor = new ParserCursor(this._input, tokens, _registry);
   }
   _input;
+  _registry;
   /**
    * Internal cursor for navigating tokens
    */
@@ -28161,7 +28788,7 @@ var Parser = class {
    */
   parse() {
     const nodes = new Array();
-    while (this._cursor.peek().type !== 43 /* EOF */) {
+    while (this._cursor.peek().type !== 44 /* EOF */) {
       const parseNode = this.parseNode();
       if (parseNode) {
         nodes.push(parseNode);
@@ -28169,7 +28796,7 @@ var Parser = class {
       }
     }
     try {
-      assertUniqueDeclarations(nodes);
+      assertUniqueDeclarations(nodes, this._registry);
     } catch (err) {
       const { message, cause: span } = err;
       throw this._templateError(message, span, span.start, span.end);
@@ -28184,12 +28811,12 @@ var Parser = class {
    */
   parseNode() {
     const token = this._cursor.peek();
-    if (token.type === 43 /* EOF */) {
+    if (token.type === 44 /* EOF */) {
       return void 0;
     }
     const startOffset = token.span.start;
     try {
-      const state = this._states[token.type];
+      const state = token.type === 43 /* EXTENSION */ ? this._getExtensionState(token) : this._states[token.type];
       if (!state) {
         throw `No transition function for token of type ${TokenType[token.type]}`;
       }
@@ -28210,10 +28837,28 @@ var Parser = class {
       this.thrown = true;
       const message = err instanceof Error ? err.message : `${err}`;
       const currentToken = this._cursor.peek();
-      const stateEndIndex = currentToken.type !== 43 /* EOF */ ? currentToken.span.end : this._input.length;
+      const stateEndIndex = currentToken.type !== 44 /* EOF */ ? currentToken.span.end : this._input.length;
       const span = err instanceof Error && isSpan(err.cause) ? err.cause : { start: startOffset, end: stateEndIndex };
       throw this._templateError(message, span, startOffset, stateEndIndex);
     }
+  }
+  /**
+   * Finds the function parsing a token of an extension: the parser function the extension gives for its kind, else the
+   * generic one of the block its lexer declares, or the one rejecting the keyword of a block following another one.
+   *
+   * @param token - The token.
+   * @returns The function, `undefined` when the extension gives none for the token.
+   */
+  _getExtensionState(token) {
+    const parse = this._registry?.getParser(token.extension, token.kind);
+    if (parse) {
+      return parse;
+    }
+    const block = this._registry?.getBlock(token.extension, token.kind);
+    if (token.role === "branch") {
+      return parseOrphanExtension;
+    }
+    return block && token.role === "block" ? (cursor, parseNode) => parseExtensionBlock(cursor, parseNode, token, block) : void 0;
   }
   /**
    * Creates the error of an invalid template, giving the position of what is not valid and quoting the template around it.
@@ -31951,56 +32596,8 @@ function shiftColumn(shifts, column) {
   return shifts.reduce((shifted, { end, delta }) => end <= column ? shifted + delta : shifted, column);
 }
 
-// ../packages/compiler/src/type-checker/utils/visit-nodes/visit-nodes.utils.ts
-function visitNodes(nodes, visit) {
-  for (let i2 = 0; i2 < nodes.length; i2++) {
-    const node = nodes[i2];
-    visit(node);
-    const nested = getNestedNodes(node);
-    for (let j = 0; nested && j < nested.length; j++) {
-      visitNodes(nested[j], visit);
-    }
-  }
-}
-function getNestedNodes(node) {
-  switch (node.type) {
-    case 23 /* Client */:
-      return node.placeholder ? [node.children, node.placeholder.children] : [node.children];
-    case 25 /* Try */:
-      return [node.children, node.catch.children];
-    case 27 /* Defer */:
-    case 32 /* Await */: {
-      const lists = [node.children];
-      if (node.type === 27 /* Defer */ && node.placeholder) {
-        lists.push(node.placeholder.children);
-      }
-      if (node.loading) {
-        lists.push(node.loading.children);
-      }
-      if (node.error) {
-        lists.push(node.error.children);
-      }
-      return lists;
-    }
-    case 5 /* If */:
-    case 7 /* ElseIf */:
-      return node.alternate ? [node.children, [node.alternate]] : [node.children];
-    case 9 /* Switch */:
-      return node.children.map(({ children }) => children);
-    case 8 /* For */:
-      return node.empty ? [node.children, node.empty.children] : [node.children];
-    case 0 /* Element */:
-    case 6 /* Else */:
-    case 17 /* Template */:
-    case 22 /* Hydrate */:
-      return [node.children];
-    default:
-      return void 0;
-  }
-}
-
 // ../packages/compiler/src/type-checker/utils/server-blocks/server-blocks.utils.ts
-function checkServerBlocks(nodes) {
+function checkServerBlocks(nodes, registry) {
   const errors = new Array();
   visitNodes(nodes, (node) => {
     if (node.type === 22 /* Hydrate */ || node.type === 23 /* Client */) {
@@ -32008,12 +32605,12 @@ function checkServerBlocks(nodes) {
       const { start } = node.span;
       errors.push(new Error(`${keyword} is only for a project rendering on the server: declare "ssr" in its xaendar.json, or remove the block`, { cause: { start, end: start + keyword.length } }));
     }
-  });
+  }, registry);
   return errors;
 }
 
 // ../packages/compiler/src/type-checker/utils/trigger-targets/trigger-targets.utils.ts
-function checkTriggerTargets(nodes) {
+function checkTriggerTargets(nodes, registry) {
   const errors = new Array();
   visitNodes(nodes, (node) => {
     let error;
@@ -32028,7 +32625,7 @@ function checkTriggerTargets(nodes) {
     if (error) {
       errors.push(error);
     }
-  });
+  }, registry);
   return errors;
 }
 function checkTriggers({ triggers, prefetch }, watched, reason) {
@@ -32069,8 +32666,8 @@ function mayRenderElement(nodes) {
 }
 
 // ../packages/compiler/src/type-checker/utils/variable-order/variable-order.utils.ts
-function checkVariableOrder(ast) {
-  const check = { scopes: [], level: null, freeReads: /* @__PURE__ */ new Map(), renders: [] };
+function checkVariableOrder(ast, registry) {
+  const check = { scopes: [], level: null, freeReads: /* @__PURE__ */ new Map(), renders: [], registry };
   checkScope(ast, check);
   checkRenders(check);
   return check.errors;
@@ -32220,9 +32817,28 @@ function checkNodes(nodes, check) {
       case 19 /* Let */:
         checkReads(node.value, node.span, check);
         break;
+      case 33 /* Extension */:
+        checkExtension(node, check);
+        break;
       default:
         break;
     }
+  }
+}
+function checkExtension(node, check) {
+  const { expressions, scopes } = getNodeScopes(node, check.registry);
+  for (let i2 = 0; i2 < expressions.length; i2++) {
+    checkReads(expressions[i2].expression, expressions[i2].span, check);
+  }
+  for (let i2 = 0; i2 < scopes.length; i2++) {
+    const { nodes, variables = [], expressions: scopeExpressions = [] } = scopes[i2];
+    const names = new Map(variables.map(({ name }) => [name, { position: null, level: check.level }]));
+    check.scopes.push(declareNames(nodes, names, check.level));
+    for (let j = 0; j < scopeExpressions.length; j++) {
+      checkReads(scopeExpressions[j].expression, scopeExpressions[j].span, check);
+    }
+    checkNodes(nodes, check);
+    check.scopes.pop();
   }
 }
 function checkTriggers2(triggers, check) {
@@ -32410,13 +33026,17 @@ var TypeChecker = class {
   /**
    * @param _input - Raw template source string, used only to slice diagnostic spans into error messages.
    * @param _ast   - Parsed AST produced by the `Parser` for this template.
+   * @param _registry - The extensions, whose nodes are type-checked by the functions they give. Without one the template
+   *   is checked as it always was.
    */
-  constructor(_input, _ast) {
+  constructor(_input, _ast, _registry) {
     this._input = _input;
     this._ast = _ast;
+    this._registry = _registry;
   }
   _input;
   _ast;
+  _registry;
   /**
    * Shared mutable state threaded through all state functions during a single `generate()` call.
    */
@@ -32516,6 +33136,9 @@ var TypeChecker = class {
    * @throws The error of the first node failing, when the errors are not being collected.
    */
   _generate(metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, rejectUnsafeBindings) {
+    if (this._registry) {
+      this._context.registry = this._registry;
+    }
     this._context.addImport(...metadatas);
     this._context.addSymbolImport(...symbols);
     for (let i2 = 0; i2 < shadowingMembers.length; i2++) {
@@ -32527,10 +33150,10 @@ var TypeChecker = class {
     for (let i2 = 0; i2 < reactiveMembers.length; i2++) {
       this._context.addSignalClassField(reactiveMembers[i2]);
     }
-    this._report(checkVariableOrder(this._ast));
-    this._report(checkTriggerTargets(this._ast));
+    this._report(checkVariableOrder(this._ast, this._registry));
+    this._report(checkTriggerTargets(this._ast, this._registry));
     if (ssr === false) {
-      this._report(checkServerBlocks(this._ast));
+      this._report(checkServerBlocks(this._ast, this._registry));
     }
     const imports = this._ast.filter((node) => node.type === 11 /* Import */).flatMap((node) => this._processNode(node, this._context));
     const { declarations, lines: body } = typeCheckScope(this._ast.filter((node) => node.type !== 11 /* Import */), this._context, this._processNode);
@@ -32607,7 +33230,7 @@ var TypeChecker = class {
    * taking any arguments: its scope declares the template at its start from the function (see `declareTemplate`).
    */
   _processNode = (node, context) => {
-    const state = this._states[node.type];
+    const state = node.type === 33 /* Extension */ ? context.registry.getTypeChecker(node) : this._states[node.type];
     if (!state) {
       throw new Error(`No transition function for ASTNode of type ${ASTNodeType[node.type]}`, { cause: node.span });
     }
@@ -32671,21 +33294,23 @@ function splitMappings(table, first, mappings, starts, length) {
 // ../packages/compiler/src/compile/compile.ts
 var PARSED_TEMPLATES_SIZE = 16;
 var PARSED_TEMPLATES = /* @__PURE__ */ new Map();
-function parseTemplate(input) {
-  let nodes = PARSED_TEMPLATES.get(input);
+var KEY_SEPARATOR = "\0";
+function parseTemplate(input, registry) {
+  const key = registry && !registry.isEmpty ? `${registry.key}${KEY_SEPARATOR}${input}` : input;
+  let nodes = PARSED_TEMPLATES.get(key);
   if (nodes) {
-    PARSED_TEMPLATES.delete(input);
+    PARSED_TEMPLATES.delete(key);
   } else {
-    nodes = new Parser(input, new Lexer(input).tokenize()).parse();
+    nodes = new Parser(input, new Lexer(input, registry).tokenize(), registry).parse();
     if (PARSED_TEMPLATES.size === PARSED_TEMPLATES_SIZE) {
       PARSED_TEMPLATES.delete(PARSED_TEMPLATES.keys().next().value);
     }
   }
-  PARSED_TEMPLATES.set(input, nodes);
+  PARSED_TEMPLATES.set(key, nodes);
   return nodes;
 }
-async function typeCheckTemplateTolerant(input, nodes, metadatas, shadowingMembers = [], customElements = [], symbols = [], reactiveMembers = [], ssr, strictEvents = true, rejectUnsafeBindings = true) {
-  return await new TypeChecker(input, nodes).generateTolerant(metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, rejectUnsafeBindings);
+async function typeCheckTemplateTolerant(input, nodes, metadatas, shadowingMembers = [], customElements = [], symbols = [], reactiveMembers = [], ssr, strictEvents = true, rejectUnsafeBindings = true, registry) {
+  return await new TypeChecker(input, nodes, registry).generateTolerant(metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, rejectUnsafeBindings);
 }
 async function resolveScopeMetadatas(local, scope, cache) {
   const { name, elements, directives } = scope;
@@ -32709,13 +33334,13 @@ var MEMBER_CHAIN = new RegExp(`^${IDENTIFIER}(?:\\.${IDENTIFIER})*(?:\\(\\))?$`,
 
 // ../packages/compiler/src/lexer/utils/binding-context/binding-context.utils.ts
 var NAME_END = /[\s(){}"'=<>/@*]/;
-function getBindingContext(source, offset) {
+function getBindingContext(source, offset, registry) {
   const before = source.slice(0, offset);
   const start = findNameStart(before);
   if (!/[\s({]/.test(before[start - 1])) {
     return void 0;
   }
-  const lexer = new Lexer(before);
+  const lexer = new Lexer(before, registry);
   const { tokens, error } = lexer.tokenizeTolerant();
   if (error) {
     return void 0;
@@ -32766,13 +33391,13 @@ function readIs(tokens, tag) {
 
 // ../packages/compiler/src/lexer/utils/content-template-context/content-template-context.utils.ts
 var TEMPLATE_NAME_RE = new RegExp(`<template\\s+(${IDENTIFIER})?$`, "u");
-function getContentTemplateContext(source, offset) {
+function getContentTemplateContext(source, offset, registry) {
   const before = source.slice(0, offset);
   const match = TEMPLATE_NAME_RE.exec(before);
   if (!match) {
     return void 0;
   }
-  const { tokens, error } = new Lexer(before.slice(0, match.index)).tokenizeTolerant();
+  const { tokens, error } = new Lexer(before.slice(0, match.index), registry).tokenizeTolerant();
   if (error) {
     return void 0;
   }
@@ -32826,7 +33451,7 @@ var FOLLOWING_BLOCKS = /* @__PURE__ */ new Map([
   [37 /* DEFER */, DEFER_BLOCKS],
   [42 /* AWAIT */, /* @__PURE__ */ new Map([[38 /* LOADING */, "loading"], [39 /* ERROR */, "error"]])]
 ]);
-function getKeywordContext(source, offset) {
+function getKeywordContext(source, offset, registry) {
   const before = source.slice(0, offset);
   const match = KEYWORD_START.exec(before);
   if (!match) {
@@ -32836,7 +33461,7 @@ function getKeywordContext(source, offset) {
   if (before[start - 1] === "@") {
     return void 0;
   }
-  const { tokens, state, error } = new Lexer(before.slice(0, start)).tokenizeTolerant();
+  const { tokens, state, error } = new Lexer(before.slice(0, start), registry).tokenizeTolerant();
   if (error) {
     return void 0;
   }
@@ -32858,7 +33483,7 @@ function getKeywordContext(source, offset) {
   }
   const openBlock = findOpenBlock(tokens, tokens.length);
   if (openBlock !== -1 && getBlockKeyword(tokens, openBlock) === 15 /* SWITCH */) {
-    const template = new Lexer(`${before.slice(0, start)}${source.slice(offset)}`).tokenizeTolerant();
+    const template = new Lexer(`${before.slice(0, start)}${source.slice(offset)}`, registry).tokenizeTolerant();
     return { keywords: declaresDefault(template.tokens, openBlock) ? ["case"] : ["case", "default"], span };
   }
   switch (getClosedBlockKeyword(tokens)) {
@@ -32887,7 +33512,25 @@ function getKeywordContext(source, offset) {
   if (state === "text" /* TEXT */ && tokens.every((token) => token.type === 21 /* IMPORT */ || token.type === 22 /* IMPORT_PATH */ || token.type === 0 /* TEXT */ && isImportSeparator(token.parts[0]))) {
     keywords.push("import");
   }
-  return { keywords, span };
+  const extensions = getExtensionKeywords(tokens, state === "text" /* TEXT */, registry);
+  return extensions?.length ? { keywords, span, extensions } : { keywords, span };
+}
+function getExtensionKeywords(tokens, content, registry) {
+  if (!registry || registry.isEmpty) {
+    return void 0;
+  }
+  const last = tokens.length - 1;
+  const open = tokens[last]?.type === 20 /* BLOCK_CLOSE */ ? findOpenBlock(tokens, last) : -1;
+  const keyword = open === -1 ? void 0 : tokens[open - 1].type === 18 /* CONDITION */ ? tokens[open - 2] : tokens[open - 1];
+  const after = /* @__PURE__ */ new Set();
+  if (keyword?.type === 43 /* EXTENSION */) {
+    after.add(keyword.kind);
+    const parent = registry.getBranchParent(keyword.extension, keyword.kind);
+    if (parent !== void 0) {
+      after.add(parent);
+    }
+  }
+  return registry.getEditorKeywords().filter(({ context }) => context === (content ? "content" : "binding") || typeof context === "object" && after.has(context.after));
 }
 function findOpenBlock(tokens, end) {
   let depth = 0;
@@ -32968,8 +33611,8 @@ var TRIGGER_NAME = /^(prefetch\s+)?([a-z]*)$/;
 var PARAMETER_NAME = /^[a-z]*$/;
 var PART_NAME2 = /^(prefetch\s+)?([a-z]+)/;
 var WHEN2 = /^(prefetch\s+)?when\s/;
-function getTriggerContext(source, offset) {
-  const written = findWrittenParts(source, offset);
+function getTriggerContext(source, offset, registry) {
+  const written = findWrittenParts(source, offset, registry);
   if (!written) {
     return void 0;
   }
@@ -33032,14 +33675,14 @@ function isTriggerExpression(text) {
   scanner.readText(part);
   return !scanner.isTopLevel;
 }
-function findWrittenParts(source, offset) {
+function findWrittenParts(source, offset, registry) {
   const before = source.slice(0, offset);
-  const lexer = new Lexer(before);
+  const lexer = new Lexer(before, registry);
   const { tokens, error } = lexer.tokenizeTolerant();
   if (error) {
     return void 0;
   }
-  const lastToken = tokens.findLast((token) => token.type !== 43 /* EOF */);
+  const lastToken = tokens.findLast((token) => token.type !== 44 /* EOF */);
   switch (lexer.state === "flow-control-condition" /* FLOW_CONTROL_CONDITION */ ? lastToken?.type : void 0) {
     case 38 /* LOADING */:
       if (getFollowingBlocks(tokens.slice(0, tokens.lastIndexOf(lastToken)))?.keyword === 42 /* AWAIT */) {
@@ -33063,9 +33706,9 @@ function findWrittenParts(source, offset) {
 // ../packages/compiler/src/lexer/utils/expression-context/expression-context.utils.ts
 var PLACEHOLDER = "__xaendarCompletion__";
 var WITHOUT_EXPRESSION = /* @__PURE__ */ new Set([36 /* CATCH */, 39 /* ERROR */, 34 /* PLACEHOLDER */, 38 /* LOADING */]);
-function getExpressionContext(source, offset) {
+function getExpressionContext(source, offset, registry) {
   const before = source.slice(0, offset);
-  const lexer = new Lexer(before);
+  const lexer = new Lexer(before, registry);
   const { tokens, error } = lexer.tokenizeTolerant();
   if (error) {
     return void 0;
@@ -33073,7 +33716,7 @@ function getExpressionContext(source, offset) {
   const span = { start: findIdentifierStart(before), end: offset };
   const partial = before.slice(span.start);
   const head = `${before}${partial ? "" : PLACEHOLDER}`;
-  const lastToken = tokens.findLast((token) => token.type !== 43 /* EOF */);
+  const lastToken = tokens.findLast((token) => token.type !== 44 /* EOF */);
   switch (lexer.state) {
     case "interpolation" /* INTERPOLATION */: {
       const closed = closeExpression(source, before.indexOf("{", lastToken?.span.end ?? 0) + 1, offset, "}");
@@ -33379,7 +34022,7 @@ function getImportPathContext(source, offset) {
 
 // ../packages/compiler/src/lexer/utils/selector-context/selector-context.utils.ts
 var SELECTOR_START = /(<\s*|@@|\*)([^\s(){}"'=<>/@*]*)$/;
-function getSelectorContext(source, offset) {
+function getSelectorContext(source, offset, registry) {
   const before = source.slice(0, offset);
   const match = SELECTOR_START.exec(before);
   if (!match) {
@@ -33387,7 +34030,7 @@ function getSelectorContext(source, offset) {
   }
   const [text, symbol, partial] = match;
   const symbolStart = offset - text.length;
-  const lexer = new Lexer(before.slice(0, symbolStart));
+  const lexer = new Lexer(before.slice(0, symbolStart), registry);
   if (lexer.tokenizeTolerant().error) {
     return void 0;
   }
@@ -33416,9 +34059,9 @@ var TAG_NAME = /[^ \t\n\f\r/>(]+/y;
 var MAX_LAYOUT_DEPTH = 520;
 var TemplateLayoutError = class extends Error {
 };
-function parseTemplateLayout(source) {
+function parseTemplateLayout(source, registry) {
   try {
-    return readContent({ source, position: 0, depth: 0, namespace: "html" }, "document");
+    return readContent({ source, position: 0, depth: 0, namespace: "html", registry }, "document");
   } catch {
     return void 0;
   }
@@ -33740,8 +34383,10 @@ function readBlock(reader, readBody) {
       break;
     case "switch":
       return readSwitch(reader, readBody);
-    default:
-      return fail(`@${keyword} does not open a block`);
+    default: {
+      const rule = reader.registry?.getLayoutRule(keyword);
+      return rule ? readExtensionBlock(reader, keyword, rule, readBody) : fail(`@${keyword} does not open a block`);
+    }
   }
   const branches = [readBranch(reader, keyword, readBody)];
   const following = FOLLOWING_BRANCHES.get(keyword);
@@ -33766,7 +34411,14 @@ function readBlock(reader, readBody) {
   }
   return { kind: "block", keyword, branches };
 }
-function readFollowingBranches(reader, keywords, branches, readBody) {
+function readExtensionBlock(reader, keyword, rule, readBody) {
+  const branches = [readBranch(reader, keyword, readBody, false, (rule.parameters ?? "required") !== "required")];
+  const following = rule.branches ?? [];
+  const optional = new Set(following.filter((branch) => (branch.parameters ?? "none") !== "required").map((branch) => branch.keyword));
+  readFollowingBranches(reader, following.map((branch) => branch.keyword), branches, readBody, optional);
+  return { kind: "block", keyword, branches };
+}
+function readFollowingBranches(reader, keywords, branches, readBody, optional) {
   const remaining = keywords.slice();
   for (; ; ) {
     const afterBlock = reader.position;
@@ -33778,7 +34430,7 @@ function readFollowingBranches(reader, keywords, branches, readBody) {
     }
     const [keyword] = remaining.splice(index, 1);
     reader.position += keyword.length + 1;
-    branches.push(withComments(readBranch(reader, keyword, readBody), before));
+    branches.push(withComments(readBranch(reader, keyword, readBody, false, optional?.has(keyword) ?? UNCONDITIONAL_BRANCHES.has(keyword)), before));
   }
 }
 function readSwitch(reader, readBody) {
@@ -33818,7 +34470,7 @@ function isStacked(reader) {
   reader.position = afterValues;
   return stacked;
 }
-function readBranch(reader, keyword, readBody, stackable = false) {
+function readBranch(reader, keyword, readBody, stackable = false, unconditional = UNCONDITIONAL_BRANCHES.has(keyword)) {
   skipWhitespace(reader);
   const branch = { keyword };
   if (reader.source[reader.position] === "(") {
@@ -33827,7 +34479,7 @@ function readBranch(reader, keyword, readBody, stackable = false) {
       return branch;
     }
     skipWhitespace(reader);
-  } else if (!UNCONDITIONAL_BRANCHES.has(keyword)) {
+  } else if (!unconditional) {
     fail(`@${keyword} needs a condition`);
   }
   expectBrace(reader, "{");
@@ -33898,13 +34550,13 @@ var RowBuilder = class {
     return this.rows;
   }
 };
-function formatTemplate(source, options) {
+function formatTemplate(source, options, registry) {
   const mark = source.startsWith(BYTE_ORDER_MARK2) ? BYTE_ORDER_MARK2 : "";
   const text = source.slice(mark.length).replace(/\r\n?/g, "\n");
   const header = formatImportHeader(text);
   const prefix = text.slice(0, header ? header.start : 0);
-  const before = parseTemplateLayout(prefix);
-  const atoms = parseTemplateLayout(text.slice(header ? header.end : 0));
+  const before = parseTemplateLayout(prefix, registry);
+  const atoms = parseTemplateLayout(text.slice(header ? header.end : 0), registry);
   if (!before || !atoms) {
     return void 0;
   }
@@ -36889,7 +37541,7 @@ var import_typescript46 = __toESM(require_typescript(), 1);
 // ../packages/language-server/src/lib/server-handlers/server-handlers.ts
 var import_promises = require("fs/promises");
 var import_node_path15 = require("path");
-var import_node46 = __toESM(require_main3(), 1);
+var import_node48 = __toESM(require_main3(), 1);
 
 // ../packages/language-server/src/lib/template-registry/template-registry.ts
 var import_fast_glob = __toESM(require_out4(), 1);
@@ -37062,7 +37714,7 @@ var Debouncer = class {
 
 // ../packages/language-server/src/lib/utils/lsp/lsp.utils.ts
 var import_typescript48 = __toESM(require_typescript(), 1);
-var import_node45 = __toESM(require_main3(), 1);
+var import_node47 = __toESM(require_main3(), 1);
 
 // ../node_modules/vscode-uri/lib/esm/index.mjs
 var t = { 975(t2) {
@@ -37413,13 +38065,13 @@ function getDocument(fileName, getOpenDocument) {
 function toSeverity(category) {
   switch (category) {
     case import_typescript48.DiagnosticCategory.Error:
-      return import_node45.DiagnosticSeverity.Error;
+      return import_node47.DiagnosticSeverity.Error;
     case import_typescript48.DiagnosticCategory.Warning:
-      return import_node45.DiagnosticSeverity.Warning;
+      return import_node47.DiagnosticSeverity.Warning;
     case import_typescript48.DiagnosticCategory.Suggestion:
-      return import_node45.DiagnosticSeverity.Hint;
+      return import_node47.DiagnosticSeverity.Hint;
     default:
-      return import_node45.DiagnosticSeverity.Information;
+      return import_node47.DiagnosticSeverity.Information;
   }
 }
 function toCompletionItemKind(kind) {
@@ -37427,30 +38079,30 @@ function toCompletionItemKind(kind) {
     case import_typescript48.ScriptElementKind.memberVariableElement:
     case import_typescript48.ScriptElementKind.memberGetAccessorElement:
     case import_typescript48.ScriptElementKind.memberSetAccessorElement:
-      return import_node45.CompletionItemKind.Field;
+      return import_node47.CompletionItemKind.Field;
     case import_typescript48.ScriptElementKind.memberFunctionElement:
-      return import_node45.CompletionItemKind.Method;
+      return import_node47.CompletionItemKind.Method;
     case import_typescript48.ScriptElementKind.functionElement:
-      return import_node45.CompletionItemKind.Function;
+      return import_node47.CompletionItemKind.Function;
     case import_typescript48.ScriptElementKind.variableElement:
     case import_typescript48.ScriptElementKind.letElement:
     case import_typescript48.ScriptElementKind.constElement:
-      return import_node45.CompletionItemKind.Variable;
+      return import_node47.CompletionItemKind.Variable;
     case import_typescript48.ScriptElementKind.classElement:
-      return import_node45.CompletionItemKind.Class;
+      return import_node47.CompletionItemKind.Class;
     case import_typescript48.ScriptElementKind.directory:
-      return import_node45.CompletionItemKind.Folder;
+      return import_node47.CompletionItemKind.Folder;
     case import_typescript48.ScriptElementKind.scriptElement:
-      return import_node45.CompletionItemKind.File;
+      return import_node47.CompletionItemKind.File;
     case "event":
-      return import_node45.CompletionItemKind.Event;
+      return import_node47.CompletionItemKind.Event;
     case "component":
-      return import_node45.CompletionItemKind.Class;
+      return import_node47.CompletionItemKind.Class;
     case "directive":
     case import_typescript48.ScriptElementKind.keyword:
-      return import_node45.CompletionItemKind.Keyword;
+      return import_node47.CompletionItemKind.Keyword;
     default:
-      return import_node45.CompletionItemKind.Text;
+      return import_node47.CompletionItemKind.Text;
   }
 }
 
@@ -37462,12 +38114,12 @@ var PROJECT_CONFIG_FILE = /^[jt]sconfig.*\.json$/;
 var DECORATOR_FILE = /\.(html|css|scss|sass|less)$/;
 var WATCHERS = [
   // The client reports a folder created, moved or deleted alone, not the files it holds
-  { globPattern: "**/*", kind: import_node46.WatchKind.Create | import_node46.WatchKind.Delete },
-  { globPattern: "**/*.ts", kind: import_node46.WatchKind.Change },
-  { globPattern: "**/*.{html,css,scss,sass,less}", kind: import_node46.WatchKind.Change },
-  { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: import_node46.WatchKind.Change },
-  { globPattern: "**/tsconfig*.json", kind: import_node46.WatchKind.Change },
-  { globPattern: "**/jsconfig*.json", kind: import_node46.WatchKind.Change }
+  { globPattern: "**/*", kind: import_node48.WatchKind.Create | import_node48.WatchKind.Delete },
+  { globPattern: "**/*.ts", kind: import_node48.WatchKind.Change },
+  { globPattern: "**/*.{html,css,scss,sass,less}", kind: import_node48.WatchKind.Change },
+  { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: import_node48.WatchKind.Change },
+  { globPattern: "**/tsconfig*.json", kind: import_node48.WatchKind.Change },
+  { globPattern: "**/jsconfig*.json", kind: import_node48.WatchKind.Change }
 ];
 var VALIDATION_DELAY = 250;
 var DEFAULT_PRINT_WIDTH = 120;
@@ -37547,11 +38199,11 @@ var XaendarLanguageServer = class {
     this._reportsWorkspaceFolders = !!capabilities?.workspace?.workspaceFolders;
     return {
       capabilities: {
-        textDocumentSync: import_node46.TextDocumentSyncKind.Incremental,
+        textDocumentSync: import_node48.TextDocumentSyncKind.Incremental,
         definitionProvider: true,
         hoverProvider: true,
         completionProvider: { triggerCharacters: [".", "(", "<", "@", "*", "/"] },
-        codeActionProvider: { codeActionKinds: [import_node46.CodeActionKind.QuickFix, import_node46.CodeActionKind.SourceOrganizeImports] },
+        codeActionProvider: { codeActionKinds: [import_node48.CodeActionKind.QuickFix, import_node48.CodeActionKind.SourceOrganizeImports] },
         documentFormattingProvider: true,
         semanticTokensProvider: {
           legend: { tokenTypes: [...TEMPLATE_SEMANTIC_TOKEN_TYPES], tokenModifiers: [...TEMPLATE_SEMANTIC_TOKEN_MODIFIERS] },
@@ -37571,7 +38223,7 @@ var XaendarLanguageServer = class {
         this._connection.workspace.onDidChangeWorkspaceFolders((event) => this.onDidChangeWorkspaceFolders(event).catch((error) => this._logError(error)));
       }
       if (this._watchesFiles) {
-        await this._connection.client.register(import_node46.DidChangeWatchedFilesNotification.type, { watchers: WATCHERS });
+        await this._connection.client.register(import_node48.DidChangeWatchedFilesNotification.type, { watchers: WATCHERS });
       }
       await this._registry.build(this._workspaceRoots);
     } finally {
@@ -37678,7 +38330,7 @@ var XaendarLanguageServer = class {
         this._scheduleOpenComponentsValidation();
         continue;
       }
-      if (type === import_node46.FileChangeType.Deleted) {
+      if (type === import_node48.FileChangeType.Deleted) {
         this._registry.remove(fileName);
       }
       await this._onTypeScriptFileChanged(fileName);
@@ -37717,7 +38369,7 @@ var XaendarLanguageServer = class {
     }
     const analysis = await this._getCurrentAnalysis(document2);
     const hover = analysis && getTemplateHover(analysis, document2.offsetAt(position));
-    return hover ? { contents: { kind: import_node46.MarkupKind.Markdown, value: hover.contents }, range: toRange(document2, hover.span) } : null;
+    return hover ? { contents: { kind: import_node48.MarkupKind.Markdown, value: hover.contents }, range: toRange(document2, hover.span) } : null;
   }
   /**
    * Proposes the changes of the imports of a template: removing the unused import under the cursor (quick fix), and
@@ -37736,19 +38388,19 @@ var XaendarLanguageServer = class {
     const source = document2.getText();
     const analysis = (await this._getAnalysis(document2))?.analysis;
     const actions = new Array();
-    const unused = analysis?.source === source && isWantedKind(import_node46.CodeActionKind.QuickFix, only) ? findUnusedImports(analysis) : void 0;
+    const unused = analysis?.source === source && isWantedKind(import_node48.CodeActionKind.QuickFix, only) ? findUnusedImports(analysis) : void 0;
     if (unused) {
       const [start, end] = [document2.offsetAt(range.start), document2.offsetAt(range.end)];
       for (let i2 = 0; i2 < unused.length; i2++) {
         const change = start <= unused[i2].span.end && end >= unused[i2].span.start ? removeTemplateImport(source, unused[i2]) : void 0;
         if (change) {
-          actions.push({ title: `Remove unused import '${unused[i2].name}'`, kind: import_node46.CodeActionKind.QuickFix, isPreferred: true, edit: { changes: { [document2.uri]: [{ range: toRange(document2, change.span), newText: change.newText }] } } });
+          actions.push({ title: `Remove unused import '${unused[i2].name}'`, kind: import_node48.CodeActionKind.QuickFix, isPreferred: true, edit: { changes: { [document2.uri]: [{ range: toRange(document2, change.span), newText: change.newText }] } } });
         }
       }
     }
-    const organization = isWantedKind(import_node46.CodeActionKind.SourceOrganizeImports, only) ? organizeTemplateImports(source, analysis) : void 0;
+    const organization = isWantedKind(import_node48.CodeActionKind.SourceOrganizeImports, only) ? organizeTemplateImports(source, analysis) : void 0;
     if (organization) {
-      actions.push({ title: "Organize imports", kind: import_node46.CodeActionKind.SourceOrganizeImports, edit: { changes: { [document2.uri]: [{ range: toRange(document2, organization.span), newText: organization.newText }] } } });
+      actions.push({ title: "Organize imports", kind: import_node48.CodeActionKind.SourceOrganizeImports, edit: { changes: { [document2.uri]: [{ range: toRange(document2, organization.span), newText: organization.newText }] } } });
     }
     return actions;
   }
@@ -37793,7 +38445,7 @@ var XaendarLanguageServer = class {
    * @returns The semantic tokens, encoded.
    */
   async onSemanticTokens({ textDocument }) {
-    const builder = new import_node46.SemanticTokensBuilder();
+    const builder = new import_node48.SemanticTokensBuilder();
     const document2 = this._documents.get(textDocument.uri);
     const analysis = document2 && await this._getCurrentAnalysis(document2);
     const tokens = analysis ? getTemplateSemanticTokens(analysis) : [];
@@ -37874,7 +38526,7 @@ var XaendarLanguageServer = class {
       diagnostics: getTemplateDiagnostics(result).map(({ span, message, category, code, unnecessary }) => {
         const diagnostic = { range: toRange(document2, span), message, severity: toSeverity(category), code, source: "xaendar" };
         if (unnecessary) {
-          diagnostic.tags = [import_node46.DiagnosticTag.Unnecessary];
+          diagnostic.tags = [import_node48.DiagnosticTag.Unnecessary];
         }
         return diagnostic;
       })
@@ -37898,7 +38550,7 @@ var XaendarLanguageServer = class {
     await this._connection.sendDiagnostics({
       uri,
       version,
-      diagnostics: diagnostics.map(({ span, message, warning }) => ({ range: toRange(document2, span), message, severity: warning ? import_node46.DiagnosticSeverity.Warning : import_node46.DiagnosticSeverity.Error, source: "xaendar" }))
+      diagnostics: diagnostics.map(({ span, message, warning }) => ({ range: toRange(document2, span), message, severity: warning ? import_node48.DiagnosticSeverity.Warning : import_node48.DiagnosticSeverity.Error, source: "xaendar" }))
     });
   }
   /**
@@ -37966,7 +38618,7 @@ var XaendarLanguageServer = class {
         item.textEdit = { range: toRange(document2, replacementSpan), newText: snippet ?? name };
       }
       if (snippet) {
-        item.insertTextFormat = import_node46.InsertTextFormat.Snippet;
+        item.insertTextFormat = import_node48.InsertTextFormat.Snippet;
       }
       if (retrigger) {
         item.command = { title: "Suggest", command: "editor.action.triggerSuggest" };
@@ -38027,11 +38679,11 @@ var XaendarLanguageServer = class {
    * @param type - The change.
    */
   async _onFolderChanged(path, type) {
-    if (type === import_node46.FileChangeType.Deleted) {
+    if (type === import_node48.FileChangeType.Deleted) {
       if (this._registry.removeFolder(path)) {
         this._scheduleOpenTemplatesValidation();
       }
-    } else if (type === import_node46.FileChangeType.Created && this._isIndexed(path) && await isDirectory(path)) {
+    } else if (type === import_node48.FileChangeType.Created && this._isIndexed(path) && await isDirectory(path)) {
       await this._registry.indexFolder(path);
       this._scheduleOpenTemplatesValidation();
     }
@@ -38088,7 +38740,7 @@ function isWantedKind(kind, only) {
 }
 
 // ../packages/language-server/src/lib/server/server.ts
-new XaendarLanguageServer((0, import_node47.createConnection)(import_node47.ProposedFeatures.all), new import_node47.TextDocuments(TextDocument)).listen();
+new XaendarLanguageServer((0, import_node49.createConnection)(import_node49.ProposedFeatures.all), new import_node49.TextDocuments(TextDocument)).listen();
 /*! Bundled license information:
 
 is-extglob/index.js:

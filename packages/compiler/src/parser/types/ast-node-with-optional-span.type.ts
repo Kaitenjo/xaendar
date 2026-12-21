@@ -8,6 +8,7 @@ import type { ElementNode } from './nodes/element-node.type';
 import type { ElseIfNode } from './nodes/else-if-node.type';
 import type { ElseNode } from './nodes/else-node.type';
 import type { EmptyNode } from './nodes/empty-node.type';
+import type { ExtensionNode } from './nodes/extension-node.type';
 import type { ErrorNode } from './nodes/error-node.type';
 import type { ForNode } from './nodes/for-node.type';
 import type { HydrateNode } from './nodes/hydrate-node.type';
@@ -49,4 +50,5 @@ export type ASTNodeWithOptionalSpan =
 | MaybeASTNodeWithSpan<DeferNode>
 | MaybeASTNodeWithSpan<AwaitNode>
 | MaybeASTNodeWithSpan<LoadingNode>
-| MaybeASTNodeWithSpan<ErrorNode>;
+| MaybeASTNodeWithSpan<ErrorNode>
+| MaybeASTNodeWithSpan<ExtensionNode>;

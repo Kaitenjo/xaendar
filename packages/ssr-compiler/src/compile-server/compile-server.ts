@@ -17,10 +17,10 @@ import type { ServerCompileOptions } from '../types/server-compile-options.type'
  * @throws A `TemplateError` if the template cannot be parsed or its code cannot be generated.
  */
 export async function compileServer(input: string, options: ServerCompileOptions): Promise<string> {
-  const nodes = parseTemplate(input);
-  const { templateDir, signals, shadowingMembers, customElements, cache, islands } = options;
+  const { templateDir, signals, shadowingMembers, customElements, extensions, cache, islands } = options;
+  const nodes = parseTemplate(input, extensions);
   const importNodes = nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import);
   const imports = templateDir ? await resolveTemplateImports(importNodes, templateDir, cache) : undefined;
 
-  return new ServerGenerator(input, nodes, cache).generate(signals, shadowingMembers, customElements, imports?.symbols, islands, imports?.metadatas);
+  return new ServerGenerator(input, nodes, cache, extensions).generate(signals, shadowingMembers, customElements, imports?.symbols, islands, imports?.metadatas);
 }

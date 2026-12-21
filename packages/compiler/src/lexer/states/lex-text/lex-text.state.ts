@@ -1,4 +1,5 @@
 import { AT_SIGN, CR, LEFT_BRACE, LESS_THAN, LF, RIGHT_BRACE } from '../../../costants/chars.constant.js';
+import type { LexerStateName } from '../../types/lexer-state-name.type';
 import { endOfFile, LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model.js';
 import { LexerState } from '../../types/lexer-state.enum.js';
 import { TokenType } from '../../types/token-type.enum.js';
@@ -223,7 +224,7 @@ function lexUnparsedText(cursor: LexerCursor, endTag: RegExp): LexerTransitionFu
  * @param nextState - The state following the text.
  * @returns `true` if the text has to be kept, `false` otherwise.
  */
-function separatesInlineNodes(text: string, lineBreak: boolean, previousToken: Token | undefined, nextState: LexerState): boolean {
+function separatesInlineNodes(text: string, lineBreak: boolean, previousToken: Token | undefined, nextState: LexerStateName): boolean {
   return !!text && !lineBreak && !!previousToken && isInlineNodeEnd(previousToken.type) && isInlineNodeStart(nextState);
 }
 
@@ -253,7 +254,7 @@ function isInlineNodeEnd(type: TokenType): boolean {
  * @param state - The state following a text.
  * @returns `true` if the state starts an inline node, `false` otherwise.
  */
-function isInlineNodeStart(state: LexerState): boolean {
+function isInlineNodeStart(state: LexerStateName): boolean {
   switch (state) {
     case LexerState.INTERPOLATION:
     case LexerState.TAG_OPEN_NAME:

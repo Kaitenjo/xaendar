@@ -7,6 +7,7 @@ import { ElementNode } from './nodes/element-node.type';
 import { ElseIfNode } from './nodes/else-if-node.type';
 import { ElseNode } from './nodes/else-node.type';
 import type { EmptyNode } from './nodes/empty-node.type';
+import type { ExtensionNode } from './nodes/extension-node.type';
 import type { ErrorNode } from './nodes/error-node.type';
 import { ForNode } from './nodes/for-node.type';
 import type { HydrateNode } from './nodes/hydrate-node.type';
@@ -48,5 +49,6 @@ export type ASTNode =
   | DeferNode
   | AwaitNode
   | LoadingNode
-  | ErrorNode;
+  | ErrorNode
+  | ExtensionNode;
  

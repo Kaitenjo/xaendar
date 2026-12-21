@@ -1,3 +1,4 @@
+import type { ExtensionKeywordProposal } from '../../extension/types/extension-keyword-proposal.type';
 import type { Span } from '../../types/span.type';
 
 /**
@@ -22,4 +23,9 @@ export type KeywordContext = {
    * one of a `@defer`.
    */
   readonly clientPlaceholder?: boolean;
+  /**
+   * The keywords of the blocks the extensions declare that can be written there, with how they describe them: the ones
+   * for the content of a template, for the bindings of a tag, or right after a block of an extension.
+   */
+  readonly extensions?: readonly ExtensionKeywordProposal[];
 };

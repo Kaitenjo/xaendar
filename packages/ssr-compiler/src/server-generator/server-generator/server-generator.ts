@@ -1,5 +1,5 @@
 import { indent } from '@xaendar/common';
-import { assertImportableSymbol, ASTNodeType, createScope, declareScope, declareTemplateParameters, formatErrorWithPrefix, GeneratorContext, getRuntimeAlias, getTextSeparators, isLastRenderedChild, namesScope, ROOT_NODE, toRuntimeImport, type ASTNode, type ComponentOrDirectiveMetadata, type ContextCache, type ElementNamespace, type GeneratorFunctionToProcess, type SymbolImport, type TemplateNode } from '@xaendar/compiler';
+import { assertImportableSymbol, ASTNodeType, createRegistry, createScope, declareScope, declareTemplateParameters, formatErrorWithPrefix, GeneratorContext, getRuntimeAlias, getRuntimeImportLines, getTextSeparators, isLastRenderedChild, namesScope, ROOT_NODE, toRuntimeImport, type ASTNode, type ComponentOrDirectiveMetadata, type ContextCache, type ElementNamespace, type ExtensionRegistry, type GeneratorFunctionToProcess, type SymbolImport, type TemplateNode } from '@xaendar/compiler';
 import { SSR_MARKERS } from '../../costants/ssr-markers.constants';
 import { generateServerAwait } from '../states/generate-server-await/generate-server-await.state';
 import { generateServerClient } from '../states/generate-server-client/generate-server-client.state';
@@ -90,12 +90,18 @@ export class ServerGenerator {
    * @param _input - The source of the template, quoted by the errors.
    * @param _ast - The AST of the template.
    * @param _cache - The cache of the metadata, held by the root generator context.
+   * @param _registry - The extensions of the template: the nodes they declare are rendered by their `serverGenerator`,
+   *   and the helpers it names are imported (`runtimeImports`). None by default.
+   * @throws When an extension registers a node it gives no generator for the server for.
    */
   constructor(
     private readonly _input: string,
     private readonly _ast: ASTNode[],
-    private readonly _cache: ContextCache
-  ) { }
+    private readonly _cache: ContextCache,
+    private readonly _registry: ExtensionRegistry = createRegistry()
+  ) {
+    this._registry.assertServerStages();
+  }
 
   /**
    * Generates the code rendering the template on the server.
@@ -116,6 +122,7 @@ export class ServerGenerator {
     try {
       this._functions.clear();
       const generatorContext = new GeneratorContext(this._cache);
+      generatorContext.registry = this._registry;
       for (let i = 0; i < signals.length; i++) {
         generatorContext.addSignalClassField(signals[i]);
       }
@@ -176,7 +183,7 @@ export class ServerGenerator {
 
       // Only the symbols an expression reads are imported: a type, or a name only a type argument uses, is not a value at runtime
       const symbolImports = symbols.filter(({ local }) => generatorContext.getImportedIdentifier(local)!.used).map(toRuntimeImport);
-      return RUNTIME_IMPORTS.concat(symbolImports, generatorContext.constantDeclarations, code).join('\n');
+      return RUNTIME_IMPORTS.concat(getRuntimeImportLines(this._ast, this._registry, 'server'), symbolImports, generatorContext.constantDeclarations, code).join('\n');
     } catch (error) {
       throw formatErrorWithPrefix('Server generator', this._input, error);
     }
@@ -246,7 +253,8 @@ export class ServerGenerator {
     const separators = getTextSeparators(nodes, parent.tag, generatorContext.namespace);
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
-      const state = this._states[node.type];
+      // An extension tells how it renders its own nodes: the function it gives for their kind, which no table of the compiler holds
+      const state = node.type === ASTNodeType.Extension ? this._registry.getServerGenerator(node) as ServerTransitionFunction<never> | undefined : this._states[node.type];
       if (!state) {
         throw new Error(`No transition function for ASTNode of type ${ASTNodeType[node.type]}`, { cause: node.span });
       }

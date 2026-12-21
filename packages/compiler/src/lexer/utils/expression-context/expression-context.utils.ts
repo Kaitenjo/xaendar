@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import { ExpressionScanner } from '../../../models/expression-scanner/expression-scanner.model';
 import { Lexer } from '../../lexer/lexer';
 import type { ExpressionContext } from '../../types/expression-context.type';
@@ -34,14 +35,15 @@ const WITHOUT_EXPRESSION: ReadonlySet<TokenType> = new Set([TokenType.CATCH, Tok
  *
  * @param source - The source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The extensions, whose keywords and lexer states the template may use.
  * @returns The expression being written, `undefined` if the offset is not in an interpolation, in the handler of an
  *   event, in the condition of `@if`, `@else if`, `@for` or `@switch`, in the resources of an `@await`, in the expression of the `when` of a `@defer` or
  *   of a `@hydrate` or in the arguments of one of their triggers, in the arguments of a `@render`, or in the value of a
  *   `@let`.
  */
-export function getExpressionContext(source: string, offset: number): ExpressionContext | undefined {
+export function getExpressionContext(source: string, offset: number, registry?: ExtensionRegistry): ExpressionContext | undefined {
   const before = source.slice(0, offset);
-  const lexer = new Lexer(before);
+  const lexer = new Lexer(before, registry);
   // The text before the cursor may end inside the construct being written: read it as far as it goes
   const { tokens, error } = lexer.tokenizeTolerant();
   if (error) {

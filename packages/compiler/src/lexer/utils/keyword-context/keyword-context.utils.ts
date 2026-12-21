@@ -1,3 +1,5 @@
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
+import type { ExtensionKeywordProposal } from '../../../extension/types/extension-keyword-proposal.type';
 import { Lexer } from '../../lexer/lexer';
 import type { KeywordContext } from '../../types/keyword-context.type';
 import { LexerState } from '../../types/lexer-state.enum';
@@ -40,9 +42,10 @@ const FOLLOWING_BLOCKS: ReadonlyMap<TokenType, ReadonlyMap<TokenType, KeywordCon
  *
  * @param source - The source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The extensions, whose keywords and lexer states the template may use.
  * @returns The keyword being written, `undefined` if the offset is not on the keyword of a block.
  */
-export function getKeywordContext(source: string, offset: number): KeywordContext | undefined {
+export function getKeywordContext(source: string, offset: number, registry?: ExtensionRegistry): KeywordContext | undefined {
   const before = source.slice(0, offset);
   const match = KEYWORD_START.exec(before);
   if (!match) {
@@ -54,7 +57,7 @@ export function getKeywordContext(source: string, offset: number): KeywordContex
     return undefined;
   }
 
-  const { tokens, state, error } = new Lexer(before.slice(0, start)).tokenizeTolerant();
+  const { tokens, state, error } = new Lexer(before.slice(0, start), registry).tokenizeTolerant();
   if (error) {
     return undefined;
   }
@@ -84,7 +87,7 @@ export function getKeywordContext(source: string, offset: number): KeywordContex
       The `@default` of the `@switch` may be declared after the offset too: the template is read without the keyword
       being written, as far as it can be lexed
     */
-    const template = new Lexer(`${before.slice(0, start)}${source.slice(offset)}`).tokenizeTolerant();
+    const template = new Lexer(`${before.slice(0, start)}${source.slice(offset)}`, registry).tokenizeTolerant();
     return { keywords: declaresDefault(template.tokens, openBlock) ? ['case'] : ['case', 'default'], span };
   }
 
@@ -122,7 +125,38 @@ export function getKeywordContext(source: string, offset: number): KeywordContex
     keywords.push('import');
   }
 
-  return { keywords, span };
+  const extensions = getExtensionKeywords(tokens, state === LexerState.TEXT, registry);
+  return extensions?.length ? { keywords, span, extensions } : { keywords, span };
+}
+
+/**
+ * Finds the keywords of the extensions that can be written at the end of the tokens: the ones of their blocks in the
+ * content of a template or among the bindings of a tag, and the ones of their branches right after a block of the
+ * extension, or after one of its branches.
+ *
+ * @param tokens - The tokens before the `@`.
+ * @param content - Whether the offset is in the content of the template, not among the bindings of a tag.
+ * @param registry - The extensions.
+ * @returns The keywords, `undefined` without extensions.
+ */
+function getExtensionKeywords(tokens: readonly Token[], content: boolean, registry?: ExtensionRegistry): ExtensionKeywordProposal[] | undefined {
+  if (!registry || registry.isEmpty) {
+    return undefined;
+  }
+
+  const last = tokens.length - 1;
+  const open = tokens[last]?.type === TokenType.BLOCK_CLOSE ? findOpenBlock(tokens, last) : -1;
+  const keyword = open === -1 ? undefined : tokens[open - 1].type === TokenType.CONDITION ? tokens[open - 2] : tokens[open - 1];
+  const after = new Set<string>();
+  if (keyword?.type === TokenType.EXTENSION) {
+    after.add(keyword.kind);
+    const parent = registry.getBranchParent(keyword.extension, keyword.kind);
+    if (parent !== undefined) {
+      after.add(parent);
+    }
+  }
+
+  return registry.getEditorKeywords().filter(({ context }) => context === (content ? 'content' : 'binding') || typeof context === 'object' && after.has(context.after));
 }
 
 /**

@@ -191,6 +191,8 @@ export function rendersBlock(nodes: readonly ASTNode[]): boolean {
       case ASTNodeType.Hydrate:
       case ASTNodeType.Client:
       case ASTNodeType.Render:
+      // A node of an extension may take a container of the scope, as a block does
+      case ASTNodeType.Extension:
         return true;
 
       case ASTNodeType.Element:

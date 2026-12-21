@@ -4,7 +4,7 @@ import type { LayoutComment } from './layout-comment.type';
 /**
  * A control-flow block: an `@if` with its `@else if` and `@else` branches, a `@for`, a `@switch` with its cases, a
  * `@hydrate`, a `@client` with its `@placeholder`, a `@try` with its `@catch`, or a `@defer` with its `@placeholder`,
- * `@loading` and `@error`.
+ * `@loading` and `@error`, or a block of an extension with its branches.
  */
 export type LayoutBlock<Body> = {
   /**
@@ -12,9 +12,10 @@ export type LayoutBlock<Body> = {
    */
   readonly kind: 'block';
   /**
-   * The keyword opening the block: `if`, `for`, `switch`, `hydrate`, `client`, `try`, `defer` or `await`.
+   * The keyword opening the block: `if`, `for`, `switch`, `hydrate`, `client`, `try`, `defer`, `await` or the one of a
+   * block of an extension.
    */
-  readonly keyword: 'if' | 'for' | 'switch' | 'hydrate' | 'client' | 'try' | 'defer' | 'await';
+  readonly keyword: 'if' | 'for' | 'switch' | 'hydrate' | 'client' | 'try' | 'defer' | 'await' | (string & {});
   /**
    * The expression a `@switch` is on, `undefined` for the other blocks.
    */

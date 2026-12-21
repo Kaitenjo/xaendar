@@ -1,4 +1,5 @@
-import { type ComponentMetadata, type ComponentOrDirectiveMetadata, parseTemplate, type SymbolImport } from '@xaendar/compiler';
+import { type ComponentMetadata, type ComponentOrDirectiveMetadata, createRegistry, parseTemplate, type SymbolImport } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { describe, expect, it } from 'vitest';
 import { getTemplateUsage } from './template-usage';
 
@@ -159,6 +160,47 @@ describe('getTemplateUsage', () => {
 
     it('finds nothing in the nodes rendering no component', () => {
       expect(usageOf('text { a } @let b = 1; <template row()></template> @render row()').components).toEqual([]);
+    });
+  });
+});
+
+describe('getTemplateUsage with extensions', () => {
+  const registry = createRegistry([fakeExtension]);
+  const members = { reactiveMembers: [], shadowingMembers: [] };
+  const usage = (source: string, withRegistry: typeof registry | undefined = registry) => getTemplateUsage(parseTemplate(source, registry), [child], [], members, withRegistry);
+
+  describe('the logic', () => {
+    it('finds none in a node its extension says is static, which needs no browser', () => {
+      expect(usage('@shout (\'quiet\') { text } @bang 2;').logic).toBeUndefined();
+      expect(usage('@shout (`quiet`) { text }').logic).toBeUndefined();
+    });
+
+    it('finds a node its extension says nothing of, or says it reads the component, needs the browser', () => {
+      expect(usage('@shout (name()) { text }').logic).toBe('renders @shout, a block of @acme/fake that needs the browser');
+      expect(usage('@shout (\'a\') { } @shout (name) { }').logic).toBe('renders @shout, a block of @acme/fake that needs the browser');
+    });
+
+    it('finds a node it does not know, which the usage reads without the extensions, needs the browser', () => {
+      expect(usage('@bang 2;', createRegistry()).logic).toBe('renders @bang, a block of @acme/fake that needs the browser');
+    });
+
+    it('finds the logic of what the node holds', () => {
+      expect(usage('@shout (\'a\') { <b (click)="go()"></b> }').logic).toBe('listens to (click)');
+    });
+  });
+
+  describe('the components', () => {
+    it('reads a component in a node that needs the browser as one the browser renders again', () => {
+      expect(usage('@shout (name()) { <x-child></x-child> } @other { <x-child></x-child> }').components.map(({ dynamic }) => dynamic)).toEqual([true, true]);
+    });
+
+    it('reads a component in a static node as the node is placed', () => {
+      expect(usage('@shout (\'a\') { <x-child></x-child> }').components.map(({ dynamic }) => dynamic)).toEqual([false]);
+      expect(usage('<x-child></x-child>@shout (\'a\') { <x-child></x-child> }@try { @shout (\'b\') { <x-child></x-child> } } @catch { }').components.map(({ dynamic }) => dynamic)).toEqual([false, false, true]);
+    });
+
+    it('reads the variable the scope of a node declares as one that may come from a signal', () => {
+      expect(usage('@shout (\'a\') { <x-child label="{ loud }"></x-child> }').components[0].reactiveInputs).toBe(true);
     });
   });
 });

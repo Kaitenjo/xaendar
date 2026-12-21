@@ -1,4 +1,4 @@
-import { type ASTNode, ASTNodeType, type AttributeNode, type CaseNode, getElementSelector, type ComponentMembers, type ComponentMetadata, type ComponentOrDirectiveMetadata, type ConditionalBindingNode, type ElementNode, forEachExpressionChild, getForVariables, isBrowserOnlyGlobal, type SymbolImport, validateExpression, walkTemplate } from '@xaendar/compiler';
+import { type ASTNode, ASTNodeType, type AttributeNode, type CaseNode, createRegistry, getElementSelector, type ComponentMembers, type ComponentMetadata, type ComponentOrDirectiveMetadata, type ConditionalBindingNode, type ElementNode, type ExtensionRegistry, forEachExpressionChild, getForVariables, getNodeScopes, isBrowserOnlyGlobal, type SymbolImport, validateExpression, walkTemplate } from '@xaendar/compiler';
 import { type Expression, type Identifier, isCallExpression, isIdentifier, isPropertyAccessExpression, isPropertyAssignment, type Node } from 'typescript';
 import type { ComponentUsage } from '../types/component-usage.type';
 import type { TemplateUsage } from '../types/template-usage.type';
@@ -14,12 +14,14 @@ import type { TemplateUsage } from '../types/template-usage.type';
  * @param metadatas - The metadata of the components and directives the template imports.
  * @param symbols - The other symbols the template imports.
  * @param members - The members of the component that change how its template is compiled.
+ * @param registry - The extensions: a node of one needs the browser unless its extension says it is static (`usage`), and
+ *   the components it renders are created by the browser as the ones of any other block that needs it.
  * @returns What the template needs.
  */
-export function getTemplateUsage(ast: readonly ASTNode[], metadatas: readonly ComponentOrDirectiveMetadata[], symbols: readonly SymbolImport[], members: Pick<ComponentMembers, 'reactiveMembers' | 'shadowingMembers'>): TemplateUsage {
+export function getTemplateUsage(ast: readonly ASTNode[], metadatas: readonly ComponentOrDirectiveMetadata[], symbols: readonly SymbolImport[], members: Pick<ComponentMembers, 'reactiveMembers' | 'shadowingMembers'>, registry: ExtensionRegistry = createRegistry()): TemplateUsage {
   const components = new Array<ComponentUsage>();
-  collectComponents(ast, { dynamic: false, placeholder: false }, metadatas, collectReactiveNames(ast, metadatas, members.reactiveMembers), components);
-  return { logic: findTemplateLogic(ast, metadatas, symbols, members.shadowingMembers), components };
+  collectComponents(ast, { dynamic: false, placeholder: false }, metadatas, collectReactiveNames(ast, metadatas, members.reactiveMembers, registry), components, registry);
+  return { logic: findTemplateLogic(ast, metadatas, symbols, members.shadowingMembers, registry), components };
 }
 
 /**
@@ -30,9 +32,10 @@ export function getTemplateUsage(ast: readonly ASTNode[], metadatas: readonly Co
  * @param ast - The top-level nodes of the template.
  * @param metadatas - The metadata of the components and directives the template imports.
  * @param reactiveMembers - The members of the component reading a signal.
+ * @param registry - The extensions, whose nodes declare variables for their content.
  * @returns The names.
  */
-function collectReactiveNames(ast: readonly ASTNode[], metadatas: readonly ComponentOrDirectiveMetadata[], reactiveMembers: readonly string[]): Set<string> {
+function collectReactiveNames(ast: readonly ASTNode[], metadatas: readonly ComponentOrDirectiveMetadata[], reactiveMembers: readonly string[], registry: ExtensionRegistry): Set<string> {
   const names = new Set(reactiveMembers);
   walkTemplate(ast, metadatas, {
     forBlock: node => {
@@ -52,8 +55,16 @@ function collectReactiveNames(ast: readonly ASTNode[], metadatas: readonly Compo
       for (let i = 0; i < parameters.length; i++) {
         names.add(parameters[i].name);
       }
+    },
+    // The variables a node of an extension declares for its content
+    extensionNode: node => {
+      for (const { variables = [] } of getNodeScopes(node, registry).scopes) {
+        for (let i = 0; i < variables.length; i++) {
+          names.add(variables[i].name);
+        }
+      }
     }
-  });
+  }, false, registry);
   return names;
 }
 
@@ -66,9 +77,10 @@ function collectReactiveNames(ast: readonly ASTNode[], metadatas: readonly Compo
  * @param metadatas - The metadata of the components and directives the template imports.
  * @param symbols - The other symbols the template imports.
  * @param shadowingMembers - The members of the component named like a global identifier.
+ * @param registry - The extensions.
  * @returns What it does, `undefined` when it does nothing.
  */
-function findTemplateLogic(ast: readonly ASTNode[], metadatas: readonly ComponentOrDirectiveMetadata[], symbols: readonly SymbolImport[], shadowingMembers: readonly string[]): string | undefined {
+function findTemplateLogic(ast: readonly ASTNode[], metadatas: readonly ComponentOrDirectiveMetadata[], symbols: readonly SymbolImport[], shadowingMembers: readonly string[], registry: ExtensionRegistry): string | undefined {
   const reactive = new Set(symbols.filter(symbol => symbol.reactive).map(({ local }) => local));
   const declared = new Set([...shadowingMembers, ...symbols.map(({ local }) => local)]);
   let logic: string | undefined;
@@ -96,10 +108,16 @@ function findTemplateLogic(ast: readonly ASTNode[], metadatas: readonly Componen
     hydrate: () => logic ??= 'declares a @hydrate',
     client: () => logic ??= 'declares a @client',
     defer: () => logic ??= 'declares a @defer',
+    // A node of an extension needs the browser unless its extension says it renders the same everywhere
+    extensionNode: node => {
+      if (registry.isInteractive(node)) {
+        logic ??= `renders @${node.kind}, a block of ${node.extension} that needs the browser`;
+      }
+    },
     expression: (expression, variables) => {
       logic ??= findExpressionLogic(expression, reactive, name => !declared.has(name) && !variables.has(name));
     }
-  });
+  }, false, registry);
   return logic;
 }
 
@@ -132,8 +150,9 @@ function findExpressionLogic(expression: Expression, reactive: ReadonlySet<strin
  * @param metadatas - The metadata of the components and directives the template imports.
  * @param reactive - The names reading a signal: the members of the component, and the variables of the template.
  * @param components - The usages, filled as they are found.
+ * @param registry - The extensions.
  */
-function collectComponents(nodes: readonly ASTNode[], position: Pick<ComponentUsage, 'dynamic' | 'placeholder'>, metadatas: readonly ComponentOrDirectiveMetadata[], reactive: ReadonlySet<string>, components: ComponentUsage[]): void {
+function collectComponents(nodes: readonly ASTNode[], position: Pick<ComponentUsage, 'dynamic' | 'placeholder'>, metadatas: readonly ComponentOrDirectiveMetadata[], reactive: ReadonlySet<string>, components: ComponentUsage[], registry: ExtensionRegistry): void {
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
     switch (node.type) {
@@ -144,25 +163,25 @@ function collectComponents(nodes: readonly ASTNode[], position: Pick<ComponentUs
         }
 
         // The content of a standard <template> is written as it is, and only the browser creates its components, cloning it
-        collectComponents(node.children, node.content !== undefined ? { ...position, dynamic: true } : position, metadatas, reactive, components);
+        collectComponents(node.children, node.content !== undefined ? { ...position, dynamic: true } : position, metadatas, reactive, components, registry);
         break;
       }
 
       case ASTNodeType.If:
       case ASTNodeType.ElseIf: {
         const dynamic = position.dynamic || isReactive(node.conditionNode, reactive);
-        collectComponents(node.children, { ...position, dynamic }, metadatas, reactive, components);
+        collectComponents(node.children, { ...position, dynamic }, metadatas, reactive, components, registry);
         if (node.alternate) {
-          collectComponents([node.alternate], { ...position, dynamic }, metadatas, reactive, components);
+          collectComponents([node.alternate], { ...position, dynamic }, metadatas, reactive, components, registry);
         }
         break;
       }
 
       case ASTNodeType.For: {
         const forPosition = { ...position, dynamic: position.dynamic || isReactive(node.iterableExpression, reactive) };
-        collectComponents(node.children, forPosition, metadatas, reactive, components);
+        collectComponents(node.children, forPosition, metadatas, reactive, components, registry);
         if (node.empty) {
-          collectComponents(node.empty.children, forPosition, metadatas, reactive, components);
+          collectComponents(node.empty.children, forPosition, metadatas, reactive, components, registry);
         }
         break;
       }
@@ -170,40 +189,40 @@ function collectComponents(nodes: readonly ASTNode[], position: Pick<ComponentUs
       // A @case reading a signal chooses another branch when it changes, as the expression of the @switch does
       case ASTNodeType.Switch: {
         const dynamic = position.dynamic || isReactive(node.expression, reactive) || node.children.some(child => readsReactiveValue(child, reactive));
-        collectComponents(node.children, { ...position, dynamic }, metadatas, reactive, components);
+        collectComponents(node.children, { ...position, dynamic }, metadatas, reactive, components, registry);
         break;
       }
 
       case ASTNodeType.Template:
-        collectComponents(node.children, { ...position, dynamic: true }, metadatas, reactive, components);
+        collectComponents(node.children, { ...position, dynamic: true }, metadatas, reactive, components, registry);
         break;
 
       // The browser creates the content where the server rendered the @catch, and the @catch where the content throws
       case ASTNodeType.Try:
-        collectComponents(node.children, { ...position, dynamic: true }, metadatas, reactive, components);
-        collectComponents(node.catch.children, { ...position, dynamic: true }, metadatas, reactive, components);
+        collectComponents(node.children, { ...position, dynamic: true }, metadatas, reactive, components, registry);
+        collectComponents(node.catch.children, { ...position, dynamic: true }, metadatas, reactive, components, registry);
         break;
 
       case ASTNodeType.Client:
-        collectComponents(node.children, { ...position, dynamic: true }, metadatas, reactive, components);
+        collectComponents(node.children, { ...position, dynamic: true }, metadatas, reactive, components, registry);
         if (node.placeholder) {
-          collectComponents(node.placeholder.children, { dynamic: position.dynamic, placeholder: true }, metadatas, reactive, components);
+          collectComponents(node.placeholder.children, { dynamic: position.dynamic, placeholder: true }, metadatas, reactive, components, registry);
         }
         break;
 
       // The browser creates each part of a @defer, the @placeholder too when the modules of the content fail to load
       case ASTNodeType.Defer:
-        collectComponents(node.children, { ...position, dynamic: true }, metadatas, reactive, components);
+        collectComponents(node.children, { ...position, dynamic: true }, metadatas, reactive, components, registry);
         if (node.placeholder) {
-          collectComponents(node.placeholder.children, { ...position, dynamic: true }, metadatas, reactive, components);
+          collectComponents(node.placeholder.children, { ...position, dynamic: true }, metadatas, reactive, components, registry);
         }
 
         if (node.loading) {
-          collectComponents(node.loading.children, { ...position, dynamic: true }, metadatas, reactive, components);
+          collectComponents(node.loading.children, { ...position, dynamic: true }, metadatas, reactive, components, registry);
         }
 
         if (node.error) {
-          collectComponents(node.error.children, { ...position, dynamic: true }, metadatas, reactive, components);
+          collectComponents(node.error.children, { ...position, dynamic: true }, metadatas, reactive, components, registry);
         }
         break;
 
@@ -212,20 +231,29 @@ function collectComponents(nodes: readonly ASTNode[], position: Pick<ComponentUs
         ones of a module or a service, without owner, only there), selecting another branch when their status changes
       */
       case ASTNodeType.Await:
-        collectComponents(node.children, { ...position, dynamic: true }, metadatas, reactive, components);
+        collectComponents(node.children, { ...position, dynamic: true }, metadatas, reactive, components, registry);
         if (node.loading) {
-          collectComponents(node.loading.children, { ...position, dynamic: true }, metadatas, reactive, components);
+          collectComponents(node.loading.children, { ...position, dynamic: true }, metadatas, reactive, components, registry);
         }
 
         if (node.error) {
-          collectComponents(node.error.children, { ...position, dynamic: true }, metadatas, reactive, components);
+          collectComponents(node.error.children, { ...position, dynamic: true }, metadatas, reactive, components, registry);
         }
         break;
+
+      // The browser creates the content of a node of an extension that needs it, again whenever it renders it
+      case ASTNodeType.Extension: {
+        const dynamic = position.dynamic || registry.isInteractive(node);
+        for (const { nodes: scope } of getNodeScopes(node, registry).scopes) {
+          collectComponents(scope, { ...position, dynamic }, metadatas, reactive, components, registry);
+        }
+        break;
+      }
 
       case ASTNodeType.Else:
       case ASTNodeType.Case:
       case ASTNodeType.Hydrate:
-        collectComponents(node.children, position, metadatas, reactive, components);
+        collectComponents(node.children, position, metadatas, reactive, components, registry);
         break;
 
       default:

@@ -1,4 +1,6 @@
 import { matchesCustomElementPattern } from '@xaendar/internals';
+import { EMPTY_REGISTRY } from '../../costants/empty-registry.constant';
+import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model';
 import { SCOPE_HEADER } from '../../costants/scope-header.costant';
 import type { DeclaredIdentifier } from '../../generator/types/declared-identifier.type';
 import type { IdentifierKind } from '../../generator/types/identifier-kind.type';
@@ -61,6 +63,30 @@ export class CompilerContext {
    * (e.g. $event)
    */
   private readonly _unresolvableIdentifiers = new Map<string, IdentifierKind>();
+
+  /**
+   * The extensions of the compilation, set in the root scope.
+   */
+  private _registry: ExtensionRegistry | undefined;
+
+  /**
+   * The extensions of the compilation, which the functions of an extension and the stages walking the nodes read through
+   * the scope: the one of the root scope, which every scope of the template reaches through its parent.
+   *
+   * @returns The registry, the one holding no extension when none was set.
+   */
+  public get registry(): ExtensionRegistry {
+    return this._registry ?? this.parent?.registry ?? EMPTY_REGISTRY;
+  }
+
+  /**
+   * Sets the extensions of the compilation, in the root scope.
+   *
+   * @param value - The registry.
+   */
+  public set registry(value: ExtensionRegistry) {
+    this._registry = value;
+  }
 
   /**
    * The number of identifiers declared in this scope taking a slot of its runtime scope, not in its ancestor scopes: the

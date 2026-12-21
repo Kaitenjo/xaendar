@@ -1,4 +1,7 @@
 import type { Expression } from 'typescript';
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
+import { getNodeScopes } from '../../../extension/utils/node-scopes/node-scopes.utils';
+import type { ExtensionNode } from '../../../parser/types/nodes/extension-node.type';
 import type { ASTNode } from '../../../parser/types/ast.type';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import type { AttributeNode } from '../../../parser/types/nodes/attribute-node.type';
@@ -44,11 +47,12 @@ import type { ScopeNames } from '../../types/variable-order/scope-names.type';
  * checkVariableOrder(parseTemplate('<button (click)="pick(field)">x</button><input #field />')); // undefined
  *
  * @param ast - The top-level nodes of the template.
+ * @param registry - The extensions, which tell what the nodes of an extension hold.
  * @returns The errors, each one carrying the span of the read (or of the `@render`) as its cause, `undefined` if every
  *   read is valid.
  */
-export function checkVariableOrder(ast: readonly ASTNode[]): Error[] | undefined {
-  const check: OrderCheck = { scopes: [], level: null, freeReads: new Map(), renders: [] };
+export function checkVariableOrder(ast: readonly ASTNode[], registry?: ExtensionRegistry): Error[] | undefined {
+  const check: OrderCheck = { scopes: [], level: null, freeReads: new Map(), renders: [], registry };
   checkScope(ast, check);
   checkRenders(check);
   return check.errors;
@@ -291,10 +295,40 @@ function checkNodes(nodes: readonly ASTNode[], check: OrderCheck): void {
         checkReads(node.value, node.span, check);
         break;
 
+      case ASTNodeType.Extension:
+        checkExtension(node, check);
+        break;
+
       default:
         // Texts and imports read nothing
         break;
     }
+  }
+}
+
+/**
+ * Checks a node of an extension: the expressions it evaluates where it is, and each scope it opens, which declares the
+ * variables the extension gives it, like the loop of a `@for` declares its item.
+ *
+ * @param node - The node.
+ * @param check - The state of the check.
+ */
+function checkExtension(node: ExtensionNode, check: OrderCheck): void {
+  const { expressions, scopes } = getNodeScopes(node, check.registry);
+  for (let i = 0; i < expressions.length; i++) {
+    checkReads(expressions[i].expression, expressions[i].span, check);
+  }
+
+  for (let i = 0; i < scopes.length; i++) {
+    const { nodes, variables = [], expressions: scopeExpressions = [] } = scopes[i];
+    const names: ScopeNames = new Map(variables.map(({ name }) => [name, { position: null, level: check.level }]));
+    check.scopes.push(declareNames(nodes, names, check.level));
+    for (let j = 0; j < scopeExpressions.length; j++) {
+      checkReads(scopeExpressions[j].expression, scopeExpressions[j].span, check);
+    }
+
+    checkNodes(nodes, check);
+    check.scopes.pop();
   }
 }
 

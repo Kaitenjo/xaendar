@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutAtom } from '../../types/template-layout/layout-atom.type';
 import { parseTemplateLayout } from './template-layout.utils';
+import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
+import { LexerState } from '../../types/lexer-state.enum';
 
 /**
  * The atom of an element.
@@ -517,5 +519,43 @@ describe('parseTemplateLayout', () => {
     ['an @import after the header', '<p></p>@import { A } from \'./a\';']
   ])('finds no layout for %s', (_name, source) => {
     expect(parseTemplateLayout(source)).toBeUndefined();
+  });
+});
+
+describe('parseTemplateLayout with extensions', () => {
+  const noop = () => [];
+  const registry = createRegistry([{
+    name: 'x',
+    apiVersion: 1,
+    lexer: {
+      blocks: [
+        { keyword: 'own', state: 'own', branches: [{ keyword: 'tail' }] },
+        { keyword: 'mine', parameters: 'optional', branches: [{ keyword: 'end', parameters: 'optional' }, { keyword: 'cond', parameters: 'required' }] }
+      ],
+      states: { own: () => ({ state: LexerState.TEXT }) }
+    },
+    parser: { own: () => ({}) as never },
+    typeCheck: { own: noop, mine: noop },
+    clientGenerator: { own: async () => undefined, mine: async () => undefined },
+    editor: { layout: { own: {} } }
+  }]);
+
+  it('reads the block of an extension as the ones of the compiler, with the parameters and the branches the extension declares', () => {
+    const [block] = parseTemplateLayout('@mine { a } @end (b) { c } @cond (d) { e }', registry) as Array<Extract<LayoutAtom, { kind: 'block' }>>;
+
+    expect(block.keyword).toBe('mine');
+    expect(block.branches.map(({ keyword, condition }) => [keyword, condition])).toEqual([['mine', undefined], ['end', 'b'], ['cond', 'd']]);
+    expect(parseTemplateLayout('@mine (a) { } @end { }', registry)).toBeDefined();
+  });
+
+  it('requires the parameters the extension requires, and rejects the keywords it does not declare', () => {
+    expect(parseTemplateLayout('@mine { } @cond { }', registry)).toBeUndefined();
+    expect(parseTemplateLayout('@mine { } @unknown { }', registry)).toBeUndefined();
+    expect(parseTemplateLayout('@mine { }', undefined)).toBeUndefined();
+  });
+
+  it('reads the layout an extension describes for a block reading its own lexer state, with no parameters and no branch by default', () => {
+    expect(parseTemplateLayout('@own { a }', registry)).toBeUndefined();
+    expect(parseTemplateLayout('@own (b) { a }', registry)).toBeDefined();
   });
 });

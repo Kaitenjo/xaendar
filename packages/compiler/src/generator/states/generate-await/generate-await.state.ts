@@ -67,7 +67,7 @@ export async function generateAwait(node: AwaitNode, parentNode: string, index: 
 
     // An error its content does not read is neither declared nor kept (see `readsName`)
     const { name } = error;
-    const reads = readsName(error.children, name);
+    const reads = readsName(error.children, name, generatorContext.registry);
     const errorMembers = new Array<string>();
     const described = describeBranch(error, getBlockIdentifier('error', parentNode, index), errorMembers, generatorContext, contentAnchor, reads);
     if (reads) {

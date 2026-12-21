@@ -1,3 +1,10 @@
 export * from './compile-server/compile-server';
 export * from './server-dependencies/server-dependencies.utils';
 export type * from './types/server-compile-options.type';
+export type * from './server-generator/types/generate-children.type';
+export type * from './server-generator/types/server-code-piece.type';
+export type * from './server-generator/types/server-extension-function.type';
+export type * from './server-generator/types/server-function-to-process.type';
+export type * from './server-generator/types/server-parent.type';
+export type * from './server-generator/types/server-transition-function.type';
+export type * from './server-generator/types/server-transition-result.type';

@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '../extension/registry/extension-registry.model';
 import { ContextCache } from './context-cache.type';
 import type { SecurityOptions } from './security-options.type';
 
@@ -92,6 +93,11 @@ export type CompileOptions = {
    * attributes holding URLs, which the runtime checks as the project asks. Defaults to none of them set.
    */
   security?: SecurityOptions;
+  /**
+   * The extensions of the compilation (see `createRegistry`): the syntax they add is parsed, type-checked and generated
+   * by the functions they give. Without them the template is compiled as it always was.
+   */
+  extensions?: ExtensionRegistry;
   /**
    * Optional caching layer for component and directive metadata.
    *

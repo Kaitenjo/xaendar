@@ -6,6 +6,8 @@ import { ASTNodeType } from '../parser/types/node.enum';
 import type { ContextCache } from '../types/context-cache.type';
 import type { ImportedSymbol } from '../types/imported-symbol.type';
 import { compile, parseTemplate, typeCheckTemplate, typeCheckTemplateTolerant } from './compile';
+import { createRegistry } from '../extension/utils/create-registry/create-registry.utils';
+import { fakeExtension } from '../testing/fake-extension/fake-extension.constant';
 
 const component = { type: 'component', selector: 'a-b', className: 'AB', modulePath: '/base/a-b.ts', properties: new Map(), events: new Map() };
 const createCache = () => ({ getOrInsert: vi.fn(async () => component as never), getImport: vi.fn(async () => component as never), set: vi.fn() }) satisfies ContextCache;
@@ -476,5 +478,60 @@ describe('compile imported symbols', () => {
 
     await expect(compile(source, { baseDir: '/base', cache: createSymbolCache() })).rejects.toThrow(`"${name}" is reserved in templates`);
     await expect(compile(source, { signals: [], templateDir: '/base', cache: createSymbolCache() })).rejects.toThrow(`"${name}" is reserved in templates`);
+  });
+});
+
+describe('compile with extensions', () => {
+  /**
+   * Templates of every construct of the compiler: the same code, tree and type-check without extensions as with a registry
+   * holding none.
+   */
+  const CORPUS = [
+    'text <b>bold</b> { name() }',
+    '<p class="{ a() }" title="{ name() }" (click)="go($event)"></p>',
+    '@import { A } from \'./a\';\n<a-b></a-b>',
+    '@if (a()) { x } @else if (b()) { y } @else { z }',
+    '@for (item of items(); track item.id; i = $index) { {item} } @empty { none }',
+    '@switch (a()) { @case (1) { one } @default { other } }',
+    '@let total = a() + 1; { total }',
+    '<template row(x: number)>{ x }</template>@render row(1)',
+    '@try { x } @catch (error) { { error } }',
+    '@defer (idle) { <p></p> } @placeholder { p } @loading { l } @error { e }',
+    '@hydrate (idle) { x } @client { y } @placeholder { z }',
+    '<input #field /><p @if (a()) { title="x" } @else { title="y" } @switch (b()) { @case (1) { id="z" } }></p>',
+    '@await (res()) { ok } @loading { wait } @error (error) { { error } }'
+  ];
+  const cache = { getOrInsert: async () => ({ type: 'component', selector: 'a-b', className: 'AB', modulePath: '/base/a-b.ts', properties: new Map(), events: new Map() }) as never, getImport: async () => ({ type: 'component', selector: 'a-b', className: 'AB', modulePath: '/base/a-b.ts', properties: new Map(), events: new Map() }) as never, set: vi.fn() };
+  const options = { baseDir: '/base', signals: ['a', 'b', 'items', 'name', 'res'], cache };
+
+  it.each(CORPUS)('compiles %j to the same code, tree and type-check with an empty registry', async template => {
+    const empty = createRegistry();
+
+    expect(parseTemplate(template, empty)).toEqual(parseTemplate(template));
+    const [plain, extended] = await Promise.all([compile(template, options), compile(template, { ...options, extensions: empty })]);
+    expect(extended).toEqual(plain);
+    // The code alone, and the type-check alone
+    expect(await compile(template, { signals: options.signals, cache, extensions: empty })).toBe(await compile(template, { signals: options.signals, cache }));
+    expect(await compile(template, { baseDir: '/base', cache, extensions: empty })).toEqual(await compile(template, { baseDir: '/base', cache }));
+  });
+
+  it('keeps the nodes it parses by the source and the extensions, so that a template is read as the extensions of the moment read it', () => {
+    const template = '@shout (a) { }';
+    const other = createRegistry([{ ...fakeExtension }]);
+
+    expect(parseTemplate(template, createRegistry([fakeExtension]))[0]).toMatchObject({ kind: 'shout' });
+    expect(() => parseTemplate(template)).toThrow('Unknown flow-control keyword');
+    expect(parseTemplate(template, other)[0]).toMatchObject({ kind: 'shout' });
+    expect(parseTemplate(template, other)).toBe(parseTemplate(template, other));
+    expect(parseTemplate(template, other)).not.toBe(parseTemplate(template, createRegistry([fakeExtension])));
+  });
+
+  it('type-checks and generates the nodes of the extensions given', async () => {
+    const extensions = createRegistry([fakeExtension]);
+    const typed = await compile('@bang 2;', { baseDir: '/base', cache, extensions });
+    const generated = await compile('@bang 2;', { signals: [], cache, extensions });
+
+    expect(typed.text).toContain('// @bang 2');
+    expect(generated).toContain('_shoutBang(root, context, 2, null);');
   });
 });

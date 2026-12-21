@@ -1,3 +1,5 @@
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
+import { getNodeScopes } from '../../../extension/utils/node-scopes/node-scopes.utils';
 import type { ASTNode } from '../../../parser/types/ast.type';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 
@@ -10,15 +12,16 @@ import { ASTNodeType } from '../../../parser/types/node.enum';
  *
  * @param nodes - The nodes.
  * @param visit - The function called with each node.
+ * @param registry - The extensions, which tell the nodes of an extension holds.
  */
-export function visitNodes(nodes: readonly ASTNode[], visit: (node: ASTNode) => void): void {
+export function visitNodes(nodes: readonly ASTNode[], visit: (node: ASTNode) => void, registry?: ExtensionRegistry): void {
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
     visit(node);
 
-    const nested = getNestedNodes(node);
+    const nested = getNestedNodes(node, registry);
     for (let j = 0; nested && j < nested.length; j++) {
-      visitNodes(nested[j], visit);
+      visitNodes(nested[j], visit, registry);
     }
   }
 }
@@ -27,9 +30,10 @@ export function visitNodes(nodes: readonly ASTNode[], visit: (node: ASTNode) => 
  * Returns the lists of nodes nested in a node.
  *
  * @param node - The node.
+ * @param registry - The extensions.
  * @returns The lists, `undefined` when it holds none.
  */
-function getNestedNodes(node: ASTNode): Array<readonly ASTNode[]> | undefined {
+function getNestedNodes(node: ASTNode, registry?: ExtensionRegistry): Array<readonly ASTNode[]> | undefined {
   switch (node.type) {
     case ASTNodeType.Client:
       return node.placeholder ? [node.children, node.placeholder.children] : [node.children];
@@ -70,6 +74,9 @@ function getNestedNodes(node: ASTNode): Array<readonly ASTNode[]> | undefined {
     case ASTNodeType.Template:
     case ASTNodeType.Hydrate:
       return [node.children];
+
+    case ASTNodeType.Extension:
+      return getNodeScopes(node, registry).scopes.map(({ nodes }) => nodes);
 
     default:
       return undefined;

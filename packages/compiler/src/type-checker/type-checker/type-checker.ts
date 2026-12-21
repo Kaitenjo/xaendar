@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model.js';
 import type { ASTNode } from '../../parser/types/ast.type.js';
 import { ASTNodeType } from '../../parser/types/node.enum.js';
 import { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type.js';
@@ -94,10 +95,13 @@ export class TypeChecker {
   /**
    * @param _input - Raw template source string, used only to slice diagnostic spans into error messages.
    * @param _ast   - Parsed AST produced by the `Parser` for this template.
+   * @param _registry - The extensions, whose nodes are type-checked by the functions they give. Without one the template
+   *   is checked as it always was.
    */
   constructor(
     private _input: string,
     private _ast: ASTNode[],
+    private _registry?: ExtensionRegistry
   ) { }
 
   /**
@@ -172,6 +176,10 @@ export class TypeChecker {
    * @throws The error of the first node failing, when the errors are not being collected.
    */
   private _generate(metadatas: ComponentOrDirectiveMetadata[], shadowingMembers: readonly string[], customElements: readonly string[], symbols: readonly SymbolImport[], reactiveMembers: readonly string[], ssr: boolean | undefined, strictEvents: boolean, rejectUnsafeBindings: boolean): TypeCheckResult {
+    if (this._registry) {
+      this._context.registry = this._registry;
+    }
+
     this._context.addImport(...metadatas);
     this._context.addSymbolImport(...symbols);
     for (let i = 0; i < shadowingMembers.length; i++) {
@@ -184,10 +192,10 @@ export class TypeChecker {
       this._context.addSignalClassField(reactiveMembers[i]);
     }
 
-    this._report(checkVariableOrder(this._ast));
-    this._report(checkTriggerTargets(this._ast));
+    this._report(checkVariableOrder(this._ast, this._registry));
+    this._report(checkTriggerTargets(this._ast, this._registry));
     if (ssr === false) {
-      this._report(checkServerBlocks(this._ast));
+      this._report(checkServerBlocks(this._ast, this._registry));
     }
 
     const imports = this._ast.filter(node => node.type === ASTNodeType.Import).flatMap(node => this._processNode(node, this._context));
@@ -275,7 +283,7 @@ export class TypeChecker {
    * taking any arguments: its scope declares the template at its start from the function (see `declareTemplate`).
    */
   private _processNode = (node: ASTNode, context: TypeCheckContext): Line[] => {
-    const state = this._states[node.type];
+    const state = node.type === ASTNodeType.Extension ? context.registry.getTypeChecker(node) : this._states[node.type];
 
     if (!state) {
       throw new Error(`No transition function for ASTNode of type ${ASTNodeType[node.type]}`, { cause: node.span })

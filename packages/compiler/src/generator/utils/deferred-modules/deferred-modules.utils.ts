@@ -1,4 +1,5 @@
 import type { ASTNode } from '../../../parser/types/ast.type';
+import { getNodeScopes } from '../../../extension/utils/node-scopes/node-scopes.utils';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import type { ConditionalBindingBranchNode } from '../../../parser/types/nodes/conditional-binding-branch-node.type';
 import type { DeferNode } from '../../../parser/types/nodes/defer-node.type';
@@ -167,6 +168,15 @@ export function collectTags(nodes: readonly ASTNode[], eager: Set<string>, defer
       case ASTNodeType.Client:
         collectTags(node.children, eager, deferred, generatorContext, current);
         break;
+
+      // What a node of an extension renders, where it is
+      case ASTNodeType.Extension: {
+        const { scopes } = getNodeScopes(node, generatorContext.registry);
+        for (let j = 0; j < scopes.length; j++) {
+          collectTags(scopes[j].nodes, eager, deferred, generatorContext, current);
+        }
+        break;
+      }
 
       default:
         // Texts, interpolations, imports, @render and @let render no component

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getKeywordContext } from './keyword-context.utils';
+import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
 
 /**
  * Returns the keyword context at the end of a template, as `keywords@start-end`.
@@ -159,5 +160,29 @@ describe('getKeywordContext', () => {
     ['a template that cannot be lexed', '<b (click="@']
   ])('finds no keyword in %s', (_name, template) => {
     expect(contextOf(template)).toBeUndefined();
+  });
+});
+
+describe('getKeywordContext with extensions', () => {
+  const registry = createRegistry([{
+    name: 'x',
+    apiVersion: 1,
+    lexer: { blocks: [{ keyword: 'mine', parameters: 'none' }, { keyword: 'bind', parameters: 'none' }] },
+    typeCheck: { mine: () => [], bind: () => [] },
+    clientGenerator: { mine: async () => undefined, bind: async () => undefined },
+    editor: { keywords: [{ keyword: 'bind', context: 'binding' }] }
+  }]);
+
+  it('proposes the keywords of the blocks an extension declares in the content, and the ones it gives for the bindings of a tag', () => {
+    const content = getKeywordContext('<p></p>\n@', 9, registry);
+    const binding = getKeywordContext('<p @', 4, registry);
+
+    expect(content?.extensions).toEqual([{ extension: 'x', keyword: 'mine', context: 'content' }]);
+    expect(binding?.extensions).toEqual([{ extension: 'x', keyword: 'bind', context: 'binding' }]);
+  });
+
+  it('proposes none for an extension without keywords, nor without extensions', () => {
+    expect(getKeywordContext('<p></p>\n@', 9, createRegistry([{ name: 'y', apiVersion: 1 }]))).toEqual({ keywords: expect.any(Array), span: { start: 8, end: 9 } });
+    expect(getKeywordContext('<p></p>\n@', 9)?.extensions).toBeUndefined();
   });
 });

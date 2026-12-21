@@ -1,6 +1,9 @@
 import { ASTNodeType, parseTemplate, TemplateError, type ASTNode, type ComponentMetadata, type ContextCache, type DirectiveMetadata, type SymbolImport } from '@xaendar/compiler';
 import { describe, expect, it } from 'vitest';
 import { ServerGenerator } from './server-generator';
+import { compileWith, fakeExtension } from '@xaendar/compiler/testing';
+import { createRegistry } from '@xaendar/compiler';
+import { compileServer } from '../../compile-server/compile-server';
 
 const cache = {} as ContextCache;
 
@@ -369,5 +372,50 @@ describe('ServerGenerator of an exhaustive @switch', () => {
     const exhaustive = '<p>@switch (m) { @case (1) { <b></b> } @default never; }</p><i @switch (m) { @case (1) { title="a" } @default never; }></i>';
 
     expect(generate(exhaustive)).toBe(generate(exhaustive.replace(/ @default never;/g, '')));
+  });
+});
+
+describe('ServerGenerator with extensions', () => {
+  const registry = createRegistry([fakeExtension]);
+  const generateWith = (source: string, signals: string[] = []) => new ServerGenerator(source, parseTemplate(source, registry), cache, registry).generate(signals);
+
+  it('writes the code of the nodes of an extension with the functions it gives, and imports the helpers it names, after the ones of the runtime', () => {
+    const code = generateWith('@shout (name()) { <b>{loud}</b> } @other { nobody }@bang 2;', ['name']);
+
+    expect(code).toContain('import { _shoutUpper } from \'@acme/fake/server\';');
+    expect(code.indexOf('@acme/fake/server')).toBeGreaterThan(code.indexOf('@xaendar/ssr'));
+    expect(code).toContain('const shout0$loud = _shoutUpper(this.name());');
+    expect(code).toContain('shout0.call(this, out, context, shout0$loud);');
+    expect(code).toContain('function shout0(out, parentContext, loud) {');
+    expect(code).toContain('function shoutOther0(out, parentContext) {');
+    expect(code).toContain('out.push(\'!!\')');
+  });
+
+  it('writes the same code as without the registry for a template using no extension', () => {
+    const source = '<p>{ title() }</p>@if (a) { x } @else { y }';
+
+    expect(new ServerGenerator(source, parseTemplate(source), cache, registry).generate(['title'])).toBe(generate(source, ['title']));
+  });
+
+  it('imports no helper of an extension the template does not use', () => {
+    expect(generateWith('<p>x</p>')).not.toContain('@acme/fake');
+  });
+
+  it('is not built for an extension registering a node without a function for the server', () => {
+    const extension = { ...fakeExtension, name: 'client-only', serverGenerator: undefined, lexer: { blocks: [{ keyword: 'only' }] }, typeCheck: { only: () => [] }, clientGenerator: { only: async () => undefined } };
+    const source = '<p></p>';
+
+    expect(() => new ServerGenerator(source, parseTemplate(source), cache, createRegistry([extension as never]))).toThrow('Extension "client-only" registers the node "only" without a generator for the server: add serverGenerator.only, or the template cannot be rendered on the server');
+  });
+
+  it('writes the code the extension gives with the client of the same template, coherent with it', async () => {
+    const { client, server, diagnostics } = await compileWith([fakeExtension], '@shout (name()) { {loud} } @other { x }', { signals: ['name'], server: compileServer });
+
+    expect(diagnostics).toEqual([]);
+    // The functions the server writes have the names and the parameters the client gives, which the same markers hydrate
+    for (const name of ['shout0', 'shoutOther0']) {
+      expect(client).toContain(`function ${name}(`);
+      expect(server).toContain(`function ${name}(`);
+    }
   });
 });

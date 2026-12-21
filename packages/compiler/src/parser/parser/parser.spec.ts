@@ -5,6 +5,8 @@ import { Token } from '../../lexer/types/token.type';
 import { TemplateError } from '../../models/template-error/template-error.model';
 import { ASTNodeType } from '../types/node.enum';
 import { Parser } from './parser';
+import { createRegistry } from '../../extension/utils/create-registry/create-registry.utils';
+import { LexerState } from '../../lexer/types/lexer-state.enum';
 
 const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse();
 
@@ -289,5 +291,21 @@ describe('Parser', () => {
     }
 
     expect(message.match(/\[Parser\]/g)).toHaveLength(1);
+  });
+});
+
+describe('Parser with extensions', () => {
+  it('rejects a token of an extension that no parser function and no block reads', () => {
+    const registry = createRegistry([{
+      name: 'x',
+      apiVersion: 1,
+      lexer: { blocks: [{ keyword: 'own', state: 'own' }], states: { own: () => ({ state: LexerState.TEXT, tokens: [{ type: TokenType.EXTENSION, extension: 'x', kind: 'stray', span: { start: 5, end: 6 } }] }) } },
+      parser: { own: (cursor) => { cursor.advance(); return { type: ASTNodeType.Extension, extension: 'x', kind: 'own', parameters: [], children: [], branches: [], data: {} } as never; } },
+      typeCheck: { own: () => [] },
+      clientGenerator: { own: async () => undefined }
+    }]);
+    const template = '@own ';
+
+    expect(() => new Parser(template, new Lexer(template, registry).tokenize(), registry).parse()).toThrow(TemplateError);
   });
 });
