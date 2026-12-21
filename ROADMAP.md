@@ -319,9 +319,9 @@ handled with SSR, type-checking of the parameters of each message by the languag
 - `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
   `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
 
-**Steps.**
+**Steps.** (Step 1 is done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the guide page waits for step 7.)
 
-1. `@xaendar/i18n` with the formatters and the `locale` signal (useful before any translation).
+1. ~~`@xaendar/i18n` with the formatters and the `locale` signal~~ (useful before any translation).
 2. compiler: `i18n`, `i18n.<attribute>`, `@plural`, `@select` parsed, ids, placeholders, type-check; both generators
    writing the source message.
 3. compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.

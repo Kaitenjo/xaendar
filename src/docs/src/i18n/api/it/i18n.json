@@ -1,0 +1,121 @@
+{
+  "locale": {
+    "summary": "Il locale dell’applicazione, un tag BCP 47, come signal di sola lettura.",
+    "description": "<p>Un tag nella sua forma canonica (<code>'it'</code>, <code>'en-GB'</code>). Finché <a href=\"/it/reference/api/i18n/setLocale\"><code>setLocale()</code></a> non ne dà uno è il <code>lang</code> del documento, altrimenti la lingua del browser, altrimenti <code>'en'</code>, letto alla prima lettura del signal, mai quando il modulo viene caricato. I formattatori lo leggono se non ricevono un <code>locale</code>, quindi un binding che ne chiama uno formatta di nuovo quando cambia.</p>",
+    "usage": {
+      "switching": {
+        "title": "Cambiare lingua",
+        "body": "<p>Un <code>effect</code> o un binding che legge <code>locale()</code> riparte quando <code>setLocale()</code> lo cambia.</p>"
+      }
+    }
+  },
+  "setLocale": {
+    "summary": "Cambia il locale dell’applicazione.",
+    "description": "<p>I binding che leggono <a href=\"/it/reference/api/i18n/locale\"><code>locale</code></a>, e i formattatori senza un <code>locale</code> proprio, lo seguono. Cambia solo il signal: non scrive il <code>lang</code> del documento. Lancia un <code>RangeError</code> per un tag che non è un tag di lingua, lasciando il locale com’era.</p>",
+    "members": {
+      "tag": "<p>Un tag di lingua BCP 47 (<code>'it'</code>, <code>'en-gb'</code>, scritto in qualsiasi caso), oppure <code>undefined</code> per tornare al locale dell’ambiente.</p>"
+    },
+    "usage": {
+      "switching": {
+        "title": "Cambiare lingua",
+        "body": "<p>Il tag è tenuto nella sua forma canonica; <code>undefined</code> torna al <code>lang</code> del documento.</p>"
+      }
+    }
+  },
+  "formatNumber": {
+    "summary": "Formatta un numero per il locale dell’applicazione.",
+    "description": "<p>Sopra <code>Intl.NumberFormat</code>, la cui istanza è creata una sola volta per ogni locale e opzioni. Formatta con il <code>locale</code> delle sue opzioni, altrimenti con il signal <a href=\"/it/reference/api/i18n/locale\"><code>locale</code></a>, che un effect o un binding che la chiama legge: formatta di nuovo quando il locale cambia. Scrivi le opzioni di un template così come sono: le stesse opzioni, in qualsiasi ordine, condividono un solo formattatore.</p>",
+    "members": {
+      "value": "<p>Il numero. <code>null</code> e <code>undefined</code>, come una risorsa non ancora caricata, danno una stringa vuota.</p>",
+      "options": "<p>Le opzioni di <code>Intl.NumberFormat</code> (<code>maximumFractionDigits</code>, <code>notation</code>, <code>style: 'unit'</code>…) e un <code>locale</code>.</p>"
+    },
+    "usage": {
+      "template": {
+        "title": "In un template",
+        "body": "<p>Le funzioni si importano con <code>@import</code> e si chiamano in qualsiasi espressione del template.</p>"
+      }
+    }
+  },
+  "formatCurrency": {
+    "summary": "Formatta un importo di denaro per il locale dell’applicazione.",
+    "description": "<p><a href=\"/it/reference/api/i18n/formatNumber\"><code>formatNumber()</code></a> con lo stile <code>currency</code>. Lancia un <code>RangeError</code> per una valuta che non è un codice ISO 4217.</p>",
+    "members": {
+      "value": "<p>L’importo. <code>null</code> e <code>undefined</code> danno una stringa vuota.</p>",
+      "currency": "<p>Il codice ISO 4217 della valuta: <code>'EUR'</code>, <code>'USD'</code>.</p>",
+      "options": "<p>Le opzioni di <code>Intl.NumberFormat</code> (<code>currencyDisplay</code>, <code>minimumFractionDigits</code>…) e un <code>locale</code>.</p>"
+    },
+    "usage": {
+      "template": {
+        "title": "In un template",
+        "body": "<p>L’importo di ogni riga, nella valuta dell’ordine.</p>"
+      }
+    }
+  },
+  "formatPercent": {
+    "summary": "Formatta un rapporto come percentuale per il locale dell’applicazione.",
+    "description": "<p><a href=\"/it/reference/api/i18n/formatNumber\"><code>formatNumber()</code></a> con lo stile <code>percent</code>: <code>0.25</code> è 25%.</p>",
+    "members": {
+      "value": "<p>Il rapporto. <code>null</code> e <code>undefined</code> danno una stringa vuota.</p>",
+      "options": "<p>Le opzioni di <code>Intl.NumberFormat</code> (<code>maximumFractionDigits</code>…) e un <code>locale</code>.</p>"
+    }
+  },
+  "formatDate": {
+    "summary": "Formatta una data, un’ora o entrambe per il locale dell’applicazione.",
+    "description": "<p>Sopra <code>Intl.DateTimeFormat</code>, come <a href=\"/it/reference/api/i18n/formatNumber\"><code>formatNumber()</code></a> sopra <code>Intl.NumberFormat</code>. Senza opzioni scrive solo la data, in numeri. Lancia un <code>RangeError</code> per una <code>Date</code> non valida.</p>",
+    "members": {
+      "value": "<p>La <code>Date</code>, o il suo tempo in millisecondi. <code>null</code> e <code>undefined</code> danno una stringa vuota.</p>",
+      "options": "<p>Le opzioni di <code>Intl.DateTimeFormat</code> (<code>dateStyle</code>, <code>timeStyle</code>, <code>timeZone</code>, <code>month: 'long'</code>…) e un <code>locale</code>.</p>"
+    },
+    "usage": {
+      "template": {
+        "title": "In un template",
+        "body": "<p>La data dell’ordine, scritta per esteso per il locale.</p>"
+      }
+    }
+  },
+  "formatRelativeTime": {
+    "summary": "Formatta una distanza nel tempo da adesso: «tra 3 giorni», «ieri».",
+    "description": "<p>Sopra <code>Intl.RelativeTimeFormat</code>. Scrive la distanza che riceve e non legge mai l’orologio: la calcola l’applicazione, che decide quando ricalcolarla.</p>",
+    "members": {
+      "value": "<p>La distanza, negativa per il passato. <code>null</code> e <code>undefined</code> danno una stringa vuota.</p>",
+      "unit": "<p>L’unità della distanza: <code>'second'</code>, <code>'minute'</code>, <code>'hour'</code>, <code>'day'</code>, <code>'week'</code>, <code>'month'</code>, <code>'quarter'</code> o <code>'year'</code>.</p>",
+      "options": "<p>Le opzioni di <code>Intl.RelativeTimeFormat</code> (<code>numeric: 'auto'</code> per «ieri», <code>style</code>) e un <code>locale</code>.</p>"
+    }
+  },
+  "formatList": {
+    "summary": "Unisce gli elementi di un elenco come fa una frase: «rosso, verde e blu».",
+    "description": "<p>Sopra <code>Intl.ListFormat</code>.</p>",
+    "members": {
+      "items": "<p>Gli elementi, qualsiasi iterabile di stringhe. <code>null</code> e <code>undefined</code> danno una stringa vuota.</p>",
+      "options": "<p>Le opzioni di <code>Intl.ListFormat</code> (<code>type: 'disjunction'</code> per «o», <code>style</code>) e un <code>locale</code>.</p>"
+    },
+    "usage": {
+      "template": {
+        "title": "In un template",
+        "body": "<p>I tag dell’ordine, come una frase.</p>"
+      }
+    }
+  },
+  "pluralCategory": {
+    "summary": "Dice quale forma plurale del locale prende un numero.",
+    "description": "<p>Sopra <code>Intl.PluralRules</code>: <code>'zero'</code>, <code>'one'</code>, <code>'two'</code>, <code>'few'</code>, <code>'many'</code> o <code>'other'</code>, quelle che il locale ha. Sceglie il testo di un plurale scritto a mano: un locale ha più forme delle due dell’inglese.</p>",
+    "members": {
+      "value": "<p>Il numero.</p>",
+      "options": "<p>Le opzioni di <code>Intl.PluralRules</code> (<code>type: 'ordinal'</code> per 1º, 2º, 3º; le cifre) e un <code>locale</code>.</p>"
+    },
+    "usage": {
+      "forms": {
+        "title": "Forme plurali",
+        "body": "<p>Le forme cardinali per impostazione predefinita; <code>type: 'ordinal'</code> dà quelle ordinali.</p>"
+      }
+    }
+  },
+  "FormatOptions": {
+    "summary": "Le opzioni di un formattatore: quelle del suo formattatore Intl e un locale.",
+    "description": "<p>Ogni formattatore di <code>@xaendar/i18n</code> riceve le opzioni del formattatore <code>Intl</code> che costruisce, più un <code>locale</code>.</p>",
+    "members": {
+      "Options": "<p>Le opzioni del formattatore <code>Intl</code>: <code>Intl.NumberFormatOptions</code>, <code>Intl.DateTimeFormatOptions</code>…</p>",
+      "locale": "<p>Il tag BCP 47 con cui formattare. Senza, il formattatore legge il signal <a href=\"/it/reference/api/i18n/locale\"><code>locale</code></a>, quindi il binding che lo chiama formatta di nuovo quando il locale cambia.</p>"
+    }
+  }
+}

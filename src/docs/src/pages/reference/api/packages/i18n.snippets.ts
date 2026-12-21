@@ -1,0 +1,47 @@
+import type { SourceFile } from '../../../../core/sources/source-files.utils';
+
+/**
+ * The snippet `order-summary.xd.component.html`, shown by the API reference of i18n.
+ */
+export const ORDER_SUMMARY: SourceFile = {
+  name: 'order-summary.xd.component.html',
+  lang: 'html',
+  code: `@import { formatCurrency, formatDate, formatList } from '@xaendar/i18n'
+
+<h2>{formatDate(order.date, { dateStyle: 'long' })}</h2>
+<ul>
+  @for (line of order.lines; track line.id) {
+    <li>{line.name}: {formatCurrency(line.price, 'EUR')}</li>
+  }
+</ul>
+<p>{formatList(order.tags)}</p>`
+};
+
+/**
+ * The snippet `language-switch.ts`, shown by the API reference of i18n.
+ */
+export const LANGUAGE_SWITCH: SourceFile = {
+  name: 'language-switch.ts',
+  lang: 'ts',
+  code: `import { effect } from '@xaendar/core/signals';
+import { locale, setLocale } from '@xaendar/i18n';
+
+effect(() => console.log(locale())); // 'en'
+
+setLocale('it'); // logs 'it': the bindings reading \`locale\`, and the formatters, follow
+setLocale(undefined); // back to the lang of the document`
+};
+
+/**
+ * The snippet `plural.ts`, shown by the API reference of i18n.
+ */
+export const PLURAL: SourceFile = {
+  name: 'plural.ts',
+  lang: 'ts',
+  code: `import { pluralCategory } from '@xaendar/i18n';
+
+pluralCategory(1, { locale: 'en' }); // 'one'
+pluralCategory(2, { locale: 'en' }); // 'other'
+pluralCategory(3, { locale: 'ar' }); // 'few'
+pluralCategory(2, { locale: 'en', type: 'ordinal' }); // 'two': 2nd`
+};

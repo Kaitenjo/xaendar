@@ -2941,6 +2941,7 @@
           "@xaendar/router/testing": "The helpers of the specs of an application routed by @xaendar/router: startRouter starting the routes, guardContext and preloadParent calling a guard or a preload alone, checkRoutes and checkLinks checking a table, and FakeNavigation, the Navigation API happy-dom lacks.",
           "@xaendar/router-directives": "@@routerLink, the link to a route of @xaendar/router: its href with the base and the query, the active class and aria-current, the options of a navigation, on any element.",
           "@xaendar/http": "HTTP: httpResource, a resource fetching a request, the HttpClient with its interceptors given through provideHttp, and on the server the origin of the site, the cookies of the page and the responses transferred to the browser.",
+          "@xaendar/i18n": "Internationalization: the locale as a signal, and the formatters of numbers, currencies, percentages, dates, relative times and lists over Intl, which follow it.",
           "@xaendar/build-tools": "The Vite plugin compiling templates and stylesheets, for the browser and for the server, and its options.",
           "@xaendar/ssr": "Server-side rendering: renderPage, which renders a component to HTML with declarative shadow roots and gives the status, the redirect and the title of the response, renderToString, its HTML alone, and the type of their inputs.",
           "@xaendar/ssr/dom": "The server DOM, installed by loadServerDom: the HTMLElement and the customElements the modules of the components need in Node.",
