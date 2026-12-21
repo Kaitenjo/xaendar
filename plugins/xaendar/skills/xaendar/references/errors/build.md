@@ -224,6 +224,56 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The xaendar.manifest of the package.json of a library points outside the package, or is not a ./ path.
 - **Fix:** Point it at ./xaendar-manifest.json, as xd build writes it.
 
+### `Error: Cannot find the compiler extension ./tools/audit.js (compilerExtensions of xaendar.json), <path>/tools/audit.js: write the path of its module relative to the folder of xaendar.json, e.g. "./tools/compiler-extension.js"`
+
+- **Cause:** A path starting with `.` in `compilerExtensions` of xaendar.json that leads to no file (the module is not built yet, or the path is relative to another folder). The failure stops `xd start`, `build`, `test`, `preview` and `prerender` (the plugin loads the extensions when it starts), printed as an error with its stack.
+- **Fix:** Write the path of the built JavaScript module from the folder of xaendar.json, and build it before the command.
+
+### `Error: Cannot find the compiler extension @acme/shout (compilerExtensions of xaendar.json): install the package, and declare its module in its package.json as "xaendar": { "compilerExtension": "./compiler.js" } (or list the path of a file, e.g. "./tools/compiler-extension.js")`
+
+- **Cause:** A package name in `compilerExtensions` that is not installed (from the folder of xaendar.json), or whose package.json has no `xaendar.compilerExtension`.
+- **Fix:** Install the package, or declare its module in its package.json (`"xaendar": { "compilerExtension": "./dist/compiler.js" }`), or list a file instead.
+
+### `Error: The compiler extension of @acme/shout, ../compiler.js, is not a file of the package: write xaendar.compilerExtension of its package.json as a path inside it, e.g. ./compiler.js`
+
+- **Cause:** The `xaendar.compilerExtension` of the package.json of a dependency (or of a package listed) is not a `./` path inside the package: it leads out of it, or is absolute.
+- **Fix:** Write it as a path of a file of the package, `./dist/compiler.js`. If the package is someone else's, report it, or list a file of the project in `compilerExtensions`.
+
+### `Error: Cannot find the compiler extension of @acme/shout, <path>/node_modules/@acme/shout/dist/compiler.js: build the package, or write xaendar.compilerExtension of its package.json as the path of its module`
+
+- **Cause:** The file `xaendar.compilerExtension` names does not exist: the package was not built before it is used (a workspace package), or the path is wrong.
+- **Fix:** Build the package, or fix the path.
+
+### `Error: The compiler extension "@acme/shout" is provided twice, by ./tools/shout.js (compilerExtensions of xaendar.json), <path>, and by @acme/shout (dependency), <path>: list or install it once`
+
+- **Cause:** Two modules export an extension with the same name: one listed in xaendar.json (by a path) and the one of a dependency, or the same extension from two packages. A name listed by package and installed is loaded once, not an error.
+- **Fix:** Remove one of them: list the extension once, or let the dependency provide it.
+
+### `Error: Cannot load the compiler extension of @acme/shout (dependency), <path>: Extension "@acme/shout" is written for the API 2 of the compiler, which provides the API 1: update the extension, or the compiler`
+
+- **Cause:** The extension declares an `apiVersion` other than the `EXTENSION_API_VERSION` of the compiler installed (`defineExtension` throws as the module is imported). The prefix `Cannot load the compiler extension of …` wraps any error the module throws, or fails to import (a missing dependency of the extension, a syntax error).
+- **Fix:** Update the extension or the compiler so that they share the version of the API; for another error, fix what the message after the colon says.
+
+### `Error: The compiler extension of @acme/shout (dependency), <path>, exports none: export default defineExtension({ name: '@acme/fake', apiVersion: EXTENSION_API_VERSION, … }), or an array of them`
+
+- **Cause:** The module the package declares has no default export (nor an `extensions` export): the path points to another file, or the export is named.
+- **Fix:** Default-export what `defineExtension` returns, or an array of them.
+
+### `Error: The compiler extension of @acme/shout (dependency), <path>, is not valid: Extension "@acme/shout" registers the node "shout" without a type-check: add typeCheck.shout`
+
+- **Cause:** The registry of an extension is rejected: `…is not valid: <reason>` names the one extension. The reasons: a node without a parser (`without a parser: declare a block of this kind in lexer.blocks, or add parser.<kind>`), a type-check (`add typeCheck.<kind>`) or a generator for the browser (`add clientGenerator.<kind>`); a keyword that is not lower case letters or that the compiler uses (`@if`, `@for`, `@else`…: name it `@myif`); an attribute name that is not lower case letters, digits and `-` or that the compiler uses (`class`, `style`, `part`, `attr`, `is`); a block reading a lexer state it does not declare (`add it to lexer.states`); a state named with a colon; `runtimeImports` without a module; an object that is no extension (no `name` or `apiVersion`).
+- **Fix:** Do what the message says. Every kind of node needs a parser (a declared block, or `parser.<kind>`), `typeCheck.<kind>`, `clientGenerator.<kind>` and `serverGenerator.<kind>`.
+
+### `Error: The compiler extensions of the project cannot be used together: Extension "@acme/other" declares the keyword @shout, which the extension "@acme/shout" declares already: a keyword belongs to one extension`
+
+- **Cause:** Each extension is valid alone, but two of the project clash: the same keyword (`declares the keyword @shout, which … declares already`) or the same reserved attribute (`reserves the attribute "audit", which the extension … reserves already: an attribute belongs to one extension`).
+- **Fix:** Remove one of the extensions, or rename the keyword or the attribute of the one the project writes.
+
+### `Error: Extension "@acme/shout" registers the node "shout" without a generator for the server: add serverGenerator.shout, or the template cannot be rendered on the server`
+
+- **Cause:** A project rendering on the server (`ssr`) compiles a template for the server with an extension whose node kind has a client generator and no server one: the registry checks the server stage only when the server generator is built.
+- **Fix:** Add `serverGenerator.<kind>`, keeping the names and the scopes of the functions the browser's generator writes.
+
 ### `Selector "ui-card" of component "CardComponent" - <path> is already used by a component of @acme/ui. Custom element names must be unique.`
 
 - **Cause:** A component of the project declares a selector that a compiled library it depends on defines, also one the library uses without exporting it. With xd build of a library, the compiled libraries are the ones its package.json depends on and the builds of the libraries of the workspace it depends on. A directive gets the same message, ending with Directive selectors must be unique.
@@ -290,6 +340,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** A field of xaendar.json the commands read holds a value of another type: here a route where a list of routes is expected. The message names the field, with its object (ssr.prerender, libs["@acme/ui"].root), and what it holds.
 - **Fix:** Give the field a value of its type: "prerender": ["/about"], or true for the route table of the entry.
+
+### `✖  Invalid compilerExtensions in <path>: expected an array of the names of packages or of paths starting with "." that are not empty, as ["@acme/xaendar-forms", "./tools/compiler.js"].`
+
+- **Cause:** The `compilerExtensions` of xaendar.json is not a list of non-empty strings (a string instead of an array, an empty name, a number).
+- **Fix:** Write a list of names of packages and of paths starting with a dot: `"compilerExtensions": ["@acme/shout", "./tools/audit.js"]`.
 
 ### `✖  Invalid libs["@acme/ui"].entries["./testing"] in <path>: expected src/testing.ts or src/testing/index.ts, where the paths of tsconfig.json lead @acme/ui/testing in the projects of the workspace.`
 

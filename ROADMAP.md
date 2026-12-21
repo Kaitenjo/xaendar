@@ -319,13 +319,13 @@ handled with SSR, type-checking of the parameters of each message by the languag
 - `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
   `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
 
-**Steps.** (Steps 1 and 2 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the `i18n` attributes, since step 3(d) in the compiler extension of `@xaendar/i18n`. The guide page waits for step 9.)
+**Steps.** (Steps 1, 2 and 3 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension. The i18n guide page waits for step 9.)
 
 1. ~~`@xaendar/i18n` with the formatters and the `locale` signal~~ (useful before any translation).
 2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~ (done in the compiler, moved into `@xaendar/i18n/compiler` by step 3(d))
-3. Extensible compiler (see below): extensions registering their own lexer, parser, type-check and client and server
+3. ~~Extensible compiler (see below): extensions registering their own lexer, parser, type-check and client and server
    generator behavior, found in the dependencies of the project; the `i18n` attribute of step 2 moves into the
-   extension of `@xaendar/i18n`.
+   extension of `@xaendar/i18n`.~~ (done: parts (a) to (e) below, with the guide Writing a compiler extension)
 4. compiler extension of `@xaendar/i18n`: `@plural`, `@select` parsed, type-checked, their ids and placeholders; both
    generators writing the source message.
 5. compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.
@@ -406,7 +406,7 @@ all its stages.
   Vite plugin loads them in its `config` hook (`XaendarPluginOptions.compilerExtensions`, filled by the CLI, also for
   `buildLibrary`) and gives the registry to every compilation, type-check, analysis of static components and manifest;
   a project with none compiles as before. `language-core` takes the registry as an optional parameter of its analyses
-  and reads the list with `readCompilerExtensions`, but loads nothing: the language server passes none until part (c).
+  and reads the list with `readCompilerExtensions`, but loads nothing: the language server loads them since part (c).
   A library's templates needing an extension on the consumer's side are out of scope.
   **(c) done:** the language server loads the extensions of the project of each template (`ProjectExtensions`: the
   folder of the nearest `package.json` with the list of the nearest `xaendar.json`, `loadCompilerExtensions`, one
@@ -431,6 +431,19 @@ all its stages.
   messages, with the code and the specs of step 2 moved there; the generated code, the messages and the errors are the
   same when the extension is registered, for the browser and the server. The editor adds nothing for `i18n` (no keyword
   of the core ever listed it). Left to (e): the rules of writing an extension, the guide, and the plugin skills.
+  **(e) done:** the guide Writing a compiler extension (`tools/compiler-extensions`, en and it, in the Tools section of the
+  site): what an extension is, the files of a working one (`compiler.ts`, the three stage functions of a block, a block with
+  a lexer state of its own, an element attribute, the spec, the `package.json` and `xaendar.json` that declare it), the
+  editor hooks, loading and its errors, testing and publishing, with a table of every field of `CompilerExtension`. Its
+  example is executed: the files live in `src/docs/src/snippets/tools/compiler-extension` and `packages/ssr-compiler/src/guide`
+  imports their spec (the site resolves no `@xaendar/compiler` alias), so the page cannot drift from the compiler. No API
+  pages: `@xaendar/compiler` is not a documented package, so the page is the reference of `@xaendar/compiler/extension` and
+  `/testing`; `compilerExtensions` is in the API pages of `xaendarPlugin`, `XaendarPluginOptions` and `buildLibrary`, in the
+  CLI and build guides and in the language service one. The Claude plugin has `references/compiler-extensions.md`, the
+  errors of loading in `errors/build.md`, `@xaendar/i18n/compiler` in `api/i18n.md` and a check of the reviewer. The rules
+  (`compiler.md` is the one describing extensions; the others link to it) and the changelog (one fragment for the mechanism,
+  one for the `i18n` attribute) are updated. Left out for step 9: the i18n guide page, the i18n entries of the error
+  encyclopedia of the site, and the API page of `@xaendar/i18n/compiler`.
 
 **Step 2: done.** (Written for the compiler; step 3(d) moved all of it into the extension of `@xaendar/i18n`
 (`@xaendar/i18n/compiler`): the compiler has none of it, the data of the markers is `ElementNode.extensions['@xaendar/i18n']`.)

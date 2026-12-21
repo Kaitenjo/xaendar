@@ -2,7 +2,7 @@ import { INSTALLATION_VITE_CONFIG } from '../../../installation/installation.sni
 import { CSS_MINIFY } from '../../../tools/build/build.snippets';
 import { SSR_VITE_CONFIG } from '../../../tools/ssr/deployment/deployment.snippets';
 import type { ApiPackage } from '../api.data';
-import { BUILD_TOOLS_VITE_CONFIG } from './build-tools.snippets';
+import { BUILD_TOOLS_VITE_CONFIG, COMPILER_EXTENSIONS_CONFIG } from './build-tools.snippets';
 
 /**
  * The symbols of `@xaendar/build-tools`.
@@ -34,6 +34,12 @@ export const BUILD_TOOLS_API: ApiPackage = {
           snippets: ['templates/security-config.json', 'templates/unsafe-binding-error.txt', 'templates/unsafe-url-warning.txt', 'templates/untrusted-resource-warning.txt']
         },
         {
+          name: 'compilerExtensions',
+          group: 'options',
+          signature: 'compilerExtensions?: readonly string[]',
+          snippets: [COMPILER_EXTENSIONS_CONFIG]
+        },
+        {
           name: 'styles',
           group: 'options',
           signature: 'styles?: readonly string[]',
@@ -58,7 +64,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         { key: 'errors', snippets: ['tools/plugin-errors.txt'] },
         { key: 'styles', snippets: [CSS_MINIFY, 'components/scss-error.txt'] }
       ],
-      guides: ['tools/build', 'installation', 'tools/cli', 'components/registration', 'tools/ssr/deployment']
+      guides: ['tools/build', 'installation', 'tools/cli', 'components/registration', 'tools/ssr/deployment', 'tools/compiler-extensions']
     },
     {
       name: 'XaendarPluginOptions',
@@ -73,6 +79,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         '    readonly trustedOrigins?: readonly string[];',
         '    readonly rejectUnsafeBindings?: boolean;',
         '  };',
+        '  readonly compilerExtensions?: readonly string[];',
         '  readonly styles?: readonly string[];',
         '  readonly ssr?: {',
         '    readonly entry: string;',
@@ -99,6 +106,11 @@ export const BUILD_TOOLS_API: ApiPackage = {
           signature: 'readonly security?: { readonly urls?: \'off\' | \'warn\' | \'remove\'; readonly resourceUrls?: \'off\' | \'warn\' | \'remove\'; readonly trustedOrigins?: readonly string[]; readonly rejectUnsafeBindings?: boolean }'
         },
         {
+          name: 'compilerExtensions',
+          group: 'options',
+          signature: 'readonly compilerExtensions?: readonly string[]'
+        },
+        {
           name: 'styles',
           group: 'options',
           signature: 'readonly styles?: readonly string[]'
@@ -114,7 +126,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
           signature: 'readonly staticReport?: boolean'
         }
       ],
-      guides: ['tools/build', 'components/registration', 'tools/ssr/static-components']
+      guides: ['tools/build', 'components/registration', 'tools/ssr/static-components', 'tools/compiler-extensions']
     },
     {
       name: 'buildLibrary',
@@ -128,6 +140,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         '  readonly outDir: string;',
         '  readonly ssr?: boolean;',
         '  readonly customElements?: readonly string[];',
+        '  readonly compilerExtensions?: readonly string[];',
         '  readonly strictEvents?: boolean;',
         '  readonly plugins?: readonly PluginOption[];',
         '  readonly xaendarVersion: string;',
@@ -169,6 +182,11 @@ export const BUILD_TOOLS_API: ApiPackage = {
           name: 'customElements',
           group: 'options',
           signature: 'readonly customElements?: readonly string[]'
+        },
+        {
+          name: 'compilerExtensions',
+          group: 'options',
+          signature: 'readonly compilerExtensions?: readonly string[]'
         },
         {
           name: 'strictEvents',

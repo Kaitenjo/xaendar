@@ -1,6 +1,7 @@
 {
   "name": "my-app",
   "customElements": ["sl-*", "vanilla-stars"],
+  "compilerExtensions": ["@acme/shout"],
   "generate": {
     "components": {
       "style": "css"

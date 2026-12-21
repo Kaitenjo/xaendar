@@ -1,0 +1,13 @@
+{
+  "type": "feature",
+  "packages": [
+    "compiler",
+    "build-tools",
+    "cli",
+    "language-core",
+    "language-server",
+    "claude-plugin"
+  ],
+  "en": "Compiler extensions: a package gives the templates of a project syntax of its own, a block such as `@shout (text) { … }` with parameters, branches and a content, or an attribute an element takes for itself, with its type check, its code for the browser and for the server, and its help in the editor (completions of the keyword, hover, go to definition, semantic tokens, formatting). A package declares its module in `\"xaendar\": { \"compilerExtension\": \"./dist/compiler.js\" }` of its `package.json`, and installing it is enough; `compilerExtensions` of `xaendar.json` lists package names or `./` paths of the ones the project writes itself, and applies to every library of a workspace. The module default-exports what `defineExtension` of `@xaendar/compiler/extension` returns, and `compileWith` of `@xaendar/compiler/testing` specifies it. The Vite plugin, `buildLibrary`, the CLI and the language server load the extensions, which a build reports with an error when one cannot be loaded or two cannot be used together (one name, a keyword or an attribute twice, a stage missing). The site has a guide, Writing a compiler extension, and the Claude plugin a reference.",
+  "it": "Estensioni del compilatore: un pacchetto dà ai template di un progetto una sintassi propria, un blocco come `@shout (testo) { … }` con parametri, rami e un contenuto, oppure un attributo che un elemento prende per sé, con il suo type check, il suo codice per il browser e per il server, e il suo aiuto nell’editor (completamento della parola chiave, hover, vai alla definizione, token semantici, formattazione). Un pacchetto dichiara il suo modulo in `\"xaendar\": { \"compilerExtension\": \"./dist/compiler.js\" }` del suo `package.json`, e basta installarlo; `compilerExtensions` di `xaendar.json` elenca i nomi dei pacchetti o i percorsi `./` di quelle che il progetto scrive da sé, e vale per ogni libreria di un workspace. Il modulo esporta come default quello che restituisce `defineExtension` di `@xaendar/compiler/extension`, e `compileWith` di `@xaendar/compiler/testing` lo specifica. Il plugin di Vite, `buildLibrary`, la CLI e il language server caricano le estensioni, e una build segnala con un errore quella che non si carica o due che non possono stare insieme (un nome, una parola chiave o un attributo due volte, una fase mancante). Il sito ha una guida, Scrivere un’estensione del compilatore, e il plugin di Claude un riferimento."
+}

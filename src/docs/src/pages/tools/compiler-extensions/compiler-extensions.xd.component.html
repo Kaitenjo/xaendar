@@ -1,0 +1,184 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.title') }
+</h1>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.lead") class="lead" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.whatItIs.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.whatItIs.p1") />
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.whatItIs.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.declaring.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.declaring.p1") />
+<docs-code snippet="tools/compiler-extension/extension-package.json" filename="package.json" />
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.declaring.p2") />
+<docs-code snippet="tools/compiler-extension/extension-xaendar.json" filename="xaendar.json" />
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.declaring.p3") />
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.declaring.p4") />
+<docs-code snippet="tools/compiler-extension/errors.txt" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.block.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.block.p1") />
+<docs-code snippet="tools/compiler-extension/compiler.ts" />
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.block.p2") />
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.block.p3") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.typeCheck.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.typeCheck.p1") />
+<docs-code snippet="tools/compiler-extension/shout-type-check.ts" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.clientGenerator.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.clientGenerator.p1") />
+<docs-code snippet="tools/compiler-extension/shout-client.ts" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.serverGenerator.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.serverGenerator.p1") />
+<docs-code snippet="tools/compiler-extension/shout-server.ts" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.ownSyntax.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.ownSyntax.p1") />
+<docs-code snippet="tools/compiler-extension/bang.ts" />
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.ownSyntax.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.attributes.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.attributes.p1") />
+<docs-code snippet="tools/compiler-extension/audit.ts" />
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.attributes.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.consistency.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.consistency.p1") />
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.consistency.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.editor.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.editor.p1") />
+<ul>
+  <li @@htmlTranslation(key="pages.tools.compilerExtensions.editor.li1") />
+  <li @@htmlTranslation(key="pages.tools.compilerExtensions.editor.li2") />
+  <li @@htmlTranslation(key="pages.tools.compilerExtensions.editor.li3") />
+  <li @@htmlTranslation(key="pages.tools.compilerExtensions.editor.li4") />
+  <li @@htmlTranslation(key="pages.tools.compilerExtensions.editor.li5") />
+</ul>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.editor.p2") />
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.editor.p3") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.loading.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.loading.p1") />
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.loading.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.testing.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.testing.p1") />
+<docs-code snippet="tools/compiler-extension/compiler-spec.ts" filename="compiler.spec.ts" />
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.testing.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.publishing.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.publishing.p1") />
+<p @@htmlTranslation(key="pages.tools.compilerExtensions.publishing.p2") />
+
+<section class="edge-cases">
+  <h2>
+    { t(i18n.translations(), 'pages.tools.compilerExtensions.edgeCases.title') }
+  </h2>
+  <docs-callout @@htmlTranslation(key="pages.tools.compilerExtensions.edgeCases.helpers.body") kind="edge"
+    heading="{i18n.translations().pages.tools.compilerExtensions.edgeCases.helpers.heading}" />
+  <docs-callout @@htmlTranslation(key="pages.tools.compilerExtensions.edgeCases.apiVersion.body") kind="edge"
+    heading="{i18n.translations().pages.tools.compilerExtensions.edgeCases.apiVersion.heading}" />
+  <docs-callout @@htmlTranslation(key="pages.tools.compilerExtensions.edgeCases.names.body") kind="edge"
+    heading="{i18n.translations().pages.tools.compilerExtensions.edgeCases.names.heading}" />
+</section>
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.compilerExtensions.summary.title') }
+</h2>
+<div class="table-wrap">
+  <table class="summary">
+    <thead>
+      <tr>
+        <th>
+          { t(i18n.translations(), 'pages.tools.compilerExtensions.summary.th1') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.tools.compilerExtensions.summary.th2') }
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td1") />
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td2") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td3") />
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td4") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td5") />
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td6") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td7") />
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td8") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td9") />
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td10") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td11") />
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td12") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td13") />
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td14") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td15") />
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td16") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td17") />
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td18") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td19") />
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td20") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td21") />
+        <td @@htmlTranslation(key="pages.tools.compilerExtensions.summary.td22") />
+      </tr>
+    </tbody>
+  </table>
+</div>

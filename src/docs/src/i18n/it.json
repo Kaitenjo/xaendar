@@ -176,6 +176,7 @@
       "tools/ssr/deployment": "Build e deploy",
       "tools/integrations": "Integrazioni",
       "tools/language-service": "Language service e VS Code",
+      "tools/compiler-extensions": "Scrivere un’estensione del compilatore",
       "reference/api": "Riferimenti API",
       "reference/template-syntax": "Prontuario della sintassi",
       "reference/errors": "Enciclopedia degli errori",
@@ -4574,7 +4575,7 @@
         "configuration": {
           "title": "Configurazione",
           "p1": "L’ordine conta. Babel compila prima i decoratori standard, e il plugin lavora poi sul suo output: cerca i blocchi statici che Babel genera in ogni classe decorata, e aggiunge la sua registrazione prima di essi. Con i plugin nell’ordine sbagliato, ogni componente fallisce con il messaggio mostrato in <a href=\"/it/installation\">Installazione</a>.",
-          "p2": "L’opzione <code>customElements</code> del plugin contiene i pattern dei tag dei custom element di altre librerie, come <code>['sl-*']</code>, che i template usano come elementi nativi, senza importarli. La CLI passa la lista dichiarata in <code>xaendar.json</code>. L’opzione <code>strictEvents</code>, <code>true</code> di default, fa segnalare al type check con un warning gli eventi che gli elementi di un template non dichiarano; la CLI passa quella di <code>xaendar.json</code>. Vedi <a href=\"/it/reference/api/build-tools/XaendarPluginOptions\"><code>XaendarPluginOptions</code></a> e <a href=\"/it/components/registration\">Selettori e registrazione</a>. Legge <code>tsconfig.json</code> dalla cartella da cui viene avviato Vite, e ne usa le opzioni del compilatore, comprese quelle strict, per il type check dei template. Un’app costruita con un altro framework aggiunge gli stessi due plugin: vedi <a href=\"/it/tools/integrations\">Integrazioni</a>.",
+          "p2": "L’opzione <code>customElements</code> del plugin contiene i pattern dei tag dei custom element di altre librerie, come <code>['sl-*']</code>, che i template usano come elementi nativi, senza importarli. La CLI passa la lista dichiarata in <code>xaendar.json</code>. L’opzione <code>strictEvents</code>, <code>true</code> di default, fa segnalare al type check con un warning gli eventi che gli elementi di un template non dichiarano; la CLI passa quella di <code>xaendar.json</code>. L’opzione <code>compilerExtensions</code> elenca le estensioni del compilatore del progetto, oltre a quelle delle sue dipendenze, che il plugin carica all’avvio; la CLI passa l’elenco di <code>xaendar.json</code>. Vedi <a href=\"/it/reference/api/build-tools/XaendarPluginOptions\"><code>XaendarPluginOptions</code></a> e <a href=\"/it/components/registration\">Selettori e registrazione</a>. Legge <code>tsconfig.json</code> dalla cartella da cui viene avviato Vite, e ne usa le opzioni del compilatore, comprese quelle strict, per il type check dei template. Un’app costruita con un altro framework aggiunge gli stessi due plugin: vedi <a href=\"/it/tools/integrations\">Integrazioni</a>.",
           "p3": "Con la sua opzione <code>ssr</code>, il plugin renderizza le pagine sul server: i moduli valutati sul server registrano template compilati in HTML, e il dev server renderizza ogni pagina con l’entry che l’opzione indica. Vedi <a href=\"/it/tools/ssr/deployment\">Rendering lato server</a>."
         },
         "whatThePluginDoes": {
@@ -5153,7 +5154,7 @@
           "title": "xd new",
           "p1": "Il nome del progetto viene usato per la cartella, per <code>package.json</code> e per il componente radice, <code>&lt;nome&gt;-root</code>. I file generati sono descritti in <a href=\"/it/installation\">Installazione</a>. La cartella viene creata nella cartella di lavoro, o in quella indicata da <code>--path</code>, creando con essa le cartelle mancanti. Il comando si ferma, prima di chiedere qualcosa, se la cartella esiste e non è vuota, o se il suo percorso passa per un file.",
           "p2": "Se <code>--style</code> non lo indica, il comando chiede il formato dei fogli di stile: <code>css</code>, <code>scss</code>, <code>sass</code> (la sintassi indentata) o <code>less</code>. Un <code>--style</code> non valido ferma il comando prima di scrivere qualsiasi file.",
-          "p3": "Come risposta vale il numero o il nome di un formato; una risposta vuota sceglie CSS, e una non valida fa ripetere la domanda. Senza un terminale interattivo, come in CI, il comando usa CSS senza chiedere. Il formato è l’estensione del foglio di stile globale, per esempio <code>src/styles.css</code> o <code>src/styles.scss</code>, e dei fogli di stile dei componenti; con SCSS, Sass o Less, <code>package.json</code> riceve anche <code>sass</code> o <code>less</code> tra le sue <code>devDependencies</code>. <code>xaendar.json</code> registra le impostazioni del progetto: il formato, letto da <code>xd generate component</code>, e, in <code>customElements</code>, i tag di altre librerie usati dai template (vedi <a href=\"/it/components/registration\">Selettori e registrazione</a>).",
+          "p3": "Come risposta vale il numero o il nome di un formato; una risposta vuota sceglie CSS, e una non valida fa ripetere la domanda. Senza un terminale interattivo, come in CI, il comando usa CSS senza chiedere. Il formato è l’estensione del foglio di stile globale, per esempio <code>src/styles.css</code> o <code>src/styles.scss</code>, e dei fogli di stile dei componenti; con SCSS, Sass o Less, <code>package.json</code> riceve anche <code>sass</code> o <code>less</code> tra le sue <code>devDependencies</code>. <code>xaendar.json</code> registra le impostazioni del progetto: il formato, letto da <code>xd generate component</code>, e, in <code>customElements</code>, i tag di altre librerie usati dai template (vedi <a href=\"/it/components/registration\">Selettori e registrazione</a>). <code>compilerExtensions</code> elenca le estensioni del compilatore che il progetto scrive da sé, oltre a quelle che forniscono le sue dipendenze (vedi <a href=\"/it/tools/compiler-extensions\">Scrivere un’estensione del compilatore</a>).",
           "p4": "Con <code>--ssr</code>, il progetto renderizza le sue pagine sul server: il comando scrive anche <code>src/entry-server.ts</code> e <code>server.ts</code>, dichiara l’entry nello <code>ssr</code> di <code>xaendar.json</code>, e aggiunge <code>@xaendar/ssr</code> e gli script <code>serve</code> e <code>prerender</code> a <code>package.json</code>. Vedi <a href=\"/it/tools/ssr/overview\">Rendering lato server</a>.",
           "p5": "Con <code>--routing</code>, il progetto riceve il router: <code>@xaendar/router</code> e <code>@xaendar/di</code> in <code>package.json</code>, la tabella delle route in <code>src/app.routes.ts</code>, una prima pagina in <code>src/pages/home-page</code>, un <code>bootstrap.ts</code> che avvia il router prima del componente radice, il cui template contiene <code>&lt;xd-router-outlet&gt;</code>, e l’outlet tra i <code>customElements</code> di <code>xaendar.json</code>. Insieme a <code>--ssr</code>, <code>entry-server.ts</code> avvia il router di ogni pagina ed esporta le route, e <code>prerender</code> vale <code>true</code>: <code>xd prerender</code> renderizza ogni route della tabella."
         },
@@ -5185,7 +5186,7 @@
           },
           "callout3": {
             "heading": "xaendar.json non valido",
-            "p1": "I comandi controllano <code>xaendar.json</code> prima di leggerlo, così da fermarsi prima di compilare qualcosa: un file che non è JSON (i commenti non lo sono), un campo con un valore di un altro tipo, come un <code>prerender</code> con una rotta invece di una lista, oppure un <code>ssr</code> senza <code>entry</code>, o una libreria di <code>libs</code> senza <code>root</code>, o un’entry secondaria delle sue <code>entries</code> il cui modulo non è quello a cui i <code>paths</code> di <code>tsconfig.json</code> portano il suo import (<code>./testing</code> è <code>src/testing.ts</code> o <code>src/testing/index.ts</code> con l’entry in <code>src/</code>). Il messaggio indica il campo e il file. I campi che nessun comando legge restano come sono."
+            "p1": "I comandi controllano <code>xaendar.json</code> prima di leggerlo, così da fermarsi prima di compilare qualcosa: un file che non è JSON (i commenti non lo sono), un campo con un valore di un altro tipo, come un <code>prerender</code> con una rotta invece di una lista, un <code>compilerExtensions</code> che elenca altro che nomi di pacchetti e percorsi, oppure un <code>ssr</code> senza <code>entry</code>, o una libreria di <code>libs</code> senza <code>root</code>, o un’entry secondaria delle sue <code>entries</code> il cui modulo non è quello a cui i <code>paths</code> di <code>tsconfig.json</code> portano il suo import (<code>./testing</code> è <code>src/testing.ts</code> o <code>src/testing/index.ts</code> con l’entry in <code>src/</code>). Il messaggio indica il campo e il file. I campi che nessun comando legge restano come sono."
           }
         },
         "commandSummary": {
@@ -5368,7 +5369,8 @@
           "li3": "<strong>Hover</strong>: la firma e il JSDoc di componenti, direttive, input, output e simboli importati.",
           "li4": "<strong>Vai alla definizione</strong>: dal template alla classe, al membro o al simbolo; dal <code>@WebComponent</code> di un file componente al suo template e al suo foglio di stile.",
           "li5": "<strong>Code action</strong>: rimuovere un import inutilizzato, e organizzare gli import (<code>source.organizeImports</code>, Alt+Shift+O): quelli inutilizzati rimossi, le istruzioni dallo stesso modulo unite, tutte ordinate. Un commento scritto dentro un’istruzione viene conservato: l’istruzione resta com’è scritta finché ciò che importa non cambia, altrimenti i suoi commenti la seguono.",
-          "li6": "<strong>Formattazione</strong>: elementi e blocchi indentati come fa l’editor; un tag di apertura più lungo di <code>xaendar.format.printWidth</code> (120 di default) riempie ogni riga con i suoi elementi, e uno che contiene un binding condizionale o un commento viene scritto un elemento per riga. Cambiano solo gli spazi, mai ciò che il template renderizza: uno spazio fra due elementi, o fra un’interpolazione e un elemento, scritto sulla stessa riga viene renderizzato, quindi restano su quella riga. Un commento resta sulla riga in cui è scritto: dopo il binding, il <code>@case</code> o la <code>}</code> che segue, oppure su una riga tutta sua. Un’istruzione <code>@import</code> che ne contiene uno resta com’è scritta."
+          "li6": "<strong>Formattazione</strong>: elementi e blocchi indentati come fa l’editor; un tag di apertura più lungo di <code>xaendar.format.printWidth</code> (120 di default) riempie ogni riga con i suoi elementi, e uno che contiene un binding condizionale o un commento viene scritto un elemento per riga. Cambiano solo gli spazi, mai ciò che il template renderizza: uno spazio fra due elementi, o fra un’interpolazione e un elemento, scritto sulla stessa riga viene renderizzato, quindi restano su quella riga. Un commento resta sulla riga in cui è scritto: dopo il binding, il <code>@case</code> o la <code>}</code> che segue, oppure su una riga tutta sua. Un’istruzione <code>@import</code> che ne contiene uno resta com’è scritta.",
+          "li7": "<strong>Estensioni del compilatore</strong>: il server carica le estensioni del progetto di ogni template (vedi <a href=\"/it/tools/compiler-extensions\">Scrivere un’estensione del compilatore</a>), così che la loro sintassi sia controllata, completata e formattata come quella del compilatore, e possono aggiungere parole chiave, hover, vai alla definizione e colori semantici propri. Una modifica a <code>package.json</code>, <code>xaendar.json</code> o al modulo di un’estensione le ricarica; il nuovo codice di un modulo già caricato richiede un reload della finestra."
         },
         "edgeCases": {
           "title": "Casi limite",
@@ -5395,6 +5397,124 @@
           "td8": "Disponibile",
           "td9": "Pacchetto per il Marketplace",
           "td10": "Disponibile: xaendar.language-service"
+        }
+      },
+      "compilerExtensions": {
+        "eyebrow": "Strumenti per sviluppatori",
+        "title": "Scrivere un’estensione del compilatore",
+        "lead": "Un’estensione del compilatore dà ai template di un progetto una sintassi propria: un blocco come <code>@shout (name()) { … }</code>, un attributo come <code>audit</code>, perfino un costrutto con un suo stato del lexer. La build, il rendering sul server, il type check e l’editor leggono tutti ciò che aggiunge. È un pacchetto, trovato nelle dipendenze del progetto: <code>@xaendar/i18n</code> è la prima, e dà ai template <code>i18n</code>.",
+        "whatItIs": {
+          "title": "Che cos’è un’estensione",
+          "p1": "Il compilatore conosce la sintassi di un template e nient’altro: senza un’estensione <code>@shout</code> è una parola chiave sconosciuta, e <code>audit</code> è un attributo come gli altri, e il nome che può avere un input di un componente. Un’estensione è un oggetto con il codice di ogni fase che un template attraversa. Il lexer legge le sue parole chiave, il parser costruisce i suoi nodi, il type check li controlla, e due generatori, uno per il browser e uno per il server, scrivono il codice che li renderizza. Un progetto che non installa il pacchetto non ottiene nulla della sua sintassi, e per i template che non la usano il compilatore scrive ciò che ha sempre scritto, byte per byte.",
+          "p2": "Scrivila quando la sintassi cambia il modo in cui un template viene letto o controllato: un blocco che apre uno scope con variabili proprie, o un marcatore che la build legge. Quando un componente o una direttiva bastano, sono lo strumento più semplice. Un’estensione gira in Node, nella build e nel language server, e il codice che genera chiama un runtime che l’estensione fornisce a sua volta."
+        },
+        "declaring": {
+          "title": "Dichiararla",
+          "p1": "Un pacchetto fornisce un’estensione indicando il suo modulo nel <code>package.json</code>, come percorso dentro il pacchetto:",
+          "p2": "Un progetto la ottiene dipendendo dal pacchetto. Il compilatore cerca nelle <code>dependencies</code> e nelle <code>devDependencies</code> del <code>package.json</code> del progetto, e nelle dipendenze dei pacchetti che forniscono un’estensione, come cerca le librerie. Un’estensione che appartiene al progetto stesso, o a un pacchetto che non ne dichiara, si elenca in <code>compilerExtensions</code> di <code>xaendar.json</code>, come nome di un pacchetto o come percorso che inizia con un punto, a partire dalla cartella del file:",
+          "p3": "Le estensioni elencate si caricano per prime, nell’ordine in cui sono scritte, poi quelle delle dipendenze, per nome del loro pacchetto. Una elencata che è anche una dipendenza si carica una volta, dove è elencata. Il modulo esporta come default un’estensione, o un array di estensioni, oppure le esporta come <code>extensions</code>. Due estensioni con lo stesso nome sono un errore che nomina entrambe le origini, come due con la stessa parola chiave o che riservano lo stesso attributo: l’ordine non decide mai quale vince. In un workspace, l’elenco del suo <code>xaendar.json</code> vale per ogni libreria che costruisce.",
+          "p4": "Qualunque problema ferma il comando che avvia il progetto, nominando il pacchetto o il file: un pacchetto non installato o che dichiara un percorso fuori da sé, un modulo mancante o che lancia un errore, un’estensione scritta per un’altra versione dell’API, un nodo registrato senza una delle sue fasi, un <code>compilerExtensions</code> che non è un elenco di nomi e percorsi. Nell’editor l’errore viene registrato una volta e il progetto è analizzato come se non avesse estensioni, quindi la sintassi che aggiunge appare come errori finché non si carica."
+        },
+        "block": {
+          "title": "Un blocco con i suoi rami",
+          "p1": "L’esempio è un pacchetto, <code>@acme/shout</code>, che dà ai template due costrutti: <code>@shout (text) { … } @other { … }</code>, che renderizza il suo contenuto con il testo in maiuscolo come variabile <code>loud</code>, o il suo <code>@other</code> quando il testo è vuoto, e <code>@bang 3;</code>, che scrive tre segni. Il suo modulo esporta come default ciò che restituisce <code>defineExtension</code>. <code>name</code> e <code>apiVersion</code> sono obbligatori: la versione è confrontata con <code>EXTENSION_API_VERSION</code>, così un’estensione scritta per un’altra API fallisce subito, con un messaggio che nomina entrambe, invece di comportarsi male quando una fase chiama una funzione di forma diversa. Tutto ciò che serve a un’estensione si importa da <code>@xaendar/compiler/extension</code>, mai dai file del compilatore.",
+          "p2": "<code>lexer.blocks</code> dichiara le parole chiave. Un blocco che il lexer e il parser generici leggono, come <code>@shout</code>, non ha bisogno di funzioni per essere letto: prende parametri tra parentesi (<code>required</code>, <code>optional</code> o <code>none</code>), un contenuto tra graffe, e i rami che possono seguirlo, ciascuno scritto una volta a meno che sia <code>repeatable</code>, e obbligatorio se è <code>required</code>. Il suo nodo è un <code>ExtensionNode</code> con i <code>parameters</code> (espressioni, già analizzate), i <code>children</code> e i <code>branches</code>. Una parola chiave è una parola di lettere minuscole, che né il compilatore né un’altra estensione usano.",
+          "p3": "<code>walk</code> dice a ogni fase che percorre un template che cosa contiene un nodo: le espressioni che valuta, e gli scope che apre con le variabili che ciascuno dichiara. Senza, il compilatore legge la forma generica, i parametri come espressioni e il contenuto e ogni ramo come uno scope senza variabili. Qui il contenuto dichiara <code>loud</code>, che l’<code>@other</code> non vede, e un nome dichiarato due volte in uno scope è un errore, come per l’item di un <code>@for</code>. <code>usage</code> dice se un nodo è <code>'static'</code> o <code>'interactive'</code>, o è una funzione del nodo che lo dice: con <code>ssr.staticComponents</code> un componente che renderizza solo nodi statici resta fuori dal browser, e un nodo che non dice nulla conta come interattivo, quindi l’esempio lo omette."
+        },
+        "typeCheck": {
+          "title": "Type check",
+          "p1": "<code>typeCheck</code> restituisce, per ogni tipo di nodo, le righe di TypeScript che il type check del template riceve per lui: l’espressione del testo, mappata sul template perché un errore appaia dove il template la scrive, e il contenuto, controllato con <code>typeCheckScope</code> in uno scope dove <code>loud</code> è una variabile di un tipo. Un errore che la funzione lancia, con lo span a cui si riferisce come <code>cause</code>, viene segnalato in quel punto."
+        },
+        "clientGenerator": {
+          "title": "Il codice per il browser",
+          "p1": "<code>clientGenerator</code> scrive il codice di un nodo per il browser: le righe messe dove è il nodo, e le funzioni che il generatore scrive poi per il suo contenuto, riempiendole con il codice dei figli. Qui è una chiamata dell’helper <code>_shout</code> dell’estensione, con un oggetto che descrive il blocco, e le funzioni del contenuto e dell’<code>@other</code>. <code>runtimeImports</code> nomina gli helper che il codice generato chiama: il modulo di ogni template che contiene un nodo dell’estensione li importa, e gli altri template non importano nulla di essa."
+        },
+        "serverGenerator": {
+          "title": "Il codice per il server",
+          "p1": "<code>serverGenerator</code> fa lo stesso per il rendering sul server, dove i pezzi di codice sono HTML da scrivere, espressioni che lo calcolano o istruzioni. <code>ServerExtensionFunction</code> di <code>@xaendar/ssr-compiler</code> tipizza la funzione, e l’oggetto dell’estensione la accetta così com’è (il compilatore, da cui dipende il compilatore del server, non può nominarla). Le funzioni che chiede di scrivere hanno i nomi e i parametri che dà loro il browser."
+        },
+        "ownSyntax": {
+          "title": "Una sintassi propria",
+          "p1": "Un blocco può leggere ciò che segue la sua parola chiave in un modo che il lexer generico non sa leggere. La sua dichiarazione nomina allora uno stato del lexer, una funzione di <code>lexer.states</code> in cui il lexer entra alla parola chiave: legge il testo ed emette token dell’estensione, qui il numero di <code>@bang 3;</code>, poi nomina lo stato in cui il lexer prosegue, uno del compilatore (<code>LexerState.TEXT</code>) o dell’estensione. Una funzione di <code>parser</code>, per tipo di nodo, costruisce il nodo dai token, tenendo ciò che legge in <code>data</code>. Uno stato si nomina senza due punti, e il lexer lo raggiunge come <code>@acme/shout:bang</code>.",
+          "p2": "Un blocco così non ha parametri e rami che il compilatore conosca, quindi è <code>walk</code> a dire che cosa contiene, e il formatter lo lascia com’è scritto, a meno che <code>editor.layout</code> dia la forma dei suoi parametri e dei suoi rami."
+        },
+        "attributes": {
+          "title": "Attributi ed elementi",
+          "p1": "Un’estensione può anche togliere attributi dagli elementi. <code>element.names</code> riserva i nomi (lettere minuscole, cifre e <code>-</code>): il nome da solo e il nome prima di un punto, come <code>class</code> e <code>class.active</code>, appartengono all’estensione su ogni elemento, componenti compresi, e il parser li legge in minuscolo. <code>attributes</code> gira per ogni elemento una volta letti tutti i suoi attributi: toglie dall’elenco quelli che prende, così nessuna fase dopo il parser, e nessun codice generato, li vede, e restituisce i dati che tiene, che le fasi successive leggono con <code>getElementData</code> (sono conservati in <code>ElementNode.extensions</code>, per nome dell’estensione). <code>content</code> controlla il contenuto di un elemento che ha tenuto dei dati, una volta analizzati i suoi figli.",
+          "p2": "Senza l’estensione <code>audit</code> torna un attributo come gli altri. Così <code>@xaendar/i18n</code> legge <code>i18n</code> e <code>i18n.title</code>: i marcatori non partecipano al codice generato, e uno strumento legge dall’albero i messaggi che segnano."
+        },
+        "consistency": {
+          "title": "Il browser e il server",
+          "p1": "Il compilatore non può sapere se il codice di un generatore per il client fa ciò che fa quello del generatore per il server: mantenerli coerenti è responsabilità di chi sviluppa l’estensione. Controlla una cosa sola, che ogni tipo di nodo che un’estensione registra abbia tutte le sue fasi, un parser, un type check e i due generatori, e una mancante è un errore che nomina l’estensione e il tipo (<code>Extension \"@acme/shout\" registers the node \"shout\" without a type-check: add typeCheck.shout</code>).",
+          "p2": "Il resto spetta alle spec. Ciò che il server renderizza è ciò che il browser idrata, quindi le funzioni che il server chiede di scrivere mantengono i nomi e gli scope di quelle del browser (<code>getBlockIdentifier</code>, con lo stesso prefisso e lo stesso indice), e il runtime deve ritrovare nel browser ciò che il server ha scritto come HTML. Scrivi ogni spec per entrambi i lati, dallo stesso template."
+        },
+        "editor": {
+          "title": "Nell’editor",
+          "p1": "Il language server carica le estensioni del progetto di ogni template ed esegue le fasi che esegue la build: gli errori del parser e del type check, i completamenti e la formattazione conoscono la sintassi che un’estensione aggiunge. <code>editor</code> dà ciò che nessuna fase può sapere:",
+          "li1": "<code>keywords</code>: le parole chiave proposte dopo <code>@</code>, ciascuna con un <code>detail</code> e uno snippet (<code>insert</code>), nel <code>content</code> di un template, tra i binding di un tag (<code>binding</code>), oppure dopo un blocco di un tipo e i blocchi che lo seguono (<code>{ after: 'shout' }</code>).",
+          "li2": "<code>hover(node, context)</code>: che cosa mostrare dove il cursore si ferma su un nodo, in Markdown, con lo span a cui si riferisce.",
+          "li3": "<code>definition(node, context)</code>: dove è definita una parte del nodo, un file e uno span, per il vai alla definizione.",
+          "li4": "<code>semanticTokens(node)</code>: le parti del nodo da colorare per ciò che sono.",
+          "li5": "<code>layout</code>: per un blocco con uno stato del lexer proprio, se prende parametri e i rami che lo seguono.",
+          "p2": "Le funzioni girano solo per i nodi dell’estensione, il più interno per primo, e solo dove il compilatore non ha nulla da mostrare: l’hover di un’espressione resta quello di TypeScript. <code>context</code> contiene il percorso e il testo del template, l’offset del cursore e il ramo che lo contiene. I colori vengono dalla legenda del language server, che è chiusa: i tipi <code>property</code>, <code>event</code>, <code>decorator</code>, <code>variable</code> e <code>function</code>, e il modificatore <code>readonly</code>. Un token di un altro tipo, o vuoto, è ignorato. La grammatica di VS Code non cambia: i semantic token colorano ciò che una grammatica non può sapere.",
+          "p3": "Una funzione che lancia un errore viene registrata una volta, per estensione e funzione, e saltata per la richiesta: l’editor risponde come se l’estensione non avesse nulla da dire. Un’estensione non deve importare <code>typescript</code>, perché il language server include la sua copia, e i nodi portano già le espressioni analizzate."
+        },
+        "loading": {
+          "title": "Caricamento e ricaricamento",
+          "p1": "Il plugin Vite carica le estensioni una volta, all’avvio del comando, quindi un comando che continua a girare, come <code>xd start</code> o <code>xd test</code> che osserva le spec, va riavviato dopo che l’estensione o l’elenco di <code>xaendar.json</code> cambia.",
+          "p2": "Il language server osserva <code>package.json</code>, <code>package-lock.json</code>, <code>xaendar.json</code> e il modulo di ogni estensione, ricarica le estensioni quando uno cambia, e valida di nuovo i template aperti. Node però non libera mai un modulo che ha importato: il nuovo codice dell’estensione è caricato, ma ciò che importa mantiene il vecchio. Il server lo dice una volta, <code>reload the window to load the new code of @acme/shout</code>, e VS Code si ricarica con <em>Developer: Reload Window</em>. Il plugin di Claude Code non registra osservatori: riavvia Claude Code dopo aver installato o cambiato un’estensione."
+        },
+        "testing": {
+          "title": "Testarla",
+          "p1": "<code>@xaendar/compiler/testing</code> dà alle spec di un’estensione ciò che serve. <code>compileWith(extensions, template, { signals, server })</code> compila un template che non importa nulla: dà il codice per il browser, il codice per il server quando <code>server</code> è <code>compileServer</code> di <code>@xaendar/ssr-compiler</code> (da cui il compilatore non dipende), il testo del type check, e ogni problema trovato dalle fasi, ciascuno con la sua posizione, invece di lanciare un errore. La spec dell’esempio confronta i due lati dello stesso template, poi il template con e senza l’attributo:",
+          "p2": "<code>fakeExtension</code> è l’estensione che usano le spec dei pacchetti del compilatore, scritta come l’esempio di questa pagina: usala per vedere che cosa accetta un registro, o per provare uno strumento che prende estensioni. Tieni una spec dell’estensione che compila un template senza la sua sintassi con e senza di essa: il codice deve essere lo stesso."
+        },
+        "publishing": {
+          "title": "Pubblicarla",
+          "p1": "Il modulo è un modulo ES per Node, costruito dai sorgenti del pacchetto, e il percorso di <code>xaendar.compilerExtension</code> nomina il file costruito (<code>./dist/compiler.js</code>): il percorso è letto dal pacchetto installato, e deve restarvi dentro. <code>@xaendar/compiler</code> è una peer dependency, opzionale per un pacchetto il cui entry per il browser non importa mai l’estensione, come <code>@xaendar/i18n</code>, che dà all’estensione un entry proprio, <code>@xaendar/i18n/compiler</code>, che nessun bundle di un’applicazione importa. Il runtime che il codice generato chiama, i moduli che <code>runtimeImports</code> nomina, è codice per il browser e per il server, un entry normale del pacchetto.",
+          "p2": "Una libreria di un workspace compila i suoi template quando viene costruita, con le estensioni del suo workspace e delle sue dipendenze: il pacchetto che pubblica contiene il codice generato, quindi le applicazioni che lo installano hanno bisogno del runtime dell’estensione e di nulla del compilatore. Un’estensione che una libreria richiede dal lato del consumatore non è supportata."
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "helpers": {
+            "heading": "Gli helper sono dell’estensione",
+            "body": "Il compilatore scrive le chiamate degli helper che <code>runtimeImports</code> nomina e non ne controlla nulla: il loro modulo, i loro argomenti e ciò che fanno nel browser e sul server appartengono all’estensione, come il codice che genera. L’esempio di questa pagina nomina helper che nessun modulo implementa, quindi le sue spec leggono il codice generato."
+          },
+          "apiVersion": {
+            "heading": "Un’altra versione dell’API",
+            "body": "Un’estensione dichiara l’<code>apiVersion</code> del compilatore per cui è scritta, e un compilatore che ne fornisce un’altra la rifiuta con un messaggio che nomina entrambi i numeri: aggiorna l’estensione, o il compilatore."
+          },
+          "names": {
+            "heading": "Parole chiave e attributi già presi",
+            "body": "Una parola chiave che il compilatore usa (<code>@if</code>, <code>@for</code>…) o che dichiara un’altra estensione, e un nome di attributo che il compilatore legge (<code>class</code>, <code>style</code>, <code>part</code>, <code>attr</code>, <code>is</code>) o che riserva un’altra estensione, sono errori al caricamento, che nominano entrambe le estensioni. Dai loro un altro nome: <code>@myif</code>."
+          }
+        },
+        "summary": {
+          "title": "Riepilogo",
+          "th1": "Campo dell’estensione",
+          "th2": "Che cosa dà",
+          "td1": "<code>name</code>, <code>apiVersion</code>",
+          "td2": "Il nome dell’estensione, unico in un progetto (il nome del suo pacchetto), e la versione dell’API per cui è scritta, <code>EXTENSION_API_VERSION</code>.",
+          "td3": "<code>lexer</code>",
+          "td4": "I blocchi (<code>blocks</code>: parola chiave, parametri, rami, stato del lexer) e gli stati del lexer propri (<code>states</code>).",
+          "td5": "<code>parser</code>",
+          "td6": "Una funzione per tipo di token che gli stati del lexer emettono, che ne costruisce il nodo.",
+          "td7": "<code>element</code>",
+          "td8": "I nomi di attributo che riserva (<code>names</code>), la funzione che li toglie da un elemento (<code>attributes</code>) e quella che ne controlla il contenuto (<code>content</code>).",
+          "td9": "<code>typeCheck</code>",
+          "td10": "Una funzione per tipo di nodo, che restituisce le righe di TypeScript che lo controllano.",
+          "td11": "<code>clientGenerator</code>, <code>serverGenerator</code>",
+          "td12": "Una funzione per tipo di nodo, che ne scrive il codice per il browser e per il server: mantenerli coerenti spetta all’estensione.",
+          "td13": "<code>walk</code>, <code>usage</code>",
+          "td14": "Che cosa contiene un nodo (espressioni, scope e le loro variabili), e se ha bisogno del browser (<code>'static'</code> o <code>'interactive'</code>).",
+          "td15": "<code>runtimeImports</code>",
+          "td16": "Gli helper che il codice generato chiama, per il browser (<code>client</code>) e per il server (<code>server</code>).",
+          "td17": "<code>editor</code>",
+          "td18": "<code>keywords</code>, <code>hover</code>, <code>definition</code>, <code>semanticTokens</code> e <code>layout</code>, per il language server.",
+          "td19": "<code>@xaendar/compiler/extension</code>",
+          "td20": "Ciò che un’estensione importa: <code>defineExtension</code>, i tipi di ogni fase, i cursori del lexer e del parser, le righe del type check e gli helper dei generatori.",
+          "td21": "<code>@xaendar/compiler/testing</code>",
+          "td22": "<code>compileWith</code> e <code>fakeExtension</code>, per le spec."
         }
       }
     },

@@ -176,6 +176,7 @@
       "tools/ssr/deployment": "Build and deployment",
       "tools/integrations": "Integrations",
       "tools/language-service": "Language service and VS Code",
+      "tools/compiler-extensions": "Writing a compiler extension",
       "reference/api": "API references",
       "reference/template-syntax": "Template syntax cheat sheet",
       "reference/errors": "Error encyclopedia",
@@ -4574,7 +4575,7 @@
         "configuration": {
           "title": "Configuration",
           "p1": "The order matters. Babel compiles the standard decorators first, and the plugin then works on its output: it looks for the static blocks Babel generates in each decorated class, and adds its own registration before them. With the plugins in the wrong order, every component fails with the message shown in <a href=\"/en/installation\">Installation</a>.",
-          "p2": "The option <code>customElements</code> of the plugin holds the patterns of the tags of the custom elements of other libraries, such as <code>['sl-*']</code>, which templates use like native elements, without importing them. The CLI passes the list declared in <code>xaendar.json</code>. The option <code>strictEvents</code>, <code>true</code> by default, makes the type check warn about the events the elements of a template do not declare; the CLI passes the one of <code>xaendar.json</code>. See <a href=\"/en/reference/api/build-tools/XaendarPluginOptions\"><code>XaendarPluginOptions</code></a> and <a href=\"/en/components/registration\">Selectors and registration</a>. It reads <code>tsconfig.json</code> from the folder Vite is started from, and uses its compiler options, including the strict ones, to type-check the templates. An app built with another framework adds the same two plugins: see <a href=\"/en/tools/integrations\">Integrations</a>.",
+          "p2": "The option <code>customElements</code> of the plugin holds the patterns of the tags of the custom elements of other libraries, such as <code>['sl-*']</code>, which templates use like native elements, without importing them. The CLI passes the list declared in <code>xaendar.json</code>. The option <code>strictEvents</code>, <code>true</code> by default, makes the type check warn about the events the elements of a template do not declare; the CLI passes the one of <code>xaendar.json</code>. The option <code>compilerExtensions</code> lists the compiler extensions of the project, besides the ones of its dependencies, which the plugin loads when it starts; the CLI passes the list of <code>xaendar.json</code>. See <a href=\"/en/reference/api/build-tools/XaendarPluginOptions\"><code>XaendarPluginOptions</code></a> and <a href=\"/en/components/registration\">Selectors and registration</a>. It reads <code>tsconfig.json</code> from the folder Vite is started from, and uses its compiler options, including the strict ones, to type-check the templates. An app built with another framework adds the same two plugins: see <a href=\"/en/tools/integrations\">Integrations</a>.",
           "p3": "With its option <code>ssr</code>, the plugin renders the pages on the server: the modules evaluated on the server register templates compiled into HTML, and the dev server renders each page with the entry the option names. See <a href=\"/en/tools/ssr/deployment\">Server-side rendering</a>."
         },
         "whatThePluginDoes": {
@@ -5153,7 +5154,7 @@
           "title": "xd new",
           "p1": "The name of the project is used for the folder, for <code>package.json</code>, and for the root component, <code>&lt;name&gt;-root</code>. The generated files are described in <a href=\"/en/installation\">Installation</a>. The folder is created in the working directory, or in the one <code>--path</code> names, whose missing folders are created with it. The command stops, before asking anything, if the folder exists and is not empty, or if its path leads through a file.",
           "p2": "Unless <code>--style</code> gives it, the command asks the format of the stylesheets: <code>css</code>, <code>scss</code>, <code>sass</code> (the indented syntax) or <code>less</code>. An invalid <code>--style</code> stops the command before anything is written.",
-          "p3": "The answer is the number or the name of a format; an empty answer picks CSS, and an invalid one asks again. Without an interactive terminal, as in CI, the command uses CSS without asking. The format is the extension of the global stylesheet, <code>src/styles.css</code> or <code>src/styles.scss</code> for example, and of the stylesheets of the components; with SCSS, Sass or Less, <code>package.json</code> also gets <code>sass</code> or <code>less</code> among its <code>devDependencies</code>. <code>xaendar.json</code> records the settings of the project: the format, read by <code>xd generate component</code>, and, in <code>customElements</code>, the tags of other libraries used by the templates (see <a href=\"/en/components/registration\">Selectors and registration</a>).",
+          "p3": "The answer is the number or the name of a format; an empty answer picks CSS, and an invalid one asks again. Without an interactive terminal, as in CI, the command uses CSS without asking. The format is the extension of the global stylesheet, <code>src/styles.css</code> or <code>src/styles.scss</code> for example, and of the stylesheets of the components; with SCSS, Sass or Less, <code>package.json</code> also gets <code>sass</code> or <code>less</code> among its <code>devDependencies</code>. <code>xaendar.json</code> records the settings of the project: the format, read by <code>xd generate component</code>, and, in <code>customElements</code>, the tags of other libraries used by the templates (see <a href=\"/en/components/registration\">Selectors and registration</a>). <code>compilerExtensions</code> lists the compiler extensions the project writes itself, besides the ones its dependencies provide (see <a href=\"/en/tools/compiler-extensions\">Writing a compiler extension</a>).",
           "p4": "With <code>--ssr</code>, the project renders its pages on the server: the command also writes <code>src/entry-server.ts</code> and <code>server.ts</code>, declares the entry in the <code>ssr</code> of <code>xaendar.json</code>, and adds <code>@xaendar/ssr</code> and the scripts <code>serve</code> and <code>prerender</code> to <code>package.json</code>. See <a href=\"/en/tools/ssr/overview\">Server-side rendering</a>.",
           "p5": "With <code>--routing</code>, the project gets the router: <code>@xaendar/router</code> and <code>@xaendar/di</code> in <code>package.json</code>, the table of the routes in <code>src/app.routes.ts</code>, a first page in <code>src/pages/home-page</code>, a <code>bootstrap.ts</code> starting the router before the root component, whose template holds <code>&lt;xd-router-outlet&gt;</code>, and the outlet among the <code>customElements</code> of <code>xaendar.json</code>. With <code>--ssr</code> too, <code>entry-server.ts</code> starts the router of each page and exports the routes, and <code>prerender</code> is <code>true</code>: <code>xd prerender</code> renders every route of the table."
         },
@@ -5185,7 +5186,7 @@
           },
           "callout3": {
             "heading": "Invalid xaendar.json",
-            "p1": "The commands check <code>xaendar.json</code> before reading it, so that they stop before building anything: a file that is not JSON (comments are not), a field holding a value of another type, such as a <code>prerender</code> holding a route instead of a list, or an <code>ssr</code> without <code>entry</code>, or a library of <code>libs</code> without <code>root</code>, or a secondary entry of its <code>entries</code> whose module the <code>paths</code> of <code>tsconfig.json</code> do not lead its import to (<code>./testing</code> is <code>src/testing.ts</code> or <code>src/testing/index.ts</code> with the entry in <code>src/</code>). The message names the field and the file. The fields no command reads are left as they are."
+            "p1": "The commands check <code>xaendar.json</code> before reading it, so that they stop before building anything: a file that is not JSON (comments are not), a field holding a value of another type, such as a <code>prerender</code> holding a route instead of a list, a <code>compilerExtensions</code> listing something other than names of packages and paths, or an <code>ssr</code> without <code>entry</code>, or a library of <code>libs</code> without <code>root</code>, or a secondary entry of its <code>entries</code> whose module the <code>paths</code> of <code>tsconfig.json</code> do not lead its import to (<code>./testing</code> is <code>src/testing.ts</code> or <code>src/testing/index.ts</code> with the entry in <code>src/</code>). The message names the field and the file. The fields no command reads are left as they are."
           }
         },
         "commandSummary": {
@@ -5368,7 +5369,8 @@
           "li3": "<strong>Hover</strong>: the signature and the JSDoc of components, directives, inputs, outputs and imported symbols.",
           "li4": "<strong>Go to definition</strong>: from the template to the class, the member or the symbol; from the <code>@WebComponent</code> of a component file to its template and its stylesheet.",
           "li5": "<strong>Code actions</strong>: removing an unused import, and organizing the imports (<code>source.organizeImports</code>, Alt+Shift+O): unused ones removed, statements from the same module merged, all of them sorted. A comment written inside a statement is kept: the statement stays as written while what it imports does not change, and its comments follow it otherwise.",
-          "li6": "<strong>Formatting</strong>: elements and blocks indented as the editor does; an opening tag longer than <code>xaendar.format.printWidth</code> (120 by default) fills each line with its items, and one holding a conditional binding or a comment is written one item per line. Only whitespace changes, never what the template renders: a space between two elements, or an interpolation and an element, written on one line is rendered, so they stay on that line. A comment stays on the line it is written on: after the binding, the <code>@case</code> or the <code>}</code> it follows, or on a line of its own. An <code>@import</code> statement holding one is left as written."
+          "li6": "<strong>Formatting</strong>: elements and blocks indented as the editor does; an opening tag longer than <code>xaendar.format.printWidth</code> (120 by default) fills each line with its items, and one holding a conditional binding or a comment is written one item per line. Only whitespace changes, never what the template renders: a space between two elements, or an interpolation and an element, written on one line is rendered, so they stay on that line. A comment stays on the line it is written on: after the binding, the <code>@case</code> or the <code>}</code> it follows, or on a line of its own. An <code>@import</code> statement holding one is left as written.",
+          "li7": "<strong>Compiler extensions</strong>: the server loads the extensions of the project of each template (see <a href=\"/en/tools/compiler-extensions\">Writing a compiler extension</a>), so that their syntax is checked, completed and formatted as the compiler's own, and they may add keywords, hover, go to definition and semantic colors of their own. A change to <code>package.json</code>, <code>xaendar.json</code> or the module of an extension loads them again; new code of a module already loaded needs a window reload."
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -5395,6 +5397,124 @@
           "td8": "Available",
           "td9": "Marketplace package",
           "td10": "Available: xaendar.language-service"
+        }
+      },
+      "compilerExtensions": {
+        "eyebrow": "Developer tools",
+        "title": "Writing a compiler extension",
+        "lead": "A compiler extension gives the templates of a project syntax of its own: a block such as <code>@shout (name()) { … }</code>, an attribute such as <code>audit</code>, even a construct with its own lexer state. The build, the rendering on the server, the type check and the editor all read what it adds. It is a package, found in the dependencies of the project: <code>@xaendar/i18n</code> is the first, and gives the templates <code>i18n</code>.",
+        "whatItIs": {
+          "title": "What an extension is",
+          "p1": "The compiler knows the syntax of a template and nothing more: without an extension <code>@shout</code> is an unknown keyword, and <code>audit</code> is an ordinary attribute, and the name an input of a component may have. An extension is an object with the code of each stage a template goes through. The lexer reads its keywords, the parser builds its nodes, the type check checks them, and two generators, one for the browser and one for the server, write the code that renders them. A project that does not install the package gets none of its syntax, and for the templates that do not use it the compiler writes what it always did, byte for byte.",
+          "p2": "Write one when the syntax changes how a template is read or checked: a block opening a scope with variables of its own, or a marker the build reads. When a component or a directive can do the job, they are the simpler tool. An extension runs in Node, in the build and in the language server, and the code it generates calls a runtime that the extension provides too."
+        },
+        "declaring": {
+          "title": "Declaring it",
+          "p1": "A package provides an extension by naming its module in its <code>package.json</code>, as a path inside the package:",
+          "p2": "A project gets it by depending on the package. The compiler looks in the <code>dependencies</code> and <code>devDependencies</code> of the <code>package.json</code> of the project, and in the dependencies of the packages providing an extension, as it looks for the libraries. An extension that belongs to the project itself, or to a package declaring none, is listed in <code>compilerExtensions</code> of <code>xaendar.json</code>, as the name of a package or as a path starting with a dot, from the folder of the file:",
+          "p3": "The listed extensions load first, in the order they are written, then the ones of the dependencies, by the name of their package. One that is listed and is a dependency too loads once, where it is listed. The module default-exports an extension, or an array of them, or exports them as <code>extensions</code>. Two extensions with the same name are an error naming both sources, as are two with the same keyword, or reserving the same attribute: the order never decides which one wins. In a workspace, the list of its <code>xaendar.json</code> applies to every library it builds.",
+          "p4": "Anything wrong stops the command that starts the project, naming the package or the file: a package that is not installed or declares a path outside of itself, a module that is missing or throws, an extension written for another version of the API, a node registered without one of its stages, a <code>compilerExtensions</code> that is not a list of names and paths. In the editor the error is logged once and the project is analyzed as if it had no extension, so the syntax it adds shows as errors until it loads."
+        },
+        "block": {
+          "title": "A block with its branches",
+          "p1": "The example is a package, <code>@acme/shout</code>, giving the templates two constructs: <code>@shout (text) { … } @other { … }</code>, which renders its content with the text in capitals as the variable <code>loud</code>, or its <code>@other</code> when the text is empty, and <code>@bang 3;</code>, which writes three marks. Its module default-exports what <code>defineExtension</code> returns. <code>name</code> and <code>apiVersion</code> are required: the version is compared with <code>EXTENSION_API_VERSION</code>, so that an extension written for another API fails at once, with a message naming both, instead of misbehaving when a stage calls a function of another shape. Everything an extension needs is imported from <code>@xaendar/compiler/extension</code>, never from the files of the compiler.",
+          "p2": "<code>lexer.blocks</code> declares the keywords. A block the generic lexer and parser read, such as <code>@shout</code>, needs no function to be read: it takes parameters between parentheses (<code>required</code>, <code>optional</code> or <code>none</code>), a content between braces, and the branches that may follow it, each written once unless it is <code>repeatable</code>, and required when it is <code>required</code>. Its node is an <code>ExtensionNode</code> holding the <code>parameters</code> (expressions, already parsed), the <code>children</code> and the <code>branches</code>. A keyword is a word of lower case letters, which neither the compiler nor another extension uses.",
+          "p3": "<code>walk</code> tells every stage that walks a template what a node holds: the expressions it evaluates, and the scopes it opens with the variables each declares. Without it the compiler reads the generic shape, the parameters as expressions and the content and each branch as a scope with no variables. Here the content declares <code>loud</code>, which the <code>@other</code> does not see, and a name declared twice in a scope is an error, as for the item of a <code>@for</code>. <code>usage</code> says whether a node is <code>'static'</code> or <code>'interactive'</code>, or a function of the node saying it: with <code>ssr.staticComponents</code> a component rendering only static nodes stays out of the browser, and a node that says nothing counts as interactive, so the example leaves it out."
+        },
+        "typeCheck": {
+          "title": "Type check",
+          "p1": "<code>typeCheck</code> returns, for each kind of node, the lines of TypeScript that the type check of the template gets for it: the expression of the text, mapped onto the template so that an error shows where the template writes it, and the content, checked with <code>typeCheckScope</code> in a scope where <code>loud</code> is a variable of a type. An error the function throws, with the span it is about as its <code>cause</code>, is reported at that place."
+        },
+        "clientGenerator": {
+          "title": "The code for the browser",
+          "p1": "<code>clientGenerator</code> writes the code of a node for the browser: the lines placed where the node is, and the functions the generator then writes for its content, which it fills with the code of the children. Here it is a call of the helper <code>_shout</code> of the extension, with an object describing the block, and the functions of the content and of the <code>@other</code>. <code>runtimeImports</code> names the helpers the generated code calls: the module of every template holding a node of the extension imports them, and the other templates import nothing of it."
+        },
+        "serverGenerator": {
+          "title": "The code for the server",
+          "p1": "<code>serverGenerator</code> does the same for the rendering on the server, where the pieces of the code are HTML to write, expressions computing it or statements. <code>ServerExtensionFunction</code> of <code>@xaendar/ssr-compiler</code> types the function, which the object of the extension accepts as it is (the compiler, which the server compiler depends on, cannot name it). The functions it asks to write have the names and the parameters the browser gives them."
+        },
+        "ownSyntax": {
+          "title": "A syntax of its own",
+          "p1": "A block may read what follows its keyword in a way the generic lexer cannot. Its declaration then names a lexer state, a function of <code>lexer.states</code> that the lexer enters at the keyword: it reads the text and emits tokens of the extension, here the count of <code>@bang 3;</code>, then names the state the lexer goes on in, one of the compiler's (<code>LexerState.TEXT</code>) or of the extension. A function of <code>parser</code>, by the kind of the node, builds the node from the tokens, keeping what it reads in <code>data</code>. A state is named without a colon, and the lexer reaches it as <code>@acme/shout:bang</code>.",
+          "p2": "Such a block has no parameters and branches the compiler knows of, so <code>walk</code> tells what it holds, and the formatter leaves it as written, unless <code>editor.layout</code> gives the shape of its parameters and of its branches."
+        },
+        "attributes": {
+          "title": "Attributes and elements",
+          "p1": "An extension can take attributes off the elements too. <code>element.names</code> reserves the names (lower case letters, digits and <code>-</code>): the name alone and the name before a dot, as <code>class</code> and <code>class.active</code>, belong to the extension on every element, components included, and the parser reads them in lower case. <code>attributes</code> runs for each element once all its attributes are read: it removes the ones it takes from the list, so that no stage after the parser, and no generated code, sees them, and returns the data it keeps, which the later stages read with <code>getElementData</code> (it is stored in <code>ElementNode.extensions</code>, by the name of the extension). <code>content</code> checks the content of an element that kept data, once its children are parsed.",
+          "p2": "Without the extension <code>audit</code> is an ordinary attribute again. This is how <code>@xaendar/i18n</code> reads <code>i18n</code> and <code>i18n.title</code>: the markers take no part in the generated code, and a tool reads the messages they mark from the tree."
+        },
+        "consistency": {
+          "title": "The browser and the server",
+          "p1": "The compiler cannot tell whether the code of a client generator does what the one of the server generator does: keeping them consistent is the responsibility of the developer of the extension. It checks one thing, that every kind of node an extension registers has all its stages, a parser, a type check and both generators, and a missing one is an error naming the extension and the kind (<code>Extension \"@acme/shout\" registers the node \"shout\" without a type-check: add typeCheck.shout</code>).",
+          "p2": "The rest is for the specs. What the server renders is what the browser hydrates, so the functions the server asks to write keep the names and the scopes of the browser's (<code>getBlockIdentifier</code>, with the same prefix and the same index), and the runtime must find in the browser what the server wrote as HTML. Write each spec for both sides, from the same template."
+        },
+        "editor": {
+          "title": "In the editor",
+          "p1": "The language server loads the extensions of the project of each template and runs the stages the build does: the errors of the parser and of the type check, the completions and the formatting know the syntax an extension adds. <code>editor</code> gives what no stage can know:",
+          "li1": "<code>keywords</code>: the keywords proposed after <code>@</code>, each with a <code>detail</code> and a snippet (<code>insert</code>), in the <code>content</code> of a template, among the bindings of a tag (<code>binding</code>), or after a block of a kind and the blocks that follow it (<code>{ after: 'shout' }</code>).",
+          "li2": "<code>hover(node, context)</code>: what to show where the cursor rests on a node, in Markdown, with the span it is about.",
+          "li3": "<code>definition(node, context)</code>: where a part of the node is defined, a file and a span, for go to definition.",
+          "li4": "<code>semanticTokens(node)</code>: the parts of the node to color by what they are.",
+          "li5": "<code>layout</code>: for a block with a lexer state of its own, whether it takes parameters and the branches that follow it.",
+          "p2": "The functions run for the nodes of the extension only, the innermost first, and only where the compiler has nothing to show: the hover of an expression stays the one of TypeScript. <code>context</code> holds the path and the text of the template, the offset of the cursor and the branch that holds it. The colors come from the legend of the language server, which is closed: the types <code>property</code>, <code>event</code>, <code>decorator</code>, <code>variable</code> and <code>function</code>, and the modifier <code>readonly</code>. A token of another type, or an empty one, is ignored. The grammar of VS Code does not change: the semantic tokens color what a grammar cannot know.",
+          "p3": "A function that throws is logged once, by extension and function, and skipped for the request: the editor answers as if the extension had nothing to say. An extension must not import <code>typescript</code>, because the language server bundles its own copy, and the nodes already carry the expressions parsed."
+        },
+        "loading": {
+          "title": "Loading and reloading",
+          "p1": "The Vite plugin loads the extensions once, when the command starts, so a command that goes on running, such as <code>xd start</code> or <code>xd test</code> watching the specs, needs a restart after the extension or the list of <code>xaendar.json</code> changes.",
+          "p2": "The language server watches <code>package.json</code>, <code>package-lock.json</code>, <code>xaendar.json</code> and the module of each extension, loads the extensions again when one changes, and validates the open templates. Node never frees a module it imported, though: the new code of the extension is loaded, but what it imports keeps the old one. The server tells it once, <code>reload the window to load the new code of @acme/shout</code>, and VS Code reloads with <em>Developer: Reload Window</em>. The Claude Code plugin registers no watcher: restart Claude Code after installing or changing an extension."
+        },
+        "testing": {
+          "title": "Testing it",
+          "p1": "<code>@xaendar/compiler/testing</code> gives the specs of an extension what they need. <code>compileWith(extensions, template, { signals, server })</code> compiles a template that imports nothing: it gives the code for the browser, the code for the server when <code>server</code> is <code>compileServer</code> of <code>@xaendar/ssr-compiler</code> (which the compiler does not depend on), the text of the type check, and every problem the stages found, each with its place, instead of throwing. The spec of the example compares both sides of the same template, then the template with and without the attribute:",
+          "p2": "<code>fakeExtension</code> is the extension the specs of the compiler packages use, written as the example of this page: use it to see what a registry accepts, or to try a tool that takes extensions. Keep a spec of the extension that compiles a template without its syntax with and without it: the code must be the same."
+        },
+        "publishing": {
+          "title": "Publishing it",
+          "p1": "The module is an ES module for Node, built from the sources of the package, and the path of <code>xaendar.compilerExtension</code> names the built file (<code>./dist/compiler.js</code>): the path is read from the installed package, and must stay inside it. <code>@xaendar/compiler</code> is a peer dependency, optional for a package whose entry for the browser never imports the extension, as <code>@xaendar/i18n</code>, which gives the extension an entry of its own, <code>@xaendar/i18n/compiler</code>, that no bundle of an application imports. The runtime the generated code calls, the modules <code>runtimeImports</code> names, is code for the browser and the server, an ordinary entry of the package.",
+          "p2": "A library of a workspace compiles its templates when it is built, with the extensions of its workspace and of its dependencies: the package it publishes holds the generated code, so the applications installing it need the runtime of the extension and nothing of the compiler. An extension a library needs on the side of the consumer is not supported."
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "helpers": {
+            "heading": "The helpers are the extension's own",
+            "body": "The compiler writes the calls of the helpers <code>runtimeImports</code> names and checks nothing of them: their module, their arguments and what they do in the browser and on the server belong to the extension, as the code it generates does. The example of this page names helpers that no module implements, so its specs read the generated code."
+          },
+          "apiVersion": {
+            "heading": "Another version of the API",
+            "body": "An extension declares the <code>apiVersion</code> of the compiler it was written for, and a compiler providing another refuses it with a message naming both numbers: update the extension, or the compiler."
+          },
+          "names": {
+            "heading": "Keywords and attributes that are taken",
+            "body": "A keyword the compiler uses (<code>@if</code>, <code>@for</code>…) or another extension declares, and an attribute name the compiler reads (<code>class</code>, <code>style</code>, <code>part</code>, <code>attr</code>, <code>is</code>) or another extension reserves, are errors at the load, naming both extensions. Name them another way: <code>@myif</code>."
+          }
+        },
+        "summary": {
+          "title": "Summary",
+          "th1": "Field of the extension",
+          "th2": "What it gives",
+          "td1": "<code>name</code>, <code>apiVersion</code>",
+          "td2": "The name of the extension, unique in a project (the name of its package), and the version of the API it is written for, <code>EXTENSION_API_VERSION</code>.",
+          "td3": "<code>lexer</code>",
+          "td4": "The blocks (<code>blocks</code>: keyword, parameters, branches, lexer state) and the lexer states of its own (<code>states</code>).",
+          "td5": "<code>parser</code>",
+          "td6": "One function per kind of token the lexer states emit, building its node.",
+          "td7": "<code>element</code>",
+          "td8": "The attribute names it reserves (<code>names</code>), the function taking them out of an element (<code>attributes</code>) and the one checking its content (<code>content</code>).",
+          "td9": "<code>typeCheck</code>",
+          "td10": "One function per kind of node, returning the lines of TypeScript that check it.",
+          "td11": "<code>clientGenerator</code>, <code>serverGenerator</code>",
+          "td12": "One function per kind of node, writing its code for the browser and for the server: keeping both consistent is up to the extension.",
+          "td13": "<code>walk</code>, <code>usage</code>",
+          "td14": "What a node holds (expressions, scopes and their variables), and whether it needs the browser (<code>'static'</code> or <code>'interactive'</code>).",
+          "td15": "<code>runtimeImports</code>",
+          "td16": "The helpers the generated code calls, for the browser (<code>client</code>) and for the server (<code>server</code>).",
+          "td17": "<code>editor</code>",
+          "td18": "<code>keywords</code>, <code>hover</code>, <code>definition</code>, <code>semanticTokens</code> and <code>layout</code>, for the language server.",
+          "td19": "<code>@xaendar/compiler/extension</code>",
+          "td20": "What an extension imports: <code>defineExtension</code>, the types of every stage, the cursors of the lexer and of the parser, the type check lines and the helpers of the generators.",
+          "td21": "<code>@xaendar/compiler/testing</code>",
+          "td22": "<code>compileWith</code> and <code>fakeExtension</code>, for the specs."
         }
       }
     },

@@ -255,7 +255,8 @@ export const NAV: readonly NavSection[] = [
         page('tools/ssr/deployment', 'build production prerender static site generation serve vite dev server')
       ]),
       link(page('tools/integrations', 'angular react vue svelte lit solid fast preact qwik stencil next interop custom elements host')),
-      link(page('tools/language-service', 'vscode extension language server diagnostics'))
+      link(page('tools/language-service', 'vscode extension language server diagnostics')),
+      link(page('tools/compiler-extensions', 'compiler extension extensions defineExtension CompilerExtension EXTENSION_API_VERSION apiVersion compilerExtension compilerExtensions xaendar.json package.json lexer parser typeCheck clientGenerator serverGenerator walk usage runtimeImports editor keywords hover definition semanticTokens layout semantic tokens element names attributes content getElementData compileWith fakeExtension @xaendar/compiler/extension @xaendar/compiler/testing block keyword syntax custom attribute plugin reload'))
     ]
   },
   {

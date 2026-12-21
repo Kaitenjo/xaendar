@@ -1,0 +1,23 @@
+# A path of compilerExtensions in xaendar.json that leads to no file
+Error: Cannot find the compiler extension ./tools/audit.js (compilerExtensions of xaendar.json), /projects/shop/tools/audit.js: write the path of its module relative to the folder of xaendar.json, e.g. "./tools/compiler-extension.js"
+
+# A name of compilerExtensions that is no installed package, or a package declaring no extension
+Error: Cannot find the compiler extension @acme/shout (compilerExtensions of xaendar.json): install the package, and declare its module in its package.json as "xaendar": { "compilerExtension": "./compiler.js" } (or list the path of a file, e.g. "./tools/compiler-extension.js")
+
+# The path of xaendar.compilerExtension in a package.json leads out of the package
+Error: The compiler extension of @acme/shout, ../compiler.js, is not a file of the package: write xaendar.compilerExtension of its package.json as a path inside it, e.g. ./compiler.js
+
+# The same extension listed in xaendar.json and provided by a dependency
+Error: The compiler extension "@acme/shout" is provided twice, by ./tools/shout.js (compilerExtensions of xaendar.json), /projects/shop/tools/shout.js, and by @acme/shout (dependency), /projects/shop/node_modules/@acme/shout/dist/compiler.js: list or install it once
+
+# An extension written for another version of the API
+Error: Cannot load the compiler extension of @acme/shout (dependency), /projects/shop/node_modules/@acme/shout/dist/compiler.js: Extension "@acme/shout" is written for the API 2 of the compiler, which provides the API 1: update the extension, or the compiler
+
+# A kind of node registered without one of its stages
+Error: The compiler extension of @acme/shout (dependency), /projects/shop/node_modules/@acme/shout/dist/compiler.js, is not valid: Extension "@acme/shout" registers the node "shout" without a type-check: add typeCheck.shout
+
+# Two extensions of a project that cannot be used together
+Error: The compiler extensions of the project cannot be used together: Extension "@acme/other" declares the keyword @shout, which the extension "@acme/shout" declares already: a keyword belongs to one extension
+
+# A xaendar.json whose list is not a list of names and paths
+✖  Invalid compilerExtensions in /projects/shop/xaendar.json: expected an array of the names of packages or of paths starting with "." that are not empty, as ["@acme/xaendar-forms", "./tools/compiler.js"].
