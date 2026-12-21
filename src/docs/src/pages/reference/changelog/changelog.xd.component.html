@@ -1,0 +1,36 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlDirective } from '../../../directives/html.directive.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.reference.changelog.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.reference.changelog.title') }
+</h1>
+<p @@htmlTranslation(key="pages.reference.changelog.lead") class="lead" />
+
+@for (release of releases(); track release.version) {
+  <h2>
+    { release.version }
+  </h2>
+  <p class="release-date">
+    { release.date }
+  </p>
+  @for (group of release.groups; track group.type) {
+    <h3>
+      { group.title }
+    </h3>
+    <ul>
+      @for (change of group.changes; track $index) {
+        <li>
+          <strong>{ change.packages }</strong>: <span @@html(content="{change.html}") />
+        </li>
+      }
+    </ul>
+  }
+} @empty {
+  <p>
+    { t(i18n.translations(), 'pages.reference.changelog.empty') }
+  </p>
+}

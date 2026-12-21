@@ -214,6 +214,23 @@ describe('findHostDirectiveErrors', () => {
     ]);
   });
 
+  it('leaves two inputs of the component named alike to the errors of @WebComponent, keeping the first one', () => {
+    const body = '@Property(\'\', { alias: \'size\' }) accessor a!: InputSignal<string>;\n@Property(\'\') accessor size!: InputSignal<string>;';
+    const hostDirectives = '[{ directive: Tooltip, properties: [{ name: \'text\', alias: \'size\' }] }]';
+
+    expect(errorsOf(component(body, decorator(hostDirectives))).map(([message]) => message)).toEqual([
+      'MyEl already has an input named "size", which Tooltip cannot expose'
+    ]);
+  });
+
+  it('reports a name of a parameter property of a constructor, which declares a member as a field does', () => {
+    const hostDirectives = '[{ directive: Tooltip, properties: [{ name: \'text\', alias: \'label\' }, { name: \'pos\', alias: \'other\' }] }]';
+
+    expect(errorsOf(component('constructor(public label = \'\', other = 1) { }', decorator(hostDirectives))).map(([message]) => message)).toEqual([
+      'MyEl already has a member named "label", which Tooltip cannot expose as an input'
+    ]);
+  });
+
   it('reads nothing from an ancestor whose options are not an object literal', () => {
     expect(errorsOf(`@WebComponent(options)
 class Base { }

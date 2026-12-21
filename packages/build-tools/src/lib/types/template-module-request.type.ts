@@ -14,4 +14,9 @@ export type TemplateModuleRequest = {
    * Members of the component classes sharing this template module named like a global identifier.
    */
   readonly shadowingMembers: string[];
+  /**
+   * Whether the module renders the template on the server whatever the environment loading it: the module the specs of
+   * the browser import besides the one of the browser (see `createTemplateModuleSpecifier`).
+   */
+  readonly server?: true;
 };

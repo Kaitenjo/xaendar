@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 import { KEY_MODIFIERS } from '@xaendar/internals';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { _EVENT_CONTRACT_KEY, WAITS_FOR_HYDRATION } from '../../costants';
+import { _EVENT_CONTRACT_KEY, _REPLAYED_KEY, WAITS_FOR_HYDRATION } from '../../costants';
 import type { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
 import type { _Context } from '../../types/context.type';
 import { _scope, EMPTY_LAYOUT } from '../context/context.util';
 import { _isKey } from '../key-event/key-event.util';
-import { armTriggers, deferElementHydration, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers } from './hydration-triggers.util';
+import { reportError } from '../report-error/report-error.util';
+import { armTriggers, cancelElementHydration, deferElementHydration, keepInert, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers } from './hydration-triggers.util';
+
+vi.mock('../report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
 /**
  * The IntersectionObserver standing for the one of the browser: `intersect` calls its callback with the elements whose
@@ -279,6 +282,31 @@ describe('armTriggers', () => {
     expect(observer.disconnected).toBe(false);
   });
 
+  it('observes in place of an element generating no box the elements rendered in its place, its shadow root\'s, a slot\'s and its children', () => {
+    const before = document.body.appendChild(document.createElement('p'));
+    const host = document.body.appendChild(document.createElement('x-a'));
+    const light = host.appendChild(document.createElement('span'));
+    const root = host.attachShadow({ mode: 'open' });
+    const header = root.appendChild(document.createElement('header'));
+    const wrapper = root.appendChild(document.createElement('div'));
+    const nested = wrapper.appendChild(document.createElement('em'));
+    wrapper.appendChild(document.createElement('slot'));
+    const empty = document.body.appendChild(document.createElement('section'));
+    const boxless = new Set<Element>([host, wrapper, wrapper.lastElementChild!, empty]);
+    const computed = window.getComputedStyle;
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(element => boxless.has(element) ? { display: 'contents' } as CSSStyleDeclaration : computed(element));
+    const fire = vi.fn();
+
+    arm(['visible'], [before, host, empty], fire);
+    arm(['visible'], [empty], vi.fn());
+    const observer = FakeIntersectionObserver.last;
+    expect(observer.observed).toEqual([before, header, nested, light, empty]);
+
+    observer.intersect([light, true]);
+    expect(fire).toHaveBeenCalledOnce();
+    vi.mocked(window.getComputedStyle).mockRestore();
+  });
+
   it('shares an observer among the triggers observing with the same options object, dropped once it watches nothing', () => {
     const options = { rootMargin: '10px' };
     const [first, second, third] = [document.createElement('p'), document.createElement('b'), document.createElement('i')];
@@ -330,6 +358,25 @@ describe('armTriggers', () => {
 
     expect(fires.map(fire => fire.mock.calls.length)).toEqual([0, 0, 1, 1]);
     expect(observer.disconnected).toBe(true);
+  });
+
+  it('fires the other lists the browser tells of at once when one throws, reporting the error', () => {
+    const elements = [document.createElement('p'), document.createElement('b'), document.createElement('i')];
+    const error = new Error('hydration failed');
+    const fires = [vi.fn(() => {
+      throw error;
+    }), vi.fn(), vi.fn()];
+    arm(['visible'], [elements[0]], fires[0]);
+    arm(['visible'], [elements[1]], fires[1]);
+    // Two lists on the same element: the second fires although the first throws
+    arm(['visible'], [elements[1]], fires[2]);
+    vi.mocked(reportError).mockClear();
+
+    FakeIntersectionObserver.last.intersect([elements[0], true], [elements[1], true]);
+
+    expect(fires.map(fire => fire.mock.calls.length)).toEqual([1, 1, 1]);
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(FakeIntersectionObserver.last.observed).toEqual([]);
   });
 
   it('leaves an observer already dropped alone when a trigger watching no element is disarmed', () => {
@@ -413,6 +460,7 @@ describe('watchedTriggers', () => {
 describe('recordEvents', () => {
   it('records the events on the targets, stopping them, preventing a submit, until it is stopped', () => {
     const form = document.body.appendChild(document.createElement('form'));
+    form.setAttribute('data-xd-submit', '');
     const button = form.appendChild(document.createElement('button'));
     button.type = 'button';
     const onClick = vi.fn();
@@ -431,6 +479,50 @@ describe('recordEvents', () => {
     button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     expect(onClick).toHaveBeenCalledOnce();
     expect(recorded.events).toHaveLength(2);
+  });
+
+  it('leaves the submit of a plain form alone, which no template listens to: it submits as without the runtime', () => {
+    const parent = document.body.appendChild(document.createElement('div'));
+    const form = parent.appendChild(document.createElement('form'));
+    const onSubmit = vi.fn();
+    form.addEventListener('submit', onSubmit);
+    const onEvent = vi.fn();
+
+    const recorded = recordEvents([parent], onEvent);
+    const submit = new Event('submit', { cancelable: true, bubbles: true });
+    form.dispatchEvent(submit);
+
+    expect(submit.defaultPrevented).toBe(false);
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(recorded.events).toEqual([]);
+    recorded.stop();
+  });
+
+  it('records the events that are not composed in the shadow roots of the components the content holds, at any depth', () => {
+    const parent = document.body.appendChild(document.createElement('div'));
+    const outer = parent.appendChild(document.createElement('x-outer'));
+    const inner = outer.attachShadow({ mode: 'open' }).appendChild(document.createElement('p')).appendChild(document.createElement('x-inner'));
+    const form = inner.attachShadow({ mode: 'open' }).appendChild(document.createElement('form'));
+    form.setAttribute('data-xd-submit', '');
+    const select = form.appendChild(document.createElement('select'));
+    const onChange = vi.fn();
+    select.addEventListener('change', onChange);
+    const onEvent = vi.fn();
+
+    const recorded = recordEvents([parent], onEvent);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const submit = new Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(submit);
+    outer.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(submit.defaultPrevented).toBe(true);
+    expect(onEvent).toHaveBeenCalledTimes(3);
+    expect(recorded.events.map(({ event, target }) => [event.type, target])).toEqual([['change', select], ['submit', form], ['click', outer]]);
+    recorded.stop();
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(onChange).toHaveBeenCalledOnce();
   });
 });
 
@@ -453,10 +545,12 @@ describe('replayEvents', () => {
     expect(replayed[0]).toBeInstanceOf(MouseEvent);
     expect((replayed[0] as MouseEvent).clientX).toBe(4);
     expect(replayed[0].defaultPrevented).toBe(true);
+    expect((replayed[0] as Event & { [_REPLAYED_KEY]?: true })[_REPLAYED_KEY]).toBe(true);
     expect(recorded.events).toHaveLength(0);
     button.click();
     expect(replayed).toHaveLength(2);
     expect(replayed[1].defaultPrevented).toBe(false);
+    expect(_REPLAYED_KEY in replayed[1]).toBe(false);
   });
 
   it('replays a keyboard event with its key, its code and its modifiers, which the listeners of the key events test', () => {
@@ -556,6 +650,44 @@ describe('deferElementHydration', () => {
     expect(element.getAttribute('data-xd-hydrate')).toBe('never');
   });
 
+  it('stops waiting for the trigger of an element cancelled, no longer observed nor recording, and waits for it again once deferred again', () => {
+    const element = document.body.appendChild(document.createElement('x-a'));
+    element.setAttribute('data-xd-hydrate', 'visible');
+    const start = vi.fn();
+
+    deferElementHydration(element, start);
+    const observer = FakeIntersectionObserver.last;
+    expect(observer.observed).toEqual([element]);
+    element.click();
+    cancelElementHydration(element);
+    cancelElementHydration(element);
+
+    expect(observer.observed).toEqual([]);
+    expect(waitedForTrigger(element)).toBe(false);
+    const clicks = vi.fn();
+    element.addEventListener('click', clicks);
+    element.click();
+    expect(clicks).toHaveBeenCalledOnce();
+
+    deferElementHydration(element, start);
+    expect(FakeIntersectionObserver.last.observed).toEqual([element]);
+    FakeIntersectionObserver.last.intersect([element, true]);
+    expect(start).toHaveBeenCalledOnce();
+  });
+
+  it('cancels nothing for an element waiting for an interaction once it started', () => {
+    const element = document.body.appendChild(document.createElement('x-a'));
+    element.setAttribute('data-xd-hydrate', 'interaction');
+    const start = vi.fn();
+
+    deferElementHydration(element, start);
+    element.click();
+    cancelElementHydration(element);
+
+    expect(start).toHaveBeenCalledOnce();
+    expect(waitedForTrigger(element)).toBe(true);
+  });
+
   describe('the events of the contract', () => {
     /**
      * Leaves on the page the contract of a click on an element, as the script of the page does.
@@ -648,6 +780,50 @@ describe('deferElementHydration', () => {
       vi.useFakeTimers();
     });
 
+    it('takes the events of the contract that are not composed in the shadow root of a component the element holds', async () => {
+      vi.useRealTimers();
+      const element = document.body.appendChild(document.createElement('x-a'));
+      element.setAttribute('data-xd-hydrate', 'idle');
+      const inner = element.attachShadow({ mode: 'open' }).appendChild(document.createElement('x-inner'));
+      const innerRoot = inner.attachShadow({ mode: 'open' });
+      const select = innerRoot.appendChild(document.createElement('select'));
+      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new Event('change', { bubbles: true }), target: select, path: [select, innerRoot] }], stops: [] };
+      const replayed = vi.fn();
+      select.addEventListener('change', replayed);
+
+      deferElementHydration(element, () => undefined);
+      replayContractEvents();
+      await Promise.resolve();
+      expect(replayed).not.toHaveBeenCalled();
+
+      replayElementEvents(element);
+      expect(replayed).toHaveBeenCalledOnce();
+      vi.useFakeTimers();
+    });
+
+    it('keeps an event that is not composed until the components holding the shadow root it stopped at have hydrated', async () => {
+      vi.useRealTimers();
+      const element = document.body.appendChild(document.createElement('div')).appendChild(document.createElement('x-a'));
+      let waits = true;
+      Object.assign(element, { [WAITS_FOR_HYDRATION]: () => waits });
+      const inner = element.attachShadow({ mode: 'open' }).appendChild(document.createElement('x-inner'));
+      const innerRoot = inner.attachShadow({ mode: 'open' });
+      const select = innerRoot.appendChild(document.createElement('select'));
+      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new Event('change', { bubbles: true }), target: select, path: [select, innerRoot] }], stops: [] };
+      const replayed = vi.fn();
+      select.addEventListener('change', replayed);
+
+      replayContractEvents();
+      await Promise.resolve();
+      expect(replayed).not.toHaveBeenCalled();
+
+      waits = false;
+      replayContractEvents();
+      await Promise.resolve();
+      expect(replayed).toHaveBeenCalledOnce();
+      vi.useFakeTimers();
+    });
+
     it('leaves the other events of the contract to the replay when an element takes its own', async () => {
       vi.useRealTimers();
       const element = document.body.appendChild(document.createElement('x-a'));
@@ -663,6 +839,110 @@ describe('deferElementHydration', () => {
       await Promise.resolve();
 
       expect(replayed).toHaveBeenCalledOnce();
+      vi.useFakeTimers();
+    });
+
+    it('replays an event its class cannot construct again as an Event of its type, and the ones following it', async () => {
+      vi.useRealTimers();
+      class StrictEvent extends Event {
+        constructor(type: string, init?: EventInit) {
+          if (init) {
+            throw new TypeError('Illegal constructor');
+          }
+
+          super(type, { bubbles: true });
+        }
+      }
+
+      const [first, strict, last] = ['x-a', 'x-b', 'x-c'].map(tag => document.body.appendChild(document.createElement(tag)));
+      recordClick(first);
+      window[_EVENT_CONTRACT_KEY]!.events.push({ event: new StrictEvent('touchstart'), target: strict, path: [strict, document.body, document, window] });
+      recordClick(last);
+      const order = new Array<string>();
+      document.body.addEventListener('click', event => order.push((event.target as Element).localName));
+      strict.addEventListener('touchstart', event => order.push(`${event.type}:${event.constructor.name}`));
+
+      replayContractEvents();
+      await Promise.resolve();
+
+      expect(order).toEqual(['x-a', 'touchstart:Event', 'x-c']);
+      vi.useFakeTimers();
+    });
+
+    it('replays each event once when a replayed event hydrates a component, which replays the events of the contract', async () => {
+      vi.useRealTimers();
+      const [first, second] = ['x-a', 'x-b'].map(tag => document.body.appendChild(document.createElement(tag)));
+      recordClick(first);
+      recordClick(second);
+      const replayed = vi.fn();
+      first.addEventListener('click', () => replayContractEvents());
+      second.addEventListener('click', replayed);
+
+      replayContractEvents();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(replayed).toHaveBeenCalledOnce();
+      vi.useFakeTimers();
+    });
+
+    it('replays an event kept for an element that a later event of the same replay hydrates', async () => {
+      vi.useRealTimers();
+      const [waiting, trigger] = ['x-a', 'x-b'].map(tag => document.body.appendChild(document.createElement(tag)));
+      let waits = true;
+      Object.assign(waiting, { [WAITS_FOR_HYDRATION]: () => waits });
+      recordClick(waiting);
+      recordClick(trigger);
+      const replayed = vi.fn();
+      waiting.addEventListener('click', replayed);
+      trigger.addEventListener('click', () => {
+        waits = false;
+        replayContractEvents();
+      });
+
+      replayContractEvents();
+      await Promise.resolve();
+      expect(replayed).not.toHaveBeenCalled();
+      await Promise.resolve();
+
+      expect(replayed).toHaveBeenCalledOnce();
+      vi.useFakeTimers();
+    });
+
+    it('replays to the listeners outside an event going through components that stay plain HTML for good, waiting for the ones around them', async () => {
+      vi.useRealTimers();
+      const outer = document.body.appendChild(document.createElement('x-outer'));
+      let outerWaits = true;
+      Object.assign(outer, { [WAITS_FOR_HYDRATION]: () => outerWaits });
+      const never = outer.appendChild(document.createElement('x-never'));
+      never.setAttribute('data-xd-hydrate', 'never');
+      const inert = outer.appendChild(document.createElement('section'));
+      keepInert([inert]);
+      const targets = [never.attachShadow({ mode: 'open' }), inert].map(parent => {
+        const target = parent.appendChild(document.createElement('x-inner'));
+        Object.assign(target, { [WAITS_FOR_HYDRATION]: () => true });
+        return target;
+      });
+      const path = (target: Element) => {
+        const nodes = new Array<EventTarget>();
+        for (let node: Node | null = target; node; node = node.parentNode ?? (node as ShadowRoot).host ?? null) {
+          nodes.push(node);
+        }
+
+        return [...nodes, window];
+      };
+      window[_EVENT_CONTRACT_KEY] = { events: targets.map(target => ({ event: new MouseEvent('click', { bubbles: true, composed: true }), target, path: path(target) })), stops: [] };
+      const clicks = vi.fn();
+      document.body.addEventListener('click', clicks);
+
+      replayContractEvents();
+      await Promise.resolve();
+      expect(clicks).not.toHaveBeenCalled();
+
+      outerWaits = false;
+      replayContractEvents();
+      await Promise.resolve();
+      expect(clicks).toHaveBeenCalledTimes(2);
       vi.useFakeTimers();
     });
 

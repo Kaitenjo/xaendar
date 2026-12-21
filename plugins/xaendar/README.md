@@ -31,7 +31,7 @@ The catalog is the single file `.claude-plugin/marketplace.json`, read from its 
 
 The server is bundled in `server/server.cjs` by `npm run build:claude-plugin` from the repository root. Rebuild it after every change to `packages/language-server`, `language-core` or `compiler`, and commit the result: a marketplace installation gets only what is in git.
 
-TypeScript is not bundled. The server loads it from the project's `node_modules` through `NODE_PATH`, so the project must have `typescript` installed. A bundled copy would look for its `lib.*.d.ts` files next to the bundle and would not find them.
+TypeScript is not bundled: a bundled copy would look for its `lib.*.d.ts` files next to the bundle and would not find them. The server loads the project's own, resolved as Node resolves it from the project folder, which `.lsp.json` gives in `XAENDAR_PROJECT_DIR`: in its `node_modules` or in the ones of the folders above it, such as the root of a workspace hoisting it. The project must have `typescript` installed, or the server stops with `Xaendar: TypeScript cannot be found from <folder>: install typescript in the project.`
 
 ## Updating the references
 
@@ -39,10 +39,11 @@ The references follow the documentation site:
 
 | Reference | Source |
 | --- | --- |
-| `skills/xaendar/references/api/<package>.md` (core in `core-decorators.md` and `core.md`) | `src/docs/src/pages/reference/api/packages/<package>.data.ts` and the texts in `src/docs/src/i18n/api/en/<package>.json` (for `@xaendar/di`, also the Dependency injection guides); for `@xaendar/directives` and `@xaendar/forms`, which have no API pages, the Directives section and the Forms pattern of the site and the JSDoc of `packages/directives/src` and `packages/forms/src` |
+| `skills/xaendar/references/api/<package>.md` (core in `core-decorators.md` and `core.md`) | `src/docs/src/pages/reference/api/packages/<package>.data.ts` and the texts in `src/docs/src/i18n/api/en/<package>.json` (for `@xaendar/di`, also the Dependency injection guides; for `@xaendar/router` and `@xaendar/router-directives`, also the Router guide; for `@xaendar/http`, also the async data guide and the JSDoc of `packages/http/src`); for `@xaendar/directives` and `@xaendar/forms`, which have no API pages, the Directives section and the Forms pattern of the site and the JSDoc of `packages/directives/src` and `packages/forms/src` |
 | `skills/xaendar/references/errors/*.md` (by stage: template, type-check, build, runtime) | `src/docs/src/pages/reference/errors/errors.data.ts` and the `errors` texts of `src/docs/src/i18n/en.json`, plus the compiler and runtime messages the site does not list yet |
 | `skills/xaendar/references/template-syntax.md` | the Template syntax cheat sheet and the Templates guides |
 | `skills/xaendar/references/patterns.md`, `ssr.md` | the Patterns section (its Server-side rendering pages in `ssr.md`), the Inner HTML and Component outlet pages of the Directives section, Using DOM APIs, Creating components in code, Selectors and registration |
 | `skills/xaendar/references/angular.md` | the Coming from Angular page |
+| `skills/test/SKILL.md`, and the guide parts of `skills/xaendar/references/api/testing.md` | the Testing guide (`src/docs/src/pages/tools/testing`, its texts `pages.tools.testing` in `src/docs/src/i18n/en.json`), with the API pages of `@xaendar/core/testing`, `@xaendar/router/testing` and `@xaendar/ssr/testing` |
 
 Update them, and the skills using what changed, when the framework or the docs change.

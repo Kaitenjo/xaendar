@@ -8,7 +8,8 @@ await vi.hoisted(async () => {
 
 // The namespace keeps the type of the symbol, which destructuring widens
 const core = await import('@xaendar/core');
-const { _resolveDirective, _setInput, CustomDirective } = core;
+const { _renderElement, _resolveDirective, _scope, _setInput, _setReactiveInput, CustomDirective } = core;
+const { signal } = await import('@xaendar/core/signals');
 const { InnerHtmlDirective } = await import('./inner-html.directive');
 const { trustHtml } = await import('../../utils/trust-html/trust-html.utils');
 
@@ -61,6 +62,75 @@ describe('InnerHtmlDirective', () => {
     expect(checks[1]).toThrow('@@innerHtml is applied to an <article> the template gives content');
   });
 
+  it('follows the HTML changed before the template rendered the element, as by an effect of the flush rendering it', async () => {
+    const checks = new Array<VoidFunction>();
+    const queue = globalThis.queueMicrotask;
+    // Only the checks wait: the effects run, as in the flush rendering the element, before the microtask of the check
+    vi.stubGlobal('queueMicrotask', (task: VoidFunction) => task.toString().includes('assert') ? checks.push(task) : queue(task));
+    const empty = apply({ html: '<b>a</b>' });
+    const filled = apply({ html: '<b>a</b>' });
+
+    empty.directive.onInit();
+    filled.directive.onInit();
+    filled.element.append('fallback');
+    setInput(empty.directive, 'html', '<b>a</b><i>b</i> c');
+    setInput(filled.directive, 'html', '<b>c</b>');
+    await flush();
+    expect(empty.element.childNodes).toHaveLength(3);
+    expect(filled.element.innerHTML).toBe('<b>c</b>');
+
+    expect(checks).toHaveLength(2);
+    expect(checks[0]).not.toThrow();
+    expect(checks[1]).toThrow('@@innerHtml is applied to an <article> the template gives content');
+
+    setInput(empty.directive, 'html', '<b>d</b>');
+    empty.element.append('added later, by the application');
+    await flush();
+    expect(empty.element.innerHTML).toBe('<b>d</b>');
+  });
+
+  it('stops the check of the content the template gives the element once it stops before the check runs', () => {
+    const checks = new Array<VoidFunction>();
+    vi.stubGlobal('queueMicrotask', (check: VoidFunction) => checks.push(check));
+    const { directive, element } = apply({ html: '<b>a</b>' });
+
+    directive.onInit();
+    directive.onDestroy();
+    element.append('the content of the template, the directive no longer applied');
+
+    expect(checks[0]).not.toThrow();
+  });
+
+  it('empties its element when a conditional binding stops applying it, and renders the current HTML once applied again', async () => {
+    const enabled = signal(true);
+    const body = signal('<b>rich</b>');
+    const parent = document.body.appendChild(document.createElement('div'));
+    _renderElement(parent, _scope(null, { size: 6, nodes: 5 } as never), null, {
+      tagName: 'article',
+      slot: 5,
+      conditionalBindings: [{
+        branches: [{
+          condition: () => enabled(),
+          directives: [{ selector: 'innerHtml', attributes: [{ name: 'html', value: () => body(), setter: _setReactiveInput }] }]
+        }]
+      }]
+    });
+    const element = parent.firstElementChild!;
+    expect(element.innerHTML).toBe('<b>rich</b>');
+
+    enabled.set(false);
+    await flush();
+    expect(element.innerHTML).toBe('');
+    body.set('<i>other</i>');
+    await flush();
+    expect(element.innerHTML).toBe('');
+
+    enabled.set(true);
+    await flush();
+    expect(element.innerHTML).toBe('<i>other</i>');
+    parent.remove();
+  });
+
   it('renders the HTML sanitized as it starts, and again when it changes', async () => {
     const { directive, element } = apply({ html: '<b onclick="x()">a</b>' });
 
@@ -99,6 +169,48 @@ describe('InnerHtmlDirective', () => {
 
     expect(listener).toHaveBeenCalledOnce();
     expect(listener.mock.calls[0][0].detail).toEqual({ removedElements: ['script'], removedAttributes: ['p[onclick]'] });
+  });
+
+  it('renders again only when an input changes, not when a signal read by the HTML, the sanitizer or a listener does', async () => {
+    const connected = new Signal.State(0);
+    const sanitized = new Signal.State(0);
+    const listened = new Signal.State(0);
+    customElements.define('xd-reading-signal', class extends HTMLElement {
+      connectedCallback() {
+        connected.get();
+      }
+    });
+    const sanitizer = vi.fn((html: string) => {
+      sanitized.get();
+      return html;
+    });
+    const { directive, element } = apply({ html: trustHtml('<xd-reading-signal></xd-reading-signal>') });
+    document.body.append(element);
+    const listener = vi.fn(() => listened.get());
+    element.addEventListener('sanitized', listener);
+    const render = vi.spyOn(directive as unknown as { _render: VoidFunction }, '_render');
+
+    directive.onInit();
+    connected.set(1);
+    await flush();
+    expect(render).toHaveBeenCalledOnce();
+
+    setInput(directive, 'sanitizer', sanitizer);
+    setInput(directive, 'html', '<i>a</i>');
+    await flush();
+    sanitized.set(1);
+    await flush();
+    expect(render).toHaveBeenCalledTimes(2);
+
+    setInput(directive, 'sanitizer', undefined);
+    setInput(directive, 'html', '<b onclick="x()">b</b>');
+    await flush();
+    listened.set(1);
+    await flush();
+    expect(render).toHaveBeenCalledTimes(3);
+    expect(sanitizer).toHaveBeenCalledOnce();
+    expect(listener).toHaveBeenCalledOnce();
+    element.remove();
   });
 
   it('writes the HTML at once on the server, where the effects do not run, without an effect, dispatching nothing', () => {

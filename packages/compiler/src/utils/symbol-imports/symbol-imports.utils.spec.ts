@@ -21,7 +21,11 @@ describe('assertImportableSymbol', () => {
     expect(() => assertImportableSymbol(symbol('_private'))).not.toThrow();
   });
 
-  it.each(['root', '$event', '__probe'])('rejects %s, reserved by the generated code, on the local name', name => {
+  it.each(['Event', 'Element', 'CustomEvent', 'Omit', 'HTMLElementEventMap'])('accepts %s, a type the type-check reads on globalThis', name => {
+    expect(() => assertImportableSymbol(symbol('x', name))).not.toThrow();
+  });
+
+  it.each(['root', '$event', '__probe', 'globalThis', 'ReturnType', 'InstanceType'])('rejects %s, reserved by the generated code, on the local name', name => {
     expect(() => assertImportableSymbol(symbol('x', name))).toThrow(expect.objectContaining({ message: `"${name}" is reserved in templates: import it under another name (… as name).`, cause: { start: 10, end: 10 + name.length } }));
   });
 });

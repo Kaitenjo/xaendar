@@ -4,12 +4,13 @@ import type { ContentTemplateContext } from '../../types/content-template-contex
 import type { OpenElement } from '../../types/open-element.type';
 import { TokenType } from '../../types/token-type.enum';
 import type { AttributeValueToken } from '../../types/tokens/attribute-value-token.type';
+import { IDENTIFIER } from '../chars/chars.utils';
 
 /**
  * Matches a `<template>` whose name is being written at the end of a text: the tag, its whitespace, then the part of
  * the name written so far, if any.
  */
-const TEMPLATE_NAME_RE = /<template\s+([A-Za-z_$][\w$]*)?$/;
+const TEMPLATE_NAME_RE = new RegExp(`<template\\s+(${IDENTIFIER})?$`, 'u');
 
 /**
  * Tells whether the name of a template is being written at an offset of a template, on a `<template>` inside an

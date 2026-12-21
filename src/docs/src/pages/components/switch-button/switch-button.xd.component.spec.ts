@@ -1,4 +1,4 @@
-import { _scope, _setExpressionInput } from '@xaendar/core';
+import { createFixture, destroyFixtures, whenStable } from '@xaendar/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SwitchButtonComponent } from './switch-button.xd.component';
 
@@ -6,8 +6,6 @@ type Item = {
   label: string,
   value: string
 };
-
-const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
 
 /**
  * Creates new items at every call: the component changes the labels of the objects it receives.
@@ -17,27 +15,17 @@ function createItems(): Item[] {
 }
 
 /**
- * Mounts a switch as the template of a parent does: listens to `valueChange`, binds the items, then adds it to the document.
+ * Mounts a switch as the template of a parent does: listens to `valueChange`, binds the items and the value, if given,
+ * then adds it to the document.
  */
 function mount(items: Item[], value?: string) {
-  const element = document.createElement('ex-switch-button') as SwitchButtonComponent;
   const onValueChange = vi.fn<(event: CustomEvent<Item>) => void>();
-  element.addEventListener('valueChange', onValueChange as unknown as EventListener);
-  _setExpressionInput(_scope(null, { size: 7, nodes: 7 }), element, { name: 'items', value: () => items, setter: _setExpressionInput });
-  if (value !== undefined) {
-    setValue(element, value);
-  }
+  const fixture = createFixture(SwitchButtonComponent, {
+    inputs: value === undefined ? { items } : { items, value },
+    events: { valueChange: onValueChange }
+  });
 
-  document.body.append(element);
-
-  return { element, onValueChange };
-}
-
-/**
- * Sets the value of a switch, as its parent does.
- */
-function setValue(element: SwitchButtonComponent, value: string): void {
-  _setExpressionInput(_scope(null, { size: 7, nodes: 7 }), element, { name: 'value', value: () => value, setter: _setExpressionInput });
+  return { fixture, element: fixture.element, onValueChange };
 }
 
 /**
@@ -70,9 +58,7 @@ function placeButton(button: HTMLButtonElement, left: number, width: number): vo
 }
 
 describe('SwitchButtonComponent', () => {
-  afterEach(() => {
-    document.body.replaceChildren();
-  });
+  afterEach(() => destroyFixtures());
 
   it('is the element of the ex-switch-button tag', () => {
     expect(document.createElement('ex-switch-button')).toBeInstanceOf(SwitchButtonComponent);
@@ -86,7 +72,7 @@ describe('SwitchButtonComponent', () => {
 
   it('selects the first item after the render, without emitting it', async () => {
     const { element, onValueChange } = mount(createItems());
-    await flush();
+    await whenStable();
 
     expect(element.selected()).toEqual({ label: 'EN', value: 'en' });
     expect(onValueChange).not.toHaveBeenCalled();
@@ -94,17 +80,17 @@ describe('SwitchButtonComponent', () => {
   });
 
   it('shows the item of its value and follows it, without emitting it', async () => {
-    const { element, onValueChange } = mount(createItems(), 'it');
-    await flush();
+    const { fixture, element, onValueChange } = mount(createItems(), 'it');
+    await whenStable();
     expect(element.selected()).toEqual({ label: 'IT', value: 'it' });
     expect(activeLabelOf(element)).toBe('IT');
 
-    setValue(element, 'en');
-    await flush();
+    fixture.setInputs({ value: 'en' });
+    await whenStable();
     expect(element.selected()).toEqual({ label: 'EN', value: 'en' });
 
-    setValue(element, 'de');
-    await flush();
+    fixture.setInputs({ value: 'de' });
+    await whenStable();
     expect(element.selected()).toEqual({ label: 'EN', value: 'en' });
     expect(onValueChange).not.toHaveBeenCalled();
   });
@@ -113,7 +99,7 @@ describe('SwitchButtonComponent', () => {
     const { element, onValueChange } = mount(createItems());
 
     buttonsOf(element)[1].click();
-    await flush();
+    await whenStable();
 
     expect(element.selected()).toEqual({ label: 'IT', value: 'it' });
     expect(onValueChange).toHaveBeenCalledOnce();
@@ -151,10 +137,11 @@ describe('SwitchButtonComponent', () => {
   it('keeps the selection when it is connected again', async () => {
     const { element, onValueChange } = mount(createItems());
     buttonsOf(element)[1].click();
+    const parent = element.parentNode!;
 
     element.remove();
-    document.body.append(element);
-    await flush();
+    parent.append(element);
+    await whenStable();
 
     expect(onValueChange).toHaveBeenCalledOnce();
     expect(element.selected()).toEqual({ label: 'IT', value: 'it' });

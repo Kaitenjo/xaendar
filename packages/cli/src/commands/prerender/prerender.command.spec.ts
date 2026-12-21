@@ -30,12 +30,23 @@ beforeEach(() => {
   mkdirSync(join(projectDir, 'dist', 'server'), { recursive: true });
   writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<body><!--xd-ssr--></body>');
   writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), 'export function render(url) { return `<app-root>${url}</app-root>`; }');
+  vi.mocked(buildProject).mockResolvedValue(join(projectDir, 'dist', 'server', 'entry-server.js'));
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
   rmSync(projectDir, { recursive: true, force: true });
 });
+
+/**
+ * Reads the `prerendered.json` the command wrote into the build of the server.
+ *
+ * @param path - Its path from the project, `dist/server/prerendered.json` by default.
+ * @returns Its content.
+ */
+function readManifest(...path: string[]): unknown {
+  return JSON.parse(readFileSync(join(projectDir, ...(path.length ? path : ['dist', 'server', 'prerendered.json'])), 'utf-8'));
+}
 
 describe('prerenderCommand()', () => {
   it('registers the "prerender" command with its "p" alias', () => {
@@ -51,9 +62,29 @@ describe('prerenderCommand()', () => {
     await prerenderCommand().parseAsync([], { from: 'user' });
 
     expect(buildProject).toHaveBeenCalledTimes(1);
-    expect(resolveConfig).toHaveBeenCalledWith({}, 'build');
+    expect(resolveConfig).toHaveBeenCalledWith({}, 'build', 'production');
     expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><app-root>/</app-root></body>');
     expect(readFileSync(join(projectDir, 'dist', 'client', 'team', 'index.html'), 'utf-8')).toBe('<body><app-root>/team/</app-root></body>');
+  });
+
+  it('writes the page the entry renders with its title in place of the one of index.html', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server' } }));
+    writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<head><title>App</title></head><body><!--xd-ssr--></body>');
+    writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), 'export function render(url) { return { html: `<app-root>${url}</app-root>`, status: 200, title: \'Home $&\' }; }');
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<head><title>Home $&amp;</title></head><body><app-root>/</app-root></body>');
+  });
+
+  it('renders with the entry of the server as the build names it, .mjs in a package not declaring "type": "module"', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server' } }));
+    writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.mjs'), 'export function render(url) { return `<app-mjs>${url}</app-mjs>`; }');
+    vi.mocked(buildProject).mockResolvedValue(join(projectDir, 'dist', 'server', 'entry-server.mjs'));
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><app-mjs>/</app-mjs></body>');
   });
 
   it('renders a route as the path a server gives the entry, starting with a single slash', async () => {
@@ -98,6 +129,55 @@ describe('prerenderCommand()', () => {
     expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
   });
 
+  it.each([
+    ['an encoded slash', '/users/..%2F'],
+    ['an encoded slash after a name', '/users/a%2F..%2F..%2Fabout'],
+    ['an encoded backslash', '/users/a%5Cb'],
+    ['an encoded NUL', '/users/a%00']
+  ])('exits on a route whose segment holds %s, which would write its page into the folder of another route', async (_description, route) => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', route] } }));
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The route ${route} holds a segment that is an encoded slash, backslash or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`);
+    expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
+  });
+
+  it.each(['/users/..', '/users/%2e%2e', '/users/.%2E/about?x=1', '/users/.', 'users\\..\\about'])('exits on the route %s, whose dot segment would make its page the one of another route', async route => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: [route] } }));
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The route ${route} holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.`);
+    expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
+  });
+
+  it('writes a route whose segment cannot be decoded or holds an encoded dot, as it is written', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/a%2Eb'] } }));
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(existsSync(join(projectDir, 'dist', 'client', 'a.b', 'index.html'))).toBe(true);
+  });
+
+  it('exits on two routes written into the same file, writing no page', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/search?q=tea', '/search?q=mate'] } }));
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The routes /search?q=tea and /search?q=mate are written into the same file, ${join(projectDir, 'dist', 'client', 'search', 'index.html')}: list one of them.`);
+    expect(existsSync(join(projectDir, 'dist', 'client', 'search'))).toBe(false);
+  });
+
   it('writes into each page the policy of the project, with the hashes of its inline styles', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', csp: 'default-src \'self\'' } }));
     writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<head></head><body><!--xd-ssr--></body>');
@@ -140,6 +220,37 @@ describe('prerenderCommand()', () => {
     expect(buildProject).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['/index.html', ['dist', 'client', 'index.html']],
+    ['/favicon.ico/a', ['dist', 'client', 'favicon.ico']],
+    ['/assets', ['dist', 'client', 'assets', 'index.html']]
+  ])('exits on the route %s naming a path the build holds, writing no page', async (route, taken) => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/team', route] } }));
+    writeFileSync(join(projectDir, 'dist', 'client', 'favicon.ico'), '');
+    mkdirSync(join(projectDir, 'dist', 'client', 'assets', 'index.html'), { recursive: true });
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The route ${route} names ${join(projectDir, ...taken)}, which the build of the browser holds: write the path of a page of the application.`);
+    expect(existsSync(join(projectDir, 'dist', 'client', 'team'))).toBe(false);
+  });
+
+  it('exits when the index.html of the build holds no outlet, rendering no page', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/team'] } }));
+    writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<body><app-root></app-root></body>');
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  ${join(projectDir, 'dist', 'client', 'index.html')} holds no <!--xd-ssr-->: write it where the page renders its root component.`);
+    expect(existsSync(join(projectDir, 'dist', 'client', 'team'))).toBe(false);
+  });
+
   it('exits when the entry of the server does not export render, writing no page', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server' } }));
     writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), 'export const page = \'<app-root></app-root>\';');
@@ -151,5 +262,336 @@ describe('prerenderCommand()', () => {
     await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
     expect(consoleErrorSpy).toHaveBeenCalledWith('✖  src/entry-server does not export render(url): export the function rendering a page on the server.');
     expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
+  });
+
+  describe('the route table of the entry', () => {
+    /**
+     * Writes an entry rendering the pages of a small application: a 404 for the paths no route names, a redirect, a
+     * page answering 410 and one failing.
+     *
+     * @param exports - The code of the exports besides `render`.
+     */
+    const writeEntry = (exports: string) => writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), `
+      export function render(url) {
+        const path = url.split('?')[0];
+        if (path === '/old') return { html: '', status: 302, location: '/about' };
+        if (path === '/gone') return { html: '<gone-page></gone-page>', status: 410 };
+        if (path === '/broken') return { html: '', status: 503 };
+        if (['/', '/about', '/users/1', '/users/a%20b', '/old'].includes(path) || path.startsWith('/users/')) return { html: '<app-root>' + path + '</app-root>', title: path };
+        return { html: '<missing-page></missing-page>', status: NOT_FOUND };
+      }
+      const NOT_FOUND = globalThis.notFoundStatus ?? 404;
+      ${exports}
+    `);
+
+    afterEach(() => {
+      delete (globalThis as { notFoundStatus?: number }).notFoundStatus;
+    });
+
+    it('renders every route of the table, its patterns filled by prerenderParams, a redirect as a page sending there, and 404.html', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
+      writeEntry(`
+        export const routes = [{ path: '' }, { path: 'about' }, { path: 'old', redirectTo: '/about' }, { path: 'users/:id' }, { path: 'posts/:slug' }, { path: '**' }];
+        export const prerenderParams = { '/users/:id': async () => [{ id: '1' }, { id: 'a b' }] };
+      `);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      const read = (...path: string[]) => readFileSync(join(projectDir, 'dist', 'client', ...path), 'utf-8');
+      expect(read('index.html')).toBe('<body><app-root>/</app-root></body>');
+      expect(read('users', 'a b', 'index.html')).toBe('<body><app-root>/users/a%20b</app-root></body>');
+      expect(read('users', '1', 'index.html')).toBe('<body><app-root>/users/1</app-root></body>');
+      expect(read('old', 'index.html')).toContain('<meta http-equiv="refresh" content="0; url=/about">');
+      expect(read('404.html')).toBe('<body><missing-page></missing-page></body>');
+      expect(existsSync(join(projectDir, 'dist', 'client', 'posts'))).toBe(false);
+      expect(warn).toHaveBeenCalledWith('⚠  /posts/:slug has no function in the prerenderParams src/entry-server exports: its pages are not prerendered.');
+    });
+
+    it('writes no 404.html without a ** route of the first level, nor when its page does not answer 404', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
+      writeEntry('export const routes = [{ path: \'\' }, { path: \'**\' }];');
+      (globalThis as { notFoundStatus?: number }).notFoundStatus = 200;
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(existsSync(join(projectDir, 'dist', 'client', '404.html'))).toBe(false);
+      expect(warn).toHaveBeenCalledWith('⚠  /__xd-not-found__ answers 200, not 404: another route than ** matches it, so / gets no 404.html.');
+    });
+
+    it('writes the 404.html of each route holding a ** route, its parameters filled once, each folder once', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
+      writeEntry(`
+        export const routes = [{ path: ':lang', children: [{ path: '**' }] }, { path: 'it', children: [{ path: '**' }] }, { path: 'users', children: [{ path: ':id' }, { path: '**' }] }, { path: '**' }];
+        export const prerenderParams = {
+          '/:lang': () => {
+            globalThis.langCalls = (globalThis.langCalls ?? 0) + 1;
+            return [{ lang: 'it' }];
+          },
+          '/users/:id': () => [{ id: '1' }]
+        };
+      `);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const render = vi.fn<(url: string) => void>();
+      vi.spyOn(console, 'log').mockImplementation((message: string) => render(message));
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      const client = join(projectDir, 'dist', 'client');
+      expect((globalThis as { langCalls?: number }).langCalls).toBe(1);
+      delete (globalThis as { langCalls?: number }).langCalls;
+      expect(readFileSync(join(client, '404.html'), 'utf-8')).toBe('<body><missing-page></missing-page></body>');
+      expect(readFileSync(join(client, 'it', '404.html'), 'utf-8')).toBe('<body><missing-page></missing-page></body>');
+      // The route it and the pattern :lang filled name the same folder, whose 404.html is written once
+      expect(render.mock.calls.filter(([message]) => message.startsWith('✔  /it/404 '))).toHaveLength(1);
+      // The page of /users/__xd-not-found__ is the one of :id
+      expect(existsSync(join(client, 'users', '404.html'))).toBe(false);
+      expect(warn).toHaveBeenCalledWith('⚠  /users/__xd-not-found__ answers 200, not 404: another route than ** matches it, so /users gets no 404.html.');
+    });
+
+    it('exits on a parameter that is a dot segment, in the folder of a 404.html too', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
+      writeEntry(`
+        export const routes = [{ path: ':lang/home' }, { path: ':lang', children: [{ path: '**' }] }];
+        export const prerenderParams = { '/:lang/home': () => [], '/:lang': () => [{ lang: '..' }] };
+      `);
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+
+      await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+      expect(consoleErrorSpy).toHaveBeenCalledWith('✖  The route /.. holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.');
+    });
+
+    it('writes a page answering 4xx with a warning, and stops at a page answering 5xx', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/gone', '/broken'] } }));
+      writeEntry('');
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+
+      await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+
+      expect(readFileSync(join(projectDir, 'dist', 'client', 'gone', 'index.html'), 'utf-8')).toBe('<body><gone-page></gone-page></body>');
+      expect(warn).toHaveBeenCalledWith('⚠  The route /gone answers 410: its page is written all the same.');
+      expect(error).toHaveBeenCalledWith('✖  The route /broken answers 503: fix the error of its page.');
+      expect(existsSync(join(projectDir, 'dist', 'client', 'broken'))).toBe(false);
+      // The server renders every page of a build the command did not finish
+      expect(existsSync(join(projectDir, 'dist', 'server', 'prerendered.json'))).toBe(false);
+    });
+
+    it('lists the pages answering 2xx for the server, and hides from it the redirect pages, the pages answering 4xx and each 404.html', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
+      writeEntry(`
+        export const routes = [{ path: '' }, { path: 'old' }, { path: 'gone' }, { path: 'users/:id' }, { path: 'it', children: [{ path: '**' }] }, { path: '**' }];
+        export const prerenderParams = { '/users/:id': () => [{ id: '1' }] };
+      `);
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(readManifest()).toEqual({
+        pages: { '/': { file: 'index.html' }, '/users/1': { file: 'users/1/index.html' } },
+        hidden: ['old/index.html', 'gone/index.html', 'it/index.html', 'it/404.html', '404.html']
+      });
+      expect(console.log).toHaveBeenLastCalledWith(`✔  2 page(s) → ${join(projectDir, 'dist', 'server', 'prerendered.json')}`);
+    });
+
+    it('exits when the entry exports no route table with "prerender": true', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
+      writeEntry('export const routes = {};');
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+
+      await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+
+      expect(error).toHaveBeenCalledWith('✖  src/entry-server does not export routes, which "prerender": true reads: export the route table of the application.');
+    });
+  });
+
+  describe('with a sitemap or the redirects of the host', () => {
+    /**
+     * An entry answering `/old` and `/shop` with a redirect, `/gone` with a 404 and any other path with its page.
+     */
+    const ENTRY = `export function render(url) {
+      if (url === '/old') return { html: '', status: 301, location: '/about' };
+      if (url.startsWith('/shop')) return { html: '', status: 302, location: 'https://shop.example.com/' };
+      if (url === '/gone') return { html: '<app-root>gone</app-root>', status: 404 };
+      if (url === '/broken') return { html: '', status: 302, location: '/a b' };
+      return \`<app-root>\${url}</app-root>\`;
+    }`;
+
+    beforeEach(() => {
+      writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), ENTRY);
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    it('writes sitemap.xml with the pages written, but the redirects and the ones answering an error', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/about', '/old', '/gone'], sitemap: 'https://example.com/' } }));
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(readFileSync(join(projectDir, 'dist', 'client', 'sitemap.xml'), 'utf-8')).toBe(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://example.com/</loc></url>
+  <url><loc>https://example.com/about</loc></url>
+</urlset>
+`);
+      // Without the redirects of the host, a redirect stays a page sending there
+      expect(readFileSync(join(projectDir, 'dist', 'client', 'old', 'index.html'), 'utf-8')).toContain('/about');
+      expect(existsSync(join(projectDir, 'dist', 'client', '_redirects'))).toBe(false);
+      // The server serves sitemap.xml as a file of the build
+      expect(readManifest()).toEqual({ pages: { '/': { file: 'index.html' }, '/about': { file: 'about/index.html' } }, hidden: ['old/index.html', 'gone/index.html'] });
+    });
+
+    it('writes the redirects into _redirects, after the rules the build holds, and no page for them', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/old', '/shop?ref=home'], redirects: '_redirects' } }));
+      writeFileSync(join(projectDir, 'dist', 'client', '_redirects'), '/legacy /about 301');
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(readFileSync(join(projectDir, 'dist', 'client', '_redirects'), 'utf-8')).toBe('/legacy /about 301\n/old /about 301\n/shop https://shop.example.com/ 302\n');
+      expect(existsSync(join(projectDir, 'dist', 'client', 'old'))).toBe(false);
+      expect(existsSync(join(projectDir, 'dist', 'client', 'shop'))).toBe(false);
+      expect(existsSync(join(projectDir, 'dist', 'client', 'sitemap.xml'))).toBe(false);
+    });
+
+    it('writes the redirects into redirects.json', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/old'], redirects: 'json' } }));
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(JSON.parse(readFileSync(join(projectDir, 'dist', 'client', 'redirects.json'), 'utf-8'))).toEqual([{ from: '/old', to: '/about', status: 301 }]);
+      expect(readManifest()).toEqual({ pages: {}, hidden: ['redirects.json'] });
+    });
+
+    it('writes the redirect of the root as a page too, in place of the index.html of the build', async () => {
+      writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), 'export function render(url) { return url === \'/\' ? { html: \'\', status: 302, location: \'/en\' } : `<app-root>${url}</app-root>`; }');
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/en'], redirects: '_redirects' } }));
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(readFileSync(join(projectDir, 'dist', 'client', '_redirects'), 'utf-8')).toBe('/ /en 302\n');
+      expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).not.toContain('<!--xd-ssr-->');
+      expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toContain('/en');
+      // The server answers the redirects itself, rendering them
+      expect(readManifest()).toEqual({ pages: { '/en': { file: 'en/index.html' } }, hidden: ['index.html', '_redirects'] });
+    });
+
+    it.each([
+      [{ sitemap: 'https://example.com' }, '/sitemap.xml'],
+      [{ redirects: '_redirects' }, '/_redirects/old'],
+      [{ redirects: 'json' }, '/redirects.json']
+    ])('exits, writing no page, on a route named after a file it writes with %j', async (options, route) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/about', route], ...options } }));
+
+      await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+
+      expect(error).toHaveBeenCalledWith(`✖  The route ${route} names a file xd prerender writes (sitemap.xml, or the redirects of the host): write the path of a page of the application.`);
+      expect(existsSync(join(projectDir, 'dist', 'client', 'about'))).toBe(false);
+    });
+
+    it('writes no file of redirects when no route redirects', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/'], redirects: 'json' } }));
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(existsSync(join(projectDir, 'dist', 'client', 'redirects.json'))).toBe(false);
+    });
+
+    it('exits on a redirect a line of _redirects cannot hold, which redirects.json takes as it is', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/broken'], redirects: '_redirects' } }));
+
+      await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+
+      expect(error).toHaveBeenCalledWith('✖  The redirect of the route /broken to "/a b" cannot be a line of _redirects: it holds a space or a line break, or its path reads there as a pattern (*, :name). Encode the URL it redirects to, or leave the route out.');
+      expect(existsSync(join(projectDir, 'dist', 'client', '_redirects'))).toBe(false);
+
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/broken'], redirects: 'json' } }));
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(JSON.parse(readFileSync(join(projectDir, 'dist', 'client', 'redirects.json'), 'utf-8'))).toEqual([{ from: '/broken', to: '/a b', status: 302 }]);
+    });
+  });
+
+  describe('the pages the server answers', () => {
+    it('lists each page at its route, its query string kept, with its status when not 200 and its headers', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/en/guide', '/search?q=tea', '/team'] } }));
+      writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), `export function render(url) {
+        if (url === '/en/guide') return { html: '<guide-page></guide-page>', status: 203, headers: { 'Cache-Control': 'max-age=300', Vary: ['Accept-Language', 'Cookie'] } };
+        if (url === '/team') return { html: '<team-page></team-page>', status: 200, headers: {} };
+        return \`<app-root>\${url}</app-root>\`;
+      }`);
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(readManifest()).toEqual({
+        pages: {
+          '/': { file: 'index.html' },
+          '/en/guide': { file: 'en/guide/index.html', status: 203, headers: { 'Cache-Control': 'max-age=300', Vary: ['Accept-Language', 'Cookie'] } },
+          '/search?q=tea': { file: 'search/index.html' },
+          '/team': { file: 'team/index.html' }
+        },
+        hidden: []
+      });
+    });
+
+    it('leaves out the cookies a page sets, whatever the case of the name, with a warning: the server would send them to every visitor', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/account'] } }));
+      writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), `export function render(url) {
+        if (url === '/account') return { html: '', headers: { 'set-cookie': ['sid=1', 'csrf=2'], 'X-Robots-Tag': 'noindex' } };
+        return { html: '', headers: { 'Set-Cookie': 'theme=dark' } };
+      }`);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(readManifest()).toEqual({
+        pages: { '/': { file: 'index.html' }, '/account': { file: 'account/index.html', headers: { 'X-Robots-Tag': 'noindex' } } },
+        hidden: []
+      });
+      expect(warn).toHaveBeenCalledWith('⚠  The route / sets a cookie while prerendered: the server would send it to every visitor; it is left out.');
+      expect(warn).toHaveBeenCalledWith('⚠  The route /account sets a cookie while prerendered: the server would send it to every visitor; it is left out.');
+      // The page is written all the same
+      expect(existsSync(join(projectDir, 'dist', 'client', 'account', 'index.html'))).toBe(true);
+    });
+
+    it('hides from the server a page answering a status out of 2xx that is no redirect', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/choices', '/early'] } }));
+      writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), `export function render(url) {
+        return { html: '', status: url === '/choices' ? 300 : 103, headers: { 'Set-Cookie': 'sid=1' } };
+      }`);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(readManifest()).toEqual({ pages: {}, hidden: ['choices/index.html', 'early/index.html'] });
+      // The server renders them, with the request: their headers are not recorded
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('writes prerendered.json into the folder of the build of the server, empty when no page is written', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', outDir: 'build/server', prerender: [] } }));
+      mkdirSync(join(projectDir, 'build', 'server'), { recursive: true });
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(readManifest('build', 'server', 'prerendered.json')).toEqual({ pages: {}, hidden: [] });
+      expect(existsSync(join(projectDir, 'dist', 'server', 'prerendered.json'))).toBe(false);
+      expect(console.log).toHaveBeenCalledWith(`✔  0 page(s) → ${join(projectDir, 'build', 'server', 'prerendered.json')}`);
+    });
   });
 });

@@ -51,8 +51,8 @@ export type WebComponentOptions = {
    * `delegatesFocus` moves the focus the element gets to the first focusable element of its template, and matches
    * `:focus` on it while that element has the focus; `slotAssignment: 'manual'` leaves the children unassigned until
    * the component assigns them (`slot.assign()`), which on a page rendered on the server happens only once the component
-   * hydrates; `serializable` and `clonable` keep the shadow root in `getHTML({ serializableShadowRoots: true })` and in
-   * `cloneNode()`.
+   * hydrates; `serializable` keeps the shadow root in `getHTML({ serializableShadowRoots: true })`. A clone of the
+   * element renders its template into a shadow root of its own: `clonable` is not an option.
    */
   shadowRoot?: ShadowRootOptions
 } | {

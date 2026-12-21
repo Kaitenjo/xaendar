@@ -37,17 +37,21 @@ export const ATTRIBUTE_INPUT: SourceFile = {
   code: `/**
  * <ex-meter value="3"> in any HTML: Number(text), the type of the default.
  */
-@Property(0, { attribute: true })
+@Attribute()
+@Property(0)
 public accessor value!: InputSignal<number>;
 /**
  * <ex-meter compact>: true while present, false once removed, reflected too.
  */
-@Property(false, { attribute: true, reflect: true })
+@Attribute()
+@Reflected()
+@Property(false)
 public accessor compact!: InputSignal<boolean>;
 /**
  * <ex-meter since="2026-01-01">: a function converts what the default cannot tell.
  */
-@Property<InputSignal<Date | null>>(null, { attribute: value => new Date(value) })
+@Attribute(value => new Date(value))
+@Property<InputSignal<Date | null>>(null)
 public accessor since!: InputSignal<Date | null>;`
 };
 
@@ -60,17 +64,20 @@ export const REFLECT_INPUT: SourceFile = {
   code: `/**
  * <ex-toggle locked> while it is true: the stylesheet reads :host([locked]).
  */
-@Property<InputSignal<boolean>>(false, { reflect: true })
+@Reflected()
+@Property<InputSignal<boolean>>(false)
 public accessor locked!: InputSignal<boolean>;
 /**
  * <ex-meter show-value="…">: the attribute is named after the input, in kebab-case.
  */
-@Property(0, { reflect: true })
+@Reflected()
+@Property(0)
 public accessor showValue!: InputSignal<number>;
 /**
  * <ex-meter data-level="…">: a string names the attribute.
  */
-@Property<InputSignal<'low' | 'high'>>('low', { reflect: 'data-level' })
+@Reflected('data-level')
+@Property<InputSignal<'low' | 'high'>>('low')
 public accessor level!: InputSignal<'low' | 'high'>;`
 };
 
@@ -80,7 +87,8 @@ public accessor level!: InputSignal<'low' | 'high'>;`
 export const CREATE_COMPONENT_DIRECTIVES: SourceFile = {
   name: 'create-component-directives.ts',
   lang: 'ts',
-  code: `this.createComponent(BadgeComponent, {
+  code: `createComponent(BadgeComponent, {
+  owner: this,
   target: this.list,
   directives: [
     // Applied as long as the component lives
@@ -102,7 +110,8 @@ export const CREATE_COMPONENT_DIRECTIVES: SourceFile = {
 export const CREATE_COMPONENT_GROUPS: SourceFile = {
   name: 'create-component-groups.ts',
   lang: 'ts',
-  code: `this.createComponent(BadgeComponent, {
+  code: `createComponent(BadgeComponent, {
+  owner: this,
   target: this.list,
   properties: [
     // Bound as long as the component lives
@@ -196,7 +205,8 @@ export class TooltipDirective extends CustomDirective<HTMLElement> {
    * Creates the tooltip: it is destroyed when the directive stops, right after onDestroy and the effects.
    */
   public onInit(): void {
-    this.createComponent(TooltipComponent, {
+    createComponent(TooltipComponent, {
+      owner: this,
       target: document.body,
       properties: [{ text: () => this.text(), anchor: () => this.element }]
     });
@@ -526,7 +536,8 @@ public get stateLabel(): string {
 export const MODEL_CREATE_COMPONENT: SourceFile = {
   name: 'model-create-component.ts',
   lang: 'ts',
-  code: `this.createComponent(StepperComponent, {
+  code: `createComponent(StepperComponent, {
+  owner: this,
   target: this.list,
   // The model, bound as any input: by its name, or by its alias
   properties: [{ value: () => this.quantity() }],

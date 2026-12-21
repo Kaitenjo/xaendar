@@ -13,6 +13,7 @@ import type { SingleQueryDecorator } from '../../types/query/single-query-decora
 import type { TemplateRef } from '../../types/template-ref.type';
 import { getContentTemplate, getContentTemplates, NO_CONTENT_TEMPLATES } from '../../utils/content-templates/content-templates.util';
 import { _queryElementRef } from '../../utils/element-refs/element-refs.util';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 
 /**
  * Decorator that binds an accessor of a web component to the first element
@@ -45,7 +46,7 @@ import { _queryElementRef } from '../../utils/element-refs/element-refs.util';
  * accessor withTooltip: QuerySignal<HTMLButtonElement | null>;
  * ```
  */
-export const Query = Object.assign(singleQuery(defineQuery) as unknown as SingleQueryDecorator<null, object>, {
+export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as unknown as SingleQueryDecorator<null, object>, {
   /**
    * Decorator that binds an accessor of a web component to the first element
    * of its Shadow DOM that matches the given CSS selector, or that is an instance of the given web component,
@@ -316,7 +317,7 @@ export function queryContentTemplateRequired<Params extends unknown[]>(element: 
 function requireContentTemplate<Params extends unknown[]>(element: CustomElement, name: string): TemplateRef<Params> {
   const template = getContentTemplate(element, name);
   if (!template) {
-    throw new Error(`No template named '${name}' is passed as content to <${element.localName}>, as its required content template query needs`);
+    throw new Error(DEV_MODE ? `No template named '${name}' is passed as content to <${element.localName}>, as its required content template query needs` : `No template '${name}'`);
   }
 
   return template as unknown as TemplateRef<Params>;

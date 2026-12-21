@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "In the dev server and in `vite build --watch`, changing the base class (in another file) of a component or directive a template imports now compiles that template again, so an input added to the base class is bound as an input instead of being still written as an attribute until the template is touched.",
+  "it": "Nel dev server e in `vite build --watch`, modificare la classe base (in un altro file) di un componente o di una direttiva importati da un template ora ricompila quel template, così un input aggiunto alla classe base viene collegato come input invece di essere ancora scritto come attributo finché non si tocca il template."
+}

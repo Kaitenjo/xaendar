@@ -1,5 +1,8 @@
 <!-- ✗ a value mixing text and braces is static: the attribute is exactly "btn { kind() }" -->
 <button class="btn { kind() }">Save</button>
 
+<!-- ✗ a value starting with an expression holds only that expression: an error -->
+<button class="{ kind() } btn">Save</button>
+
 <!-- ✓ the whole value is one expression -->
 <button class="{`btn ${kind()}`}">Save</button>

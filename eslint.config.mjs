@@ -52,6 +52,13 @@ export default defineConfig(
     }
   },
   {
+    // The JSX of the Stencil page of the framework comparison is compiled into calls to the `h` its files import
+    files: ['src/docs/comparison/stencil/**/*.tsx'],
+    languageOptions: {
+      parserOptions: { jsxPragma: 'h' }
+    }
+  },
+  {
     // A `#private;` field in a declaration file is the brand making a class nominal, never read by design
     files: ['**/*.d.ts'],
     rules: {

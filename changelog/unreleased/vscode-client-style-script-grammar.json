@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "vscode-client"
+  ],
+  "en": "In the templates, the content of `<style>` and `<script>` is now highlighted by the CSS and JavaScript grammars only: CSS rules and JS blocks are no longer colored as interpolations, and an `@import url(...)` in the CSS no longer swallows the rest of the file.",
+  "it": "Nei template, il contenuto di `<style>` e `<script>` viene ora colorato solo dalle grammatiche CSS e JavaScript: regole CSS e blocchi JS non vengono più colorati come interpolazioni, e un `@import url(...)` nel CSS non si mangia più il resto del file."
+}

@@ -1,5 +1,6 @@
 import { INTERNAL_ALIAS_TO_ATTRIBUTE } from '../../costants';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
  * Translates the name code outside the templates binds an input of a component or of a directive with, its alias when it
@@ -20,7 +21,8 @@ export function _toPropertyName(klass: { name: string }, name: string): string {
   }
 
   // The names of the properties of the inputs without alias are among the names the inputs are bound with
-  if (aliasToAttribute && Object.values(aliasToAttribute).includes(name)) {
+  // A mistake the type-check reports: checked in development only
+  if (DEV_MODE && aliasToAttribute && Object.values(aliasToAttribute).includes(name)) {
     throw new Error(`"${name}" is the property of an input of ${klass.name} declaring an alias: bind it by its alias`);
   }
 

@@ -1,3 +1,4 @@
+import { isDisabled, isHiddenOrInert, isShown } from '@xaendar/internals';
 import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
 
 /**
@@ -12,12 +13,28 @@ export const ROVING_FOCUS_ITEMS = '[role="tab"], [role="menuitem"], [role="menui
 const WATCHED_ATTRIBUTES = ['disabled', 'aria-disabled', 'hidden', 'inert'];
 
 /**
+ * The groups started, by their container: a group leaves out the items of the groups it holds (a toolbar holding a
+ * menu, a tree holding a group of its own), which their own group manages.
+ */
+const GROUPS = new WeakMap<Element, RovingFocus>();
+
+/**
+ * The group that wrote the `tabindex` of each element and keeps the one it had (`_original`). An element moved by
+ * code from a group to another one is found by the new one before, or after, the old one gives it back: the new one
+ * takes over the `tabindex` the element had, instead of reading as such the one the old group wrote, which that group
+ * would then write back over its own.
+ */
+const HOLDERS = new WeakMap<HTMLElement, RovingFocus>();
+
+/**
  * The roving tabindex of a composite widget (a list, a menu, tabs, a toolbar), as the patterns of WAI-ARIA ask: the
  * group is a single stop of the Tab key, its active item having `tabindex="0"` and the others `-1`, and the arrow keys,
  * `Home` and `End` move the focus among the items.
  *
  * The items are read from the container whenever they are needed, never kept: a `MutationObserver` makes another item
- * active when the active one leaves, as a `@for` or an `@if` removing it, or is disabled.
+ * active when the active one leaves, as a `@for` or an `@if` removing it, or is disabled. An element gets back the
+ * `tabindex` it had once it is no longer one of the group: with another selector, in a group started inside, or when the
+ * group stops.
  */
 export class RovingFocus implements EventListenerObject {
   /**
@@ -36,6 +53,11 @@ export class RovingFocus implements EventListenerObject {
    * Follows the items entering and leaving the container.
    */
   private readonly _observer: MutationObserver;
+  /**
+   * The `tabindex` each element had before the group wrote its own, `null` for none: given back once the element is no
+   * longer one of the group, which would else leave a button out of the Tab order for good.
+   */
+  private readonly _original = new Map<HTMLElement, string | null>();
 
   /**
    * Gives the item the Tab key reaches.
@@ -51,12 +73,20 @@ export class RovingFocus implements EventListenerObject {
    *
    * @param container - The container of the items.
    * @param options - The options.
+   * @throws When the selector of the items is not a valid one: nothing is started.
    */
   constructor(container: HTMLElement, options: RovingFocusOptions) {
+    // An invalid selector throws here, before anything is started: an observer already following the container would
+    // throw again at each of its mutations, with nobody holding the group to stop it
+    container.matches(options.items);
     this._container = container;
     this._options = options;
     this._observer = new MutationObserver(() => this.sync());
     this._observer.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: WATCHED_ATTRIBUTES });
+    GROUPS.set(container, this);
+    // The groups holding the container first: they give back the `tabindex` of the items that are no longer theirs,
+    // which this group then reads as the one they had
+    syncOuterGroups(container);
     this.sync();
   }
 
@@ -64,27 +94,23 @@ export class RovingFocus implements EventListenerObject {
    * Changes the options, the items included.
    *
    * @param options - The new options.
+   * @throws When the selector of the items is not a valid one: the group keeps its options.
    */
   public setOptions(options: RovingFocusOptions): void {
+    this._container.matches(options.items);
     this._options = options;
     this.sync();
   }
 
   /**
-   * Gives the items the focus moves among: the descendants of the container matching the selector, enabled and shown.
+   * Gives the items the focus moves among: the descendants of the container matching the selector, enabled and shown
+   * (see {@link isAvailable}), read again at each key: an item hidden by a class or a style is skipped from the next
+   * one. The items of a group it holds are left out.
    *
    * @returns The items, in the order of the document.
    */
   public items(): HTMLElement[] {
-    const found = this._container.querySelectorAll<HTMLElement>(this._options.items);
-    const items = new Array<HTMLElement>();
-    for (let i = 0; i < found.length; i++) {
-      if (isAvailable(found[i])) {
-        items.push(found[i]);
-      }
-    }
-
-    return items;
+    return this._found().filter(item => isAvailable(item, this._container));
   }
 
   /**
@@ -107,18 +133,27 @@ export class RovingFocus implements EventListenerObject {
    * @param event - A `keydown` or a `focusin` heard on the container.
    */
   public handleEvent(event: Event): void {
-    const items = this.items();
-    const index = items.indexOf(event.target as HTMLElement);
-    if (index === -1) {
-      return;
-    }
-
+    const target = event.target as HTMLElement;
+    const found = this._found();
+    const items = found.filter(item => isAvailable(item, this._container));
+    const index = items.indexOf(target);
     if (event.type === 'focusin') {
-      this._activate(items, index);
+      if (index !== -1) {
+        this._activate(items, index);
+      }
+
       return;
     }
 
-    const next = this._nextIndex(event as KeyboardEvent, index, items.length);
+    // An item disabled while it holds the focus keeps it (an `aria-disabled` one stays focusable): the keys move from its
+    // place, between the items around it
+    if (index === -1 && !found.includes(target)) {
+      return;
+    }
+
+    const next = index === -1
+      ? this._nextIndex(event as KeyboardEvent, countItemsBefore(items, target), items.length, false)
+      : this._nextIndex(event as KeyboardEvent, index, items.length, true);
     if (next !== undefined) {
       event.preventDefault();
       this._activate(items, next);
@@ -127,10 +162,47 @@ export class RovingFocus implements EventListenerObject {
   }
 
   /**
-   * Stops following the items: their `tabindex` stays as written.
+   * Stops following the items, giving them back the `tabindex` they had: without the group nothing moves the focus
+   * among them, and the Tab key has to reach each one again. The groups holding the container then take them.
    */
   public destroy(): void {
     this._observer.disconnect();
+    this._release(new Set());
+    GROUPS.delete(this._container);
+    syncOuterGroups(this._container);
+  }
+
+  /**
+   * Gives the descendants of the container matching the selector, outside the groups it holds.
+   *
+   * @returns The elements, in the order of the document.
+   */
+  private _found(): HTMLElement[] {
+    const found = this._container.querySelectorAll<HTMLElement>(this._options.items);
+    const owned = new Array<HTMLElement>();
+    for (let i = 0; i < found.length; i++) {
+      if (this._owns(found[i])) {
+        owned.push(found[i]);
+      }
+    }
+
+    return owned;
+  }
+
+  /**
+   * Tells whether an element of the container belongs to this group: no group started between them.
+   *
+   * @param element - A descendant of the container.
+   * @returns `true` when no group the container holds holds it.
+   */
+  private _owns(element: HTMLElement): boolean {
+    for (let parent = element.parentElement!; parent !== this._container; parent = parent.parentElement!) {
+      if (GROUPS.has(parent)) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   /**
@@ -146,14 +218,43 @@ export class RovingFocus implements EventListenerObject {
 
   /**
    * Gives the active item `tabindex="0"` and every other element matching the selector `-1`, the ones left out of the
-   * items included: an `aria-disabled` one stays focusable, and would be another Tab stop.
+   * items included: an `aria-disabled` one stays focusable, and would be another Tab stop. The attribute is compared,
+   * not `tabIndex`: an element the browser does not focus by its nature (`li`, `div`) has a `tabIndex` of `-1` already,
+   * yet without the attribute it takes the focus neither from the mouse nor from code. The elements that no longer match
+   * get back the `tabindex` they had.
    */
   private _writeTabIndexes(): void {
-    const found = this._container.querySelectorAll<HTMLElement>(this._options.items);
+    const found = this._found();
+    this._release(new Set(found));
     for (let i = 0; i < found.length; i++) {
-      const tabIndex = found[i] === this._active ? 0 : -1;
-      if (found[i].tabIndex !== tabIndex) {
-        found[i].tabIndex = tabIndex;
+      const element = found[i];
+      const written = element.getAttribute('tabindex');
+      if (!this._original.has(element)) {
+        // Another group still holding it wrote its `tabindex`: the one the element had is the one that group keeps
+        const holder = HOLDERS.get(element);
+        this._original.set(element, holder ? holder._original.get(element)! : written);
+        holder?._original.delete(element);
+        HOLDERS.set(element, this);
+      }
+
+      const tabIndex = element === this._active ? '0' : '-1';
+      if (written !== tabIndex) {
+        element.setAttribute('tabindex', tabIndex);
+      }
+    }
+  }
+
+  /**
+   * Gives back the `tabindex` they had to the elements the group wrote it on that are no longer its own.
+   *
+   * @param kept - The elements still matching the selector, outside the groups the container holds.
+   */
+  private _release(kept: ReadonlySet<HTMLElement>): void {
+    for (const [element, tabIndex] of this._original) {
+      if (!kept.has(element)) {
+        tabIndex === null ? element.removeAttribute('tabindex') : element.setAttribute('tabindex', tabIndex);
+        this._original.delete(element);
+        HOLDERS.delete(element);
       }
     }
   }
@@ -162,12 +263,15 @@ export class RovingFocus implements EventListenerObject {
    * Gives the index of the item a key moves the focus to.
    *
    * @param event - The `keydown`.
-   * @param index - The index of the item holding the focus.
+   * @param index - The index of the item holding the focus, or, when the element holding it is not an item, the number of
+   *   items before it.
    * @param count - The number of items.
-   * @returns The index, `undefined` for a key the pattern does not handle, or pressed with `Alt`, `Control` or `Meta`.
+   * @param isItem - Whether the element holding the focus is the item of `index`, else it stands before that item.
+   * @returns The index, `undefined` for a key the pattern does not handle, or pressed with `Alt`, `Control` or `Meta`, or
+   *   without items.
    */
-  private _nextIndex(event: KeyboardEvent, index: number, count: number): number | undefined {
-    if (event.altKey || event.ctrlKey || event.metaKey) {
+  private _nextIndex(event: KeyboardEvent, index: number, count: number, isItem: boolean): number | undefined {
+    if (event.altKey || event.ctrlKey || event.metaKey || count === 0) {
       return undefined;
     }
 
@@ -201,21 +305,57 @@ export class RovingFocus implements EventListenerObject {
       return undefined;
     }
 
-    const next = index + step;
+    // From an element standing before the item of `index`, a step forward reaches that item
+    const next = index + step - (isItem || step < 0 ? 0 : 1);
     return wrap ? (next + count) % count : Math.min(Math.max(next, 0), count - 1);
   }
 }
 
 /**
- * Tells whether an item can take the focus: not disabled, hidden or inert.
+ * Counts the items before an element of the container in the order of the document.
+ *
+ * @param items - The items, in the order of the document.
+ * @param element - The element, which is not one of them.
+ * @returns The number of items before it.
+ */
+function countItemsBefore(items: HTMLElement[], element: HTMLElement): number {
+  let count = 0;
+  while (count < items.length && items[count].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) {
+    count++;
+  }
+
+  return count;
+}
+
+/**
+ * Syncs the groups holding a container: the items of the group of the container are its own while it runs, theirs again
+ * once it stops.
+ *
+ * @param container - The container of a group starting or stopping.
+ */
+function syncOuterGroups(container: Element): void {
+  for (let parent = container.parentElement; parent !== null; parent = parent.parentElement) {
+    GROUPS.get(parent)?.sync();
+  }
+}
+
+/**
+ * Tells whether an item can take the focus: not disabled, hidden or inert, and shown (not `display: none` nor
+ * `visibility: hidden`, the browser focusing neither), the slots it is assigned to and the hosts above it up to the
+ * container included (`isHiddenOrInert` of `@xaendar/internals`: happy-dom's `checkVisibility` stops at a slot and at
+ * a shadow root, as a light child of a component assigned to a slot in a box not rendered of its shadow root). Also
+ * read by `rovingFocusHarness` of the testing entry, which lists the items as the group does.
  *
  * @param item - The item.
+ * @param container - The container of the items.
  * @returns `true` when the focus can move to it.
  */
-function isAvailable(item: HTMLElement): boolean {
-  return !(item as HTMLButtonElement).disabled
+export function isAvailable(item: HTMLElement, container: HTMLElement): boolean {
+  return !isDisabled(item)
     && item.getAttribute('aria-disabled') !== 'true'
-    && item.closest('[hidden], [inert]') === null;
+    && isShown(item)
+    && !isHiddenOrInert(item, container)
+    && container.closest('[hidden], [inert]') === null;
 }
 
 /**

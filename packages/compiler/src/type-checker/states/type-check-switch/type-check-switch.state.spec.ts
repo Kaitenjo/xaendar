@@ -80,13 +80,13 @@ describe('typeCheckSwitch', () => {
       'switch (root.x) {',
       '  case 1:',
       '    {',
-      '      let field!: (HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : HTMLElement);',
+      '      let field!: (globalThis.HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : globalThis.HTMLElement);',
       '      child;',
       '      break;',
       '    }',
       '  default:',
       '    {',
-      '      let field!: (HTMLElementTagNameMap extends { \'select\': infer Type } ? Type : HTMLElement);',
+      '      let field!: (globalThis.HTMLElementTagNameMap extends { \'select\': infer Type } ? Type : globalThis.HTMLElement);',
       '      child;',
       '      break;',
       '    }',
@@ -103,5 +103,15 @@ describe('typeCheckSwitch', () => {
     expect(lines[1]).toEqual({ text: '  case \'a\':', mappings: [{ columnStart: 7, columnEnd: 10, original: { start: template.indexOf('\'a\''), end: template.indexOf('\'a\'') + 3 } }] });
     expect(lines[2].text).toBe('  case Mode.B:');
     expect(lines[2].mappings).toContainEqual({ columnStart: 7, columnEnd: 13, original: { start: template.indexOf('Mode.B'), end: template.indexOf('Mode.B') + 6 } });
+  });
+
+  it('writes a literal value without the comments around it, a // commenting out the : of its case, mapped onto the literal', () => {
+    const template = '@switch (x) { @case (/* first */ 1 // one\n, 2) { <a></a> } }';
+    const lines = typeCheckSwitch(parse(template), processNode, new TypeCheckContext());
+
+    expect(lines.slice(1, 3)).toEqual([
+      { text: '  case 1:', mappings: [{ columnStart: 7, columnEnd: 8, original: { start: template.indexOf(' 1 ') + 1, end: template.indexOf(' 1 ') + 2 } }] },
+      { text: '  case 2:', mappings: [{ columnStart: 7, columnEnd: 8, original: { start: template.indexOf('2)'), end: template.indexOf('2)') + 1 } }] }
+    ]);
   });
 });

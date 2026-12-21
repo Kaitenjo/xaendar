@@ -64,7 +64,8 @@ function encode(value: unknown, path: string, ancestors: Set<object>): unknown {
  * @param path - Where the object is.
  * @param ancestors - The objects containing the object.
  * @returns The object JSON holds.
- * @throws When the object is an instance of another class or contains itself, or holds something the HTML cannot carry.
+ * @throws When the object is an instance of another class, has a symbol key or contains itself, or holds something the
+ *   HTML cannot carry.
  */
 function encodeObject(value: object, path: string, ancestors: Set<object>): unknown {
   if (ancestors.has(value)) {
@@ -85,7 +86,9 @@ function encodeObject(value: object, path: string, ancestors: Set<object>): unkn
     if (value instanceof Map) {
       const entries = new Array<[unknown, unknown]>();
       for (const [key, item] of value) {
-        entries.push([encode(key, `${path}.keys()[${entries.length}]`, ancestors), encode(item, `${path}.get(${String(key)})`, ancestors)]);
+        // An object key is told by its place: one without prototype has no string
+        const itemPath = key !== null && typeof key === 'object' ? `${path}.values()[${entries.length}]` : `${path}.get(${String(key)})`;
+        entries.push([encode(key, `${path}.keys()[${entries.length}]`, ancestors), encode(item, itemPath, ancestors)]);
       }
 
       return { [TAG]: 'Map', value: entries };
@@ -103,6 +106,12 @@ function encodeObject(value: object, path: string, ancestors: Set<object>): unkn
     const prototype = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) {
       throw new Error(`${path} is an instance of ${prototype.constructor?.name ?? 'a class'}, which cannot be written into the HTML: pass a plain object, an array, a Date, a Map or a Set`);
+    }
+
+    // A symbol key JSON leaves out: the object would be read back without what it holds, as a trustHtml() empty
+    const [symbol] = Object.getOwnPropertySymbols(value);
+    if (symbol) {
+      throw new Error(`${path} holds ${String(symbol)}, a symbol key, which cannot be written into the HTML: a trustHtml() or trustUrl() value is built in the component, from the data it is made of`);
     }
 
     const encoded: Record<string, unknown> = {};

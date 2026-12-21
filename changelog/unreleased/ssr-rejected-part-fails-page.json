@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "A component failing while another part of the page is still pending now makes `renderToString` reject, instead of an unhandled rejection that ended the Node process.",
+  "it": "Un componente che fallisce mentre un'altra parte della pagina è ancora in attesa ora fa rifiutare `renderToString`, invece di un rifiuto non gestito che terminava il processo Node."
+}

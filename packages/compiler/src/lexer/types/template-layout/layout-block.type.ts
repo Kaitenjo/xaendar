@@ -1,4 +1,5 @@
 import type { LayoutBranch } from './layout-branch.type';
+import type { LayoutComment } from './layout-comment.type';
 
 /**
  * A control-flow block: an `@if` with its `@else if` and `@else` branches, a `@for`, a `@switch` with its cases, a
@@ -11,9 +12,9 @@ export type LayoutBlock<Body> = {
    */
   readonly kind: 'block';
   /**
-   * The keyword opening the block: `if`, `for`, `switch`, `hydrate`, `client`, `try` or `defer`.
+   * The keyword opening the block: `if`, `for`, `switch`, `hydrate`, `client`, `try`, `defer` or `await`.
    */
-  readonly keyword: 'if' | 'for' | 'switch' | 'hydrate' | 'client' | 'try' | 'defer';
+  readonly keyword: 'if' | 'for' | 'switch' | 'hydrate' | 'client' | 'try' | 'defer' | 'await';
   /**
    * The expression a `@switch` is on, `undefined` for the other blocks.
    */
@@ -22,4 +23,8 @@ export type LayoutBlock<Body> = {
    * The branches of the block, the first one included: the cases of a `@switch`.
    */
   readonly branches: LayoutBranch<Body>[];
+  /**
+   * The comments written after the last case of a `@switch`, before its `}`; `undefined` when there are none.
+   */
+  readonly trailingComments?: LayoutComment[];
 };

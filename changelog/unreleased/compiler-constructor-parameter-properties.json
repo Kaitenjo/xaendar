@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "The parameter properties of a component constructor (`constructor(public name = 'x')`) are now read as members, so a template reading `name` reads the member instead of the global with that name.",
+  "it": "Le parameter property del costruttore di un componente (`constructor(public name = 'x')`) ora vengono lette come membri, quindi un template che legge `name` legge il membro invece del globale con quel nome."
+}

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LESS_THAN, LPAREN } from '../../../costants/chars.constant';
 import type { ExpressionTextOptions } from '../../types/expression-text-options.type';
 import { LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model';
@@ -32,6 +32,17 @@ describe('lexExpressionText', () => {
     expect(lex(input, ',)')[0]).toBe(text);
   });
 
+  it('reads the terminators inside a regular expression literal as part of the text, the literal told by the input after the cursor', () => {
+    expect(lex('/}/.test(a) } b', '}')).toEqual(['/}/.test(a) ', '} b']);
+    expect(lex('a.replace(/\'|,|\\)/g, "") || /[)/]/, x)', ',)')).toEqual(['a.replace(/\'|,|\\)/g, "") || /[)/]/', ', x)']);
+  });
+
+  it('ends at the terminator following a / that opens no regular expression literal: one a tag closes the line of, or closed on another line', () => {
+    expect(lex('a + / }</p>', '}')).toEqual(['a + / ', '}</p>']);
+    expect(lex('a + / } />', '}')).toEqual(['a + / ', '} />']);
+    expect(lex('a + / }\n<p>{ b / 2 }</p>', '}')).toEqual(['a + / ', '}\n<p>{ b / 2 }</p>']);
+  });
+
   it('ends at a closing terminator no group of the text opened, the groups left open included', () => {
     expect(lex('format(a }', '}')).toEqual(['format(a ', '}']);
     expect(lex('[a)"', ',)')).toEqual(['[a', ')"']);
@@ -43,6 +54,19 @@ describe('lexExpressionText', () => {
     for (const expression of ['format(value as string) ', '\'x as y\' ', '`x as ${ y as z }` ']) {
       expect(lex(`${expression}}`, '}', { cast: true })[0]).toBe(expression);
     }
+  });
+
+  it('looks at a run of whitespace once for the as of a cast, rather than at each of its characters', () => {
+    const peek = vi.spyOn(LexerCursor.prototype, 'peekKeywordAfterSpaces');
+
+    expect(lex(`a${' '.repeat(1000)}+${'\n'.repeat(1000)}b }`, '}', { cast: true })[0]).toBe(`a${' '.repeat(1000)}+${'\n'.repeat(1000)}b `);
+
+    expect(peek).toHaveBeenCalledTimes(3);
+    peek.mockRestore();
+  });
+
+  it('finds the as of a cast in the whitespace after a line comment, whose line break ends the comment', () => {
+    expect(lex('a // note\n  as T }', '}', { cast: true })).toEqual(['a // note\n', '  as T }']);
   });
 
   it('reads an as before any expression as part of it', () => {

@@ -23,13 +23,13 @@ describe('appendUrlCheck()', () => {
   it('appends the checks the runtime makes', () => {
     const members = ['name: \'src\''];
     appendUrlCheck(members, 'resource');
-    expect(members).toEqual(['name: \'src\'', 'url: true', 'resource: true']);
+    expect(members).toEqual(['name: \'src\'', 'url: _checkUrl', 'resource: true']);
   });
 
   it('appends only the check of the URLs for an attribute loading no resource', () => {
     const members = new Array<string>();
     appendUrlCheck(members, 'url');
-    expect(members).toEqual(['url: true']);
+    expect(members).toEqual(['url: _checkUrl']);
   });
 });
 

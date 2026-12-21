@@ -8,6 +8,12 @@ import { resolve } from 'node:path';
 const EXTENSION_FOLDER = '../dist/@xaendar/vscode-client';
 
 /**
+ * The command line of `vsce`, the version the lockfile of the repository pins (installed without install scripts),
+ * never the latest one `npx` would fetch into the job holding the publishing credentials.
+ */
+const VSCE = '../node_modules/@vscode/vsce/vsce';
+
+/**
  * Tells whether the extension is published by a GitHub Actions workflow through the Trusted Publishing of the
  * Marketplace: `vsce publish --oidc` exchanges the OIDC token of the job (`id-token: write`, which sets
  * `ACTIONS_ID_TOKEN_REQUEST_URL`) for a Marketplace credential, granted by the policy of the publisher
@@ -56,7 +62,7 @@ function publishExtension(): void {
   console.log('🚀 Publishing the VS Code extension...');
 
   try {
-    execSync(`npx --yes @vscode/vsce publish --no-dependencies --skip-duplicate${trusted ? ' --oidc' : ''}`, { stdio: 'inherit', cwd: extensionPath });
+    execSync(`node ${JSON.stringify(resolve(VSCE))} publish --no-dependencies --skip-duplicate${trusted ? ' --oidc' : ''}`, { stdio: 'inherit', cwd: extensionPath });
     console.log('✅ VS Code extension published successfully');
   } catch (err) {
     const error = err as Error;

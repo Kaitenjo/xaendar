@@ -43,4 +43,12 @@ export type StructuralElement = StructuralEvaluation & {
    * function of the module of `renderStructuralElement`, called with the object as `this`.
    */
   readonly dispose: (this: StructuralElement) => void;
+  /**
+   * Suspends the evaluation of the directive, as the component holding the element is suspended.
+   */
+  readonly suspend: (this: StructuralEvaluation) => void;
+  /**
+   * Resumes the evaluation of the directive, as the component holding the element resumes.
+   */
+  readonly resume: (this: StructuralEvaluation) => void;
 };

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A component extending a component of a compiled library now inherits its inputs, events and content templates from the library manifest, so bindings on the inherited inputs are set as inputs and type-checked instead of being written as attributes.",
+  "it": "Un componente che estende un componente di una libreria compilata ora eredita input, eventi e content template dal manifest della libreria, quindi i binding sugli input ereditati vengono impostati come input e controllati dal type-check invece di essere scritti come attributi."
+}

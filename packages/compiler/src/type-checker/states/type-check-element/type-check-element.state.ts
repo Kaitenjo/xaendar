@@ -1,7 +1,8 @@
 import { describeUnsafeAttribute, describeUnsafeElementAttribute, toModelChangeEvent } from '@xaendar/internals';
 import type { Expression, Identifier } from 'typescript';
 import { isIdentifier } from 'typescript';
-import { resolveExpression } from '../../../generator/utils/generator/generator.utils';
+import { resolveExpression, ROOT_NODE, toStringLiteral } from '../../../generator/utils/generator/generator.utils';
+import { getTemplateSpan, parseReservedHandler, readHandlerHead, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import type { AttributeNode } from '../../../parser/types/nodes/attribute-node.type';
 import type { ClassBindingNode } from '../../../parser/types/nodes/class-binding-node.type';
@@ -16,7 +17,7 @@ import type { StructuralDirectiveNode } from '../../../parser/types/nodes/struct
 import type { StyleBindingNode } from '../../../parser/types/nodes/style-binding-node.type';
 import type { SwitchBindingNode } from '../../../parser/types/nodes/switch-binding-node.type';
 import { isStructuralElement } from '../../../parser/utils/scope-declarations/scope-declarations.utils';
-import { assertUniqueAttributes } from '../../../parser/utils/unique-attributes/unique-attributes.utils';
+import { assertUniqueAttributes, readAttributeName } from '../../../parser/utils/unique-attributes/unique-attributes.utils';
 import type { ComponentContentTemplateMetadata } from '../../../types/component-content-template-metadata.type';
 import type { ComponentEventMetadata } from '../../../types/component-event-metadata.type';
 import { ComponentMetadata } from '../../../types/component-metadata.type';
@@ -24,7 +25,7 @@ import type { ComponentOrDirectiveMetadata } from '../../../types/component-or-d
 import type { Span } from '../../../types/span.type';
 import { getChildrenNamespace, getElementNamespace } from '../../../utils/element-namespace/element-namespace.utils';
 import { getElementSelector, isCustomElementSelector } from '../../../utils/element-selector/element-selector.utils';
-import { readsEvent } from '../../../utils/event-reads/event-reads.utils';
+import { handlerReadsEvent, readsEvent } from '../../../utils/event-reads/event-reads.utils';
 import { getOwnerType } from '../../../utils/metadata/metadata.utils';
 import { ComponentPropertyMetadata } from '../../models/component-property-metadata/component-property-metadata.model';
 import { TypeCheckContext } from '../../models/context/context';
@@ -39,7 +40,13 @@ import { indentLines, line, mapped, mappedSegments, plain } from '../../utils/li
 import { mappedCaseValue, mappedExpression, mappedInterpolation } from '../../utils/mapped-expression/mapped-expression.utils';
 import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
 import { getInstantiationSuffix, INSTANCE, typeCheckScope } from '../../utils/scope/scope.utils';
+import { narrowSignals } from '../../utils/signal-narrowing/signal-narrowing.utils';
 import { getContentFunction, getExpectedParametersType } from '../../utils/template-types/template-types.utils';
+
+/**
+ * The receiver of a handler read on the component.
+ */
+const ROOT_RECEIVER = `${ROOT_NODE}.`;
 
 /**
  * Type-checks an element node: emits the type-check lines for its
@@ -107,23 +114,75 @@ export function typeCheckElement(node: ElementNode, processNode: ProcessNode, co
     context.addInstantiation(node.span.start);
   }
 
-  // The content of a standard <template> is static HTML, cloned by the code using it: nothing of it binds anything
+  lines.push(...typeCheckElementContent(node, processNode, context));
+  return lines;
+}
+
+/**
+ * Type-checks the content of an element, once its tag and its bindings are: its children in the namespace they belong
+ * to, in a scope of their own for an element a structural directive is applied to, then the templates it passes as
+ * content to its component. The content of a standard `<template>` is static HTML, cloned by the code using it: nothing
+ * of it binds anything, so it gives no lines.
+ *
+ * The tolerant type-check calls it for an element whose own checks failed (see {@link declareFailedContentTemplates}),
+ * so that its content is checked as it would be had they passed.
+ *
+ * @param node - The element.
+ * @param processNode - Callback used to type-check each child node.
+ * @param context - The scope of the element.
+ * @returns The lines of its content.
+ */
+export function typeCheckElementContent(node: ElementNode, processNode: ProcessNode, context: TypeCheckContext): Line[] {
   if (node.content !== undefined) {
-    return lines;
+    return [];
   }
 
-  const childrenNamespace = getChildrenNamespace(tagName, namespace);
+  const { tagName, children } = node;
+  const childrenNamespace = getChildrenNamespace(tagName, getElementNamespace(tagName, context.namespace), node.attributes);
   const childrenContext = childrenNamespace === context.namespace ? context : new TypeCheckContext(context, childrenNamespace);
-  const children = node.children;
   if (isStructuralElement(node)) {
     const { declarations, lines: content } = typeCheckScope(children, new TypeCheckContext(childrenContext), processNode);
-    lines.push(...(declarations.length ? [plain('{'), ...indentLines(declarations.concat(content)), plain('}')] : content));
-  } else {
-    for (let i = 0; i < children.length; i++) {
-      lines.push(...processNode(children[i], childrenContext))
-    }
+    return declarations.length ? [plain('{'), ...indentLines(declarations.concat(content)), plain('}')] : content;
+  }
 
-    lines.push(...typeCheckContentTemplates(node, context));
+  const lines = new Array<Line>();
+  for (let i = 0; i < children.length; i++) {
+    lines.push(...processNode(children[i], childrenContext))
+  }
+
+  lines.push(...typeCheckContentTemplates(node, context));
+  return lines;
+}
+
+/**
+ * Declares, for the tolerant type-check, the parameters expected of the templates an element whose own checks failed
+ * passes as content, when it is a custom element other than one of another library: its component may read them, and
+ * the lines that would declare what it expects of them, if any, were lost with the error. Their parameters written
+ * without type are then `any`, rather than an error the element's own one caused.
+ *
+ * @example
+ * // <user-list nope><template row(user)>…</template></user-list>
+ * type __Expected12 = any[];
+ *
+ * @param node - The element whose checks failed.
+ * @param context - The scope of the element.
+ * @returns The lines declaring the expected parameters.
+ */
+export function declareFailedContentTemplates(node: ElementNode, context: TypeCheckContext): Line[] {
+  const selector = getElementSelector(node);
+  if (!isCustomElementSelector(selector) || context.isForeignElement(selector)) {
+    return [];
+  }
+
+  const lines = new Array<Line>();
+  const { children } = node;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (child.type === ASTNodeType.Template) {
+      context.addContentTemplate(child.span.start);
+      context.addExpectedParameters(child.span.start);
+      lines.push(plain(`type ${getExpectedParametersType(child)} = any[];`));
+    }
   }
 
   return lines;
@@ -163,7 +222,8 @@ function typeCheckContentTemplates(node: ElementNode, context: TypeCheckContext)
  *
  * Every template among the children is recorded as passed as content, the only templates taking static attributes. A
  * component of a compiled library whose manifest does not describe its content templates, written before they were,
- * is not checked.
+ * is not checked; a template given under a name a component does not know is not rejected when it may read templates
+ * the compiler can't name (`unknownContentTemplates`).
  *
  * @example
  * // <user-list><template row(user: User)>…</template></user-list>
@@ -199,6 +259,10 @@ function declareContentTemplates(node: ElementNode, metadata: ComponentMetadata,
 
     const { name, nameSpan } = child.declaration;
     const read = contentTemplates?.get(name);
+    if (!read && metadata.unknownContentTemplates) {
+      continue;
+    }
+
     if (!read) {
       const names = contentTemplates?.size ? Array.from(contentTemplates.keys()).join(', ') : undefined;
       throw new Error(`<${node.tagName}> reads no content template named "${name}": ${metadata.className} ${names ? `reads ${names}` : 'reads none'} (@Query.contentTemplate)`, { cause: nameSpan });
@@ -294,16 +358,16 @@ function typeCheckComponentBindings(node: ElementNode, declaredMetadata: Compone
     Checked before the missing required properties, so that a required property bound
     inside a conditional binding that may not bind it gets the more specific error.
   */
-  const conditionalBindingLines = typeCheckConditionalBindings(node.conditionalBindings, context, branch => {
+  const conditionalBindingLines = typeCheckConditionalBindings(node.conditionalBindings, context, (branch, branchContext) => {
     assertRequiredPropertiesAlwaysBound(branch.attributes, metadata, `<${node.tagName}>`, alwaysBoundAttributes);
 
     return [
-      ...typeCheckComponentAttributes(branch.attributes, metadata, context, node),
-      ...typeCheckClassBindings(branch.classBindings, context),
-      ...typeCheckClassBindings(branch.partBindings, context),
-      ...typeCheckStyleBindings(branch.styleBindings, context),
-      ...typeCheckComponentEvents(branch.events, metadata, nativeEvents, context),
-      ...typeCheckDirectives([...branch.directives, ...branch.structuralDirectives], node, nativeEvents, context)
+      ...typeCheckComponentAttributes(branch.attributes, metadata, branchContext, node),
+      ...typeCheckClassBindings(branch.classBindings, branchContext),
+      ...typeCheckClassBindings(branch.partBindings, branchContext),
+      ...typeCheckStyleBindings(branch.styleBindings, branchContext),
+      ...typeCheckComponentEvents(branch.events, metadata, nativeEvents, branchContext),
+      ...typeCheckDirectives([...branch.directives, ...branch.structuralDirectives], node, nativeEvents, branchContext)
     ];
   });
 
@@ -351,11 +415,9 @@ function assertUniqueComponentAttributes(node: ElementNode, metadata: ComponentM
   assertUniqueAttributes(
     node.attributes,
     node.conditionalBindings,
-    ({ name, attribute }) => attribute === undefined && metadata.properties.has(name) ? name : `attr.${attribute ?? name}`,
-    key => {
-      const name = key.slice('attr.'.length);
-      return `Attribute "${name}" is written more than once on <${node.tagName}>: "${name}" is not an input of ${metadata.className}, so ${name}="…" and attr.${name}="…" write the same attribute of the element`;
-    }
+    // An attribute is named in any case: of two the HTML of the server holds, differing by their case, the browser keeps the first
+    ({ name, attribute }) => attribute === undefined && metadata.properties.has(name) ? name : `attr.${readAttributeName(attribute ?? name)}`,
+    (_key, attribute, previous) => describeDuplicateAttribute(node.tagName, attribute, previous, metadata.className)
   );
 }
 
@@ -367,7 +429,28 @@ function assertUniqueComponentAttributes(node: ElementNode, metadata: ComponentM
  * @throws If an attribute is written twice.
  */
 function assertUniqueForeignAttributes(node: ElementNode): void {
-  assertUniqueAttributes(node.attributes, node.conditionalBindings, ({ name, attribute }) => attribute ?? name, name => `Attribute "${name}" is written more than once on <${node.tagName}>: it is not a component imported in the template, so ${name}="…" and attr.${name}="…" write the same attribute of the element`);
+  assertUniqueAttributes(node.attributes, node.conditionalBindings, ({ name, attribute }) => readAttributeName(attribute ?? name), (_key, attribute, previous) => describeDuplicateAttribute(node.tagName, attribute, previous));
+}
+
+/**
+ * Builds the message of an attribute of a custom element written twice, naming it as written: `title` written also
+ * with `attr.`, where `title` is no input, or two names differing by their case, which the parser of the browser reads
+ * as one (`lang` and `LANG`, `Lang` and `attr.lang`).
+ *
+ * @param tagName - The tag name of the element.
+ * @param attribute - The attribute writing it again.
+ * @param previous - The attribute writing it before.
+ * @param className - The class of the component of the element, `undefined` for a custom element of another library.
+ * @returns The message.
+ */
+function describeDuplicateAttribute(tagName: string, attribute: AttributeNode, previous: AttributeNode, className?: string): string {
+  const name = attribute.attribute ?? attribute.name;
+  if ((previous.attribute ?? previous.name) !== name) {
+    return `Attribute "${name}" is written more than once on <${tagName}>: the parser of the browser reads the name of an attribute in any case, so ${previous.name}="…" and ${attribute.name}="…" write the same attribute of the element`;
+  }
+
+  const reason = className === undefined ? 'it is not a component imported in the template' : `"${name}" is not an input of ${className}`;
+  return `Attribute "${name}" is written more than once on <${tagName}>: ${reason}, so ${name}="…" and attr.${name}="…" write the same attribute of the element`;
 }
 
 /**
@@ -413,13 +496,13 @@ function typeCheckDirectives(directives: (DirectiveNode | StructuralDirectiveNod
       Checked before the missing required properties, so that a required property bound
       inside a conditional binding that may not bind it gets the more specific error.
     */
-    const conditionalBindingLines = typeCheckConditionalBindings(conditionalBindings, context, branch => {
+    const conditionalBindingLines = typeCheckConditionalBindings(conditionalBindings, context, (branch, branchContext) => {
       assertDirectiveProperties(branch.attributes, metadata, owner);
       assertRequiredPropertiesAlwaysBound(branch.attributes, metadata, owner, alwaysBoundAttributes);
 
       return [
-        ...typeCheckComponentAttributes(branch.attributes, metadata, context, element),
-        ...typeCheckComponentEvents(branch.events, metadata, nativeEvents, context)
+        ...typeCheckComponentAttributes(branch.attributes, metadata, branchContext, element),
+        ...typeCheckComponentEvents(branch.events, metadata, nativeEvents, branchContext)
       ];
     });
 
@@ -602,7 +685,10 @@ function instantiateTypeParameters<Metadata extends ComponentOrDirectiveMetadata
  * @returns The lines declaring `Probed`, the tuple of the inferred types, `undefined` if no property bound can infer one.
  */
 function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: string, attributes: AttributeNode[], context: TypeCheckContext, suffix = ''): Line[] | undefined {
-  const names = metadata.typeParameters!.map((_, index) => `P${index}`);
+  const typeParameters = metadata.typeParameters!;
+  const names = typeParameters.map((_, index) => `P${index}`);
+  // A `const` type parameter infers the literal of a static value, which the others would widen to `string` anyway
+  const literals = typeParameters.some(({ isConst }) => isConst);
   const owner = `${base}<${names.join(', ')}>`;
   const parameters = new Array<string>();
   const values = new Array<LinePart>();
@@ -610,8 +696,9 @@ function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: strin
   for (let i = 0; i < attributes.length; i++) {
     const { name, value } = attributes[i];
     const property = metadata.properties.get(name);
-    // The type of a property is the one of the value of its accessor only when it is read from it
-    if (property?.type.startsWith('ReturnType<')) {
+    // The type of a property is the one of the value of its accessor only when it is read from it; a static value bound
+    // to an `@Attribute` input is converted by the component, as in `typeCheckComponentAttributes`: it tells no type
+    if (property?.type.startsWith('ReturnType<') && (property.attribute === undefined || typeof value === 'object')) {
       parameters.push(`value${parameters.length}: ${owner}['${property.name}']`);
       if (values.length) {
         values.push(', ');
@@ -620,7 +707,7 @@ function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: strin
       if (typeof value === 'object') {
         values.push('() => (', mappedInterpolation(value, context), ')');
       } else {
-        values.push('(): string => \'\'');
+        values.push(literals ? `() => (${toStringLiteral(value)})` : '(): string => \'\'');
       }
     }
   }
@@ -631,7 +718,7 @@ function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: strin
 
   return [
     plain('// @ts-ignore'),
-    plain(`function ${PROBE}${suffix}<${names.join(', ')}>(${parameters.join(', ')}): [${names.join(', ')}] { return null!; }`),
+    plain(`function ${PROBE}${suffix}<${typeParameters.map(({ isConst }, index) => `${isConst ? 'const ' : ''}${names[index]}`).join(', ')}>(${parameters.join(', ')}): [${names.join(', ')}] { return null!; }`),
     plain('// @ts-ignore'),
     line(`const ${PROBED_VALUE}${suffix} = ${PROBE}${suffix}(`, ...values, ');'),
     plain(`type ${PROBED}${suffix} = typeof ${PROBED_VALUE}${suffix};`)
@@ -740,7 +827,7 @@ function assertRequiredPropertiesAlwaysBound(attributes: AttributeNode[], metada
   for (let i = 0; i < attributes.length; i++) {
     const { name, span } = attributes[i];
     if (metadata.properties.get(name)?.required && !alwaysBoundAttributes.has(name)) {
-      throw new Error(`Required property "${name}" of ${owner} must always be bound: bind it in every branch of its conditional binding, including an @else or @default one, or outside of it.`, { cause: span });
+      throw new Error(`Required property "${name}" of ${owner} must always be bound: bind it in every branch of its conditional binding, which an @else, a @default or @default never; closes, or outside of it.`, { cause: span });
     }
   }
 }
@@ -749,7 +836,8 @@ function assertRequiredPropertiesAlwaysBound(attributes: AttributeNode[], metada
  * Collects the names of the attributes a list of conditional bindings binds whatever branch is selected.
  *
  * A conditional binding always binds an attribute when it always selects a branch, i.e. it ends with an
- * `@else` or a `@default` branch, and each of its branches binds the attribute: directly, or through the
+ * `@else` or a `@default` branch, or is a `@switch` ending with `@default never;` (whose cases the type-check requires
+ * to cover every value), and each of its branches binds the attribute: directly, or through the
  * conditional bindings nested in the branch, which must in turn always bind it.
  *
  * @param conditionalBindings - The conditional bindings declared on an element, in a directive or in a branch.
@@ -759,10 +847,14 @@ function getAlwaysBoundAttributes(conditionalBindings: ConditionalBindingNode[])
   const alwaysBoundAttributes = new Set<string>();
 
   for (let i = 0; i < conditionalBindings.length; i++) {
-    const { branches } = conditionalBindings[i];
+    const conditionalBinding = conditionalBindings[i];
+    const { branches } = conditionalBinding;
 
-    // Without an `@else` or a `@default` branch closing it, a conditional binding may select no branch at all
-    if (branches.at(-1)?.condition !== null) {
+    /*
+      Without an `@else`, a `@default` branch or a `@default never;` closing it, a conditional binding may select no branch
+      at all; a `@switch` holding nothing but `@default never;` has no branch, binding nothing
+    */
+    if (!branches.length || (branches.at(-1)!.condition !== null && !(conditionalBinding.type === ASTNodeType.SwitchBinding && conditionalBinding.exhaustive))) {
       continue;
     }
 
@@ -826,18 +918,16 @@ function typeCheckComponentAttributes(attributes: AttributeNode[], metadata: Com
       continue;
     } else {
       if (bare) {
-        throw new Error(`Property "${name}" needs a value: write ${name}="…" or ${name}="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring attribute.`, { cause: span });
+        throw new Error(`Property "${name}" needs a value: write ${name}="…" or ${name}="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring @Attribute.`, { cause: span });
       }
 
-      lines.push(
-        plain('{'),
-        ...indentLines(typeof value === 'object'
-          // `satisfies` and the type are mapped onto the binding, as TypeScript reports a value that doesn't satisfy the type on `satisfies`
-          ? [line('(', mappedInterpolation(value, context), ') ', mapped(`satisfies ${property.type}`, span), ';')]
-          : [plain('let x!: string;'), line(mapped(`x satisfies ${property.type};`, span))]
-        ),
-        plain('}')
-      );
+      if (typeof value === 'object') {
+        // `satisfies` and the type are mapped onto the binding, as TypeScript reports a value that doesn't satisfy the type on `satisfies`
+        lines.push(plain('{'), ...indentLines([line('(', mappedInterpolation(value, context), ') ', mapped(`satisfies ${property.type}`, span), ';')]), plain('}'));
+      } else {
+        // A static value is checked as its literal, so that it fits an input typed by a union of literals
+        lines.push(line(mapped(`${toStringLiteral(value)} satisfies ${property.type};`, span)));
+      }
     }
   }
 
@@ -867,7 +957,7 @@ function typeCheckComponentEvents(events: EventNode[], metadata: ComponentOrDire
 
     // An event without payload is emitted without detail, which the CustomEvent sets to null
     lines.push(...(declared
-      ? typeCheckEvent(event, `CustomEvent<${declared.type === 'void' ? 'null' : declared.type}>`, context)
+      ? typeCheckEvent(event, `globalThis.CustomEvent<${declared.type === 'void' ? 'null' : declared.type}>`, context)
       : typeCheckNativeEvent(event, nativeEvents, context)
     ));
   }
@@ -897,13 +987,13 @@ function typeCheckNativeBindings(node: ElementNode, nativeEvents: NativeEvents, 
     ...typeCheckClassBindings(node.partBindings, context),
     ...typeCheckStyleBindings(node.styleBindings, context),
     ...typeCheckNativeEvents(node.events, nativeEvents, context),
-    ...typeCheckConditionalBindings(node.conditionalBindings, context, branch => [
-      ...typeCheckNativeAttributes(branch.attributes, node, context),
-      ...typeCheckClassBindings(branch.classBindings, context),
-      ...typeCheckClassBindings(branch.partBindings, context),
-      ...typeCheckStyleBindings(branch.styleBindings, context),
-      ...typeCheckNativeEvents(branch.events, nativeEvents, context),
-      ...typeCheckDirectives([...branch.directives, ...branch.structuralDirectives], node, nativeEvents, context)
+    ...typeCheckConditionalBindings(node.conditionalBindings, context, (branch, branchContext) => [
+      ...typeCheckNativeAttributes(branch.attributes, node, branchContext),
+      ...typeCheckClassBindings(branch.classBindings, branchContext),
+      ...typeCheckClassBindings(branch.partBindings, branchContext),
+      ...typeCheckStyleBindings(branch.styleBindings, branchContext),
+      ...typeCheckNativeEvents(branch.events, nativeEvents, branchContext),
+      ...typeCheckDirectives([...branch.directives, ...branch.structuralDirectives], node, nativeEvents, branchContext)
     ])
   ];
 }
@@ -921,26 +1011,100 @@ function typeCheckNativeBindings(node: ElementNode, nativeEvents: NativeEvents, 
  * @param context - Current type-check scope.
  * @throws If the attribute is bound to an expression and the browser runs its value, or it lifts a restriction.
  */
-function assertSafeBinding({ name, attribute, value, span }: AttributeNode, element: ElementNode, context: TypeCheckContext): void {
+function assertSafeBinding(node: AttributeNode, element: ElementNode, context: TypeCheckContext): void {
+  const { name, attribute, value, span } = node;
   if (typeof value === 'string' || !context.rejectUnsafeBindings) {
     return;
   }
 
   const written = attribute ?? name;
-  const unsafe = describeUnsafeAttribute(written) ?? describeUnsafeElementAttribute(element.tagName, written, { getAttribute: attributeName => readStaticAttribute(element, attributeName) });
+  const unsafe = describeUnsafeAttribute(written) ?? describeUnsafeInBranches(element, node, written);
   if (unsafe) {
     throw new Error(`Binding ${name} ${unsafe}, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`, { cause: span });
   }
 }
 
 /**
- * Reads the value an element writes in the template for an attribute, its name in any case, `attr.` included.
+ * Tells why binding an attribute of an element is unsafe for the static attributes it reads (see
+ * `describeUnsafeElementAttribute`), with the ones of the element alone and with each branch of its conditional bindings
+ * applied, nested ones included: `<set @if (on) { attributeName="href" to="{ url }" } />` animates an `href` once `on`.
+ * Only the branches applying with the binding count: a binding of a branch is not checked with its sibling branches.
  *
  * @param element - The element.
- * @param name - The name of the attribute.
- * @returns The value, `undefined` for an attribute the element does not write, or binds to an expression.
+ * @param binding - The attribute bound, of the element or of one of its branches.
+ * @param name - The name of the attribute bound.
+ * @returns What the binding does and what to do instead, `undefined` for an attribute that is safe to bind.
  */
-function readStaticAttribute({ attributes }: ElementNode, name: string): string | undefined {
+function describeUnsafeInBranches(element: ElementNode, binding: AttributeNode, name: string): string | undefined {
+  const levels = [element.attributes];
+  return describeUnsafeWith(element.tagName, binding, name, levels) ?? describeUnsafeInBindings(element.tagName, binding, name, element.conditionalBindings, levels);
+}
+
+/**
+ * Checks a bound attribute with each branch of conditional bindings applied over the static attributes of the levels
+ * above them (see {@link describeUnsafeInBranches}).
+ *
+ * @param tagName - The tag name of the element.
+ * @param binding - The attribute bound.
+ * @param name - The name of the attribute bound.
+ * @param bindings - The conditional bindings.
+ * @param levels - The attributes of the element and of the branches holding the bindings, outermost first.
+ * @returns What the binding does and what to do instead, `undefined` for an attribute that is safe to bind.
+ */
+function describeUnsafeInBindings(tagName: string, binding: AttributeNode, name: string, bindings: readonly ConditionalBindingNode[], levels: (readonly AttributeNode[])[]): string | undefined {
+  for (let i = 0; i < bindings.length; i++) {
+    const { branches } = bindings[i];
+    for (let j = 0; j < branches.length; j++) {
+      const branch = branches[j];
+      levels.push(branch.attributes);
+      const unsafe = describeUnsafeWith(tagName, binding, name, levels) ?? describeUnsafeInBindings(tagName, binding, name, branch.conditionalBindings, levels);
+      levels.pop();
+      if (unsafe) {
+        return unsafe;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Checks a bound attribute against the static attributes of some levels, the innermost one winning, when the binding is
+ * one of them: a binding of another branch does not apply with them.
+ *
+ * @param tagName - The tag name of the element.
+ * @param binding - The attribute bound.
+ * @param name - The name of the attribute bound.
+ * @param levels - The attributes of the element and of the branches applied, outermost first.
+ * @returns What the binding does and what to do instead, `undefined` for an attribute that is safe to bind.
+ */
+function describeUnsafeWith(tagName: string, binding: AttributeNode, name: string, levels: readonly (readonly AttributeNode[])[]): string | undefined {
+  if (!levels.some(level => level.includes(binding))) {
+    return undefined;
+  }
+
+  return describeUnsafeElementAttribute(tagName, name, {
+    getAttribute: attributeName => {
+      for (let i = levels.length - 1; i >= 0; i--) {
+        const value = readStaticAttribute(levels[i], attributeName);
+        if (value !== undefined) {
+          return value;
+        }
+      }
+
+      return undefined;
+    }
+  });
+}
+
+/**
+ * Reads the value some attributes write in the template for an attribute, its name in any case, `attr.` included.
+ *
+ * @param attributes - The attributes of the element or of a branch.
+ * @param name - The name of the attribute.
+ * @returns The value, `undefined` for an attribute they do not write, or bind to an expression.
+ */
+function readStaticAttribute(attributes: readonly AttributeNode[], name: string): string | undefined {
   const lowerCase = name.toLowerCase();
   for (let i = 0; i < attributes.length; i++) {
     const { attribute, value } = attributes[i];
@@ -1064,10 +1228,66 @@ function typeCheckNativeEvent(event: EventNode, nativeEvents: NativeEvents, cont
 }
 
 /**
+ * Resolves the handler of an event binding as the generated code does, its keys included (`handlers[kind]` reads
+ * `root.handlers[root.kind]`), but for its head, read on `root` unless it is a member, a variable of the template or a
+ * name the template imports: a listener calls a method of the component, of one of its members or of an element ref,
+ * never a global (`alert`, `console.log`). A head that is a reserved word (`delete`) can only be a method of the
+ * component, read on `root` as the generated code reads it on `this` (see `parseReservedHandler`). A handler without a
+ * head (`!save`, see `readHandlerHead`) is an expression as any other, written as the generated code writes it.
+ *
+ * @param handler - The handler, as written.
+ * @param handlerSpan - The span of the handler in the template.
+ * @param context - Current type-check scope.
+ * @param segments - The mappings of the handler, filled in place: the whole handler onto its span (the handler alone,
+ *   when it is written as is after its receiver), then finer ones, within its span.
+ * @returns The resolved handler.
+ */
+function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckContext, segments: LineMapping[]): string {
+  const handlerSegments = new Array<LineMapping>();
+  const reserved = parseReservedHandler(handler, handlerSpan.start);
+  if (reserved) {
+    // `this.<handler>`, its keys resolved: `this` becomes `root`, as long, so that the mappings stay where they are
+    const resolved = `${ROOT_NODE}${resolveExpression(reserved, context, { resolver: 'root', preserveTypeScript: true }, handlerSegments).expression.slice('this'.length)}`;
+    segments.push({ columnStart: ROOT_RECEIVER.length, columnEnd: resolved.length, original: handlerSpan });
+    for (let i = 0; i < handlerSegments.length; i++) {
+      const { columnStart, columnEnd, original } = handlerSegments[i];
+      // The receiver is not written in the template: a segment starting with it maps what follows it, the head first
+      const receiver = handlerSpan.start - original.start;
+      segments.push(receiver > 0 ? { columnStart: columnStart + receiver, columnEnd, original: { start: handlerSpan.start, end: original.end } } : handlerSegments[i]);
+    }
+
+    return resolved;
+  }
+
+  const head = readHandlerHead(handler);
+  let resolved = resolveExpression(validateExpression(handler, handlerSpan.start).node, context, { resolver: 'root', preserveTypeScript: true }, handlerSegments).expression;
+  let shift = 0;
+  if (head && !resolved.startsWith(ROOT_RECEIVER) && !context.hasUnresolvableIdentifier(head.name) && !context.getImportedIdentifier(head.name)) {
+    // A global, left as written
+    resolved = `${ROOT_RECEIVER}${resolved}`;
+    shift = ROOT_RECEIVER.length;
+  }
+
+  // One to one onto the handler when it is written as is after its receiver, as the editor maps a position through it
+  const start = resolved.endsWith(handler) ? resolved.length - handler.length : 0;
+  segments.push({ columnStart: start, columnEnd: resolved.length, original: handlerSpan });
+  for (let i = 0; i < handlerSegments.length; i++) {
+    const { columnStart, columnEnd, original } = handlerSegments[i];
+    // The handler of a two-way binding, `count.set`, writes `.set` after its signal, the only part the template writes
+    if (original.start < handlerSpan.end) {
+      segments.push({ columnStart: columnStart + shift, columnEnd: columnEnd + shift, original: { start: original.start, end: Math.min(original.end, handlerSpan.end) } });
+    }
+  }
+
+  return resolved;
+}
+
+/**
  * Type-checks an event binding by emitting a call to the handler on `root`, or as written for a handler the template
  * imports, with its resolved arguments, each one cast to the type of its cast, if any (see `castExpression`).
  * When an argument reads `$event`, whole or in part, the call is wrapped in a block declaring `$event` with the type
- * of the event, so that the following events can declare it again.
+ * of the event, so that the following events can declare it again. An argument that is the beginning of `$event` is
+ * declared there too, as the member of the component it may name.
  *
  * @param event - The event node to type-check.
  * @param eventType - The type of `$event`.
@@ -1077,6 +1297,7 @@ function typeCheckNativeEvent(event: EventNode, nativeEvents: NativeEvents, cont
 function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckContext): Line[] {
   const { handler, handlerSpan, parameters, casts, span } = event;
   const eventContext = new TypeCheckContext(context);
+  const members = new Array<Line>();
   eventContext.addUnresolvableIdentifier('$event');
   for (let i = 0; i < parameters.length; i++) {
     /*
@@ -1086,6 +1307,15 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
     const parameter = parameters[i];
     if (isEventBeginning(parameter) && parameter.text !== '$event' && parameters.findIndex(other => isIdentifier(other) && other.text === parameter.text) === i) {
       eventContext.addUnresolvableIdentifier(parameter.text);
+      /*
+        It may be the whole name of a member of the component (`$`, `$e`): the name left as written is then a constant
+        holding the member, declared beside `$event`. Not for a variable of the template or an import, read as written
+      */
+      const member = resolveExpression(parameter, context, { resolver: 'root', preserveTypeScript: true }).expression;
+      if (member !== parameter.text) {
+        // Mapped whole onto the argument, where an unknown member is reported: its columns are the ones of the call
+        members.push(line(`const ${parameter.text} = `, mapped(member, getTemplateSpan(parameter)!), ';'));
+      }
     }
   }
 
@@ -1096,11 +1326,16 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
     A handler on a variable of the template (`item.set()`, `dialog.showModal()`) or one the template imports (`track()`,
     `analytics.track()`) is called as written, as the generated code does, any other one as a method on the component
   */
-  const head = handler.split(/\?\.|[.[]/)[0];
-  const receiver = context.hasUnresolvableIdentifier(head) || context.getImportedIdentifier(head) ? '' : 'root.';
-  const callee = `${receiver}${handler}(`;
-  const segments: LineMapping[] = [{ columnStart: receiver.length, columnEnd: receiver.length + handler.length, original: handlerSpan }];
-  let call = callee;
+  const segments = new Array<LineMapping>();
+  // A handler reading the event itself (`$event.preventDefault()`) reads the `$event` declared, as the generated code does
+  const readsOwnEvent = handlerReadsEvent(handler);
+  let handlerContext = context;
+  if (readsOwnEvent) {
+    handlerContext = new TypeCheckContext(context);
+    handlerContext.addUnresolvableIdentifier('$event');
+  }
+
+  let call = `${resolveHandler(handler, handlerSpan, handlerContext, segments)}(`;
 
   for (let i = 0; i < parameters.length; i++) {
     const separator = i ? ', ' : '';
@@ -1120,11 +1355,12 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
 
   const callLine = line(mappedSegments(`${call});`, span, segments));
 
-  return passesEvent(parameters)
+  return readsOwnEvent || passesEvent(parameters)
     ? [
       plain('{'),
       ...indentLines([
         line(mappedEventName(`let $event!: ${eventType};`, event)),
+        ...members,
         callLine
       ]),
       plain('}')
@@ -1172,6 +1408,12 @@ function isEventBeginning(expression: Expression): expression is Identifier {
 }
 
 /**
+ * Emits the type-check lines of the attributes, events and directives of a branch of a conditional binding, in the scope
+ * of the branch: the one of its chain, where the signals its conditions narrow are read through their constants.
+ */
+type BranchBindings = (branch: ConditionalBindingBranchNode, context: TypeCheckContext) => Line[];
+
+/**
  * Type-checks conditional bindings as real, nested TypeScript control flow, exactly like the `@if`
  * and `@switch` blocks declared in the template content: an `@if` chain becomes an `if` / `else if` / `else`
  * chain and a `@switch` a `switch` statement. Conditions and expressions are therefore checked (and narrow
@@ -1183,7 +1425,7 @@ function isEventBeginning(expression: Expression): expression is Identifier {
  * @param bindings - Emits the type-check lines for the attributes, events and directives of a single branch.
  * @returns The generated type-check lines.
  */
-function typeCheckConditionalBindings(conditionalBindings: ConditionalBindingNode[], context: TypeCheckContext, bindings: (branch: ConditionalBindingBranchNode) => Line[]): Line[] {
+function typeCheckConditionalBindings(conditionalBindings: ConditionalBindingNode[], context: TypeCheckContext, bindings: BranchBindings): Line[] {
   const lines = new Array<Line>();
 
   for (let i = 0; i < conditionalBindings.length; i++) {
@@ -1206,9 +1448,9 @@ function typeCheckConditionalBindings(conditionalBindings: ConditionalBindingNod
  * @param bindings - Emits the type-check lines for the attributes, events and directives of a single branch.
  * @returns The generated type-check lines, indented.
  */
-function typeCheckBranch(branch: ConditionalBindingBranchNode, context: TypeCheckContext, bindings: (branch: ConditionalBindingBranchNode) => Line[]): Line[] {
+function typeCheckBranch(branch: ConditionalBindingBranchNode, context: TypeCheckContext, bindings: BranchBindings): Line[] {
   return indentLines([
-    ...bindings(branch),
+    ...bindings(branch, context),
     ...typeCheckConditionalBindings(branch.conditionalBindings, context, bindings)
   ]);
 }
@@ -1217,14 +1459,18 @@ function typeCheckBranch(branch: ConditionalBindingBranchNode, context: TypeChec
  * Type-checks an `@if` conditional binding as a real TypeScript `if` / `else if` / `else` chain,
  * which gives each branch the negated narrowing of every condition preceding it.
  *
+ * As in an `@if` block, the signals the conditions call are read, in the whole chain, through constants declared before
+ * it (see `narrowSignals`), so that `@if (user()) { title="{ user().name }" }` reads a user that is not `null`.
+ *
  * @param node - The `@if` conditional binding to type-check.
  * @param context - Current type-check scope.
  * @param bindings - Emits the type-check lines for the attributes, events and directives of a single branch.
  * @returns The generated type-check lines.
  */
-function typeCheckIfBinding(node: IfBindingNode, context: TypeCheckContext, bindings: (branch: ConditionalBindingBranchNode) => Line[]): Line[] {
-  const lines = new Array<Line>();
+function typeCheckIfBinding(node: IfBindingNode, context: TypeCheckContext, bindings: BranchBindings): Line[] {
   const { branches } = node;
+  const chainContext = new TypeCheckContext(context);
+  const lines = narrowSignals(branches.flatMap(({ condition }) => condition ?? []), `__if${node.span.start}`, context, chainContext);
 
   for (let i = 0; i < branches.length; i++) {
     const branch = branches[i];
@@ -1233,9 +1479,9 @@ function typeCheckIfBinding(node: IfBindingNode, context: TypeCheckContext, bind
     lines.push(
       // Only the first branch opens the chain, only the `@else` one has no condition
       condition
-        ? line(i ? 'else if (' : 'if (', mappedExpression(condition, context, span), ') {')
+        ? line(i ? 'else if (' : 'if (', mappedExpression(condition, chainContext, span), ') {')
         : plain('else {'),
-      ...typeCheckBranch(branch, context, bindings),
+      ...typeCheckBranch(branch, chainContext, bindings),
       plain('}')
     );
   }
@@ -1255,7 +1501,7 @@ function typeCheckIfBinding(node: IfBindingNode, context: TypeCheckContext, bind
  * @param bindings - Emits the type-check lines for the attributes, events and directives of a single branch.
  * @returns The generated type-check lines.
  */
-function typeCheckSwitchBinding(node: SwitchBindingNode, context: TypeCheckContext, bindings: (branch: ConditionalBindingBranchNode) => Line[]): Line[] {
+function typeCheckSwitchBinding(node: SwitchBindingNode, context: TypeCheckContext, bindings: BranchBindings): Line[] {
   const { branches, exhaustive, span } = node;
   const lines = typeCheckSwitchHeader(node.expression, span, !!exhaustive, context);
   for (let i = 0; i < branches.length; i++) {
@@ -1289,7 +1535,7 @@ function typeCheckSwitchBinding(node: SwitchBindingNode, context: TypeCheckConte
  * @returns The conditional type typing `$event`.
  */
 function getNativeEventType({ eventMap, foreign }: NativeEvents, name: string): string {
-  return `(${eventMap} extends { '${name}': infer Event } ? Event : ${foreign ? 'any' : 'Event'})`;
+  return `(${eventMap} extends { '${name}': infer Event } ? Event : ${foreign ? 'any' : 'globalThis.Event'})`;
 }
 
 /**

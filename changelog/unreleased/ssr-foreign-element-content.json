@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["ssr", "ssr-compiler"],
+  "en": "A custom element of another library, declared in the `customElements` of `xaendar.json`, may render its content on the server: when its class declares a method under `Symbol.for('xaendar.serverContent')` and the template gives it no children, the server constructs it and renders the custom element the method gives as its only child, with the element as its parent, as `<xd-router-outlet>` of `@xaendar/router` renders the page of the route. Only its constructor and that method run.",
+  "it": "Un custom element di un'altra libreria, dichiarato nei `customElements` di `xaendar.json`, può renderizzare il suo contenuto sul server: quando la sua classe dichiara un metodo sotto `Symbol.for('xaendar.serverContent')` e il template non gli dà figli, il server lo costruisce e renderizza come unico figlio il custom element restituito dal metodo, con l'elemento come genitore, come fa `<xd-router-outlet>` di `@xaendar/router` con la pagina della route. Girano solo il suo costruttore e quel metodo."
+}

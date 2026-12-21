@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Among the bindings of a tag, the keyword of a conditional binding followed by a tab or a line break (`@else` with its `{` on the next line) is now accepted, as it is in the content, instead of being rejected.",
+  "it": "Fra i binding di un tag, la keyword di un conditional binding seguita da un tab o da un a capo (`@else` con la sua `{` sulla riga dopo) ora è accettata, come nel contenuto, invece di essere rifiutata."
+}

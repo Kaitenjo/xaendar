@@ -352,6 +352,67 @@ public accessor field!: QuerySignal<HTMLInputElement | null>;`
 };
 
 /**
+ * The snippet `resource-component.ts`, shown by the API reference of core-signals.
+ */
+export const RESOURCE_COMPONENT: SourceFile = {
+  name: 'resource-component.ts',
+  lang: 'ts',
+  code: `/**
+ * The user of the card, loaded again whenever userId changes, the request in progress aborted.
+ */
+public readonly user = resource(
+  () => this.userId(),
+  ({ params, abortSignal }) => fetch(\`/api/users/\${params}\`, { signal: abortSignal }).then(response => response.json() as Promise<User>),
+  { owner: this }
+);
+/**
+ * The message of what the loader rejected with, read while the user is in error.
+ */
+public readonly failure = computed(() => (this.user.error() as Error | undefined)?.message);`
+};
+
+/**
+ * The snippet `resource-standalone.ts`, shown by the API reference of core-signals.
+ */
+export const RESOURCE_STANDALONE: SourceFile = {
+  name: 'resource-standalone.ts',
+  lang: 'ts',
+  code: `/**
+ * The settings of the account, shared by the whole page.
+ */
+export class SettingsService {
+  /**
+   * The settings, loaded once: a resource without owner lives as long as the service.
+   */
+  public readonly settings = resource(() => 'settings', ({ abortSignal }) => loadSettings(abortSignal));
+
+  /**
+   * Aborts the request in progress once the service is disposed. On the server a resource without owner loads nothing.
+   */
+  public [Symbol.dispose](): void {
+    this.settings[Symbol.dispose]();
+  }
+}`
+};
+
+/**
+ * The snippet `resource-template.html`, shown by the API reference of core-signals.
+ */
+export const RESOURCE_TEMPLATE: SourceFile = {
+  name: 'resource-template.html',
+  lang: 'html',
+  code: `@if (user()) {
+  <h1>{ user().name }</h1>
+} @else if (user.isLoading()) {
+  <p>Loading…</p>
+}
+@if (user.status() === 'error') {
+  <p>{ failure() }</p>
+  <button (click)="user.reload()">Retry</button>
+}`
+};
+
+/**
  * The snippet `signal-component.ts`, shown by the API reference of core-signals.
  */
 export const SIGNAL_COMPONENT: SourceFile = {

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "`queryParam()`: a `set` while a navigation to another page is in progress no longer cancels it (it answers `cancelled`); the promise of `set` rejects when the router cannot navigate, instead of never settling; `history: 'push'` and `scroll: 'auto'` count only for the parameters whose value changes; the value is typed `Value | undefined` with `parse` alone, and a default that is not a string asks for `parse`.",
+  "it": "`queryParam()`: un `set` mentre è in corso una navigazione verso un'altra pagina non la annulla più (risponde `cancelled`); la promise di `set` viene rifiutata quando il router non può navigare, invece di restare in sospeso; `history: 'push'` e `scroll: 'auto'` valgono solo per i parametri il cui valore cambia; il valore è tipizzato `Value | undefined` con il solo `parse`, e un default che non è una stringa richiede `parse`."
+}

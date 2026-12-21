@@ -1,7 +1,7 @@
 import type { HostListenerBinding } from '../../types/host/host-listener-binding.type';
 import type { StoppableEvent } from '../../types/host/stoppable-event.type';
 import { reportError } from '../../utils/report-error/report-error.util';
-import { callHostListener } from '../host-listener-run/host-listener-run';
+import { callHostListener, handlesHostEvent } from '../host-listener-run/host-listener-run';
 import type { SharedHostListenerRun } from '../shared-host-listener-run/shared-host-listener-run';
 
 /**
@@ -117,14 +117,19 @@ export class SharedHostListener {
   }
 
   /**
-   * Adds an entry, called from the next event on: the first one registers the native listener.
+   * Adds an entry, called from the next event on: the first one registers the native listener, or the next one once
+   * the target exists (`visualViewport` is `null` in a document not fully active, missing in some environments).
    *
    * @param run - The entry.
    */
   public add(run: SharedHostListenerRun): void {
-    if (this._count++ === 0) {
-      this._listening = globalThis[this._target];
-      this._listening.addEventListener(this._name, this, this._options);
+    this._count++;
+    if (!this._listening) {
+      const target = globalThis[this._target] as EventTarget | null | undefined;
+      if (target) {
+        target.addEventListener(this._name, this, this._options);
+        this._listening = target;
+      }
     }
 
     const runs = this._runs;
@@ -152,7 +157,7 @@ export class SharedHostListener {
     run.index = -1;
     this._runs[index] = null;
     if (--this._count === 0) {
-      this._listening!.removeEventListener(this._name, this, this._options);
+      this._listening?.removeEventListener(this._name, this, this._options);
       this._listening = null;
       this._empty();
     }
@@ -169,6 +174,11 @@ export class SharedHostListener {
     // The entries joining from now on are not called for this event, as a listener added while one is handled
     const { length } = runs;
     event.stopImmediatePropagation = stopImmediately;
+    /*
+      Left by a previous dispatch of the same event, which the browser ends clearing its own flag: one stopped during
+      this dispatch, by another listener, would not reach this one
+    */
+    event[STOPPED] = false;
     this._handling++;
     try {
       for (let i = 0; i < length && !event[STOPPED]; i++) {
@@ -191,7 +201,13 @@ export class SharedHostListener {
    * @param event - The event.
    */
   private _call(run: SharedHostListenerRun, event: Event): void {
-    if (run.binding.options?.once) {
+    const { binding } = run;
+    // A key event calls only for its key, and leaves only then when it declares `once`
+    if (!handlesHostEvent(binding, event)) {
+      return;
+    }
+
+    if (binding.options?.once || binding.keyOnce) {
       this.remove(run);
     }
 

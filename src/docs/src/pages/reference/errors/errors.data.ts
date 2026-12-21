@@ -1,4 +1,4 @@
-import type { Messages } from '../../../core/i18n/i18n.service';
+import type { Messages } from '../../../core/i18n/messages';
 
 /**
  * Where an error comes from.
@@ -40,7 +40,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Lexer',
-    message: '[Lexer] Unexpected end of the template: a tag or an interpolation is not closed',
+    message: '[Lexer] Unexpected end of the template: a tag, an interpolation or an @import is not closed',
     page: 'templates/overview'
   },
   {
@@ -95,6 +95,21 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Lexer',
+    message: '[Lexer] The path of an @import holds an escape a module rejects: write \\x with two hexadecimal digits, \\u with four or a code point between braces, and no octal escape but \\0 before no other digit',
+    page: 'templates/imports'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] 'class' is not a valid name for an import: it must be an identifier, e.g. { default as Card }",
+    page: 'templates/imports'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] 'Card' is already imported: import it once, or give this import another name with as, e.g. { Card as other }",
+    page: 'templates/imports'
+  },
+  {
+    phase: 'Lexer',
     message: '[Lexer] Directives cannot be declared inside another directive',
     page: 'directives/conditional'
   },
@@ -140,13 +155,38 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: '[Parser] <br> is a void element, which holds no content: close it with />, as <br />',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
     message: '[Parser] Expected closing tag div, found DIV',
     page: 'templates/overview'
   },
   {
     phase: 'Parser',
-    message: '[Parser] No transition function for token of type ELSE',
+    message: '[Parser] </span> closes no element: no <span> is open where it is written',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] '}' closes the block holding <p>, which is still open: write </p> before it, or the brace as text, &rbrace; or { '}' }",
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] 'field' is declared twice in the same scope, as an element ref and as a @let: give one of them another name.",
+    page: 'templates/element-refs'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] @else must follow the block of an @if or of an @else if',
     page: 'templates/if'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] @case must be written inside the braces of a @switch',
+    page: 'templates/switch'
   },
   {
     phase: 'Parser',
@@ -199,6 +239,21 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'templates/expressions'
   },
   {
+    phase: 'Lexer',
+    message: '[Lexer] The value of an attribute bound with { } is one expression, closed by \'"\' right after its \'}\': to join text and values, bind a template literal, e.g. title="{ `Hello ${name}` }"',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component',
+    page: 'templates/expressions'
+  },
+  {
     phase: 'Parser',
     message: '[Parser] Expected an expression.',
     page: 'templates/expressions'
@@ -210,7 +265,62 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: "[Parser] 'a ? b' is not a valid expression: ':' expected.",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] '++' and '--' are not allowed inside template expressions: they assign.",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] \'this\' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".',
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] '??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] A tagged template literal is written on one line in templates: the code generated from the template, indented line by line, cannot keep the line breaks its tag reads as written. Write them as \\n, or as ${'\\n'} where the tag reads the raw strings (String.raw).",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] 'number + 1' is not a type alone: a cast closes a whole interpolation or argument, so nothing follows its type. Cast inside a call (format(value as Date)) or compute the value in the class.",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] 'number); alert(1); (0' is not a valid type: ',' expected.",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
     message: "[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }",
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <b> cannot be written inside <textarea>, whose content the HTML parser reads as text: its tags would be text in the HTML of the server. Write text and interpolations only',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <DIV> is read by the parser of the browser as <div>: write <div>',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] "Style" is read by the parser of the browser in lower case, and a template names style so: write style',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] The encoding of an <annotation-xml> decides whether the browser reads its content as HTML or as MathML: write it as a static attribute, e.g. encoding="text/html"',
     page: 'templates/overview'
   },
   {
@@ -226,6 +336,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'Parser',
     message: "[Parser] 'let i' is not a valid alias identifier.",
+    page: 'templates/for'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] 'package' is reserved in templates: give the item another name.",
     page: 'templates/for'
   },
   {
@@ -291,6 +406,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'Parser',
     message: '[Parser] A <template> cannot declare a shadow root with "shadowrootmode": the server writes the shadow root of each component',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <TEMPLATE> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case',
     page: 'templates/reusable-templates'
   },
   {
@@ -505,8 +625,18 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
-    message: '[Parser] @loading must follow the block of a @defer',
+    message: '[Parser] @loading must follow the block of a @defer or of an @await',
     page: 'templates/defer'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] @loading is declared twice for this @await',
+    page: 'templates/await'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] The @loading of an @await takes no parameters: it is rendered while one of its resources loads',
+    page: 'templates/await'
   },
   {
     phase: 'Parser',
@@ -550,7 +680,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
-    message: '[TypeChecker] Required property "name" of <x-card> must always be bound: bind it in every branch of its conditional binding, including an @else or @default one, or outside of it.',
+    message: '[TypeChecker] Required property "name" of <x-card> must always be bound: bind it in every branch of its conditional binding, which an @else, a @default or @default never; closes, or outside of it.',
     page: 'templates/conditional-bindings'
   },
   {
@@ -561,6 +691,41 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'Parser',
     message: '[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <plaintext> cannot be written in a template: the parser of the browser never closes it, reading as its text whatever follows it, the rest of the page included. Show a preformatted text with <pre>',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <math> cannot be written inside SVG content: the parser of the browser reads it as an SVG element, not as MathML. Write it inside a <foreignObject>',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <svg> cannot be written inside MathML content: the parser of the browser reads it as a MathML element, not as SVG. Write it inside an <annotation-xml>',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <xmp> cannot be written inside <select>: the parser of the browser reads its content as markup there, not as text, so a value interpolated in it would be elements of the page. Write it out of the <select>',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <x-chart> cannot be written inside SVG content: the parser of the browser creates no custom element there, and reads what the server writes for it as markup. Write it inside an element whose content is HTML, as a <foreignObject>',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] @render cannot be written inside <mglyph>: the parser of the browser reads what it writes there as MathML, not as HTML. Write it out of the <mglyph>',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <xmp> cannot hold an interpolation inside a <template>: a @render may write it where the parser of the browser reads its content as markup, as below a <select>, so its value would be elements of the page. Write the element where it is shown',
     page: 'templates/binding'
   },
   {
@@ -695,7 +860,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
-    message: "'root.prices.coffee' is possibly 'undefined'.",
+    message: "'prices.coffee' is possibly 'undefined'.",
     page: 'templates/expressions'
   },
   {
@@ -755,7 +920,27 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
-    message: 'The ssr option of XCard must be an object literal - <path>',
+    message: 'The options of @WebComponent in XCard must be written one by one: the compiler reads them from the source, never through a spread or a computed name - <path>',
+    page: 'components/anatomy'
+  },
+  {
+    phase: 'Build',
+    message: 'The alias option of @Property of XCard.size must be a string literal - <path>',
+    page: 'components/inputs'
+  },
+  {
+    phase: 'Build',
+    message: 'XCard has two inputs a template binds as size, label and size: give one of them another alias - <path>',
+    page: 'components/inputs'
+  },
+  {
+    phase: 'Build',
+    message: 'The hostDirectives option of XCard must be an array literal: the compiler reads it from the source - <path>',
+    page: 'directives/custom'
+  },
+  {
+    phase: 'Build',
+    message: 'The ssr option of XCard must be an object literal, its options written one by one - <path>',
     page: 'tools/ssr/static-components'
   },
   {
@@ -835,17 +1020,12 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
-    message: '[TypeChecker] "field" is read before the element it names is created: only an event handler can read an element ref declared after it',
+    message: '[TypeChecker] "field" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it',
     page: 'templates/element-refs'
   },
   {
     phase: 'TypeChecker',
     message: '[TypeChecker] The track expression of a @for cannot read the element ref "field": it only reads the item of the @for and its implicit variables',
-    page: 'templates/element-refs'
-  },
-  {
-    phase: 'TypeChecker',
-    message: "Cannot redeclare block-scoped variable 'field'.",
     page: 'templates/element-refs'
   },
   {
@@ -860,7 +1040,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
-    message: '[TypeChecker] "total" is read before its @let: only an event handler can read a @let declared after it',
+    message: '[TypeChecker] "total" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it',
     page: 'templates/let'
   },
   {
@@ -1010,6 +1190,26 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'Error: An @if or a @switch rendered 16 times in a row: the content of each branch changes the conditions selecting another one',
+    page: 'templates/if'
+  },
+  {
+    phase: 'Runtime',
+    message: 'Error: A @for rendered 16 times in a row: its rows keep changing its items',
+    page: 'templates/for'
+  },
+  {
+    phase: 'Runtime',
+    message: 'Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one',
+    page: 'templates/await'
+  },
+  {
+    phase: 'Runtime',
+    message: 'Error: A conditional binding applied 16 branches in a row: each branch changes the conditions selecting another one',
+    page: 'templates/conditional-bindings'
+  },
+  {
+    phase: 'Runtime',
     message: 'ReferenceError: HTMLElement is not defined',
     page: 'tools/ssr/overview'
   },
@@ -1050,6 +1250,26 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'inputs.body holds Symbol(safe html), a symbol key, which cannot be written into the HTML: a trustHtml() or trustUrl() value is built in the component, from the data it is made of',
+    page: 'tools/ssr/transfer-state'
+  },
+  {
+    phase: 'Runtime',
+    message: 'The key xaendar.resource of the transfer state holds the values of the resources: give the value another key',
+    page: 'tools/ssr/transfer-state'
+  },
+  {
+    phase: 'Runtime',
+    message: 'Xaendar: the value of the resource user:1 is not transferred, the browser loads it again: the resource user:1 is an instance of User, which cannot be written into the HTML: pass a plain object, an array, a Date, a Map or a Set',
+    page: 'patterns/async-data'
+  },
+  {
+    phase: 'Runtime',
+    message: 'Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own',
+    page: 'patterns/async-data'
+  },
+  {
+    phase: 'Runtime',
     message: '<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)',
     page: 'components/scoped-elements'
   },
@@ -1076,6 +1296,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'Runtime',
     message: "Error: AcmeButton is not an element of scope \"legacy\": add it to the elements of createScope('legacy', …)",
+    page: 'components/scoped-elements'
+  },
+  {
+    phase: 'Runtime',
+    message: 'Error: <acme-button> is an element of AcmeButton, which defined it first: create LegacyButton through a scope holding it, createComponent(LegacyButton, { scope, … })',
     page: 'components/scoped-elements'
   },
   {
@@ -1115,7 +1340,57 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
-    message: '✖  Invalid style "styl" in <path>: use one of css, scss, sass, less.',
+    message: '✖  Cannot create project: target directory is not empty: <path>',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Cannot create project: <path> is not a directory',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Cannot create project: <path> does not exist',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Cannot create project: EACCES: permission denied, mkdir \'<path>\'',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Cannot create project: ENOSPC: no space left on device, mkdir \'<path>\'',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  ENOENT: no such file or directory, open \'<path>\'',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Cannot read <path>: Expected double-quoted property name in JSON at position 20 (line 3 column 1)',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Invalid ssr.prerender in <path>: expected an array of strings, or true for every route of the table the entry exports.',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Missing ssr.entry in <path>: expected the path of a module, without its extension.',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Invalid generate.components.style in <path>: expected one of "css", "scss", "sass", "less".',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Invalid libs["@acme/ui"].entries["./testing"] in <path>: expected src/testing.ts or src/testing/index.ts, where the paths of tsconfig.json lead @acme/ui/testing in the projects of the workspace.',
     page: 'tools/cli'
   },
   {
@@ -1125,12 +1400,62 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
-    message: '✖  Invalid ssr entry "src/entry-server.ts" in xaendar.json: write it without extension.',
+    message: '✖  Invalid ssr.entry in <path>: expected the path of a module, without its extension.',
     page: 'tools/ssr/overview'
   },
   {
     phase: 'CLI',
     message: '✖  src/entry-server does not export render(url): export the function rendering a page on the server.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  src/entry-server does not export routes, which "prerender": true reads: export the route table of the application.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The route /broken answers 503: fix the error of its page.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The folder of the build of the server, <path>/dist, holds the one of the browser, <path>/dist/client, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  <path>/index.html is missing: the server reads it as the template of its pages.',
+    page: 'tools/ssr/deployment'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The route /../x leads outside of the build of the browser: write the path of a page of the application.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The route /users/..%2F holds a segment that is an encoded slash, backslash or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The route /users/.. holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The routes /search?q=tea and /search?q=mate are written into the same file, <path>: list one of them.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The route /favicon.ico names <path>, which the build of the browser holds: write the path of a page of the application.',
     page: 'tools/ssr/overview'
   }
 ];

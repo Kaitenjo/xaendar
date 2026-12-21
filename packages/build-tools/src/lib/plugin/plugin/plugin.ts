@@ -8,6 +8,7 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { resolveWorkspaceLibraries, withLibraryDependencies } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { createBuildEndHook } from '../build-end/build-end';
 import { createBuildStartHook } from '../build-start/build-start';
+import { createConfigEnvironmentHook } from '../config-environment/config-environment';
 import { createConfigResolvedHook } from '../config-resolved/config-resolved';
 import { createConfigHook } from '../config/config';
 import { createConfigureServerHook } from '../configure-server/configure-server';
@@ -86,6 +87,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
   const host = new NodeCompilerHost;
   // The project tsconfig is resolved from the directory Vite is launched from, the one of a library from its folder.
   const tsConfig = loadTsConfig(options.library ? resolve(options.library.root) : process.cwd());
+  const libraries = resolveWorkspaceLibraries(options.library ? [options.library] : options.libraries, process.cwd());
   let logger: Logger | undefined;
 
   const logError = (error: unknown, prefix: string): void => {
@@ -107,7 +109,8 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     isBuild: false,
     root: process.cwd(),
     ssr: options.ssr,
-    libraries: resolveWorkspaceLibraries(options.library ? [options.library] : options.libraries, process.cwd()),
+    libraries,
+    library: options.library && Object.assign({ dependencies: options.library.dependencies }, libraries![0]),
     staticReport: options.staticReport ?? false,
     setLogger: value => logger = value,
     logInfo: message => (logger ?? console).info(message),
@@ -121,6 +124,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
   return {
     name: 'xaendar',
     config: createConfigHook(state),
+    configEnvironment: createConfigEnvironmentHook(),
     configResolved: createConfigResolvedHook(state),
     buildStart: createBuildStartHook(state),
     resolveId: createResolveIdHook(),

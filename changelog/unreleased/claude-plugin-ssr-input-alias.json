@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["claude-plugin"],
+  "en": "The plugin says that `renderToString` and `renderPage` take the inputs by the name templates bind them with, their alias when one is declared, as the server does, instead of by the name of their property.",
+  "it": "Il plugin dice che `renderToString` e `renderPage` prendono gli input con il nome con cui li legano i template, il loro alias quando ne dichiarano uno, come fa il server, invece che con il nome della loro proprietà."
+}

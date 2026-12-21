@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import { compileRoutes } from '../../models/route-record/route-record.model';
+import type { Route } from '../../types/route.type';
+import type { RouteMatch } from '../../types/route-match.type';
+import { encodePath, matchGuarded, matchRoutes, NO_MATCH, Redirection } from './match.utils';
+
+class Page extends EventTarget {}
+
+/**
+ * Matches a path against routes, returning the paths of the routes matched and the parameters.
+ *
+ * @param routes - The routes.
+ * @param path - The path.
+ * @returns The paths of the routes matched, outermost first, and the parameters.
+ */
+function match(routes: readonly Route[], path: string): { paths: string[], params: Record<string, string> } {
+  const { records, params } = matchRoutes(compileRoutes(routes), path);
+  return { paths: records.map(record => record.route.path), params };
+}
+
+const component = Page as unknown as CustomElementConstructor;
+
+describe('matchRoutes', () => {
+  it('matches the empty path with the empty route, whatever the slashes', () => {
+    const routes = [{ path: '', component }, { path: 'users', component }];
+    expect(match(routes, '/')).toEqual({ paths: [''], params: {} });
+    expect(match(routes, '')).toEqual({ paths: [''], params: {} });
+    expect(match(routes, '/users/')).toEqual({ paths: ['users'], params: {} });
+  });
+
+  it('tries the routes in the order of the table', () => {
+    const routes = [{ path: 'users/new', component }, { path: 'users/:id', component }];
+    expect(match(routes, '/users/new').paths).toEqual(['users/new']);
+    expect(match(routes, '/users/7')).toEqual({ paths: ['users/:id'], params: { id: '7' } });
+  });
+
+  it('decodes the parameters, keeping an invalid encoding as it is', () => {
+    const routes = [{ path: 'files/:name/:part', component }];
+    expect(match(routes, '/files/a%20b/%E0%A4%A').params).toEqual({ name: 'a b', part: '%E0%A4%A' });
+  });
+
+  it('matches a static segment written with the characters the browser encodes in a path', () => {
+    const routes = [{ path: 'über-uns/:id', component }, { path: 'a b/"c"', component }, { path: 'caf%C3%A9', component }, { path: ':名', component }];
+    expect(match(routes, '/%C3%BCber-uns/7')).toEqual({ paths: ['über-uns/:id'], params: { id: '7' } });
+    expect(match(routes, '/a%20b/%22c%22').paths).toEqual(['a b/"c"']);
+    expect(match([{ path: 'a^b|c', component }], '/a%5Eb%7Cc').paths).toEqual(['a^b|c']);
+    expect(match(routes, '/caf%C3%A9').paths).toEqual(['caf%C3%A9']);
+    expect(match(routes, '/x')).toEqual({ paths: [':名'], params: { 名: 'x' } });
+  });
+
+  it('keeps a path holding half a surrogate pair as it is written', () => {
+    expect(encodePath('a\uD800b')).toBe('a\uD800b');
+    expect(match([{ path: 'a\uD800', component }], '/a').paths).toEqual([]);
+  });
+
+  it('matches no route when segments are left or missing', () => {
+    const routes = [{ path: 'users/:id', component }];
+    expect(match(routes, '/users')).toEqual({ paths: [], params: {} });
+    expect(match(routes, '/users/1/edit')).toEqual({ paths: [], params: {} });
+    expect(match(routes, '/posts/1')).toEqual({ paths: [], params: {} });
+  });
+
+  it('matches every segment left with **', () => {
+    const routes = [{ path: '', component }, { path: '**', component }];
+    expect(match(routes, '/a/b/c').paths).toEqual(['**']);
+    expect(match([{ path: 'docs/**', component }], '/docs').paths).toEqual(['docs/**']);
+  });
+
+  it('gives the segments a ** matched as the parameter **, decoded, empty for none', () => {
+    const routes: Route[] = [{ path: 'docs', children: [{ path: ':version/**', component }] }, { path: '**', component }];
+    expect(match(routes, '/docs/v2/guide/getting%20started').params).toEqual({ version: 'v2', '**': 'guide/getting started' });
+    expect(match(routes, '/docs/v2').params).toEqual({ version: 'v2', '**': '' });
+    expect(match(routes, '/a/b%2Fc/%E0').params).toEqual({ '**': 'a/b/c/%E0' });
+  });
+
+  it('matches the nested routes, the parameters of every level merged, the innermost winning', () => {
+    const routes: Route[] = [
+      {
+        path: 'teams/:id',
+        component,
+        children: [
+          { path: '', component },
+          { path: 'members/:id/:member', component }
+        ]
+      }
+    ];
+    expect(match(routes, '/teams/a')).toEqual({ paths: ['teams/:id', ''], params: { id: 'a' } });
+    expect(match(routes, '/teams/a/members/b/c')).toEqual({ paths: ['teams/:id', 'members/:id/:member'], params: { id: 'b', member: 'c' } });
+  });
+
+  it('matches a route with nested routes alone when no segment is left and none of them matches it', () => {
+    const routes: Route[] = [{ path: 'admin', component, children: [{ path: 'logs', component }] }];
+    expect(match(routes, '/admin').paths).toEqual(['admin']);
+    expect(match(routes, '/admin/logs').paths).toEqual(['admin', 'logs']);
+  });
+
+  it('goes on with the next route when the nested routes of one do not match the segments left', () => {
+    const routes: Route[] = [
+      { path: 'admin', component, children: [{ path: 'logs', component }] },
+      { path: 'admin/:section', component }
+    ];
+    expect(match(routes, '/admin/users')).toEqual({ paths: ['admin/:section'], params: { section: 'users' } });
+  });
+
+  it('matches a route showing no element, whose nested routes are shown by the outlet of its depth', () => {
+    const routes: Route[] = [{ path: 'shop', children: [{ path: ':item', component }] }];
+    expect(match(routes, '/shop/hat')).toEqual({ paths: ['shop', ':item'], params: { item: 'hat' } });
+  });
+});
+
+describe('matchGuarded', () => {
+  it('asks the visitor of the routes with canMatch guards, trying the next one it refuses, at once', () => {
+    const guard = () => true;
+    const records = compileRoutes([{ path: 'a/:id', canMatch: [guard] }, { path: 'a/:id', component }]);
+    const visited: [string, Record<string, string>][] = [];
+    const result = matchGuarded(records, '/a/1', (record, params) => (visited.push([record.route.path, { ...params }]), false));
+    expect(result).toEqual({ records: [records[1]], params: { id: '1' } });
+    expect(visited).toEqual([['a/:id', { id: '1' }]]);
+  });
+
+  it('never asks the visitor of a route without nested routes for a path longer than its segments', () => {
+    const records = compileRoutes([{ path: '', canMatch: [() => true], component }, { path: ':lang', children: [{ path: 'a', component }] }]);
+    const visited: string[] = [];
+    const result = matchGuarded(records, '/it/a', record => (visited.push(record.route.path), true));
+    expect(result).toEqual({ records: [records[1], records[1].children[0]], params: { lang: 'it' } });
+    expect(visited).toEqual([]);
+    expect(matchGuarded(records, '/', record => (visited.push(record.route.path), true))).toEqual({ records: [records[0]], params: {} });
+    expect(visited).toEqual(['']);
+  });
+
+  it('waits for a visitor answering later', async () => {
+    const records = compileRoutes([{ path: 'a', canMatch: [() => true], children: [{ path: 'b', canMatch: [() => true] }] }]);
+    const result = matchGuarded(records, '/a/b', () => Promise.resolve(true));
+    expect(result).toBeInstanceOf(Promise);
+    expect((await result as RouteMatch).records).toEqual([records[0], records[0].children[0]]);
+    expect(await matchGuarded(records, '/c', () => Promise.resolve(true))).toBe(NO_MATCH);
+  });
+
+  it('ends on the redirect a visitor answers, or a redirect route matching the whole path', () => {
+    const records = compileRoutes([{ path: 'x', canMatch: [() => '/y'] }, { path: 'p/:id', redirectTo: '/users/:id/:missing' }]);
+    expect(matchGuarded(records, '/x', () => '/y')).toEqual(new Redirection('/y', false));
+    expect(matchGuarded(records, '/p/a%2Fb')).toEqual(new Redirection('/users/a%2Fb/', true));
+    expect(matchGuarded(records, '/p/1/2')).toBe(NO_MATCH);
+  });
+
+  it('puts the rest of a ** into the redirectTo holding one, as the URL writes it', () => {
+    const records = compileRoutes([
+      { path: 'old/:section/**', redirectTo: '/new/**/in/:section?from=old' },
+      { path: 'blog/**', redirectTo: 'news/**' },
+      { path: 'gone/**', redirectTo: '/**bold**/x' },
+      { path: 'plain', redirectTo: '/**' }
+    ]);
+    expect(matchGuarded(records, '/old/a/b/c%2F..%2Fd')).toEqual(new Redirection('/new/b/c%2F..%2Fd/in/a?from=old', true));
+    expect(matchGuarded(records, '/blog/2026/first')).toEqual(new Redirection('news/2026/first', true));
+    expect(matchGuarded(records, '/blog')).toEqual(new Redirection('news/', true));
+    expect(matchGuarded(records, '/gone/a')).toEqual(new Redirection('/**bold**/x', true));
+    expect(matchGuarded(records, '/plain')).toEqual(new Redirection('/', true));
+  });
+});

@@ -1,7 +1,9 @@
+import { isVoidElement } from '@xaendar/internals';
 import type { LayoutAtom } from '../../types/template-layout/layout-atom.type';
 import type { LayoutAttribute } from '../../types/template-layout/layout-attribute.type';
 import type { LayoutBlock } from '../../types/template-layout/layout-block.type';
 import type { LayoutBranch } from '../../types/template-layout/layout-branch.type';
+import type { LayoutComment } from '../../types/template-layout/layout-comment.type';
 import type { LayoutConditionalBinding } from '../../types/template-layout/layout-conditional-binding.type';
 import type { LayoutDirective } from '../../types/template-layout/layout-directive.type';
 import type { LayoutElementRef } from '../../types/template-layout/layout-element-ref.type';
@@ -13,16 +15,14 @@ import type { LayoutRender } from '../../types/template-layout/layout-render.typ
 import type { LayoutTemplateDeclaration } from '../../types/template-layout/layout-template-declaration.type';
 import type { Reader } from '../../types/template-layout/reader.type';
 import { findClosing, findEnd } from '../balanced-text/balanced-text.utils';
+import { isAsciiWhitespace } from '../chars/chars.utils';
+import { getChildrenNamespace, getElementNamespace, readTagName } from '../../../utils/element-namespace/element-namespace.utils';
 
 /**
- * The elements whose content is kept as written: its spaces and line breaks are part of what is rendered.
+ * The elements whose content is kept as written, named in lower case: its spaces and line breaks are part of what is
+ * rendered (the browser shows `<pre>`, `<listing>` and `<xmp>` with `white-space: pre`).
  */
-const RAW_ELEMENTS: ReadonlySet<string> = new Set(['pre', 'textarea', 'script', 'style']);
-
-/**
- * The elements that have no content nor closing tag when they are not self-closed.
- */
-const VOID_ELEMENTS: ReadonlySet<string> = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+const RAW_ELEMENTS: ReadonlySet<string> = new Set(['pre', 'listing', 'xmp', 'textarea', 'script', 'style']);
 
 /**
  * The branches of a block that need no condition: the ones without one, and the ones whose parentheses are optional,
@@ -33,29 +33,56 @@ const UNCONDITIONAL_BRANCHES: ReadonlySet<string> = new Set(['else', 'empty', 'd
 
 /**
  * The branches that may follow the first one of a block, in any order and once each: the `@empty` of a `@for`, the
- * `@placeholder` of a `@client`, the `@catch` of a `@try`, the `@placeholder`, `@loading` and `@error` of a `@defer`.
+ * `@placeholder` of a `@client`, the `@catch` of a `@try`, the `@placeholder`, `@loading` and `@error` of a `@defer`,
+ * the `@loading` and `@error` of an `@await`.
  */
 const FOLLOWING_BRANCHES: ReadonlyMap<string, readonly string[]> = new Map([
   ['for', ['empty']],
   ['client', ['placeholder']],
   ['try', ['catch']],
-  ['defer', ['placeholder', 'loading', 'error']]
+  ['defer', ['placeholder', 'loading', 'error']],
+  ['await', ['loading', 'error']]
 ]);
 
 /**
  * The name of an element, a directive, an attribute: what is written up to a space, a quote or a character of the syntax.
+ *
+ * N.B. The spaces are the ones laying out a template (`isAsciiWhitespace`), here and wherever this file reads
+ * whitespace, never `\s`: for the lexer a no-break space is part of a name, or the content of a text, and reading it as
+ * a space made two attributes of one and dropped a text.
+ *
+ * N.B. A `@` or a `*` opens an item only where one starts: inside a name the lexer reads them as part of it
+ * (`a@@tip` is one attribute, `@@tip*when` one directive), so the name goes on over them. Ended there, the name was
+ * written apart from what follows it: a directive the template did not apply.
  */
-const NAME = /[^\s=<>/(){}"'@*]+/y;
+const NAME = /[^ \t\n\f\r=<>/(){}"'@*][^ \t\n\f\r=<>/(){}"']*/y;
+
+/**
+ * A character a name goes on over (see {@link NAME}).
+ */
+const NAME_CHAR = /[^ \t\n\f\r=<>/(){}"']/;
 
 /**
  * What follows `@default` in `@default never;`, the statement closing an exhaustive `@switch`.
  */
-const NEVER = /^\s*never\s*;/;
+const NEVER = /^[ \t\n\f\r]*never[ \t\n\f\r]*;/;
 
 /**
  * The name of an element.
  */
-const TAG_NAME = /[^\s/>(]+/y;
+const TAG_NAME = /[^ \t\n\f\r/>(]+/y;
+
+/**
+ * How many groups (see `Reader.depth`) the layout of a template nests into one another: the 512 nodes and conditional
+ * bindings the parser nests at most (`MAX_DEPTH`), and the groups the reader counts besides them (the content of the
+ * template, the items of the innermost tag, the parentheses of its directive).
+ *
+ * N.B. The reader and the formatter writing the layout walk the groups recursively: a template nesting a thousand of
+ * them exhausted the stack, a `RangeError` thrown at the editor asking for a format. One nesting deeper than the
+ * parser accepts does not compile: its layout is not read, and it is left as written. Do not raise the limit past
+ * what the formatter writes without exhausting the stack (650 conditional bindings nested in a tag).
+ */
+const MAX_LAYOUT_DEPTH = 520;
 
 /**
  * Thrown when a template is not written in a form its layout can be read from.
@@ -70,13 +97,19 @@ class TemplateLayoutError extends Error { }
  * `<pre>`, `<textarea>`, `<script>` and `<style>` are kept as written. The text is not checked: a template that cannot be
  * compiled can be read as long as its tags and blocks are closed.
  *
+ * A comment is read where the lexer passes over one and a line may hold it: in a content, among the items of an opening
+ * tag, of the parentheses of a directive or of the braces of a conditional binding, between the branches of a block
+ * and the cases of a `@switch`. One written elsewhere (in a name, between a keyword and its parentheses or its
+ * braces) is not, and the layout cannot be read.
+ *
  * @param source - The text of the template, with `\n` line breaks.
  * @returns The content of the template, `undefined` if its layout cannot be read (a tag or a block that is not closed, a
- *   closing tag that doesn't match, a character that is not valid in the text).
+ *   closing tag that doesn't match, a character that is not valid in the text, more groups nested into one another
+ *   than `MAX_LAYOUT_DEPTH`).
  */
 export function parseTemplateLayout(source: string): LayoutAtom[] | undefined {
   try {
-    return readContent({ source, position: 0 }, 'document');
+    return readContent({ source, position: 0, depth: 0, namespace: 'html' }, 'document');
   } catch {
     return undefined;
   }
@@ -93,12 +126,26 @@ function fail(message: string): never {
 }
 
 /**
+ * Counts a group among those enclosing what is read next, until the reader leaves it (`reader.depth--`).
+ *
+ * @param reader - The reader.
+ * @throws If `MAX_LAYOUT_DEPTH` groups already enclose it.
+ */
+function enterGroup(reader: Reader): void {
+  if (reader.depth === MAX_LAYOUT_DEPTH) {
+    fail('The template nests too many elements, blocks and bindings into one another');
+  }
+
+  reader.depth++;
+}
+
+/**
  * Skips the spaces and line breaks.
  *
  * @param reader - The reader.
  */
 function skipWhitespace(reader: Reader): void {
-  while (reader.position < reader.source.length && /\s/.test(reader.source[reader.position])) {
+  while (isAsciiWhitespace(reader.source.charCodeAt(reader.position))) {
     reader.position++;
   }
 }
@@ -136,6 +183,7 @@ function readContent(reader: Reader, stop: 'document' | 'tag' | 'block'): Layout
   const atoms = new Array<LayoutAtom>();
   let text = '';
   let closed = false;
+  enterGroup(reader);
 
   while (!closed && reader.position < source.length) {
     const char = source[reader.position];
@@ -163,6 +211,7 @@ function readContent(reader: Reader, stop: 'document' | 'tag' | 'block'): Layout
     fail('The content is not closed');
   }
 
+  reader.depth--;
   return atoms;
 }
 
@@ -264,21 +313,60 @@ function readLet(reader: Reader): LayoutLet {
 }
 
 /**
- * Reads a comment.
+ * Reads a comment, which ends where the lexer ends it: at the first `-->` written after its `<!--`, so that `<!-->` and
+ * `<!--->` do not close the comment they open.
  *
  * @param reader - The reader, on the `<!--`.
- * @returns The comment.
+ * @param gap - The whitespace written between the comment and the item, the branch or the case it follows, for one
+ *   read where only whitespace is expected. Left out for the comment of a content, whose whitespace is a text, and for
+ *   one that follows what opens its group (the name of a tag, a `(`, a `{`), which goes on the first line of the group.
+ * @returns The comment, with the spaces before it when it follows something on its line.
  * @throws If the comment is not closed.
  */
-function readComment(reader: Reader): LayoutAtom {
-  const end = reader.source.indexOf('-->', reader.position);
+function readComment(reader: Reader, gap?: string): LayoutComment {
+  const end = reader.source.indexOf('-->', reader.position + '<!--'.length);
   if (end === -1) {
     return fail('A comment is not closed');
   }
 
   const value = reader.source.slice(reader.position, end + 3);
   reader.position = end + 3;
-  return { kind: 'comment', value };
+  return gap === undefined || gap.includes('\n') ? { kind: 'comment', value } : { kind: 'comment', value, gap };
+}
+
+/**
+ * Reads the comments written between the branches of a block or the cases of a `@switch`, where the lexer passes over
+ * them, with the whitespace around them.
+ *
+ * @param reader - The reader, after what precedes the comments. It is left on what follows them.
+ * @param opensGroup - Whether the comments follow the `{` of a `@switch`: the first one then goes on a line of its own,
+ *   as the one written after the `{` of a block does.
+ * @returns The comments, and whether what follows them is written on a new line.
+ * @throws If a comment is not closed.
+ */
+function readComments(reader: Reader, opensGroup = false): { comments: LayoutComment[], newLine: boolean } {
+  const comments = new Array<LayoutComment>();
+  for (;;) {
+    const start = reader.position;
+    skipWhitespace(reader);
+    const gap = reader.source.slice(start, reader.position);
+    if (!reader.source.startsWith('<!--', reader.position)) {
+      return { comments, newLine: gap.includes('\n') };
+    }
+
+    comments.push(readComment(reader, opensGroup && !comments.length ? undefined : gap));
+  }
+}
+
+/**
+ * Gives a branch the comments written before it.
+ *
+ * @param branch - The branch.
+ * @param before - The comments read before the keyword of the branch, and whether it is written on a new line.
+ * @returns The branch, with the comments if there are any.
+ */
+function withComments<Body>(branch: LayoutBranch<Body>, before: { comments: LayoutComment[], newLine: boolean }): LayoutBranch<Body> {
+  return before.comments.length ? { ...branch, ...before } : branch;
 }
 
 /**
@@ -312,11 +400,16 @@ function readElement(reader: Reader): LayoutElement {
     element.typeArguments = typeArguments;
   }
 
-  if (selfClosing || VOID_ELEMENTS.has(name)) {
+  // The parser of the browser names an element whatever the case of its tag: `<PRE>` keeps its content as `<pre>` does,
+  // `<SVG>` opens the namespace of SVG. Only an element of HTML is void, as for the parser (`assertNotVoid`): the
+  // `<param>` or the `<source>` of SVG or MathML holds content and is closed by its end tag
+  const tagName = readTagName(name, reader.namespace);
+  const namespace = getElementNamespace(tagName, reader.namespace);
+  if (selfClosing || (namespace === 'html' && isVoidElement(tagName))) {
     return element;
   }
 
-  if (RAW_ELEMENTS.has(name)) {
+  if (RAW_ELEMENTS.has(name.toLowerCase())) {
     const end = source.indexOf(`</${name}`, reader.position);
     if (end === -1) {
       return fail(`<${name}> is not closed`);
@@ -325,12 +418,26 @@ function readElement(reader: Reader): LayoutElement {
     element.raw = source.slice(reader.position, end);
     reader.position = end;
   } else {
+    /*
+      The children are read in the namespace the parser creates them in, but for an `<annotation-xml>`, whose `encoding`
+      is not read: its children are read as MathML, where no element is void, and a template that compiles self-closes
+      the void elements of HTML anyway
+    */
+    const parentNamespace = reader.namespace;
+    reader.namespace = getChildrenNamespace(tagName, namespace);
     element.children = readContent(reader, 'tag');
+    reader.namespace = parentNamespace;
   }
 
   reader.position += 2;
-  if (readName(reader, TAG_NAME) !== name) {
-    fail(`<${name}> is closed by another element`);
+  const closingName = readName(reader, TAG_NAME);
+  if (closingName !== name) {
+    // An element naming a scope is closed by its name alone too: `</acme-button>` closes `<legacy:acme-button>`
+    if (closingName !== name.slice(name.indexOf(':') + 1)) {
+      fail(`<${name}> is closed by another element`);
+    }
+
+    element.closingName = closingName;
   }
 
   skipWhitespace(reader);
@@ -353,7 +460,8 @@ function readContentBody(reader: Reader): LayoutAtom[] {
 }
 
 /**
- * Reads the items of an opening tag, of the parentheses of a directive or of the braces of a conditional binding.
+ * Reads the items of an opening tag, of the parentheses of a directive or of the braces of a conditional binding, and
+ * the comments written among them.
  *
  * @param reader - The reader, after what opens the items.
  * @param end - What closes them: the `>` or `/>` of the tag, a `)` or a `}`. It is not read.
@@ -363,8 +471,10 @@ function readContentBody(reader: Reader): LayoutAtom[] {
 function readItems(reader: Reader, end: 'tag' | 'paren' | 'brace'): LayoutItem[] {
   const { source } = reader;
   const items = new Array<LayoutItem>();
+  enterGroup(reader);
 
   for (;;) {
+    const start = reader.position;
     skipWhitespace(reader);
     const char = source[reader.position];
     if (char === undefined) {
@@ -372,11 +482,33 @@ function readItems(reader: Reader, end: 'tag' | 'paren' | 'brace'): LayoutItem[]
     }
 
     if (end === 'tag' ? char === '>' || source.startsWith('/>', reader.position) : char === (end === 'paren' ? ')' : '}')) {
+      reader.depth--;
       return items;
     }
 
-    items.push(readItem(reader));
+    items.push(source.startsWith('<!--', reader.position) ? readItemComment(reader, start, !items.length) : readItem(reader));
   }
+}
+
+/**
+ * Reads a comment written among the items of a tag.
+ *
+ * N.B. The lexer passes over a comment wherever it reads the next character, inside a name too: `a<!-- -->b="1"` is
+ * the attribute `ab`. Written again where it is, after `a` on its line, the comment would send `b` to the next line:
+ * two attributes. So a comment written right after a name is not read.
+ *
+ * @param reader - The reader, on the `<!--`.
+ * @param start - Where the whitespace before the comment starts, after what precedes it.
+ * @param isFirst - Whether no item precedes the comment, which then goes on a line of its own.
+ * @returns The comment.
+ * @throws If the comment is not closed, or follows a name without a space between them.
+ */
+function readItemComment(reader: Reader, start: number, isFirst: boolean): LayoutComment {
+  if (start === reader.position && NAME_CHAR.test(reader.source[start - 1])) {
+    fail('A comment is written in a name');
+  }
+
+  return readComment(reader, isFirst ? undefined : reader.source.slice(start, reader.position));
 }
 
 /**
@@ -529,7 +661,8 @@ function readDirective(reader: Reader): LayoutDirective {
   reader.position += prefix.length;
   const directive: { -readonly [Key in keyof LayoutDirective]: LayoutDirective[Key] } = { kind: 'directive', prefix, name: readName(reader, NAME) };
 
-  if (source[reader.position] === '<') {
+  // A `<!--` opens a comment, which the lexer passes over in the name: the items reject it there (`readItemComment`)
+  if (source[reader.position] === '<' && !source.startsWith('<!--', reader.position)) {
     const end = findClosing(source, reader.position);
     if (end === undefined) {
       return fail('The type arguments of a directive are not closed');
@@ -550,8 +683,8 @@ function readDirective(reader: Reader): LayoutDirective {
 
 /**
  * Reads a control-flow block: an `@if` with its `@else if` and `@else` branches, a `@for`, a `@switch` with its cases, a
- * `@hydrate`, a `@client` with its `@placeholder`, a `@try` with its `@catch`, or a `@defer` with its `@placeholder`,
- * `@loading` and `@error`.
+ * `@hydrate`, a `@client` with its `@placeholder`, a `@try` with its `@catch`, a `@defer` with its `@placeholder`,
+ * `@loading` and `@error`, or an `@await` with its `@loading` and `@error`.
  *
  * @param reader - The reader, on the `@` opening the block.
  * @param readBody - Reads what the braces of a branch hold, up to the `}`, which is left to the caller of the function.
@@ -568,6 +701,7 @@ function readBlock<Body>(reader: Reader, readBody: (reader: Reader) => Body): La
     case 'client':
     case 'try':
     case 'defer':
+    case 'await':
       break;
 
     case 'switch':
@@ -585,8 +719,9 @@ function readBlock<Body>(reader: Reader, readBody: (reader: Reader) => Body): La
 
   while (keyword === 'if') {
     const afterBlock = reader.position;
-    skipWhitespace(reader);
+    const before = readComments(reader);
     if (!reader.source.startsWith('@else', reader.position)) {
+      // The comments are the ones of what holds the block
       reader.position = afterBlock;
       break;
     }
@@ -599,7 +734,7 @@ function readBlock<Body>(reader: Reader, readBody: (reader: Reader) => Body): La
     skipWhitespace(reader);
     const isElseIf = reader.source.startsWith('if', reader.position);
     reader.position += isElseIf ? 2 : 0;
-    branches.push(readBranch(reader, isElseIf ? 'else if' : 'else', readBody));
+    branches.push(withComments(readBranch(reader, isElseIf ? 'else if' : 'else', readBody), before));
   }
 
   return { kind: 'block', keyword, branches };
@@ -607,7 +742,7 @@ function readBlock<Body>(reader: Reader, readBody: (reader: Reader) => Body): La
 
 /**
  * Reads the branches following the first one of a block, in any order and once each, up to a node that is not one of
- * them.
+ * them. The comments written before a branch are read with it.
  *
  * @param reader - The reader, after the first branch.
  * @param keywords - The keywords of the branches that may follow it.
@@ -619,26 +754,28 @@ function readFollowingBranches<Body>(reader: Reader, keywords: readonly string[]
   const remaining = keywords.slice();
   for (;;) {
     const afterBlock = reader.position;
-    skipWhitespace(reader);
+    const before = readComments(reader);
     const index = remaining.findIndex(keyword => reader.source.startsWith(`@${keyword}`, reader.position));
     if (index === -1) {
+      // The comments are the ones of what holds the block
       reader.position = afterBlock;
       return;
     }
 
     const [keyword] = remaining.splice(index, 1);
     reader.position += keyword.length + 1;
-    branches.push(readBranch(reader, keyword, readBody));
+    branches.push(withComments(readBranch(reader, keyword, readBody), before));
   }
 }
 
 /**
- * Reads a `@switch` block, after its keyword. A `@default never;` is a branch without body.
+ * Reads a `@switch` block, after its keyword. A `@default never;` is a branch without body. The comments written
+ * before a case are read with it, the ones after the last case with the block.
  *
  * @param reader - The reader, after `@switch`.
  * @param readBody - Reads what the braces of a case hold.
  * @returns The block.
- * @throws If the expression is not between parentheses, or something other than a case is in the braces.
+ * @throws If the expression is not between parentheses, or something other than a case or a comment is in the braces.
  */
 function readSwitch<Body>(reader: Reader, readBody: (reader: Reader) => Body): LayoutBlock<Body> {
   skipWhitespace(reader);
@@ -648,10 +785,11 @@ function readSwitch<Body>(reader: Reader, readBody: (reader: Reader) => Body): L
 
   const branches = new Array<LayoutBranch<Body>>();
   for (;;) {
-    skipWhitespace(reader);
+    const before = readComments(reader, !branches.length);
     if (reader.source[reader.position] === '}') {
       reader.position++;
-      return { kind: 'block', keyword: 'switch', expression, branches };
+      const block: LayoutBlock<Body> = { kind: 'block', keyword: 'switch', expression, branches };
+      return before.comments.length ? { ...block, trailingComments: before.comments } : block;
     }
 
     if (reader.source[reader.position] !== '@') {
@@ -667,11 +805,27 @@ function readSwitch<Body>(reader: Reader, readBody: (reader: Reader) => Body): L
     const never = keyword === 'default' ? NEVER.exec(reader.source.slice(reader.position)) : null;
     if (never) {
       reader.position += never[0].length;
-      branches.push({ keyword, never: true });
+      branches.push(withComments({ keyword, never: true }, before));
     } else {
-      branches.push(readBranch(reader, keyword, readBody, keyword === 'case'));
+      branches.push(withComments(readBranch(reader, keyword, readBody, keyword === 'case'), before));
     }
   }
+}
+
+/**
+ * Tells whether a `@case` is stacked on the next one: another case follows its values, after the comments written
+ * between them, which are left to be read with the case they precede.
+ *
+ * @param reader - The reader, after the values of the case. It is left there.
+ * @returns `true` if a keyword follows the case, `false` if its braces do.
+ * @throws If a comment is not closed.
+ */
+function isStacked(reader: Reader): boolean {
+  const afterValues = reader.position;
+  readComments(reader);
+  const stacked = reader.source[reader.position] === '@';
+  reader.position = afterValues;
+  return stacked;
 }
 
 /**
@@ -689,13 +843,13 @@ function readBranch<Body>(reader: Reader, keyword: string, readBody: (reader: Re
   const branch: { -readonly [Key in keyof LayoutBranch<Body>]: LayoutBranch<Body>[Key] } = { keyword };
   if (reader.source[reader.position] === '(') {
     branch.condition = readCondition(reader);
+    if (stackable && isStacked(reader)) {
+      return branch;
+    }
+
     skipWhitespace(reader);
   } else if (!UNCONDITIONAL_BRANCHES.has(keyword)) {
     fail(`@${keyword} needs a condition`);
-  }
-
-  if (stackable && reader.source[reader.position] === '@') {
-    return branch;
   }
 
   expectBrace(reader, '{');

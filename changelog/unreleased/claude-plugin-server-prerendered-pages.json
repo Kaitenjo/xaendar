@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The plugin knows that `server.ts` serves the pages `xd prerender` wrote: the template copied into `dist/server`, `prerendered.json`, the requests rendered anyway (another query string, redirects, errors), the `Set-Cookie` left out, and the reviewer flags a page depending on the request left prerendered and a project serving both kinds of page without `ssr.origin`.",
+  "it": "Il plugin sa che `server.ts` serve le pagine scritte da `xd prerender`: il template copiato in `dist/server`, `prerendered.json`, le richieste renderizzate comunque (un'altra query string, i redirect, gli errori), il `Set-Cookie` lasciato fuori, e il reviewer segnala una pagina che dipende dalla richiesta lasciata prerenderizzata e un progetto che serve entrambi i tipi di pagina senza `ssr.origin`."
+}

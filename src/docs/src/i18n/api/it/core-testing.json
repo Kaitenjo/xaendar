@@ -1,10 +1,10 @@
 {
   "createFixture": {
     "summary": "Monta un componente per un test, con gli input legati a valori che il test cambia e gli eventi ascoltati.",
-    "description": "<p><code>createFixture(Component, options)</code> monta il componente come farebbe il template di un genitore: gli <code>inputs</code> dati sono legati a signal e impostati prima che l’elemento sia montato, così che il suo <code>onInit</code> li legga, e i listener di <code>events</code> ricevono ciò che emette. È il <a href=\"#/it/reference/api/core/createComponent\"><code>createComponent</code></a> dei test:</p><ul><li>gli input prendono valori invece di getter;</li><li>il componente va in un <code>&lt;div&gt;</code> tutto suo aggiunto a <code>document.body</code> quando non si dà un <code>target</code>;</li><li>il <a href=\"#/it/reference/api/core/testing/ComponentFixture\"><code>ComponentFixture</code></a> restituito interroga il suo shadow root, cambia i suoi input, aspetta i suoi aggiornamenti e lo distrugge.</li></ul><p>Il primo render è sincrono: il DOM si legge subito. Dopo un cambiamento, un click o <code>setInputs</code>, aspetta <code>whenStable()</code> prima di leggerlo. Distruggi le fixture a fine test, tutte insieme con <a href=\"#/it/reference/api/core/testing/destroyFixtures\"><code>destroyFixtures</code></a> in un <code>afterEach</code>.</p>",
+    "description": "<p><code>createFixture(Component, options)</code> monta il componente come farebbe il template di un genitore: gli <code>inputs</code> dati sono legati a signal e impostati prima che l’elemento sia montato, così che il suo <code>onInit</code> li legga, e i listener di <code>events</code> ricevono ciò che emette. È il <a href=\"/it/reference/api/core/createComponent\"><code>createComponent</code></a> dei test:</p><ul><li>gli input prendono valori invece di getter;</li><li>il componente va in un <code>&lt;div&gt;</code> tutto suo aggiunto a <code>document.body</code> quando non si dà un <code>target</code>;</li><li>il <a href=\"/it/reference/api/core/testing/ComponentFixture\"><code>ComponentFixture</code></a> restituito interroga il suo shadow root, cambia i suoi input, aspetta i suoi aggiornamenti e lo distrugge.</li></ul><p>Il primo render è sincrono: il DOM si legge subito. Dopo un cambiamento, un click o <code>setInputs</code>, aspetta <code>whenStable()</code> prima di leggerlo. Distruggi le fixture a fine test, tutte insieme con <a href=\"/it/reference/api/core/testing/destroyFixtures\"><code>destroyFixtures</code></a> in un <code>afterEach</code>.</p>",
     "members": {
       "component": "<p>La classe del componente, decorata con <code>@WebComponent</code>: importala come valore, così che il suo modulo definisca l’elemento.</p>",
-      "options": "<p>Il target, i primi valori degli input, i listener degli eventi e, come per <code>createComponent</code>, le direttive, lo scope e il contenuto (vedi <a href=\"#/it/reference/api/core/testing/FixtureOptions\"><code>FixtureOptions</code></a>).</p>"
+      "options": "<p>Il target, i primi valori degli input, i listener degli eventi e, come per <code>createComponent</code>, le direttive, lo scope e il contenuto (vedi <a href=\"/it/reference/api/core/testing/FixtureOptions\"><code>FixtureOptions</code></a>).</p>"
     },
     "usage": {
       "inputsAndEvents": {
@@ -19,30 +19,41 @@
   },
   "destroyFixtures": {
     "summary": "Distrugge ogni fixture che nessun test ha ancora distrutto.",
-    "description": "<p>Ciò che chiama un <code>afterEach</code>, così che nessun componente di un test resti nel documento, né i suoi effect in esecuzione, quando parte il successivo: ogni fixture è distrutta come dal suo <code>destroy</code>, una volta sola.</p>"
+    "description": "<p>Ciò che chiama un <code>afterEach</code>, così che nessun componente di un test resti nel documento, né i suoi effect in esecuzione, quando parte il successivo: ogni fixture è distrutta come dal suo <code>destroy</code>, una volta sola. Quando una lancia un errore, le altre vengono distrutte comunque, poi viene lanciato il primo errore.</p>"
   },
   "whenStable": {
-    "summary": "Aspetta gli effect, gli aggiornamenti dei template e le query che i cambiamenti fatti finora hanno programmato.",
-    "description": "<p>Gli effect e gli aggiornamenti dei template girano in microtask, come le query, aggiornate dai loro <code>MutationObserver</code>: <code>await whenStable()</code> si risolve in un task tutto suo, una volta girati tutti, così che il DOM, le query e ciò che scrivono gli effect si possano leggere. Funziona anche con i fake timer del test runner.</p><p>Non aspetta ciò che si carica in background, come i moduli di un blocco <code>@defer</code>: per quelli usa il <code>waitFor</code> del test runner. Non serve una fixture: un componente montato per tag aspetta allo stesso modo.</p>"
+    "summary": "Aspetta gli effect, gli aggiornamenti dei template e le query che i cambiamenti fatti finora hanno programmato, poi le risorse in caricamento.",
+    "description": "<p>Gli effect e gli aggiornamenti dei template girano in microtask, come le query, aggiornate dai loro <code>MutationObserver</code>: <code>await whenStable()</code> si risolve in un task tutto suo, una volta girati tutti, così che il DOM, le query e ciò che scrivono gli effect si possano leggere. Poi aspetta le <a href=\"/it/reference/api/core/signals/resource\"><code>resource()</code></a> in caricamento, e ciò che i loro valori aggiornano a loro volta, finché nessuna risorsa carica più: un test legge i dati che un componente carica senza aspettarli a mano. Un’esecuzione superata o annullata (nuovi params, <code>reload()</code>, il componente distrutto) non viene aspettata, ma un loader che non si conclude mai lo tiene in attesa, anche nei test successivi del file: risolvi la promise data a un loader, o chiudi la sua esecuzione distruggendo il suo componente (<code>destroyFixtures()</code> in un <code>afterEach</code>; un componente rimosso con le API del DOM continua a caricare) o con <code>[Symbol.dispose]()</code> di una risorsa senza owner. I fake timer del test runner non lo fermano, ma un loader che aspetta un timer da loro controllato si conclude solo quando l’orologio avanza: usa <code>{ resources: false }</code> con <code>vi.advanceTimersByTimeAsync()</code>, o i timer reali.</p><p>Non aspetta i moduli di un blocco <code>@defer</code>: per quelli usa il <code>waitFor</code> del test runner. Non serve una fixture: un componente montato per tag aspetta allo stesso modo.</p>",
+    "members": {
+      "options": "<p>Con <code>{ resources: false }</code> aspetta solo gli effect, gli aggiornamenti e le query: il test legge lo stato che una risorsa mostra mentre carica.</p>"
+    }
+  },
+  "WhenStableOptions": {
+    "summary": "Le opzioni di <a href=\"/it/reference/api/core/testing/whenStable\"><code>whenStable</code></a>.",
+    "description": "<p>Ciò che <code>whenStable</code> aspetta oltre agli effect, agli aggiornamenti e alle query.</p>",
+    "members": {
+      "resources": "<p>Se aspettare le risorse in caricamento, e ciò che i loro valori aggiornano a loro volta. Predefinito: <code>true</code>; <code>false</code> permette a un test di leggere lo stato di caricamento di un componente.</p>"
+    }
   },
   "ComponentFixture": {
-    "summary": "Un componente montato da <a href=\"#/it/reference/api/core/testing/createFixture\"><code>createFixture</code></a> per un test.",
+    "summary": "Un componente montato da <a href=\"/it/reference/api/core/testing/createFixture\"><code>createFixture</code></a> per un test.",
     "description": "<p>Tiene l’elemento del componente, trova elementi nel suo shadow root, cambia i suoi input, aspetta i suoi aggiornamenti e lo distrugge. Dichiarato con <code>using</code>, distrugge il componente alla fine del suo blocco.</p>",
     "members": {
       "element": "<p>L’elemento del componente: i suoi signal, i suoi metodi e le sue query si leggono da lì.</p>",
       "query": "<p>Il primo elemento che corrisponde al selettore nello shadow root del componente, o tra i suoi figli quando non ha template, <code>null</code> quando nessuno corrisponde. Un tag dà il tipo del suo elemento; ogni altro selettore prende il tipo come argomento di tipo. Gli shadow root annidati non sono cercati.</p>",
       "queryAll": "<p>Gli elementi che corrispondono al selettore nello shadow root del componente, o tra i suoi figli quando non ha template, nell’ordine del documento.</p>",
-      "setInputs": "<p>Cambia input dati a <code>createFixture</code>: il componente li vede una volta girati i suoi effect, quindi aspetta <code>whenStable()</code> prima di leggere il DOM. Lancia un errore per un input non dato a <code>createFixture</code>, che non è legato.</p>",
-      "whenStable": "<p>Lo stesso di <a href=\"#/it/reference/api/core/testing/whenStable\"><code>whenStable</code></a>.</p>",
+      "directive": "<p>La prima direttiva custom della classe applicata al primo elemento che corrisponde al selettore nello shadow root del componente, trovato come lo trova <code>query</code>; <code>undefined</code> quando nessun elemento corrisponde o non gli è applicata nessuna direttiva di quella classe. Lo stesso di <a href=\"/it/reference/api/core/testing/getDirective\"><code>getDirective</code></a> su quell’elemento: per le direttive del componente stesso, chiama <code>getDirective(fixture.element, Directive)</code>.</p>",
+      "setInputs": "<p>Cambia input dati a <code>createFixture</code>: il componente li vede una volta girati i suoi effect, quindi aspetta <code>whenStable()</code> prima di leggere il DOM. Lancia un errore per un input non dato a <code>createFixture</code>, che non è legato, e per qualsiasi input della fixture di un componente idratato da <a href=\"/it/reference/api/ssr/testing/hydrateFixture\"><code>hydrateFixture</code></a>, che nessun template lega.</p>",
+      "whenStable": "<p>Lo stesso di <a href=\"/it/reference/api/core/testing/whenStable\"><code>whenStable</code></a>.</p>",
       "destroy": "<p>Distrugge il componente: slega i suoi input e i suoi eventi, rimuove il suo elemento, e il <code>&lt;div&gt;</code> che la fixture ha aggiunto quando non è stato dato un target. Richiamarlo non fa nulla.</p>"
     }
   },
   "FixtureOptions": {
-    "summary": "Le opzioni di <a href=\"#/it/reference/api/core/testing/createFixture\"><code>createFixture</code></a>.",
-    "description": "<p>Dove il componente è montato, i primi valori dei suoi input e i listener dei suoi eventi; le direttive, lo scope e il contenuto sono quelli di <a href=\"#/it/reference/api/core/CreateComponentOptions\"><code>CreateComponentOptions</code></a>.</p>",
+    "summary": "Le opzioni di <a href=\"/it/reference/api/core/testing/createFixture\"><code>createFixture</code></a>.",
+    "description": "<p>Dove il componente è montato, i primi valori dei suoi input e i listener dei suoi eventi; le direttive, lo scope e il contenuto sono quelli di <a href=\"/it/reference/api/core/CreateComponentOptions\"><code>CreateComponentOptions</code></a>.</p>",
     "members": {
       "target": "<p>L’elemento a cui il componente è aggiunto, che resta nel documento una volta distrutta la fixture: per esempio un elemento la cui classe dichiara i provider che il componente inietta. Se omesso, la fixture aggiunge un <code>&lt;div&gt;</code> a <code>document.body</code>, rimosso insieme al componente.</p>",
-      "inputs": "<p>I primi valori degli input, per il nome con cui un template li lega (vedi <a href=\"#/it/reference/api/core/testing/FixtureInputs\"><code>FixtureInputs</code></a>): solo questi si possono cambiare poi con <code>setInputs</code>. Un input obbligatorio va dato qui, altrimenti la creazione lancia un errore.</p>",
+      "inputs": "<p>I primi valori degli input, per il nome con cui un template li lega (vedi <a href=\"/it/reference/api/core/testing/FixtureInputs\"><code>FixtureInputs</code></a>): solo questi si possono cambiare poi con <code>setInputs</code>. Un input obbligatorio va dato qui, altrimenti la creazione lancia un errore.</p>",
       "events": "<p>I listener degli output del componente, degli eventi di cambiamento dei suoi model e degli eventi nativi, ascoltati finché la fixture vive.</p>",
       "directives": "<p>Le direttive custom applicate al componente una volta montato, come per <code>createComponent</code>.</p>",
       "scope": "<p>Lo scope in cui il componente è creato, con il nome che lo scope gli dà.</p>",
@@ -50,35 +61,75 @@
     }
   },
   "FixtureInputs": {
-    "summary": "I valori degli input dati a <a href=\"#/it/reference/api/core/testing/createFixture\"><code>createFixture</code></a> e a <code>setInputs</code>.",
+    "summary": "I valori degli input dati a <a href=\"/it/reference/api/core/testing/createFixture\"><code>createFixture</code></a> e a <code>setInputs</code>.",
     "description": "<p>Gli input che il componente dichiara, per il loro alias quando ne hanno uno, ognuno con il tipo che accetta dall’esterno, quello che prende il suo <code>transform</code>; gli input che le sue host directive espongono prendono qualunque valore.</p>"
   },
+  "installFakeElementInternals": {
+    "summary": "Dà ai componenti degli <code>ElementInternals</code> finti dove il DOM non ne ha, come happy-dom, così che un componente associato ai form giri in una spec come nella pagina.",
+    "description": "<p>happy-dom non ha <code>attachInternals</code>: senza, <code>FormAssociatedDirective</code> di <a href=\"/it/patterns/forms\"><code>@xaendar/forms</code></a> non ha internals e non dà nulla al form, e un componente che imposta il suo ruolo o i suoi stati custom non imposta nulla. <code>installFakeElementInternals()</code> installa un <code>attachInternals</code> che dà a ogni custom element un oggetto che si comporta come quello del browser:</p><ul><li><code>setFormValue</code> tiene il valore e lo stato, letti da <a href=\"/it/reference/api/core/testing/FakeElementInternals\"><code>formValue</code> e <code>formState</code></a>;</li><li><code>setValidity</code> lancia un errore come fa il browser per un errore senza messaggio o un’ancora fuori dall’elemento; <code>validity</code>, <code>validationMessage</code> e <code>willValidate</code> lo seguono, e l’elemento resta fuori dalla validazione finché il suo attributo <code>disabled</code>, un <code>&lt;fieldset&gt;</code> disabilitato o il suo attributo <code>readonly</code> lo escludono; <code>checkValidity()</code> e <code>reportValidity()</code> emettono un <code>invalid</code> annullabile;</li><li><code>states</code> è un <code>Set</code>, <code>form</code> il form che contiene l’elemento o quello che nomina il suo attributo <code>form</code>, <code>labels</code> le sue label; il ruolo e le proprietà ARIA sono semplici proprietà.</li></ul><p>I membri del form lanciano un errore per un elemento non associato ai form, e <code>attachInternals()</code> per un elemento che non è un custom element o ha già i suoi internals, come nel browser. I form ricevono ciò che happy-dom tralascia per questi elementi: <code>form.reset()</code> chiama la loro <code>formResetCallback</code> a meno che il suo evento <code>reset</code> sia annullato, <code>form.checkValidity()</code> e <code>requestSubmit()</code> li verificano, e il loro attributo <code>disabled</code> o un <code>&lt;fieldset&gt;</code> disabilitato chiama la loro <code>formDisabledCallback</code> in un microtask: aspetta <code>whenStable()</code>. <code>FormData</code> e <code>form.elements</code> li lasciano comunque fuori, e <code>:state()</code> non corrisponde mai.</p><p>Installalo prima di montare i componenti ed eliminalo dopo il test (<code>using</code>, o <code>[Symbol.dispose]()</code> in un <code>afterEach</code>): eliminarlo rimette ciò che ha sostituito. Non viene mai installato dall’import di <code>@xaendar/core/testing</code>, e non installa nulla dove il DOM ha <code>ElementInternals</code> suoi, un browser vero, né mentre è attiva un’altra installazione: la stessa spec legge allora gli internals veri, che non hanno né <code>formValue</code> né <code>formState</code> (in un browser, leggi il valore da <code>new FormData(form)</code>).</p>",
+    "usage": {
+      "formAssociated": {
+        "title": "Un componente associato ai form",
+        "body": "<p>Gli internals che la direttiva ha collegato si leggono dal suo <code>internals</code>, con un cast a <code>FakeElementInternals</code>; la direttiva si trova con <a href=\"/it/reference/api/core/testing/getDirective\"><code>getDirective</code></a>.</p>"
+      }
+    }
+  },
+  "FakeElementInternals": {
+    "summary": "Gli <code>ElementInternals</code> che <a href=\"/it/reference/api/core/testing/installFakeElementInternals\"><code>installFakeElementInternals</code></a> dà a un componente, con ciò che ha dato al suo form.",
+    "description": "<p>Il finto si comporta come gli <code>ElementInternals</code> del browser, che tiene per sé il valore che un elemento dà al suo form: il finto lo mostra. Una spec lo legge dall’<code>internals</code> di <code>FormAssociatedDirective</code>, con un cast a questo tipo, dato che in happy-dom <code>FormData</code> lascia fuori gli elementi associati ai form.</p>",
+    "members": {
+      "formValue": "<p>Il valore che il componente ha dato al suo form con <code>setFormValue</code>, <code>null</code> prima che ne dia uno: la voce che il browser mette nel <code>FormData</code> del form.</p>",
+      "formState": "<p>Lo stato che il componente ha dato con <code>setFormValue</code>, il suo valore quando non ne ha dato uno: ciò che il browser restituisce a <code>formStateRestoreCallback</code>.</p>"
+    }
+  },
+  "getDirective": {
+    "summary": "Trova la prima direttiva custom di una classe applicata a un elemento, così che un test la legga senza una query del componente.",
+    "description": "<p><code>getDirective(element, Directive)</code> restituisce la direttiva che troverebbero le query che cercano la sua classe: una host directive del componente che l’elemento è, altrimenti una che un template, <code>createComponent</code> o <code>createFixture</code> gli ha applicato, anche di una sottoclasse. Una spec legge lo stato di un <code>@@formField</code>, di un <code>@@routerLink</code> o di una direttiva sua dall’elemento, dove altrimenti il componente avrebbe bisogno di una <code>@Query.ref</code> dichiarata solo per il test. Non trova nulla una volta distrutta una direttiva applicata da un template, come quando un <code>@if</code> diventa falso; le host directive di un componente restano trovate anche dopo la sua distruzione. <a href=\"/it/reference/api/core/testing/getDirectives\"><code>getDirectives</code></a> le restituisce tutte; <a href=\"/it/reference/api/core/testing/ComponentFixture\"><code>fixture.directive(selector, Directive)</code></a> trova prima l’elemento nello shadow root.</p>",
+    "members": {
+      "element": "<p>L’elemento a cui la direttiva è applicata: un elemento dello shadow root, o l’elemento di un componente per le sue host directive.</p>",
+      "Directive": "<p>La classe della direttiva, importata come valore. Restituisce <code>undefined</code> quando non è applicata nessuna di quella classe.</p>"
+    },
+    "usage": {
+      "formField": {
+        "title": "Lo stato di un campo di form",
+        "body": "<p>Gli errori e gli stati di <code>@@formField</code> di <code>@xaendar/forms</code> si leggono dal suo campo una volta che l’utente ha scritto, dopo <code>whenStable()</code>.</p>"
+      }
+    }
+  },
+  "getDirectives": {
+    "summary": "Trova tutte le direttive custom di una classe applicate a un elemento.",
+    "description": "<p>Le host directive del componente che l’elemento è, nell’ordine in cui le dichiara, poi quelle che un template, <code>createComponent</code> o <code>createFixture</code> gli ha applicato, nell’ordine in cui sono state applicate; anche una sottoclasse corrisponde. Un array vuoto quando non ne è applicata nessuna.</p>",
+    "members": {
+      "element": "<p>L’elemento a cui le direttive sono applicate.</p>",
+      "Directive": "<p>La classe delle direttive, importata come valore.</p>"
+    }
+  },
   "getDeferBlocks": {
-    "summary": "Trova i blocchi <code>@defer</code> che un componente renderizza nel suo shadow root, per pilotarli in un test.",
-    "description": "<p><code>getDeferBlocks(host)</code> restituisce i blocchi <code>@defer</code> che il componente di <code>host</code> renderizza nel suo shadow root, nell’ordine in cui vengono renderizzati: quelli renderizzati dal contenuto di un altro blocco si trovano una volta renderizzato quel contenuto, e quelli distrutti, come da un <code>@if</code> che diventa falso, restano fuori. Ognuno è un <a href=\"#/it/reference/api/core/testing/DeferBlockFixture\"><code>DeferBlockFixture</code></a>, che dice la parte che mostra e ne mostra subito un’altra.</p><p>Si trovano solo i blocchi renderizzati dopo l’import di <code>@xaendar/core/testing</code>: importalo nello spec, prima di renderizzare il componente. I blocchi dei componenti che il componente renderizza si trovano dai loro elementi.</p>",
+    "summary": "Trova i blocchi <code>@defer</code> del template di un componente, per pilotarli in un test.",
+    "description": "<p><code>getDeferBlocks(host)</code> restituisce i blocchi <code>@defer</code> del template del componente di <code>host</code>, nell’ordine in cui vengono renderizzati, ovunque vengano renderizzati: nel suo shadow root, in un elemento che <code>@@portal</code> ha spostato in un livello sopra la pagina, o in un altro componente che renderizza uno dei suoi template. Quelli renderizzati dal contenuto di un altro blocco si trovano una volta renderizzato quel contenuto, e quelli distrutti, come da un <code>@if</code> che diventa falso, restano fuori. Ognuno è un <a href=\"/it/reference/api/core/testing/DeferBlockFixture\"><code>DeferBlockFixture</code></a>, che dice la parte che mostra e ne mostra subito un’altra.</p><p>Si trovano solo i blocchi renderizzati dopo l’import di <code>@xaendar/core/testing</code>: importalo nello spec, prima di renderizzare il componente. I blocchi dei componenti che il componente renderizza si trovano dai loro elementi.</p>",
     "members": {
       "host": "<p>L’elemento del componente.</p>"
     },
     "usage": {
       "drivingByHand": {
         "title": "Pilotare un blocco a mano",
-        "body": "<p>Con <a href=\"#/it/reference/api/core/testing/setDeferBlockBehavior\"><code>setDeferBlockBehavior('manual')</code></a> i trigger non scattano mai: il test mostra ogni parte con <code>render</code>, il contenuto una volta caricati i suoi moduli.</p>"
+        "body": "<p>Con <a href=\"/it/reference/api/core/testing/setDeferBlockBehavior\"><code>setDeferBlockBehavior('manual')</code></a> i trigger non scattano mai: il test mostra ogni parte con <code>render</code>, il contenuto una volta caricati i suoi moduli.</p>"
       }
     }
   },
   "setDeferBlockBehavior": {
     "summary": "Imposta come si comportano nei test i blocchi <code>@defer</code> renderizzati da qui in poi.",
-    "description": "<p><code>'playthrough'</code>, il default una volta importato <code>@xaendar/core/testing</code>, lascia che i blocchi si comportino come nel browser: i loro trigger scattano, e i loro tempi passano. <code>'manual'</code> non attiva né i loro trigger né il loro <code>when</code>, né i trigger che seguono <code>prefetch</code>: ogni blocco mostra il suo <code>@placeholder</code> finché il test non mostra un’altra parte con il <code>render</code> dei blocchi che trova <a href=\"#/it/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks</code></a>.</p><p>Vale per i blocchi renderizzati dopo la chiamata: chiamala prima di renderizzare il componente, e reimposta <code>'playthrough'</code> dopo il test, così che i successivi funzionino come nel browser.</p>",
+    "description": "<p><code>'playthrough'</code>, il default una volta importato <code>@xaendar/core/testing</code>, lascia che i blocchi si comportino come nel browser: i loro trigger scattano, e i loro tempi passano. <code>'manual'</code> non attiva né i loro trigger né il loro <code>when</code>, né i trigger che seguono <code>prefetch</code>: ogni blocco mostra il suo <code>@placeholder</code> finché il test non mostra un’altra parte con il <code>render</code> dei blocchi che trova <a href=\"/it/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks</code></a>.</p><p>Vale per i blocchi renderizzati dopo la chiamata: chiamala prima di renderizzare il componente, e reimposta <code>'playthrough'</code> dopo il test, così che i successivi funzionino come nel browser.</p>",
     "members": {
       "value": "<p>Il comportamento: <code>'playthrough'</code> o <code>'manual'</code>.</p>"
     }
   },
   "DeferBlockFixture": {
     "summary": "Un blocco <code>@defer</code> che un componente renderizza, come lo pilota un test.",
-    "description": "<p>È ciò che <a href=\"#/it/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks</code></a> restituisce per ogni blocco: la parte che il blocco mostra, e la funzione che ne mostra subito un’altra, qualunque siano i suoi trigger e i suoi tempi.</p>",
+    "description": "<p>È ciò che <a href=\"/it/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks</code></a> restituisce per ogni blocco: la parte che il blocco mostra, e la funzione che ne mostra subito un’altra, qualunque siano i suoi trigger e i suoi tempi.</p>",
     "members": {
       "state": "<p>La parte che il blocco mostra:</p><ul><li><code>'placeholder'</code> prima che scatti un trigger;</li><li><code>'loading'</code> mentre i moduli del contenuto si caricano;</li><li><code>'complete'</code> una volta renderizzato il contenuto;</li><li><code>'error'</code> quando i moduli non si caricano.</li></ul>",
-      "render": "<p>Mostra subito una parte del blocco, fermando i suoi trigger e i suoi tempi: <code>'complete'</code> una volta caricati i moduli del contenuto, <code>'error'</code> con l’errore dato, che l’<code>@error</code> riceve con il suo nome. La promise viene rifiutata quando il blocco non dichiara la parte, o i moduli non si caricano.</p>"
+      "render": "<p>Mostra subito una parte del blocco, fermando i suoi trigger e i suoi tempi: <code>'complete'</code> una volta caricati i moduli del contenuto, <code>'error'</code> con l’errore dato, che l’<code>@error</code> riceve con il suo nome. La promise viene rifiutata quando il blocco non dichiara la parte, quando è distrutto (il suo componente rimosso, o un blocco che lo contiene non lo renderizza più), o quando i moduli non si caricano; un blocco distrutto mentre si caricano non mostra nulla.</p>"
     }
   },
   "DeferBlockState": {
@@ -87,6 +138,117 @@
   },
   "DeferBlockBehavior": {
     "summary": "Come si comportano i blocchi <code>@defer</code> nei test.",
-    "description": "<p><code>'playthrough'</code>: come nel browser, con i trigger che scattano e i tempi che passano. <code>'manual'</code>: i trigger non scattano mai, e il test mostra ogni parte con <code>render</code>. Vedi <a href=\"#/it/reference/api/core/testing/setDeferBlockBehavior\"><code>setDeferBlockBehavior</code></a>.</p>"
+    "description": "<p><code>'playthrough'</code>: come nel browser, con i trigger che scattano e i tempi che passano. <code>'manual'</code>: i trigger non scattano mai, e il test mostra ogni parte con <code>render</code>. Vedi <a href=\"/it/reference/api/core/testing/setDeferBlockBehavior\"><code>setDeferBlockBehavior</code></a>.</p>"
+  },
+  "press": {
+    "summary": "Preme un tasto su un elemento come fa l’utente, eseguendo ciò che farebbe il browser quando nessun listener lo impedisce.",
+    "description": "<p><code>press(keys, target)</code> emette un <code>keydown</code>, poi un <code>keyup</code>, entrambi che risalgono l’albero, composed (escono dagli shadow root) e annullabili, su <code>target</code>, per default l’elemento che ha il focus (<a href=\"/it/reference/api/core/testing/activeElement\"><code>activeElement</code></a>), altrimenti <code>document.body</code>. Il tasto si scrive come nei <a href=\"/it/templates/events\">filtri dei tasti</a> dei template e di <code>@HostListener</code>: <code>'enter'</code>, <code>'escape'</code>, <code>'space'</code>, <code>'shift.tab'</code>, <code>'arrowright'</code>, <code>'control.shift.z'</code>, <code>'code.keya'</code>, <code>'a'</code>. L’evento porta il tasto e il tasto fisico con le maiuscole e minuscole che dà il browser (<code>ArrowRight</code>, <code>' '</code> per <code>space</code>, <code>KeyA</code>), che le direttive confrontano; una lettera scritta maiuscola (<code>'A'</code>) tiene premuto Shift, e una parola che la sintassi non conosce viene inviata così com’è scritta (<code>'MediaPlayPause'</code>).</p><p>Gli eventi sono sintetici: il browser non esegue per loro nessuna azione predefinita, in happy-dom come in un browser vero. Quando nessun listener ha impedito il <code>keydown</code>, e non sono premuti né Control, né Alt, né Meta, <code>press</code> esegue lei stessa le azioni della tastiera, così che una spec si comporti allo stesso modo in entrambi:</p><ul><li>Tab e Shift+Tab spostano il focus, come fa <a href=\"/it/reference/api/core/testing/tab\"><code>tab</code></a>;</li><li>Invio clicca un <code>&lt;button&gt;</code>, un <code>&lt;a href&gt;</code> o un pulsante <code>&lt;input&gt;</code>, e in un campo di una riga di testo invia il form: attraverso il suo primo pulsante di invio, o con <code>requestSubmit()</code> quando il campo è l’unico del suo tipo;</li><li>Spazio clicca un pulsante, una checkbox o un radio una volta emesso il <code>keyup</code>, a meno che un listener non l’abbia impedito.</li></ul><p>Non emula i tasti freccia in un gruppo di radio o in un <code>&lt;select&gt;</code>, i caratteri che un tasto scrive (li scrive <a href=\"/it/reference/api/core/testing/typeText\"><code>typeText</code></a>), Esc che chiude un <code>&lt;dialog&gt;</code>, né le scorciatoie del browser. Il <code>keyup</code> va all’elemento che ha il focus dopo il <code>keydown</code>, quando il focus si è spostato. <code>press</code> è sincrona: aspetta <code>whenStable()</code> prima di leggere ciò che i listener hanno cambiato.</p>",
+    "members": {
+      "keys": "<p>Il tasto e i suoi modificatori, separati da punti, nella sintassi dei filtri dei tasti. Lancia un errore per un testo che non indica nessun tasto, o che indica un modificatore che non esiste, o due volte lo stesso.</p>",
+      "target": "<p>L’elemento su cui viene premuto il tasto: per default l’elemento che ha il focus, altrimenti <code>document.body</code>.</p>",
+      "options": "<p>Se il tasto è tenuto premuto (vedi <a href=\"/it/reference/api/core/testing/PressOptions\"><code>PressOptions</code></a>).</p>"
+    },
+    "usage": {
+      "keyboard": {
+        "title": "Usare un componente con la tastiera",
+        "body": "<p>Il <code>keydown</code> restituito dice se un listener l’ha impedito (<code>defaultPrevented</code>), come fa un componente che gestisce Esc. Invio nel campo invia il suo form, quindi il listener di <code>submit</code> viene eseguito come nel browser.</p>"
+      }
+    }
+  },
+  "PressOptions": {
+    "summary": "Le opzioni di <a href=\"/it/reference/api/core/testing/press\"><code>press</code></a>.",
+    "description": "<p>Come viene premuto il tasto.</p>",
+    "members": {
+      "repeat": "<p>Se il <code>keydown</code> indica un tasto tenuto premuto, che la tastiera ripete (<code>event.repeat</code>). Predefinito: <code>false</code>.</p>"
+    }
+  },
+  "tab": {
+    "summary": "Preme Tab, o Shift+Tab, spostando il focus all’elemento successivo che il tasto Tab raggiunge, come fa il browser.",
+    "description": "<p><code>tab()</code> preme Tab sull’elemento che ha il focus (vedi <a href=\"/it/reference/api/core/testing/press\"><code>press</code></a>). Quando nessun listener impedisce il <code>keydown</code>, il focus passa all’elemento successivo che il tasto Tab raggiunge nel documento, nell’ordine che l’utente vede: attraverso gli shadow root dei componenti e i loro slot, saltando gli elementi nascosti, inerti e disabilitati, fino a un radio per gruppo. Un <a href=\"/it/directives/focus\">focus trap</a> lo impedisce ai suoi estremi e sposta lui stesso il focus: <code>tab</code> restituisce allora l’elemento che ha focalizzato.</p><p>Non ricomincia mai dall’inizio: oltre l’ultimo elemento (il primo con Shift) il focus lascia la pagina, come quando passa all’interfaccia del browser, e <code>tab</code> restituisce <code>null</code>, così che una spec veda il focus uscire da un dialog che nessun trap trattiene. Lancia un errore quando un elemento che il tasto Tab raggiunge ha un <code>tabindex</code> positivo, il cui ordine non segue e che le linee guida sull’accessibilità sconsigliano.</p>",
+    "members": {
+      "options": "<p>Se Shift è premuto, spostando il focus all’indietro (vedi <a href=\"/it/reference/api/core/testing/TabOptions\"><code>TabOptions</code></a>).</p>"
+    }
+  },
+  "TabOptions": {
+    "summary": "Le opzioni di <a href=\"/it/reference/api/core/testing/tab\"><code>tab</code></a>.",
+    "description": "<p>La direzione in cui si sposta il focus.</p>",
+    "members": {
+      "shift": "<p>Se Shift è premuto, spostando il focus all’elemento precedente. Predefinito: <code>false</code>.</p>"
+    }
+  },
+  "activeElement": {
+    "summary": "Restituisce l’elemento che ha il focus, dentro gli shadow root dei componenti che lo contengono.",
+    "description": "<p><code>document.activeElement</code> restituisce il componente il cui shadow root ha il focus; <code>activeElement()</code> restituisce l’elemento di quello shadow root che lo ha, l’<code>&lt;input&gt;</code> che il componente renderizza, attraverso i componenti annidati. Restituisce <code>document.body</code> quando nessun elemento ha il focus.</p>",
+    "members": {
+      "root": "<p>Il documento, o uno shadow root, di cui si legge l’elemento attivo: per default il documento.</p>"
+    }
+  },
+  "focus": {
+    "summary": "Dà il focus a un elemento come il browser lo permette all’utente o a uno script, dicendo se l’ha preso.",
+    "description": "<p>happy-dom dà il focus a elementi che un browser rifiuta; <code>focus(element)</code> li rifiuta come fa il browser, così che una spec verifichi ciò che l’utente può raggiungere: un elemento fuori dal documento, disabilitato (un controllo di form, da sé o da un <code>&lt;fieldset&gt;</code> disabilitato; un componente, dal suo input <code>disabled</code>), dentro un elemento <code>hidden</code> o <code>inert</code>, host di uno shadow root compreso, non renderizzato o <code>visibility: hidden</code>, oppure non focalizzabile per natura (un <code>&lt;div&gt;</code>, un <code>&lt;a&gt;</code> senza <code>href</code>) e senza <code>tabindex</code>.</p><p>Un componente che dichiara <code>shadowRoot: { delegatesFocus: true }</code> nel suo <code>@WebComponent</code> passa il focus al suo primo elemento con <code>autofocus</code>, altrimenti al primo che il tasto Tab raggiunge, e lo lascia dov’è quando un elemento del suo shadow root lo ha già. Gli eventi del focus (<code>focus</code>, <code>focusin</code>, <code>blur</code>, <code>focusout</code>) sono quelli del browser. In un browser vero, una finestra senza focus lo sposta senza emetterli: un avviso lo segnala una volta.</p>",
+    "members": {
+      "element": "<p>L’elemento da focalizzare. Restituisce <code>true</code> quando l’elemento, o quello a cui un componente delega il focus, ha il focus una volta eseguiti i listener del focus.</p>"
+    }
+  },
+  "blur": {
+    "summary": "Toglie il focus all’elemento che lo ha, come fa un clic fuori da esso.",
+    "description": "<p>L’elemento che ha il focus riceve <code>blur</code> e <code>focusout</code>, su cui un campo di form si segna come toccato, e <code>document.body</code> diventa l’elemento attivo. Dato un elemento, <code>blur</code> toglie solo il focus che esso ha: il suo, o quello di un elemento del suo shadow root.</p>",
+    "members": {
+      "element": "<p>L’elemento che perde il focus: per default quello che lo ha.</p>"
+    }
+  },
+  "typeText": {
+    "summary": "Scrive un testo in un campo come fa l’utente, carattere per carattere.",
+    "description": "<p><code>typeText(field, text)</code> dà il focus al campo (vedi <a href=\"/it/reference/api/core/testing/focus\"><code>focus</code></a>; lancia un errore quando il campo non può prenderlo), poi per ogni carattere emette un <code>keydown</code>, un <code>beforeinput</code> annullabile (un <code>InputEvent</code> di tipo <code>insertText</code>, con il carattere in <code>data</code>), inserisce il carattere nella selezione del campo, emette un <code>input</code>, che risale l’albero ed è composed, e un <code>keyup</code>. Un listener che impedisce il <code>keydown</code> o il <code>beforeinput</code> tiene fuori il carattere, come un campo <code>readOnly</code>, o un valore al suo <code>maxLength</code>, che happy-dom non controlla quando un valore viene impostato (in un <code>&lt;textarea&gt;</code> e in un <code>&lt;input&gt;</code> di tipo <code>text</code>, <code>search</code>, <code>url</code>, <code>tel</code>, <code>email</code> o <code>password</code>: un browser lo ignora negli altri, come <code>number</code>). Scritto il testo, viene emesso un <code>change</code> quando il valore è cambiato: il browser lo emette quando il campo perde il focus.</p><p>Un campo senza selezione (<code>email</code>, <code>number</code>) riceve il testo in fondo; un a capo ne inserisce uno in un <code>&lt;textarea&gt;</code> e preme Invio in un <code>&lt;input&gt;</code>, inviando il suo form. Il valore viene impostato come lo imposta il codice, quindi vale la sanificazione del suo tipo: un campo <code>number</code> rifiuta un valore che non è ancora un numero, che il browser invece tiene mentre l’utente lo scrive.</p>",
+    "members": {
+      "field": "<p>L’<code>&lt;input&gt;</code> o il <code>&lt;textarea&gt;</code>. Per il campo che un componente renderizza, cercalo nel suo shadow root.</p>",
+      "text": "<p>Il testo, scritto carattere per carattere.</p>",
+      "options": "<p>Se il testo sostituisce il valore, e se alla fine viene emesso un <code>change</code> (vedi <a href=\"/it/reference/api/core/testing/TypeTextOptions\"><code>TypeTextOptions</code></a>).</p>"
+    },
+    "usage": {
+      "typing": {
+        "title": "Scrivere in un campo",
+        "body": "<p>Ogni carattere arriva ai listener come arriverebbe quello dell’utente: un binding bidirezionale, un campo di form o un componente che filtra i tasti vede il valore cambiare un carattere alla volta. Aspetta <code>whenStable()</code> prima di leggere ciò che hanno cambiato.</p>"
+      }
+    }
+  },
+  "TypeTextOptions": {
+    "summary": "Le opzioni di <a href=\"/it/reference/api/core/testing/typeText\"><code>typeText</code></a>.",
+    "description": "<p>Dove va il testo, e se alla fine il valore del campo viene confermato.</p>",
+    "members": {
+      "replace": "<p>Se il testo sostituisce il valore del campo, come quando si scrive sopra il valore tutto selezionato. Predefinito: <code>false</code>: il testo viene inserito nella selezione. Un testo vuoto lascia il valore com’è: <a href=\"/it/reference/api/core/testing/clearText\"><code>clearText</code></a> svuota un campo.</p>",
+      "change": "<p>Se viene emesso un <code>change</code> una volta scritto il testo, quando il valore è cambiato. Predefinito: <code>true</code>; <code>false</code> lo lascia alla spec.</p>"
+    }
+  },
+  "clearText": {
+    "summary": "Svuota un campo come fa l’utente, selezionandone il valore e premendo Backspace.",
+    "description": "<p><code>clearText(field)</code> dà il focus al campo, poi emette un <code>keydown</code> di Backspace, un <code>beforeinput</code> annullabile (un <code>InputEvent</code> di tipo <code>deleteContentBackward</code>), svuota il valore ed emette un <code>input</code>, a meno che un listener non li impedisca o il campo sia vuoto o <code>readOnly</code>, poi un <code>keyup</code>, e un <code>change</code> quando il valore è cambiato. Lancia un errore quando il campo non può prendere il focus.</p>",
+    "members": {
+      "field": "<p>L’<code>&lt;input&gt;</code> o il <code>&lt;textarea&gt;</code>.</p>",
+      "options": "<p>Se alla fine viene emesso un <code>change</code> (vedi <a href=\"/it/reference/api/core/testing/ClearTextOptions\"><code>ClearTextOptions</code></a>).</p>"
+    }
+  },
+  "ClearTextOptions": {
+    "summary": "Le opzioni di <a href=\"/it/reference/api/core/testing/clearText\"><code>clearText</code></a>.",
+    "description": "<p>Se il valore del campo viene confermato una volta svuotato.</p>",
+    "members": {
+      "change": "<p>Se viene emesso un <code>change</code> una volta svuotato il campo, quando aveva un valore. Predefinito: <code>true</code>.</p>"
+    }
+  },
+  "selectOption": {
+    "summary": "Seleziona le opzioni di un <code>&lt;select&gt;</code> come fa l’utente, emettendo <code>input</code> e <code>change</code>.",
+    "description": "<p>Impostare <code>value</code> nel codice non emette nessun evento: <code>selectOption(select, 'it')</code> seleziona le opzioni dei valori dati, deseleziona le altre, poi emette un <code>input</code> e un <code>change</code> quando la selezione è cambiata, così che un binding o un campo di form la legga. Un <code>&lt;select&gt;</code> senza <code>multiple</code> prende un solo valore. Lancia un errore per ciò che l’utente non può fare: un <code>&lt;select&gt;</code> disabilitato (da sé o da un <code>&lt;fieldset&gt;</code> disabilitato), un valore che non indica nessuna opzione, o un’opzione disabilitata.</p>",
+    "members": {
+      "select": "<p>Il <code>&lt;select&gt;</code>.</p>",
+      "values": "<p>I valori delle opzioni da selezionare: uno per un <code>&lt;select&gt;</code> senza <code>multiple</code>, quanti se ne vuole con esso, nessuno per deselezionare tutte le opzioni.</p>"
+    }
+  },
+  "setChecked": {
+    "summary": "Seleziona o deseleziona una checkbox, o seleziona un radio, come fa un clic.",
+    "description": "<p><code>setChecked(input)</code> clicca l’input solo quando il suo stato è diverso da quello chiesto: il clic lo inverte ed emette <code>input</code> e <code>change</code>, e un listener del clic che lo impedisce gli restituisce il suo stato, come nel browser. Lancia un errore per un input che non è né una checkbox né un radio, per uno disabilitato (da sé o da un <code>&lt;fieldset&gt;</code> disabilitato), e quando gli si chiede di deselezionare un radio, cosa che l’utente fa selezionando un altro radio del suo gruppo.</p>",
+    "members": {
+      "input": "<p>La checkbox o il radio.</p>",
+      "checked": "<p>Se alla fine è selezionato. Predefinito: <code>true</code>.</p>"
+    }
   }
 }

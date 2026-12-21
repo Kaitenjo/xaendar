@@ -12,6 +12,15 @@ const contextOf = (template: string) => {
 };
 
 describe('getExpressionContext', () => {
+  it('finds the start of the identifier in linear time, after a long run of identifier characters', () => {
+    const name = 'a'.repeat(100_000);
+    const start = performance.now();
+
+    expect(contextOf(`<b>{ ${name} + $b_1|</b>`)).toBe(`interpolation@${name.length + 8}-${name.length + 12}: <b>{ ${name} + $b_1 }</b>`);
+    expect(contextOf(`<b>{ ${name}|</b>`)).toBe(`interpolation@5-${name.length + 5}: <b>{ ${name} }</b>`);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it.each([
     ['nothing written yet', '<b>{|</b>', 'interpolation@4-4: <b>{P }</b>'],
     ['nothing written in a closed interpolation', '<b>{ | }</b>', 'interpolation@5-5: <b>{ P }</b>'],
@@ -63,6 +72,7 @@ describe('getExpressionContext', () => {
     ['the track of a @for', '@for (item of items; track |) {\n}', 'condition@27-27: @for (item of items; track P) {\n}'],
     ['the track of a @for without item', '@for (10; track |) {\n}', 'condition@16-16: @for (10; track P) {\n}'],
     ['a @switch', '@switch (|) {\n}', 'condition@9-9: @switch (P) {\n}'],
+    ['the resources of an @await', '@await (user, po|', 'condition@14-16: @await (user, po) {}'],
     ['a call left open', '@if (fn(|', 'condition@8-8: @if (fn(P)) {}'],
     ['a conditional binding', '<b @if (|) { title="x" }></b>', 'condition@8-8: <b @if (P) { title="x" }></b>'],
     ['the expression of the when of a @defer', '@defer (idle, when re|', 'condition@19-21: @defer (idle, when re) {}'],
@@ -109,6 +119,7 @@ describe('getExpressionContext', () => {
     ['the partial item of a @for', '@for (ite|'],
     ['the name of the error of a @catch', '@try { a } @catch (err|'],
     ['the name of the error of an @error', '@defer (idle) { a } @error (err|'],
+    ['the name of the error of the @error of an @await', '@await (a) { a } @error (err|'],
     ['the name of a trigger', '@defer (idle, ho|'],
     ['the name of a trigger following prefetch', '@hydrate (prefetch |'],
     ['the name of a trigger after the arguments of another one', '@defer (hover(more)|'],

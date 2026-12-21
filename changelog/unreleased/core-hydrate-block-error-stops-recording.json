@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "When the content of a `@hydrate` block throws while it hydrates, the error is now reported and the recording of the events on the server content stops, the recorded ones replayed; before, every event on it kept being recorded and stopped for good, never reaching the listeners of its ancestors.",
+  "it": "Quando il contenuto di un blocco `@hydrate` lancia un errore durante l'idratazione, ora l'errore viene riportato e la registrazione degli eventi sul contenuto del server si ferma, con la riproduzione di quelli registrati; prima ogni evento continuava a essere registrato e fermato per sempre, senza mai raggiungere i listener dei suoi antenati."
+}

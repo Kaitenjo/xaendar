@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A `const` type parameter of a generic component or directive (`class Link<const To extends string>`) is inferred from a static value as its literal: `to=\"/docs\"` gives `To` the type `'/docs'`. The manifest of a library records which type parameters are `const`.",
+  "it": "Un type parameter `const` di un componente o di una direttiva generica (`class Link<const To extends string>`) è inferito da un valore statico come il suo letterale: `to=\"/docs\"` dà a `To` il tipo `'/docs'`. Il manifest di una libreria registra quali type parameter sono `const`."
+}

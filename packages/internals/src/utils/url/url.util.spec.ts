@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanUrl, everySrcsetUrl, holdsUnsafeUrl, holdsUrls, isMediaDataUrl, isResourceUrlAttribute, isUnsafeUrl, isUntrustedResourceUrl, isUrlAttribute, readUrlOrigin, readUrlScheme } from './url.util';
 
 const TAB = String.fromCharCode(9);
@@ -81,6 +81,7 @@ describe('holdsUnsafeUrl()', () => {
 
   it('checks every image of a srcset', () => {
     expect(holdsUnsafeUrl('srcset', 'a.png 1x, javascript:alert(1) 2x')).toBe(true);
+    expect(holdsUnsafeUrl('srcset', 'a ((), javascript:alert(1) 1x')).toBe(true);
     expect(holdsUnsafeUrl('imagesrcset', 'a.png 1x, b.png 2x')).toBe(false);
   });
 
@@ -95,6 +96,21 @@ describe('everySrcsetUrl()', () => {
     const urls = new Array<string>();
     expect(everySrcsetUrl(' a.png 1x,b.png,, c.png (x, y) 2x , d.png', url => urls.push(url) > 0)).toBe(true);
     expect(urls).toEqual(['a.png', 'b.png', 'c.png', 'd.png']);
+  });
+
+  it('closes every parenthesis of the descriptors at the first `)`, as the browser does', () => {
+    const urls = new Array<string>();
+    expect(everySrcsetUrl('a ((), javascript:alert(1) 1x, b (x(y), c 1x, d ), e', url => urls.push(url) > 0)).toBe(true);
+    expect(urls).toEqual(['a', 'javascript:alert(1)', 'b', 'c', 'd', 'e']);
+  });
+
+  it('drops the commas ending a URL in a time linear in their number', () => {
+    const urls = new Array<string>();
+    const started = performance.now();
+
+    expect(everySrcsetUrl(`a${','.repeat(80_000)}b,,, c,`, url => urls.push(url) > 0)).toBe(true);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(urls).toEqual([`a${','.repeat(80_000)}b`, 'c']);
   });
 
   it('stops at the first URL failing the test', () => {
@@ -134,6 +150,20 @@ describe('isUntrustedResourceUrl()', () => {
     ['data:text/html,<p>']
   ])('does not trust %j', url => {
     expect(isUntrustedResourceUrl(url, trusted)).toBe(true);
+  });
+
+  describe('on a page served over http', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('reads a URL starting with // as https:, as the server does: an http origin is trusted for the URLs writing their scheme', () => {
+      vi.stubGlobal('location', { protocol: 'http:' });
+
+      expect(isUntrustedResourceUrl('//localhost:5000/x', ['http://localhost:5000'])).toBe(true);
+      expect(isUntrustedResourceUrl('http://localhost:5000/x', ['http://localhost:5000'])).toBe(false);
+      expect(isUntrustedResourceUrl('//cdn.example.com/x', ['https://cdn.example.com'])).toBe(false);
+    });
   });
 });
 

@@ -1,0 +1,121 @@
+{
+  "renderFixture": {
+    "summary": "Renders a component on the server for a spec, and gives its HTML, its page and the warnings of the render.",
+    "description": "<p>Calls <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage</code></a> with the same arguments, in a spec of the <code>node</code> environment (<code>// @vitest-environment node</code> on its first line): <code>xd test</code> installs the server DOM there in a project with <code>ssr</code>, and the components render with the template compiled for the server. The HTML is the one a browser receives without the inline script of the event contract, which every page holds and no spec checks; <code>contract: true</code> keeps it. The warnings written with <code>console.warn</code> while it renders are collected, and still written. Fixtures rendered at the same time, as with <code>Promise.all</code>, each collect the warnings of all, since nothing tells which render wrote them: render them one after another to check the warnings of each.</p>",
+    "members": {
+      "component": "<p>The class of the component, imported as a value.</p>",
+      "inputs": "<p>Its inputs, named as the templates bind them (the alias of an input declaring one), as <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage</code></a> takes them.</p>",
+      "options": "<p>The <a href=\"/en/reference/api/ssr/RenderOptions\"><code>RenderOptions</code></a> of <code>renderPage</code>, the URL and the transfer state included, plus <code>contract</code>, which keeps the event contract in the HTML.</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "The spec of a server render",
+        "body": "<p><code>markup()</code> leaves out the comments the browser needs to adopt the blocks, so the spec checks what the user reads.</p>"
+      }
+    }
+  },
+  "ServerFixture": {
+    "summary": "What <code>renderFixture</code> gives: the HTML of the server, its page and the warnings of the render.",
+    "description": "<p>The HTML is the one the browser adopts, its markers included: write it to a file with <code>toMatchFileSnapshot</code> and a spec of the browser hydrates it with <a href=\"/en/reference/api/ssr/testing/hydrateHtml\"><code>hydrateHtml</code></a>.</p>",
+    "members": {
+      "html": "<p>The HTML of the page, with its declarative shadow roots, its styles, its transfer state and the comments marking its blocks, without the event contract unless <code>contract: true</code> was given.</p>",
+      "page": "<p>The <code>RenderedPage</code> of <code>renderPage</code>: the HTML as written, the status, the redirect, the title, the language, the links and the metas of the head.</p>",
+      "warnings": "<p>The messages written with <code>console.warn</code> during the render, in order: a URL removed, a resource left out of the transfer state.</p>",
+      "markup": "<p>The HTML without the comments marking the blocks (<a href=\"/en/reference/api/ssr/testing/stripMarkers\"><code>stripMarkers</code></a>), to check what the user reads.</p>"
+    }
+  },
+  "stripMarkers": {
+    "summary": "Removes from HTML the comments the server writes to mark its blocks.",
+    "description": "<p>The comments of <code>@if</code>, <code>@switch</code>, <code>@for</code>, <code>@defer</code>, <code>@try</code>, <code>@await</code>, the empty ones before a dynamic text, and their ends: what the browser reads to adopt the blocks, and a spec checking the content does not want to write. Other comments stay.</p>",
+    "members": {
+      "html": "<p>The HTML of the server.</p>"
+    }
+  },
+  "hydrateFixture": {
+    "summary": "Renders a component on the server, then hydrates its HTML in the document of the spec, and fails when the browser renders anything else.",
+    "description": "<p>In a spec of the browser (happy-dom): the server render is written with the same template compiled for the server, as <code>xd test</code> compiles both in a project with <code>ssr</code>, then the HTML is loaded without constructing anything (<a href=\"/en/reference/api/ssr/testing/loadServerHtml\"><code>loadServerHtml</code></a>), inserted in a <code>&lt;div&gt;</code> of the <code>body</code> and hydrated, while <a href=\"/en/reference/api/ssr/testing/observeHydration\"><code>observeHydration</code></a> watches it. It resolves once the component is stable with a <a href=\"/en/reference/api/ssr/testing/HydrationFixture\"><code>HydrationFixture</code></a>, which <a href=\"/en/reference/api/core/testing/destroyFixtures\"><code>destroyFixtures</code></a> destroys as the fixtures of <code>createFixture</code>. Any difference fails the test: a warning of the hydration, a node created or removed, a text or an attribute written otherwise, an error thrown, in one error listing them all. A <code>@client</code>, or a <code>@defer</code> whose trigger fires meanwhile, replacing the <code>@placeholder</code> of the server is no difference. Its inputs are given once, to the server: <code>setInputs</code> throws, so change them as code outside Xaendar does, by assigning the properties of <code>fixture.element</code>. Fixtures hydrated at the same time, as with <code>Promise.all</code>, each get the warnings of all, since nothing tells which hydration wrote them, so that a difference in one fails the others too: hydrate them one after another to check each one; an error thrown in a microtask goes to the fixtures hydrating when it was queued.</p><p>A hydration delayed by a trigger (<code>@hydrate</code>, <code>ssr: { hydrate }</code>), the replay of the events and the pages of the router are out of its reach: check them in a browser, with <code>xd start</code>.</p>",
+    "members": {
+      "component": "<p>The class of the component, imported as a value.</p>",
+      "inputs": "<p>Its inputs, named as the templates bind them (the alias of an input declaring one), as <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage</code></a> takes them: the browser reads them from the HTML.</p>",
+      "options": "<p>The <a href=\"/en/reference/api/ssr/RenderOptions\"><code>RenderOptions</code></a> of the server render, the transfer state included, plus <code>mismatches</code>: <code>'throw'</code> (the default) destroys the component and rejects with an error listing every difference, <code>'report'</code> resolves and leaves them in <code>fixture.report</code>.</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "The spec of a hydration",
+        "body": "<p>The fixture of a hydration is a <code>ComponentFixture</code>: <code>query</code>, <code>whenStable</code> and <code>destroy</code> work as with <code>createFixture</code>.</p>"
+      },
+      "report": {
+        "title": "A difference on purpose",
+        "body": "<p>A component writing what only the browser knows, the time, the storage, renders otherwise on purpose: with <code>mismatches: 'report'</code> the spec checks the differences it expects instead of failing.</p>"
+      }
+    }
+  },
+  "hydrateHtml": {
+    "summary": "Hydrates HTML already rendered by the server in the document of the spec, and fails when the browser renders anything else.",
+    "description": "<p>The second half of <a href=\"/en/reference/api/ssr/testing/hydrateFixture\"><code>hydrateFixture</code></a>, for an HTML written elsewhere: by a spec of the <code>node</code> environment with <code>renderFixture</code> and <code>toMatchFileSnapshot</code>, so that the render of the server runs on Node and the hydration on happy-dom, as they run for real, a template reading <code>typeof window</code> included. The event contract is removed, the scripts of the transfer state inserted before the root, the first element that is no style nor script. The class of the root must be defined: a spec importing it as a type alone would check nothing, so it rejects. As with <code>hydrateFixture</code>, fixtures hydrated at the same time, as with <code>Promise.all</code>, each get the warnings of all: hydrate them one after another to check each one; an error thrown in a microtask goes to the fixtures hydrating when it was queued.</p>",
+    "members": {
+      "html": "<p>The HTML of <code>renderPage</code>, <code>renderToString</code> or <code>renderFixture</code>.</p>",
+      "mismatches": "<p><code>'throw'</code> (the default) destroys the component and rejects listing every difference; <code>'report'</code> resolves and leaves them in <code>fixture.report</code>.</p>",
+      "target": "<p>The element the HTML is inserted in, connected; by default a <code>&lt;div&gt;</code> appended to the <code>body</code>, removed with the fixture.</p>"
+    },
+    "usage": {
+      "node": {
+        "title": "The HTML rendered in Node",
+        "body": "<p>The class of the component is imported as a value, so that it is defined: a type alone is erased from the JavaScript.</p>"
+      }
+    }
+  },
+  "HydrationFixture": {
+    "summary": "The fixture of a hydrated component: a <code>ComponentFixture</code>, with the HTML of the server and what the hydration changed.",
+    "description": "<p>A <a href=\"/en/reference/api/core/testing/ComponentFixture\"><code>ComponentFixture</code></a> whose <code>destroy</code> removes the component as the framework does, so it is destroyed, then the scripts of the transfer state and the <code>&lt;div&gt;</code> of the fixture. <code>setInputs</code> throws: no template binds the inputs of a component the browser hydrated.</p>",
+    "members": {
+      "serverHtml": "<p>The HTML that was hydrated, the event contract removed.</p>",
+      "report": "<p>The differences and the errors of the hydration: empty unless <code>mismatches: 'report'</code> was given.</p>"
+    }
+  },
+  "HydrationReport": {
+    "summary": "What a hydration did otherwise than the server rendered: the differences and the errors.",
+    "description": "<p>Given by <a href=\"/en/reference/api/ssr/testing/observeHydration\"><code>observeHydration</code></a> and kept in <code>fixture.report</code>. The warnings come first, in the order they were written, then the nodes created and removed, in the order of the changes within each shadow root, then the texts and the attributes that differ at the end.</p>",
+    "members": {
+      "mismatches": "<p>Each <a href=\"/en/reference/api/ssr/testing/HydrationMismatch\"><code>HydrationMismatch</code></a>. A change the hydration always makes is left out: the comments marking the blocks it removes, the <code>data-xd-*</code> attributes of the server, the inline style written back in place of <code>data-xd-style</code> with the declarations of its rule, the nodes inside a node it created, the <code>@placeholder</code> of a <code>@client</code>, or of a <code>@defer</code> whose trigger fires, replaced by the nodes of the block. Another inline style is a difference, and so is a text or an attribute the browser wrote in a <code>@placeholder</code> it adopted before replacing it.</p>",
+      "errors": "<p>What the hydration threw or reported, in order: a component's constructor, its <code>onInit</code>, an effect.</p>"
+    }
+  },
+  "HydrationMismatch": {
+    "summary": "One difference between the HTML of the server and what the browser rendered.",
+    "description": "<p>Its <code>kind</code> tells which: a warning of the hydration, a text, an attribute, a node created or removed. The nodes are the ones of the document, to check them in the spec.</p>",
+    "members": {
+      "warning": "<p>A warning the hydration wrote, starting with <code>Xaendar: the server rendered</code>: a block rendered with another branch, a node the browser did not adopt.</p>",
+      "text": "<p>A text or a comment the browser wrote again: <code>server</code> is what the server wrote, <code>browser</code> what it holds now.</p>",
+      "attribute": "<p>An attribute of an element the browser wrote, added (<code>server</code> <code>null</code>) or removed (<code>browser</code> <code>null</code>). For <code>style</code>, which the server moves into a rule of its <code>&lt;style data-xd-style&gt;</code>, <code>server</code> holds the declarations of the rule.</p>",
+      "created": "<p>A node the browser created in <code>parent</code>, or removed from it (<code>kind: 'removed'</code>), since it did not adopt the one of the server.</p>"
+    }
+  },
+  "loadServerHtml": {
+    "summary": "Puts HTML of the server in the document of a spec as a browser parses it, without running anything.",
+    "description": "<p>Parses the HTML without constructing any custom element nor running any script, attaches its declarative shadow roots (happy-dom attaches none), removes the event contract, and inserts its nodes, the scripts of the transfer state first. It returns the root, the first element that is no style nor script: its component hydrates once it is defined. For a spec watching a hydration by hand; <a href=\"/en/reference/api/ssr/testing/hydrateHtml\"><code>hydrateHtml</code></a> does all of it.</p>",
+    "members": {
+      "html": "<p>The HTML of the server.</p>",
+      "target": "<p>The node the HTML is inserted in.</p>"
+    },
+    "usage": {
+      "byHand": {
+        "title": "A hydration watched by hand",
+        "body": "<p>The component is defined after the HTML is loaded and watched: its hydration starts then.</p>"
+      }
+    }
+  },
+  "observeHydration": {
+    "summary": "Watches nodes while they hydrate, and gives what changed once stopped.",
+    "description": "<p>Watches each root and every shadow root inside it, the warnings of the hydration and the errors it throws or reports, until the function it returns is called: that function stops watching and returns the <a href=\"/en/reference/api/ssr/testing/HydrationReport\"><code>HydrationReport</code></a>. Call it on the HTML of the server before its components are defined, and stop once they are stable. Observations running at the same time each collect every warning written meanwhile, those of the others too, and the errors of the microtasks queued while they run; such an error is thrown, as it would have been, once none of them runs; <code>console.warn</code> and <code>queueMicrotask</code> are put back once the last one stops, whatever the order.</p>",
+    "members": {
+      "roots": "<p>The nodes to watch, with the shadow roots they hold.</p>"
+    },
+    "usage": {
+      "byHand": {
+        "title": "A hydration watched by hand",
+        "body": "<p>An empty report means that the browser adopted every node of the server and wrote nothing again.</p>"
+      }
+    }
+  }
+}

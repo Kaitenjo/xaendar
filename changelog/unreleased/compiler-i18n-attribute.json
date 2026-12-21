@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["compiler", "claude-plugin"],
+  "en": "`i18n` and `i18n.<attribute>` are reserved attributes marking a message of a template (`<h1 i18n=\"meaning|description@@id\">Hello, { name() }!</h1>`, `<button i18n.title title=\"Close\">`): the compiler validates them, in lower case, static, not in a conditional binding, not on a `<template>`, on an element holding text and no block, and can extract the messages they mark; they have no effect on the output yet.",
+  "it": "`i18n` e `i18n.<attributo>` sono attributi riservati che segnano un messaggio di un template (`<h1 i18n=\"significato|descrizione@@id\">Ciao, { name() }!</h1>`, `<button i18n.title title=\"Chiudi\">`): il compilatore li valida, in minuscolo, statici, non in un binding condizionale, non su un `<template>`, su un elemento con del testo e senza blocchi, e può estrarre i messaggi che segnano; per ora non hanno effetto sull'output."
+}

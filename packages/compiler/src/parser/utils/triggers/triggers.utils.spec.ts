@@ -147,6 +147,23 @@ describe('parseDeferTriggers', () => {
     expect(parseDeferTriggers('idle', 0).triggers[0]).not.toHaveProperty('timeout');
   });
 
+  it('parses an element ref written with letters beyond ASCII', () => {
+    const template = '@defer (hover(città), visible(è, { rootMargin: \'1px\' }), interaction(\u{1D4B3})) {';
+    const { triggers } = parseIn(template);
+
+    expect(triggers).toMatchObject([
+      { kind: 'hover', target: { name: 'città' } },
+      { kind: 'visible', target: { name: 'è' } },
+      { kind: 'interaction', target: { name: '\u{1D4B3}' } }
+    ]);
+    const { target } = triggers[0] as ElementTrigger;
+    expect(template.slice(target!.span.start, target!.span.end)).toBe('città');
+  });
+
+  it.each(['a€', '1à', 'è-a'])('rejects the element ref %j, which is no identifier', text => {
+    expect(() => parseIn(`@defer (hover(${text})) {`)).toThrow(`Expected the element ref naming the element to watch, got "${text}"`);
+  });
+
   it('parses the element refs naming the elements to watch, located in the template', () => {
     const template = '@defer (hover(more), interaction( button ), visible(list), prefetch hover(more)) {';
     const { triggers, prefetch } = parseIn(template);

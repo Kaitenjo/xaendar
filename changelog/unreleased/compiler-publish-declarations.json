@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "ssr-compiler"
+  ],
+  "en": "`@xaendar/compiler` and `@xaendar/ssr-compiler` are now published with their `.d.ts` declarations, which the declarations of `@xaendar/build-tools` and `@xaendar/language-core` import.",
+  "it": "`@xaendar/compiler` e `@xaendar/ssr-compiler` ora sono pubblicati con le loro dichiarazioni `.d.ts`, importate da quelle di `@xaendar/build-tools` e `@xaendar/language-core`."
+}

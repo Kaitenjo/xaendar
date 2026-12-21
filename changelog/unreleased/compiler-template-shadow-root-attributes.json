@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler"
+  ],
+  "en": "The shadow root attributes of a `<template>` (`shadowrootmode` and the others) are now rejected in any case and when written with `attr.`, and a `<template>` must be written in lower case: such a template made the server write a declarative shadow root on its parent.",
+  "it": "Gli attributi di shadow root di un `<template>` (`shadowrootmode` e gli altri) ora vengono rifiutati con qualunque maiuscola e quando scritti con `attr.`, e un `<template>` va scritto in minuscolo: un template simile faceva scrivere al server un declarative shadow root sul genitore."
+}

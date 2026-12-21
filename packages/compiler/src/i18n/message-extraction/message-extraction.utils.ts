@@ -1,0 +1,220 @@
+import type { ASTNode } from '../../parser/types/ast.type';
+import type { I18nMarker } from '../../parser/types/i18n-marker.type';
+import { ASTNodeType } from '../../parser/types/node.enum';
+import type { ElementNode } from '../../parser/types/nodes/element-node.type';
+import { walkTemplate } from '../../utils/template-walker/template-walker.utils';
+import { digest } from '../digest/digest.utils';
+import { escapeMessageText, getExpressionKey, getPlaceholderBase, tidyMessageText } from '../message-text/message-text.utils';
+import type { I18nMessage } from '../types/i18n-message.type';
+import type { I18nPlaceholder } from '../types/i18n-placeholder.type';
+
+/**
+ * The separator of the meaning and the text of a message in what its id is the digest of: a character the text of a
+ * template does not hold by chance (U+241F, the symbol for the unit separator).
+ */
+const MEANING_SEPARATOR = '\u241F';
+
+/**
+ * Extracts the messages a template marks with `i18n` and `i18n.<attribute>`, in the order they are written: one for the
+ * content of each element marked with `i18n` and one for each attribute marked with `i18n.<attribute>`, walking the
+ * whole template, the blocks, their branches and the templates it declares included.
+ *
+ * The text of a message is in the format of the catalogs:
+ * - the runs of ASCII whitespace of the texts are a single space, and the whole text is trimmed of it;
+ * - the characters `\`, `{`, `}` and `<` of the texts are written `\\`, `\{`, `\}` and `\<`;
+ * - an interpolation is `{name}`: its name is `a_b_c` for a chain of members `a.b.c`, `a_b` for the call with no
+ *   arguments of one, `a.b()`, and `INTERPOLATION` for any other expression, a number appended to the names the message
+ *   gives to different expressions (`a_b_1`, `INTERPOLATION_1`…); the same expression is one placeholder, and a cast
+ *   (`as Type`) is ignored;
+ * - an element nested in the content is `<N>…</N>`, or `<N/>` when it holds nothing, N its number among the elements
+ *   of the message, from 1, in the order they open;
+ * - the message of an attribute is its static value, tidied and escaped the same way, with no placeholder.
+ *
+ * The id of a message is the one its marker names (`@@id`), else the digest of its text, preceded by its meaning and a
+ * separator when it has one: the description does not enter it.
+ *
+ * @param ast - The top-level nodes of the template, as the parser gives them.
+ * @returns The messages, in the order they are written.
+ */
+export function extractMessages(ast: readonly ASTNode[]): I18nMessage[] {
+  const messages = new Array<I18nMessage>();
+  walkTemplate(ast, [], { element: node => extractElementMessages(node, messages) });
+  return messages;
+}
+
+/**
+ * Finds the ids that messages with different texts or meanings share, which the catalogs could not tell apart: the
+ * messages naming the same id by hand (`@@id`), since the digest of two different ones is not the same (but for the
+ * collisions of a hash).
+ *
+ * @param messages - The messages of one or more templates.
+ * @returns The ids shared by messages that differ in their text or their meaning, in the order they first conflict.
+ */
+export function findConflictingMessages(messages: readonly I18nMessage[]): string[] {
+  const first = new Map<string, I18nMessage>();
+  const conflicts = new Set<string>();
+  for (let i = 0; i < messages.length; i++) {
+    const message = messages[i];
+    const previous = first.get(message.id);
+    if (!previous) {
+      first.set(message.id, message);
+    } else if (previous.text !== message.text || previous.meaning !== message.meaning) {
+      conflicts.add(message.id);
+    }
+  }
+
+  return [...conflicts];
+}
+
+/**
+ * Extracts the messages of an element, in the order their markers are written, and adds them to the list.
+ *
+ * @param element - The element.
+ * @param messages - The messages found so far.
+ */
+function extractElementMessages(element: ElementNode, messages: I18nMessage[]): void {
+  const { i18n, i18nAttributes } = element;
+  if (!i18n && !i18nAttributes) {
+    return;
+  }
+
+  // The markers are attributes of the start tag: they are in the order they are written
+  const markers = [...(i18n ? [i18n] : []), ...(i18nAttributes ?? [])].sort((a, b) => a.span.start - b.span.start);
+  for (let i = 0; i < markers.length; i++) {
+    const marker = markers[i];
+    messages.push(marker === i18n ? extractTextMessage(element, marker) : extractAttributeMessage(element, marker as NonNullable<ElementNode['i18nAttributes']>[number]));
+  }
+}
+
+/**
+ * Builds the message of the content of an element marked with `i18n`.
+ *
+ * @param element - The element.
+ * @param marker - Its `i18n` marker.
+ * @returns The message.
+ */
+function extractTextMessage(element: ElementNode, marker: I18nMarker): I18nMessage {
+  const builder = new MessageBuilder();
+  builder.addNodes(element.children);
+  return toMessage('text', tidyMessageText(builder.text), marker, builder.placeholders);
+}
+
+/**
+ * Builds the message of an attribute marked with `i18n.<attribute>`: its static value.
+ *
+ * @param element - The element holding the attribute.
+ * @param marker - Its `i18n.<attribute>` marker.
+ * @returns The message.
+ */
+function extractAttributeMessage(element: ElementNode, marker: NonNullable<ElementNode['i18nAttributes']>[number]): I18nMessage {
+  const key = marker.attribute.toLowerCase();
+  // The parser ensured it: the element writes a static attribute with a value, a letter's case aside
+  const { value } = element.attributes.find(({ name, attribute }) => (attribute ?? name).toLowerCase() === key)!;
+  return { ...toMessage('attribute', tidyMessageText(escapeMessageText(value as string)), marker, []), attribute: marker.attribute };
+}
+
+/**
+ * Gives a message its id and puts together its parts.
+ *
+ * @param kind - What the message is.
+ * @param text - Its text.
+ * @param marker - The marker of the message.
+ * @param placeholders - Its placeholders.
+ * @returns The message.
+ */
+function toMessage(kind: I18nMessage['kind'], text: string, { meaning, description, id, span }: I18nMarker, placeholders: readonly I18nPlaceholder[]): I18nMessage {
+  return {
+    id: id ?? digest(meaning === undefined ? text : meaning + MEANING_SEPARATOR + text),
+    kind,
+    text,
+    ...(meaning !== undefined && { meaning }),
+    ...(description !== undefined && { description }),
+    explicitId: id !== undefined,
+    placeholders,
+    span
+  };
+}
+
+/**
+ * Writes the text of a message from the nodes of its content, and lists its placeholders.
+ */
+class MessageBuilder {
+  /**
+   * The text written so far, before its whitespace is tidied.
+   */
+  public text = '';
+  /**
+   * The interpolations and the nested elements met so far.
+   */
+  public readonly placeholders = new Array<I18nPlaceholder>();
+  /**
+   * The names given to the interpolations, by the key of their expression.
+   */
+  private readonly _names = new Map<string, string>();
+  /**
+   * The names the interpolations have.
+   */
+  private readonly _taken = new Set<string>();
+  /**
+   * The number of elements met so far.
+   */
+  private _elements = 0;
+
+  /**
+   * Writes nodes of the content of a message.
+   *
+   * @param nodes - The text, the interpolations and the elements of the message, as the parser allows no other.
+   */
+  public addNodes(nodes: readonly ASTNode[]): void {
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      switch (node.type) {
+        case ASTNodeType.Text:
+          this.text += escapeMessageText(node.value);
+          break;
+
+        case ASTNodeType.Interpolation:
+          this.text += `{${this._nameOf(node.expression.getText())}}`;
+          break;
+
+        case ASTNodeType.Element: {
+          const name = String(++this._elements);
+          const empty = node.children.length === 0;
+          this.placeholders.push({ name, kind: 'element', tag: node.tagName, empty });
+          if (empty) {
+            this.text += `<${name}/>`;
+          } else {
+            this.text += `<${name}>`;
+            this.addNodes(node.children);
+            this.text += `</${name}>`;
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  /**
+   * Gives the name of the placeholder of an interpolation, listing it when its expression has none yet.
+   *
+   * @param source - The source of its expression.
+   * @returns The name.
+   */
+  private _nameOf(source: string): string {
+    const key = getExpressionKey(source);
+    let name = this._names.get(key);
+    if (name === undefined) {
+      const base = getPlaceholderBase(source);
+      name = base;
+      for (let n = 1; this._taken.has(name); n++) {
+        name = `${base}_${n}`;
+      }
+
+      this._taken.add(name);
+      this._names.set(key, name);
+      this.placeholders.push({ name, kind: 'interpolation', expression: source });
+    }
+
+    return name;
+  }
+}

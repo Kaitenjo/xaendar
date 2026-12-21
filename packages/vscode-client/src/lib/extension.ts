@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { type ExtensionContext, workspace } from 'vscode';
+import type { ExtensionContext } from 'vscode';
 import { LanguageClient, type LanguageClientOptions, type ServerOptions, TransportKind } from 'vscode-languageclient/node';
 
 /**
@@ -11,10 +11,8 @@ let client: LanguageClient | null = null;
  * Starts the Xaendar language server, as a separate process, and its client.
  *
  * The client serves the templates of the components and synchronizes with the server the TypeScript files of the
- * components, so that the templates see their unsaved changes, and watches every TypeScript file, so that the
- * templates are checked again when the classes of their components, of the components they import or of their
- * base classes change on disk, and the templates and the stylesheets, so that the decorators of the open component
- * files are checked again when the files they lead to are created or deleted.
+ * components, so that the templates see their unsaved changes. The server asks the client to watch the files and the
+ * folders it needs.
  *
  * @param context - The context of the extension.
  */
@@ -36,17 +34,11 @@ export function activate(context: ExtensionContext): void {
   };
 
   const clientOptions: LanguageClientOptions = {
+    // Only the files on disk: the copies of a diff (git:) or of the timeline would replace the text the server reads for them
     documentSelector: [
-      { language: 'html', pattern: '**/*.xd.component.html' },
-      { language: 'typescript', pattern: '**/*.xd.component.ts' }
-    ],
-    synchronize: {
-      fileEvents: [
-        workspace.createFileSystemWatcher('**/*.ts'),
-        workspace.createFileSystemWatcher('**/xaendar.json'),
-        workspace.createFileSystemWatcher('**/*.{html,css,scss,sass,less}'),
-      ],
-    },
+      { scheme: 'file', language: 'html', pattern: '**/*.xd.component.html' },
+      { scheme: 'file', language: 'typescript', pattern: '**/*.xd.component.ts' }
+    ]
   };
 
   client = new LanguageClient('xaendarLanguageServer', 'Xaendar Language Server', serverOptions, clientOptions);

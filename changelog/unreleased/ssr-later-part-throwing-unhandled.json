@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "A part of a page rendered later (an element whose structural directive answers with a promise, a component waiting for its injector) that throws after starting another such part no longer leaves the failure of that one unhandled: Node ended the process on it (`unhandledRejection`), so a request whose data made two bindings throw took the whole server down. The same goes for a structural directive throwing after another one of its element answered with a promise that rejects. The page fails with the first error, as before.",
+  "it": "Una parte di una pagina renderizzata dopo (un elemento la cui direttiva strutturale risponde con una promise, un componente che attende il suo injector) che lancia un errore dopo aver avviato un'altra parte simile non lascia più senza gestione il fallimento di quest'ultima: Node terminava il processo (`unhandledRejection`), quindi una richiesta i cui dati facevano lanciare due binding faceva cadere l'intero server. Lo stesso vale per una direttiva strutturale che lancia dopo che un'altra del suo elemento ha risposto con una promise che viene rifiutata. La pagina fallisce con il primo errore, come prima."
+}

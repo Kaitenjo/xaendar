@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`withPreloadCache()` keeps the values preloaded by the routes declaring `preloadKeep` for each history entry: going back or forward to that entry shows them again instead of preloading them, for the milliseconds given since they were loaded (`preloadKeep: 5 * 60_000`) or, with `true`, while the entry is in the history. The guards still run; a new entry, a reload and `refresh()` preload again, and `refresh()` forgets the values of every entry: call it after a login or a logout. Needs `withGuards()`.",
+  "it": "`withPreloadCache()` tiene i valori precaricati dalle route che dichiarano `preloadKeep` per ogni voce della cronologia: tornare indietro o avanti a quella voce li mostra di nuovo invece di precaricarli, per i millisecondi indicati da quando sono stati caricati (`preloadKeep: 5 * 60_000`) oppure, con `true`, finché la voce è nella cronologia. Le guard sono comunque eseguite; una nuova voce, un ricaricamento e `refresh()` precaricano di nuovo, e `refresh()` dimentica i valori di tutte le voci: chiamalo dopo un login o un logout. Richiede `withGuards()`."
+}

@@ -10,8 +10,8 @@
         <td>{ naive() }</td>
       </tr>
       <tr>
-        <th>With AbortController</th>
-        <td>{ safe() }</td>
+        <th>resource()</th>
+        <td>{ safe.isLoading() ? 'loading…' : safe()?.name ?? '—' }</td>
       </tr>
     </tbody>
   </table>

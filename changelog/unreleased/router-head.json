@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "`provideRouter(routes, withHead(fn))` gives each page its language and the links and metas of its head (a canonical URL, the alternates in other languages, a description, the metas of Open Graph) from a `HeadContext`: written into `document.head` at each navigation in the browser, and into the page on the server, so that a prerendered page holds them.",
+  "it": "`provideRouter(routes, withHead(fn))` dà a ogni pagina la sua lingua e i link e i meta del suo head (un URL canonico, le alternative in altre lingue, una descrizione, i meta di Open Graph) da un `HeadContext`: scritti in `document.head` a ogni navigazione nel browser, e nella pagina sul server, così una pagina prerenderizzata li contiene."
+}

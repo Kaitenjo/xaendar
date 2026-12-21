@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core"
+  ],
+  "en": "A library of `xaendar.json` without `root`, for example while it is being written, is now ignored instead of making every analysis and completion of the templates fail.",
+  "it": "Una libreria di `xaendar.json` senza `root`, per esempio mentre la si sta scrivendo, viene ora ignorata invece di far fallire ogni analisi e completamento dei template."
+}

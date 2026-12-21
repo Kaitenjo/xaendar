@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "Dev mode no longer logs \"Invalid state transition\" for normal sequences of updates of computed signals.",
+  "it": "In dev mode non viene più loggato \"Invalid state transition\" per normali sequenze di aggiornamento dei computed."
+}

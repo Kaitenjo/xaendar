@@ -3,6 +3,7 @@ my-app/
 ├── xaendar.json        project settings read by the CLI
 ├── tsconfig.json       also used to type-check the templates
 ├── vite.config.ts      plain Vite config: the CLI adds the Xaendar plugins
+├── .gitignore          node_modules, dist, coverage, .vitest, .env
 └── src/
     ├── index.html
     ├── main.ts         installs the Signal polyfill, then loads bootstrap.ts

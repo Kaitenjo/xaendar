@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["router"],
+  "en": "A back or forward the router prevented to run its guards or preloads is no longer lost in Chromium when they answer at once: Chromium refuses the move issued again in the task preventing it, which the router now issues once more in the next task, unless another navigation began meanwhile.",
+  "it": "Un indietro o avanti che il router ha prevenuto per eseguire guard o preload non si perde più in Chromium quando rispondono subito: Chromium rifiuta lo spostamento rilanciato nel task che lo ha prevenuto, e ora il router lo rilancia ancora una volta nel task successivo, a meno che nel frattempo sia iniziata un'altra navigazione."
+}

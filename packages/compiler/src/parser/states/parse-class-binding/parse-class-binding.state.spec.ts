@@ -57,6 +57,12 @@ describe('parseStylingBinding', () => {
     expect(node.classBindings).toEqual([]);
   });
 
+  it('parses a vendor-prefixed style property written in kebab-case or in camelCase, its prefix starting with a hyphen', () => {
+    const [node] = parse('<div style.-webkit-line-clamp="{c}" style.webkitBoxOrient="{o}" style.MozTabSize.px="{t}"></div>');
+
+    expect(node.styleBindings.map(({ property, unit }) => [property, unit])).toEqual([['-webkit-line-clamp', undefined], ['-webkit-box-orient', undefined], ['-moz-tab-size', 'px']]);
+  });
+
   it('keeps class and style without a name as attributes', () => {
     const [node] = parse('<div class="a" style="color: red"></div>');
 

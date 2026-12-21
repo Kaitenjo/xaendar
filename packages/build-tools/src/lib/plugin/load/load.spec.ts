@@ -35,6 +35,7 @@ import { compileServer, getServerDependencies } from '@xaendar/ssr-compiler';
 import type { PluginContext } from 'rolldown';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
+import { clearStyleRegistry, findFailedStyleModules } from '../../registry/style-registry/style-registry';
 import { createStyleModuleSpecifier, createTemplateModuleSpecifier, getImportOrExtract, getMetadataOrExtract } from '../plugin-utils/plugin.utils';
 import { createLoadHook } from './load';
 
@@ -81,12 +82,12 @@ function createPluginContext(consumer: 'client' | 'server' = 'client'): PluginCo
       throw new Error(message);
     }),
     warn: vi.fn(),
-    environment: { config: { consumer } }
+    environment: { name: consumer === 'client' ? 'client' : 'ssr', config: { consumer } }
   } as unknown as PluginContext;
 }
 
 async function load(state: XaendarPluginState, ctx: PluginContext, id: string) {
-  return await createLoadHook(state).call(ctx, id);
+  return await createLoadHook(state).call(ctx, id, { rawId: id, attributes: {} });
 }
 
 beforeEach(() => {
@@ -312,6 +313,22 @@ describe('createLoadHook()', () => {
     expect(result).toEqual({ code: 'export const css = ".a { color: red; }";\n', map: { mappings: '' }, moduleType: 'js' });
   });
 
+  it('compiles the modules the specs of the browser import for the server with the strategy of the server, in the environment of the browser', async () => {
+    const existing = resolvePosixPath('/src/foo', './existing.xd.component.ts');
+    const template = '@import { A } from \'./existing.xd.component.ts\'\n<a-b></a-b>';
+    vi.mocked(compileServer).mockResolvedValue('function render(out) {}');
+    const state = createState({ [TEMPLATE_PATH]: template, [existing]: '', [STYLE_PATH]: '.a { color: red; }' });
+    const ctx = createPluginContext();
+
+    const templateModule = await load(state, ctx, `\0${createTemplateModuleSpecifier(TEMPLATE_PATH, ['items', 'count'], [], true)}`);
+    const styleModule = await load(state, ctx, `\0${createStyleModuleSpecifier(STYLE_PATH, true)}`);
+
+    expect(compileServer).toHaveBeenCalledWith(template, { signals: ['count', 'items'], templateDir: '/src/foo', shadowingMembers: [], customElements: [], cache: expect.any(Object) });
+    expect(compile).not.toHaveBeenCalled();
+    expect(templateModule).toEqual({ code: `import ${JSON.stringify(existing)};\nfunction render(out) {}\n\nexport { render };\n`, map: { mappings: '' }, moduleType: 'js' });
+    expect(styleModule).toEqual({ code: 'export const css = ".a { color: red; }";\n', map: { mappings: '' }, moduleType: 'js' });
+  });
+
   it('raises an error when the template cannot be read', async () => {
     const ctx = createPluginContext();
 
@@ -345,21 +362,27 @@ describe('createLoadHook()', () => {
     expect(result).toEqual({ code: expect.stringContaining('sheet.replaceSync(".a{color:red}");'), map: { mappings: '' }, moduleType: 'js' });
   });
 
-  it('does not minify an unreadable style file even when style minification is enabled', async () => {
-    const ctx = createPluginContext();
-
-    const result = await load({ ...createState({}), minifyStyles: true }, ctx, STYLE_MODULE_ID);
-
-    expect(result).toEqual({ code: 'export const sheet = undefined;\n', map: { mappings: '' }, moduleType: 'js' });
+  it.each([false, true])('raises an error when the style file cannot be read, deleted once its component compiled (minified: %s)', async (minifyStyles) => {
+    await expect(load({ ...createState({}), minifyStyles }, createPluginContext(), STYLE_MODULE_ID)).rejects.toThrow(`Could not find style at ${STYLE_PATH}`);
+    await expect(load(createState({}), createPluginContext('server'), STYLE_MODULE_ID)).rejects.toThrow(`Could not find style at ${STYLE_PATH}`);
   });
 
-  it('exports an undefined stylesheet when the style file cannot be read, still watching it', async () => {
-    const ctx = createPluginContext();
+  it('registers a style module failing to load in its environment, which watches no file, and forgets it once it loads', async () => {
+    const failing = `\0${createStyleModuleSpecifier('/src/foo/foo.unknown')}`;
+    clearStyleRegistry();
+    try {
+      await expect(load(createState({}), createPluginContext(), STYLE_MODULE_ID)).rejects.toThrow(`Could not find style at ${STYLE_PATH}`);
+      await expect(load(createState({ '/src/foo/foo.unknown': '' }), createPluginContext('server'), failing)).rejects.toThrow('Failed to compile style - /src/foo/foo.unknown');
 
-    const result = await load(createState({}), ctx, STYLE_MODULE_ID);
+      expect(findFailedStyleModules('client')).toEqual(new Map([[STYLE_MODULE_ID, STYLE_PATH]]));
+      expect(findFailedStyleModules('ssr')).toEqual(new Map([[failing, '/src/foo/foo.unknown']]));
 
-    expect(result).toEqual({ code: 'export const sheet = undefined;\n', map: { mappings: '' }, moduleType: 'js' });
-    expect(ctx.addWatchFile).toHaveBeenCalledWith(STYLE_PATH);
+      await load(createState({ [STYLE_PATH]: '.a {}' }), createPluginContext(), STYLE_MODULE_ID);
+
+      expect(findFailedStyleModules('client')).toEqual(new Map());
+    } finally {
+      clearStyleRegistry();
+    }
   });
 
   it('raises an error when the style compilation fails', async () => {

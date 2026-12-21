@@ -7,7 +7,8 @@ import type { FormError } from './form-error.type';
  */
 export type FormFieldTarget = {
   /**
-   * The form holding the field when the directive started, whose reset makes it untouched and pristine.
+   * The form owning the field now, read at each reset, whose reset makes it untouched and pristine: the one holding it,
+   * or the one its `form` attribute names, also when it is rendered after the field or the field was moved into it.
    */
   readonly form: HTMLFormElement | null;
   /**
@@ -16,6 +17,13 @@ export type FormFieldTarget = {
    * @returns The value.
    */
   value(): unknown;
+  /**
+   * Tells whether the browser validates the field, as `willValidate` does: not when it is disabled, by its own
+   * attribute or by a `<fieldset disabled>` holding it. Read from a signal so that the validation follows it.
+   *
+   * @returns `true` when the field is validated.
+   */
+  willValidate(): boolean;
   /**
    * Gives the errors the field finds itself: the constraints of a native field, the validators of a component.
    *
@@ -43,4 +51,17 @@ export type FormFieldTarget = {
    * @param on - Whether the field has it.
    */
   writeState(state: string, on: boolean): void;
+  /**
+   * Stops following the field, as the directive is destroyed, removing the states it showed to CSS.
+   */
+  destroy(): void;
+  /**
+   * Stops following what outside of the component holding the field would hold it, as that component is removed with
+   * the DOM APIs; nothing for a field following nothing outside.
+   */
+  suspend?(): void;
+  /**
+   * Follows the field again as the component holding it is inserted again.
+   */
+  resume?(): void;
 };

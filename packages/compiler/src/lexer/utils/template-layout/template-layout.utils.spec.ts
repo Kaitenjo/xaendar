@@ -8,6 +8,16 @@ import { parseTemplateLayout } from './template-layout.utils';
 type ElementAtom = Extract<LayoutAtom, { kind: 'element' }>;
 
 describe('parseTemplateLayout', () => {
+  it.each([
+    ['the content of elements', (depth: number) => `${'<div>'.repeat(depth)}x${'</div>'.repeat(depth)}`, 519],
+    ['the content of blocks', (depth: number) => `${'@if (a) {'.repeat(depth)}x${'}'.repeat(depth)}`, 519],
+    ['the braces of conditional bindings', (depth: number) => `<div ${'@if (a) {'.repeat(depth)}title="x"${'}'.repeat(depth)}></div>`, 518],
+    ['the parentheses of directives', (depth: number) => `<div ${'@@a('.repeat(depth)}b="x"${')'.repeat(depth)}></div>`, 518]
+  ])('reads %s nested into one another up to a limit, past which the layout is not read', (_name, nest, deepest) => {
+    expect(parseTemplateLayout(nest(deepest))).toBeDefined();
+    expect(parseTemplateLayout(nest(deepest + 1))).toBeUndefined();
+  });
+
   it('reads text, interpolations and comments, with the whitespace as written', () => {
     expect(parseTemplateLayout('  Hello { name }!\n<!-- note -->\n')).toEqual([
       { kind: 'text', value: '  Hello ' },
@@ -192,6 +202,19 @@ describe('parseTemplateLayout', () => {
     }]);
   });
 
+  it('reads an @await with its resources and the blocks following it in any order, each one once', () => {
+    const text = (value: string) => [{ kind: 'text', value }];
+    expect(parseTemplateLayout('@await (user, posts) {a} @error (error) {c} @loading {b}')).toEqual([{
+      kind: 'block',
+      keyword: 'await',
+      branches: [
+        { keyword: 'await', condition: 'user, posts', body: text('a') },
+        { keyword: 'error', condition: 'error', body: text('c') },
+        { keyword: 'loading', body: text('b') }
+      ]
+    }]);
+  });
+
   it('reads a @hydrate with its triggers as written', () => {
     expect(parseTemplateLayout('@hydrate (idle, when ready()) {x}')).toEqual([
       { kind: 'block', keyword: 'hydrate', branches: [{ keyword: 'hydrate', condition: 'idle, when ready()', body: [{ kind: 'text', value: 'x' }] }] }
@@ -213,6 +236,214 @@ describe('parseTemplateLayout', () => {
     ]);
   });
 
+  it('reads a @ and a * written in a name as the lexer does: characters of the name, which open an item only where one starts', () => {
+    expect(parseTemplateLayout('<p a@@tip @@tip@@tip @@a*b(x="1") *when@x c*d="3" id="a"@@e\u00A0@@f></p>')).toEqual([{
+      kind: 'element',
+      name: 'p',
+      selfClosing: false,
+      items: [
+        { kind: 'attribute', name: 'a@@tip' },
+        { kind: 'directive', prefix: '@@', name: 'tip@@tip' },
+        { kind: 'directive', prefix: '@@', name: 'a*b', items: [{ kind: 'attribute', name: 'x', value: '1' }] },
+        { kind: 'directive', prefix: '*', name: 'when@x' },
+        { kind: 'attribute', name: 'c*d', value: '3' },
+        { kind: 'attribute', name: 'id', value: 'a' },
+        { kind: 'directive', prefix: '@@', name: 'e\u00A0@@f' }
+      ],
+      children: []
+    }]);
+    expect(parseTemplateLayout('<p class="x"\u00A0@@tip @if (a) { b@c }></p>')).toEqual([{
+      kind: 'element',
+      name: 'p',
+      selfClosing: false,
+      items: [
+        { kind: 'attribute', name: 'class', value: 'x' },
+        { kind: 'attribute', name: '\u00A0@@tip' },
+        { kind: 'block', keyword: 'if', branches: [{ keyword: 'if', condition: 'a', body: [{ kind: 'attribute', name: 'b@c' }] }] }
+      ],
+      children: []
+    }]);
+  });
+
+  it('reads a no-break space as the lexer does: a character of a name, the content of a text, never a space of the layout', () => {
+    expect(parseTemplateLayout('<p a\u00A0b="1"\tc\n#d>\u00A0</p >')).toEqual([{
+      kind: 'element',
+      name: 'p',
+      selfClosing: false,
+      items: [{ kind: 'attribute', name: 'a\u00A0b', value: '1' }, { kind: 'attribute', name: 'c' }, { kind: 'ref', name: 'd' }],
+      children: [{ kind: 'text', value: '\u00A0' }]
+    }]);
+    expect(parseTemplateLayout('@switch (a) {\f@default never\t; }')).toEqual([{ kind: 'block', keyword: 'switch', expression: 'a', branches: [{ keyword: 'default', never: true }] }]);
+    // The text between the } of an @if and an @else makes the @else an orphan, and a text is no case of a @switch
+    expect(parseTemplateLayout('@if (a) { x }\u00A0@else { y }')).toBeUndefined();
+    expect(parseTemplateLayout('@switch (a) {\u00A0@case (1) { x } }')).toBeUndefined();
+    expect(parseTemplateLayout('@switch (a) { @default\u00A0never; }')).toBeUndefined();
+  });
+
+  describe('a comment written where the lexer passes over it', () => {
+    it('reads the comments written among the items of a tag, each with the spaces between it and the item it follows on its line', () => {
+      const [element] = parseTemplateLayout('<p <!-- first -->\n a="1"   <!-- after a -->\n <!-- own line --> b <!-- after b -->\n c="2"<!-- glued -->></p>') as [ElementAtom];
+
+      expect(element.items).toEqual([
+        // After the name of the tag: on the first line of the items
+        { kind: 'comment', value: '<!-- first -->' },
+        { kind: 'attribute', name: 'a', value: '1' },
+        { kind: 'comment', value: '<!-- after a -->', gap: '   ' },
+        { kind: 'comment', value: '<!-- own line -->' },
+        { kind: 'attribute', name: 'b' },
+        { kind: 'comment', value: '<!-- after b -->', gap: ' ' },
+        { kind: 'attribute', name: 'c', value: '2' },
+        { kind: 'comment', value: '<!-- glued -->', gap: '' }
+      ]);
+    });
+
+    it('reads the ones in the parentheses of a directive and in the braces of a conditional binding', () => {
+      const [element] = parseTemplateLayout('<p @@tip(<!-- a --> text="x" <!-- b -->) @if (c) { <!-- d -->\n hidden\t<!-- e -->\n } (click)="go()"<!-- f --> #ref <!-- g --> />') as [ElementAtom];
+
+      expect(element.items).toEqual([
+        {
+          kind: 'directive',
+          prefix: '@@',
+          name: 'tip',
+          items: [{ kind: 'comment', value: '<!-- a -->' }, { kind: 'attribute', name: 'text', value: 'x' }, { kind: 'comment', value: '<!-- b -->', gap: ' ' }]
+        },
+        {
+          kind: 'block',
+          keyword: 'if',
+          branches: [{
+            keyword: 'if',
+            condition: 'c',
+            body: [{ kind: 'comment', value: '<!-- d -->' }, { kind: 'attribute', name: 'hidden' }, { kind: 'comment', value: '<!-- e -->', gap: '\t' }]
+          }]
+        },
+        { kind: 'event', name: 'click', value: 'go()' },
+        { kind: 'comment', value: '<!-- f -->', gap: '' },
+        { kind: 'ref', name: 'ref' },
+        { kind: 'comment', value: '<!-- g -->', gap: ' ' }
+      ]);
+    });
+
+    it.each([
+      ['an attribute', '<p a<!-- c -->b="1"></p>'],
+      ['an attribute followed by a space', '<p a<!-- c --> b></p>'],
+      ['an attribute followed by its value', '<p a<!-- c -->="1"></p>'],
+      ['an element ref', '<p #a<!-- c -->></p>'],
+      ['an attribute of a directive', '<p @@tip(a<!-- c -->)></p>'],
+      ['an attribute of a conditional binding', '<p @if (a) { hidden<!-- c --> }></p>']
+    ])('does not read one written right after the name of %s, which the lexer reads on after it', (_name, source) => {
+      expect(parseTemplateLayout(source)).toBeUndefined();
+    });
+
+    it('reads the ones between the cases of a @switch with the case they precede, the ones after the last case with the block', () => {
+      const source = [
+        '@switch (a) {   <!-- first -->',
+        '  <!-- second -->',
+        '  @case (1)  <!-- stacked -->',
+        '  @case (2) { x }\t<!-- after 2 --> <!-- again -->',
+        '  @default never;  <!-- after never -->',
+        '  <!-- last -->',
+        '}'
+      ].join('\n');
+
+      expect(parseTemplateLayout(source)).toEqual([{
+        kind: 'block',
+        keyword: 'switch',
+        expression: 'a',
+        branches: [
+          // After the { of the @switch: on the first line of its cases
+          { keyword: 'case', condition: '1', comments: [{ kind: 'comment', value: '<!-- first -->' }, { kind: 'comment', value: '<!-- second -->' }], newLine: true },
+          { keyword: 'case', condition: '2', body: [{ kind: 'text', value: ' x ' }], comments: [{ kind: 'comment', value: '<!-- stacked -->', gap: '  ' }], newLine: true },
+          {
+            keyword: 'default',
+            never: true,
+            comments: [{ kind: 'comment', value: '<!-- after 2 -->', gap: '\t' }, { kind: 'comment', value: '<!-- again -->', gap: ' ' }],
+            newLine: true
+          }
+        ],
+        trailingComments: [{ kind: 'comment', value: '<!-- after never -->', gap: '  ' }, { kind: 'comment', value: '<!-- last -->' }]
+      }]);
+    });
+
+    it('reads the ones between the cases of a @switch that is a conditional binding', () => {
+      const [element] = parseTemplateLayout('<p @switch (a) { <!-- b --> @case (1) { hidden } <!-- c --> @default { id="x" } <!-- d --> }></p>') as [ElementAtom];
+
+      expect(element.items).toEqual([{
+        kind: 'block',
+        keyword: 'switch',
+        expression: 'a',
+        branches: [
+          { keyword: 'case', condition: '1', body: [{ kind: 'attribute', name: 'hidden' }], comments: [{ kind: 'comment', value: '<!-- b -->' }], newLine: false },
+          { keyword: 'default', body: [{ kind: 'attribute', name: 'id', value: 'x' }], comments: [{ kind: 'comment', value: '<!-- c -->', gap: ' ' }], newLine: false }
+        ],
+        trailingComments: [{ kind: 'comment', value: '<!-- d -->', gap: ' ' }]
+      }]);
+    });
+
+    it('reads the ones between the branches of a block with the branch they precede, and whether it is written on a new line', () => {
+      expect(parseTemplateLayout('@if (a) {x} <!-- b --> @else if (c) {y}\n<!-- d -->\n@else {z}')).toEqual([{
+        kind: 'block',
+        keyword: 'if',
+        branches: [
+          { keyword: 'if', condition: 'a', body: [{ kind: 'text', value: 'x' }] },
+          { keyword: 'else if', condition: 'c', body: [{ kind: 'text', value: 'y' }], comments: [{ kind: 'comment', value: '<!-- b -->', gap: ' ' }], newLine: false },
+          { keyword: 'else', body: [{ kind: 'text', value: 'z' }], comments: [{ kind: 'comment', value: '<!-- d -->' }], newLine: true }
+        ]
+      }]);
+    });
+
+    it.each([
+      ['a @for', '@for (a of b; track a) {x}', 'for', 'a of b; track a', 'empty'],
+      ['a @client', '@client {x}', 'client', undefined, 'placeholder'],
+      ['a @try', '@try {x}', 'try', undefined, 'catch'],
+      ['a @defer', '@defer {x}', 'defer', undefined, 'loading']
+    ])('reads the ones before the branch following %s', (_name, first, keyword, condition, following) => {
+      expect(parseTemplateLayout(`${first} <!-- a -->\n@${following} {y}`)).toEqual([{
+        kind: 'block',
+        keyword,
+        branches: [
+          condition === undefined ? { keyword, body: [{ kind: 'text', value: 'x' }] } : { keyword, condition, body: [{ kind: 'text', value: 'x' }] },
+          { keyword: following, body: [{ kind: 'text', value: 'y' }], comments: [{ kind: 'comment', value: '<!-- a -->', gap: ' ' }], newLine: true }
+        ]
+      }]);
+    });
+
+    it('leaves the ones after a block that no branch follows to what holds the block', () => {
+      expect(parseTemplateLayout('@if (a) {x} <!-- b --> <i></i>@for (c of d) {y}<!-- e -->')).toEqual([
+        { kind: 'block', keyword: 'if', branches: [{ keyword: 'if', condition: 'a', body: [{ kind: 'text', value: 'x' }] }] },
+        { kind: 'text', value: ' ' },
+        { kind: 'comment', value: '<!-- b -->' },
+        { kind: 'text', value: ' ' },
+        { kind: 'element', name: 'i', selfClosing: false, items: [], children: [] },
+        { kind: 'block', keyword: 'for', branches: [{ keyword: 'for', condition: 'c of d', body: [{ kind: 'text', value: 'y' }] }] },
+        { kind: 'comment', value: '<!-- e -->' }
+      ]);
+
+      const [element] = parseTemplateLayout('<p @if (a) { hidden } <!-- b --> id="x"></p>') as [ElementAtom];
+
+      expect(element.items).toEqual([
+        { kind: 'block', keyword: 'if', branches: [{ keyword: 'if', condition: 'a', body: [{ kind: 'attribute', name: 'hidden' }] }] },
+        { kind: 'comment', value: '<!-- b -->', gap: ' ' },
+        { kind: 'attribute', name: 'id', value: 'x' }
+      ]);
+    });
+
+    it('ends a comment where the lexer does, at the first --> written after its <!--', () => {
+      expect(parseTemplateLayout('<!--> a --><p <!---> b --> c></p>')).toEqual([
+        { kind: 'comment', value: '<!--> a -->' },
+        { kind: 'element', name: 'p', selfClosing: false, items: [{ kind: 'comment', value: '<!---> b -->' }, { kind: 'attribute', name: 'c' }], children: [] }
+      ]);
+      expect(parseTemplateLayout('<!-->')).toBeUndefined();
+      expect(parseTemplateLayout('<!--->')).toBeUndefined();
+    });
+  });
+
+  it('reads the closing tag of an element naming a scope, written with the scope or with its name alone', () => {
+    expect(parseTemplateLayout('<legacy:acme-button>a</acme-button><legacy:acme-button>b</legacy:acme-button>')).toEqual([
+      { kind: 'element', name: 'legacy:acme-button', closingName: 'acme-button', selfClosing: false, items: [], children: [{ kind: 'text', value: 'a' }] },
+      { kind: 'element', name: 'legacy:acme-button', selfClosing: false, items: [], children: [{ kind: 'text', value: 'b' }] }
+    ]);
+  });
+
   it('reads a template that does not compile as long as its tags and blocks are closed', () => {
     expect(parseTemplateLayout('<p>{ 1 +', )).toBeUndefined();
     expect(parseTemplateLayout('<unknown-tag nope="{ }">{ ?? }</unknown-tag>')).toBeDefined();
@@ -223,10 +454,27 @@ describe('parseTemplateLayout', () => {
     ['a closing tag that closes no element', '</p>'],
     ['an element that is not closed', '<p>text'],
     ['an element closed by another one', '<p></b>'],
+    ['an element naming a scope closed by another one', '<legacy:acme-button></acme-link>'],
+    ['an element naming a scope closed by the one of another scope', '<legacy:acme-button></other:acme-button>'],
+    ['an element naming a scope closed by its scope', '<legacy:acme-button></legacy>'],
     ['a closing tag that is not closed', '<p></p'],
     ['a closing tag that is not terminated', '<p></p <b>'],
     ['a name that is missing', '<>'],
     ['a comment that is not closed', '<!-- note'],
+    ['a comment that is not closed among the items of a tag', '<p a="1" <!-- note ></p>'],
+    ['a comment that is not closed after a block', '@if (a) { } <!-- note'],
+    ['a comment that is not closed after the values of a case', '@switch (a) { @case (1) <!-- note'],
+    ['a comment between a keyword and its condition', '@if <!-- note --> (a) { }'],
+    ['a comment between a condition and its braces', '@if (a) <!-- note --> { }'],
+    ['a comment between the values of a case and its braces', '@switch (a) { @case (1) <!-- note --> { } }'],
+    ['a comment between a keyword and its braces', '@if (a) { } @else <!-- note --> { }'],
+    ['a comment between an attribute and its value', '<p a=<!-- note -->"1"></p>'],
+    ['a comment in the name of a directive', '<p @@ti<!-- note -->p></p>'],
+    ['a comment after the name of a directive', '<p @@tip<!-- a > b -->></p>'],
+    ['a comment after the name of a directive, before its bindings', '<p *whe<!-- note -->n(value="{ok}")></p>'],
+    ['a comment after the name of a directive, before another item', '<p @@tip<!-- a > b --> id="a"></p>'],
+    ['a comment after an @ written in a name', '<p a@<!-- note -->b></p>'],
+    ['a comment between the type arguments of a directive and its bindings', '<p @@tip<string><!-- note -->(a="1")></p>'],
     ['an interpolation that is not closed', '{ a'],
     ['a block that is not closed', '@if (a) { text'],
     ['a keyword that opens no block', '@foo (a) { }'],
@@ -238,6 +486,8 @@ describe('parseTemplateLayout', () => {
     ['a @try as a conditional binding', '<p @try { id="x" } @catch { }></p>'],
     ['a @defer as a conditional binding', '<p @defer (idle) { id="x" }></p>'],
     ['a @loading declared twice', '@defer (idle) { a } @loading { b } @loading { c }'],
+    ['an @await without its resources', '@await { a }'],
+    ['an @await as a conditional binding', '<p @await (a) { id="x" }></p>'],
     ['a @placeholder without a @client', '@placeholder { a }'],
     ['a condition that is not between parentheses', '@switch a { }'],
     ['a condition that is not closed', '@if (a { }'],

@@ -14,10 +14,15 @@ import { SERVER_RESOLVE_OPTIONS, toStatements } from '../../utils/server-code/se
  *
  * A native element with only static and expression attributes, the most common case, is written as HTML, each attribute
  * bound to an expression written when it is rendered by `_ssrAttribute`, which escapes its value and leaves it out for
- * `null` and `undefined`, as the client removes it. An element with a `style`, which the runtime moves into the `<style>`
- * of its tree since a `Content-Security-Policy` blocks the `style` attributes of the HTML, toggling classes, with
- * conditional bindings or applying custom directives writes its start tag through `_ssrStartTag`, which applies the bindings and the directives as the client
- * applies them, receiving a constant of the module describing the element (`div0$element`), whose expressions are
+ * `null` and `undefined`, as the client removes it. An element with a `style`, static or bound, which the runtime moves
+ * into the `<style>` of its tree since a `Content-Security-Policy` blocks the `style` attributes of the HTML, with a
+ * `class` or a `part` bound to an expression, whose value the styling setter reads as the client does (see
+ * {@link hasRuntimeAttribute}), toggling classes or parts, setting style properties, with conditional bindings or
+ * applying custom directives writes its start tag through `_ssrStartTag`, which applies the bindings and the directives
+ * as the client applies them, an autonomous custom element of another library (a foreign element, declared in the
+ * `customElements` of `xaendar.json`) through `_ssrForeignElement`, which also writes the content its class may render
+ * on the server, such as the page of `<xd-router-outlet>`, unless its children are given (`children: true`), receiving a constant of the module describing the element (`div0$element`), whose
+ * expressions are
  * functions of the module named after the element and called with the component and the context, and a component through
  * `_ssrComponent`, which renders it, `_ssrIsland` for an interactive one a static template renders, or
  * `_ssrClientComponent` for one rendering only in the browser, whose class may not be there. The components the light DOM
@@ -51,7 +56,7 @@ import { SERVER_RESOLVE_OPTIONS, toStatements } from '../../utils/server-code/se
 export function generateServerElement(node: ElementNode, parent: ServerParent, index: string, generatorContext: GeneratorContext, generateChildren: GenerateChildren, last = false): ServerTransitionResult {
   const { tagName } = node;
   const id = getElementIdentifier(node, parent.id, index);
-  const childrenNamespace = getChildrenNamespace(tagName, getElementNamespace(tagName, generatorContext.namespace));
+  const childrenNamespace = getChildrenNamespace(tagName, getElementNamespace(tagName, generatorContext.namespace), node.attributes);
   const childrenParent: ServerParent = { id, tag: tagName, end: true };
   const { content } = node;
   if (!isStructuralElement(node)) {
@@ -115,7 +120,10 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
   const isHtml = getElementNamespace(tagName, generatorContext.namespace) === 'html';
   // The name its component is looked up by: the `is` of a customized built-in element, the tag name of any other element
   const selector = getElementSelector(node);
-  const isComponent = isCustomElementSelector(selector) && !generatorContext.isForeignElement(selector);
+  const isCustomElement = isCustomElementSelector(selector);
+  const isComponent = isCustomElement && !generatorContext.isForeignElement(selector);
+  // An autonomous custom element of another library may render its content on the server (see `_ssrForeignElement`)
+  const isForeign = isCustomElement && !isComponent && !node.is;
   // Only a native element applies its custom directives on the server
   const withDirectives = !isComponent;
   orderDirectives(node);
@@ -133,7 +141,7 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
   const leadingNewline = isHtml && dropsLeadingNewline(tagName);
   let runtimeStartTag = false;
   let lightDom = false;
-  if (isComponent || classBindings.length || styleBindings.length || partBindings.length || conditionalBindings.length || directives?.length || hasStyleAttribute(attributes)) {
+  if (isComponent || isForeign || classBindings.length || styleBindings.length || partBindings.length || conditionalBindings.length || directives?.length || hasRuntimeAttribute(attributes)) {
     const descriptors = mapBindings(node, owner, isComponent ? selector : undefined);
     appendSubmitMark(descriptors, node);
     const members = [`tagName: '${tagName}'`];
@@ -158,6 +166,11 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
     if (isComponent) {
       appendList(members, 'templates', mapContentTemplates(node, generatorContext, true));
     }
+
+    // Given children, a foreign element writes them instead of the content of its class
+    if (isForeign && children.length) {
+      members.push('children: true');
+    }
     const clientComponent = isComponent ? generatorContext.getClientComponent(selector) : undefined;
     if (!clientComponent && directives?.length) {
       appendList(members, 'directives', directives);
@@ -165,7 +178,7 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
 
     const element = generatorContext.declareConstant(`${id}$element`, toObjectLiteral(members));
     const options = clientComponent ? `, ${generatorContext.declareConstant(`${id}$client`, toClientOptions(clientComponent, generatorContext))}` : '';
-    const call = `${getStartTagWriter(selector, isComponent, generatorContext)}(out, context, ${element}${options})`;
+    const call = `${isForeign ? '_ssrForeignElement' : getStartTagWriter(selector, isComponent, generatorContext)}(out, context, ${element}${options})`;
     // A component the server constructs is the parent of the components its light DOM renders, as in the browser
     lightDom = isComponent && !clientComponent && hasStatement(children);
     pieces.push({ statement: lightDom ? `const ${id}$parent = _ssrEnterLightDom(${call});` : `${call};` });
@@ -223,14 +236,18 @@ function hasStatement(children: readonly ServerCodePiece[]): boolean {
 }
 
 /**
- * Tells whether an element has a `style` attribute, static or bound: the runtime writes it, moving it into the `<style>`
- * of the tree of the element, which a `Content-Security-Policy` allows by its nonce (see `_ssrStartTag`).
+ * Tells whether an element has an attribute only the runtime writes as the browser does:
+ * - `style`, static or bound, which it moves into the `<style>` of the tree of the element, which a
+ *   `Content-Security-Policy` allows by its nonce (see `_ssrStartTag`);
+ * - `class` or `part` bound to an expression, whose value the styling setter reads as the client does (its tokens, `false`
+ *   and `true` as texts), while `_ssrAttribute` reads it as the value of any attribute (`false` no attribute, the text
+ *   as it is): the browser adopting the element would write another `class`.
  *
  * @param attributes - The attributes of the element.
- * @returns `true` when one of them is `style`.
+ * @returns `true` when one of them is `style`, or a bound `class` or `part`.
  */
-function hasStyleAttribute(attributes: readonly AttributeNode[]): boolean {
-  return attributes.some(({ name }) => name === 'style');
+function hasRuntimeAttribute(attributes: readonly AttributeNode[]): boolean {
+  return attributes.some(({ name, value }) => name === 'style' || ((name === 'class' || name === 'part') && typeof value !== 'string'));
 }
 
 /**

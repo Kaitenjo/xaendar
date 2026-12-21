@@ -63,3 +63,11 @@
 } @error (error) {                                         <!-- optional: the modules failed to load -->
   <p>Not available</p>
 }
+
+@await (user, posts) {                                     <!-- resource() values, read without undefined -->
+  <p>{ user().name }: { posts().length } posts</p>
+} @loading {                                               <!-- optional: while one loads -->
+  <p>Loading…</p>
+} @error (error) {                                         <!-- optional: the error of the first one failing -->
+  <p>Not available</p>
+}

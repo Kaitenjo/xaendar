@@ -18,15 +18,15 @@ describe('typeCheckIf', () => {
   it('declares the element refs of each branch at its start, in a scope of its own, so that two branches can declare the same name', () => {
     expect(run('@if (a) { <input #field /> } @else if (b) { <p #text></p> } @else { <select #field /> }')).toEqual([
       'if (root.a) {',
-      '  let field!: (HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : HTMLElement);',
+      '  let field!: (globalThis.HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : globalThis.HTMLElement);',
       '  child;',
       '}',
       'else if (root.b) {',
-      '  let text!: (HTMLElementTagNameMap extends { \'p\': infer Type } ? Type : HTMLElement);',
+      '  let text!: (globalThis.HTMLElementTagNameMap extends { \'p\': infer Type } ? Type : globalThis.HTMLElement);',
       '  child;',
       '}',
       'else {',
-      '  let field!: (HTMLElementTagNameMap extends { \'select\': infer Type } ? Type : HTMLElement);',
+      '  let field!: (globalThis.HTMLElementTagNameMap extends { \'select\': infer Type } ? Type : globalThis.HTMLElement);',
       '  child;',
       '}'
     ]);

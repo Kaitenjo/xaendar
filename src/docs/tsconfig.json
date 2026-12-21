@@ -26,10 +26,18 @@
       "@xaendar/core/testing": ["../../packages/core/src/testing/index.ts"],
       "@xaendar/di": ["../../packages/di/src/public-api"],
       "@xaendar/directives": ["../../packages/directives/src/public-api"],
+      "@xaendar/directives/testing": ["../../packages/directives/src/testing/index"],
       "@xaendar/forms": ["../../packages/forms/src/public-api"],
+      "@xaendar/forms/testing": ["../../packages/forms/src/testing/index"],
+      "@xaendar/http": ["../../packages/http/src/public-api"],
+      "@xaendar/i18n": ["../../packages/i18n/src/public-api"],
+      "@xaendar/router": ["../../packages/router/src/public-api"],
+      "@xaendar/router/testing": ["../../packages/router/src/testing/index"],
+      "@xaendar/router-directives": ["../../packages/router-directives/src/public-api"],
       "@xaendar/signals": ["../../packages/signals/src/public-api"],
       "@xaendar/ssr": ["../../packages/ssr/src/public-api"],
       "@xaendar/ssr/dom": ["../../packages/ssr/src/dom/index"],
+      "@xaendar/ssr/testing": ["../../packages/ssr/src/testing/index"],
       "@xaendar/types": ["../../packages/types/src/public-api"]
     }
   },

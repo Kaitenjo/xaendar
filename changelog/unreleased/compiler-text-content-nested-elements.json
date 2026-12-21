@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler"
+  ],
+  "en": "Elements and blocks are now rejected at any depth inside a `<textarea>`, a `<title>`, a `<noscript>` or a raw text element, whose content the browser reads as text (`<textarea><b>@if (a) { x }</b></textarea>` compiled before), and a `<plaintext>`, which the browser never closes, is rejected too.",
+  "it": "Elementi e blocchi ora vengono rifiutati a qualunque profondità dentro un `<textarea>`, un `<title>`, un `<noscript>` o un elemento raw text, il cui contenuto il browser legge come testo (`<textarea><b>@if (a) { x }</b></textarea>` prima compilava), e viene rifiutato anche un `<plaintext>`, che il browser non chiude mai."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "`buildLibrary` and `xd build` now refuse an `outDir` that holds the library or the workspace, or lies outside the workspace, since the build empties it first: before, such a folder was emptied without warning (an `outDir` of `.` deleted the whole workspace). Choose a folder of its own inside the workspace, such as `dist/<library>`.",
+  "it": "`buildLibrary` e `xd build` ora rifiutano un `outDir` che contiene la libreria o il workspace, o che si trova fuori dal workspace, perché la build lo svuota prima di scriverlo: prima una cartella simile veniva svuotata senza avvisi (un `outDir` uguale a `.` cancellava l'intero workspace). Scegli una cartella dedicata dentro il workspace, come `dist/<library>`."
+}

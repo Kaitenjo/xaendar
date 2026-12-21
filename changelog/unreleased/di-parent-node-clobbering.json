@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["di"],
+  "en": "The lookup of a value no longer follows a `parentNode` shadowed by the page: a form control named `parentNode` (`<input name=\"parentNode\">`) made the lookup from inside its form turn for good, freezing the page, and a form named `parentNode` gave the document a parent. Elements named `localName` or `nodeType` no longer hide what a form or a document is either. Markup injected into a page could do it.",
+  "it": "La ricerca di un valore non segue più un `parentNode` oscurato dalla pagina: un controllo di form chiamato `parentNode` (`<input name=\"parentNode\">`) faceva girare all'infinito la ricerca dall'interno del suo form, bloccando la pagina, e un form chiamato `parentNode` dava un genitore al documento. Nemmeno gli elementi chiamati `localName` o `nodeType` nascondono più che cosa sono un form o un documento. Bastava del markup iniettato in una pagina."
+}

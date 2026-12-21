@@ -11,4 +11,12 @@ export type Effect = Signal.Computed<void> & {
    * Disposes the effect: it calls `onCleanup`, then stops watching, so the callback never runs again.
    */
   dispose(): void;
+  /**
+   * Suspends the effect: it stops watching, keeping its watcher, so that nothing holds it nor runs it until it resumes.
+   */
+  suspend(): void;
+  /**
+   * Resumes a suspended effect: it watches it again and runs it at once when a signal it read changed meanwhile.
+   */
+  resume(): void;
 };

@@ -17,12 +17,12 @@ const errorsOf = (template: string, ast: ASTNode[] = parse(template)) => checkVa
   return [message, template.slice(start, end)];
 });
 
-const readBefore = (name: string) => `"${name}" is read before the element it names is created: only an event handler can read an element ref declared after it`;
+const readBefore = (name: string) => `"${name}" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it`;
 const readByTrack = (name: string) => `The track expression of a @for cannot read the element ref "${name}": it only reads the item of the @for and its implicit variables`;
 
 describe('checkVariableOrder', () => {
   it('accepts the reads of an element ref after its element, in its own bindings and in its children', () => {
-    expect(errorsOf('<input value="{ field.placeholder }" #field title="{ field.value }"><b>{ field.value }</b></input><p>{ field.value }</p>')).toBeUndefined();
+    expect(errorsOf('<output name="{ field.name }" #field title="{ field.value }"><b>{ field.value }</b></output><p>{ field.value }</p>')).toBeUndefined();
   });
 
   it('accepts the reads of the event handlers, which run once the template is rendered', () => {
@@ -44,9 +44,8 @@ describe('checkVariableOrder', () => {
     expect(errorsOf('<p>{ format(value as field) }</p><input #field />')).toBeUndefined();
   });
 
-  it('keeps the first declaration of a name declared twice in a scope, which TypeScript reports', () => {
-    expect(errorsOf('<input #field /><p>{ field.value }</p><select #field />')).toBeUndefined();
-    expect(errorsOf('@for (item of items(); track item) { <p>{ item }</p><input #item /> }')).toBeUndefined();
+  it('accepts templates sharing a name, as the columns given to a table do', () => {
+    expect(errorsOf('<a-table><template column()>{ a }</template><template column()>{ a }</template></a-table>@let a = 1;')).toBeUndefined();
   });
 
   it('reports a read in a shorthand property', () => {
@@ -81,6 +80,13 @@ describe('checkVariableOrder', () => {
       ]);
     });
 
+    it('checks the values of the cases of a @switch in the enclosing scope, read before any case renders', () => {
+      expect(errorsOf('@switch (title) { @case (\'a\', box.value) { a } @case (later) { b } @default { c } }<input #box />@let later = 1;')).toEqual([
+        [readBefore('box'), 'box'],
+        ['"later" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it', 'later']
+      ]);
+    });
+
     it('checks the iterable of a @for in the enclosing scope, and its body in the scope of the loop, where its variables exist from the start', () => {
       expect(errorsOf('@for (item of field.items; track item; index = $index) { <p>{ item } { index } { $odd } { row.value }</p><input #row /> }<input #field />')).toEqual([
         [readBefore('field'), 'field'],
@@ -102,7 +108,6 @@ describe('checkVariableOrder', () => {
         [readBefore('other'), 'other']
       ]);
       expect(errorsOf('@try { } @catch { <input #inner /><p>{ inner.value }</p> }')).toBeUndefined();
-      expect(errorsOf('@try { } @catch (error) { <p>{ error }</p><input #error /> }')).toBeUndefined();
     });
 
     it('checks the expression of when of a @hydrate in the enclosing scope, and its content in a scope of its own', () => {
@@ -114,6 +119,23 @@ describe('checkVariableOrder', () => {
       expect(errorsOf(template)).toEqual([
         [readBefore('field'), 'field'],
         [readBefore('inner'), 'inner']
+      ]);
+    });
+
+    it('checks the resources of an @await in the enclosing scope, and its content and each block following it in a scope of its own', () => {
+      const template = [
+        '@await (field.value, other) { <p>{ a.value }</p><input #a /> }',
+        ' @loading { <p>{ b.value }</p><input #b /> }',
+        ' @error (error) { <p>{ error } { c.value }</p><input #c /> }',
+        '<input #field />',
+        '@await (field.value) { x }'
+      ].join('');
+
+      expect(errorsOf(template)).toEqual([
+        [readBefore('field'), 'field'],
+        [readBefore('a'), 'a'],
+        [readBefore('b'), 'b'],
+        [readBefore('c'), 'c']
       ]);
     });
 
@@ -134,6 +156,20 @@ describe('checkVariableOrder', () => {
         [readBefore('d'), 'd']
       ]);
       expect(errorsOf('@defer (idle) { a }')).toBeUndefined();
+    });
+
+    it('lets the content, the @loading and the @error of a @defer, rendered once the template is, read what is declared after the block', () => {
+      const template = [
+        '@defer (idle) { <p>{ field.value } { total }</p>@render row() }',
+        ' @loading { { field.value } { total } }',
+        ' @error { { field.value } }',
+        '<input #field />@let total = 1;<template row()>{ field.value }</template>',
+        '<template card()>@defer { { other.value } }</template>@render card()<input #other />'
+      ].join('');
+
+      expect(errorsOf(template)).toBeUndefined();
+      // The content of a @hydrate is rendered where the server rendered it, before what follows it
+      expect(errorsOf('@hydrate (idle) { { field.value } }<input #field />')).toEqual([[readBefore('field'), 'field']]);
     });
 
     it('checks the expressions of the triggers evaluated where the block is, but not the element refs they watch, read once it is rendered', () => {
@@ -162,6 +198,10 @@ describe('checkVariableOrder', () => {
       const template = '<p @if (field.checked) { title="{ field.value }" @if (other) { id="{ field.id }" } } @else { lang="{ field.lang }" } @switch (field.mode) { @case (1) { dir="{ field.dir }" } }></p><input #field />';
 
       expect(errorsOf(template)?.map(([, read]) => read)).toEqual(['field', 'field', 'field', 'field', 'field', 'field']);
+    });
+
+    it('checks the values of the cases of a switch binding', () => {
+      expect(errorsOf('<p @switch (mode) { @case (1, box.value) { dir="rtl" } @default { dir="ltr" } }></p><input #box />')).toEqual([[readBefore('box'), 'box']]);
     });
 
     it('checks the style bindings, of the element and of its conditional bindings', () => {
@@ -250,7 +290,7 @@ describe('checkVariableOrder', () => {
   });
 
   describe('@let', () => {
-    const readBeforeLet = (name: string) => `"${name}" is read before its @let: only an event handler can read a @let declared after it`;
+    const readBeforeLet = (name: string) => `"${name}" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it`;
 
     it('accepts the reads of a @let after it, nested elements included, and the reads of the event handlers', () => {
       expect(errorsOf('<button (click)="pick(total)">Go</button><div>@let total = 1;</div><p title="{ total }">{ total }</p>@let double = total * 2;')).toBeUndefined();

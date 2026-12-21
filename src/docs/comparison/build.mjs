@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const OUTPUT = join(ROOT, '..', 'public', 'comparison');
-const APPS = ['angular', 'lit', 'react', 'xaendar'];
+const APPS = ['angular', 'fast', 'lit', 'react', 'stencil', 'svelte', 'vue', 'xaendar'];
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 /**
@@ -53,8 +53,25 @@ for (let i = 0; i < names.length; i++) {
   const folder = join(ROOT, names[i]);
   console.log(`\n=== ${names[i]} ===`);
   if (!existsSync(join(folder, 'node_modules'))) {
-    run(`${NPM} install`, folder);
+    // From its lockfile, without install scripts, as the rest of the repository: the deploy of the site runs this in the
+    // job holding the token of Cloudflare
+    run(`${NPM} ci --ignore-scripts`, folder);
   }
 
   run(`${NPM} run build`, folder);
+  setBase(names[i]);
 }
+
+/**
+ * Gives the page of a built application the base of its folder in the site (`/comparison/<name>/`): Cloudflare serves the
+ * folder at its path without the last slash (`html_handling: "drop-trailing-slash"`, which the pages of the site need),
+ * against which the relative URLs of the build (`./assets/…`) would leave the folder. Replaces the base a build writes.
+ *
+ * @param name - The name of the folder of the application.
+ */
+function setBase(name) {
+  const file = join(OUTPUT, name, 'index.html');
+  const html = readFileSync(file, 'utf8').replace(/<base\b[^>]*>\s*/i, '');
+  writeFileSync(file, html.replace(/<head\b[^>]*>/i, head => `${head}\n    <base href="/comparison/${name}/">`));
+}
+

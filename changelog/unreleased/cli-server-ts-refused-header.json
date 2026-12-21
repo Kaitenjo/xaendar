@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "The `server.ts` written by `xd new --ssr` answers the root component with a 500 when Node refuses the status or a header of a page (a status out of range, a `Location` holding a line break), instead of throwing out of the handler of the request: that unhandled rejection ended the server for everyone. The framework writes no such value by itself; an application setting `location` or `status` from data could. Projects already created keep their `server.ts`: wrap the call of `sendPage` in a `try`/`catch` there.",
+  "it": "Il `server.ts` scritto da `xd new --ssr` risponde con il componente radice e un 500 quando Node rifiuta lo status o un header di una pagina (uno status fuori intervallo, un `Location` con un a capo), invece di lanciare fuori dall'handler della richiesta: quel rifiuto non gestito terminava il server per tutti. Il framework non scrive da solo un valore simile; un'applicazione che imposta `location` o `status` dai dati poteva farlo. I progetti già creati mantengono il loro `server.ts`: lì racchiudi la chiamata di `sendPage` in un `try`/`catch`."
+}

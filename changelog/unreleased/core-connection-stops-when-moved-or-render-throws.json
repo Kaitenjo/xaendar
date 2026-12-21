@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A component whose `onInit` or render removes or moves it no longer stays rendered while detached, with its listeners and effects alive, nor renders twice: its connection stops there. A render throwing halfway now disposes the effects and listeners it had already created.",
+  "it": "Un componente il cui `onInit` o render lo rimuove o lo sposta non resta più renderizzato da staccato, con listener ed effect attivi, né renderizza due volte: la sua connessione si ferma lì. Un render che lancia un errore a metà ora rilascia gli effect e i listener che aveva già creato."
+}

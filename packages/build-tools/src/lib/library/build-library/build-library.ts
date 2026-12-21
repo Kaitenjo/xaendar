@@ -6,11 +6,11 @@ import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata
 import type { BuildLibraryOptions } from '../../types/build-library-options.type';
 import type { LibraryBuild } from '../../types/library-build.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
-import { resolvePosixPath } from '../../utils/path/path.utils';
+import { resolvePosixPath, toRealPath } from '../../utils/path/path.utils';
 import { resolveWorkspaceLibraries } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
-import { emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
+import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 
@@ -18,6 +18,11 @@ import { createLibraryManifest, createLibraryPackageJson } from '../library-pack
  * The files of the folder of a library copied into its package, when it has them.
  */
 const PACKAGE_FILES = ['README.md', 'LICENSE', 'LICENSE.md'];
+
+/**
+ * The builds of libraries started, each one starting once the one before is over, whether it failed or not.
+ */
+let queue: Promise<unknown> = Promise.resolve();
 
 /**
  * Builds a library of components and directives into a package ready to be published (`npm publish <outDir>`), already
@@ -36,40 +41,105 @@ const PACKAGE_FILES = ['README.md', 'LICENSE', 'LICENSE.md'];
  *
  * Each library is compiled on its own: the components and the directives an earlier build registered, as another
  * library of the workspace compiled from its sources, are forgotten first, and so is the program type-checking its
- * templates, whose options were the ones of that library.
+ * templates, whose options were the ones of that library. The compiler keeps them for the whole process, so builds
+ * started together run one after the other, in the order of the calls; a dev server of the same process is not
+ * supported beside them.
  *
  * @param options - The library, its options, the folder of the package and the plugins transpiling the decorators.
  * @returns A promise resolving once the package is written.
- * @throws If the library cannot be read or compiled, or its declarations cannot be emitted.
+ * @throws If the library cannot be read or compiled, or its declarations cannot be emitted, checked before anything is
+ *   written, its folder of the package is not one the build may empty (see {@link assertSafeOutDir}), or its
+ *   `package.json` names another package (see {@link assertPackageName}).
  */
-export async function buildLibrary(options: BuildLibraryOptions): Promise<void> {
+export function buildLibrary(options: BuildLibraryOptions): Promise<void> {
+  const result = queue.then(() => compileLibrary(options));
+  queue = result.catch(() => undefined);
+  return result;
+}
+
+/**
+ * Builds a library into its package, alone in the process (see {@link buildLibrary}).
+ *
+ * @param options - The library, its options, the folder of the package and the plugins transpiling the decorators.
+ * @returns A promise resolving once the package is written.
+ */
+async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   clearMetadataRegistry();
   disposeLanguageService();
   const library: LibraryBuild = Object.assign({ dependencies: options.dependencies }, resolveWorkspaceLibraries([options], process.cwd())![0]);
-  const outDir = resolvePosixPath(process.cwd(), options.outDir);
+  const outDir = toRealPath(resolvePosixPath(process.cwd(), options.outDir));
+  assertSafeOutDir(outDir, library.root, toRealPath(resolvePosixPath(process.cwd(), '.')));
   const packageJson: LibraryPackageJson = JSON.parse(await readFile(`${library.root}/package.json`, 'utf-8'));
+  assertPackageName(packageJson, library);
   const program = createLibraryProgram(library, outDir);
   const analysis = await analyzeLibrary(library, program);
   const manifest = createLibraryManifest(packageJson, analysis, program, library, options.xaendarVersion);
-  const external = createExternalMatcher(packageJson);
+  // Before the builds, which empty the folder of the package: a failure leaves the package built before as it is
+  checkLibraryDeclarations(program);
+  const xaendarPackages = new Set<string>();
+  const external = createExternalMatcher(packageJson, xaendarPackages);
 
   await build(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, false));
   if (library.ssr) {
     await build(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, true));
   }
 
-  emitLibraryDeclarations(program, analysis.base);
+  emitLibraryDeclarations(program, analysis.base, xaendarPackages);
   const elements = collectLibraryElements(analysis);
   if (elements?.length) {
     await writeLibraryElementTypes(outDir, analysis, elements);
   }
 
   await writeFile(`${outDir}/xaendar-manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
-  await writeFile(`${outDir}/package.json`, `${JSON.stringify(createLibraryPackageJson(packageJson, analysis, library.ssr, options.xaendarVersion), null, 2)}\n`, 'utf-8');
+  await writeFile(`${outDir}/package.json`, `${JSON.stringify(createLibraryPackageJson(packageJson, analysis, library.ssr, options.xaendarVersion, xaendarPackages), null, 2)}\n`, 'utf-8');
   for (let i = 0; i < PACKAGE_FILES.length; i++) {
     const file = `${library.root}/${PACKAGE_FILES[i]}`;
     if (existsSync(file)) {
       await copyFile(file, `${outDir}/${PACKAGE_FILES[i]}`);
     }
   }
+}
+
+/**
+ * Checks the folder of the package of a library, which the build empties first: it holds neither the library nor the
+ * folder the build runs from (the workspace), and is inside the latter.
+ *
+ * N.B. Deliberate: Vite empties an `outDir` the build forces it to (`emptyOutDir: true`) without the check it makes on
+ * its own, and an `outDir` of `.` deleted the whole workspace but `.git`. Keep the check before the first build, on
+ * real paths (`toRealPath`): the folder of the library is one, and an `outDir` written through a link to it would pass.
+ *
+ * @param outDir - The folder of the package, its real path.
+ * @param root - The folder of the library, its real path.
+ * @param cwd - The folder the build runs from, its real path.
+ * @throws If the folder holds the library or the workspace, or is outside the workspace.
+ */
+function assertSafeOutDir(outDir: string, root: string, cwd: string): void {
+  if (isWithin(root, outDir) || isWithin(cwd, outDir) || !isWithin(outDir, cwd)) {
+    throw new Error(`The outDir ${outDir} of the library ${root} ${isWithin(outDir, cwd) ? 'holds its sources or the workspace' : 'is outside the workspace'}: the build empties it first. Choose a folder of its own inside the workspace, such as dist/<library>`);
+  }
+}
+
+/**
+ * Checks that the `package.json` of a library names the package it is built as: its manifest records the name of the
+ * library, which the applications compare with the one of the package they install.
+ *
+ * @param packageJson - The `package.json` of the library.
+ * @param library - The library, named by its options (the key of `libs` in `xaendar.json`).
+ * @throws If the `package.json` names another package, or none.
+ */
+function assertPackageName(packageJson: LibraryPackageJson, library: LibraryBuild): void {
+  if (packageJson.name !== library.name) {
+    throw new Error(`The library ${library.root} is named ${library.name}, but its package.json ${packageJson.name === undefined ? 'names no package' : `names the package ${packageJson.name}`}: the applications install it by the name of its package.json, which its manifest records. Give the library in libs of xaendar.json and its package.json the same name`);
+  }
+}
+
+/**
+ * Tells whether a path is a folder or inside it.
+ *
+ * @param path - The path, absolute.
+ * @param folder - The folder, absolute.
+ * @returns `true` when it is.
+ */
+function isWithin(path: string, folder: string): boolean {
+  return path === folder || path.startsWith(folder.endsWith('/') ? folder : `${folder}/`);
 }

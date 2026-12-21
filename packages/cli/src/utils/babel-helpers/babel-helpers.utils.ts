@@ -13,24 +13,6 @@ export const BABEL_HELPERS_MODULE = 'virtual:xaendar-babel-helpers';
 const DECORATOR_HELPERS = ['applyDecs2311', 'checkInRHS', 'identity', 'setFunctionName', 'toPrimitive', 'toPropertyKey'];
 
 /**
- * The Babel plugin making the modules it transpiles import the helpers of the decorators from
- * {@link BABEL_HELPERS_MODULE}, where Babel would declare a copy of them in each module declaring a decorated class
- * (about 5 kB each). The other helpers stay in the modules, as Babel writes them.
- *
- * @param api - The API of Babel.
- * @returns The plugin.
- */
-export function importBabelHelpers(api: PluginAPI): PluginObject {
-  return {
-    name: 'xaendar-babel-helpers',
-    pre(file) {
-      const imported = new Map<string, BabelTypes.Identifier>();
-      file.set('helperGenerator', (name: string) => (DECORATOR_HELPERS.includes(name) ? importHelper(file, name, imported, api.types) : undefined));
-    }
-  };
-}
-
-/**
  * Creates the plugin of Vite giving the modules transpiled by Babel the module {@link BABEL_HELPERS_MODULE}: the helpers
  * of the decorators, as Babel writes them.
  *
@@ -44,6 +26,24 @@ export function createBabelHelpersPlugin(): Plugin {
     },
     load(id) {
       return id === `\0${BABEL_HELPERS_MODULE}` ? buildExternalHelpers(DECORATOR_HELPERS, 'module') : null;
+    }
+  };
+}
+
+/**
+ * The Babel plugin making the modules it transpiles import the helpers of the decorators from
+ * {@link BABEL_HELPERS_MODULE}, where Babel would declare a copy of them in each module declaring a decorated class
+ * (about 5 kB each). The other helpers stay in the modules, as Babel writes them.
+ *
+ * @param api - The API of Babel.
+ * @returns The plugin.
+ */
+export function importBabelHelpers(api: PluginAPI): PluginObject {
+  return {
+    name: 'xaendar-babel-helpers',
+    pre(file) {
+      const imported = new Map<string, BabelTypes.Identifier>();
+      file.set('helperGenerator', (name: string) => (DECORATOR_HELPERS.includes(name) ? importHelper(file, name, imported, api.types) : undefined));
     }
   };
 }

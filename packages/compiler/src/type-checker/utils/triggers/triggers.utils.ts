@@ -47,12 +47,12 @@ function typeCheckTriggerList(list: readonly HydrateTrigger[], context: TypeChec
         if (trigger.target) {
           // TypeScript reports what the name does not satisfy on the keyword, mapped onto the name too
           const { expressionNode, span } = trigger.target;
-          lines.push(line(mappedExpression(expressionNode, context, span), ' ', mapped('satisfies', span), ' Element;'));
+          lines.push(line(mappedExpression(expressionNode, context, span), ' ', mapped('satisfies', span), ' globalThis.Element;'));
         }
 
         if (trigger.kind === 'visible' && trigger.options) {
           // The expression of an object literal is written between parentheses
-          lines.push(line(mappedExpression(trigger.options.expressionNode, context, trigger.options.span), ' satisfies Omit<IntersectionObserverInit, \'root\'>;'));
+          lines.push(line(mappedExpression(trigger.options.expressionNode, context, trigger.options.span), ' satisfies globalThis.Omit<globalThis.IntersectionObserverInit, \'root\'>;'));
         }
         break;
 

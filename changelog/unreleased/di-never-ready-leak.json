@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["di"],
+  "en": "An element of a `waitForConnection` class whose injector above ended while its initializers ran (a page left during an asynchronous initializer, `disposeProviders`) is no longer kept alive for the life of the page with its whole tree: its held connection waited on a promise shared by the module, which never settles and kept every element waiting on it.",
+  "it": "Un elemento di una classe `waitForConnection` il cui injector sopra finisce mentre i suoi initializer girano (una pagina lasciata durante un initializer asincrono, `disposeProviders`) non resta più in vita per tutta la durata della pagina con tutto il suo albero: la sua connessione trattenuta aspettava una promise condivisa dal modulo, che non si chiude mai e tratteneva ogni elemento in attesa."
+}

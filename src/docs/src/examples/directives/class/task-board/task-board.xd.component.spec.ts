@@ -1,22 +1,12 @@
+import { createFixture, destroyFixtures, whenStable } from '@xaendar/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TaskBoardComponent } from './task-board.xd.component';
-
-/**
- * Waits for the effects, which run again in a microtask.
- */
-const flush = () => new Promise<void>(resolve => setTimeout(resolve));
 
 /**
  * Mounts the example in the document.
  */
 function mount(): TaskBoardComponent {
-  const element = document.createElement('ex-task-board');
-  if (!(element instanceof TaskBoardComponent)) {
-    throw new Error('ex-task-board is not defined');
-  }
-
-  document.body.append(element);
-  return element;
+  return createFixture(TaskBoardComponent).element;
 }
 
 /**
@@ -28,9 +18,7 @@ function classesOf(element: TaskBoardComponent): string[] {
 }
 
 describe('TaskBoardComponent', () => {
-  afterEach(() => {
-    document.body.replaceChildren();
-  });
+  afterEach(() => destroyFixtures());
 
   it('gives the list the class of a string and each row the classes of an object, next to its own', () => {
     const element = mount();
@@ -43,7 +31,7 @@ describe('TaskBoardComponent', () => {
     element.select(3);
     element.toggle(1);
     element.toggleDensity();
-    await flush();
+    await whenStable();
 
     expect(classesOf(element)).toEqual(['tasks compact', 'task', 'task urgent', 'task selected']);
   });

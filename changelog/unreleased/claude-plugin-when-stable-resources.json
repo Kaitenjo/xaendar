@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "claude-plugin"
+  ],
+  "en": "The plugin knows that `whenStable()` waits for the resources loading, and how a spec reads the loading state of a component (`{ resources: false }`).",
+  "it": "Il plugin sa che `whenStable()` aspetta le risorse in caricamento, e come una spec legge lo stato di caricamento di un componente (`{ resources: false }`)."
+}

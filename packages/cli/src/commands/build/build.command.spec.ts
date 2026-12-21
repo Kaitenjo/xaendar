@@ -8,7 +8,8 @@ vi.mock('../../utils/build-libraries/build-libraries.utils', () => ({
   buildLibraries: vi.fn()
 }));
 
-vi.mock('../../utils/xaendar-config/xaendar-config.utils', () => ({
+vi.mock('../../utils/xaendar-config/xaendar-config.utils', async importOriginal => ({
+  ...await importOriginal<typeof import('../../utils/xaendar-config/xaendar-config.utils')>(),
   enterProject: vi.fn()
 }));
 
@@ -41,6 +42,15 @@ describe('buildCommand()', () => {
 
   it('builds the project', async () => {
     vi.mocked(enterProject).mockReturnValue({ dir: '/app', configPath: '/app/xaendar.json', config: {} });
+
+    await buildCommand().parseAsync([], { from: 'user' });
+
+    expect(buildProject).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(buildLibraries).not.toHaveBeenCalled();
+  });
+
+  it('builds the project when its libs declare no library, the last one removed', async () => {
+    vi.mocked(enterProject).mockReturnValue({ dir: '/app', configPath: '/app/xaendar.json', config: { libs: {} } });
 
     await buildCommand().parseAsync([], { from: 'user' });
 

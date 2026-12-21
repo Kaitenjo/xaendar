@@ -37,6 +37,18 @@ describe('parseTwoWayBinding', () => {
     expect((node.attributes[0].value as InterpolationNode).expression.getText()).toBe('rows[0].count()');
   });
 
+  it.each([
+    ['the line comment after it, which would comment out the call written after it', '<x-counter [(value)]="count // two-way" />'],
+    ['the block comments around it', '<x-counter [(value)]="/* a */ count /* b */" />']
+  ])('names the signal without %s', (_description, template) => {
+    const [node] = parse(template);
+    const start = template.indexOf('count', template.indexOf('"'));
+
+    expect((node.attributes[0].value as InterpolationNode).expression.getText()).toBe('count()');
+    expect((node.attributes[0].value as InterpolationNode).span).toEqual({ start, end: start + 5 });
+    expect(node.events[0]).toMatchObject({ handler: 'count.set', handlerSpan: { start, end: start + 5 } });
+  });
+
   it('parses the two-way bindings of a branch of a conditional binding and of a directive', () => {
     const [node] = parse('<x-counter @if (a) { [(value)]="count" } @@tracked([(on)]="flag") />');
     const [branch] = node.conditionalBindings[0].branches;

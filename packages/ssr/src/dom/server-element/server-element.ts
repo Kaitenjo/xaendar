@@ -1,3 +1,4 @@
+import type { ServerAttributeModel } from '../server-attribute-model/server-attribute-model';
 import { ServerStyleDeclaration } from '../server-style-declaration/server-style-declaration';
 import { ServerTokenList } from '../server-token-list/server-token-list';
 import type { ServerParentNode } from '../types/server-parent-node.type';
@@ -48,6 +49,132 @@ export class ServerElement {
   private readonly _attributes = new Map<string, string>();
 
   /**
+   * The `id` attribute, as the property of a browser reflects it: code writing `element.id` writes the attribute.
+   *
+   * @returns The value, an empty string without the attribute.
+   */
+  public get id(): string {
+    return this.getAttribute('id') ?? '';
+  }
+
+  /**
+   * Writes the `id` attribute.
+   *
+   * @param value - The value.
+   */
+  public set id(value: string) {
+    this.setAttribute('id', value);
+  }
+
+  /**
+   * The `class` attribute, as the property of a browser reflects it.
+   *
+   * @returns The value, an empty string without the attribute.
+   */
+  public get className(): string {
+    return this.getAttribute('class') ?? '';
+  }
+
+  /**
+   * Writes the `class` attribute.
+   *
+   * @param value - The value.
+   */
+  public set className(value: string) {
+    this.setAttribute('class', value);
+  }
+
+  /**
+   * The `title` attribute, as the property of a browser reflects it.
+   *
+   * @returns The value, an empty string without the attribute.
+   */
+  public get title(): string {
+    return this.getAttribute('title') ?? '';
+  }
+
+  /**
+   * Writes the `title` attribute.
+   *
+   * @param value - The value.
+   */
+  public set title(value: string) {
+    this.setAttribute('title', value);
+  }
+
+  /**
+   * The `lang` attribute, as the property of a browser reflects it.
+   *
+   * @returns The value, an empty string without the attribute.
+   */
+  public get lang(): string {
+    return this.getAttribute('lang') ?? '';
+  }
+
+  /**
+   * Writes the `lang` attribute.
+   *
+   * @param value - The value.
+   */
+  public set lang(value: string) {
+    this.setAttribute('lang', value);
+  }
+
+  /**
+   * The `dir` attribute, as the property of a browser reflects it.
+   *
+   * @returns The value, an empty string without the attribute.
+   */
+  public get dir(): string {
+    return this.getAttribute('dir') ?? '';
+  }
+
+  /**
+   * Writes the `dir` attribute.
+   *
+   * @param value - The value.
+   */
+  public set dir(value: string) {
+    this.setAttribute('dir', value);
+  }
+
+  /**
+   * The `slot` attribute, as the property of a browser reflects it.
+   *
+   * @returns The value, an empty string without the attribute.
+   */
+  public get slot(): string {
+    return this.getAttribute('slot') ?? '';
+  }
+
+  /**
+   * Writes the `slot` attribute.
+   *
+   * @param value - The value.
+   */
+  public set slot(value: string) {
+    this.setAttribute('slot', value);
+  }
+
+  /**
+   * Whether the element has the `hidden` attribute, as the property of a browser reflects it.
+   *
+   * @returns `true` with the attribute.
+   */
+  public get hidden(): boolean {
+    return this.hasAttribute('hidden');
+  }
+
+  /**
+   * Writes the `hidden` attribute empty, or removes it.
+   *
+   * @param value - Whether the element is hidden.
+   */
+  public set hidden(value: boolean) {
+    this.toggleAttribute('hidden', !!value);
+  }
+
+  /**
    * The tag name of the element, uppercase like the one of an element of the HTML namespace.
    *
    * @returns The tag name.
@@ -90,6 +217,7 @@ export class ServerElement {
    * @returns The value, `null` when the element does not have the attribute.
    */
   public getAttribute(name: string): string | null {
+    this._modelOf(name)?._flush();
     return this._attributes.get(name) ?? null;
   }
 
@@ -130,6 +258,7 @@ export class ServerElement {
       throw new DOMException(`"${name}" is not a valid attribute name.`, 'InvalidCharacterError');
     }
 
+    this._modelOf(name)?._drop();
     this._attributes.set(name, String(value));
   }
 
@@ -139,6 +268,7 @@ export class ServerElement {
    * @param name - The name of the attribute.
    */
   public removeAttribute(name: string): void {
+    this._modelOf(name)?._drop();
     this._attributes.delete(name);
   }
 
@@ -158,6 +288,17 @@ export class ServerElement {
     }
 
     return has;
+  }
+
+  /**
+   * Gives the model holding an attribute read once, whose changes are written when the attribute is read (see
+   * `ServerAttributeModel`): the `classList` for `class`, the `style` for `style`.
+   *
+   * @param name - The name of the attribute.
+   * @returns The model, `undefined` for another attribute.
+   */
+  private _modelOf(name: string): ServerAttributeModel<unknown> | undefined {
+    return name === 'style' ? this.style : name === 'class' ? this.classList : undefined;
   }
 
   /**

@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The build of a library now fails on a stylesheet a module of the library imports (`import './theme.css'`), which ended up in the package without anything loading it: share the styles through the `styleUrl` of the components (a stylesheet imported with `?inline` or `?url` is still allowed).",
+  "it": "La build di una libreria ora fallisce su un foglio di stile importato da un modulo della libreria (`import './theme.css'`), che finiva nel pacchetto senza che nulla lo caricasse: condividi gli stili tramite lo `styleUrl` dei componenti (un foglio di stile importato con `?inline` o `?url` resta consentito)."
+}

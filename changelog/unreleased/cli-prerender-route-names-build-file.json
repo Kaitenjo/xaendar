@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd prerender` now exits with a clear error before writing any page when a route names a file of the browser build (`/index.html`, `/favicon.ico`), instead of failing with `EEXIST` or `EISDIR` halfway through.",
+  "it": "`xd prerender` ora esce con un errore chiaro prima di scrivere qualsiasi pagina quando una route nomina un file della build del browser (`/index.html`, `/favicon.ico`), invece di fallire a metà con `EEXIST` o `EISDIR`."
+}

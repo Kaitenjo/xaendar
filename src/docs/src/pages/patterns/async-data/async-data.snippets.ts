@@ -17,45 +17,139 @@ export class UserCardComponent extends CustomElement {
   @Property(0)
   public accessor userId!: InputSignal<number>;
   /**
-   * The loaded user, null until the first response.
+   * The user, loaded again whenever userId changes: the resource starts once the card is connected, its input set,
+   * and aborts the request in progress when the card is destroyed.
    */
-  public readonly user = signal<User | null>(null);
-  /**
-   * Aborts the request in flight.
-   */
-  private _controller: AbortController | null = null;
+  public readonly user = resource(
+    () => this.userId(),
+    ({ params, abortSignal }) => fetchUser(params, abortSignal),
+    { owner: this }
+  );
+}`
+};
 
-  /**
-   * Loads the user again whenever userId changes.
-   */
-  public onInit(): void {
-    this.effect(() => {
-      const id = this.userId();
-      untracked(() => this._load(id));
-    });
-  }
+/**
+ * The snippet `reload-and-set.ts`, shown by the page patterns/async-data.
+ */
+export const RELOAD_AND_SET: SourceFile = {
+  name: 'reload-and-set.ts',
+  lang: 'ts',
+  code: `/**
+ * The tasks of the list, an empty list while they load.
+ */
+public readonly tasks = resource(
+  () => this.listId(),
+  ({ params, abortSignal }) => fetchTasks(params, abortSignal),
+  { owner: this, defaultValue: [] }
+);
 
-  /**
-   * Loads a user, aborting the previous request.
-   *
-   * @param id - The id of the user.
-   */
-  private async _load(id: number): Promise<void> {
-    this._controller?.abort();
-    const controller = new AbortController();
-    this._controller = controller;
-    try {
-      this.user.set(await fetchUser(id, controller.signal));
-    } catch {
-      // Aborted, or failed: see the full example above for the error state
-    }
-  }
-
-  /**
-   * Aborts the request in flight, whose response nobody would read.
-   */
-  public onDestroy(): void {
-    this._controller?.abort();
+/**
+ * Adds a task at once, then saves it: the list shown is the local one until the server answers, then the one it sends.
+ *
+ * @param title - The title of the task.
+ */
+public async add(title: string): Promise<void> {
+  this.tasks.update(tasks => [...tasks, { title, done: false }]);
+  try {
+    await saveTask(this.listId(), title);
+  } finally {
+    this.tasks.reload();
   }
 }`
+};
+
+/**
+ * The snippet `server-resource.ts`, shown by the page patterns/async-data.
+ */
+export const SERVER_RESOURCE: SourceFile = {
+  name: 'server-resource.ts',
+  lang: 'ts',
+  code: `/**
+ * The page of a product, rendered on the server with its data.
+ */
+@WebComponent({ selector: 'product-page', templateUrl: './product-page.xd.component.html' })
+export class ProductPageComponent extends CustomElement {
+  /**
+   * The id of the product to show.
+   */
+  @Property('')
+  public accessor productId!: InputSignal<string>;
+  /**
+   * The product: the server waits for it before writing the page, and transfers it under its key, so the browser
+   * starts from it without calling the loader again.
+   */
+  public readonly product = resource(
+    () => this.productId(),
+    ({ params, abortSignal }) => fetchProduct(params, abortSignal),
+    { owner: this, key: id => \`product:\${id}\` }
+  );
+}`
+};
+
+/**
+ * The snippet `user-card.xd.component.spec.ts`, shown by the page patterns/async-data.
+ */
+export const RESOURCE_SPEC: SourceFile = {
+  name: 'user-card.xd.component.spec.ts',
+  lang: 'ts',
+  code: `import { createFixture, destroyFixtures } from '@xaendar/core/testing';
+import { afterEach, expect, it, vi } from 'vitest';
+import { UserCardComponent } from './user-card.xd.component';
+import { fetchUser } from './users';
+
+vi.mock('./users', () => ({ fetchUser: vi.fn() }));
+
+afterEach(() => destroyFixtures());
+
+it('shows the user once loaded', async () => {
+  vi.mocked(fetchUser).mockResolvedValue({ id: 1, name: 'Ada' });
+  const fixture = createFixture(UserCardComponent, { inputs: { userId: 1 } });
+
+  // Waits for the request, then for what its value renders
+  await fixture.whenStable();
+  expect(fixture.element.user()?.name).toBe('Ada');
+});
+
+it('shows the loading state while the request runs', async () => {
+  const pending = Promise.withResolvers<{ id: number, name: string }>();
+  vi.mocked(fetchUser).mockReturnValue(pending.promise);
+  const fixture = createFixture(UserCardComponent, { inputs: { userId: 1 } });
+
+  // The effects only: the request is still running
+  await fixture.whenStable({ resources: false });
+  expect(fixture.element.user.status()).toBe('loading');
+  pending.resolve({ id: 1, name: 'Ada' });
+  await fixture.whenStable();
+  expect(fixture.element.user.status()).toBe('resolved');
+});`
+};
+
+/**
+ * The snippet `bootstrap.ts`, shown by the page patterns/async-data: the interceptors of the HttpClient.
+ */
+export const HTTP_INTERCEPTORS: SourceFile = {
+  name: 'bootstrap.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { provideHttp, withInterceptors, type HttpInterceptor } from '@xaendar/http';
+import { Session } from './app/session.service';
+
+/**
+ * Adds the token of the session to the requests of the API, never to another origin. A token the server does not
+ * have (kept in the storage of the browser) leaves its requests without it there: give the resources it authenticates
+ * \`transfer: false\`, or the browser adopts the value the server loaded as a guest.
+ */
+const auth: HttpInterceptor = (request, next, { inject }) => {
+  const token = inject(Session).token();
+  if (!token || !request.url.startsWith('https://api.example.com/')) {
+    return next(request);
+  }
+
+  const headers = new Headers(request.headers);
+  headers.set('Authorization', \`Bearer \${token}\`);
+  return next(new Request(request, { headers }));
+};
+
+await provideRoot([...provideHttp(withInterceptors([auth]))]);
+await import('./app/app.component');`
 };

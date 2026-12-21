@@ -1,0 +1,6 @@
+<!-- user-page.xd.component.html: each binding runs again when what it reads changes, the element stays -->
+<h1>User { router.params().id }</h1>
+<p>Tab: { router.query().tab ?? 'profile' }</p>
+@if (from()) {
+  <p>Opened from { from() }</p>
+}

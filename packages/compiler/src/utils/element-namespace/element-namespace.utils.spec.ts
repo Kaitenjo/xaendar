@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getChildrenNamespace, getElementNamespace } from './element-namespace.utils';
+import type { AttributeNode } from '../../parser/types/nodes/attribute-node.type';
+import { getChildrenNamespace, getElementNamespace, readTagName } from './element-namespace.utils';
 
 describe('getElementNamespace', () => {
   it.each([
@@ -13,12 +14,43 @@ describe('getElementNamespace', () => {
 });
 
 describe('getChildrenNamespace', () => {
-  it('creates the children of a <foreignObject> as HTML elements', () => {
-    expect(getChildrenNamespace('foreignObject', 'svg')).toBe('html');
+  it.each(['foreignObject', 'desc', 'title'])('creates the children of an SVG <%s> as HTML elements, as the parser of the browser does', tagName => {
+    expect(getChildrenNamespace(tagName, 'svg')).toBe('html');
+  });
+
+  it.each(['mi', 'mo', 'mn', 'ms', 'mtext'])('creates the children of a MathML <%s> as HTML elements, as the parser of the browser does', tagName => {
+    expect(getChildrenNamespace(tagName, 'mathml')).toBe('html');
+  });
+
+  it.each([
+    ['text/html', [{ name: 'encoding', value: 'text/html' }]],
+    ['application/xhtml+xml in another case, written with attr.', [{ name: 'attr.encoding', attribute: 'encoding', value: 'Application/XHTML+XML' }]]
+  ])('creates the children of an <annotation-xml> whose encoding is %s as HTML elements', (_description, attributes) => {
+    expect(getChildrenNamespace('annotation-xml', 'mathml', attributes as AttributeNode[])).toBe('html');
+  });
+
+  it('creates the children of an <annotation-xml> of another encoding, or none, as MathML elements', () => {
+    expect(getChildrenNamespace('annotation-xml', 'mathml', [{ name: 'encoding', value: 'MathML-Content' }] as AttributeNode[])).toBe('mathml');
+    expect(getChildrenNamespace('annotation-xml', 'mathml', [])).toBe('mathml');
+    expect(getChildrenNamespace('annotation-xml', 'mathml')).toBe('mathml');
   });
 
   it('creates the children of any other element in the namespace of the element', () => {
     expect(getChildrenNamespace('g', 'svg')).toBe('svg');
-    expect(getChildrenNamespace('mi', 'mathml')).toBe('mathml');
+    expect(getChildrenNamespace('mrow', 'mathml')).toBe('mathml');
+    expect(getChildrenNamespace('title', 'html')).toBe('html');
+  });
+});
+
+describe('readTagName', () => {
+  it.each([
+    ['an HTML element in lower case', 'DIV', 'html', 'div'],
+    ['an <svg>', 'SVG', 'html', 'svg'],
+    ['a <math> and its elements', 'MI', 'mathml', 'mi'],
+    ['an SVG element in lower case', 'CIRCLE', 'svg', 'circle'],
+    ['an SVG element holding upper-case letters by its name', 'clippath', 'svg', 'clipPath'],
+    ['an element named like an SVG element in HTML in lower case', 'clipPath', 'html', 'clippath']
+  ] as const)('names %s', (_description, tagName, namespace, expected) => {
+    expect(readTagName(tagName, namespace)).toBe(expected);
   });
 });

@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The Xaendar skill knows `@xaendar/router` (a new API reference, the Routing pattern and the Angular mapping rewritten for it), and the reviewer checks its pitfalls.",
+  "it": "La skill di Xaendar conosce `@xaendar/router` (un nuovo riferimento API, il pattern Routing e la corrispondenza con Angular riscritti di conseguenza) e il reviewer ne controlla gli errori tipici."
+}

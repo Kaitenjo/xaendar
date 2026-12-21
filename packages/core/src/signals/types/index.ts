@@ -11,5 +11,6 @@ export * from './query-read.type';
 export * from './query-signal.type';
 export * from './query-target.type';
 export * from './readonly-signal.type';
+export * from './resource.type';
 export * from './signal.type';
 export * from './writable-computed.type';

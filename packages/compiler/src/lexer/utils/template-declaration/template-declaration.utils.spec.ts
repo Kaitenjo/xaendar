@@ -23,10 +23,40 @@ describe('expectsTemplateDeclaration', () => {
     expect(expectsTemplateDeclaration([openTag('template'), { type: TokenType.TEMPLATE_DECLARATION, parts: ['row', ''], span: { start: 0, end: 0 } }], new LexerCursor('other()>'))).toBe(false);
   });
 
+  it('reads only the tokens emitted since its last call on the same list, which the lexer only appends to', () => {
+    const tokens: Token[] = [openTag('template')];
+    const declaration = () => expectsTemplateDeclaration(tokens, new LexerCursor('row()>'));
+
+    expect(declaration()).toBe(true);
+    tokens.push({ type: TokenType.ATTRIBUTE, parts: ['id'], span: { start: 0, end: 0 } });
+    expect(declaration()).toBe(true);
+    tokens.push({ type: TokenType.TEMPLATE_DECLARATION, parts: ['row', ''], span: { start: 0, end: 0 } });
+    expect(declaration()).toBe(false);
+    tokens.push(openTag('div'), openTag('template'));
+    expect(declaration()).toBe(true);
+    tokens.length = 1;
+    tokens.push(openTag('div'));
+    tokens.length = 1;
+    expect(declaration()).toBe(true);
+  });
+
   it.each([
     ['another element', [openTag('template'), { type: TokenType.TEXT, parts: ['a'] }, openTag('input')]],
     ['no opening tag', []]
   ])('expects no declaration in %s', (_description, tokens) => {
     expect(expectsTemplateDeclaration(tokens as Token[], new LexerCursor('row()>'))).toBe(false);
+  });
+
+  it.each([
+    ['città(x)>', true],
+    ['è()>', true],
+    ['\u{1D4B3}x()>', true],
+    ['$à_1()>', true],
+    ['1à()>', false],
+    ['è-a()>', false],
+    ['a€()>', false],
+    ['\u00A0a()>', false]
+  ])('reads the name of the declaration as an identifier of JavaScript: %j', (source, expected) => {
+    expect(expectsTemplateDeclaration([openTag('template')], new LexerCursor(source))).toBe(expected);
   });
 });

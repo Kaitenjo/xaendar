@@ -7,6 +7,7 @@ describe('findEnd', () => {
     ['right at the start', '; a', 0, 0],
     ['after the strings and the groups holding it', 'f(\';\', ";", `;`) + [a; b] + { c; }; d', 0, 34],
     ['after the template literals nested in a substitution', '`a ${ `;` } b`; c', 0, 14],
+    ['after the regular expression literal holding it', 'a.replace(/;/g, \'\'); b', 0, 19],
     ['from the start index on', 'a; b; c', 2, 4]
   ])('finds the character %s', (_name, text, start, expected) => {
     expect(findEnd(text, start, ';')).toBe(expected);
@@ -69,6 +70,15 @@ describe('splitTopLevel', () => {
 
     expect(parts.map(({ text }) => text)).toEqual(['a', 'f(b, c)', '[d, e]', '{ f: 1, g: 2 }', '\'h, i\'', '"j\\", k"', '`l, m`', '`n ${ `o, p` }`']);
     expect(parts.every(({ text, start }) => source.startsWith(text, start))).toBe(true);
+  });
+
+  it('keeps the commas of a regular expression literal', () => {
+    expect(splitTopLevel('/a,b/, 2').map(({ text }) => text)).toEqual(['/a,b/', '2']);
+  });
+
+  it('reads each part from its start, where a value is expected: a / there opens a regular expression literal, and none a comment with the / before it', () => {
+    expect(splitTopLevel('2, /a,b/').map(({ text }) => text)).toEqual(['2', '/a,b/']);
+    expect(splitTopLevel('a/,/b/, c').map(({ text }) => text)).toEqual(['a/', '/b/', 'c']);
   });
 
   it('splits on another separator', () => {

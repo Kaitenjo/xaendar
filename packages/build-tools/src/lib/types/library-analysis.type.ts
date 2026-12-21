@@ -1,4 +1,5 @@
 import type { ComponentOrDirectiveMetadata } from '@xaendar/compiler';
+import type { LibrarySecondaryEntry } from './library-secondary-entry.type';
 
 /**
  * What the build of a library reads of its sources (see `analyzeLibrary`).
@@ -14,17 +15,23 @@ export type LibraryAnalysis = {
    */
   readonly entry: string;
   /**
-   * The entries of the build, by name: the entry of the library and every module declaring a component or a directive,
-   * so that each one is a file of its own, which an application imports and a `@defer` loads alone.
+   * The entries of the build, by name: the entry of the library, its secondary entries and every module declaring a
+   * component or a directive, so that each one is a file of its own, which an application imports and a `@defer` loads
+   * alone.
    */
   readonly entries: Readonly<Record<string, string>>;
+  /**
+   * The secondary entries of the package, by the path of its `exports` they take (`./testing`).
+   */
+  readonly secondaryEntries: Readonly<Record<string, LibrarySecondaryEntry>>;
   /**
    * The modules declaring a component or a directive, by absolute path, mapped to their name in the build.
    */
   readonly modules: ReadonlyMap<string, string>;
   /**
-   * What each path of the `exports` of the package exports: the name of each component and directive, mapped to the key of
-   * its declaration (`button/button.xd.component#ButtonComponent`).
+   * What each path of the `exports` of the package exports (the entry, each secondary entry and each module of an
+   * exported component or directive): the name of each component and directive, mapped to the key of its declaration
+   * (`button/button.xd.component#ButtonComponent`).
    */
   readonly exports: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /**
@@ -35,4 +42,9 @@ export type LibraryAnalysis = {
    * Every selector the library defines, the ones of the directives after `@@`.
    */
   readonly selectors: readonly string[];
+  /**
+   * Whether the entry runs code of its own when it is evaluated (an import for its side effects, `import './setup'`, a
+   * call, a variable), which the package lists among its side effects.
+   */
+  readonly entrySideEffects: boolean;
 };

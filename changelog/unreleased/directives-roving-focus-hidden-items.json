@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@rovingFocus` now leaves out of its items those not rendered (`display: none`) or with `visibility: hidden`: before, an arrow key could make a hidden item the only tab stop, leaving the focus stuck.",
+  "it": "`@@rovingFocus` ora esclude dai suoi item quelli non renderizzati (`display: none`) o con `visibility: hidden`: prima un tasto freccia poteva rendere un item nascosto l'unico tab stop, lasciando il focus bloccato."
+}

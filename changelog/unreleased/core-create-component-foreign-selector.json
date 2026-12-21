@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "`createComponent` without a scope now throws when the selector of the class is already defined by another class, which it created instead; create the component through a scope holding it.",
+  "it": "`createComponent` senza scope ora lancia un errore quando il selettore della classe è già definito da un'altra classe, che prima creava al suo posto; crea il componente attraverso uno scope che lo contiene."
+}

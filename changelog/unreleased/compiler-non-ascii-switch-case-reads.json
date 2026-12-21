@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "Template variables named with letters beyond ASCII and those read by the `@case` of a switch binding are now read as template variables, instead of being resolved as members of the component (`this.kind`).",
+  "it": "Le variabili di template con nomi che contengono lettere oltre l'ASCII e quelle lette dai `@case` di uno switch binding ora vengono lette come variabili di template, invece di essere risolte come membri del componente (`this.kind`)."
+}

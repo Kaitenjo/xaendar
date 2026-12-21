@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "In the dev server rendering on the server, changing a file of types a template depends on type-checks the template again even after the server rendered the component, and changing a module only the server evaluates (such as a component the browser hydrates later, or never) reloads the page, also after Vite restarted the dev server.",
+  "it": "Nel dev server con rendering sul server, modificare un file di tipi da cui dipende un template ricontrolla il template anche dopo che il server ha renderizzato il componente, e modificare un modulo valutato solo dal server (come un componente che il browser idrata più tardi, o mai) ricarica la pagina, anche dopo che Vite ha riavviato il dev server."
+}

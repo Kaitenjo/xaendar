@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { loadSignals } from '@xaendar/signals';
 import { describe, expect, it, vi } from 'vitest';
-import { HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SELECTOR } from '../../costants';
+import { HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SELECTOR, OWN_CREATION } from '../../costants';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import { EMPTY_LAYOUT, _scope } from '../context/context.util';
+import { asFrameworkRemoval } from '../node-removal/node-removal.util';
 import { _defineRender } from '../render-registry/render-registry.util';
+import { isHydrating } from '../hydrating-components/hydrating-components.util';
 import { customElementOf } from './custom-element-of.util';
 
 loadSignals();
@@ -26,9 +28,19 @@ function connect(element: HTMLElement): void {
 }
 
 /**
- * Removes an element from the document and disconnects it, as a browser does.
+ * Removes an element from the document and disconnects it, as a browser does when the framework removes it, which
+ * destroys it.
  */
 function disconnect(element: HTMLElement): void {
+  element.remove();
+  asFrameworkRemoval(() => (element as unknown as Lifecycle).disconnectedCallback(), undefined);
+}
+
+/**
+ * Removes an element from the document and disconnects it, as a browser does when the application removes it with the
+ * DOM APIs, which suspends it.
+ */
+function suspend(element: HTMLElement): void {
   element.remove();
   (element as unknown as Lifecycle).disconnectedCallback();
 }
@@ -61,7 +73,7 @@ describe('customElementOf', () => {
     const { prototype } = customElementOf(HTMLAnchorElement);
 
     expect(prototype.effect).toBe(CustomElement.prototype.effect);
-    expect(prototype.createComponent).toBe(CustomElement.prototype.createComponent);
+    expect(prototype[OWN_CREATION]).toBe(CustomElement.prototype[OWN_CREATION]);
     expect(prototype[HYDRATE]).toBe(CustomElement.prototype[HYDRATE]);
     expect(prototype[INITIALIZE]).toBe(CustomElement.prototype[INITIALIZE]);
     expect(prototype.constructor).toBe(customElementOf(HTMLAnchorElement));
@@ -104,6 +116,25 @@ describe('customElementOf', () => {
     expect(onDestroy).toHaveBeenCalledOnce();
   });
 
+  it('hydrates as a component the server ran an element without a template the server wrote, its resources taking its values', () => {
+    const seen = new Array<boolean>();
+    class Hydrated extends customElementOf(HTMLButtonElement) {
+      public onInit(): void {
+        seen.push(isHydrating(this));
+      }
+    }
+    const selector = defineBuiltIn(Hydrated, 'button');
+    const element = document.createElement('button', { is: selector }) as Hydrated;
+    // As the parser creates it, holding the attribute the server writes in place of a shadow root
+    element.setAttribute('data-xd-client', '');
+    element[INITIALIZE]();
+
+    connect(element);
+
+    expect([seen, isHydrating(element), element.hasAttribute('data-xd-client')]).toEqual([[true], false, false]);
+    disconnect(element);
+  });
+
   it('disposes on the disconnection the effects an element without a template creates', () => {
     const onCleanup = vi.fn();
     class Effectful extends customElementOf(HTMLInputElement) {
@@ -121,6 +152,34 @@ describe('customElementOf', () => {
     expect(onCleanup).toHaveBeenCalledTimes(2);
     stop();
     expect(onCleanup).toHaveBeenCalledTimes(2);
+  });
+
+  it('suspends an element without a template removed with the DOM APIs, its effects resuming once it is inserted again', () => {
+    const onDestroy = vi.fn();
+    const onDisconnect = vi.fn();
+    const onConnect = vi.fn();
+    const source = new Signal.State(0);
+    const runs = vi.fn();
+    class Suspendable extends customElementOf(HTMLInputElement) {
+      public onDestroy = onDestroy;
+      public onDisconnect = onDisconnect;
+      public onConnect = onConnect;
+      public onInit(): void {
+        this.effect(() => runs(source.get()));
+      }
+    }
+    const selector = defineBuiltIn(Suspendable, 'input');
+    const element = document.createElement('input', { is: selector }) as Suspendable;
+    connect(element);
+
+    suspend(element);
+    expect(Signal.subtle.hasSinks(source)).toBe(false);
+    connect(element);
+
+    expect(onDestroy).not.toHaveBeenCalled();
+    expect([onDisconnect.mock.calls.length, onConnect.mock.calls.length, runs.mock.calls.length]).toEqual([1, 1, 1]);
+    expect(Signal.subtle.hasSinks(source)).toBe(true);
+    disconnect(element);
   });
 
   it('renders the template of an element whose tag accepts a shadow root into its shadow root', () => {

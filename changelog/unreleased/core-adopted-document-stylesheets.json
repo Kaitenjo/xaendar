@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A component moved into another document (a same-origin `<iframe>`, a popup, a Picture-in-Picture window) now gets its styles there, through copies of its stylesheets constructed in that document; before, the browser refused to adopt them.",
+  "it": "Un componente spostato in un altro documento (un `<iframe>` della stessa origine, un popup, una finestra Picture-in-Picture) ora riceve lì i suoi stili, tramite copie dei suoi stylesheet costruite in quel documento; prima il browser rifiutava di adottarli."
+}

@@ -1,0 +1,10 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core",
+    "compiler",
+    "ssr-compiler"
+  ],
+  "en": "Compiled templates changed shape again, for smaller bundles: the static attributes of a native element no other source writes (`type=\"button\"`, a static `class`) are a flat list of names and values in its description instead of a descriptor each, an element whose only child is an interpolation (`<td>{ row.name }</td>`) holds its binding instead of a function rendering it, and the track function of a `@for` declares only the parameters up to the last one its expression reads. In the DOM the browser creates, the static attributes now come before the bound ones; the HTML of the server does not change. Templates compiled by an earlier version, libraries included, must be compiled again with this one.",
+  "it": "I template compilati cambiano di nuovo forma, per bundle più piccoli: gli attributi statici di un elemento nativo che nessun'altra sorgente scrive (`type=\"button\"`, una `class` statica) sono una lista piatta di nomi e valori nella sua descrizione invece di un descrittore ciascuno, un elemento il cui unico figlio è un'interpolazione (`<td>{ row.name }</td>`) tiene il suo binding invece di una funzione che la rende, e la funzione di track di un `@for` dichiara solo i parametri fino all'ultimo che la sua espressione legge. Nel DOM creato dal browser gli attributi statici ora vengono prima di quelli legati; l'HTML del server non cambia. I template compilati con una versione precedente, librerie comprese, vanno ricompilati con questa."
+}

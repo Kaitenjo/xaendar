@@ -17,9 +17,28 @@ describe('Generator', () => {
   it('keeps as written the comment markers of a static attribute value and of the strings of an expression', async () => {
     const code = await generate('<p title="a<!-- x -->b"><!-- note -->{ "<!-- y -->" + x() }</p>');
 
-    expect(code).toContain('{ name: \'title\', value: \'a<!-- x -->b\', setter: _setProperty }');
+    expect(code).toContain('statics: [\'title\', \'a<!-- x -->b\']');
     expect(code).toContain('return "<!-- y -->" + this.x();');
     expect(code).not.toContain('note');
+  });
+
+  it('gives the elements different names when their tag names and indexes would write the same one', async () => {
+    // x-a1 at the index 0 and x-a at the index 10 both wrote x_a10, and shared the function of their children
+    const code = await generate(`<x-a1><b></b></x-a1>${'<i></i>'.repeat(9)}<x-a><b></b></x-a>`);
+
+    expect(code).toContain('function x_a1$0Children(');
+    expect(code).toContain('function x_a10Children(');
+    expect(() => new Function(code)).not.toThrow();
+  });
+
+  it('creates the item of a @for read only by the @case of a switch binding or by a handler naming it with letters beyond ASCII', async () => {
+    const byCase = await generate('@for (genre of genres(); track $index) { <p @switch (kind()) { @case (genre) { title="match" } }></p> }');
+    const byHandler = await generate('@for (élément of items(); track $index) { <b (click)="élément.pick()"></b> }');
+
+    expect(byCase).not.toMatch(/this\.genre\b/);
+    expect(byCase).toContain('variables: [\'genre\']');
+    expect(byHandler).not.toContain('this.élément');
+    expect(byHandler).toContain('variables: [\'élément\']');
   });
 
   it('reads the comments of an expression as part of it, a brace in them closing nothing', async () => {
@@ -31,10 +50,10 @@ describe('Generator', () => {
   });
 
   it('names the elements with valid identifiers and writes their tag names as they are, whatever characters a tag name can hold', async () => {
-    const code = await generate('<a-b.c><x.y>t</x.y></a-b.c><p=q&é>{ v() }</p=q&é>');
+    const code = await generate('<a-b.c><x.y><b></b></x.y></a-b.c><p=q&é>{ v() }</p=q&é>');
 
-    expect(code).toContain('const a_b_c0$element = { tagName: \'a-b.c\', children: a_b_c0Children };');
-    expect(code).toContain('function a_b_c0__x_y0Children(a_b_c0__x_y0, context) {');
+    expect(code).toContain('const a_b$oc0$element = { tagName: \'a-b.c\', children: a_b$oc0Children };');
+    expect(code).toContain('function a_b$oc0__x$oy0Children(a_b$oc0__x$oy0, context) {');
     expect(code).toContain('tagName: \'p=q&é\'');
     expect(() => new Function(code)).not.toThrow();
   });
@@ -76,8 +95,8 @@ describe('Generator', () => {
       '  effect: 0,',
       '  target: 1',
       '};',
-      'const for0__p0$element = { tagName: \'p\', attributes: [for0__p0$title$binding], children: for0__p0Children, slot: 6 };',
       'const for0__p0$text0$binding = { value: for0__p0$text0, reads: _reads0, update: _updateText, effect: 2, target: 3 };',
+      'const for0__p0$element = { tagName: \'p\', attributes: [for0__p0$title$binding], text: for0__p0$text0$binding, slot: 6 };',
       'const _layout0 = { size: 9, nodes: 5, bindings: 5, sites: [for0$for], containers: 6 };',
       'const _layout1 = {',
       '  size: 11,',
@@ -100,15 +119,11 @@ describe('Generator', () => {
       '  return context;',
       '}',
       '',
-      'function for0__p0Children(for0__p0, context) {',
-      '  _renderText(for0__p0, context, for0__p0$text0$binding, null, true);',
-      '}',
-      '',
       'function for0$items(context) {',
       '  return this.items;',
       '}',
       '',
-      'function for0$track(context, item, $index, $first, $last, $even, $odd, $count) {',
+      'function for0$track(context, item) {',
       '  return item;',
       '}',
       '',
@@ -193,7 +208,7 @@ describe('Generator', () => {
       expect(code.match(/const for0Variables/g)).toHaveLength(1);
       expect(code).toContain('_for(root, context, null, for0$for);');
       expect(code).toMatch(/_iterationVariables\(context, items0, i0, for0Variables\);[\s\S]*return context;\n\}/);
-      expect(code).toContain('function for0$track(context, item, i, $first, $last, $even, $odd, $count) {');
+      expect(code).toContain('function for0$track(context, item) {');
       expect(code).not.toContain('$index: \'$index\'');
     });
 
@@ -242,7 +257,7 @@ describe('Generator', () => {
     });
 
     it('renders the children of an <svg>, a <math> and a <foreignObject> in the context of the element, their elements naming their namespace', async () => {
-      const code = await generate('<svg><g><circle /></g><foreignObject><p /></foreignObject></svg><math><mi>x</mi></math>');
+      const code = await generate('<svg><g><circle /></g><foreignObject><p /></foreignObject></svg><math><mi><mn /></mi></math>');
 
       expect(code).toContain('function svg0Children(svg0, context) {');
       expect(code).toContain('function svg0__g0Children(svg0__g0, context) {');
@@ -257,6 +272,14 @@ describe('Generator', () => {
       // Only render creates a context
       expect(code.match(/_scope\(/g)).toHaveLength(1);
       expect(code.match(/return context;/g)).toHaveLength(1);
+    });
+
+    it('renders the children of a <template> of an <svg>, an element of that namespace without content', async () => {
+      const code = await generate('<svg><template><g>{ label }</g></template></svg>', ['label']);
+
+      expect(code).toContain('const svg0__template0$element = { tagName: \'template\', namespace: 1, children: svg0__template0Children };');
+      expect(code).toContain('const svg0__template0__g0$element = { tagName: \'g\', namespace: 1, text: svg0__template0__g0$text0$binding };');
+      expect(code).not.toContain('content:');
     });
 
     it('names the namespace of the elements of the blocks in an <svg>, and of the HTML ones in a <foreignObject>', async () => {
@@ -312,6 +335,8 @@ describe('Generator', () => {
       ].join('\n'));
       expect(code).toContain('function template_row_0$label(context) {\n  return _read(context, 0, 5).name + this.suffix();\n}');
       expect(code).toContain('function template_row_0$later(context) {\n  return 1;\n}');
+      // The runtime finds the bindings of the default values among the first ones of the content
+      expect(code).toMatch(/const _layout1 = \{[^}]*sites: \[template_row_0\$label\$binding, template_row_0\$later\$binding, template_row_0\$text0\$binding\]/);
     });
 
     it('declares the element refs and the templates of the content of a template in its scope', async () => {
@@ -364,7 +389,7 @@ describe('Generator', () => {
       ].join('\n'));
       expect(code).toContain('function button0$on_click(context) {\n  this.pick(_read(context, 0, 8));\n}');
       expect(code).toContain('  _let(context, div1$let_total$binding);');
-      expect(code).toContain('const div1$let_total$binding = { value: div1$let_total, variable: 6, id: 1, update: _runLet, effect: 2 };');
+      expect(code).toContain('const div1$let_total$binding = { value: div1$let_total, variable: 6, id: 1, update: _runLet, effect: 4 };');
       expect(code).toContain('function div1$let_total(context) {\n  return this.price() * 2;\n}');
       expect(code).toContain('  _let(context, root$let_double$binding);\n  _let(context, root$let_label$binding);');
       expect(code).toContain([
@@ -373,8 +398,8 @@ describe('Generator', () => {
       ].join('\n'));
       expect(code).toContain('function root$let_double(context) {\n  return _read(context, 0, 6) * 2;\n}');
       expect(code).toContain('function root$let_label(context) {\n  return _read(context, 0, 5).value;\n}');
-      expect(code).toContain('_renderText(p5, context, p5$text0$binding, null, true);');
-      expect(code).toContain('const p5$text0$binding = { value: p5$text0, reads: _reads1, update: _updateText, effect: 3, target: 4 };');
+      expect(code).toContain('const p5$element = { tagName: \'p\', text: p5$text0$binding };');
+      expect(code).toContain('const p5$text0$binding = { value: p5$text0, reads: _reads1, update: _updateText, effect: 2, target: 3 };');
     });
 
     it('declares the @let of a block, of the content of a template and of a @for body in their own scope', async () => {
@@ -383,10 +408,6 @@ describe('Generator', () => {
       expect(code).toMatch(/for0Variables\);\n {2}_declare\(context, 6, 'let'\);\n {2}_let\(context, for0\$let_name\$binding\);/);
       expect(code).toContain('const for0$let_name$binding = { value: for0$let_name, variable: 6, id: 2, reads: _reads0, update: _runLet, effect: 0 };');
       expect(code).toMatch(/_scope\(parentContext, _layout1, nodeStrategy\);\n {2}_declare\(context, 5, 'let'\);\n {2}context\[5\] = 1;/);
-    });
-
-    it('throws for a @let declared twice in a scope', async () => {
-      await expect(generate('@let total = 1;<p>@let total = 2;</p>')).rejects.toThrow('[Generator] Identifier "total" is already declared in this scope.');
     });
   });
 
@@ -441,6 +462,53 @@ describe('Generator', () => {
     expect(code).not.toMatch(/this\.(render|div0Children|if1|for2)\b/);
   });
 
+  it('renders an @await as a block of three branches, a missing @loading null, the content of its @error declaring the error it reads', async () => {
+    const code = await generate('<td>@await (user) { <b>{ user().name }</b> } @error (e) { <i>{ e }</i> }</td>@await (a, b) { <u></u> } @loading { <s></s> } @await (c) { x } @error { <p></p> }<p></p>', ['user', 'a', 'b', 'c']);
+
+    expect(code).toContain([
+      'const await1$await = {',
+      '  resources: [await1$resource0, await1$resource1],',
+      '  update: _runAwait,',
+      '  effect: 0,',
+      '  branches: [{ block: await1, base: 8, size: 1, nodes: [0] }, { block: loading1, base: 8, size: 1, nodes: [0] }]',
+      '};'
+    ].join('\n'));
+    expect(code).toContain([
+      '  branches: [',
+      '    { block: await2, base: 9, size: 1, nodes: [0] },',
+      '    null,',
+      '    { block: error2, base: 9, size: 1, nodes: [0] }',
+      '  ]'
+    ].join('\n'));
+    expect(code).toContain([
+      'const td0__await0$await = {',
+      '  resources: [td0__await0$resource0],',
+      '  last: true,',
+      '  container: 2,',
+      '  update: _runAwait,',
+      '  effect: 2,',
+      '  branches: [',
+      '    { block: td0__await0, base: 10, size: 2, nodes: [1], sites: [td0__await0__b0$text0$binding] },',
+      '    null,',
+      '    { block: td0__error0, variable: 5, id: 0 }',
+      '  ]',
+      '};'
+    ].join('\n'));
+    expect(code).toContain('const _layout1 = { size: 9, nodes: 6, bindings: 7, sites: [td0__error0__i0$text0$binding], variables: [\'e\'] };');
+    expect(code).toContain('_await(root, context, null, await1$await);');
+    expect(code).toContain('_await(td0, context, null, td0__await0$await);');
+    expect(code).toContain([
+      'function td0__error0(td0__error0, parentContext, anchor, nodeStrategy, error) {',
+      '  const context = _scope(parentContext, _layout1, nodeStrategy);',
+      '  context[5] = error;',
+      '  _renderPlainElement(td0__error0, context, null, td0__error0__i0$element);',
+      '  return context;',
+      '}'
+    ].join('\n'));
+    expect(code).toContain('function await1$resource1(context) {\n  return this.b;\n}');
+    expect(code).toContain('function td0__await0__b0$text0(context) {\n  return this.user().name;\n}');
+  });
+
   it('renders the content of every flow-control block before the anchor of the block', async () => {
     const code = await generate('@if (a) { <i></i> }@switch (m) { @case (1) { <b></b> } @default { <u></u>@if (n) { <s></s> } } }@for (i of items; track i) { <li></li> }<p></p>');
 
@@ -478,9 +546,18 @@ describe('Generator', () => {
 
     expect(code).toContain('_renderPlainElement(elseIf1_0, context, anchor, elseIf1_0__b0$element);');
     expect(code).toContain('_renderPlainElement(else1, context, anchor, else1__b0$element);');
-    expect(code).toContain('_renderLiteralText(if1__b0, context, \'x\', null);');
-    expect(code).toContain('_renderLiteralText(elseIf1_0__b0, context, \'y\', null);');
-    expect(code).toContain('_renderLiteralText(else1__b0, context, \'z\', null);');
+    expect(code).toContain('const if1__b0$element = { tagName: \'b\', text: \'x\', slot: 0 };');
+    expect(code).toContain('const elseIf1_0__b0$element = { tagName: \'b\', text: \'y\', slot: 0 };');
+    expect(code).toContain('const else1__b0$element = { tagName: \'b\', text: \'z\', slot: 0 };');
+  });
+
+  it('writes the static text an element holds alone into its constant, a function rendering the children of the others', async () => {
+    const code = await generate('<button>Apply</button><p>a{ v() }</p><b *visible>x</b>');
+
+    expect(code).toContain('const button0$element = { tagName: \'button\', text: \'Apply\' };');
+    expect(code).not.toContain('button0Children');
+    expect(code).toContain('function p1Children(p1, context) {');
+    expect(code).toContain('_renderLiteralText(b2, context, \'x\', null);');
   });
 
   describe('the last block of its parent', () => {
@@ -666,7 +743,7 @@ describe('Generator', () => {
     expect(code).toContain('events: [{ name: \'click\', handler: for0__td0$on_click }],');
     expect(code).toContain('function for0__td0$on_click(context, $event) {\n  this.select($event, _read(context, 0, 5).id, _read(context, 0, 6));\n}');
     expect(code).toContain('function for0$items(context) {\n  return this.rows();\n}');
-    expect(code).toContain('function for0$track(context, row, $index, $first, $last, $even, $odd, $count) {\n  return row.id;\n}');
+    expect(code).toContain('function for0$track(context, row) {\n  return row.id;\n}');
 
     // Every function of the module is declared at its top level, none inside the render code
     const functions = code.match(/function [\w$]+\(/g);

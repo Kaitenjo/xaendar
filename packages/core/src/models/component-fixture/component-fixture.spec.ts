@@ -9,6 +9,8 @@ await vi.hoisted(async () => {
 
 const { signal } = await import('../../signals/signal/signal');
 const { ComponentFixture } = await import('./component-fixture');
+const { resource } = await import('../../signals/resource/resource');
+const { testResources } = await import('../../utils/resource-testing/resource-testing.util');
 
 /**
  * An element standing for a component: the fixture reads only its DOM.
@@ -66,6 +68,21 @@ describe('ComponentFixture', () => {
     const { fixture } = create(true);
 
     await expect(fixture.whenStable()).resolves.toBeUndefined();
+  });
+
+  it('waits for the resources loading unless told not to', async () => {
+    testResources();
+    const { fixture } = create(true);
+    const pending = Promise.withResolvers<string>();
+    const user = resource(() => 1, () => pending.promise);
+
+    await fixture.whenStable({ resources: false });
+    expect(user.status()).toBe('loading');
+    const stable = fixture.whenStable();
+    pending.resolve('Ada');
+    await stable;
+    expect(user()).toBe('Ada');
+    user[Symbol.dispose]();
   });
 
   it('destroys the component, by destroy and at the end of a using block', () => {

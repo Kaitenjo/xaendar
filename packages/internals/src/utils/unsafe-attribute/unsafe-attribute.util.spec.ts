@@ -58,6 +58,15 @@ describe('describeUnsafeElementAttribute()', () => {
     expect(describeUnsafeElementAttribute('meta', 'name', none)).toBeUndefined();
   });
 
+  it('reads the attributes it checks in any case on an element listing its attributes, as the server keeps them as written', () => {
+    const listed = (attributes: Record<string, string>): AttributeReader => ({ getAttribute: name => attributes[name] ?? null, getAttributeNames: () => Object.keys(attributes) });
+
+    expect(describeUnsafeElementAttribute('set', 'to', listed({ attributename: 'HREF' }))).toContain('writes into href');
+    expect(describeUnsafeElementAttribute('meta', 'content', listed({ 'HTTP-EQUIV': 'refresh' }))).toContain('writes the page a refresh of the <meta> goes to');
+    expect(describeUnsafeElementAttribute('set', 'to', listed({ dur: '1s' }))).toBeUndefined();
+    expect(describeUnsafeElementAttribute('set', 'to', attributesOf({ attributename: 'href' }))).toBeUndefined();
+  });
+
   it('allows the attributes of the other elements', () => {
     expect(describeUnsafeElementAttribute('div', 'sandbox', none)).toBeUndefined();
   });

@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler"
+  ],
+  "en": "The path of an `@import` now reads its escapes as a string of a JavaScript module does (`\\u0061`, `\\u{1F600}`, `\\x41`, `\\t`, `\\0`, a backslash before a line break), instead of importing `./u0061` for `./\\u0061`; an escape a module rejects (`\\1`, `\\x4g`, `\\u{110000}`) is now a compile error.",
+  "it": "Il percorso di un `@import` ora legge i suoi escape come li legge una stringa di un modulo JavaScript (`\\u0061`, `\\u{1F600}`, `\\x41`, `\\t`, `\\0`, un backslash prima di un a capo), invece di importare `./u0061` per `./\\u0061`; un escape che un modulo rifiuta (`\\1`, `\\x4g`, `\\u{110000}`) ora è un errore di compilazione."
+}

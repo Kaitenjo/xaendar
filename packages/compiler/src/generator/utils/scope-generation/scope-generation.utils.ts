@@ -83,7 +83,8 @@ export function declareScope(nodes: readonly ASTNode[], generatorContext: Genera
  * Declares the parameters of a template in the generator context of the content of an instance, as variables of the
  * template read like the item of a `@for`, the first ones of its runtime scope, and writes the code writing them in it:
  * the values the function rendering the instance receives as `params`. A parameter whose argument the `@render` leaves
- * out holds its default value, which reads the parameters before it, or `undefined`.
+ * out or passes as `undefined` holds its default value, as a JavaScript function takes it, which reads the parameters
+ * before it, or `undefined`.
  *
  * On the client the default value is computed as the value of a `@let` (`_parameter`), a function of the module named
  * after the template and the parameter (`template_row_12$label`), again when a signal or another parameter it reads
@@ -113,7 +114,7 @@ export function declareTemplateParameters({ parameters }: TemplateNode, key: str
 
     const { expression, variables } = resolveExpression(initializer, context, options);
     if (server) {
-      lines.push(`context[${slot}] = ${i} < params.length ? params[${i}] : (${expression});`);
+      lines.push(`context[${slot}] = params[${i}] === undefined ? (${expression}) : params[${i}];`);
       continue;
     }
 

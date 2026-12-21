@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "Queued effects now run in the order they were created instead of the order they subscribed, so a block such as `@if` removes the bindings of its content before they run with a state it rules out.",
+  "it": "Gli effect in coda ora girano nell'ordine di creazione invece che in quello di sottoscrizione, così un blocco come `@if` rimuove i binding del suo contenuto prima che girino con uno stato che esclude."
+}

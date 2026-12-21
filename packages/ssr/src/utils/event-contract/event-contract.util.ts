@@ -13,12 +13,14 @@ const EVENTS_LIMIT = 256;
  * text of this function, so it reads nothing outside of it: what it needs comes from its parameters, and it needs no
  * runtime, which it runs before.
  *
- * - The listeners are in the capture phase, on the document and on every shadow root under the root of the page. The
- *   document alone would not do: `change` and `submit` are not `composed`, so inside a shadow root they stop there and
- *   never reach it. A `composed` event, seen by both, is recorded once.
- * - It records the events whatever their target, leaving them untouched: it cannot know what has a listener, and it does
- *   not need to. Replaying an event on a node without listeners does nothing, and only the runtime, once it is there, can
- *   do something about `interaction`, so the triggers leave no trace in the HTML.
+ * - The listeners are in the capture phase, on the root of the page and on every shadow root under it. The root alone
+ *   would not do: `change` and `submit` are not `composed`, so inside a shadow root they stop there and never reach it.
+ *   A `composed` event, seen by both, is recorded once.
+ * - It records the events inside the root whatever their target, leaving them untouched: it cannot know what has a
+ *   listener, and it does not need to. Replaying an event on a node without listeners does nothing, and only the
+ *   runtime, once it is there, can do something about `interaction`, so the triggers leave no trace in the HTML. The
+ *   events outside the root are left out: the listeners of the other scripts of the page, live when the user acted, would
+ *   handle them twice once replayed.
  * - `submit` is the one decision that cannot wait for the runtime: the browser would leave the page. It is prevented only
  *   when a node of its path listens to it in a template, marked by the attribute `_SUBMIT_ATTRIBUTE`, so that a plain form
  *   of a static part of the page keeps working.
@@ -68,7 +70,7 @@ export function eventContract(root: Element, key: typeof _EVENT_CONTRACT_KEY, na
     }
   };
 
-  listen(document);
+  listen(root);
   visit(root);
 }
 
@@ -95,4 +97,23 @@ export function _writeEventContract(names: ReadonlySet<string>, nonce?: string):
   const key = `Symbol.for(${JSON.stringify(_EVENT_CONTRACT_KEY.description)})`;
   const args = JSON.stringify([Array.from(events), _SUBMIT_ATTRIBUTE, EVENTS_LIMIT]).slice(1, -1).replaceAll('<', '\\u003c');
   return `<script${writeNonceAttribute(nonce)}>(${eventContract.toString()})(document.currentScript.previousElementSibling,${key},${args})</script>`;
+}
+
+/**
+ * Finds the event contract in the HTML of a page, the script {@link _writeEventContract} wrote, by its exact text: the
+ * start tag, its nonce if any, then the call of {@link eventContract}, whose arguments end at the first `</script>`,
+ * since `<` is escaped in them. What the tests of `@xaendar/ssr/testing` remove from the HTML they read.
+ *
+ * @param html - The HTML of the page.
+ * @returns The script, as written, `undefined` when the HTML holds none.
+ */
+export function _eventContractOf(html: string): string | undefined {
+  const call = html.indexOf(`>(${eventContract.toString()})(document.currentScript.previousElementSibling,`);
+  if (call < 0) {
+    return undefined;
+  }
+
+  const start = html.lastIndexOf('<script', call);
+  const end = html.indexOf('</script>', call) + '</script>'.length;
+  return html.slice(start, end);
 }

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A cleanup removed while the cleanups of its block run no longer makes the next one be skipped: with `closed: () => toast.destroy()` every toast is now removed, instead of one in three staying in the DOM.",
+  "it": "Un cleanup rimosso mentre girano i cleanup del suo blocco non fa più saltare il successivo: con `closed: () => toast.destroy()` ora ogni toast viene rimosso, invece di uno su tre che restava nel DOM."
+}

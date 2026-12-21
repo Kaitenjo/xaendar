@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { build as tsupBuild } from 'tsup';
 import { TsConfigJson } from 'type-fest';
 import { build as viteBuild } from 'vite';
@@ -152,7 +152,7 @@ async function buildNode(projectName: string, projectPath: string, pkg: XaendarP
   let dts: Parameters<typeof tsupBuild>[0]['dts'] = false;
   let types: { types: string } | object = {};
 
-  if (pkg.xaendar?.dts) {
+  if (pkg.xaendar?.dts !== false) {
     const mainTsConfigPath = resolve(projectsPath, '../tsconfig.json');
     const mainTsConfig: TsConfigJson = JSON.parse(readFileSync(mainTsConfigPath, 'utf-8'));
 
@@ -234,7 +234,8 @@ function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackage
 /**
  * Builds a Xaendar library of components and directives with the build of the libraries of the CLI, run from its
  * sources as the documentation site runs it: a workspace of its own, created for the build and deleted afterwards,
- * declares the library, built into `dist/@xaendar/<name>` with its manifest, its declarations and its `package.json`.
+ * declares the library, with the secondary entries of the `xaendar` field of its `package.json`, built in it with its
+ * manifest, its declarations and its `package.json`, then moved to `dist/@xaendar/<name>`.
  *
  * The workspace is inside the repository, so that Babel finds the plugin of the decorators in its `node_modules`.
  *
@@ -247,13 +248,22 @@ async function buildLibraryProject(projectPath: string, pkg: XaendarPackageJson)
   const repositoryRoot = resolve(projectsPath, '..');
   const folder = basename(projectPath);
   const workspace = resolve(repositoryRoot, 'dist', `.xaendar-library-${folder}`);
-  const config = { libs: { [pkg.name!]: { root: projectPath, outDir: resolve(repositoryRoot, 'dist/@xaendar', folder) } } };
+  // The build empties the outDir of a library, so it refuses one outside the workspace: the package is built in the
+  // workspace, then moved to dist/@xaendar/<name>
+  const builtDir = resolve(workspace, 'package');
+  const outDir = resolve(repositoryRoot, 'dist/@xaendar', folder);
+  const library = pkg.xaendar?.entries ? { root: projectPath, outDir: builtDir, entries: pkg.xaendar.entries } : { root: projectPath, outDir: builtDir };
+  const config = { libs: { [pkg.name!]: library } };
   mkdirSync(workspace, { recursive: true });
   writeFileSync(resolve(workspace, 'xaendar.json'), JSON.stringify(config, null, 2), 'utf-8');
   try {
     await runCliBuild(repositoryRoot, workspace);
+    // Retried a few times while a file of the folder is still held (EBUSY, EPERM on Windows: an editor, an antivirus)
+    rmSync(outDir, { recursive: true, force: true, maxRetries: 3 });
+    mkdirSync(dirname(outDir), { recursive: true });
+    renameSync(builtDir, outDir);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 
@@ -327,5 +337,22 @@ function completePublishedPackage(projectName: string, pkg: XaendarPackageJson):
   copyFileSync(resolve(projectsPath, '../LICENSE'), resolve(outDir, 'LICENSE'));
 }
 
+/**
+ * Reports the projects left unbuilt once nothing is running any more, and ends the process with an error: their
+ * `@xaendar/*` dependencies never completed, as a dependency failing, a cycle, or a name no folder of `packages`
+ * holds. Without it the process ended with `0` and `deploy` published the others, pinned to versions never published.
+ */
+function reportUnbuiltProjects(): void {
+  if (projects.size === 0) {
+    return;
+  }
+
+  projects.forEach((deps, name) => {
+    console.error(`❌ @xaendar/${name} not built: waiting for ${Object.keys(deps).join(', ')}`);
+  });
+  process.exitCode = 1;
+}
+
 const projects = mapProjectsDependencies();
+process.once('beforeExit', reportUnbuiltProjects);
 buildProjects(projects);

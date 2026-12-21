@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "A `FormFieldDirective` applied to an element that is not a field no longer throws a second `TypeError` when it is destroyed, after the error of its start.",
+  "it": "Una `FormFieldDirective` applicata a un elemento che non è un campo non lancia più un secondo `TypeError` quando viene distrutta, dopo l'errore del suo avvio."
+}

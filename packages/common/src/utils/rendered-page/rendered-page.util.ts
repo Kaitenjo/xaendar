@@ -1,0 +1,482 @@
+import { scanElements, type ScannedElement } from '../html/scan-elements.util';
+
+/**
+ * A `<link>` of the head of a page (see {@link RenderedPage}): it replaces the links of the template with the same
+ * `rel` and `hreflang`, and the same `href` too for the relations a head holds several of (`preload`, `modulepreload`,
+ * `prefetch`, `preconnect`, `dns-prefetch`, `stylesheet`).
+ */
+export type PageLink = {
+  /**
+   * Its relation, `canonical`, `alternate`…
+   */
+  readonly rel: string;
+  /**
+   * The URL it links to.
+   */
+  readonly href: string;
+  /**
+   * The language of the page it links to, for an `alternate` link.
+   */
+  readonly hreflang?: string;
+  /**
+   * What a `preload` loads: `font`, `image`, `style`, `script`, `fetch`…
+   */
+  readonly as?: string;
+  /**
+   * The MIME type of what it links to (`font/woff2`, `image/svg+xml`, `application/rss+xml`).
+   */
+  readonly type?: string;
+  /**
+   * The media query it applies to.
+   */
+  readonly media?: string;
+  /**
+   * The sizes of an icon (`32x32`, `any`).
+   */
+  readonly sizes?: string;
+  /**
+   * How the request is made across origins: `anonymous` (a font is always loaded so), `use-credentials`.
+   */
+  readonly crossorigin?: string;
+  /**
+   * The priority of the request: `high`, `low`, `auto`.
+   */
+  readonly fetchpriority?: string;
+  /**
+   * The sources of an image preloaded, as the `srcset` of its `<img>`.
+   */
+  readonly imagesrcset?: string;
+  /**
+   * The sizes of an image preloaded, as the `sizes` of its `<img>`.
+   */
+  readonly imagesizes?: string;
+  /**
+   * The hash the resource must have.
+   */
+  readonly integrity?: string;
+  /**
+   * The referrer sent with the request.
+   */
+  readonly referrerpolicy?: string;
+  /**
+   * The title of an alternate (a feed, a style sheet).
+   */
+  readonly title?: string;
+};
+
+/**
+ * The attributes of a {@link PageLink}, in the order they are written.
+ */
+const LINK_ATTRIBUTES = ['rel', 'href', 'hreflang', 'as', 'type', 'media', 'sizes', 'crossorigin', 'fetchpriority', 'imagesrcset', 'imagesizes', 'integrity', 'referrerpolicy', 'title'] as const;
+
+/**
+ * The relations a head holds several links of, told apart by their `href`.
+ */
+const REPEATED_RELS = new Set(['preload', 'modulepreload', 'prefetch', 'preconnect', 'dns-prefetch', 'stylesheet']);
+
+/**
+ * A `<meta>` of the head of a page (see {@link RenderedPage}), named by `name` (`description`) or by `property` (the
+ * `og:` ones of Open Graph): it replaces the metas of the template with the same name or property.
+ */
+export type PageMeta = {
+  /**
+   * Its name, for a meta such as `description`.
+   */
+  readonly name?: string;
+  /**
+   * Its property, for a meta such as `og:title`.
+   */
+  readonly property?: string;
+  /**
+   * Its value.
+   */
+  readonly content: string;
+};
+
+/**
+ * A page a server renders: its HTML, with the status of the response, the URL it redirects to, its title, its language
+ * and the links and metas of its head, all optional but the HTML. `render(url)` of the server entry of an application
+ * gives it, or its HTML alone, as a string.
+ */
+export type RenderedPage = {
+  /**
+   * The HTML of the page, written in place of the outlet of the template (`<!--xd-ssr-->`).
+   */
+  readonly html: string;
+  /**
+   * The status of the response, 200 when left out.
+   */
+  readonly status?: number;
+  /**
+   * The URL a redirection (a status from 300 to 399) goes to, sent as the `Location` header.
+   */
+  readonly location?: string;
+  /**
+   * Headers of the response, by name: the server answering the page sends them, and `xd prerender` records them,
+   * without `Set-Cookie`, for the server of the application. A header sent several times is an array, one value each
+   * (`Set-Cookie`).
+   */
+  readonly headers?: Readonly<Record<string, string | string[]>>;
+  /**
+   * The title of the page, written in place of the `<title>` of the template.
+   */
+  readonly title?: string;
+  /**
+   * The language of the page, written as the `lang` of the `<html>` of the template.
+   */
+  readonly lang?: string;
+  /**
+   * The direction of the text of the page, written as the `dir` of the `<html>` of the template.
+   */
+  readonly dir?: string;
+  /**
+   * The links of the head of the page, each one in place of the links of the template with the same `rel` and
+   * `hreflang`, else before the end of its head.
+   */
+  readonly links?: readonly PageLink[];
+  /**
+   * The metas of the head of the page, each one in place of the metas of the template with the same `name` or
+   * `property`, else before the end of its head.
+   */
+  readonly meta?: readonly PageMeta[];
+  /**
+   * The structured data of the page (JSON-LD): each value is written as a `<script type="application/ld+json">`, in
+   * place of the ones of the head of the template, else before the end of its head.
+   */
+  readonly jsonLd?: readonly unknown[];
+};
+
+/**
+ * The type of a script holding JSON-LD.
+ */
+const JSON_LD = 'application/ld+json';
+
+/**
+ * A change of the template: the text from `start` to `end` replaced by `text`.
+ */
+type Edit = {
+  readonly start: number;
+  readonly end: number;
+  readonly text: string;
+};
+
+/**
+ * The end tag of the head, at the index it is looked for: `</head` followed by whitespace, `/` or `>`.
+ */
+const HEAD_END_TAG = /<\/head[\s/>]/iy;
+
+/**
+ * Gives the page a server entry renders, from its result: a string is the HTML of a page answering 200.
+ *
+ * @param value - What `render(url)` gives: the page, or its HTML.
+ * @returns The page.
+ */
+export function toRenderedPage(value: string | RenderedPage): RenderedPage {
+  return typeof value === 'string' ? { html: value } : value;
+}
+
+/**
+ * Makes the `Request` of the Fetch API a server gives `renderPage` (its `request` option) from the request of Node it
+ * answers: the URL rendered on the host the client names (`localhost` without a valid one) and its headers, a
+ * repeated one with each of its values. The guards and the preloads of `@xaendar/router` then read its cookies and
+ * its headers. It has no body: a page is rendered for a `GET`. Over HTTP/2 the host is read from `:authority`, which
+ * replaces `host`, and the scheme from `:scheme`; over HTTPS with HTTP/1.1 the server tells it (`secure`).
+ *
+ * @param url - The path of the page with its query, as `toSameOriginPath` gives it.
+ * @param headers - The headers of the request, as `IncomingMessage.headers` of Node holds them.
+ * @param secure - Whether the request came over TLS (`request.socket.encrypted` of Node), by default as its `:scheme`
+ *   says.
+ * @returns The request.
+ *
+ * @example
+ * ```ts
+ * const url = toSameOriginPath(request.url ?? '/');
+ * const page = await render(url, toPageRequest(url, request.headers));
+ * ```
+ */
+export function toPageRequest(url: string, headers: Readonly<Record<string, string | readonly string[] | undefined>>, secure: boolean = headers[':scheme'] === 'https'): Request {
+  const list = new Headers();
+  for (const name of Object.keys(headers)) {
+    const value = headers[name];
+    // The pseudo-headers of HTTP/2 (`:path`) are no header of a request
+    if (value !== undefined && !name.startsWith(':')) {
+      for (const one of typeof value === 'string' ? [value] : value) {
+        list.append(name, one);
+      }
+    }
+  }
+
+  // The host is the one the client names, read as a host only: never what gives the URL another path
+  const authority = headers[':authority'];
+  const scheme = secure ? 'https' : 'http';
+  const origin = URL.parse(`${scheme}://${list.get('host') ?? (typeof authority === 'string' ? authority : '')}`)?.origin ?? `${scheme}://localhost`;
+  return new Request(new URL(url, origin), { headers: list });
+}
+
+/**
+ * Tells whether a page redirects: its status is from 300 to 399 and it gives the URL to go to.
+ *
+ * @param page - The page.
+ * @returns `true` when the response is a redirection to `page.location`.
+ */
+export function isRedirectPage(page: RenderedPage): page is RenderedPage & { readonly location: string } {
+  return page.location !== undefined && page.status !== undefined && page.status >= 300 && page.status < 400;
+}
+
+/**
+ * Writes a page into the template of the application: its title in place of the first `<title>` of the template (or
+ * before the end of its head when it has none, left as it is without a head), its language as the `lang` of the
+ * `<html>`, its links and metas in place of the ones of the template with the same keys (`rel` and `hreflang`, `name`,
+ * `property`) or before the end of its head, then its HTML in place of the outlet. The head is written first, so that
+ * an element of the page (the `<title>` of an SVG) is never taken for one of the document, its elements are read as the
+ * HTML parser reads them (see {@link scanElements}), and the HTML is inserted as it is, whatever `$` patterns it holds.
+ *
+ * @param template - The HTML of the template, `index.html` once built.
+ * @param outlet - The comment the page is written in place of (`<!--xd-ssr-->`).
+ * @param page - The page.
+ * @returns The HTML of the document.
+ */
+export function fillPageTemplate(template: string, outlet: string, page: RenderedPage): string {
+  let document = template;
+  if (page.title !== undefined) {
+    document = writeTitle(document, `<title>${escapeText(page.title)}</title>`);
+  }
+
+  if (page.lang !== undefined || page.dir !== undefined || page.links?.length || page.meta?.length || page.jsonLd) {
+    document = writeHead(document, page);
+  }
+
+  return document.replace(outlet, () => page.html);
+}
+
+/**
+ * Writes the language, the links and the metas of a page into a template (see {@link fillPageTemplate}): the elements
+ * of its head are the ones before its `<body>`. Each link or meta of the page takes the place of the first element of
+ * the template with its key not taken yet, the others with that key being removed; the ones left are written before
+ * `</head>`, or nowhere without a head.
+ *
+ * @param template - The template.
+ * @param page - The page.
+ * @returns The template with the head of the page.
+ */
+function writeHead(template: string, page: RenderedPage): string {
+  const { head, end: headEnd } = readHead(template);
+  const edits = new Array<Edit>();
+  const html = head.find(element => element.name === 'html');
+  for (const name of ['lang', 'dir'] as const) {
+    const value = page[name];
+    if (value !== undefined && html) {
+      const attribute = `${name}="${escapeAttribute(value)}"`;
+      const current = html.attributes.get(name);
+      edits.push(current ? { start: current.start, end: current.end, text: attribute } : { start: html.start + '<html'.length, end: html.start + '<html'.length, text: ` ${attribute}` });
+    }
+  }
+
+  const added = new Array<string>();
+  const claimed = new Set<string>();
+  const write = (key: string, tag: string, keyOf: (element: ScannedElement) => string | undefined): void => {
+    const matching = head.filter(element => keyOf(element) === key);
+    if (claimed.has(key) || !matching.length) {
+      added.push(tag);
+      return;
+    }
+
+    claimed.add(key);
+    matching.forEach((element, index) => edits.push({ start: element.start, end: element.end, text: index ? '' : tag }));
+  };
+
+  for (const link of page.links ?? []) {
+    const tag = `<link${LINK_ATTRIBUTES.map(name => link[name] === undefined ? '' : ` ${name}="${escapeAttribute(link[name])}"`).join('')}>`;
+    write(`link ${linkKey(link.rel, link.hreflang, link.href)}`, tag, element => element.name === 'link' && element.attributes.has('rel')
+      ? `link ${linkKey(element.attributes.get('rel')!.value, element.attributes.get('hreflang')?.value, element.attributes.get('href')?.value)}`
+      : undefined);
+  }
+
+  for (const meta of page.meta ?? []) {
+    const named = meta.name === undefined ? `property="${escapeAttribute(meta.property ?? '')}"` : `name="${escapeAttribute(meta.name)}"`;
+    // A meta of the page has a name or a property, `''` when it gives neither
+    write(metaKey(meta.name, meta.property ?? '')!, `<meta ${named} content="${escapeAttribute(meta.content)}">`, element => element.name === 'meta'
+      ? metaKey(element.attributes.get('name')?.value, element.attributes.get('property')?.value)
+      : undefined);
+  }
+
+  if (page.jsonLd) {
+    // the structured data of the template is the one of another page: all of it goes, its end tags included
+    for (const element of head) {
+      if (element.name === 'script' && element.attributes.get('type')?.value.trim().toLowerCase() === JSON_LD) {
+        const close = template.indexOf('>', element.end + element.text!.length);
+        edits.push({ start: element.start, end: close === -1 ? template.length : close + 1, text: '' });
+      }
+    }
+
+    for (const data of page.jsonLd) {
+      // What JSON cannot write (undefined, a function) is left out; `<` written as an escape of JSON: no `</script>` nor `<!--` ends or hides the element
+      const json: string | undefined = JSON.stringify(data);
+      if (json !== undefined) {
+        added.push(`<script type="${JSON_LD}">${json.replaceAll('<', '\\u003c')}</script>`);
+      }
+    }
+  }
+
+  if (added.length && headEnd !== -1) {
+    edits.push({ start: headEnd, end: headEnd, text: added.join('') });
+  }
+
+  let document = template;
+  // From the end, so that each edit leaves the indexes of the ones before it as they are
+  for (const { start, end, text } of edits.sort((a, b) => b.start - a.start)) {
+    document = `${document.slice(0, start)}${text}${document.slice(end)}`;
+  }
+
+  return document;
+}
+
+/**
+ * Writes the title of a page into a template, in place of the `<title>` of its head, else before its `</head>`, else
+ * nowhere.
+ *
+ * @param template - The template.
+ * @param title - The `<title>` element of the page.
+ * @returns The template with the title of the page.
+ */
+function writeTitle(template: string, title: string): string {
+  const { head, end } = readHead(template);
+  const element = head.find(candidate => candidate.name === 'title');
+  if (element) {
+    // Its text runs up to its end tag, or to the end of the template without one
+    const close = template.indexOf('>', element.end + element.text!.length);
+    return `${template.slice(0, element.start)}${title}${template.slice(close === -1 ? template.length : close + 1)}`;
+  }
+
+  return end === -1 ? template : `${template.slice(0, end)}${title}${template.slice(end)}`;
+}
+
+/**
+ * Reads the head of a template as a browser running scripts parses it (a `<noscript>` holding text, see
+ * {@link scanElements}): its elements, the ones before its `</head>` (else before its `<body>`, else all), and the index
+ * of that end tag, looked for between the elements only, never in a comment or in the text of a `<script>`.
+ *
+ * @param template - The template.
+ * @returns The elements of the head and the index of its end tag, `-1` without one.
+ */
+function readHead(template: string): { readonly head: readonly ScannedElement[], readonly end: number } {
+  const elements = scanElements(template, { scripting: true });
+  for (let i = 0; i < elements.length && elements[i].name !== 'body'; i++) {
+    const { end, text } = elements[i];
+    const found = findHeadEnd(template, end + (text?.length ?? 0), elements[i + 1]?.start ?? template.length);
+    if (found !== -1) {
+      return { head: elements.slice(0, i + 1), end: found };
+    }
+  }
+
+  const body = elements.findIndex(element => element.name === 'body');
+  return { head: body === -1 ? elements : elements.slice(0, body), end: -1 };
+}
+
+/**
+ * Looks for the end tag of the head between two elements, where only text, comments and end tags lie.
+ *
+ * @param template - The template.
+ * @param from - The index after an element and its text.
+ * @param to - The index of the next element.
+ * @returns The index of `</head>`, `-1` when there is none.
+ */
+function findHeadEnd(template: string, from: number, to: number): number {
+  let index = from;
+  while ((index = template.indexOf('<', index)) !== -1 && index < to) {
+    if (template.startsWith('<!--', index)) {
+      const close = template.indexOf('-->', index + 4);
+      if (close === -1) {
+        return -1;
+      }
+
+      index = close + 3;
+      continue;
+    }
+
+    HEAD_END_TAG.lastIndex = index;
+    if (HEAD_END_TAG.test(template)) {
+      return index;
+    }
+
+    index++;
+  }
+
+  return -1;
+}
+
+/**
+ * The key of a link: its relation and its language, compared without case as the browser does, and its URL for a
+ * relation a head holds several links of (a `preload` per resource).
+ *
+ * @param rel - Its `rel`.
+ * @param hreflang - Its `hreflang`, if any.
+ * @param href - Its `href`, if any.
+ * @returns The key.
+ */
+function linkKey(rel: string, hreflang: string | undefined, href: string | undefined): string {
+  const relation = rel.trim().toLowerCase();
+  return `${relation} ${hreflang?.trim().toLowerCase() ?? ''}${REPEATED_RELS.has(relation) ? ` ${href}` : ''}`;
+}
+
+/**
+ * The key of a meta: its name, compared without case, else its property.
+ *
+ * @param name - Its `name`, if any.
+ * @param property - Its `property`, if any.
+ * @returns The key, `undefined` for a meta with neither (a `charset`, an `http-equiv`).
+ */
+function metaKey(name: string | undefined, property: string | undefined): string | undefined {
+  if (name !== undefined) {
+    return `meta name ${name.trim().toLowerCase()}`;
+  }
+
+  return property === undefined ? undefined : `meta property ${property.trim()}`;
+}
+
+/**
+ * Writes the document a static host serves in place of a page redirecting, which has no response of its own: it goes
+ * to the URL at once by a `refresh` meta element, tells the search engines the page to index by a canonical link, and
+ * gives a link for the browsers going nowhere by themselves. It holds no script, so no Content Security Policy blocks
+ * it.
+ *
+ * @param location - The URL to go to.
+ * @returns The HTML of the document.
+ */
+export function writeRedirectPage(location: string): string {
+  const url = escapeAttribute(location);
+  return `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="refresh" content="0; url=${url}">
+    <link rel="canonical" href="${url}">
+    <meta name="robots" content="noindex">
+    <title>Redirecting</title>
+  </head>
+  <body>
+    <a href="${url}">${escapeText(location)}</a>
+  </body>
+</html>
+`;
+}
+
+/**
+ * Escapes a text for the content of an element.
+ *
+ * @param text - The text.
+ * @returns The text, its `&`, `<` and `>` escaped.
+ */
+function escapeText(text: string): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+/**
+ * Escapes a text for the value of an attribute between double quotes.
+ *
+ * @param text - The text.
+ * @returns The text, its `&`, `"`, `<` and `>` escaped.
+ */
+function escapeAttribute(text: string): string {
+  return escapeText(text).replaceAll('"', '&quot;');
+}

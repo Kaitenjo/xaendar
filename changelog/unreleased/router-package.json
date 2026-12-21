@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "New package `@xaendar/router`, on `@xaendar/di` and independent of `@xaendar/core`: routes as data (`defineRoutes`, nested, lazy with `load`), given with `provideRouter` to `provideRoot`, on the Navigation API. A `Router` exposes the URL as signals (`url()`, `path()`, `params()`, `query()`, `queryAll()`, `hash()`, `data()`, `matches()`); `navigate(target, options)` carries hidden data in the history entry (`data`), refuses the current URL unless `force: true`, and makes the query with `queryHandling` `replace` (default), `merge` or `preserve`; `href()` makes the URL of a link.",
+  "it": "Nuovo pacchetto `@xaendar/router`, basato su `@xaendar/di` e indipendente da `@xaendar/core`: rotte come dati (`defineRoutes`, annidate, lazy con `load`), fornite con `provideRouter` a `provideRoot`, sulla Navigation API. Un `Router` espone l'URL come signal (`url()`, `path()`, `params()`, `query()`, `queryAll()`, `hash()`, `data()`, `matches()`); `navigate(target, options)` porta dati nascosti nella voce di cronologia (`data`), rifiuta l'URL corrente salvo `force: true` e compone la query con `queryHandling` `replace` (predefinito), `merge` o `preserve`; `href()` crea l'URL di un link."
+}

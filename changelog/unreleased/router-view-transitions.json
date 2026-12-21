@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "`@xaendar/router` animates the navigations with `document.startViewTransition` where the browser has it, with `provideRouter(routes, withViewTransitions())`, or `withViewTransitions({ onDemand: true })` to animate per call only, with `router.navigate(target, { viewTransition })`, the first URL excepted. The types `xd-push`, `xd-replace`, `xd-reload`, `xd-traverse`, plus `xd-back` or `xd-forward` for a move in the history, select the animation in the CSS with `:active-view-transition-type()`.",
+  "it": "`@xaendar/router` anima le navigazioni con `document.startViewTransition` dove il browser lo supporta, con `provideRouter(routes, withViewTransitions())`, o `withViewTransitions({ onDemand: true })` per animare solo la singola chiamata, con `router.navigate(target, { viewTransition })`, escluso il primo URL. I tipi `xd-push`, `xd-replace`, `xd-reload`, `xd-traverse`, più `xd-back` o `xd-forward` per uno spostamento nella cronologia, scelgono l'animazione nel CSS con `:active-view-transition-type()`."
+}

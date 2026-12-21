@@ -87,7 +87,8 @@ export function toLibraryDeclaration(metadata: ComponentOrDirectiveMetadata, mod
     }
   }
 
-  if (metadata.type === 'component' && metadata.contentTemplates?.size) {
+  // Templates read under names the compiler can't name: described by none, the component is not checked (see `toLibraryMetadata`)
+  if (metadata.type === 'component' && metadata.contentTemplates?.size && !metadata.unknownContentTemplates) {
     declaration.contentTemplates = toContentTemplates(metadata.contentTemplates, mapModule);
   }
 

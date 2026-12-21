@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "ssr-compiler"
+  ],
+  "en": "The children of an SVG `<desc>` or `<title>`, of a MathML `<mi>`, `<mo>`, `<mn>`, `<ms>` or `<mtext>`, and of an `<annotation-xml>` with an HTML `encoding` are now created as HTML elements, as the browser parses them, instead of SVG or MathML elements.",
+  "it": "I figli di un `<desc>` o `<title>` SVG, di un `<mi>`, `<mo>`, `<mn>`, `<ms>` o `<mtext>` MathML e di un `<annotation-xml>` con `encoding` HTML ora vengono creati come elementi HTML, come li interpreta il browser, invece che come elementi SVG o MathML."
+}

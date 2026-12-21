@@ -1,6 +1,6 @@
 import type { getServerDependencies, ServerCompileOptions } from '@xaendar/ssr-compiler';
 import type { AsyncFunction, Function } from '@xaendar/types';
-import type { ViteDevServer } from 'vite';
+import type { DevEnvironment, ViteDevServer } from 'vite';
 import type { RenderRegistration } from './render-registration.type';
 
 /**
@@ -53,11 +53,12 @@ export type XaendarPluginStrategy = {
    */
   readonly typeCheck: boolean;
   /**
-   * Reacts, in the dev server, to the change of a file the environment evaluates: the server rendering reloads the page
-   * when the browser does not evaluate the file. The browser has nothing to do.
+   * Reacts, in the dev server, to the change of a file the environment evaluates or reads: the server rendering reloads
+   * the page when the browser does not follow the file. The browser has nothing to do.
    *
    * @param file - The changed file.
+   * @param environment - The environment the file changed in.
    * @param server - The dev server.
    */
-  readonly hotUpdate?: Function<[file: string, server: ViteDevServer], void>;
+  readonly hotUpdate?: Function<[file: string, environment: DevEnvironment, server: ViteDevServer], void>;
 };

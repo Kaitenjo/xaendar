@@ -1,7 +1,7 @@
 import { slice } from '@xaendar/common';
 import { Dictionary } from '@xaendar/types';
 import globals from 'globals';
-import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isIdentifier, isNonNullExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTypeNode, Node } from 'typescript';
+import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isIdentifier, isNonNullExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTaggedTemplateExpression, isTypeNode, Node, SyntaxKind } from 'typescript';
 import type { CompilerContext } from '../../../models/compiler-context/compiler-context.model';
 import { ElementNode } from '../../../parser/types/nodes/element-node.type';
 import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
@@ -45,6 +45,35 @@ const BROWSER_GLOBAL_IDENTIFIERS: ReadonlySet<string> = new Set(Object.keys(glob
  * and the agent.
  */
 const USER_AGENT_GLOBALS: ReadonlySet<string> = new Set(['localStorage', 'sessionStorage', 'navigator']);
+
+/**
+ * The kinds of the literals that can be written on several lines: the parts of a template literal, and a string
+ * continuing on the next line after a `\`.
+ */
+const LINE_LITERALS: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.StringLiteral,
+  SyntaxKind.NoSubstitutionTemplateLiteral,
+  SyntaxKind.TemplateHead,
+  SyntaxKind.TemplateMiddle,
+  SyntaxKind.TemplateTail
+]);
+
+/**
+ * A line break the generated code is split on into lines.
+ */
+const LINE_BREAK = /[\r\n]/;
+
+/**
+ * A line terminator a `\` before it makes a line continuation of a literal.
+ */
+const LINE_TERMINATOR = /[\r\n\u2028\u2029]/;
+
+/**
+ * What {@link writeOnOneLine} rewrites in a literal: a `\0` before line continuations then a digit (captured), an escape
+ * sequence (a line continuation among them, `\` then `\r\n` taken as one), read first so that the `\` of `\\` escapes
+ * nothing after it, and a line break.
+ */
+const LITERAL_LINE_BREAKS = /(\\0)(?=(?:\\(?:\r\n|[\r\n\u2028\u2029]))+\d)|\\(?:\r\n|[^])|\r\n?|\n/g;
 
 export const ROOT_NODE = 'root';
 
@@ -234,7 +263,17 @@ function emitResolvedNode(node: Node, parent: Node, generatorContext: CompilerCo
     // A shorthand property ({ name }) keeps its name, and takes the resolved value
     const expression = isShorthandPropertyAssignment(parent) && resolved.expression !== text ? `${text}: ${resolved.expression}` : resolved.expression;
     // The name of the identifier ends the resolved access (`root.name`), unless it is read through the context
-    const segments = segmentOf(expression, span, expression.endsWith(text) ? expression.length - text.length : 0);
+    const nameStart = expression.endsWith(text) ? expression.length - text.length : 0;
+    const segments = segmentOf(expression, span, nameStart);
+    /*
+      The whole access is mapped onto the name too, so that what TypeScript reports on it, starting at `root`
+      (`'root.maybe' is possibly 'null'`), falls on the name rather than on the whole binding: as it is not one to one, no
+      offset of the template is converted through it
+    */
+    if (nameStart && span) {
+      segments.push({ columnStart: 0, columnEnd: expression.length, original: span });
+    }
+
     return { ...resolved, expression, segments };
   }
 
@@ -246,8 +285,18 @@ function emitResolvedNode(node: Node, parent: Node, generatorContext: CompilerCo
     return emitNode(node.expression, node, generatorContext, options);
   }
 
-  // No resolvable identifiers nor TypeScript syntax to drop in this subtree — emit verbatim
-  if (!containsResolvableIdentifier(node, parent, generatorContext, options) && (options.preserveTypeScript || !containsTypeScriptSyntax(node))) {
+  /*
+    A literal written on several lines is written on one: the generated code is indented line by line, which would
+    change the value of the literal (the server writes each statement as lines, the client each item of a constant).
+    Not a string of a tagged template, which its tag reads as written, holding no line break (`validateExpression`)
+  */
+  if (!options.preserveTypeScript && LINE_LITERALS.has(node.kind) && !isTaggedString(node)) {
+    const expression = writeOnOneLine(node.getText());
+    return { expression, segments: segmentOf(expression, span) };
+  }
+
+  // No resolvable identifiers nor TypeScript syntax to drop nor literal on several lines in this subtree — emit verbatim
+  if (!containsResolvableIdentifier(node, parent, generatorContext, options) && (options.preserveTypeScript || (!containsTypeScriptSyntax(node) && !containsLiteralOnLines(node)))) {
     const expression = node.getText();
     return { expression, segments: segmentOf(expression, span) };
   }
@@ -271,6 +320,12 @@ function emitResolvedNode(node: Node, parent: Node, generatorContext: CompilerCo
 
   // Append any trailing text after the last child (e.g. closing paren)
   appendEmitted(result, sourceText, templateDelta, lastEnd, node.getEnd());
+  /*
+    The whole node is mapped onto its span too, so that what TypeScript reports on it (`Object is possibly 'null'` on
+    `root.user()`) falls on it rather than on the whole binding: as it is not one to one, no offset of the template is
+    converted through it
+  */
+  result.segments.push(...segmentOf(result.expression, span));
   return result;
 }
 
@@ -427,6 +482,85 @@ function containsTypeScriptSyntax(node: Node): boolean {
 }
 
 /**
+ * Tells whether a subtree of an expression holds a literal written on several lines (a template literal, or a string
+ * continuing on the next line after a `\`), which {@link writeOnOneLine} writes on one.
+ *
+ * @param node - The root of the subtree.
+ * @returns `true` when a literal of the subtree holds a line terminator.
+ */
+function containsLiteralOnLines(node: Node): boolean {
+  // Most expressions are written on one line: nothing to look for
+  return LINE_BREAK.test(node.getText()) && hasLiteralOnLines(node);
+}
+
+/**
+ * Tells whether a subtree holds a literal written on several lines, its text being known to hold a line terminator.
+ *
+ * @param node - The root of the subtree.
+ * @returns `true` when a literal of the subtree holds a line terminator.
+ */
+function hasLiteralOnLines(node: Node): boolean {
+  return LINE_LITERALS.has(node.kind) ? LINE_BREAK.test(node.getText()) : (forEachChild(node, hasLiteralOnLines) ?? false);
+}
+
+/**
+ * Tells whether a literal is a string of a tagged template, which its tag reads as written (`String.raw`): the head,
+ * a middle or the tail of its template, or the template itself without substitutions. A template literal inside one of
+ * its substitutions is not.
+ *
+ * @param node - The literal.
+ * @returns `true` for a string of a tagged template.
+ */
+function isTaggedString(node: Node): boolean {
+  switch (node.kind) {
+    case SyntaxKind.NoSubstitutionTemplateLiteral:
+      return isTaggedTemplateExpression(node.parent);
+
+    case SyntaxKind.TemplateHead:
+      return isTaggedTemplateExpression(node.parent.parent);
+
+    case SyntaxKind.TemplateMiddle:
+    case SyntaxKind.TemplateTail:
+      return isTaggedTemplateExpression(node.parent.parent.parent);
+
+    default:
+      return false;
+  }
+}
+
+/**
+ * Writes the text of a literal on one line, with the same value: a line break of a template literal becomes `\n`,
+ * as its value reads one (a `\r\n` or a `\r` too), and a line continuation (`\` before a line terminator), which adds
+ * nothing to the value of a string or of a template literal, is dropped. What it separated is kept apart: a `{` after
+ * it keeps the `\` (`\{`, so that a `$` before does not open a substitution), and a `\0` before it and a digit becomes
+ * `\x00` (`\01` is an octal escape, which a module rejects).
+ *
+ * N.B. Never for the strings of a tagged template (see {@link isTaggedString}), which hold no line break
+ * (`validateExpression`) and are copied as written: its tag would read other raw strings, without a line continuation
+ * (`\` before `U+2028`), or with `\x00` in place of `\0`.
+ *
+ * @param text - The text of the literal, as written.
+ * @returns The text of the literal on one line.
+ */
+function writeOnOneLine(text: string): string {
+  return text.replace(LITERAL_LINE_BREAKS, (match: string, nul: string | undefined, offset: number) => {
+    if (nul) {
+      return '\\x00';
+    }
+
+    if (match[0] !== '\\') {
+      return '\\n';
+    }
+
+    if (!LINE_TERMINATOR.test(match[1])) {
+      return match;
+    }
+
+    return text[offset + match.length] === '{' ? '\\' : '';
+  });
+}
+
+/**
  * Returns true if the identifier needs to be resolved against the context
  * or prefixed with `this.` — i.e. it is not the property-name side of a member
  * access expression, and it is not a global/builtin identifier. A local identifier
@@ -496,7 +630,7 @@ export function getTextIdentifier(prefix = 'text', parentNode: string, index: st
  * @param index - A suffix to disambiguate sibling blocks.
  * @returns A unique variable name string for the block.
  */
-export function getBlockIdentifier(prefix: 'if' | 'elseIf' | 'else' | 'for' | 'switch' | 'case' | 'default' | 'hydrate' | 'client' | 'placeholder' | 'try' | 'catch' | 'defer' | 'loading' | 'error' | 'render' | 'empty', parentNode: string, index: string): string {
+export function getBlockIdentifier(prefix: 'if' | 'elseIf' | 'else' | 'for' | 'switch' | 'case' | 'default' | 'hydrate' | 'client' | 'placeholder' | 'try' | 'catch' | 'defer' | 'loading' | 'error' | 'render' | 'empty' | 'await', parentNode: string, index: string): string {
   return getIdentifier(prefix, parentNode, index);
 }
 
@@ -548,17 +682,54 @@ export function fromStringLiteral(content: string): string {
 
 /**
  * Names a node in the generated code after its prefix (its tag name, or its kind), its index among its siblings and
- * the name of its parent, e.g. `div0__span1`. The characters a JavaScript identifier cannot hold (the `-`, `.` and `:`
- * of a tag name) become `_`.
+ * the name of its parent, e.g. `div0__span1`. Two nodes of a module never get the same name: the prefix is encoded so
+ * that the name can be read back (see {@link encodeIdentifierPrefix}), and a prefix ending with a digit or a `_` is
+ * parted from the index by `$` (`h1$0`), or `x-a1` at the index 0 and `x-a` at the index 10 would both give `x_a10`.
  *
  * @param prefix - The prefix of the name, starting with a letter.
  * @param parentNode - The name of the parent node, {@link ROOT_NODE} at the root.
- * @param index - The index of the node among its siblings.
+ * @param index - The index of the node among its siblings: digits, parted by `_` for the branches of a block (`2_1`).
  * @returns The identifier.
  */
 function getIdentifier(prefix: string, parentNode: string, index: string): string {
-  const identifier = parentNode !== ROOT_NODE ? `${parentNode}__${prefix}${index}` : `${prefix}${index}`;
-  return identifier.replace(/[^\p{ID_Continue}$]/gu, '_');
+  const encoded = encodeIdentifierPrefix(prefix);
+  const name = /[\d_]$/.test(encoded) ? `${encoded}$${index}` : `${encoded}${index}`;
+  return parentNode !== ROOT_NODE ? `${parentNode}__${name}` : name;
+}
+
+/**
+ * Encodes the prefix of the name of a node as a part of a JavaScript identifier, a prefix only of letters, digits and
+ * single hyphens as it reads (`my-card` → `my_card`): a `-` becomes `_`, and the characters the generated names are
+ * parted with (`_`, `$`, a `-` after another one, which would write the `__` parting a node from its parent) or an
+ * identifier cannot hold become an escape of `$` and a letter (`$u`, `$z`, `$m`, `$o` for `.`, `$q` for `:`,
+ * `$x<code>x` for the others), which the `$` parting an index, followed by a digit, can't be taken for, nor the
+ * suffixes of the names derived from the one of a node (`$element`, `$binding`, `$defer`…): none starts with them.
+ *
+ * @param prefix - The prefix.
+ * @returns The encoded prefix.
+ */
+function encodeIdentifierPrefix(prefix: string): string {
+  return prefix.replace(/[^\p{ID_Continue}]|[_$]/gu, (char, offset: number) => {
+    switch (char) {
+      case '-':
+        return prefix[offset - 1] === '-' ? '$m' : '_';
+
+      case '_':
+        return '$u';
+
+      case '$':
+        return '$z';
+
+      case '.':
+        return '$o';
+
+      case ':':
+        return '$q';
+
+      default:
+        return `$x${char.codePointAt(0)!.toString(16)}x`;
+    }
+  });
 }
 
 function mapDefaultOptions(options?: ResolveExpressionOptions): Required<ResolveExpressionOptions> {

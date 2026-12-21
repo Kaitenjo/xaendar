@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "ssr"
+  ],
+  "en": "A text interpolation whose value is a `Symbol` now renders its description (`Symbol(name)`), on the client and on the server, as an attribute does, instead of making the render throw.",
+  "it": "Un'interpolazione di testo il cui valore è un `Symbol` ora renderizza la sua descrizione (`Symbol(name)`), sul client e sul server, come fa un attributo, invece di far lanciare il render."
+}

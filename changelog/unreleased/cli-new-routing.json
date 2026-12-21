@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd new <name> --routing` creates a project with the router: `@xaendar/router` and `@xaendar/di`, the table of the routes in `src/app.routes.ts`, a first page in `src/pages/home-page`, a `bootstrap.ts` starting the router and `<xd-router-outlet>` in the root template. With `--ssr`, `entry-server.ts` starts the router of each page and exports the routes, which `xd prerender` renders all (`\"prerender\": true`).",
+  "it": "`xd new <nome> --routing` crea un progetto con il router: `@xaendar/router` e `@xaendar/di`, la tabella delle route in `src/app.routes.ts`, una prima pagina in `src/pages/home-page`, un `bootstrap.ts` che avvia il router e `<xd-router-outlet>` nel template radice. Con `--ssr`, `entry-server.ts` avvia il router di ogni pagina ed esporta le route, che `xd prerender` renderizza tutte (`\"prerender\": true`)."
+}

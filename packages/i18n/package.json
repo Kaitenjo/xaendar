@@ -1,0 +1,20 @@
+{
+  "name": "@xaendar/i18n",
+  "version": "1.5.2",
+  "type": "module",
+  "author": "Kaitenjo",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaitenjo/xaendar.git",
+    "directory": "packages/i18n"
+  },
+  "description": "Internationalization for Xaendar: the locale as a signal and formatters of numbers, currencies, dates, relative times and lists over Intl",
+  "xaendar": {
+    "target": "browser"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "@xaendar/core": "1.5.2"
+  }
+}

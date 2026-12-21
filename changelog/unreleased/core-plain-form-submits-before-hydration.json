@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A server-rendered form whose template has no `(submit)` listener now submits normally while its content waits for hydration; before, its submit was always prevented and never replayed.",
+  "it": "Un form renderizzato dal server il cui template non ha un listener `(submit)` ora si invia normalmente mentre il suo contenuto attende l'idratazione; prima il submit veniva sempre annullato e mai riprodotto."
+}

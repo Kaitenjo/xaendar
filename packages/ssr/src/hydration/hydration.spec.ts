@@ -14,12 +14,13 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
-const { signal } = await import('@xaendar/core/signals');
+const { resource, signal } = await import('@xaendar/core/signals');
 const { compile } = await import('@xaendar/compiler');
 type ContextCache = import('@xaendar/compiler').ContextCache;
 const { compileServer } = await import('@xaendar/ssr-compiler');
-const { CustomDirective, CustomElement, Property, StructuralDirective, _defineDirective, _defineRender } = core;
+const { Attribute, CustomDirective, CustomElement, Property, StructuralDirective, _defineDirective, _defineRender } = core;
 const { renderToString, _defineServerRender } = ssr;
+const { loadServerHtml, observeHydration } = await import('@xaendar/ssr/testing');
 
 type Component = InstanceType<typeof CustomElement>;
 
@@ -63,10 +64,8 @@ function declareInput(klass: object, name: string, value: unknown, alias?: strin
   const target = accessorStorage();
   const access = { get: (element: object) => decorated.get.call(element) };
   const decorated = ((alias ? Property(value, { alias }) : Property(value)) as unknown as (target: unknown, context: unknown) => { init(this: object, value: unknown): unknown, get(this: object): unknown, set(this: object, value: unknown): void })(target, { name, metadata, access });
-  Object.defineProperty((klass as { prototype: object }).prototype, name, {
-    get(this: object) { return decorated.get.call(this); },
-    set(this: object, newValue: unknown) { decorated.set.call(this, newValue); }
-  });
+  // The accessor the decorator returns, as a decorated accessor holds it: its `init` takes the value of the accessor read
+  Object.defineProperty((klass as { prototype: object }).prototype, name, { get: decorated.get, set: decorated.set });
   return (element: object) => {
     const input = decorated.init.call(element, undefined);
     if (input) {
@@ -168,65 +167,9 @@ async function register(name: string, Base: Constructor<Component>, template: (t
 }
 
 /**
- * Puts the HTML of the server in the document, as the parser does: the declarative shadow roots, which happy-dom does not
- * build, are attached to their hosts.
+ * Puts the HTML of the server in the document, as a page loading it does, renamed for the classes of the browser.
  */
-function load(html: string): Element {
-  document.body.innerHTML = html.replaceAll('server-', 'client-');
-  attachDeclarativeShadowRoots(document.body);
-  return document.body.firstElementChild!;
-}
-
-/**
- * Attaches the declarative shadow roots of a tree, and the ones of their content.
- */
-function attachDeclarativeShadowRoots(root: ParentNode): void {
-  const templates = root.querySelectorAll('template[shadowrootmode]');
-  for (let i = 0; i < templates.length; i++) {
-    const template = templates[i] as HTMLTemplateElement;
-    const shadowRoot = template.parentElement!.attachShadow({ mode: 'open' });
-    shadowRoot.append(template.content);
-    template.remove();
-    attachDeclarativeShadowRoots(shadowRoot);
-  }
-}
-
-/**
- * Records the mutations of trees from now on.
- */
-function observe(...roots: Node[]): () => MutationRecord[] {
-  const observer = new MutationObserver(() => undefined);
-  for (let i = 0; i < roots.length; i++) {
-    observer.observe(roots[i], { childList: true, subtree: true, attributes: true, characterData: true });
-  }
-
-  return () => observer.takeRecords();
-}
-
-/**
- * Lists what mutations removed and added: the text of the comments removed, the `<style>` the server writes, and the empty
- * texts added, the only nodes the server cannot render. Fails when a mutation does anything else.
- */
-function describeMutations(records: MutationRecord[]): { removed: string[], added: number } {
-  const removed = new Array<string>();
-  let added = 0;
-  for (let i = 0; i < records.length; i++) {
-    const { type, addedNodes, removedNodes } = records[i];
-    expect(type).toBe('childList');
-    for (let j = 0; j < addedNodes.length; j++) {
-      expect(addedNodes[j].nodeType).toBe(Node.TEXT_NODE);
-      expect(addedNodes[j].textContent).toBe('');
-      added++;
-    }
-
-    for (let j = 0; j < removedNodes.length; j++) {
-      const node = removedNodes[j];
-      node.nodeType === Node.COMMENT_NODE ? removed.push((node as Comment).data) : removed.push(`<${(node as Element).localName}>`);
-    }
-  }
-
-  return { removed, added };
-}
+const load = (html: string) => loadServerHtml(html.replaceAll('server-', 'client-'));
 
 const flush = () => new Promise<void>(resolve => setTimeout(resolve));
 
@@ -312,7 +255,7 @@ describe('hydration', () => {
     const texts = Array.from(heading.childNodes).filter(node => node.nodeType === Node.TEXT_NODE);
     const badges = Array.from(root.querySelectorAll(tag('client', 'badge')));
     const label = badges[0].shadowRoot!.querySelector('span')!.lastChild;
-    const records = observe(root, badges[0].shadowRoot!, badges[1].shadowRoot!);
+    const report = observeHydration(root);
 
     badge.define();
     team.define();
@@ -321,10 +264,8 @@ describe('hydration', () => {
     expect(Array.from(heading.childNodes)).toEqual(texts);
     expect(Array.from(root.querySelectorAll(tag('client', 'badge')))).toEqual(badges);
     expect(badges[0].shadowRoot!.querySelector('span')!.lastChild).toBe(label);
-    // The empty interpolation of the button has no text node in the HTML: it is the only node created
-    const { removed, added } = describeMutations(records());
-    expect(added).toBe(1);
-    expect(removed.sort()).toEqual(['', '', '', '', '', '', '', '', '', '', '<style>', '<style>', 'xd-for', 'xd-if:0', 'xd-item:n1', 'xd-item:n2', 'xd-s:1', 'xd-switch:1']);
+    // Only the markers and the <style>s of the server are removed, and the empty text of the interpolation of the button created
+    expect(report()).toEqual({ mismatches: [], errors: [] });
     expect(console.warn).not.toHaveBeenCalled();
     expect(Badge.seen).toEqual(['Ada', 'Bob']);
     expect(root.innerHTML).toBe([
@@ -388,7 +329,9 @@ describe('hydration', () => {
     const metadata: DecoratorMetadataObject = {};
     Object.defineProperty(Sized, Symbol.for('Symbol.metadata'), { value: metadata });
     const access = { get: (element: object) => decorated.get.call(element) };
-    const decorated = (Property(0, { attribute: 'data-size' }) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown })(accessorStorage(), { kind: 'accessor', name: 'size', static: false, metadata, access, addInitializer: () => undefined });
+    const context = { kind: 'accessor', name: 'size', static: false, metadata, access, addInitializer: () => undefined };
+    const decorated = (Property(0) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown })(accessorStorage(), context);
+    (Attribute('data-size') as unknown as (target: unknown, context: unknown) => void)(decorated, context);
     Object.defineProperty(Sized.prototype, 'size', { get(this: object) { return decorated.get.call(this); } });
     core._applyAttributeInputs(Sized);
     const sized = await register('sized', Sized, () => '<b>{ size() + 1 }</b>', ['size']);
@@ -599,14 +542,14 @@ describe('hydration', () => {
     const host = load(await renderToString(board.Server));
     const root = host.shadowRoot!;
     const items = Array.from(root.querySelectorAll('li'));
-    const records = observe(root);
+    const report = observeHydration(root);
 
     onServer = false;
     board.define();
 
     // Only the markers of the server are removed: no text and no attribute is written
     expect(Array.from(root.querySelectorAll('li'))).toEqual(items);
-    expect(describeMutations(records()).added).toBe(0);
+    expect(report().mismatches).toEqual([]);
     expect(items.map(item => [item.getAttribute('title'), item.textContent])).toEqual([['a!', 'a!a'], ['b!', 'b!doneb']]);
     expect(console.warn).not.toHaveBeenCalled();
 
@@ -648,7 +591,42 @@ describe('hydration', () => {
     card.define();
 
     expect(root.innerHTML).toBe('<p>a</p><p>b</p>');
-    expect(console.warn).toHaveBeenCalledWith(`Xaendar: the server rendered in <${tag('client', 'card')}> <div> where the browser renders <p>, which it creates`);
+    expect(console.warn).toHaveBeenCalledWith(`Xaendar: the server rendered in <${tag('client', 'card')}> <div> where the browser renders <p>, which it creates, as what follows it`);
+  });
+
+  it('creates what follows a block whose markers a proxy stripped, so that no element keeps the attributes of another one', async () => {
+    class Profile extends CustomElement {
+      public show = signal(true);
+    }
+    const profile = await register('stripped', Profile, () => '@if (show()) {<p class="a" title="first">x</p>}<p class="b" id="second">y</p><span>z</span>', ['show']);
+    const host = load(await renderToString(profile.Server));
+    const root = host.shadowRoot!;
+    for (const comment of Array.from(root.childNodes).filter(node => node.nodeType === Node.COMMENT_NODE)) {
+      comment.remove();
+    }
+
+    profile.define();
+
+    expect(root.innerHTML).toBe('<p class="a" title="first">x</p><!--if--><p class="b" id="second">y</p><span>z</span>');
+  });
+
+  it('removes what the server rendered in an element the browser adopts and does not adopt itself, with a warning', async () => {
+    class Counter extends CustomElement {
+      public clicks = signal(0);
+    }
+    const counter = await register('counter-table', Counter, () => '<table><tr><td>{ clicks() }</td></tr></table><p>after</p>', ['clicks']);
+    const host = load(await renderToString(counter.Server));
+    const root = host.shadowRoot!;
+    // The parser of the browser adds the <tbody> the server did not write
+    expect(root.innerHTML).toBe('<table><tbody><tr><td><!---->0</td></tr></tbody></table><p>after</p>');
+
+    counter.define();
+    expect(root.innerHTML).toBe('<table><tr><td>0</td></tr></table><p>after</p>');
+    expect(console.warn).toHaveBeenCalledWith(`Xaendar: the server rendered in <${tag('client', 'counter-table')}> <tbody> the browser does not render, which it removes along with what follows it`);
+
+    (host as unknown as Counter).clicks.set(5);
+    await flush();
+    expect(root.innerHTML).toBe('<table><tr><td>5</td></tr></table><p>after</p>');
   });
 
   it('keeps the value of a field the user edited before the page hydrated', async () => {
@@ -669,6 +647,40 @@ describe('hydration', () => {
     expect(field.value).toBe('Grace');
   });
 
+  it('writes on the server a class or a part bound to an expression alone as the browser does, which adopts it without writing', async () => {
+    /**
+     * Elements whose class and part are the value of an expression: a boolean, a text laid out with spaces, nothing.
+     */
+    class Tags extends CustomElement {
+      public active = signal(false);
+      public spaced = '  p   q  ';
+      public nothing = null;
+    }
+    const tags = await register('tags', Tags, () => [
+      '<p class="{ active() && \'on\' }">a</p>',
+      '<b class="{ !active() }">b</b>',
+      '<i part="{ active() }">c</i>',
+      '<u class="{ spaced }" part="{ spaced }">d</u>',
+      '<s class="{ nothing }" part="{ nothing }">e</s>'
+    ].join(''), ['active']);
+    const html = await renderToString(tags.Server);
+    const host = load(html);
+    const root = host.shadowRoot!;
+    const report = observeHydration(root);
+
+    expect(html).toContain('<p class="false">a</p><b class="true">b</b><i part="false">c</i><u class="p q" part="p q">d</u><s>e</s>');
+
+    onServer = false;
+    tags.define();
+
+    expect(report().mismatches).toEqual([]);
+    expect(console.warn).not.toHaveBeenCalled();
+
+    (host as unknown as Tags).active.set(true);
+    await flush();
+    expect(root.innerHTML).toContain('<p class="on">a</p><b class="false">b</b><i part="true">c</i>');
+  });
+
   it('leaves out on the server the attributes bound to null or undefined, as the browser does, which adopts them without writing', async () => {
     /**
      * A hint shown in the title of two elements only while there is one, the second one toggling a class.
@@ -681,14 +693,14 @@ describe('hydration', () => {
     const html = await renderToString(hint.Server);
     const host = load(html);
     const root = host.shadowRoot!;
-    const records = observe(root);
+    const report = observeHydration(root);
 
     expect(html).toContain('<p>p</p><b>b</b>');
 
     onServer = false;
     hint.define();
 
-    expect(describeMutations(records()).added).toBe(0);
+    expect(report().mismatches).toEqual([]);
     expect(console.warn).not.toHaveBeenCalled();
 
     (host as unknown as Hint).hint.set('more');
@@ -1132,6 +1144,35 @@ describe('hydration', () => {
       expect(console.warn).toHaveBeenCalledWith(`Xaendar: the server rendered in <${tag('client', 'profile')}> <!--xd-t:0--> where the browser renders <!--xd-t:1-->, which it renders again`);
     });
 
+    it.each([
+      ['@if', '<h2>Profile</h2>', '@if (clicks === 0) {<p>{ city() }</p>}'],
+      ['@for', '', '@for (name of [\'Ann\', \'Bo\']; track name) {<p>{ name }{ name === \'Bo\' ? city() : \'\' }</p>}']
+    ])('renders the @catch when the last node of a nested %s throws in the browser only, removing what the server rendered after it', async (_block, before, nested) => {
+      const profile = await register('nested-profile', Profile, () => `${before}@try {${nested}<span>after</span>} @catch (error) {<i>{ error.message }</i>}<footer>end</footer>`);
+      Profile.failOn = ['client'];
+      const host = load(await renderToString(profile.Server));
+      onServer = false;
+      profile.define();
+
+      expect(host.shadowRoot!.innerHTML).toBe(`${before}<i>Browser failed</i><!--/xd-t--><footer>end</footer>`);
+    });
+
+    it.each([
+      ['a branch of an @if rendered inline', '@if (clicks === 0) {<b>x</b>{ city() }<s>y</s>}'],
+      ['a branch of an @if with a scope', '@if (clicks === 0) {@let z = 1;<b>x{ z }</b>{ city() }<s>y</s>}'],
+      ['a branch of a @switch', '@switch (clicks) {@case (0) {<b>x</b>{ city() }<s>y</s>}}'],
+      ['a row of a @for', '@for (name of [\'Ann\', \'Bo\']; track name) {<b>{ name }</b>{ name === \'Bo\' ? city() : \'\' }<s>y</s>}'],
+      ['an instance of a template', '@render row()']
+    ])('renders the @catch when %s throws in the browser only before other nodes, removing the ones the server rendered', async (_block, nested) => {
+      const profile = await register('nested-profile', Profile, () => `<template row()><b>x</b>{ city() }<s>y</s></template><h2>H</h2>@try {${nested}<span>after</span>} @catch (error) {<i>{ error.message }</i>}<footer>end</footer>`);
+      Profile.failOn = ['client'];
+      const host = load(await renderToString(profile.Server));
+      onServer = false;
+      profile.define();
+
+      expect(host.shadowRoot!.innerHTML).toBe('<h2>H</h2><i>Browser failed</i><!--/xd-t--><footer>end</footer>');
+    });
+
     it('renders the content again from scratch, without warnings, where the server rendered the @catch, whose error does not reach the browser', async () => {
       const { html, host, root, server } = await hydrateProfile('server');
 
@@ -1254,6 +1295,43 @@ describe('hydration', () => {
 
         expect(host.shadowRoot!.innerHTML).toBe('<h2>Cards</h2><i>render failed on the browser</i><!--try--><footer>end</footer>');
         expect(Card.destroyed).toBe(2);
+      });
+
+      it('reports the error of its onInit thrown in the browser outside of a @try, the page hydrating what follows it', async () => {
+        /**
+         * A page counting its clicks.
+         */
+        class Counter extends CustomElement {
+          public clicks = 0;
+
+          public add(): void {
+            this.clicks++;
+          }
+        }
+
+        Object.assign(Card, { failIn: 'onInit', failOn: ['client'], destroyed: 0 });
+        const card = await register('lone-card', Card, () => '<b>{ heading() }</b>');
+        const page = await register('counter', Counter, name => `<header><${name('lone-card')} /></header><button (click)="add()">Add</button>`);
+        const host = load(await renderToString(page.Server)) as Counter;
+        onServer = false;
+        // The way `reportError` reports: an error thrown in a microtask
+        const reported = new Array<unknown>();
+        const queueMicrotask = globalThis.queueMicrotask;
+        vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => queueMicrotask(() => {
+          try {
+            callback();
+          } catch (error) {
+            reported.push(error);
+          }
+        }));
+
+        card.define();
+        page.define();
+        host.shadowRoot!.querySelector('button')!.click();
+        await Promise.resolve();
+
+        expect(host.clicks).toBe(1);
+        expect(reported).toEqual([new Error('onInit failed on the browser')]);
       });
 
       it('catches the error of its constructor in a page rendered in the browser', async () => {
@@ -1449,6 +1527,77 @@ describe('hydration', () => {
       host.shadowRoot!.querySelector('button')!.click();
 
       expect(host.shadowRoot!.innerHTML).toBe('<h2>Post</h2><ul><li>3 comments</li></ul><!--defer--><footer>end</footer>');
+    });
+  });
+
+  describe('@await', () => {
+    it('adopts the content the server rendered for a resource whose value it transfers, then follows the resource', async () => {
+      /**
+       * A profile loading its user, on the server and in the browser.
+       */
+      class AwaitProfile extends CustomElement {
+        public readonly user = resource(() => 1, () => Promise.resolve(onServer ? 'Ada' : 'Bob'), { owner: this, key: 'await-profile' });
+      }
+      const profile = await register('await-profile', AwaitProfile, () => '<h2>Profile</h2>@await (user) {<b>{ user() }</b>} @loading {<i>loading</i>}<footer>end</footer>', ['user']);
+      const html = await renderToString(profile.Server);
+      const host = load(html) as AwaitProfile;
+      const bold = host.shadowRoot!.querySelector('b');
+      onServer = false;
+
+      profile.define();
+      await flush();
+
+      expect(html).toContain('<h2>Profile</h2><!--xd-a:0--><b><!---->Ada</b><!--/xd-a--><footer>end</footer>');
+      expect(host.shadowRoot!.querySelector('b')).toBe(bold);
+      expect(bold!.textContent).toBe('Ada');
+      host.user.reload();
+      await flush();
+      expect(host.shadowRoot!.querySelector('b')).toBe(bold);
+      expect(bold!.textContent).toBe('Bob');
+      expect(console.warn).not.toHaveBeenCalled();
+    });
+
+    it('adopts the @error the server rendered with the error it transfers, as the last block of its parent', async () => {
+      /**
+       * A profile whose user fails to load.
+       */
+      class FailingProfile extends CustomElement {
+        public readonly user = resource(() => 1, (): Promise<string> => Promise.reject(new Error('down')), { owner: this, key: 'await-failing' });
+      }
+      const profile = await register('await-failing', FailingProfile, () => '<section>@await (user) {<b>{ user() }</b>} @error (error) {<i>{ error.message }</i>}</section>', ['user']);
+      const html = await renderToString(profile.Server);
+      const host = load(html);
+      const italic = host.shadowRoot!.querySelector('i');
+      onServer = false;
+
+      profile.define();
+      await flush();
+
+      expect(html).toContain('<section><!--xd-a:2--><i><!---->down</i></section>');
+      expect(host.shadowRoot!.querySelector('i')).toBe(italic);
+      expect(italic!.textContent).toBe('down');
+      expect(console.warn).not.toHaveBeenCalled();
+    });
+
+    it('renders the @loading again, with a warning, for a resource without key loading again in the browser, then its content', async () => {
+      /**
+       * A profile whose user the page does not transfer.
+       */
+      class UnkeyedProfile extends CustomElement {
+        public readonly user = resource(() => 1, () => Promise.resolve('Ada'), { owner: this });
+      }
+      const profile = await register('await-unkeyed', UnkeyedProfile, () => '@await (user) {<b>{ user() }</b>} @loading {<i>loading</i>}<footer>end</footer>', ['user']);
+      const host = load(await renderToString(profile.Server));
+      const footer = host.shadowRoot!.querySelector('footer');
+      onServer = false;
+
+      profile.define();
+      expect(host.shadowRoot!.innerHTML).toBe('<i>loading</i><!--/xd-a--><footer>end</footer>');
+      expect(console.warn).toHaveBeenCalled();
+      await flush();
+
+      expect(host.shadowRoot!.innerHTML).toBe('<b>Ada</b><!--/xd-a--><footer>end</footer>');
+      expect(host.shadowRoot!.querySelector('footer')).toBe(footer);
     });
   });
 
@@ -2390,6 +2539,66 @@ describe('templates passed as content', () => {
   });
 });
 
+describe('template parameters with a default value', () => {
+  it('gives a parameter its default value for an argument undefined, as JavaScript does, on the server and in the browser, which adopts it', async () => {
+    /**
+     * A page passing a label undefined to a parameter with a default value, then a label.
+     */
+    class Page extends CustomElement {
+      public label = signal<string | undefined>(undefined);
+    }
+
+    const page = await register('page', Page, () => '<template row(item: string, label: string = \'default\')><b>{ item }-{ label }</b></template><p>@render row(\'a\', label())</p><p>@render row(\'b\')</p>', ['label']);
+    const host = load(await renderToString(page.Server));
+    const root = host.shadowRoot!;
+    const items = Array.from(root.querySelectorAll('b'));
+    expect(items.map(item => item.textContent)).toEqual(['a-default', 'b-default']);
+
+    onServer = false;
+    page.define();
+    await flush();
+
+    expect(Array.from(root.querySelectorAll('b'))).toEqual(items);
+    expect(console.warn).not.toHaveBeenCalled();
+
+    (host as Page).label.set('x');
+    await flush();
+    expect(items.map(item => item.textContent)).toEqual(['a-x', 'b-default']);
+
+    (host as Page).label.set(undefined);
+    await flush();
+    expect(items.map(item => item.textContent)).toEqual(['a-default', 'b-default']);
+  });
+});
+
+describe('a template rendered by @render throwing', () => {
+  it('leaves the server HTML of its instance as it is when it throws in the browser only, outside of a @try, as the rest of the component', async () => {
+    /**
+     * A card whose label cannot be read in the browser.
+     */
+    class Flaky extends CustomElement {
+      public label(): string {
+        if (!onServer) {
+          throw new Error('Browser failed');
+        }
+
+        return 'B';
+      }
+    }
+
+    const flaky = await register('flaky-render', Flaky, () => '<h2>Head</h2><template t()><p>A</p><span>{ label() }</span><em>tail</em></template><div>@render t()</div><footer>end</footer>');
+    const root = load(await renderToString(flaky.Server)).shadowRoot!;
+    const nodes = ['p', 'span', 'em'].map(name => root.querySelector(name));
+    onServer = false;
+
+    // The root of the page is upgraded by the definition
+    expect(() => flaky.define()).toThrow('Browser failed');
+
+    expect(['p', 'span', 'em'].map(name => root.querySelector(name))).toEqual(nodes);
+    expect(root.querySelector('div')!.textContent).toBe('ABtail');
+  });
+});
+
 describe('@for over iterables, with @empty', () => {
   it('renders the entries of a Map with $count, or the content of the @empty, on the server, and adopts them in the browser', async () => {
     /**
@@ -2571,7 +2780,7 @@ describe('style bindings', () => {
     Object.defineProperty(Grid, Symbol.for('Symbol.metadata'), { value: metadata });
     const grid = await register('grid', Grid, () => '<p>g</p>');
     const html = await renderToString(grid.Server);
-    expect(html.startsWith('<style data-xd-style="">:is([data-xd-style="0"],#a#b#c#d#e){display: grid;}</style><server-grid-')).toBe(true);
+    expect(html.startsWith('<style data-xd-style="pbqmljr">style[data-xd-style="pbqmljr"]+:is([data-xd-style="0"],#a#b#c#d#e){display: grid;}</style><server-grid-')).toBe(true);
 
     load(html);
     const host = document.body.querySelector(tag('client', 'grid')) as HTMLElement & Grid;
@@ -2641,12 +2850,12 @@ describe('attribute precedence', () => {
     const host = load(html);
     const element = host.shadowRoot!.firstElementChild!;
     const span = host.shadowRoot!.querySelector('span')!;
-    const records = observe(element, span);
+    const report = observeHydration(element, span);
     titled.define();
     page.define();
     await flush();
 
-    expect(records().filter(record => record.type === 'attributes')).toEqual([]);
+    expect(report().mismatches).toEqual([]);
     expect(console.warn).not.toHaveBeenCalled();
     expect((element as Titled).title()).toBe('input');
 
@@ -2687,5 +2896,72 @@ describe('customized built-in elements', () => {
     expect(host.shadowRoot!.querySelector('button')).toBe(button);
     expect((button as unknown as { label: string }).label).toBe('Copy the code');
     expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it('starts a resource holding a key from the value the server waited for, without calling its loader, adopting what it rendered', async () => {
+    const loads = new Array<string>();
+    /**
+     * A profile loading its user, on the server and in the browser.
+     */
+    class Profile extends CustomElement {
+      public readonly user = resource(() => 1, () => {
+        loads.push(onServer ? 'server' : 'client');
+        return Promise.resolve('Ada');
+      }, { owner: this, key: id => `user:${id}` });
+      public readonly other = resource(() => 1, () => {
+        loads.push(onServer ? 'server other' : 'client other');
+        return Promise.resolve('Bob');
+      }, { owner: this });
+    }
+    const profile = await register('profile', Profile, () => '@if (user()) {<b>{ user() }</b>} @else {<i>loading</i>}', ['user']);
+    const host = load(await renderToString(profile.Server));
+    onServer = false;
+    const bold = host.shadowRoot!.querySelector('b');
+    expect(bold?.textContent).toBe('Ada');
+
+    profile.define();
+    await flush();
+    // The value of the server: the same nodes, no warning; the resource without key loads again
+    expect(host.shadowRoot!.querySelector('b')).toBe(bold);
+    expect([(host as Profile).user(), (host as Profile).user.status(), loads]).toEqual(['Ada', 'resolved', ['server', 'server other', 'client other']]);
+    expect(console.warn).not.toHaveBeenCalled();
+
+    // A profile created in the browser, as another page of the application would, loads its own: only a component
+    // hydrating the HTML of the server takes its value
+    const created = document.createElement(host.localName) as Profile;
+    document.body.append(created);
+    await flush();
+    expect([created.user(), loads.slice(3)]).toEqual(['Ada', ['client', 'client other']]);
+  });
+
+  it('loads the resources of a component rendering only in the browser, which the server never ran', async () => {
+    const loads = new Array<string>();
+    /**
+     * A card rendered on the server, transferring its user.
+     */
+    class UserCard extends CustomElement {
+      public readonly user = resource(() => 1, () => {
+        loads.push(onServer ? 'server' : 'client card');
+        return Promise.resolve('Ada');
+      }, { owner: this, key: 'user:1' });
+    }
+    /**
+     * A panel rendering only in the browser (`data-xd-client` with a template), giving the same key.
+     */
+    class ClientPanel extends CustomElement {
+      public readonly user = resource(() => 1, () => {
+        loads.push('client panel');
+        return Promise.resolve('Bob');
+      }, { owner: this, key: 'user:1' });
+    }
+    const card = await register('user-card', UserCard, () => '<b>{ user() }</b>', ['user']);
+    const panel = await register('client-panel', ClientPanel, () => '<i>{ user() }</i>', ['user']);
+    const cardElement = load(`${await renderToString(card.Server)}<${tag('client', 'client-panel')} data-xd-client></${tag('client', 'client-panel')}>`) as UserCard;
+    onServer = false;
+    card.define();
+    panel.define();
+    await flush();
+    const panelElement = document.querySelector(tag('client', 'client-panel')) as ClientPanel;
+    expect([cardElement.user(), panelElement.user(), loads]).toEqual(['Ada', 'Bob', ['server', 'client panel']]);
   });
 });

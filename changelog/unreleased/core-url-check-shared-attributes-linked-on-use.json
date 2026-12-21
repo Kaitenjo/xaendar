@@ -1,0 +1,11 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core",
+    "compiler",
+    "ssr-compiler",
+    "build-tools"
+  ],
+  "en": "Compiled templates changed shape: an attribute bound to a URL now carries the function checking it, and an element whose `class`, `style` or `part` another source may write is rendered by the function preparing it. Templates compiled by an earlier version, libraries included, must be compiled again with this one. Applications whose templates bind no URL and share no attribute with their components and directives no longer bundle the URL checks and the merge of the attributes: the comparison page of the site goes from 91.3 to 85.2 KB, from 30.5 to 28.3 KB compressed.",
+  "it": "I template compilati cambiano forma: un attributo legato a un URL ora porta con sé la funzione che lo controlla, e un elemento il cui `class`, `style` o `part` può essere scritto da un'altra sorgente è reso dalla funzione che lo prepara. I template compilati con una versione precedente, librerie comprese, vanno ricompilati con questa. Le applicazioni i cui template non legano URL e non condividono attributi con i loro componenti e direttive non includono più nel bundle i controlli degli URL e la fusione degli attributi: la pagina di confronto del sito passa da 91,3 a 85,2 KB, da 30,5 a 28,3 KB compressi."
+}

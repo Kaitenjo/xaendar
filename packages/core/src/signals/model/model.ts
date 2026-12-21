@@ -16,7 +16,7 @@ import { MODEL_CHANGE, MODEL_HOST, MODEL_SIGNAL_INSTANCE_SYMBOL } from './model-
  * framework calls with the internal set symbol and the class declaring the model without it, and `reset`, which reads the
  * initial value from the prototype of the accessor, and adds `update`.
  */
-const MODEL_PROTOTYPE = Object.create(INPUT_PROTOTYPE, {
+const MODEL_PROTOTYPE = /* @__PURE__ */ Object.create(INPUT_PROTOTYPE, {
   set: {
     /**
      * Sets the value of the model: quietly when the framework sets it from outside, with the internal set symbol,
@@ -129,5 +129,7 @@ function change(model: ModelGetter, value: unknown): void {
   }
 
   node.set(value);
-  model(MODEL_HOST).dispatchEvent(new CustomEvent(name, { bubbles: event?.bubbles, cancelable: event?.cancelable, composed: event?.composed, detail: value }));
+  // The listeners run code of others: the signals they read are no dependency of the effect or computed writing the model
+  const changeEvent = new CustomEvent(name, { bubbles: event?.bubbles, cancelable: event?.cancelable, composed: event?.composed, detail: value });
+  untracked(() => model(MODEL_HOST).dispatchEvent(changeEvent));
 }

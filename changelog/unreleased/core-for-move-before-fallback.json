@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "`@for` now moves its rows with `insertBefore` in browsers without `Element.moveBefore`, instead of throwing when items are reordered.",
+  "it": "`@for` ora sposta le sue righe con `insertBefore` nei browser senza `Element.moveBefore`, invece di lanciare quando gli elementi vengono riordinati."
+}

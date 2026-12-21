@@ -25,20 +25,24 @@ const groupsCache = new WeakMap<readonly HostAttributeBinding[], HostAttributeGr
 /**
  * Adds a binding or a listener to the metadata of the class being decorated. The metadata of a subclass inherits from
  * the one of its parent class: the list of the parent is copied into the metadata of the class, so the bindings of the
- * parent stay and the ones of the class do not reach the parent.
+ * parent stay and the ones of the class do not reach the parent. An entry the new one replaces, a parent's binding of
+ * the member the class decorates again alike, which reads the override as well, takes its place: kept, the override
+ * would run twice.
  *
  * @param metadata - The metadata of the class being decorated, holding the list under `key`.
  * @param key - The key of the list.
  * @param entry - The binding or the listener to add.
+ * @param replaces - Tells whether the entry replaces one already in the list.
  */
-export function _addHostMetadata<Key extends typeof INTERNAL_HOST_ATTRIBUTES | typeof INTERNAL_HOST_LISTENERS, Entry>(metadata: { [K in Key]?: NoInfer<Entry>[] }, key: Key, entry: Entry): void {
+export function _addHostMetadata<Key extends typeof INTERNAL_HOST_ATTRIBUTES | typeof INTERNAL_HOST_LISTENERS, Entry>(metadata: { [K in Key]?: NoInfer<Entry>[] }, key: Key, entry: Entry, replaces: (other: NoInfer<Entry>) => boolean): void {
   let entries = metadata[key];
   if (!entries || !Object.hasOwn(metadata, key)) {
     entries = entries ? entries.slice() : new Array<Entry>();
     metadata[key] = entries;
   }
 
-  entries.push(entry);
+  const index = entries.findIndex(replaces);
+  index === -1 ? entries.push(entry) : entries[index] = entry;
 }
 
 /**
@@ -239,7 +243,7 @@ function filterKind(properties: readonly HostAttributeBinding[], kind: HostAttri
 
 /**
  * Binds the host attributes of `class` or of `style` of an owner as one source of the attribute, registered among the
- * sources of the element, then run in an effect and disposed with the context.
+ * sources of the element and disposed with the context, then run in an effect.
  *
  * @param owner - The web component or the custom directive.
  * @param element - Its host element.
@@ -250,8 +254,9 @@ function filterKind(properties: readonly HostAttributeBinding[], kind: HostAttri
 function bindStyling(owner: EventHost, element: Element, context: _Context, attribute: StylingAttribute, bindings: readonly HostAttributeBinding[]): void {
   const run = createRun(owner, element, attribute, bindings);
   registerHostStyling(run);
-  _bindEffect(context, applyHostStyling, run);
+  // A cleanup before its first run, which may throw: registered, the run would outlive its owner
   addCleanup(context, run);
+  _bindEffect(context, applyHostStyling, run);
 }
 
 /**
@@ -272,8 +277,8 @@ function createRun(owner: EventHost, element: Element, attribute: StylingAttribu
 
 /**
  * Binds the host attributes of the attributes of an owner, other than `class` and `style`, as one source of each
- * attribute, registered among the sources of the element, then each one run in an effect of its own, and disposed with
- * the context.
+ * attribute, registered among the sources of the element and disposed with the context, then each one run in an effect
+ * of its own.
  *
  * @param owner - The web component or the custom directive.
  * @param element - Its host element.
@@ -283,11 +288,11 @@ function createRun(owner: EventHost, element: Element, attribute: StylingAttribu
 function bindAttributes(owner: EventHost, element: Element, context: _Context, bindings: readonly HostAttributeBinding[]): void {
   const run = createAttributeRun(owner, element, bindings);
   registerHostAttributes(run);
+  // A cleanup before the first runs, which may throw: registered, the run would outlive its owner
+  addCleanup(context, run);
   for (let i = 0; i < bindings.length; i++) {
     _bindEffect(context, applyHostAttribute, run, i);
   }
-
-  addCleanup(context, run);
 }
 
 /**

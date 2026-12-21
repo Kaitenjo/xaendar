@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core"
+  ],
+  "en": "When a file declares several components with their own templates, hover, completions and go to definition in each template now answer with the members of its own component instead of those of another component of the same file.",
+  "it": "Quando un file dichiara più componenti con template propri, hover, completamenti e vai alla definizione in ciascun template rispondono ora con i membri del suo componente invece che con quelli di un altro componente dello stesso file."
+}

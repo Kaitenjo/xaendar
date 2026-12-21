@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "Once a page is over, aborted by its `signal` or failed, its parts still waiting (an element whose structural directive answers with a promise, a component waiting for its injector) render nothing when what they wait for settles. They went on running the code of their components, and what their providers created after the page disposed of its own was never disposed of: each request timing out leaked it, and spent the whole rendering. What the page awaits is still not cancelled.",
+  "it": "Una volta conclusa una pagina, interrotta dal suo `signal` o fallita, le sue parti ancora in attesa (un elemento la cui direttiva strutturale risponde con una promise, un componente che attende il suo injector) non renderizzano nulla quando ciò che attendono si conclude. Continuavano a eseguire il codice dei loro componenti, e ciò che i loro provider creavano dopo che la pagina aveva distrutto i propri non veniva mai distrutto: ogni richiesta andata in timeout lo perdeva, e pagava l'intero rendering. Ciò che la pagina attende continua a non essere annullato."
+}

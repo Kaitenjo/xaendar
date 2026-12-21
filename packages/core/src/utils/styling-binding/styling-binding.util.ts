@@ -1,5 +1,4 @@
 import { COMPONENT } from '../../costants';
-import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import { _bindSite } from '../../signals/effect/effect';
 import type { BindingHost } from '../../types/binding-host.type';
@@ -9,12 +8,14 @@ import type { RenderElementConditionalBinding } from '../../types/render-element
 import type { RenderElementDirective } from '../../types/render-element-directive.type';
 import type { RenderElement } from '../../types/render-element.type';
 import type { _RenderStyling } from '../../types/styling/render-styling.type';
+import type { StylingOpinions } from '../../types/styling/styling-opinions.type';
 import type { TemplateStyling } from '../../types/styling/template-styling.type';
 import { getElementSources } from '../element-sources/element-sources.util';
 import { _hostStylingFlags } from '../host-styling/host-styling.util';
-import { _findDirective, _resolveDirective } from '../resolve-directive/resolve-directive.util';
+import { _findDirective, _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { templateKeys, templateString } from '../styling-opinions/styling-opinions.util';
 import { applyDirectStyling, createStylingState, ensureStylingState, keepTemplateStyling, keptValues, markStyling, removeStylingSource, setTemplateStyling, sharesNewKey, writeStylingAttribute, writeStylingText } from '../styling-state/styling-state.util';
+import { isUndefinedCustomElement } from '../undefined-element/undefined-element.util';
 
 
 /**
@@ -37,6 +38,12 @@ const INTERNED_STRINGS = 512;
  * The strings the expressions of `class` and `style` computed, each one by its text (see `internStyling`).
  */
 const internedStrings = new Map<string, string>();
+
+/**
+ * Writes the bindings of the templates once the `class`, the `style` and the `part` of some elements may be merged with
+ * other sources (see {@link enableStylingMerge}), `undefined` until then.
+ */
+let mergeStyling: typeof writeMergedStyling | undefined;
 
 /**
  * Writes the static `class` or `style` of an element, without expressions (`<div class="card wide">`), once.
@@ -70,14 +77,20 @@ export function _setExpressionStyling(context: _Context, target: Element | Bindi
     return;
   }
 
-  // The values the slot keeps share the copy of an equal string the slot of another element keeps (see `internStyling`)
-  if (Array.isArray(values)) {
-    for (let i = 0; i < values.length; i++) {
-      values[i] = internStyling(values[i]);
+  /*
+    The values the slot keeps share the copy of an equal string the slot of another element keeps (see `internStyling`).
+    Only the array `evaluate` built is written into: the value of a lone expression may be an array of the application,
+    frozen or shared
+  */
+  const built = evaluatesSeveral(styling);
+  if (built) {
+    const computed = values as unknown[];
+    for (let i = 0; i < computed.length; i++) {
+      computed[i] = internStyling(computed[i]);
     }
   }
 
-  const kept = Array.isArray(values) ? values : internStyling(values);
+  const kept = built ? values : internStyling(values);
   const previous = context[target + 1];
   // `null` tells the values of a run from the empty slot of a binding never run
   context[target + 1] = kept ?? null;
@@ -128,11 +141,19 @@ export function _internedStylingCount(): number {
  * signal or a variable of the template they read changes (see `_bindSite`), its callback being
  * {@link _setExpressionStyling}. E.g., `<div class="{kind()}" class.active="{active()}"></div>`.
  *
+ * A binding rendered in a scope the runtime creates (the children of an element applying structural directives) keeps
+ * no slot for its values: the element is marked first (see `markStyling`), so the binding keeps them in the sources of
+ * the element, where its next run reads them to remove the tokens and the keys it no longer writes.
+ *
  * @param context - The current template execution scope, which the expressions read and which disposes the binding.
  * @param target - The element.
  * @param styling - The binding.
  */
 export function _setReactiveStyling(context: _Context, target: Element | BindingHost, styling: _RenderStyling): void {
+  if (styling.effect === undefined) {
+    markStyling(target as Element, styling.name);
+  }
+
   _bindSite(context, styling, target, _setExpressionStyling);
 }
 
@@ -174,6 +195,7 @@ export function _removeStyling(_context: _Context, target: Element | BindingHost
  * @throws When no custom directive is registered for the selector of a directive of the element.
  */
 export function _prepareStyling(element: Element, config: RenderElement, context: _Context): void {
+  enableStylingMerge();
   const { styling, directives } = config;
   const writes = (styling! | styling! >> STYLING_SHIFT) & 7;
   let marks = writes;
@@ -181,7 +203,7 @@ export function _prepareStyling(element: Element, config: RenderElement, context
     let flags = hostFlags(element) | branchFlags(config.conditionalBindings, context);
     if (directives?.length) {
       for (let i = 0; i < directives.length; i++) {
-        flags |= _hostStylingFlags(_resolveDirective(directives[i], CustomDirective, context));
+        flags |= _hostStylingFlags(_resolveDirective(directives[i], CUSTOM_DIRECTIVE_KIND, context));
       }
     }
 
@@ -214,7 +236,7 @@ function hostFlags(element: Element): number {
     return _hostStylingFlags(element.constructor);
   }
 
-  return element.localName.includes('-') && !(element.customElementRegistry ?? customElements).get(element.localName) ? 7 : 0;
+  return isUndefinedCustomElement(element) ? 7 : 0;
 }
 
 /**
@@ -262,13 +284,9 @@ function directiveFlags(directives: readonly RenderElementDirective[] | undefine
 }
 
 /**
- * Writes the opinions of a binding of the template, computed from the values of its expressions:
- * - as a source of the state of the element, when it has one, and always for a branch of a conditional binding, which
- *   keeps no slot;
- * - on an element a host attribute may write (see {@link _prepareStyling}), keeping the binding in the sources of the
- *   element, and creating the state when one of its keys is one a host attribute has an opinion on;
- * - otherwise directly, the whole attribute at once on an element not holding it at the first run, then only the keys
- *   whose value changes.
+ * Writes the opinions of a binding of the template, computed from the values of its expressions: through the merge of
+ * the sources of the element once some element may have more than one (see {@link mergeStyling}), otherwise directly
+ * (see {@link writeDirectStyling}).
  *
  * @param element - The element.
  * @param styling - The binding.
@@ -278,6 +296,65 @@ function directiveFlags(directives: readonly RenderElementDirective[] | undefine
  * @param indexed - Whether the binding keeps its values in a slot, giving the previous ones.
  */
 function writeStyling(element: Element, styling: _RenderStyling, previous: unknown, values: unknown, indexed: boolean): void {
+  mergeStyling ? mergeStyling(element, styling, previous, values, indexed) : writeDirectStyling(element, styling, previous, values);
+}
+
+/**
+ * Installs the merge of the `class`, the `style` and the `part` of the elements with the other sources writing them
+ * (see {@link writeMergedStyling}): called by what makes an element keep its sources, the elements another source may
+ * write (see {@link _prepareStyling}), the bindings of the elements structural directives are applied to and of their
+ * children, which keep their values there (see `_renderStructuralElement`), the branches of the conditional bindings
+ * (see {@link _prepareBranchStyling}) and the server (see {@link _createStylingState}).
+ *
+ * N.B. Deliberate, for the size of the bundles: an application none of whose elements another source writes links no
+ * state. An element a host attribute writes is always prepared first (see {@link _prepareStyling}), its template writing
+ * the attribute only through the merge. Do not reference the merge from the bindings otherwise.
+ */
+export function enableStylingMerge(): void {
+  mergeStyling = writeMergedStyling;
+}
+
+/**
+ * Creates the states merging the sources of the `class`, the `style` and the `part` of an element a branch of a
+ * conditional binding writes (see `RenderElementConditionalBinding`), a source that comes and goes.
+ *
+ * @param element - The element.
+ * @param flags - The attributes the branch writes: `1` for `class`, `2` for `style`, `4` for `part`.
+ */
+export function _prepareBranchStyling(element: Element, flags: number): void {
+  enableStylingMerge();
+  flags & 1 && ensureStylingState(element, 'class');
+  flags & 2 && ensureStylingState(element, 'style');
+  flags & 4 && ensureStylingState(element, 'part');
+}
+
+/**
+ * Creates the state merging the sources of an attribute of an element, whose sources the server applies in any order.
+ *
+ * @param element - The element.
+ * @param attribute - The attribute.
+ */
+export function _createStylingState(element: Element, attribute: _RenderStyling['name']): void {
+  enableStylingMerge();
+  createStylingState(element, attribute);
+}
+
+/**
+ * Writes the opinions of a binding of the template once the sources may be merged (see {@link enableStylingMerge}):
+ * - as a source of the state of the element, when it has one, and always for a branch of a conditional binding, which
+ *   keeps no slot;
+ * - on an element a host attribute may write (see {@link _prepareStyling}), keeping the binding in the sources of the
+ *   element, and creating the state when one of its keys is one a host attribute has an opinion on;
+ * - otherwise directly (see {@link writeDirectStyling}).
+ *
+ * @param element - The element.
+ * @param styling - The binding.
+ * @param previous - The values computed by the last run, `undefined` before the first run or for a binding keeping no
+ *   slot.
+ * @param values - The values of this run.
+ * @param indexed - Whether the binding keeps its values in a slot, giving the previous ones.
+ */
+function writeMergedStyling(element: Element, styling: _RenderStyling, previous: unknown, values: unknown, indexed: boolean): void {
   const attribute = styling.name;
   const record = getElementSources(element);
   const slot = record?.[attribute];
@@ -286,8 +363,13 @@ function writeStyling(element: Element, styling: _RenderStyling, previous: unkno
     return;
   }
 
+  if (!slot) {
+    writeDirectStyling(element, styling, previous, values);
+    return;
+  }
+
   // A binding without slot reads its values in the sources of the element, where it kept them
-  const kept = slot && slot !== true ? slot as TemplateStyling | _RenderStyling : undefined;
+  const kept = slot !== true ? slot as TemplateStyling | _RenderStyling : undefined;
   if (kept && !indexed) {
     previous = keptValues(kept) ?? null;
   }
@@ -296,16 +378,43 @@ function writeStyling(element: Element, styling: _RenderStyling, previous: unkno
   const string = templateString(styling, values);
   const previousKeys = previous === undefined ? null : templateKeys(styling, previous);
   const previousString = previous === undefined ? null : templateString(styling, previous);
-  if (slot) {
-    if (sharesNewKey(record!, attribute, styling, previousKeys, previousString, keys, string)) {
-      createStylingState(element, attribute);
-      setTemplateStyling(element, record!, styling, values);
-      return;
-    }
-
-    keepTemplateStyling(record!, styling, values);
+  if (sharesNewKey(record!, attribute, styling, previousKeys, previousString, keys, string)) {
+    createStylingState(element, attribute);
+    setTemplateStyling(element, record!, styling, values);
+    return;
   }
 
+  keepTemplateStyling(record!, styling, values);
+  applyStyling(element, styling, previous, previousKeys, previousString, keys, string);
+}
+
+/**
+ * Writes the opinions of a binding of the template no other source writes: the whole attribute at once on an element
+ * not holding it at the first run, then only the keys whose value changes.
+ *
+ * @param element - The element.
+ * @param styling - The binding.
+ * @param previous - The values computed by the last run, `undefined` before the first run.
+ * @param values - The values of this run.
+ */
+function writeDirectStyling(element: Element, styling: _RenderStyling, previous: unknown, values: unknown): void {
+  const first = previous === undefined;
+  applyStyling(element, styling, previous, first ? null : templateKeys(styling, previous), first ? null : templateString(styling, previous), templateKeys(styling, values), templateString(styling, values));
+}
+
+/**
+ * Writes the opinions of a binding of the template directly (see {@link writeDirectStyling}), given the ones computed.
+ *
+ * @param element - The element.
+ * @param styling - The binding.
+ * @param previous - The values computed by the last run, `undefined` before the first run.
+ * @param previousKeys - The opinions of the keys the last run computed.
+ * @param previousString - The opinions of the string the last run computed.
+ * @param keys - The opinions of the keys of this run.
+ * @param string - The opinions of the string of this run.
+ */
+function applyStyling(element: Element, styling: _RenderStyling, previous: unknown, previousKeys: StylingOpinions | null, previousString: StylingOpinions | null, keys: StylingOpinions | null, string: StylingOpinions | null): void {
+  const attribute = styling.name;
   if (previous !== undefined) {
     applyDirectStyling(element, attribute, previousKeys, previousString, keys, string);
   } else if (element.hasAttribute(attribute)) {
@@ -338,25 +447,33 @@ function createSources(element: Element, attribute: _RenderStyling['name']): Ele
  * @param styling - The binding.
  * @returns The value of the only expression, or the values of all of them, in an array of the exact length.
  */
-function evaluate(context: _Context, { string, values }: _RenderStyling): unknown {
+function evaluate(context: _Context, styling: _RenderStyling): unknown {
+  const { string, values } = styling;
   const component = context[COMPONENT];
-  if (!values) {
-    return string!.call(component, context);
-  }
-
-  if (!string && values.length === 1) {
-    return values[0].call(component, context);
+  if (!evaluatesSeveral(styling)) {
+    return (values ? values[0] : string!).call(component, context);
   }
 
   const offset = string ? 1 : 0;
-  const computed = new Array<unknown>(offset + values.length);
+  const computed = new Array<unknown>(offset + values!.length);
   if (string) {
     computed[0] = string.call(component, context);
   }
 
-  for (let i = 0; i < values.length; i++) {
-    computed[offset + i] = values[i].call(component, context);
+  for (let i = 0; i < values!.length; i++) {
+    computed[offset + i] = values![i].call(component, context);
   }
 
   return computed;
+}
+
+/**
+ * Tells whether {@link evaluate} gives the values of a binding in an array it builds, the string first: when it has
+ * several expressions. The value of a lone expression is given as it is.
+ *
+ * @param styling - The binding.
+ * @returns Whether the binding has several expressions.
+ */
+function evaluatesSeveral({ string, values }: _RenderStyling): boolean {
+  return !!values && (!!string || values.length !== 1);
 }

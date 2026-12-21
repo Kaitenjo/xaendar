@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["router"],
+  "en": "A page opened at an URL out of the base of the application (the folder of its `<base href>`) shows no route, as on the server, which answers it 404: a table with guards or preloads no longer throws while the router starts, and one without no longer shows the route `/`. Its links into the base are guarded as any navigation.",
+  "it": "Una pagina aperta su un URL fuori dalla base dell'applicazione (la cartella del suo `<base href>`) non mostra nessuna route, come sul server, che risponde 404: una tabella con guard o preload non lancia più un errore all'avvio del router, e una senza non mostra più la route `/`. I suoi link verso la base sono protetti come ogni navigazione."
+}

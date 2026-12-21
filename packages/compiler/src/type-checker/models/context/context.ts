@@ -328,9 +328,10 @@ export class TypeCheckContext extends CompilerContext {
   }
 
   /**
-   * Registers a signal called by the conditions of an `@if` chain of this scope, whose value the type-check code holds
-   * in a constant: a call of the signal without arguments reads it through the constant (see `narrowedSignal` of
-   * `resolveExpression`), so that TypeScript narrows its value in the conditions and in the branches of the chain.
+   * Registers a signal called by the conditions of an `@if` chain of this scope, or a resource an `@await` lists by
+   * name for its content, whose value the type-check code holds in a constant: a call of the signal without arguments
+   * reads it through the constant (see `narrowedSignal` of `resolveExpression`), so that TypeScript narrows its value
+   * in the conditions and in the branches of the chain, or in the content of the `@await`.
    *
    * @param name - The name of the signal.
    * @param value - The name of the constant holding its value.

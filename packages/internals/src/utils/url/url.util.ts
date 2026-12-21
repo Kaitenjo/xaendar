@@ -159,7 +159,7 @@ export function holdsUnsafeUrl(name: string, value: string): boolean {
 /**
  * Tells whether every image of a `srcset` passes a test. The candidates are read as the browser reads them: a URL up to
  * a white space, a URL ending with `,` ending its candidate, otherwise the descriptors (`2x`, `640w`) up to the next `,`
- * outside parentheses.
+ * outside parentheses, the first `)` closing every `(` before it.
  *
  * @param srcset - The value of the attribute.
  * @param test - The test of a URL.
@@ -182,7 +182,13 @@ export function everySrcsetUrl(srcset: string, test: (url: string) => boolean): 
 
     let url = srcset.slice(start, position);
     if (url.endsWith(',')) {
-      url = url.replace(/,+$/, '');
+      // Never /,+$/, which tries the commas from each one: quadratic in a run of commas from a user
+      let end = url.length - 1;
+      while (url.charCodeAt(end - 1) === 44) {
+        end--;
+      }
+
+      url = url.slice(0, end);
     } else {
       position = skipDescriptors(srcset, position);
     }
@@ -213,6 +219,10 @@ export function isResourceUrlAttribute(tagName: string, name: string): boolean {
  * Tells whether a URL loads a resource from outside the application: an absolute URL, `//host` included, whose origin is
  * not one of the trusted ones, a URL running code (`javascript:`, `data:`), whose origin is none, included. A relative
  * URL loads from the origin of the page, and is trusted. The URL is read as the browser reads it (see {@link cleanUrl}).
+ *
+ * N.B. Deliberate: a URL starting with `//` is read as `https:`, whatever the scheme of the page, which the server does
+ * not know. The client, the server and `sanitizeHtml` thus keep the same URLs; an `http:` origin (local development) is
+ * trusted for the URLs writing their scheme (`http://localhost:5000/frame.html`), never for `//localhost:5000/…`.
  *
  * @param url - The URL, as an attribute holds it.
  * @param trustedOrigins - The origins trusted, as `URL.origin` writes them (`https://cdn.example.com`).
@@ -254,27 +264,29 @@ function isHtmlWhitespace(code: number): boolean {
 }
 
 /**
- * Skips the descriptors of a candidate of a `srcset` (`2x`, `640w`), up to the `,` ending it outside parentheses.
+ * Skips the descriptors of a candidate of a `srcset` (`2x`, `640w`), up to the `,` ending it outside parentheses. The
+ * parentheses don't nest: the first `)` closes every `(` before it, as the browser reads them (`a ((), b` holds two
+ * candidates).
  *
  * @param srcset - The value of the attribute.
  * @param position - The position after the URL of the candidate.
  * @returns The position after the `,`, the length of the value without one.
  */
 function skipDescriptors(srcset: string, position: number): number {
-  let depth = 0;
+  let inParens = false;
   for (; position < srcset.length; position++) {
     switch (srcset.charCodeAt(position)) {
       // `(`
       case 40:
-        depth++;
+        inParens = true;
         break;
       // `)`
       case 41:
-        depth = Math.max(0, depth - 1);
+        inParens = false;
         break;
       // `,`
       case 44:
-        if (depth === 0) {
+        if (!inParens) {
           return position + 1;
         }
 

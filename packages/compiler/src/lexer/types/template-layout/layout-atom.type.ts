@@ -1,4 +1,5 @@
 import type { LayoutBlock } from './layout-block.type';
+import type { LayoutComment } from './layout-comment.type';
 import type { LayoutElement } from './layout-element.type';
 import type { LayoutLet } from './layout-let.type';
 import type { LayoutRender } from './layout-render.type';
@@ -27,16 +28,7 @@ export type LayoutAtom =
      */
     readonly expression: string;
   }
-  | {
-    /**
-     * Discriminant identifying the atom as a comment.
-     */
-    readonly kind: 'comment';
-    /**
-     * The whole comment, `<!--` and `-->` included.
-     */
-    readonly value: string;
-  }
+  | LayoutComment
   | LayoutElement
   | LayoutBlock<LayoutAtom[]>
   | LayoutRender

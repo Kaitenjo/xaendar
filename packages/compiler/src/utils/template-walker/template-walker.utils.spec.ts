@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseTemplate } from '../../compile/compile';
+import { getTemplateSpan } from '../../parser/utils/expression-validator/expression-validator';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
 import { walkTemplate } from './template-walker.utils';
 
@@ -43,6 +44,7 @@ describe('walkTemplate', () => {
       'attribute x Child',
       'attribute y Child',
       'expression d []',
+      'expression 1 []',
       'attribute z Child',
       'expression e []',
       'element span undefined',
@@ -71,6 +73,7 @@ describe('walkTemplate', () => {
       'expression $index [item,i,$first,$last,$even,$odd,$count,$index]',
       'expression r [item,i,$first,$last,$even,$odd,$count,$index]',
       'expression s []',
+      'expression 1 []',
       'expression t []',
       'expression u []'
     ]);
@@ -187,6 +190,32 @@ describe('walkTemplate', () => {
     ]);
   });
 
+  it('visits an @await, its resources, its content and the blocks following it, scopes of their own, the @error declaring the error under its name', () => {
+    const visits = new Array<string>();
+    walkTemplate(parseTemplate('@await (a, b) { { c } <i #inContent></i> } @loading { { d } } @error (failure) { { failure } } @await (e) { } @error { { f } } @await (g) { }'), [], {
+      awaitBlock: node => visits.push(`await ${node.resources.length}`),
+      expression: (expression, variables) => visits.push(`expression ${expression.getText()} [${[...variables].join(',')}]`)
+    }, true);
+
+    expect(visits).toEqual([
+      'await 2',
+      'expression a []',
+      'expression b []',
+      'expression c [inContent]',
+      'expression d []',
+      'expression failure [failure]',
+      'await 1',
+      'expression e []',
+      'expression f []',
+      'await 1',
+      'expression g []'
+    ]);
+  });
+
+  it('walks an @await without callbacks', () => {
+    expect(() => walkTemplate(parseTemplate('@await (a) { } @loading { } @error { }'), [], {})).not.toThrow();
+  });
+
   it('visits the element refs and the options of the triggers, the ones following prefetch too', () => {
     const visits = new Array<string>();
     walkTemplate(parseTemplate('<b #more></b>@defer (hover(more), interaction, visible({ rootMargin: margin }), timer(1s), prefetch visible(more), prefetch when soon) { }'), [], {
@@ -259,6 +288,7 @@ describe('walkTemplate', () => {
       'expression inRow [field,item,$index,$first,$last,$even,$odd,$count,inRow]',
       'ref inRow',
       'expression b [field]',
+      'expression 1 [field]',
       'expression inCase [field,inCase]',
       'ref inCase',
       'expression inContent [field,inContent]',
@@ -311,13 +341,34 @@ describe('walkTemplate', () => {
     ]);
   });
 
-  it('visits the @case and the @default of a @switch before their content', () => {
+  it('visits the @case and the @default of a @switch before their content, the values of a @case as expressions', () => {
     const visits = new Array<string>();
     walkTemplate(parseTemplate('@switch (mode) { @case (1, limit) { {a} } @default { {b} } }'), [], {
       switchCase: node => visits.push(`case ${node.condition?.join(',') ?? 'default'}`),
       expression: expression => visits.push(`expression ${expression.getText()}`)
     });
 
-    expect(visits).toEqual(['expression mode', 'case 1,limit', 'expression a', 'case default', 'expression b']);
+    expect(visits).toEqual(['expression mode', 'case 1,limit', 'expression 1', 'expression limit', 'expression a', 'case default', 'expression b']);
+  });
+
+  it('visits the values of a @case with the variables in scope, at their place in the template', () => {
+    const source = '@for (item of items; track item) { @switch (mode) { @case (item.kind) { } } }';
+    const visits = new Array<string>();
+    walkTemplate(parseTemplate(source), [], {
+      expression: (expression, variables) => {
+        if (expression.getText() === 'item.kind') {
+          visits.push(`${[...variables].includes('item')} ${getTemplateSpan(expression)!.start}`);
+        }
+      }
+    });
+
+    expect(visits).toEqual([`true ${source.indexOf('item.kind')}`]);
+  });
+
+  it('parses no value of a @case without a visitor of the expressions', () => {
+    const cases = new Array<string>();
+    walkTemplate(parseTemplate('@switch (mode) { @case (1) { } }'), [], { switchCase: node => cases.push(node.condition!.join()) });
+
+    expect(cases).toEqual(['1']);
   });
 });

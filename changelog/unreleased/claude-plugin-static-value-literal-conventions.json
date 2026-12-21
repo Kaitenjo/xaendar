@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["claude-plugin"],
+  "en": "The convention on input types and the template syntax reference say that a static value is type-checked as its literal, so a union of string literals accepts it, instead of as `string`.",
+  "it": "La convenzione sui tipi degli input e il riferimento della sintassi dei template dicono che un valore statico è controllato come il suo letterale, quindi un'unione di letterali stringa lo accetta, invece che come `string`."
+}

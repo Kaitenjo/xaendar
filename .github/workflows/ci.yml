@@ -56,6 +56,14 @@ jobs:
           npm run build:schematics
           npm run typecheck:projects
 
+      # The plugin is installed from the repository: its server must be the one the sources build
+      - name: Check the language server of the Claude plugin
+        run: npm run check:claude-plugin
+
+      # Each change not released yet is a file of changelog/unreleased, which the release writes into the changelog
+      - name: Check the changelog fragments
+        run: npm run check:changelog
+
       - name: Test the documentation site
         run: npm test --prefix src/docs
 

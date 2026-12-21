@@ -15,15 +15,20 @@ export class SubmitDirective extends CustomDirective<HTMLElement> {
   private _form: HTMLFormElement | null = null;
   
   /**
-   * Clicks the element on Enter in a field of the form. Without a native submit button the browser submits a form on
-   * Enter only when it has a single field; the event is cancelled, so that it does not, and so that a second element
-   * with this directive in the same form does not submit it again.
-  *
-  * @param event - The key pressed in the form.
-  */
+   * Clicks the element on the `keydown` of Enter in a field of the form. Without a native submit button the browser
+   * submits a form holding a single field on that `keydown`, before the `keyup`: the event is cancelled, so that it does
+   * not submit it too, and so that a second element with this directive in the same form does not submit it again. A
+   * key held down repeats its `keydown`, cancelled as well without clicking: the form is submitted once.
+   *
+   * @param event - The key pressed in the form.
+   */
   private readonly _submitOnEnter = (event: KeyboardEvent): void => {
-    if (event.key === 'Enter' && !event.isComposing && !event.defaultPrevented && event.target instanceof HTMLInputElement) {
-      event.preventDefault();
+    if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented || !(event.target instanceof HTMLInputElement)) {
+      return;
+    }
+
+    event.preventDefault();
+    if (!event.repeat) {
       this.element.click();
     }
   };
@@ -41,14 +46,14 @@ export class SubmitDirective extends CustomDirective<HTMLElement> {
    */
   public onInit(): void {
     this._form = this.element.closest('form');
-    this._form?.addEventListener('keyup', this._submitOnEnter);
+    this._form?.addEventListener('keydown', this._submitOnEnter);
   }
 
   /**
    * Stops listening.
    */
   public onDestroy(): void {
-    this._form?.removeEventListener('keyup', this._submitOnEnter);
+    this._form?.removeEventListener('keydown', this._submitOnEnter);
     this._form = null;
   }
 }

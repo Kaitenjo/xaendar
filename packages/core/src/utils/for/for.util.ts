@@ -1,4 +1,4 @@
-import { _SSR_MARKERS, COMPONENT, CONTENT, HEADER, KEYS, LAYOUT, PARENT_NODE, POSITION } from '../../costants';
+import { _SSR_MARKERS, COMPONENT, CONTENT, HEADER, KEYS, LAYOUT, MAX_BLOCK_RENDERS, PARENT_NODE, POSITION } from '../../costants';
 import { untracked } from '../../signals';
 import { _bindSite } from '../../signals/effect/effect';
 import type { _Context } from '../../types/context.type';
@@ -7,8 +7,12 @@ import type { InlineBranch } from '../../types/inline-branch.type';
 import type { IterationVariable } from '../../types/iteration-variable.type';
 import type { IterationVariables } from '../../types/iteration-variables.type';
 import type { NodeBlock } from '../../types/node-block.type';
-import { blockAnchor, blockParent, clear, containerSlot, forEachChild, forEachInline, getNodeStrategy, isLeaving, nextStaying, nodesEnd, refresh, update } from '../context/context.util';
+import type { NodeStrategy } from '../../types/node-strategy.type';
+import { blockAnchor, blockParent, clear, clearAbandoned, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, isLeaving, nextStaying, nodesEnd, refresh, startBlockRender, update } from '../context/context.util';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _forItems } from '../for-items/for-items.util';
+import { _removeNode } from '../node-removal/node-removal.util';
+import { _creatingRow } from '../portable/portable.util';
 
 /**
  * The block a `@for` opened, read by its first run, which adopts the items of the server (see `renderItems`).
@@ -25,8 +29,8 @@ let openedBlock: NodeBlock | null = null;
  * N.B. Deliberate, to save memory: shared frozen empty arrays, only read, instead of the arrays a run would create to
  * stand for no rows. Do not write them.
  */
-const NO_ROWS: readonly _Context[] = Object.freeze([]);
-const NO_KEYS: ReadonlyArray<string | number> = Object.freeze([]);
+const NO_ROWS: readonly _Context[] = /* @__PURE__ */ Object.freeze([]);
+const NO_KEYS: ReadonlyArray<string | number> = /* @__PURE__ */ Object.freeze([]);
 
 /**
  * The first node, in DOM order, of the item whose bounds {@link findItemBounds} found last, `null` when it renders none.
@@ -99,16 +103,61 @@ export function _for(parentNode: HTMLElement, parentContext: _Context, reference
  */
 export function _runFor(context: _Context, _target: unknown, config: ForConfig): void {
   const component = context[COMPONENT];
-  const items = _forItems(config.items.call(component, context));
-  // The track expression reads the item, the index and the implicit variables as the body does: as values
-  const count = items.length;
-  const newKeys = new Array<string | number>(count);
-  for (let i = 0; i < count; i++) {
-    newKeys[i] = config.track.call(component, context, items[i], i, i === 0, i === count - 1, i % 2 === 0, i % 2 !== 0, count);
+  const container = containerSlot(context, config.container);
+  let value = config.items.call(component, context);
+  let items = _forItems(value);
+  for (let renders = 1; ; renders++) {
+    // The track expression reads the item, the index and the implicit variables as the body does: as values
+    const count = items.length;
+    const newKeys = new Array<string | number>(count);
+    for (let i = 0; i < count; i++) {
+      newKeys[i] = config.track.call(component, context, items[i], i, i === 0, i === count - 1, i % 2 === 0, i % 2 !== 0, count);
+    }
+
+    const rendered = items;
+    untracked(() => context[container + CONTENT] ? updateItems(context, config, container, rendered, newKeys) : renderItems(context, config, container, rendered, newKeys));
+    /*
+      A row created or updated may write what the items read (an input of its component, an `onInit`): the effect
+      running is not notified of a write made during its own run, so they are read again, tracked, after each render.
+      The same value is not iterated again: an iterator held by a signal gives its items once
+    */
+    const again = config.items.call(component, context);
+    if (Object.is(again, value)) {
+      return;
+    }
+
+    value = again;
+    items = _forItems(again);
+    if (sameItems(rendered, items)) {
+      return;
+    }
+
+    if (renders === MAX_BLOCK_RENDERS) {
+      throw new Error(DEV_MODE ? `A @for rendered ${MAX_BLOCK_RENDERS} times in a row: its rows keep changing its items` : '@for: endless renders');
+    }
+  }
+}
+
+/**
+ * Tells whether the items of a `@for` read again hold the ones it rendered, in the same order: an expression creating
+ * an array at each call (a `filter`, a `Set`) gives the same items in another array.
+ *
+ * @param rendered - The items rendered.
+ * @param items - The items read again.
+ * @returns `true` when both hold the same items.
+ */
+function sameItems(rendered: readonly unknown[], items: readonly unknown[]): boolean {
+  if (rendered.length !== items.length) {
+    return false;
   }
 
-  const container = containerSlot(context, config.container);
-  untracked(() => context[container + CONTENT] ? updateItems(context, config, container, items, newKeys) : renderItems(context, config, container, items, newKeys));
+  for (let i = 0; i < items.length; i++) {
+    if (!Object.is(rendered[i], items[i])) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 /**
@@ -134,8 +183,24 @@ function renderItems(context: _Context, config: ForConfig, container: number, it
     context[container + CONTENT] = config.empty(parentNode, context, block.anchor, itemNodeStrategy);
   } else {
     const rows = new Array<_Context>(items.length);
-    for (let i = 0; i < items.length; i++) {
-      rows[i] = config.block(parentNode, context, items, i, block.anchor, itemNodeStrategy);
+    // In development, the directives at the top of a row check it as it renders, before the container holds it
+    const outer = DEV_MODE ? _creatingRow(parentNode) : null;
+    let rendered = 0;
+    try {
+      for (; rendered < items.length; rendered++) {
+        rows[rendered] = renderRow(config, parentNode, context, items, rendered, block.anchor, itemNodeStrategy);
+      }
+    } catch (error) {
+      // The rows rendered before the one throwing, which the container does not hold, are cleared as it is
+      for (let i = 0; i < rendered; i++) {
+        clearAbandoned(rows[i]);
+      }
+
+      throw error;
+    } finally {
+      if (DEV_MODE) {
+        _creatingRow(outer);
+      }
     }
 
     context[container + CONTENT] = rows;
@@ -212,8 +277,7 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
   }
 
   if (!items.length && config.empty) {
-    parentContext[container + KEYS] = null;
-    parentContext[container + CONTENT] = config.empty(parentNode, parentContext, blockAnchor(position), getNodeStrategy(parentContext));
+    renderEmpty(parentContext, config.empty, container, parentNode, blockAnchor(position));
     return;
   }
 
@@ -254,7 +318,20 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
 
       row = existing;
     } else {
-      row = config.block(parentNode, parentContext, items, i, nextReference, getNodeStrategy(parentContext));
+      // The nodes the row inserts go between the ones before the reference and the reference
+      const before = nextReference ? nextReference.previousSibling : parentNode.lastChild;
+      const outer = DEV_MODE ? _creatingRow(parentNode) : null;
+      try {
+        row = renderRow(config, parentNode, parentContext, items, i, nextReference, getNodeStrategy(parentContext));
+      } catch (error) {
+        abandonUpdate(parentContext, container, parentNode, before, nextReference, rows, i, sources, oldRows);
+        throw error;
+      } finally {
+        if (DEV_MODE) {
+          _creatingRow(outer);
+        }
+      }
+
       findItemBounds(parentNode, row);
     }
 
@@ -267,6 +344,99 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
   lastNode = null;
   parentContext[container + CONTENT] = rows;
   parentContext[container + KEYS] = newKeys;
+}
+
+/**
+ * Renders the row of an item. A row whose render throws halfway is cleared, its nodes removed (see `startBlockRender`),
+ * since the container holds a row only once rendered.
+ *
+ * @param config - The `@for`.
+ * @param parentNode - The node the `@for` is rendered into.
+ * @param parentContext - The context holding the `@for`.
+ * @param items - The items.
+ * @param index - The index of the item.
+ * @param reference - The node the row is rendered before, `null` to append it.
+ * @param nodeStrategy - The strategy the row gets its nodes with.
+ * @returns The scope of the row.
+ * @throws The error of the render of the row.
+ */
+function renderRow(config: ForConfig, parentNode: HTMLElement, parentContext: _Context, items: unknown[], index: number, reference: Node | null, nodeStrategy: NodeStrategy): _Context {
+  const outer = startBlockRender();
+  let row: _Context;
+  try {
+    row = config.block(parentNode, parentContext, items, index, reference, nodeStrategy);
+  } catch (error) {
+    endBlockRender(outer, true);
+    throw error;
+  }
+
+  endBlockRender(outer, false);
+  return row;
+}
+
+/**
+ * Ends an update whose new row threw (see {@link updateItems}): the nodes the row rendered are removed, and every row
+ * still alive is destroyed, the ones placed by the update and the ones it had not reached yet, so that the `@for` shows
+ * no row until its next run renders the items again, instead of keeping rows destroyed as live ones and the rows created
+ * out of its container.
+ *
+ * @param parentContext - The context holding the `@for`.
+ * @param container - The first slot of the container of the `@for`.
+ * @param parentNode - The node the `@for` is rendered into.
+ * @param before - The node before the ones the row rendered, `null` when they come first in their parent.
+ * @param reference - The node the row was rendered before, `null` for the end of its parent.
+ * @param rows - The rows of the update, placed from the last item to the one after the row.
+ * @param index - The index of the item of the row.
+ * @param sources - The index of the previous row of each item, -1 for a new one.
+ * @param oldRows - The rows of the previous run.
+ */
+function abandonUpdate(parentContext: _Context, container: number, parentNode: HTMLElement, before: ChildNode | null, reference: Node | null, rows: readonly _Context[], index: number, sources: Int32Array, oldRows: readonly _Context[]): void {
+  firstNode = null;
+  lastNode = null;
+  for (let node = before ? before.nextSibling : parentNode.firstChild; node && node !== reference; node = before ? before.nextSibling : parentNode.firstChild) {
+    _removeNode(parentNode, node);
+  }
+
+  for (let i = 0; i < sources.length; i++) {
+    const row = i > index ? rows[i] : sources[i] !== -1 ? oldRows[sources[i]] : undefined;
+    if (row) {
+      clear(row, true, parentContext);
+    }
+  }
+
+  parentContext[container + CONTENT] = NO_ROWS;
+  parentContext[container + KEYS] = NO_KEYS;
+}
+
+/**
+ * Renders the content of the `@empty` of a later run, once the rows are destroyed. Until it is rendered, the `@for`
+ * shows no row: when its render throws, the `@for` stays so, its nodes rendered meanwhile removed, and its next run
+ * renders the items as rows, instead of reading the rows in place of the scope of the `@empty` (or the reverse) at
+ * every later run.
+ *
+ * @param parentContext - The context holding the `@for`.
+ * @param empty - The function rendering the content of the `@empty`.
+ * @param container - The first slot of the container of the `@for`.
+ * @param parentNode - The node the `@for` is rendered into.
+ * @param anchor - The anchor of the `@for`, `null` for the last block of its parent.
+ * @throws The error of the render of the content.
+ */
+function renderEmpty(parentContext: _Context, empty: NonNullable<ForConfig['empty']>, container: number, parentNode: HTMLElement, anchor: Comment | null): void {
+  parentContext[container + CONTENT] = NO_ROWS;
+  parentContext[container + KEYS] = NO_KEYS;
+  // The content is inserted before the anchor, after what is there now: the rows still leaving, if any
+  const before = anchor ? anchor.previousSibling : parentNode.lastChild;
+  try {
+    parentContext[container + CONTENT] = empty(parentNode, parentContext, anchor, getNodeStrategy(parentContext));
+  } catch (error) {
+    for (let node = before ? before.nextSibling : parentNode.firstChild; node && node !== anchor; node = before ? before.nextSibling : parentNode.firstChild) {
+      _removeNode(parentNode, node);
+    }
+
+    throw error;
+  }
+
+  parentContext[container + KEYS] = null;
 }
 
 /**
@@ -412,7 +582,8 @@ function widenBounds(node: Node | null | undefined): void {
  * block of the item, is no longer part of it: it stays where it is.
  *
  * moveBefore keeps the nodes in the document: the components of the row are not disconnected, so they keep their
- * render, their state and their effects. insertBefore would destroy and render them again.
+ * render, their state and their effects. insertBefore would destroy and render them again: only a browser without
+ * moveBefore moves them so, the rows in their order all the same.
  *
  * @param parentNode - The element the item is rendered into.
  * @param first - The first node of the item.
@@ -420,14 +591,15 @@ function widenBounds(node: Node | null | undefined): void {
  * @param reference - The node to move the item before, `null` to move it to the end.
  */
 function moveItem(parentNode: Element, first: Node, last: Node, reference: Node | null): void {
+  const move = typeof parentNode.moveBefore === 'function' ? parentNode.moveBefore : parentNode.insertBefore;
   let node = last;
   let previous = node.previousSibling;
-  parentNode.moveBefore(node, reference);
+  move.call(parentNode, node, reference);
   while (node !== first) {
     const moved: Node = previous!;
     previous = moved.previousSibling;
     if (!isLeaving(moved)) {
-      parentNode.moveBefore(moved, node);
+      move.call(parentNode, moved, node);
       node = moved;
     }
   }

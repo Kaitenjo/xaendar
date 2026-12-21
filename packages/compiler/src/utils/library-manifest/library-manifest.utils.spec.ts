@@ -140,6 +140,8 @@ describe('toLibraryMetadata()', () => {
       cell: { type: 'unknown[]', kind: 'all' }
     });
     expect(toLibraryDeclaration({ ...metadata, contentTemplates: new Map() } as ComponentOrDirectiveMetadata, './list', './list.d.ts', toPackage)).not.toHaveProperty('contentTemplates');
+    // Reading templates the compiler can't name, it is described by none, so that it is not checked
+    expect(toLibraryDeclaration({ ...metadata, unknownContentTemplates: true } as ComponentOrDirectiveMetadata, './list', './list.d.ts', toPackage)).not.toHaveProperty('contentTemplates');
     expect(toLibraryMetadata(CARD, MANIFEST, '/app/node_modules/@acme/ui')).not.toHaveProperty('contentTemplates');
     expect(toLibraryMetadata({ ...declaration, type: 'directive' }, MANIFEST, '/app/node_modules/@acme/ui')).not.toHaveProperty('contentTemplates');
   });

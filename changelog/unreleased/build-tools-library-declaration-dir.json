@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "A library whose `tsconfig.json` sets `declarationDir` now builds with its declarations in the package, instead of failing with `ENOENT` and leaving the package without `package.json` or manifest.",
+  "it": "Una libreria il cui `tsconfig.json` imposta `declarationDir` ora viene costruita con le dichiarazioni nel pacchetto, invece di fallire con `ENOENT` lasciando il pacchetto senza `package.json` né manifest."
+}

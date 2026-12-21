@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["i18n", "claude-plugin"],
+  "en": "New package `@xaendar/i18n`: the `locale` signal with `setLocale`, and the formatters `formatNumber`, `formatCurrency`, `formatPercent`, `formatDate`, `formatRelativeTime`, `formatList` and `pluralCategory` over `Intl`, which a template imports with `@import` and which format again when the locale changes.",
+  "it": "Nuovo pacchetto `@xaendar/i18n`: il signal `locale` con `setLocale`, e i formattatori `formatNumber`, `formatCurrency`, `formatPercent`, `formatDate`, `formatRelativeTime`, `formatList` e `pluralCategory` sopra `Intl`, che un template importa con `@import` e che formattano di nuovo quando il locale cambia."
+}

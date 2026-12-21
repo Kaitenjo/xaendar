@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseTemplate } from '../../../compile/compile';
+import { Lexer } from '../../lexer/lexer';
 import type { TemplateFormatOptions } from '../../types/template-format-options.type';
 import { formatTemplate } from './template-format.utils';
 
@@ -15,6 +16,15 @@ const format = (source: string, formatOptions = options): string => formatTempla
  */
 const lines = (...rows: string[]): string => `${rows.join('\n')}\n`;
 
+/**
+ * Lexes a template into what the compiler reads of it: the type and the parts of its tokens, whatever the whitespace
+ * laying them out.
+ */
+const tokensOf = (template: string): unknown[] => new Lexer(template).tokenize().map(token => {
+  const parts: ReadonlyArray<string | undefined> = 'parts' in token ? token.parts : [];
+  return [token.type, ...parts.map(part => part?.replace(/[ \n]+/g, ' ').trim())];
+});
+
 describe('formatTemplate', () => {
   describe('an expression ending with a line comment', () => {
     it.each([
@@ -23,12 +33,33 @@ describe('formatTemplate', () => {
       ['a @let', '@let total = price // in euros\n;'],
       ['a @render', '@render row(item // the current one\n)'],
       ['a condition', '@if (ready // once loaded\n) {x}'],
+      ['the expression of a @switch', '@switch (kind // the kind\n) { @case (1) {x} }'],
+      ['the expression of the @switch of a tag', '<p @switch (kind // the kind\n) { @case (1) { title="x" } }></p>'],
+      ['the value of a @case', '@switch (kind) { @case (1 // the first\n) {x} }'],
+      ['the header of a @for', '@for (item of items; track item // by itself\n) {x}'],
+      ['the type arguments of an element', '<my-list(Item // the rows\n) />'],
+      ['the type arguments of a directive', '<p @@tip<string // the text\n>(text="a")></p>'],
       ['the parameters of a template', '<template row(item: Item // the row\n)><p>{ item }</p></template>']
     ])('keeps the line break closing the comment of %s, so that its delimiter stays code, the same once formatted again', (_description, source) => {
       const formatted = format(source);
 
       expect(() => parseTemplate(formatted)).not.toThrow();
       expect(parseTemplate(formatted)).toHaveLength(parseTemplate(source).length);
+      expect(format(formatted)).toBe(formatted);
+    });
+  });
+
+  describe('an expression holding a regular expression literal', () => {
+    it.each([
+      ['a text interpolation', '<p>{a ? /}/ : /{/}</p>', '<p>{ a ? /}/ : /{/ }</p>'],
+      ['a property interpolation', '<p title="{ name().replace(/}|\'/g, \'\') }"></p>', '<p title="{name().replace(/}|\'/g, \'\')}"></p>'],
+      ['a condition', '@if ( /\\)/.test(a) ) {x}', '@if (/\\)/.test(a)) {x}'],
+      ['a @let', '@let found   =  /;/.test(a) ;', '@let found = /;/.test(a);']
+    ])('reads the braces, the quotes and the delimiters the literal holds as part of %s, as the lexer does', (_name, source, expected) => {
+      const formatted = format(source);
+
+      expect(formatted.trimEnd()).toBe(expected);
+      expect(tokensOf(formatted)).toEqual(tokensOf(source));
       expect(format(formatted)).toBe(formatted);
     });
   });
@@ -41,6 +72,8 @@ describe('formatTemplate', () => {
       ['a directive property', '<p @@tip(text="{  text() }")></p>', '<p @@tip(text="{text()}")></p>'],
       ['a property of a conditional binding', '<p @if (a) { id="{ id }" }></p>', null],
       ['an attribute that is not an interpolation', '<p title="a { b }"></p>', '<p title="a { b }"></p>'],
+      ['a static attribute whose braces follow whitespace, which is not an interpolation', '<p title=" { b } "></p>', '<p title=" { b } "></p>'],
+      ['a static attribute whose braces stand on lines of their own', '<p title="\n{ b }\n"></p>', '<p title="\n{ b }\n"></p>'],
       ['an attribute written with single quotes', '<p title=\'{ "a" }\'></p>', '<p title=\'{"a"}\'></p>'],
       ['an event, which is not an interpolation', '<p (click)="go( { a: 1 } )"></p>', '<p (click)="go( { a: 1 } )"></p>']
     ])('removes them in %s', (_name, source, expected) => {
@@ -104,6 +137,18 @@ describe('formatTemplate', () => {
         '  <u></u>',
         '} @error (failure) {',
         '  <i></i>',
+        '}'
+      ));
+    });
+
+    it('indents the content of an @await and of the blocks following it, each one on the line of the brace before it', () => {
+      expect(format('@await(user,posts){<p></p>}@error(failure){<i></i>}@loading{<u></u>}')).toBe(lines(
+        '@await (user,posts) {',
+        '  <p></p>',
+        '} @error (failure) {',
+        '  <i></i>',
+        '} @loading {',
+        '  <u></u>',
         '}'
       ));
     });
@@ -246,6 +291,26 @@ describe('formatTemplate', () => {
         '  { aVeryLongNameOfAnExpression() + anotherVeryLongNameOfAnExpression() }',
         '</p>'
       ));
+    });
+  });
+
+  describe('the closing tag of an element naming a scope', () => {
+    it('is written as it is, with the scope or with the name of the element alone', () => {
+      expect(format('<legacy:acme-button kind="primary">Old</acme-button>')).toBe(lines('<legacy:acme-button kind="primary">Old</acme-button>'));
+      expect(format('<legacy:acme-button kind="primary">Old</legacy:acme-button>')).toBe(lines('<legacy:acme-button kind="primary">Old</legacy:acme-button>'));
+      expect(format('<div><legacy:acme-button>\n<b></b></acme-button></div>')).toBe(lines('<div>', '  <legacy:acme-button>', '    <b></b>', '  </acme-button>', '</div>'));
+    });
+
+    it('is measured as written when telling whether the element fits the line', () => {
+      const content = `{ ${'a'.repeat(22)} }`;
+
+      // 60 columns with the name alone, 7 more with the scope
+      expect(format(`<legacy:acme-button>${content}</acme-button>`)).toBe(lines(`<legacy:acme-button>${content}</acme-button>`));
+      expect(format(`<legacy:acme-button>${content}</legacy:acme-button>`)).toBe(lines('<legacy:acme-button>', `  ${content}`, '</legacy:acme-button>'));
+    });
+
+    it('does not format a template whose element is closed by another one', () => {
+      expect(formatTemplate('<legacy:acme-button>Old</other:acme-button>', options)).toBeUndefined();
     });
   });
 
@@ -406,16 +471,20 @@ describe('formatTemplate', () => {
       ['a space between two interpolations', '<p>{a} {b}</p>', '<p>{ a } { b }</p>'],
       ['a space between an element and an interpolation', '<p><b>a</b> {b}</p>', '<p>\n  <b>a</b> { b }\n</p>'],
       ['the text before and after an element', '<p>Hello <b>w</b>, bye</p>', '<p>Hello <b>w</b>, bye</p>'],
-      ['the punctuation after an element', '<p>\n  <code>a</code>,\n  <code>b</code>\n</p>', '<p>\n  <code>a</code>,\n  <code>b</code>\n</p>']
+      ['the punctuation after an element', '<p>\n  <code>a</code>,\n  <code>b</code>\n</p>', '<p>\n  <code>a</code>,\n  <code>b</code>\n</p>'],
+      ['a space between two elements on a line', '<p><b>a</b> <i>b</i></p>', '<p>\n  <b>a</b> <i>b</i>\n</p>'],
+      ['several spaces between two elements on a line', '<p><b>a</b>   <i>b</i></p>', '<p>\n  <b>a</b>   <i>b</i>\n</p>'],
+      ['a space between an interpolation and the element that follows it', '<p>{a} <i>b</i></p>', '<p>\n  { a } <i>b</i>\n</p>'],
+      ['a space after a self-closed element', '<p><br /> <b>a</b></p>', '<p>\n  <br /> <b>a</b>\n</p>'],
+      ['a space after an element whose text is kept as it is', '<p><textarea>x</textarea> <b>a</b></p>', '<p>\n  <textarea>x</textarea> <b>a</b>\n</p>']
     ])('keeps %s', (_name, source, expected) => {
       expect(format(source, { ...options, printWidth: 200 }).trimEnd()).toBe(expected);
     });
 
     it.each([
       ['two elements without space', '<p><b>a</b><i>b</i></p>', '<p>\n  <b>a</b>\n  <i>b</i>\n</p>'],
-      ['two elements with a space, which is dropped', '<p><b>a</b> <i>b</i></p>', '<p>\n  <b>a</b>\n  <i>b</i>\n</p>'],
-      ['two elements with several spaces', '<p><b>a</b>   <i>b</i></p>', '<p>\n  <b>a</b>\n  <i>b</i>\n</p>'],
-      ['an interpolation and the element that follows it', '<p>{a} <i>b</i></p>', '<p>\n  { a }\n  <i>b</i>\n</p>'],
+      ['a void element written without a slash and the element after a space, which the lexer drops', '<p><br> <b>a</b></p>', '<p>\n  <br>\n  <b>a</b>\n</p>'],
+      ['a block and the element after a space, which the lexer drops', '<p>@if (x) {y} <b>a</b></p>', '<p>\n  @if (x) {y}\n  <b>a</b>\n</p>'],
       ['two elements split by a line break', '<p><b>a</b>\n<i>b</i></p>', '<p>\n  <b>a</b>\n  <i>b</i>\n</p>'],
       ['two interpolations without space', '<p>{a}{b}</p>', '<p>{ a }{ b }</p>'],
       ['two interpolations split by a line break', '<p>{a}\n{b}</p>', '<p>{ a }\n  { b }</p>'],
@@ -426,11 +495,20 @@ describe('formatTemplate', () => {
     });
 
     it('writes the element that follows one written on several lines on a line of its own', () => {
-      expect(format('<p><button class="primary large" type="button" (click)="save()">Save</button> <i>after</i></p>')).toBe(lines(
+      expect(format('<p><button class="primary large" type="button" (click)="save()">Save</button><i>after</i></p>')).toBe(lines(
         '<p>',
         '  <button class="primary large" type="button"',
         '    (click)="save()">Save</button>',
         '  <i>after</i>',
+        '</p>'
+      ));
+    });
+
+    it('keeps the element that follows one written on several lines after the space between them, which is rendered', () => {
+      expect(format('<p><button class="primary large" type="button" (click)="save()">Save</button> <i>after</i></p>')).toBe(lines(
+        '<p>',
+        '  <button class="primary large" type="button"',
+        '    (click)="save()">Save</button> <i>after</i>',
         '</p>'
       ));
     });
@@ -445,7 +523,7 @@ describe('formatTemplate', () => {
     });
 
     it('splits the elements of a line the way the default formatter does, as in a row of buttons', () => {
-      expect(format('<div><button (click)="a()">A</button> <button (click)="b()">B</button></div> <ol></ol>')).toBe(lines(
+      expect(format('<div><button (click)="a()">A</button>\n<button (click)="b()">B</button></div>\n<ol></ol>')).toBe(lines(
         '<div>',
         '  <button (click)="a()">A</button>',
         '  <button (click)="b()">B</button>',
@@ -486,6 +564,83 @@ describe('formatTemplate', () => {
         '</div>'
       ));
     });
+
+    it.each([
+      ['<PRE>', '<div><PRE>  a\n    b\n</PRE></div>', lines('<div>', '  <PRE>  a', '    b', '</PRE>', '</div>')],
+      ['<Textarea>', '<div><Textarea>\n  x</Textarea></div>', lines('<div>', '  <Textarea>', '  x</Textarea>', '</div>')],
+      ['<xmp>', '<div><xmp>  a\n    b\n</xmp></div>', lines('<div>', '  <xmp>  a', '    b', '</xmp>', '</div>')],
+      ['<listing>', '<div><listing>  a\n    b\n</listing></div>', lines('<div>', '  <listing>  a', '    b', '</listing>', '</div>')]
+    ])('keeps the content of %s exactly as written, as the browser renders its spaces whatever the case of its tag', (_name, source, expected) => {
+      expect(format(source)).toBe(expected);
+    });
+
+    it.each([
+      ['written in upper case', '<div><BR><IMG src="a"><span>a</span></div>', lines('<div>', '  <BR>', '  <IMG src="a">', '  <span>a</span>', '</div>')],
+      ['that is obsolete', '<object><param name="a"><span>a</span></object>', lines('<object>', '  <param name="a">', '  <span>a</span>', '</object>')]
+    ])('reads a void element %s without a closing tag, as the parser does', (_name, source, expected) => {
+      expect(format(source)).toBe(expected);
+    });
+
+    it.each([
+      ['the <param> of SVG', '<svg>\n<param>\n<g></g>\n</param>\n</svg>', lines('<svg>', '  <param>', '    <g></g>', '  </param>', '</svg>')],
+      ['the <source> of MathML', '<math><source><mi>x</mi></source></math>', lines('<math>', '  <source>', '    <mi>x</mi>', '  </source>', '</math>')],
+      ['the <param> of SVG in a block', '<svg>@if (a) {<param><g></g></param>}</svg>', lines('<svg>', '  @if (a) {', '    <param>', '      <g></g>', '    </param>', '  }', '</svg>')]
+    ])('reads %s, named like a void element of HTML, with its content and its closing tag, as the parser does', (_name, source, expected) => {
+      expect(() => parseTemplate(source)).not.toThrow();
+      expect(format(source)).toBe(expected);
+    });
+
+    it.each([
+      ['an <svg> written in upper case, which opens the namespace of SVG', '<SVG><param><g></g></param></SVG>', lines('<SVG>', '  <param>', '    <g></g>', '  </param>', '</SVG>')],
+      ['an HTML integration point, whose children are HTML elements', '<svg><foreignObject><div><BR><span>a</span></div></foreignObject></svg>', lines('<svg>', '  <foreignObject>', '    <div>', '      <BR>', '      <span>a</span>', '    </div>', '  </foreignObject>', '</svg>')],
+      ['the </svg>, after which the elements are of HTML again', '<svg><param></param></svg><div><param name="a"><span>b</span></div>', lines('<svg>', '  <param></param>', '</svg>', '<div>', '  <param name="a">', '  <span>b</span>', '</div>')]
+    ])('reads the namespace of the elements as the parser of the browser does after %s', (_name, source, expected) => {
+      expect(format(source)).toBe(expected);
+    });
+  });
+
+  describe('the characters only JavaScript reads as whitespace, which the browser renders', () => {
+    it.each([
+      ['a no-break space', '\u00A0'],
+      ['an ideographic space', '\u3000'],
+      ['a zero width no-break space', '\uFEFF']
+    ])('keeps a text made of %s', (_name, space) => {
+      expect(format(`<td>${space}</td>`)).toBe(lines(`<td>${space}</td>`));
+      expect(format(`<tr>\n<td>\n${space}\n</td>\n</tr>`)).toBe(lines('<tr>', '  <td>', `    ${space}`, '  </td>', '</tr>'));
+    });
+
+    it('keeps the no-break spaces starting and ending the lines of a text, indenting the lines before them', () => {
+      expect(format('<p>\u00A0\u00A0indented\n\u00A0next\u00A0\n   \u00A0\n last\u00A0</p>')).toBe(lines(
+        '<p>\u00A0\u00A0indented',
+        '  \u00A0next\u00A0',
+        '  \u00A0',
+        '  last\u00A0</p>'
+      ));
+    });
+
+    it('keeps a no-break space between two elements, a text that is never separated from them', () => {
+      expect(format('<b>a</b>\u00A0<div>x</div>')).toBe(lines('<b>a</b>\u00A0<div>x</div>'));
+      expect(format('<p><b>a</b>\u00A0<i>b</i></p>')).toBe(lines('<p>', '  <b>a</b>\u00A0<i>b</i>', '</p>'));
+    });
+
+    it('keeps the no-break spaces starting and ending the template', () => {
+      expect(format('\u00A0<p>a</p>\u00A0')).toBe(lines('\u00A0<p>a</p>\u00A0'));
+      expect(format(' \n\u00A0text\u00A0\n ')).toBe(lines('\u00A0text\u00A0'));
+    });
+
+    it('does not break a content that is too long at a no-break space, which a line break would not replace', () => {
+      const text = 'a text long enough to go past the width of the line it is on';
+
+      expect(format(`<p>\u00A0${text}\u00A0</p>`)).toBe(lines(`<p>\u00A0${text}\u00A0</p>`));
+      expect(format(`<p> \u00A0${text}\u00A0 </p>`)).toBe(lines('<p>', `  \u00A0${text}\u00A0`, '</p>'));
+    });
+
+    it('writes what the lexer reads as the same text', () => {
+      const source = '<ul>\n<li>\u00A0</li>\n<li>a\u00A0\n\u00A0b</li>\u00A0<li>\u3000 c</li>\n</ul>';
+      const texts = (template: string): string => JSON.stringify(parseTemplate(template), (key, value) => (key.toLowerCase().endsWith('span') ? undefined : typeof value === 'string' ? value.replace(/[ \n]+/g, ' ') : value));
+
+      expect(texts(format(source))).toBe(texts(source));
+    });
   });
 
   describe('comments', () => {
@@ -514,6 +669,197 @@ describe('formatTemplate', () => {
     });
   });
 
+  describe('comments among the items of a tag', () => {
+    it('writes the tag one item per line, a comment staying on the line of the item it follows, after the spaces written between them', () => {
+      expect(format('<div a="1" <!-- note --> b="2"></div>')).toBe(lines('<div', '  a="1" <!-- note -->', '  b="2"', '></div>'));
+
+      const aligned = lines(
+        '<button',
+        '  class="primary"    <!-- the main action -->',
+        '  (click)="save()"   <!-- saves the form -->',
+        '>',
+        '  Save',
+        '</button>'
+      );
+
+      expect(format(aligned)).toBe(aligned);
+      expect(format(aligned.replace(/\n {2}/g, '\n      '))).toBe(aligned);
+    });
+
+    it('writes a comment written on a line of its own on one, as written, and the one following the name of the tag on the first line of its items', () => {
+      expect(format('<input <!-- the kind -->\n    type="text"\n      <!-- the name\n       of the field -->\n name="a" />')).toBe(lines(
+        '<input',
+        '  <!-- the kind -->',
+        '  type="text"',
+        '  <!-- the name',
+        '       of the field -->',
+        '  name="a"',
+        '/>'
+      ));
+    });
+
+    it('keeps a comment written right after a value there, and the items following a comment on the next line', () => {
+      expect(format('<p a="1"<!-- a --><!-- b -->b="2" <!-- c -->></p>')).toBe(lines('<p', '  a="1"<!-- a --><!-- b -->', '  b="2" <!-- c -->', '></p>'));
+    });
+
+    it('writes the comments in the braces of a conditional binding the same way', () => {
+      const source = lines(
+        '<button',
+        '  @if (locked()) {',
+        '    disabled                    <!-- a boolean attribute: present or absent -->',
+        '  }',
+        '>',
+        '  Save',
+        '</button>'
+      );
+
+      expect(format(source)).toBe(source);
+      expect(format('<p @if (a) { <!-- when a --> hidden } @else { id="x" <!-- otherwise --> }></p>')).toBe(lines(
+        '<p',
+        '  @if (a) {',
+        '    <!-- when a -->',
+        '    hidden',
+        '  } @else {',
+        '    id="x" <!-- otherwise -->',
+        '  }',
+        '></p>'
+      ));
+    });
+
+    it('writes the bindings of a directive holding a comment one per line, and the tag with them', () => {
+      expect(format('<p @@tip(text="a" <!-- the text --> side="top") id="x"></p>')).toBe(lines(
+        '<p',
+        '  @@tip(',
+        '    text="a" <!-- the text -->',
+        '    side="top"',
+        '  )',
+        '  id="x"',
+        '></p>'
+      ));
+      expect(format('<p @@tip(<!-- nothing yet -->)></p>')).toBe(lines('<p', '  @@tip(', '    <!-- nothing yet -->', '  )', '></p>'));
+    });
+
+    it('does not format a template whose comment is written right after a name, which the lexer reads on after it', () => {
+      expect(formatTemplate('<p a<!-- note -->b="1"></p>', options)).toBeUndefined();
+    });
+
+    it.each([
+      ['in its name', '<span @@ti<!-- c1 -->p></span>'],
+      ['after its name, holding a >', '<p id="a" <!-- why --> @@tip<!-- a > b -->></p>'],
+      ['after its name, ended by a second >', '<p <!-- x --> @@tip<!--->c-->></p>'],
+      ['in the name of a structural one', '<p <!-- x --> *whe<!-- c -->n(value="{ok}")></p>'],
+      ['after its name, before another item', '<p @@tip<!-- a > b --> id="a"></p>'],
+      ['after its name, before the end of the tag', '<div @@tip<!-- c2 -->\n></div>']
+    ])('does not format a template whose comment is written on a directive %s, instead of reading it as its type arguments', (_description, template) => {
+      expect(new Lexer(template).tokenize()).not.toHaveLength(0);
+      expect(formatTemplate(template, options)).toBeUndefined();
+    });
+
+    it.each([
+      ['an attribute holding @@', '<p   a@@tip></p>', '<p a@@tip></p>'],
+      ['a directive holding @@', '<b   @@tip@@tip></b>', '<b @@tip@@tip></b>'],
+      ['a directive holding a *', '<p   @@tip*when()></p>', '<p @@tip*when()></p>'],
+      ['a structural directive holding a @', '<p   *when@x(y="2")   c*d="3"></p>', '<p *when@x(y="2") c*d="3"></p>'],
+      ['an attribute starting with a no-break space', '<p class="x"\u00A0@@tip></p>', '<p class="x" \u00A0@@tip></p>'],
+      ['an attribute of a conditional binding holding a @', '<p @if (a) {b@c}></p>', '<p\n  @if (a) {\n    b@c\n  }\n></p>']
+    ])('keeps %s one name, as the lexer reads it', (_description, template, expected) => {
+      expect(format(template)).toBe(lines(expected));
+      expect(tokensOf(lines(expected))).toEqual(tokensOf(template));
+    });
+
+    it('keeps a comment written after the type arguments or the bindings of a directive', () => {
+      expect(format('<p @@tip<string><!-- c --> id="a"></p>')).toBe(lines('<p', '  @@tip<string><!-- c -->', '  id="a"', '></p>'));
+      expect(format('<p @@tip(a="1")<!-- c -->></p>')).toBe(lines('<p', '  @@tip(a="1")<!-- c -->', '></p>'));
+    });
+  });
+
+  describe('comments between the branches of a block', () => {
+    it('writes the ones between the cases of a @switch on the line of the case they follow, or on a line of their own', () => {
+      const cases = [
+        '  @case (\'pending\') {',
+        '    <p>Preparing</p>',
+        '  }',
+        '  <!-- sent -->',
+        '  @case (\'shipped\') {',
+        '    <p>On its way</p>',
+        '  }                           <!-- the last one -->',
+        '  @default never;             <!-- every value has a @case -->',
+        '}'
+      ];
+      const formatted = lines('@switch (status()) {', '  <!-- status(): \'pending\' | \'shipped\' -->', ...cases);
+
+      // The comment written on the line of the { of the @switch goes to the first line of its cases, as the one of a block does
+      expect(format(lines('@switch (status()) {         <!-- status(): \'pending\' | \'shipped\' -->', ...cases))).toBe(formatted);
+      expect(format(formatted)).toBe(formatted);
+    });
+
+    it('writes the ones between two stacked cases, and the ones after the last case of a @switch', () => {
+      expect(format('@switch (a) { @case (1) <!-- one --> @case (2) {x} <!-- two -->\n<!-- end --> }')).toBe(lines(
+        '@switch (a) {',
+        '  @case (1) <!-- one -->',
+        '  @case (2) {x} <!-- two -->',
+        '  <!-- end -->',
+        '}'
+      ));
+    });
+
+    it('writes the ones between the cases of a @switch of a tag', () => {
+      expect(format('<p @switch (a) { <!-- b --> @case (1) { hidden } <!-- c --> @default { id="x" } <!-- d --> }></p>')).toBe(lines(
+        '<p',
+        '  @switch (a) {',
+        '    <!-- b -->',
+        '    @case (1) {',
+        '      hidden',
+        '    } <!-- c -->',
+        '    @default {',
+        '      id="x"',
+        '    } <!-- d -->',
+        '  }',
+        '></p>'
+      ));
+    });
+
+    it.each([
+      ['on the line of the } and of the @else', '} <!-- note --> @else {'],
+      ['on the line of the }, the @else on the next one', '}   <!-- note -->\n@else {'],
+      ['on a line of its own', '}\n<!-- note -->\n@else {'],
+      ['on the line of the @else', '}\n<!-- note --> @else {'],
+      ['right after the }', '}<!-- note --> @else {'],
+      ['with another one', '} <!-- note -->\n<!-- another\n     one -->\n@else {']
+    ])('keeps the one written between a } and an @else where it is: %s', (_name, between) => {
+      const source = lines('<div>', '  @if (a) {', '    <p></p>', `  ${between.replace(/\n(?! )/g, '\n  ')}`, '    <b></b>', '  }', '</div>');
+
+      expect(format(source)).toBe(source);
+      expect(format(source.replace(/\n +/g, '\n'))).toBe(source.replace('\n     one', '\none'));
+    });
+
+    it('writes an @else on the line of the comment before it, after one space, when it is written there', () => {
+      expect(format('@if (a) {x}<!-- note -->     @else {y}')).toBe(lines('@if (a) {x}<!-- note --> @else {y}'));
+    });
+
+    it.each([
+      ['@for (item of items; track item) {x}', '@empty'],
+      ['@client {x}', '@placeholder'],
+      ['@try {x}', '@catch (error)'],
+      ['@defer (idle) {x}', '@loading (minimum 1s)']
+    ])('keeps the one written between %s and its %s', (first, following) => {
+      const source = lines(`${first} <!-- note -->`, `${following} {y}`);
+
+      expect(format(source)).toBe(source);
+    });
+
+    it('keeps the ones between the branches of a conditional binding', () => {
+      const source = lines('<p', '  @if (a) {', '    hidden', '  } <!-- otherwise -->', '  @else {', '    id="x"', '  }', '></p>');
+
+      expect(format(source)).toBe(source);
+    });
+
+    it('leaves the comment after a block that no branch follows where it is, in a content and in a tag', () => {
+      expect(format('@if (a) {x} <!-- note -->\n<p></p>')).toBe(lines('@if (a) {x} <!-- note -->', '<p></p>'));
+      expect(format('<p @if (a) { hidden }    <!-- note -->\n id="x"></p>')).toBe(lines('<p', '  @if (a) {', '    hidden', '  }    <!-- note -->', '  id="x"', '></p>'));
+    });
+  });
+
   describe('the template as a whole', () => {
     it('keeps one blank line at most between the nodes, none at the start, and ends with one line break', () => {
       expect(format('\n\n<p></p>\n\n\n\n<p></p>\n\n\n')).toBe(lines('<p></p>', '', '<p></p>'));
@@ -531,9 +877,64 @@ describe('formatTemplate', () => {
       expect(format('@import { A } from \'./a\';\n<p></p>')).toBe(lines('@import { A } from \'./a\';', '<p></p>'));
     });
 
+    it.each([
+      ['holds the other quote', '@import {A} from "./it\'s";\n<p></p>', lines('@import { A } from "./it\'s";', '<p></p>')],
+      ['holds its quote escaped', '@import {A} from \'./it\\\'s\';\n<p></p>', lines('@import { A } from \'./it\\\'s\';', '<p></p>')],
+      ['ends with an escaped backslash', '@import {A} from \'./a\\\\\';\n<p></p>', lines('@import { A } from \'./a\\\\\';', '<p></p>')],
+      ['holds what opens a comment', '@import {A} from "./<!--a";\n<p></p>', lines('@import { A } from "./<!--a";', '<p></p>')]
+    ])('writes an @import statement whose path %s with its path as written', (_description, source, expected) => {
+      expect(format(source)).toBe(expected);
+      expect(format(expected)).toBe(expected);
+    });
+
+    it('writes the ; closing an @import statement right after its path, whatever spaces precede it', () => {
+      expect(format('@import { A } from \'./a\' ;\n@import { B } from "./b"\t;<p></p>')).toBe(lines('@import { A } from \'./a\';', '@import { B } from "./b";', '<p></p>'));
+    });
+
+    it.each([
+      ['among its specifiers', '@import {A, <!-- B, --> C} from \'./a\';'],
+      ['on a line of its own between its braces', '@import {\n    A,\n  <!-- B, -->\n  C\n} from \'./a\';'],
+      ['between its keyword and its braces', '@import <!-- c --> {A} from \'./a\';'],
+      ['around its from keyword', '@import {A} <!-- c --> from <!-- d --> \'./a\''],
+      ['inside a specifier', '@import {A <!-- a --> as B} from \'./a\';']
+    ])('writes an @import statement holding a comment %s as it is, the other ones in a regular form', (_description, statement) => {
+      const expected = lines('@import { X } from \'./x\';', statement, '@import { Y } from \'./y\';', '<p></p>');
+
+      expect(format(`@import {X} from './x';\n${statement}\n@import {Y} from './y';\n<p></p>`)).toBe(expected);
+      expect(format(expected)).toBe(expected);
+    });
+
+    it('keeps the comment held by an @import statement of a template written with CRLF', () => {
+      expect(format('@import {\r\n  A, <!-- B, -->\r\n  C\r\n} from \'./a\';\r\n  <p></p>')).toBe('@import {\r\n  A, <!-- B, -->\r\n  C\r\n} from \'./a\';\r\n<p></p>\r\n');
+    });
+
     it('keeps the comments of the @import statements', () => {
       const source = '@import {A} from \'./a\';   <!-- a -->\n@import {B} from \'./b\';  <!-- b -->\n<p></p>';
       expect(format(source)).toBe(lines('@import { A } from \'./a\';   <!-- a -->', '@import { B } from \'./b\';  <!-- b -->', '<p></p>'));
+    });
+
+    it('keeps the comments written before the first @import statement, on their lines, with one blank line at most', () => {
+      expect(format('<!-- note -->\n@import {A} from \'./a\';\n<p></p>')).toBe(lines('<!-- note -->', '@import { A } from \'./a\';', '<p></p>'));
+      expect(format('  <!-- a -->\n\n\n <!-- b -->   <!-- c -->\n\n\n\n@import {A} from \'./a\';')).toBe(lines(
+        '<!-- a -->',
+        '',
+        '<!-- b -->   <!-- c -->',
+        '',
+        '@import { A } from \'./a\';'
+      ));
+    });
+
+    it('keeps the comment written on the line of the first @import statement there, after the spaces written between them', () => {
+      expect(format(' <!-- note -->  @import {A} from \'./a\';\n<p></p>')).toBe(lines('<!-- note -->  @import { A } from \'./a\';', '<p></p>'));
+      expect(format('<!-- note -->@import {A} from \'./a\';')).toBe(lines('<!-- note -->@import { A } from \'./a\';'));
+    });
+
+    it('keeps the ; written before the first @import statement, which separates the statements', () => {
+      expect(format(' ;\n\n@import {A} from \'./a\';\n<p></p>')).toBe(lines(';', '', '@import { A } from \'./a\';', '<p></p>'));
+    });
+
+    it('keeps what precedes the header of a template written with CRLF after a byte order mark', () => {
+      expect(format('\uFEFF<!-- note -->\r\n@import {A} from \'./a\';\r\n<p></p>')).toBe('\uFEFF<!-- note -->\r\n@import { A } from \'./a\';\r\n<p></p>\r\n');
     });
 
     it('writes only the header of a template that has nothing else, and nothing for an empty template', () => {
@@ -544,6 +945,12 @@ describe('formatTemplate', () => {
 
     it('formats a template that is just text', () => {
       expect(format('  hello\n   world  ')).toBe(lines('hello', 'world'));
+    });
+
+    it('keeps the byte order mark a template starts with where it is, formatting what follows it', () => {
+      expect(format('\uFEFF<div><p>a</p></div>')).toBe(`\uFEFF${lines('<div>', '  <p>a</p>', '</div>')}`);
+      expect(format('\uFEFF@import {A} from \'./a\';\r\n<p></p>')).toBe('\uFEFF@import { A } from \'./a\';\r\n<p></p>\r\n');
+      expect(format('\uFEFF')).toBe('\uFEFF');
     });
 
     it('keeps the line breaks of a template written with CRLF', () => {
@@ -561,9 +968,46 @@ describe('formatTemplate', () => {
       ));
     });
 
-    it('does not format a template whose layout cannot be read, or whose header is not at its start', () => {
+    it.each([
+      ['elements', (depth: number) => `${'<div>'.repeat(depth)}x${'</div>'.repeat(depth)}`],
+      ['blocks', (depth: number) => `${'@if (a) {'.repeat(depth)}x${'}'.repeat(depth)}`],
+      ['conditional bindings', (depth: number) => `<div ${'@if (a) {'.repeat(depth)}title="x"${'}'.repeat(depth)}></div>`],
+      ['directives', (depth: number) => `<div ${'@@a('.repeat(depth)}b="x"${')'.repeat(depth)}></div>`]
+    ])('formats the %s nested as deep as the parser accepts, and leaves a template nesting more of them as written', (_name, nest) => {
+      const formatted = formatTemplate(nest(512), options)!;
+
+      expect(formatTemplate(formatted, options)).toBe(formatted);
+      // Neither the reader nor the writer exhausts the stack: no RangeError reaches the editor
+      expect(formatTemplate(nest(521), options)).toBeUndefined();
+      expect(formatTemplate(nest(5_000), options)).toBeUndefined();
+      expect(formatTemplate(nest(100_000), options)).toBeUndefined();
+    });
+
+    it('counts only the groups enclosing an element: thousands of siblings holding children are formatted', () => {
+      const formatted = formatTemplate('<div @if (a) { title="x" }><b @@tip(text="a")>a</b>@if (b) {<i></i>}</div>'.repeat(2_000), options)!;
+
+      expect(formatted.split('\n').filter(line => line === '</div>')).toHaveLength(2_000);
+    });
+
+    it('does not format a template whose layout cannot be read, as one whose @import statements follow its content', () => {
       expect(formatTemplate('<p>', options)).toBeUndefined();
-      expect(formatTemplate('<!-- note -->\n@import { A } from \'./a\';\n<p></p>', options)).toBeUndefined();
+      expect(formatTemplate('<p></p>\n@import { A } from \'./a\';', options)).toBeUndefined();
+    });
+
+    it.each([
+      ['a comment among the bindings of a tag', '<a href="/docs" <!-- static --> title="{tip()}"\n  <!-- bound -->\n (click)="go()">Docs</a>'],
+      ['a comment in the braces of a conditional binding', '<button\n  @if (locked()) {\n    disabled     <!-- present or absent -->\n  }\n>\n  Save\n</button>'],
+      ['a comment in the parentheses of a directive', '<p @@tip(text="a" <!-- the text -->)>x</p>'],
+      ['comments between the cases of a @switch', '@switch (status()) {    <!-- a -->\n  @case (1) <!-- b -->\n @case (2) {\n    <p>x</p>\n  }\n  <!-- c -->\n  @default never;   <!-- d -->\n}'],
+      ['comments between the branches of the blocks', '@if (a) {x} <!-- b --> @else if (c) {y}\n<!-- d -->\n@else {z}@for (e of f; track e) {<i></i>} <!-- g -->\n@empty {h}'],
+      ['comments between the branches of a conditional binding', '<p @if (a) { hidden } <!-- b --> @else { id="x" } <!-- c --> lang="it"></p>'],
+      ['comments before the first @import statement', '<!-- a -->\n\n<!-- b --> @import { A } from \'./a\';\n<p></p>'],
+      ['an element naming a scope closed by its name alone', '<p><legacy:ex-badge @@legacy:tint>Old</ex-badge> the badge of the scope</p>']
+    ])('formats a template holding %s into what the lexer reads as the same tokens, the same once formatted again', (_name, source) => {
+      const formatted = format(source);
+
+      expect(tokensOf(formatted)).toEqual(tokensOf(source));
+      expect(format(formatted)).toBe(formatted);
     });
 
     it.each([

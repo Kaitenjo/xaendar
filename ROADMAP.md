@@ -11,8 +11,9 @@ true: tick an item, or update its notes, in the same branch that implements it.
 - A new package follows the conventions of the existing ones: an entry in the root `tsconfig.json` paths, a rules file
   in `.claude/rules/packages/`, its row in the packages table of `CLAUDE.md`, a docs page in `src/docs`, the plugin
   updated as `claude-plugin.md` says, 100% coverage.
-- Runtime code follows `runtime-memory.md` and the bundle-size rules of `core.md`: a feature not used costs nothing
-  (checked by `public-api.spec.ts`), and nothing is allocated per instance that can be shared.
+- Runtime code follows the memory rules of `core.md`, `template-runtime.md` and `di.md`, and the bundle-size rules of
+  `core.md`: a feature not used costs nothing (checked by `public-api.spec.ts`), and nothing is allocated per instance
+  that can be shared.
 - Before designing an item, check the code again: this list was written on 2026-12-01, from `main` at `4133e25`.
 
 ## What Xaendar already has
@@ -24,15 +25,17 @@ language (`@if`, `@for` with `track`, `@switch`, `@let`, `@defer`, `@try`, reusa
 `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`), SSR with
 hydration (delayed, progressive, islands, event replay, transfer state, `@client`, static components), prerendering,
 the Vite plugin with HMR, `buildLibrary` (with JSX/Vue element types and its own manifest), the `xd` CLI, the language
-service and the VS Code extension, sanitization and Trusted Types, component fixtures and defer-block testing helpers (`@xaendar/core/testing`).
+service and the VS Code extension, sanitization and Trusted Types, component fixtures and defer-block testing helpers (`@xaendar/core/testing`), suspension
+of the components removed with the DOM APIs (as Lit, FAST and Stencil: `onDisconnect`/`onConnect`, only the framework
+destroys).
 
 ## Priorities
 
 | # | Item | Peers having it | Priority | Status |
 | --- | --- | --- | --- | --- |
-| 1 | [Router](#1-router) | Angular, Vue, React (React Router), Stencil (router), Lit (`@lit-labs/router`) | P0 | ☐ |
-| 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ☐ |
-| 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ◐ |
+| 1 | [Router](#1-router) | Angular, Vue, React (React Router), Stencil (router), Lit (`@lit-labs/router`) | P0 | ☑ |
+| 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ☑ |
+| 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ☑ |
 | 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☐ |
 | 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☐ |
 | 6 | [Streaming SSR](#6-streaming-ssr) | React (`renderToPipeableStream`), Vue, Angular (incremental hydration), Lit SSR (iterables) | P1 | ☐ |
@@ -57,8 +60,7 @@ P2: quality of life and ecosystem. P3: large, optional, or better left to the ec
 
 ## 1. Router
 
-**Today.** No router: the docs page `patterns/routing` shows one in a few dozen lines (a signal of the path, a computed
-matching it, an `@switch`), and the docs site uses it.
+**Today.** `@xaendar/router` (steps below), which the docs site runs on, every page prerendered at its path.
 
 **Missing.** Nested routes and layouts, parameters typed from the path (`/users/:id`), query and hash as signals,
 lazy routes (`@import lazy` of the page module), guards and resolvers (sync and async, with redirects), link handling
@@ -66,23 +68,119 @@ lazy routes (`@import lazy` of the page module), guards and resolvers (sync and 
 the Navigation API when present (History API fallback), base href, SSR (the server renders the URL of the request,
 `xd prerender` discovers routes), hydration of the active route only.
 
+**Design** (decided with the owner, 2026-12-15).
+- `@xaendar/router` depends on `@xaendar/di`, never on `core`: its state is made of the global TC39 `Signal.State` and
+  `Signal.Computed` (installed by `loadSignals()`), exposed as callable getters as core's signals are.
+- Routes are data (`defineRoutes`), given to the root by `provideRouter(routes, ...features)` spread into `provideRoot`; each part beyond matching and navigating is a feature bundled only when given (`withGuards()`, `withAnnouncer()`, `withErrorComponent()`, `withTitle()`, `withHead()`, `withViewTransitions()`).
+- The Navigation API only (Baseline 2026): its `navigate` event intercepts the links, back/forward and the reloads,
+  scroll and focus included; no History API fallback, no hash mode (real paths only).
+- A routed component reads `router.params()`, `router.query()`, `router.data()`: a change of query or of path params
+  keeps the component; another route, or `navigate(url, { force: true })`, creates it again. The same URL is refused
+  unless `force`. Hidden data travels in the state of the history entry (`navigate(url, { data })`, structured-cloneable,
+  kept by back/forward and reloads). Query handling: `replace` (default), `merge`, `preserve`.
+- `<xd-router-outlet>` is a plain custom element (`defineRouterOutlet()`), nested outlets found through DI; it destroys
+  the page it removes through `Symbol.for('xaendar.removals')`, read by core's `isFrameworkRemoval()`.
+
 **Steps.**
-1. Design note: route table as data (`defineRoutes`) or as template (`<xd-route>`), and how a route's component gets
-   its parameters (inputs, as Angular's `withComponentInputBinding`, fit the signal model best).
-2. Package `@xaendar/router` (browser, peer `core`): matcher, `Router` provided through `@xaendar/di`, signals
-   `url`, `params`, `query`.
-3. Outlet: a structural directive or component rendering the matched route, nested outlets, lazy modules.
-4. Links: `@@routerLink` directive with active state.
-5. Guards, resolvers, redirects, not-found route.
-6. SSR and prerendering: `renderToString` with a URL, the CLI's `xd prerender` reading the route table.
-7. Migrate the docs site to it; docs pages; plugin skill updated.
+1. ☑ Design note (above).
+2. ☑ Package `@xaendar/router` (browser, depends on `di`): matcher, `Router` provided through `@xaendar/di`, signals
+   `url`, `path`, `params`, `query`, `hash`, `data`.
+3. ☑ Outlet: `<xd-router-outlet>`, nested outlets, lazy routes (`load`).
+4. ☑ Links: the `navigate` event of the Navigation API, `router.isActive()` for the active class and `aria-current`;
+   `@@routerLink` of `@xaendar/router-directives` (a library of its own, peer of core and router) writing them.
+5. ☑ Guards and redirects: `canMatch`, `canActivate`, `canDeactivate` (functions, sync or async, answering
+   `true`, `false` or a redirect, the services of the root through `context.inject`), `redirectTo`, the outcomes
+   `blocked` and `redirected`. A navigation an async guard holds is prevented then issued again; a back the browser
+   does not let prevent is taken back. Resolvers ☑ as the blocking `preload` of a route (`router.preloaded()`, run
+   again when the parameters of its path change, with `force` and reloads). Dropped: binding the values of the route
+   to the inputs of the pages automatically (Angular's `withComponentInputBinding`): the router cannot tell the
+   inputs of any custom element without reading core's metadata; if needed, an explicit mapping per route
+   (`inputs: ({ params, query, preloaded }) => ({ … })`). Later: the non-blocking variant (a page showing at once,
+   its data arriving) with item 2 (`resource`); a `prefetch` loading the code and the preloads of a link ahead, on
+   hover; a `precommitHandler` path where the browser has it (one `navigate` event, the URL deferred natively).
+   ☑ The navigation state and the page around it: `router.navigating()` while guards, preloads and lazy routes run;
+   error pages (`errorComponent` per route, the innermost winning, or `withErrorComponent()`; `router.error()`,
+   the outcome `error`, `notFound()`); scrolling after the outlets update (restored on back, forward and reloads, a
+   fragment found in the open shadow roots too) and a polite live region announcing the pages; `title` per route
+   (`router.title()`, the `title` template of the options) and `meta` typed by `RouteMeta`; view transitions
+   (`withViewTransitions()`, per call `viewTransition`, types `xd-<navigationType>` and `xd-back`/`xd-forward`).
+   Queued, after the owner's review: typed matching and search (a `matcher` per segment or regular expressions,
+   optional segments, parameters parsed and validated, typed `href()`/`navigate()` from the table, the query as a
+   typed schema); loading ahead and per route (a `prefetch` of the code and preloads on hover or on visibility,
+   `providers` per route for services living as long as the route, a contract with the routed elements through
+   `Symbol.for` keys for entering and leaving without depending on core).
+6. ☑ SSR and prerendering: `renderPage(App, inputs, { url, base })` of `@xaendar/ssr` gives the page to the router
+   of its document (`Symbol.for('xaendar.page')`), which runs the guards and preloads with the page's signal and sets
+   its `status` (302 and `location` for a redirect, 403, 404, 500, `ViewRoute.status`) and `title`; the outlet writes
+   its route on the server (`Symbol.for('xaendar.serverContent')`) and adopts it in the browser, starting its
+   hydration (`Symbol.for('xaendar.hydrate')`); the match and the preloads go in the transfer state, reused by the
+   first navigation; the dev server, the generated `server.ts` and `xd prerender` answer the status, redirect and
+   title (`RenderedPage`), and `"prerender": true` reads the `routes` the entry exports, with `prerenderParams`,
+   redirect pages and `404.html`.
+7. ☑ The docs site on it: `/<lang>/<page>` URLs, every page prerendered in its language (`prerenderParams`, the
+   symbols of the API reference included, `404.html`), its texts loaded by `canMatch` guards, its head from
+   `withHead()` (with `lang`, links and metas written into `RenderedPage` by `fillPageTemplate`), the switch of
+   language keeping the scroll (`scroll: 'preserve'`), its specs on `@xaendar/router/testing`, the links of old
+   (`#/…`) and `/` redirected by an inline script, Cloudflare serving the paths (`drop-trailing-slash`, `404-page`).
+   The mini-router page `patterns/routing` is removed.
+
+8. ☑ What a comparison with the routers of the other frameworks left (2026-12-18), by priority; each one a feature
+   or a field read only by the feature it belongs to, nothing added to the base class unless stated:
+   - **High.** ☑ Preloads depending on the query (`preloadOn` of a route: the keys its preloads read, or `true`, run
+     again when they change, its element kept and no guard called). ☑ Running the
+     preloads again in place after a mutation, the elements kept (`router.refresh()`). ☑ The request on the server (cookies
+     and headers reaching the guards and preloads through `renderPage` and the `GuardContext`, with the generated
+     `entry-server.ts` and `server.ts`: `provideRoot` runs once per process, so no provider is per request); ☑ a
+     redirect out of the application as an explicit command of a guard (SSO, OAuth: never a string, which `_resolve`
+     keeps refusing, a 302 on the server); ☑ the query as a writable state (`queryParam`, a function over `navigate`: updates of one
+     task merged, defaults left out, parsing, `replace` keeping the scroll).
+   - **Medium, small.** ☑ Paths of the base left to the server (`withServerPaths()`: `/logout`,
+     `/auth/callback`, which show the page not found today unless the application has a `<base href>`); ☑ relative
+     targets (`./`, `../`) for a layout that does not know its prefix; ☑ the rest of a `**` as a parameter, usable in
+     `redirectTo`; ☑ the status of a redirect on the server (301, 308); ☑ response headers per route; ☑ cancelling the navigation in progress
+     (`router.cancel()`); ☑ a lazy chunk gone after a deployment loading the document again (`withChunkReload()`); ☑ the title of a route
+     without one and of an error page (the document's own, never the previous page's); ☑ the fragment of the first URL in an
+     application not rendered on the server; ☑ the active state of `@@routerLink` by query or fragment (`matchQuery`); ☑ unsaved
+     changes when the tab closes (a recipe over `beforeunload` in the guide and the plugin); a richer head (☑ `dir`, ☑ the error given to `withHead()` for the `robots` of an error page, ☑ JSON-LD,
+     ☑ `rel=preload` and the other attributes of a link, ☑ absolute URLs without writing the origin: `origin` and `url`); ☑ the history as signals
+     (`canGoBack(router)` within the base, `back(router, fallback)`).
+   - **Out of the runtime.** ☑ Checking the table (`checkRoutes` of `@xaendar/router/testing`: routes no path reaches after a
+     `**` or a `:name`, the same path twice, a `redirectTo` reading what its path does not give; a lint rule with item 16); ☑ `xd generate page` (the component and its route in the table) and `xd generate guard`, and
+     routing in `xd new` (`--routing`); ☑ a redirect manifest for the host (`ssr.redirects`) and a sitemap (`ssr.sitemap`) from `xd prerender`; ☑ a testing harness over
+     `FakeNavigation` (`startRouter`: the routes mounted with their providers, navigating and waiting; `guardContext` for the spec of a
+     guard); ☑ a recipe for the language prefix (the Router guide of the site, the Routing patterns of the plugin: no helper, a
+     `:lang` route, a guard and `withHead` are enough); ☑ a trace of
+     what the guards decide (`withGuardTrace()`).
+   - **Left out**, with what an application writes instead: named, auxiliary, parallel and intercepted outlets (a
+     query parameter and an `@if`); lazy nested tables (the table is small data, a guard or a preload imports its
+     code, and the prerender and the transfer state read the whole table); navigation events and global guards (an
+     effect on `router.url()`, `navigating()`, `error()`, the events of the Navigation API, a guard on the root
+     route); ranking by specificity, case-insensitive matching, a trailing slash policy (the host, or a canonical
+     link), several routers per document, the scroll of inner containers.
+9. ☑ What the features added since (prefetch, `matchedRoutes`, `withFocus`, the response of the server) left:
+   - ☑ Typed routes, types only: the application registers its table (`interface Register`, written by
+     `xd new --routing`), `navigate`, `href`, `prefetch`, `back`, `isActive` and the `to` of `@@routerLink` and
+     `@@prefetch` refuse a target no route matches (`RouteTarget`), and `RouteParams<Path>` types the `params` of the
+     guards, preloads and titles typed with the path of their route. The compiler checks a static value as its literal
+     and infers a `const` type parameter from it, nothing of the router in it.
+   - ☑ `providers` of a route: `withRouteProviders()` gives each route declaring `providers` an injector out of the
+     DOM (`createInjector` of `@xaendar/di`), linked to the outlet showing it (`provideOn`) and read by its guards and
+     preloads (`canMatch` the routes above only); its values live while the route stays matched and are disposed of
+     once the navigation leaving it is shown; nothing transferred, each request its own on the server.
+   - ☑ The values preloaded kept for a move in the history (back, forward) instead of preloaded again:
+     `withPreloadCache()` keeps the values of the routes declaring `preloadKeep` (milliseconds since loaded, or `true`
+     while the entry is in the history) by history entry; the guards still run, a new entry, a reload and `refresh()`
+     preload again, `refresh()` forgetting every entry.
+   - ☑ The generated `server.ts` serving the pages `xd prerender` wrote before rendering the others: `xd build` keeps
+     the template apart (`dist/server/index.html`), `xd prerender` lists the pages it wrote with their status and
+     headers (`dist/server/prerendered.json`, `Set-Cookie` left out), and the server answers those at their exact path.
 
 **Done when.** The docs site runs on it, SSR included, and an unused router costs nothing to `core`.
 
 ## 2. Async data: `resource` and HTTP
 
-**Today.** `patterns/async-data`: "Signals hold values, not promises": three signals written by hand (state, data,
-error). `@defer` and `@try` exist; nothing waits for data.
+**Today.** `resource()` in `@xaendar/core/signals`, the `@await` block, the server waiting for the resources of each
+component and transferring them, `whenStable` waiting for them, and `@xaendar/http` (steps below).
 
 **Missing.** A `resource(params, loader)` signal: re-runs the loader when the signals of `params` change, aborts the
 previous request (`AbortSignal`), exposes `value`, `status`, `error`, `isLoading`, `reload()`, `set()` for optimistic
@@ -91,19 +189,104 @@ comparable to Suspense. On the server: `renderToString` awaiting the resources o
 the transfer state, so hydration does not fetch again. Optionally a thin fetch helper (`httpResource`) with
 interceptors provided through DI.
 
-**Steps.** `resource` in `core` (tree-shakable, `AbortController` per run), then the SSR wait and transfer state, then
-the template block in compiler and ssr-compiler, then the optional HTTP helper.
+**Design** (decided with the owner, 2026-12-20, from `audit-fixes` at `c61d5d25`).
+- Today the server awaits only the root initializers, the components waiting for their injectors and the async
+  structural directives; effects never run there (components are never connected), and the transfer state is
+  serialized before any component code runs. `core` does not depend on `di`.
+- `resource(params, loader, { owner, key, equals, defaultValue })` in `@xaendar/core/signals`: a callable getter as
+  `signal` (`user()` is the value, `T | undefined`), its methods on one shared prototype (`status()`, `error()`,
+  `isLoading()`, `hasValue()`, `reload()`, `set()`, `update()`, `asReadonly()`, `[Symbol.dispose]()`), one node per
+  resource (a version `Signal.State` with plain fields beside it). `resource` and `Resource` join the compiler's
+  `SIGNAL_EXPORTS`, so `@if (user())` narrows. Statuses as Angular's: `idle` (params `undefined`, no load),
+  `loading`, `reloading` (the previous value kept), `resolved`, `error` (`user()` keeps the last value or the
+  default, the error in `error()`), `local` (`set`/`update`, aborting the load in progress). The loader gets
+  `{ params, abortSignal }` (no `previous`: a value in the loader's parameter fixed its type at `unknown` before
+  its return was read; during a `reload()` the loader may read the resource, which keeps its value); a result of a run superseded, aborted or disposed is dropped, a synchronous
+  throw is an `error`.
+- With `owner` (a component or a directive, typed structurally, neither class imported) the resource runs through
+  `owner.effect()`: it starts at the connection, inputs set, before `onInit` (a field initializer works, a clone
+  loads nothing), aborts when the owner is destroyed, keeps loading when it is suspended and loads again at its
+  resumption only for other params; created again after a framework removal, it does not load for the same params
+  once `resolved`. Without `owner` it lives until `[Symbol.dispose]()`, as `effect()`.
+- On the server: an optional member of `_ComponentRuntime` only the server runtime gives (as `createComponent`), so
+  the browser bundles none of it. A resource with an owner starts after the inputs are bound and before `onInit`
+  (the ones `onInit` creates too), and the server awaits their first runs before writing the component's shadow root
+  (as a component waiting for its injectors): the HTML is the first render of the browser, whatever reads the
+  resources. What still loads when the page ends (written, failed, or its signal aborted) is aborted. A resource
+  without owner stays `idle` on the server (the effects run nothing there), and one owned by a directive or a plain
+  object never starts.
+- Transfer: only for a resource with a `key` (a string or a function of the params), in a second
+  `data-xd-state` script under `xaendar.resource` (key → `[value]`, or `[value, message]` for an error), written
+  once the async parts are settled; `state` may not use that key. The key names the params, which are not written:
+  in the browser the first run of a resource whose component hydrates the server's HTML reads the entry of its key,
+  synchronously, under `HYDRATION`, and starts `resolved` (or `error`) without calling the loader; a component created
+  in the browser loads its own. A value the transfer state cannot carry, or a key two resources give with other
+  values, warns and leaves the key out, never failing the page: every resource giving it loads again. The resources
+  of a `@try` content replaced by its `@catch` transfer nothing.
+- `@await (a, b) { … } @loading { … } @error (e) { … }`: the resources listed explicitly (the compiler has no types;
+  an implicit Suspense would render twice), compiled as a variant of `@if` (as `@switch`): `@error` when one is in
+  `error`, `@loading` when one is `loading` (or `reloading` without a value), else the content when every one
+  `hasValue()` (`reloading` with a value and `local` keep it: a `reload()` keeps the content), else nothing, each
+  resource narrowed in it. N.B. Changed while implementing it: a value `undefined` (`idle` without a
+  `defaultValue`) selects nothing instead of the content, which the narrowing through `hasValue()` could not type. `@loading (after; minimum)`
+  refused at first. `@try` does not catch the errors of resources; without `@error`, `reportError`, as `@defer`.
+- `@xaendar/http` (peers `core` and `di`, as `router-directives`): `provideHttp(...features)`,
+  `withInterceptors([...])` (functions `(request, next, context)`, `context.inject` bound to the document as the
+  guards'), `httpResource(request, options)` giving a `resource`. On the server it forwards the cookies of the request
+  to its own origin only (or an explicit list), resolves relative URLs against the request's origin or `ssr.origin`,
+  aborts with the page, and transfers the GET responses keyed by method, URL, credentials and headers, never a response to a request
+  authenticated by cookies unless asked.
+
+**Steps.** One commit each, on `audit-fixes`.
+1. ☑ Design note (above).
+2. ☑ `resource` in core: the signal, the owner, the narrowing of the compiler, the bundle cases, the `async-data`
+   page and its examples (`'ready'` becoming `'resolved'`), the API pages, the plugin.
+3. ☑ The server wait per component and the transfer state of resources (core, ssr).
+4. ☑ Testing: `whenStable` and `createFixture` waiting for the resources loading (a registry for the tests only).
+5. ☑ The `@await` block: compiler, ssr-compiler (`_ssrAwait`), core, the language service, the grammar, the plugin.
+6. ☑ `@xaendar/http`: `httpResource`, `HttpClient` (a root class, no provider needed), `provideHttp` with
+   `withInterceptors`, `withServerOrigin`, `withForwardedCookies`. N.B. Changed while implementing it: outside the
+   development server the server resolves relative URLs against `ssr.origin` or `withServerOrigin()` only, never the
+   origin of the request, which its `Host` header names (anyone writes it: the server would call that host with the
+   cookies of the user); only the development server, told by its mark on `globalThis` and not by the mode of the build,
+   uses the request's. The transfer leaves out a request carrying a `Cookie` or an `Authorization`
+   header (an interceptor's too) and one that failed (core's `key` may give `undefined`), and with `parse` transfers
+   only with `transfer: true` (its value may be what JSON cannot carry).
 
 ## 3. Component testing utilities
 
 **Done.** `@xaendar/core/testing` exports `createFixture` (inputs bound to signals and changed by `setInputs`,
 events listened to, `target` for DI providers, `query`/`queryAll` in the shadow root, `destroy` and `using`),
 `destroyFixtures` for an `afterEach`, `whenStable` (immune to fake timers); `xd generate component` writes a spec
-using it; the API pages, the CLI page, the plugin's `test` skill and the docs-demo spec of the site use it.
+using it; the API pages, the CLI page, the plugin's `test` skill and the docs-demo spec of the site use it. The
+`tools/testing` guide page of the site (Developer tools, after Build): running `xd test`, a component spec (a real
+example the site's specs run), `whenStable`, services, async data with a fake `provideHttp(withInterceptors([…]))`,
+`@defer`, routing with `startRouter`, the edge cases of happy-dom and a summary linking the API pages; the CLI page,
+the API pages and the guides of the router, `@defer`, async data and DI link to it. Vitest browser mode under
+`xd test` (the setup module loaded by its path, `@xaendar/signals` optimized first when installed, the overlay of
+Vite kept off the page of the specs, the attachments in `.vitest/attachments` of the project) and its recipe in the
+guide's "Browser and Playwright" section and the plugin's `test` skill: the root-level `test.browser` block of
+`vite.config.ts`, `userEvent`/`page` of `vitest/browser`, Playwright end to end against `xd start`, `xd preview` or
+`server.ts` (`webServer`, `reuseExistingServer`, `BROWSER=none`), no component-testing adapter.
 
-**Still missing.** Harness-like helpers for the directives (`@@focusTrap`, `@@rovingFocus`) and the forms; a recipe
-for Vitest browser mode and Playwright component tests; testing the SSR output and hydration mismatches; a
-`tools/testing` guide page on the site (today the API pages and the CLI page cover it).
+Then the user's side of a component: `press`, `tab`, `focus`, `blur`, `activeElement`, `typeText`, `clearText`,
+`selectOption`, `setChecked` (events with the browser's default actions emulated: the focus moved by Tab through
+the shadow roots, a click on Enter or Space, the implicit submission, `maxLength`), `getDirective`/`getDirectives`
+and `fixture.directive`, `installFakeElementInternals` for the form-associated elements happy-dom lacks; the
+harnesses of `@xaendar/directives/testing` (`rovingFocusHarness`, `focusTrapHarness`) and `@xaendar/forms/testing`
+(`formFieldHarness`, `formHarness`), published as secondary entries, which `buildLibrary` now gives every library
+(`entries` of a lib in `xaendar.json`); `@xaendar/ssr/testing` (`renderFixture`, `stripMarkers`, `hydrateFixture`,
+`hydrateHtml`, `loadServerHtml`, `observeHydration`): the server output and a hydration failing on any difference
+the browser finds, the specs of a project rendering on the server compiling each template for both (`&server`
+module ids under Vitest, no measurable slowdown on the site's specs). The guide's sections on each, the API pages,
+the plugin; the specs of the site written with the helpers. Two happy-dom bugs worked around in the runtime: a
+rendered element connected twice, and `activeElement` throwing for a host focused inside another shadow root
+(`deepActiveElement`, the router's focus).
+
+**Deferred.** `xd test` forwarding file filters and Vitest options, then `--browser`; `test.projects` mixing
+happy-dom, node and browser environments in one `vite.config.ts`; forcing a delayed hydration (`ssr.hydrate`,
+`@hydrate`) in a spec; a `hydratePage` for a whole page with its router; an HTTP testing helper over
+`provideHttp(withInterceptors([…]))`, only if the recipe of the guide proves short of it.
 
 ## 4. Internationalization
 
@@ -114,8 +297,105 @@ extraction to XLIFF/JSON from the compiler, build-time locale bundles (one build
 runtime mode with a locale signal, formatting pipes for numbers, dates, currencies and lists over `Intl`, `dir`/`lang`
 handled with SSR, type-checking of the parameters of each message by the language service.
 
-**Steps.** Design note (build-time first, as Angular and Lit), compiler extraction, `xd extract-i18n`, the runtime of
-the locale signal, docs.
+**Design (decided with the owner).**
+
+- Both modes, sharing the marking and the catalogs: build-time first (one bundle per locale, the messages inlined, no
+  runtime; another locale is another URL, `/it/`), then a runtime mode (one bundle, a `locale` signal changing the
+  language in place, only the translated bindings rerunning; catalogs precompiled into modules loaded lazily).
+- Templates mark a message with an `i18n` attribute: `<h1 i18n>Hello, {user.name}!</h1>`, its value
+  `meaning|description@@id` (all optional), `i18n.title` for an attribute. The source text is the message; its id a
+  hash of text and meaning unless `@@id` names it. Interpolations become named placeholders, nested elements pairs of
+  placeholders a translator can move but not change.
+- Plurals and selects are blocks, as `@switch`: `@plural (n) { @case (0) {…} @one {…} @other {…} }`,
+  `@select (value) { @case ('a') {…} @other {…} }`, type-checked; catalogs hold them as ICU MessageFormat.
+- Code marks a message with the tagged template ``msg`Hello, ${name}!` `` (`msg({ id, meaning, description })`
+  optional), replaced by build-tools.
+- Catalogs: flat JSON, id to ICU message, as the working format; XLIFF 2.0 exported and imported for translation
+  tools. `xd extract-i18n` writes the source catalog and checks every translation (same placeholders, valid ICU);
+  `i18n.missing` in `xaendar.json` makes a missing translation an error or a warning.
+- A new package, `@xaendar/i18n`: the `locale` signal, `msg`, formatters over `Intl` (`formatNumber`,
+  `formatCurrency`, `formatDate`, `formatRelativeTime`, `formatList`, `pluralCategory`) imported in templates, as
+  they have no pipes, with their `Intl` instances cached per locale and options. Nothing of it costs when unused.
+- `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
+  `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
+
+**Steps.** (Steps 1 and 2 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the `i18n` attributes in the compiler. The guide page waits for step 9.)
+
+1. ~~`@xaendar/i18n` with the formatters and the `locale` signal~~ (useful before any translation).
+2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~
+3. Extensible compiler (see below): extensions registering their own lexer, parser, type-check and client and server
+   generator behavior, found in the dependencies of the project; the `i18n` attribute of step 2 moves into the
+   extension of `@xaendar/i18n`.
+4. compiler extension of `@xaendar/i18n`: `@plural`, `@select` parsed, type-checked, their ids and placeholders; both
+   generators writing the source message.
+5. compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.
+6. `xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations (`findConflictingMessages`).
+7. One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
+   prerender and `server.ts` per locale, `xd new --i18n`.
+8. Runtime mode: bindings reading `locale`, precompiled catalogs loaded lazily, the locale of each request on the
+   server (URL prefix or `Accept-Language`) and its catalog transferred before hydration.
+9. Language service (completions, diagnostics of placeholders, hover with the id), the guide page and the API pages,
+   the plugin.
+
+**Step 3: the extensible compiler (decided with the owner).** Whoever does not use `@xaendar/i18n` gets none of its
+syntax: no `@plural`, no `@select`, `i18n` an ordinary attribute name. So the compiler takes extensions, and the
+extension of `@xaendar/i18n` is the first. The goal is the most open compiler possible: an extension adds blocks,
+attributes, even new lexer states, and the code of each stage. Keeping its client and server generators consistent is
+the responsibility of the extension's developer; the compiler only checks that every node an extension registers has
+all its stages.
+
+- **Shape.** A `CompilerExtension`: `name` and `apiVersion` (checked, a mismatch fails fast), then, all optional:
+  `lexer` (keywords of blocks, attribute prefixes, lexer states of its own), `parser` (one function per node),
+  `typeCheck`, `clientGenerator` and `serverGenerator` (one function per node), `walk` (children, scopes and reads of
+  a node), `usage` (static or interactive, for static components and the server's dependencies), `runtimeImports`
+  (the helpers its generated code names, for the client's import and the server's `RUNTIME_IMPORTS`) and `editor`
+  (keywords with their context, hover, definition, completions, semantic tokens, formatter layout).
+- **Open tables.** Node and token types of an extension are strings (the enums stay closed); the tables of every stage
+  (lexer states, parser by token, type-checker, both generators, the walker) stay and each call merges the ones of its
+  extensions in. The registry is passed explicitly to `Lexer`, `Parser`, `TypeChecker`, `Generator`, `ServerGenerator`,
+  `compile`, `parseTemplate` and the helpers of the editor (`getKeywordContext`, `tokenizeTolerant`, `formatTemplate`),
+  never kept globally; the cache of parsed templates keys on the extensions too. Without extensions the output is the
+  one of today, byte for byte.
+- **One scopes function.** The ~15 exhaustive switches over the node type (`assertUniqueInNested`, `findNodeEvent`, the
+  template walker, `getNestedNodes`, `variable-order`, `trigger-targets`, `server-blocks`, `deferred-modules`,
+  `block-position`, `getBlockIdentifier`, `server-dependencies`, `template-usage`, the completions and the formatter
+  layout) read a node's children and scopes from one function that asks the extension for unknown nodes; an unknown
+  node counts as interactive.
+- **Public surface.** A new entry, `@xaendar/compiler/extension`, exports what an extension needs and is private today
+  (`TypeChecker`, `TypeCheckContext`, `typeCheckScope`, the line builders, `mappedExpression`, the state types of both
+  generators), as `ssr-compiler` already uses it; and `@xaendar/compiler/testing`, `compileWith(extensions,
+  template)`, for an extension's own specs. Every extension carries paired specs, client against server.
+- **Discovery.** A dependency declares its extension in its `package.json`: `"xaendar": { "compilerExtension":
+  "./compiler.js" }`; `@xaendar/i18n` does, so installing it is enough. `xaendar.json` takes `compilerExtensions`, a
+  list of packages or local files, for the ones a project writes itself (listed first; then the dependencies by name; a
+  name given twice is an error). The model is `findPackageLibraries`: found from the project folder, cached on the
+  `mtime` of the `package.json`; loaded once per project with `import()`, outside the synchronous compile paths, and
+  the loaded list (names, versions, mtimes) is the fingerprint of every cache.
+- **Consumers.** `build-tools` loads them in its `config` hook next to `findPackageLibraries`; the CLI reads the list
+  of `xaendar.json`; `language-core` takes them as an argument of its analyses, loaded per project root by the
+  language server. A missing or throwing extension fails the build with a diagnostic on `package.json` or
+  `xaendar.json`; in the editor it is logged and skipped, the syntax then shown as errors.
+- **Language server.** The bundle (`server.cjs`) loads the extensions of the user's `node_modules` as it already loads
+  the user's TypeScript (`createRequire` from the project folder); a dynamic `import()` of an ES module must survive
+  the bundler (to verify, else hidden from it). The server watches `package.json` and `xaendar.json`; a changed
+  extension's code needs a window reload (Node never frees an imported module). Extensions must not import
+  `typescript`.
+- **Editor.** Keywords, hover, definition, completions, semantic tokens and layout come from the extension through the
+  language server; no TextMate grammar is added for now (the static one stays, semantic tokens color the rest).
+- **Order.** (a) the registry and the open tables in `compiler`, `ssr-compiler` and the helpers of the editor, with the
+  `extension` and `testing` entries, a fake extension in the specs; (b) discovery and loading, in `compiler`,
+  `build-tools`, the CLI and `language-core`; (c) the editor surfaces and the loading in the language server;
+  (d) the `i18n` extension: `i18n` and `i18n.<attribute>` and `extractMessages` move out of the core into
+  `@xaendar/i18n`, `compiler` keeps no i18n rule; (e) the rules, the plugin and the guide of writing an extension.
+
+**Step 2: done.** The parser takes `i18n` and `i18n.<attribute>` out of the attributes into `ElementNode.i18n` and
+`ElementNode.i18nAttributes` (`I18nMarker`: meaning, description, id, span), validated (written once, static, not in a
+branch, not on a `<template>`, in lower case; content with text and only text, interpolations and unmarked elements
+without structural directives; the attribute of `i18n.x` written statically with a value), so the generated code and the
+type-check are those of the template without the markers. `extractMessages(ast)` gives each message its text in the
+catalog format (whitespace collapsed, `\`, `{`, `}`, `<` escaped, `{name}` for interpolations, `<N>…</N>` and `<N/>` for
+nested elements), its placeholder table and its id (the `@@id`, else a digest of the meaning and the text);
+`findConflictingMessages` lists the ids shared by different messages, for `xd extract-i18n` to report.
 
 ## 5. Interop: Custom Elements Manifest and framework wrappers
 
@@ -170,7 +450,7 @@ and throttled signals, conversions from and to `Promise`, `AsyncIterable`, `Even
 
 **Today.** `@@animation` for elements entering and leaving.
 
-**Missing.** The View Transitions API wrapped for navigations of the router and for `@if`/`@switch` changes
+**Missing.** The View Transitions API wrapped for `@if`/`@switch` changes (the navigations of the router have them: item 1)
 (`document.startViewTransition`, `view-transition-name` per element), FLIP animations of `@for` rows that move
 (`<TransitionGroup>` move class), cross-fade of shared elements.
 
@@ -192,6 +472,10 @@ and per color scheme), adoptable shared stylesheets for a design system, documen
 conventions.
 
 ## 13. Keep-alive of views
+
+**Today.** A component removed with the DOM APIs is suspended and resumes once inserted again (`suspendScope`/
+`resumeScope` of `utils/context`, `onDisconnect`/`onConnect`): its effects stop watching the signals, its global
+listeners and triggers leave, its DOM and state stay. Keep-alive can reuse that walk for the scope of a branch.
 
 **Missing.** Keeping the DOM and state of a branch of `@if`/`@switch` or of a route while hidden instead of destroying
 it, with `onActivate`/`onDeactivate` hooks and a cache limit.

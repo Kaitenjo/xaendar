@@ -16,21 +16,34 @@ import { _attributeValue } from '../write-attribute/write-attribute.util';
 const FRAMEWORK_CALLBACKS = new WeakSet<AttributeChangedCallback>();
 
 /**
- * The name of the attribute an input reflects on or is written by, `reflect` or `attribute` of `@Property`: the string
- * given, or the alias of the input, or the name of its property, in kebab-case.
+ * The name of the attribute an input reflects on or is written by, `@Reflected` or `@Attribute`: the string given, in
+ * lowercase, or the alias of the input, or the name of its property, in kebab-case. An HTML document writes
+ * the name of an attribute in lowercase (`<x-a userId="7">` holds `userid`), and the browser tells the attributes a
+ * class observes by that name: `userId` would never be heard.
  *
- * @param option - The option.
+ * @param option - The argument of the decorator.
  * @param propertyKey - The name of the property of the input.
  * @param alias - Its alias, if any.
  * @returns The name of the attribute.
  */
 export function attributeNameOf(option: unknown, propertyKey: string, alias: string | undefined): string {
-  return typeof option === 'string' ? option : toKebabCase(alias ?? propertyKey);
+  return typeof option === 'string' ? option.replace(/[A-Z]/g, letter => letter.toLowerCase()) : toKebabCase(alias ?? propertyKey);
 }
 
 /**
- * Registers in the metadata of its class an input an attribute writes, `attribute` of `@Property`, with the conversion
- * of the text of the attribute: the function given, or the one deduced from the type of the default value.
+ * Tells whether a name given to `@Reflected` or `@Attribute` names the classes, the style or the parts, which are no
+ * attribute of an input.
+ *
+ * @param name - The name.
+ * @returns `true` for `class`, `style`, `part` and the names starting with `class.`, `style.` or `part.`.
+ */
+export function namesStyling(name: string): boolean {
+  return name === 'class' || name === 'style' || name === 'part' || name.startsWith('class.') || name.startsWith('style.') || name.startsWith('part.');
+}
+
+/**
+ * Registers in the metadata of its class an input an attribute writes, `@Attribute`, with the conversion of the text of
+ * the attribute: the function given, or the one deduced from the type of the default value.
  *
  * The map of the parent class is copied into the metadata of the class before it changes, so the inputs of the parent
  * stay and the ones of the class do not reach the parent.
@@ -38,20 +51,32 @@ export function attributeNameOf(option: unknown, propertyKey: string, alias: str
  * @param metadata - The metadata of the class declaring the input.
  * @param propertyKey - The name of the property of the input.
  * @param name - The name of the attribute.
- * @param option - The `attribute` option.
- * @param defaultValue - The default value of the input, `undefined` for a required one.
+ * @param option - The argument of `@Attribute`.
+ * @param defaultType - The `typeof` of the default value of the input, `'undefined'` for a required one.
  * @param transforms - Whether the input declares a `transform`, which the deduced conversions do not know.
  * @param reflects - Whether the input is reflected on the same attribute.
  * @throws If the input gives no function and its default is not a boolean, a number or a string, or it declares a
  *   `transform`.
  */
-export function registerAttributeInput(metadata: Partial<WebComponentMetadata>, propertyKey: string, name: string, option: unknown, defaultValue: unknown, transforms: boolean, reflects: boolean): void {
-  const convert = typeof option === 'function' ? option as AttributeInput['convert'] : deduceConversion(propertyKey, name, defaultValue, transforms);
+export function registerAttributeInput(metadata: Partial<WebComponentMetadata>, propertyKey: string, name: string, option: unknown, defaultType: string, transforms: boolean, reflects: boolean): void {
+  const convert = typeof option === 'function' ? option as AttributeInput['convert'] : deduceConversion(propertyKey, name, defaultType, transforms);
   if (!Object.hasOwn(metadata, INTERNAL_ATTRIBUTE_INPUTS)) {
     metadata[INTERNAL_ATTRIBUTE_INPUTS] = Object.assign({}, metadata[INTERNAL_ATTRIBUTE_INPUTS]);
   }
 
   metadata[INTERNAL_ATTRIBUTE_INPUTS]![name] = { property: propertyKey, convert, reflects };
+}
+
+/**
+ * Marks the input an attribute writes as reflected on it too, `@Reflected` applied after the `@Attribute` of the same
+ * input on the same attribute (see {@link registerAttributeInput}).
+ *
+ * @param metadata - The metadata of the class declaring the input, holding its entry.
+ * @param name - The name of the attribute.
+ */
+export function markReflected(metadata: Partial<WebComponentMetadata>, name: string): void {
+  const inputs = metadata[INTERNAL_ATTRIBUTE_INPUTS]!;
+  inputs[name] = Object.assign({}, inputs[name], { reflects: true });
 }
 
 /**
@@ -146,17 +171,17 @@ export function toStringInput(value: string): string {
  *
  * @param propertyKey - The name of the property of the input.
  * @param name - The name of the attribute.
- * @param defaultValue - The default value.
+ * @param defaultType - The `typeof` of the default value.
  * @param transforms - Whether the input declares a `transform`.
  * @returns The conversion.
  * @throws If the input declares a `transform`, or its default is not a boolean, a number or a string.
  */
-function deduceConversion(propertyKey: string, name: string, defaultValue: unknown, transforms: boolean): AttributeInput['convert'] {
+function deduceConversion(propertyKey: string, name: string, defaultType: string, transforms: boolean): AttributeInput['convert'] {
   if (transforms) {
-    throw new Error(`@Property on ${propertyKey} is written by the attribute "${name}" and declares a transform: give attribute a function converting the text of the attribute into the value transform takes`);
+    throw new Error(`@Attribute on ${propertyKey} is written by the attribute "${name}" and declares a transform: give @Attribute a function converting the text of the attribute into the value transform takes`);
   }
 
-  switch (typeof defaultValue) {
+  switch (defaultType) {
     case 'boolean':
       return toBooleanInput;
 
@@ -167,7 +192,7 @@ function deduceConversion(propertyKey: string, name: string, defaultValue: unkno
       return toStringInput;
 
     default:
-      throw new Error(`@Property on ${propertyKey} is written by the attribute "${name}", whose text cannot be converted from a default value that is not a boolean, a number or a string: give attribute a function converting it, e.g. attribute: value => new Date(value)`);
+      throw new Error(`@Attribute on ${propertyKey} is written by the attribute "${name}", whose text cannot be converted from a default value that is not a boolean, a number or a string: give @Attribute a function converting it, e.g. @Attribute(value => new Date(value))`);
   }
 }
 

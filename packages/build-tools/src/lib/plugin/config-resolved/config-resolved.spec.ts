@@ -1,5 +1,5 @@
 import type { MinimalPluginContextWithoutEnvironment, ResolvedConfig } from 'vite';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { createConfigResolvedHook } from './config-resolved';
 
@@ -14,6 +14,10 @@ function resolve(command: 'build' | 'serve', cssMinify: ResolvedConfig['build'][
 }
 
 describe('createConfigResolvedHook()', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('enables style minification in a build with CSS minification on', () => {
     expect(resolve('build', 'lightningcss')).toBe(true);
     expect(resolve('build', true)).toBe(true);
@@ -31,5 +35,15 @@ describe('createConfigResolvedHook()', () => {
     expect(resolveState('build', false).isBuild).toBe(true);
     expect(resolveState('build', false).root).toBe('/project');
     expect(resolveState('serve', 'lightningcss').isBuild).toBe(false);
+  });
+
+  it('registers the render of the server in the browser of the specs of Vitest only, which serves them, never in a build', () => {
+    vi.stubEnv('VITEST', 'true');
+    expect(resolveState('serve', 'lightningcss').specServerRender).toBe(true);
+    // A spec building a library builds it as anywhere else
+    expect(resolveState('build', 'lightningcss').specServerRender).toBe(false);
+
+    vi.stubEnv('VITEST', '');
+    expect(resolveState('serve', 'lightningcss').specServerRender).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { CSS_UNITS, describeUnsafeAttribute, toCssPropertyName } from '@xaendar/internals';
+import { CSS_UNITS, describeUnsafeAttribute, parseStyleDeclarations, toCssPropertyName } from '@xaendar/internals';
 import { INTERNAL_BIND_HOST_ATTRIBUTES, INTERNAL_BIND_HOST_STYLING, INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { HostAttributeBinding } from '../../types/host/host-attribute-binding.type';
 import type { HostAttributeDecorator } from '../../types/host/host-attribute-decorator.type';
@@ -6,6 +6,7 @@ import type { HostAttributeMemberContext } from '../../types/host/host-attribute
 import type { HostAttributeValue } from '../../types/host/host-attribute-value.type';
 import { _addHostMetadata, _bindHostAttributes, _bindHostStyling } from '../../utils/host-bindings/host-bindings.util';
 import { SECURITY } from '../../utils/security/security.util';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 
 /**
  * The prefix of the name of a class binding (`class.name`).
@@ -29,9 +30,10 @@ const PART_NAME_RE = /^[^\s,:]+$/;
 
 /**
  * Matches the name of a style property and its unit, if any, as `style.name` does in a template: `width` and `px`
- * in `width.px`, `backgroundColor` in `backgroundColor`.
+ * in `width.px`, `backgroundColor` in `backgroundColor`, a vendor prefix starting with a hyphen in kebab-case
+ * (`-webkit-line-clamp`).
  */
-const STYLE_PROPERTY_RE = /^([a-zA-Z][a-zA-Z-]*)(?:\.([a-z]+|%))?$/;
+const STYLE_PROPERTY_RE = /^(-?[a-zA-Z][a-zA-Z-]*)(?:\.([a-z]+|%))?$/;
 
 /**
  * Decorator that binds an attribute, the classes, the style or the parts of the host element of a web component or of a
@@ -106,23 +108,23 @@ export function HostAttribute<const Name extends string>(name: Name): HostAttrib
     }
 
     checkMember(name, context);
-    if (context.metadata[INTERNAL_HOST_ATTRIBUTES]?.some(({ kind, name: bound }) => kind === binding.kind && bound === binding.name)) {
-      throw new Error(`@HostAttribute('${name}') on ${String(context.name)} binds ${describe(binding)}, which another member binds already`);
+    const member = context.name;
+    if (DEV_MODE && context.metadata[INTERNAL_HOST_ATTRIBUTES]?.some(other => bindsAlike(other, binding) && other.member !== member)) {
+      throw new Error(`@HostAttribute('${name}') on ${String(member)} binds ${describe(binding)}, which another member binds already`);
     }
 
-    _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ read: context.access.get }, binding));
+    _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ member, read: context.access.get }, binding), other => other.member === member && bindsAlike(other, binding));
     context.metadata[INTERNAL_BIND_HOST_STYLING] = _bindHostStyling;
   };
 }
 
 /**
- * Declares the attribute an input of `@Property` reflects, as `@HostAttribute` does for an attribute: the classes, the
- * style and the parts, which `reflect` cannot name, are left out.
+ * Declares the attribute an input of `@Reflected` reflects, as `@HostAttribute` does for an attribute: the classes, the
+ * style and the parts, which `@Reflected` cannot name, are left out.
  *
- * N.B. Deliberate, to keep the bundle small: every application bundles `@Property`, which calls this function instead of
- * `@HostAttribute`, so that the parsing of the names of the styling and the code binding the styling of the host
- * (`_bindHostStyling`) reach only the bundle of an application declaring them. Do not call `HostAttribute` from
- * `@Property`.
+ * N.B. Deliberate, to keep the bundle small: `@Reflected` calls this function instead of `@HostAttribute`, so that the
+ * parsing of the names of the styling and the code binding the styling of the host (`_bindHostStyling`) reach only the
+ * bundle of an application declaring them. Do not call `HostAttribute` from `@Reflected`.
  *
  * @param name - The name of the attribute.
  * @param context - The context of the accessor of the input.
@@ -142,9 +144,10 @@ export function _reflectAttribute(name: string, context: HostAttributeMemberCont
  * @param binding - The binding of the attribute, without the member reading it.
  * @throws If the member is static.
  */
-function addAttribute(name: string, context: HostAttributeMemberContext, binding: Omit<HostAttributeBinding, 'read'>): void {
+function addAttribute(name: string, context: HostAttributeMemberContext, binding: Omit<HostAttributeBinding, 'member' | 'read'>): void {
   checkMember(name, context);
-  _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ read: context.access.get }, binding));
+  const member = context.name;
+  _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ member, read: context.access.get }, binding), other => other.member === member && bindsAlike(other, binding));
   context.metadata[INTERNAL_BIND_HOST_ATTRIBUTES] = _bindHostAttributes;
 }
 
@@ -156,7 +159,7 @@ function addAttribute(name: string, context: HostAttributeMemberContext, binding
  * @throws If the member is static.
  */
 function checkMember(name: string, context: HostAttributeMemberContext): void {
-  if (context.static) {
+  if (DEV_MODE && context.static) {
     throw new Error(`@HostAttribute('${name}') cannot decorate the static member ${String(context.name)}`);
   }
 }
@@ -171,17 +174,19 @@ function checkMember(name: string, context: HostAttributeMemberContext): void {
  *   `part.` by no part or by a name `exportparts` could not forward, or
  *   it names an attribute the browser runs, as `rejectUnsafeBindings` of the `security` of `xaendar.json` asks.
  */
-function toBinding(name: string): Omit<HostAttributeBinding, 'read'> {
+function toBinding(name: string): Omit<HostAttributeBinding, 'member' | 'read'> {
   switch (name) {
     case 'class':
-    case 'style':
     case 'part':
       return { name: '', kind: name };
+
+    case 'style':
+      return { name: '', kind: name, parse: parseStyleDeclarations };
   }
 
   if (name.startsWith(CLASS_PREFIX)) {
     const className = name.slice(CLASS_PREFIX.length);
-    if (!className) {
+    if (DEV_MODE && !className) {
       throw new Error(`@HostAttribute('${name}') names no class`);
     }
 
@@ -194,11 +199,11 @@ function toBinding(name: string): Omit<HostAttributeBinding, 'read'> {
 
   if (name.startsWith(PART_PREFIX)) {
     const part = name.slice(PART_PREFIX.length);
-    if (!part) {
+    if (DEV_MODE && !part) {
       throw new Error(`@HostAttribute('${name}') names no part`);
     }
 
-    if (!PART_NAME_RE.test(part)) {
+    if (DEV_MODE && !PART_NAME_RE.test(part)) {
       throw new Error(`@HostAttribute('${name}') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'`);
     }
 
@@ -216,8 +221,8 @@ function toBinding(name: string): Omit<HostAttributeBinding, 'read'> {
  * @throws If the name is empty, or names an attribute the browser runs, as `rejectUnsafeBindings` of the `security` of
  *   `xaendar.json` asks.
  */
-function toAttributeBinding(name: string): Omit<HostAttributeBinding, 'read'> {
-  if (!name) {
+function toAttributeBinding(name: string): Omit<HostAttributeBinding, 'member' | 'read'> {
+  if (DEV_MODE && !name) {
     throw new Error(`@HostAttribute('${name}') names no attribute`);
   }
 
@@ -237,7 +242,7 @@ function toAttributeBinding(name: string): Omit<HostAttributeBinding, 'read'> {
  * @returns The binding, without the member reading it.
  * @throws If the property is not valid, or its unit is not one of CSS.
  */
-function toStyleBinding(name: string, property: string): Omit<HostAttributeBinding, 'read'> {
+function toStyleBinding(name: string, property: string): Omit<HostAttributeBinding, 'member' | 'read'> {
   // A custom property is set as it is written, without unit
   if (property.startsWith('--')) {
     return { name: property, kind: 'style' };
@@ -245,15 +250,15 @@ function toStyleBinding(name: string, property: string): Omit<HostAttributeBindi
 
   const match = STYLE_PROPERTY_RE.exec(property);
   if (!match) {
-    throw new Error(`@HostAttribute('${name}') names no style property: write it in kebab-case or in camelCase, followed by its unit if any, e.g. 'style.width.px', or a custom property, e.g. 'style.--accent'`);
+    throw new Error(DEV_MODE ? `@HostAttribute('${name}') names no style property: write it in kebab-case or in camelCase, followed by its unit if any, e.g. 'style.width.px', or a custom property, e.g. 'style.--accent'` : `@HostAttribute('${name}')`);
   }
 
   const [, written, unit] = match;
-  if (unit && !CSS_UNITS.has(unit)) {
+  if (DEV_MODE && unit && !CSS_UNITS.has(unit)) {
     throw new Error(`@HostAttribute('${name}') sets ${written} in "${unit}", which is not a unit of CSS: write one of them, e.g. px, rem, %, vh`);
   }
 
-  const binding: Omit<HostAttributeBinding, 'read'> = { name: toCssPropertyName(written), kind: 'style' };
+  const binding: Omit<HostAttributeBinding, 'member' | 'read'> = { name: toCssPropertyName(written), kind: 'style' };
   return unit ? Object.assign(binding, { unit }) : binding;
 }
 
@@ -263,7 +268,7 @@ function toStyleBinding(name: string, property: string): Omit<HostAttributeBindi
  * @param binding - The binding.
  * @returns The description.
  */
-function describe({ name, kind }: Omit<HostAttributeBinding, 'read'>): string {
+function describe({ name, kind }: Omit<HostAttributeBinding, 'member' | 'read'>): string {
   if (!name) {
     return `the string of ${kind}`;
   }
@@ -278,4 +283,16 @@ function describe({ name, kind }: Omit<HostAttributeBinding, 'read'>): string {
     default:
       return `the style property ${name}`;
   }
+}
+
+/**
+ * Tells whether two bindings bind the same attribute, class, style property or part, or the same string of `class`,
+ * `style` or `part`, whatever their unit.
+ *
+ * @param binding - A binding.
+ * @param other - The other one.
+ * @returns `true` when they bind the same.
+ */
+function bindsAlike(binding: Omit<HostAttributeBinding, 'member' | 'read'>, other: Omit<HostAttributeBinding, 'member' | 'read'>): boolean {
+  return binding.kind === other.kind && binding.name === other.name;
 }

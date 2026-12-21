@@ -312,3 +312,30 @@ createServer(async (request, response) => {
   response.end(await renderPage(pathname));
 }).listen(3000);`
 };
+
+/**
+ * The snippet `server.ts` answering the page of `render`, shown by the API reference of common.
+ */
+export const FILL_PAGE_TEMPLATE: SourceFile = {
+  name: 'server.ts',
+  lang: 'ts',
+  code: `import { fillPageTemplate, isRedirectPage, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { render } from './dist/server/entry-server.js';
+
+const template = await readFile('dist/client/index.html', 'utf8');
+
+createServer(async (request, response) => {
+  // render(url) gives the page, or its HTML alone
+  const page = toRenderedPage(await render(toSameOriginPath(request.url ?? '/')));
+  if (isRedirectPage(page)) {
+    response.writeHead(page.status, { Location: page.location }).end();
+    return;
+  }
+
+  response.writeHead(page.status ?? 200, { 'Content-Type': 'text/html; charset=utf-8' });
+  // The title of the page in place of the one of the template, the page in place of the outlet
+  response.end(fillPageTemplate(template, '<!--xd-ssr-->', page));
+}).listen(3000);`
+};

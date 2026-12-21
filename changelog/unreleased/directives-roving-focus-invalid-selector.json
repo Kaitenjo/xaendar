@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@rovingFocus` with an invalid `items` selector now throws before starting anything; before, it kept observing the element and threw again at each of its changes.",
+  "it": "`@@rovingFocus` con un selettore `items` non valido ora lancia prima di avviare qualunque cosa; prima continuava a osservare l'elemento e lanciava di nuovo a ogni sua modifica."
+}

@@ -73,4 +73,12 @@ export type DeferRun = {
    * `_defer`, called with the block as `this`.
    */
   readonly dispose: (this: DeferRun) => void;
+  /**
+   * Disarms the triggers of the block, as the component holding it is suspended.
+   */
+  readonly suspend: (this: DeferRun) => void;
+  /**
+   * Arms again the triggers of the block, as the component holding it resumes.
+   */
+  readonly resume: (this: DeferRun) => void;
 };

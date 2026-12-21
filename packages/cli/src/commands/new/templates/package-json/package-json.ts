@@ -32,12 +32,12 @@ export function packageJson(name: string, version: string, style: Style, renderi
   }
 
   const devDependencies: Record<string, string> = Object.assign({
-    '@babel/plugin-proposal-decorators': '^8.0.2',
+    '@babel/plugin-proposal-decorators': '^8.1.7',
     '@vitest/coverage-v8': '^5.1.2',
     '@xaendar/cli': `^${version}`,
     'happy-dom': '^21.0.4',
     'typescript': '^6.0.3',
-    'vite': '^8.4.0',
+    'vite': '^8.4.2',
     'vitest': '^5.1.2'
   }, rendering.devDependencies);
 

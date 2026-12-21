@@ -43,6 +43,29 @@ describe('TemplateRegistry', () => {
     expect(registry.resolve(path('node_modules/lib/lib.xd.component.html'))).toBeUndefined();
   });
 
+  it('indexes the components of the folders it can read when one of them cannot be', async () => {
+    const registry = new TemplateRegistry();
+    // A file read as a folder fails like a folder the user cannot read, which root can always read
+    await registry.build([path('src/app/app.xd.component.ts'), root]);
+
+    expect(classesOf(registry, path('src/shared/panel.xd.component.html'))).toEqual({ '/src/shared/card.xd.component.ts': ['Panel'] });
+  });
+
+  it('indexes the components of a folder, or of the folder alone, and removes the ones of a folder', async () => {
+    const registry = new TemplateRegistry();
+
+    await registry.indexFolder(path('src'), false);
+    expect(classesOf(registry, path('src/app/app.xd.component.html'))).toBeUndefined();
+
+    await registry.indexFolder(path('src/shared'));
+    expect(classesOf(registry, path('src/shared/panel.xd.component.html'))).toEqual({ '/src/shared/card.xd.component.ts': ['Panel'] });
+
+    expect(registry.removeFolder(path('src/app'))).toBe(false);
+    expect(registry.removeFolder(path('src/shar'))).toBe(false);
+    expect(registry.removeFolder(path('src'))).toBe(true);
+    expect(registry.resolve(path('src/shared/panel.xd.component.html'))).toBeUndefined();
+  });
+
   it('indexes a component again with its unsaved text, forgetting the templates it doesn\'t use anymore', async () => {
     const registry = new TemplateRegistry();
     await registry.build([root]);

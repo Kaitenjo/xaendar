@@ -1,6 +1,6 @@
 import { keys } from '@xaendar/common';
 import type { Constructor, Function, NoArgsFunction } from '@xaendar/types';
-import { HEADER } from '../../costants';
+import { HEADER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import { untracked } from '../../signals/untracked';
@@ -11,16 +11,20 @@ import { BindingGroup } from '../../types/create-component/binding-group.type';
 import type { Bindings } from '../../types/create-component/bindings.type';
 import type { ComponentRef } from '../../types/create-component/component-ref.type';
 import type { CreateComponentOptions } from '../../types/create-component/create-component-options.type';
+import type { CreateComponentOptionsWithOptionalTarget } from '../../types/create-component/create-component-options-with-optional-target.type';
 import type { ExposableBindings } from '../../types/create-component/exposable-bindings.type';
 import type { ExposedEventListener } from '../../types/create-component/exposed-event-listener.type';
 import type { ScopeHolder } from '../../types/scope-holder.type';
 import type { TemplateHandler } from '../../types/template-handler.type';
-import { _scope, addCleanup, clear, ELEMENT_LAYOUT, removeCleanup } from '../context/context.util';
+import { _scope, addOwnCleanup, clear, ELEMENT_LAYOUT, removeCleanup } from '../context/context.util';
+import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { getExtendedTagName, getSelector } from '../get-selector/get-selector.util';
-import { _resolveHostDirectives } from '../host-directives/host-directives.util';
+import { resolveHostDirectives } from '../host-directive-hooks/host-directive-hooks.util';
 import { _toPropertyName } from '../input-names/input-names.util';
-import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput } from '../render-element/render-element.util';
+import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput, _updateInput, _updateExposedInput } from '../render-element/render-element.util';
 import { _assertRequiredInputs } from '../required-inputs/required-inputs.util';
+import { isCollected, resumeTryScope, suspendTryScope } from '../try-scope/try-scope.util';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
  * What binds the inputs of a component `createComponent` creates, for the error of a required input left out.
@@ -30,12 +34,12 @@ const REQUIRED_INPUTS_BINDER = 'a group without condition of createComponent';
 /**
  * Creates a component and appends it to the target, binding its inputs and its events, applying directives to it and appending the
  * content to it, as a template does for the tag of the component: the inputs are set before the element is mounted, so that its `onInit`
- * reads them, the directives are applied and the content appended once it is. Implements `createComponent` of `CustomElement` and of
- * `CustomDirective`, and the standalone `createComponent`.
+ * reads them, the directives are applied and the content appended once it is. Implements `createComponent`, which resolves the owner
+ * and the target.
  *
  * The context of the component is a child of the context of its owner, so it is cleared along with it; `destroy` clears it earlier,
  * removing it from the context the owner has at that moment, which is not the one it had at the creation when the owner was not
- * connected yet. Without owner (the standalone `createComponent`) nothing holds the context: the component lives until `destroy`.
+ * connected yet. Without owner nothing holds the context: the component lives until `destroy`.
  * The creation is not tracked by an effect it is called in.
  *
  * @param owner - Returns the current context of the component or of the directive creating the component, `null` for a component
@@ -45,12 +49,13 @@ const REQUIRED_INPUTS_BINDER = 'a group without condition of createComponent';
  * @returns The element of the component, along with the function destroying it.
  * @throws When the class is not decorated with `@WebComponent`, when an input is bound by more than one group, when a required input
  * of the component or of a directive is not bound by a group without condition, when a directive is not a custom
- * directive, when it is already a host directive of the component, or when the scope given does not hold the component.
+ * directive, when it is already a host directive of the component, when the scope given does not hold the component, or
+ * when no scope is given and another class holds its selector globally.
  */
 export function _createComponent<
   Component extends CustomElement, 
   Directives extends readonly CustomDirective[]
->(owner: NoArgsFunction<_Context> | null, component: Constructor<Component>, options: CreateComponentOptions<Component, Directives>): ComponentRef<Component> {
+>(owner: NoArgsFunction<_Context> | null, component: Constructor<Component>, options: CreateComponentOptionsWithOptionalTarget<Component, Directives> & { target: Element }): ComponentRef<Component> {
   const { scope } = options;
   // A component of a scope is created under the name the scope gives it, which may differ from its selector
   const scopedName = scope ? scope.registry.getName(component) : undefined;
@@ -59,6 +64,12 @@ export function _createComponent<
   }
 
   const selector = scopedName ?? getSelector(component);
+  // `@WebComponent` leaves a selector to the class holding it already: the global element would be one of that class
+  const defined = scope ? undefined : customElements.get(selector);
+  if (defined && defined !== component) {
+    throw new Error(`<${selector}> is an element of ${defined.name}, which defined it first: create ${component.name} through a scope holding it, createComponent(${component.name}, { scope, … })`);
+  }
+
   // A customized built-in element is created with the tag it extends, and its selector as `is`: none is in a scope
   const extended = scope ? undefined : getExtendedTagName(component);
   const bindings = collectBindings(component, options.properties, options.events);
@@ -87,26 +98,38 @@ export function _createComponent<
     }
   }
 
+  // A component is out of the @try whose content renders meanwhile, unless the content created its owner: without owner,
+  // or for one outside of it, it belongs to no lifecycle the @try holds, which would destroy it when a later part of the
+  // content throws. Its errors are then reported, as the ones of a component other code inserts
+  const ownerContext = owner ? owner() : null;
+  const tryScope = ownerContext !== null && isCollected(ownerContext) ? null : suspendTryScope();
   // The root of the component's own bindings: it is never a scope of identifiers, only the owner of their cleanup
   const context = _scope(null, ELEMENT_LAYOUT);
   // Held by the owner, when there is one, before the render, so that what a render failing halfway leaves is cleared along with the owner
   const holder: ScopeHolder = { scope: context };
-  if (owner) {
-    addCleanup(owner(), holder);
+  if (ownerContext !== null) {
+    addOwnCleanup(ownerContext, holder);
   }
 
   const { attributes, events, conditionalBindings, directives } = bindings;
-  const element = untracked(() => {
-    _renderDirectiveElement(options.target, context, null, { tagName: extended ?? selector, is: extended && selector, scope, attributes, events, conditionalBindings, directives, slot: HEADER });
-    // The element is the first node tracked by the context, the only one rendered in it
-    const element = context[HEADER] as Component;
-    // Appended once the directives are applied, as a template renders the children of a tag: they are not tracked, so they stay in the element
-    if (options.content?.length) {
-      element.append(...options.content);
-    }
+  let element: Component;
+  try {
+    element = untracked(() => {
+      _renderDirectiveElement(options.target, context, null, { tagName: extended ?? selector, is: extended && selector, scope, attributes, events, conditionalBindings, directives, slot: HEADER });
+      // The element is the first node tracked by the context, the only one rendered in it
+      const element = context[HEADER] as Component;
+      // Appended once the directives are applied, as a template renders the children of a tag: they are not tracked, so they stay in the element
+      if (options.content?.length) {
+        element.append(...options.content);
+      }
 
-    return element;
-  });
+      return element;
+    });
+  } finally {
+    if (tryScope !== null) {
+      resumeTryScope(tryScope);
+    }
+  }
 
   return {
     element,
@@ -118,6 +141,41 @@ export function _createComponent<
       clear(context);
     }
   };
+}
+
+/**
+ * Sets once the inputs `createComponent` gives a component, as the server does, which renders nothing reactive: the
+ * groups without condition, and the ones whose condition holds. The names are checked as in the browser (an input bound
+ * twice, by the name of its property while it declares an alias, a required one left out, a name that is no input).
+ *
+ * @param element - The element of the component.
+ * @param component - The class of the component.
+ * @param properties - The groups of inputs, as `createComponent` takes them.
+ * @throws As `createComponent`, for the inputs.
+ */
+export function _setCreatedInputs<Component extends CustomElement>(element: Component, component: Constructor<Component>, properties: CreateComponentOptions<Component, readonly CustomDirective[]>['properties']): void {
+  const { attributes, conditionalBindings } = collectBindings(component, properties, undefined);
+  setInputsOnce(element, attributes);
+  for (let i = 0; i < conditionalBindings.length; i++) {
+    const branch = conditionalBindings[i].branches[0];
+    if ((branch.condition as NoArgsFunction<unknown>)()) {
+      setInputsOnce(element, branch.attributes);
+    }
+  }
+}
+
+/**
+ * Sets inputs to the values their getters give now (see {@link _setCreatedInputs}).
+ *
+ * @param element - The element of the component.
+ * @param attributes - The inputs, with the getters of their values.
+ */
+function setInputsOnce(element: CustomElement, attributes: readonly Bindings['attributes'][number][]): void {
+  for (let i = 0; i < attributes.length; i++) {
+    const { name, value, setter } = attributes[i];
+    const read = (value as NoArgsFunction<unknown>)();
+    setter === _setReactiveExposedInput ? _updateExposedInput(element, name, read) : _updateInput(element, name, read);
+  }
 }
 
 /**
@@ -141,7 +199,7 @@ function collectBindings<Target extends CustomElement | CustomDirective>(target:
   const alwaysBound = new Set<string>();
 
   if (properties?.length) {
-    const exposedInputs = _resolveHostDirectives(target).inputs;
+    const exposedInputs = resolveHostDirectives(target).inputs;
     for (let i = 0; i < properties.length; i++) {
       const group = properties[i];
       const { attributes } = group.condition ? addBranch(bindings, group.condition) : bindings;
@@ -149,6 +207,11 @@ function collectBindings<Target extends CustomElement | CustomDirective>(target:
       for (let j = 0; j < names.length; j++) {
         const name = names[j];
         if (name === 'condition') {
+          // Bound as `condition`, an input could not be told from the condition of the group
+          if (DEV_MODE && (Object.hasOwn(getWebComponentMetadata(target)?.[INTERNAL_ALIAS_TO_ATTRIBUTE] ?? {}, name) || exposedInputs?.[name])) {
+            throw new Error(`${target.name} declares an input bound as "condition", which createComponent reads as the condition of its group: give the input an alias to bind it`);
+          }
+
           continue;
         }
 
@@ -156,7 +219,8 @@ function collectBindings<Target extends CustomElement | CustomDirective>(target:
         const exposed = !!exposedInputs?.[name];
         // Bound by its alias, set by the name of its property
         const property = exposed ? name : _toPropertyName(target, name);
-        if (bound.has(property)) {
+        // The mistakes of the code calling it are checked in development only
+        if (DEV_MODE && bound.has(property)) {
           throw new Error(`Property "${name}" is bound by more than one group`);
         }
 
@@ -186,6 +250,11 @@ function collectBindings<Target extends CustomElement | CustomDirective>(target:
         const name = names[j];
         // The names of the events of change of the models are template literals, which do not index the group as they are
         const listener = group[name as keyof typeof group];
+        // Named `condition`, an event could not be told from the condition of the group
+        if (DEV_MODE && name === 'condition' && getWebComponentMetadata(target)?.[INTERNAL_EVENTS]?.has(name)) {
+          throw new Error(`${target.name} declares an event named "condition", which createComponent reads as the condition of its group: listen to it with addEventListener`);
+        }
+
         if (name !== 'condition' && typeof name === 'string' && listener) {
           listeners.push({ name, handler: toTemplateHandler(listener as Function<[event: Event], unknown>) });
         }

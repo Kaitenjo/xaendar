@@ -1,9 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import type { Style } from '../../types/style.type';
 import type { XaendarConfig } from '../../types/xaendar-config.type';
 import type { XaendarLibraryConfig } from '../../types/xaendar-library-config.type';
 import type { XaendarProject } from '../../types/xaendar-project.type';
 import type { XaendarSsrConfig } from '../../types/xaendar-ssr-config.type';
+import { validateXaendarConfig } from '../xaendar-config-validation/xaendar-config-validation.utils';
 
 /**
  * The comment of `index.html` the HTML rendered on the server replaces, the one the dev server of the Vite plugin
@@ -14,11 +16,46 @@ export const SSR_OUTLET = '<!--xd-ssr-->';
 /**
  * Reads the configuration of the project in the working directory.
  *
+ * Exits the process with code `1` when the file cannot be read as JSON, or a field holds a value of another type (see
+ * `validateXaendarConfig`).
+ *
  * @returns The configuration, `undefined` when the project has no `xaendar.json`.
  */
 export function readXaendarConfig(): XaendarConfig | undefined {
   const path = resolve(process.cwd(), 'xaendar.json');
-  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf-8')) : undefined;
+  return existsSync(path) ? readConfigFile(path) : undefined;
+}
+
+/**
+ * Reads a `xaendar.json`, checked by `validateXaendarConfig`.
+ *
+ * Exits the process with code `1`, naming the file, when it cannot be read as JSON, or a field holds a value of another
+ * type.
+ *
+ * @param path - The path of the file.
+ * @returns The configuration.
+ */
+function readConfigFile(path: string): XaendarConfig {
+  let config: unknown;
+  try {
+    config = JSON.parse(readFileSync(path, 'utf-8'));
+  } catch (error) {
+    console.error(`✖  Cannot read ${path}: ${(error as Error).message}`);
+    process.exit(1);
+  }
+
+  return validateXaendarConfig(config, path);
+}
+
+/**
+ * Tells whether a project is a workspace: its `xaendar.json` declares a library in `libs`. A project whose `libs` is empty,
+ * its last library removed, is a project again, which `build` builds and whose specs `test` looks for in its root.
+ *
+ * @param config - The configuration of the project, if any.
+ * @returns Whether it declares a library.
+ */
+export function isWorkspace(config: XaendarConfig | undefined): boolean {
+  return !!config?.libs && Object.keys(config.libs).length > 0;
 }
 
 /**
@@ -39,6 +76,9 @@ export function assertNoLibraryStyles(name: string, library: XaendarLibraryConfi
  * Reads the project holding a directory: the nearest `xaendar.json`, walking up from it, as the commands working in any
  * folder of a project (or of a workspace) find it.
  *
+ * Exits the process with code `1` when the file cannot be read as JSON, or a field holds a value of another type (see
+ * `validateXaendarConfig`).
+ *
  * @param fromDir - The directory.
  * @returns The project, `undefined` when no `xaendar.json` is found up to the root of the file system.
  */
@@ -48,7 +88,7 @@ export function readProject(fromDir: string): XaendarProject | undefined {
     return undefined;
   }
 
-  return { dir: dirname(configPath), configPath, config: JSON.parse(readFileSync(configPath, 'utf-8')) };
+  return { dir: dirname(configPath), configPath, config: readConfigFile(configPath) };
 }
 
 /**
@@ -91,24 +131,26 @@ export function findXaendarConfigPath(dir: string): string | undefined {
 }
 
 /**
+ * Reads the stylesheet format of the project containing `path`, from the `generate.components.style` field of the
+ * nearest `xaendar.json` found walking up from it, a format `readProject` checked.
+ *
+ * @param path - A directory inside the project.
+ * @returns The format of the project, `css` when no `xaendar.json` or no field is found.
+ */
+export function readProjectStyle(path: string): Style {
+  return readProject(path)?.config.generate?.components?.style ?? 'css';
+}
+
+/**
  * Resolves the paths of the rendering on the server of the project in the working directory.
  *
- * Exits the process with code `1` when the entry is written with the extension of its module.
- *
- * @param ssr - The rendering on the server, as `xaendar.json` declares it.
- * @returns The absolute path of the entry, of the folder of the build of the server, and of the entry built there.
+ * @param ssr - The rendering on the server, as `xaendar.json` declares it: its entry is written without the extension
+ *   of its module, which `readXaendarConfig` checked.
+ * @returns The absolute path of the entry, and of the folder of the build of the server.
  */
-export function resolveSsrPaths({ entry, outDir = 'dist/server' }: XaendarSsrConfig): { entry: string, outDir: string, builtEntry: string } {
-  if (/\.[cm]?[jt]sx?$/.test(entry)) {
-    console.error(`✖  Invalid ssr entry "${entry}" in xaendar.json: write it without extension.`);
-    process.exit(1);
-  }
-
-  const absoluteOutDir = resolve(process.cwd(), outDir);
-  const name = entry.slice(Math.max(entry.lastIndexOf('/'), entry.lastIndexOf('\\')) + 1);
+export function resolveSsrPaths({ entry, outDir = 'dist/server' }: XaendarSsrConfig): { entry: string, outDir: string } {
   return {
     entry: resolve(process.cwd(), entry),
-    outDir: absoluteOutDir,
-    builtEntry: resolve(absoluteOutDir, `${name}.js`)
+    outDir: resolve(process.cwd(), outDir)
   };
 }

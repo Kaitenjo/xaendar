@@ -83,6 +83,16 @@ const VOID_ELEMENTS: ReadonlySet<string> = new Set(['area', 'base', 'br', 'col',
 const DROPPED_ELEMENTS: ReadonlySet<string> = new Set(['iframe', 'noembed', 'noframes', 'noscript', 'object', 'plaintext', 'script', 'style', 'template']);
 
 /**
+ * The most elements open one inside the other: an element opened deeper closes the innermost one first, so that the
+ * searches of the elements open (the implied ends) take a bounded time per tag. A browser nests no deeper either
+ * (Blink: 512).
+ *
+ * N.B. Deliberate: searching the elements open for each tag took a time quadratic in their number, and an HTML from a user
+ * (`<div>` 80,000 times, 400 KB) blocked the event loop of the server for 30 s at each request of the page.
+ */
+const MAX_DEPTH = 512;
+
+/**
  * A sanitization of an HTML: reads it token by token (see `HtmlTokenizer`) and writes again only the elements and the
  * attributes the policy keeps, the content of an element removed taking its place, but for the elements of
  * `DROPPED_ELEMENTS`, removed with their content. The comments, the doctypes and the processing instructions are always
@@ -112,6 +122,11 @@ export class HtmlSanitization {
    * The elements open, from the outermost.
    */
   private readonly _open = new Array<string>();
+  /**
+   * How many elements of each name are open, so that an end tag or a start tag closing an element not open searches
+   * nothing.
+   */
+  private readonly _openCounts = new Map<string, number>();
   /**
    * The element removed with its content being skipped, `null` outside of one.
    */
@@ -211,12 +226,23 @@ export class HtmlSanitization {
       this._closeImplied(impliedEnd);
     }
 
+    const opens = !VOID_ELEMENTS.has(name) && !tokenizer.selfClosing;
+    if (opens && this._open.length === MAX_DEPTH) {
+      this._closeFrom(MAX_DEPTH - 1);
+    }
+
     this._output = `${this._output}<${name}${this._writeAttributes(name, tokenizer.attributes)}>`;
-    if (VOID_ELEMENTS.has(name)) {
+    if (!opens) {
+      // A non-void element closing itself is written empty
+      if (!VOID_ELEMENTS.has(name)) {
+        this._output = `${this._output}</${name}>`;
+      }
+
       return;
     }
 
-    tokenizer.selfClosing ? this._output = `${this._output}</${name}>` : this._open.push(name);
+    this._open.push(name);
+    this._openCounts.set(name, (this._openCounts.get(name) ?? 0) + 1);
   }
 
   /**
@@ -252,9 +278,8 @@ export class HtmlSanitization {
    * @param name - The name of the end tag.
    */
   private _writeEndTag(name: string): void {
-    const index = this._open.lastIndexOf(name);
-    if (index !== -1) {
-      this._closeFrom(index);
+    if (this._openCounts.get(name)) {
+      this._closeFrom(this._open.lastIndexOf(name));
     }
   }
 
@@ -264,6 +289,10 @@ export class HtmlSanitization {
    * @param impliedEnd - The elements the start tag closes, and the ones the search stops at.
    */
   private _closeImplied({ closes, scope }: ImpliedEnd): void {
+    if (!this._isAnyOpen(closes)) {
+      return;
+    }
+
     for (let i = this._open.length - 1; i >= 0; i--) {
       const open = this._open[i];
       if (closes.has(open)) {
@@ -284,8 +313,26 @@ export class HtmlSanitization {
    */
   private _closeFrom(index: number): void {
     while (this._open.length > index) {
-      this._output = `${this._output}</${this._open.pop()}>`;
+      const name = this._open.pop()!;
+      this._openCounts.set(name, this._openCounts.get(name)! - 1);
+      this._output = `${this._output}</${name}>`;
     }
+  }
+
+  /**
+   * Tells whether an element of one of some names is open.
+   *
+   * @param names - The names.
+   * @returns `true` when one is.
+   */
+  private _isAnyOpen(names: ReadonlySet<string>): boolean {
+    for (const name of names) {
+      if (this._openCounts.get(name)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /**

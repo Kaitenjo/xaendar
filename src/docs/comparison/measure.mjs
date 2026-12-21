@@ -20,7 +20,7 @@ import { gzipSync } from 'node:zlib';
 /**
  * The pages measured, by the folder of their build.
  */
-const FRAMEWORKS = ['angular', 'lit', 'react', 'xaendar'];
+const FRAMEWORKS = ['angular', 'fast', 'lit', 'react', 'stencil', 'svelte', 'vue', 'xaendar'];
 
 /**
  * The CPU throttling rates the pages are measured with: the machine as it is, and four times slower, as a mid-range
@@ -55,7 +55,7 @@ const SELECTED_ROW = 500;
 /**
  * Code run in every page before its own: records the time of the first frame showing the 1,000 rows of the table,
  * and defines the helpers the measures call. The elements are searched through the shadow roots too, where the
- * Xaendar components render.
+ * components of FAST, Lit, Stencil and Xaendar render.
  */
 const PAGE_HELPERS = () => {
   const all = (root, selector, found = []) => {
@@ -117,13 +117,13 @@ const PAGE_HELPERS = () => {
 };
 
 /**
- * Serves the builds of the pages.
+ * Serves the builds of the pages at their path in the site (`/comparison/<name>/`), the base their page declares.
  *
  * @returns The server, listening on a free port.
  */
 function serve() {
   const server = createServer((request, response) => {
-    const path = join(BUILDS, decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
+    const path = join(BUILDS, decodeURIComponent(new URL(request.url, 'http://localhost').pathname).replace(/^\/comparison\//, '/'));
     try {
       const body = readFileSync(path);
       // Isolated from other origins, as `performance.measureUserAgentSpecificMemory()` requires
@@ -228,7 +228,7 @@ try {
     // The runs of the pages alternate with one another's, so that a slower moment of the machine weighs on all of them
     for (let i = 0; i < runs; i++) {
       for (const framework of FRAMEWORKS) {
-        measured[framework].push(await measureRun(browser, `http://localhost:${server.address().port}/${framework}/index.html`, rate));
+        measured[framework].push(await measureRun(browser, `http://localhost:${server.address().port}/comparison/${framework}/index.html`, rate));
         console.log(framework, i)
       }
     }

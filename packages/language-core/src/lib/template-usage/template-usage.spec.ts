@@ -52,7 +52,9 @@ describe('getTemplateUsage', () => {
       ['an element of a scope', '<legacy:x-child></x-child>', 'renders <legacy:x-child>, an element of a scope'],
       ['a signal of a module', '{ count() }', 'reads the signal count of a module'],
       ['a global only the browser has', '{ document.title }', 'reads the global document'],
-      ['a global guarded by typeof', '{ typeof document }', 'reads the global document']
+      ['a global guarded by typeof', '{ typeof document }', 'reads the global document'],
+      ['a signal of a module in a value of a @case', '@switch (kind) { @case (1, count()) { } }', 'reads the signal count of a module'],
+      ['a global only the browser has in a value of a @case', '@switch (width) { @case (innerWidth) { } }', 'reads the global innerWidth']
     ])('finds %s', (_case, source, logic) => {
       expect(usageOf(source, [], [symbol('count', true)]).logic).toBe(logic);
     });
@@ -89,7 +91,8 @@ describe('getTemplateUsage', () => {
       ['a value nested in a reactive @if', '<x-child @if (open()) { @if (other) { label="a" } }></x-child>'],
       ['the item of a @for', '@for (item of items; track item) { <x-child label="{ item.name }"></x-child> }'],
       ['a @let', '@let name = title;<x-child label="{ name }"></x-child>'],
-      ['a parameter of a template', '<template row(value: string)><x-child label="{ value }"></x-child></template>']
+      ['a parameter of a template', '<template row(value: string)><x-child label="{ value }"></x-child></template>'],
+      ['the error of the @error of an @await', '@await (LIMIT) { } @error (failure) { <x-child label="{ failure }"></x-child> } @await (LIMIT) { } @error { }']
     ])('tells an input depends on a signal through %s', (_case, source) => {
       expect(firstUsage(source, ['total']).reactiveInputs).toBe(true);
     });
@@ -123,10 +126,18 @@ describe('getTemplateUsage', () => {
       ['the @placeholder of a @defer', '@defer (idle) { } @placeholder { <x-child></x-child> }'],
       ['the @loading of a @defer', '@defer (idle) { } @loading { <x-child></x-child> }'],
       ['the @error of a @defer', '@defer (idle) { } @error { <x-child></x-child> }'],
+      ['an @await of a resource', '@await (user) { <x-child></x-child> }'],
+      ['the @loading of an @await', '@await (user) { } @loading { <x-child></x-child> }'],
+      ['the @error of an @await', '@await (user) { } @error { <x-child></x-child> }'],
+      ['an @await of a constant, a resource of a module', '@await (LIMIT) { <x-child></x-child> }'],
+      ['an @await of the resource of a member', '@await (store.user) { <x-child></x-child> }'],
       ['an element in a reactive @if', '@if (open()) { <div><x-child></x-child></div> }'],
-      ['a constant @if in a reactive one', '@if (open()) { @if (other) { <x-child></x-child> } }']
+      ['a constant @if in a reactive one', '@if (open()) { @if (other) { <x-child></x-child> } }'],
+      ['a @case reading a signal', '@switch (true) { @case (open()) { <x-child></x-child> } }'],
+      ['a @switch another @case of which reads a signal', '@switch (kind) { @case (1, open()) { } @case (2) { <x-child></x-child> } }'],
+      ['a @case reading a variable of the template', '@let limit = size; @switch (kind) { @case (limit) { <x-child></x-child> } }']
     ])('tells the browser may create a component in %s', (_case, source) => {
-      expect(firstUsage(source).dynamic).toBe(true);
+      expect(firstUsage(source, ['user']).dynamic).toBe(true);
     });
 
     it.each([
@@ -134,7 +145,9 @@ describe('getTemplateUsage', () => {
       ['the @else of a constant @if', '@if (open) { } @else { <x-child></x-child> }'],
       ['a constant @for', '@for (item of items; track item) { <x-child></x-child> }'],
       ['a constant @switch', '@switch (kind) { @case (1) { <x-child></x-child> } }'],
-      ['a @hydrate', '@hydrate (idle) { <x-child></x-child> }']
+      ['a constant @switch with constant values', '@switch (kind) { @case (1, LIMIT) { <x-child></x-child> } @default { } }'],
+      ['a @hydrate', '@hydrate (idle) { <x-child></x-child> }'],
+      ['a <template> of an <svg>, which has no content', '<svg><template><foreignObject><x-child></x-child></foreignObject></template></svg>']
     ])('tells the server is the only one rendering a component in %s', (_case, source) => {
       expect(firstUsage(source).dynamic).toBe(false);
     });

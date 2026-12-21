@@ -26,9 +26,7 @@
 <h2>
   { t(i18n.translations(), 'pages.tools.languageService.syntaxHighlighting.title') }
 </h2>
-<p>
-  { t(i18n.translations(), 'pages.tools.languageService.syntaxHighlighting.p1') }
-</p>
+<p @@htmlTranslation(key="pages.tools.languageService.syntaxHighlighting.p1") />
 <docs-code snippet="tools/language-grammar.txt" />
 
 <h2>
@@ -52,9 +50,8 @@
   </h2>
   <docs-callout @@htmlTranslation(key="pages.tools.languageService.edgeCases.callout1.body") kind="edge"
     heading="{i18n.translations().pages.tools.languageService.edgeCases.callout1.heading}" />
-  <docs-callout kind="edge" heading="{i18n.translations().pages.tools.languageService.edgeCases.callout2.heading}">
-    { t(i18n.translations(), 'pages.tools.languageService.edgeCases.callout2.body') }
-  </docs-callout>
+  <docs-callout @@htmlTranslation(key="pages.tools.languageService.edgeCases.callout2.body") kind="edge"
+    heading="{i18n.translations().pages.tools.languageService.edgeCases.callout2.heading}" />
 </section>
 
 <h2>

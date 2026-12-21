@@ -19,18 +19,22 @@ describe('resolveExpression', () => {
     };
     const columns = (expression: string, segments: LineMapping[]) => segments.map(({ columnStart, columnEnd, original }) => [expression.slice(columnStart, columnEnd), original.start, original.end]);
 
-    it('maps every resolved identifier and every piece copied verbatim, without changing the expression', () => {
+    it('maps every resolved identifier and every piece copied verbatim, then the whole access of an identifier and each node holding one onto its span', () => {
       const { expression, segments } = collect('a.b + c', 10);
 
       expect(expression).toBe('root.a.b + root.c');
       expect(columns(expression, segments)).toEqual([
         ['a', 10, 11],
+        ['root.a', 10, 11],
         ['.', 11, 12],
         ['b', 12, 13],
+        ['root.a.b', 10, 13],
         [' ', 13, 14],
         ['+', 14, 15],
         [' ', 15, 16],
-        ['c', 16, 17]
+        ['c', 16, 17],
+        ['root.c', 16, 17],
+        ['root.a.b + root.c', 10, 17]
       ]);
     });
 
@@ -67,10 +71,13 @@ describe('resolveExpression', () => {
       expect(expression).toBe('(root.user(), __if0_user).name');
       expect(columns(expression, segments)).toEqual([
         ['user', 4, 8],
+        ['root.user', 4, 8],
         ['()', 8, 10],
+        ['root.user()', 4, 10],
         ['(root.user(), __if0_user)', 4, 10],
         ['.', 10, 11],
-        ['name', 11, 15]
+        ['name', 11, 15],
+        ['(root.user(), __if0_user).name', 4, 15]
       ]);
     });
 
@@ -145,6 +152,44 @@ describe('resolveExpression', () => {
     expect(expression).toBe('root.format(root.value as Row)');
     expect(segments).toContainEqual({ columnStart: 26, columnEnd: 29, original: { start: 18, end: 21 } });
     expect(resolve('Math.max(1 as number)', undefined, { preserveTypeScript: true })).toEqual({ expression: 'Math.max(1 as number)' });
+  });
+
+  describe('literals written on several lines', () => {
+    it.each([
+      ['a line break of a template literal', '`a\n  b`', '`a\\n  b`'],
+      ['a \\r\\n and a \\r of a template literal, read as \\n', '`a\r\n  b\rc`', '`a\\n  b\\nc`'],
+      ['the line breaks of every part of a template literal', '`a\n${1}\n${2}\nb`', '`a\\n${1}\\n${2}\\nb`'],
+      ['a line continuation of a template literal', '`a\\\n  b`', '`a  b`'],
+      ['a line continuation of a string', '\'a\\\r\n  b\'', '\'a  b\''],
+      ['a line continuation after an escaped \\', '\'a\\\\\\\u2028b\'', '\'a\\\\b\''],
+      ['a line break after an escaped \\', '`a\\\\\n`', '`a\\\\\\n`'],
+      ['a $ and a { a line continuation separates, the { escaped', '`a $\\\n{x}`', '`a $\\{x}`'],
+      ['a $ and a { line continuations of a string separate', '\'$\\\r\n\\\n{\'', '\'$\\{\''],
+      ['a \\0 and a digit a line continuation separates, the \\0 written \\x00', '\'\\0\\\n1\'', '\'\\x001\''],
+      ['a \\0 and a digit line continuations of a template literal separate', '`\\0\\\n\\\u20288`', '`\\x008`'],
+      ['a 0 after an escaped \\ and a digit', '`\\\\0\\\n1`', '`\\\\01`']
+    ])('writes on one line %s, keeping its value: the code is indented line by line', (_description, source, expression) => {
+      expect(resolve(source)).toEqual({ expression });
+      expect(eval(expression)).toBe(eval(source));
+    });
+
+    it('writes on one line the literals of a subtree resolving no identifier, the rest as written', () => {
+      expect(resolve('[`a\nb`, 1 + // one\n 2, \'c\']')).toEqual({ expression: '[`a\\nb`, 1 + // one\n 2, \'c\']' });
+    });
+
+    it('writes on one line the literals of a subtree resolving identifiers', () => {
+      expect(resolve('`a\n${label}`')).toEqual({ expression: '`a\\n${this.label}`' });
+    });
+
+    it('copies the strings of a tagged template as written, which its tag reads, but not a literal of its substitutions', () => {
+      expect(resolve('String.raw`a\\\u2028${x}`')).toEqual({ expression: 'String.raw`a\\\u2028${this.x}`' });
+      expect(resolve('String.raw`\\0\\\u20281${x}$\\\u2029{${x}`')).toEqual({ expression: 'String.raw`\\0\\\u20281${this.x}$\\\u2029{${this.x}`' });
+      expect(resolve('String.raw`a${\n  x\n}b${`c\nd`}e`')).toEqual({ expression: 'String.raw`a${\n  this.x\n}b${`c\\nd`}e`' });
+    });
+
+    it('keeps the literals as written when asked to keep the TypeScript, for the type-check, mapped line by line', () => {
+      expect(resolve('`a\n  b`', undefined, { preserveTypeScript: true })).toEqual({ expression: '`a\n  b`' });
+    });
   });
 
   it('resolves signal class fields as reactive this-members', () => {
@@ -240,10 +285,6 @@ describe('resolveExpression', () => {
     expect(resolve('b + c', context).reactive).toBeUndefined();
   });
 
-  it('ignores identifiers with an empty name produced by error recovery', () => {
-    expect(resolve('a.').expression).toBe('this.a.');
-  });
-
   it('reads a narrowed signal called without arguments through its constant, after the call, leaving its other reads untouched', () => {
     const context = new GeneratorContext(cache);
     context.addSignalClassField('user');
@@ -321,6 +362,24 @@ describe('identifier helpers', () => {
     const node = { tagName: 'my-element' } as ElementNode;
     expect(getElementIdentifier(node, ROOT_NODE, '0')).toBe('my_element0');
     expect(getElementIdentifier(node, 'div0', '1')).toBe('div0__my_element1');
+  });
+
+  it('gives different nodes different identifiers, whatever their tags and indexes', () => {
+    const identifier = (tagName: string, index: string, parent = ROOT_NODE) => getElementIdentifier({ tagName } as ElementNode, parent, index);
+    const identifiers = [
+      identifier('x-a1', '0'), identifier('x-a', '10'), identifier('x-a', '1_0'), identifier('x-a1-', '0'),
+      identifier('x-a', '0'), identifier('x.a', '0'), identifier('x_a', '0'), identifier('x:a', '0'), identifier('x$a', '0'),
+      identifier('a--b', '0'), identifier('b', '0', identifier('a', '0')), identifier('h1', '0'), identifier('h', '10'),
+      identifier('x-\u00b7', '0'), identifier('x-\u{1F600}', '0'), identifier('x-$1', '0'), identifier('x-$', '10')
+    ];
+
+    expect(new Set(identifiers).size).toBe(identifiers.length);
+    expect(identifiers.slice(0, 4)).toEqual(['x_a1$0', 'x_a10', 'x_a1_0', 'x_a1_$0']);
+    expect(identifiers.slice(5, 13)).toEqual(['x$oa0', 'x$ua0', 'x$qa0', 'x$za0', 'a_$mb0', 'a0__b0', 'h1$0', 'h10']);
+    expect(identifiers[14]).toBe('x_$x1f600x0');
+    for (const name of identifiers) {
+      expect(() => new Function(`let ${name};`)).not.toThrow();
+    }
   });
 
   it('builds text identifiers with a default prefix', () => {

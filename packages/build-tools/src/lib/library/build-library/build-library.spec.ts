@@ -5,7 +5,8 @@ vi.mock('vite', () => ({
 }));
 
 vi.mock('node:fs', () => ({
-  existsSync: vi.fn()
+  existsSync: vi.fn(),
+  realpathSync: { native: vi.fn() }
 }));
 
 vi.mock('node:fs/promises', () => ({
@@ -33,6 +34,7 @@ vi.mock('../library-build-config/library-build-config.utils', () => ({
 }));
 
 vi.mock('../library-declarations/library-declarations.utils', () => ({
+  checkLibraryDeclarations: vi.fn(),
   emitLibraryDeclarations: vi.fn()
 }));
 
@@ -47,14 +49,14 @@ vi.mock('../library-package/library-package.utils', () => ({
 }));
 
 import { disposeLanguageService } from '@xaendar/language-core';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'vite';
 import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata-registry';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
-import { emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
+import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 import { buildLibrary } from './build-library';
@@ -86,6 +88,7 @@ const EXTERNAL = () => false;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.spyOn(process, 'cwd').mockReturnValue('/ws');
   vi.mocked(readFile).mockResolvedValue('{ "name": "@acme/ui", "version": "1.4.0" }');
   vi.mocked(createLibraryProgram).mockReturnValue(PROGRAM as never);
   vi.mocked(analyzeLibrary).mockResolvedValue(ANALYSIS as never);
@@ -106,11 +109,59 @@ describe('buildLibrary()', () => {
     expect(createLibraryManifest).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, ANALYSIS, PROGRAM, library, '1.2.0');
     expect(createLibraryBuildConfig).toHaveBeenCalledExactlyOnceWith(library, plugins, ANALYSIS, OUT_DIR, EXTERNAL, false);
     expect(build).toHaveBeenCalledExactlyOnceWith({ server: false });
-    expect(emitLibraryDeclarations).toHaveBeenCalledWith(PROGRAM, `${ROOT}/src`);
-    expect(createLibraryPackageJson).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, ANALYSIS, false, '1.2.0');
+    const xaendarPackages = vi.mocked(createExternalMatcher).mock.calls[0][1];
+    expect(createExternalMatcher).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, new Set());
+    expect(emitLibraryDeclarations).toHaveBeenCalledWith(PROGRAM, `${ROOT}/src`, xaendarPackages);
+    expect(vi.mocked(emitLibraryDeclarations).mock.calls[0][2]).toBe(xaendarPackages);
+    expect(createLibraryPackageJson).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, ANALYSIS, false, '1.2.0', xaendarPackages);
+    expect(vi.mocked(createLibraryPackageJson).mock.calls[0][4]).toBe(xaendarPackages);
     expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/xaendar-manifest.json`, '{\n  "schemaVersion": 1\n}\n', 'utf-8');
     expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/package.json`, '{\n  "name": "@acme/ui"\n}\n', 'utf-8');
     expect(copyFile).toHaveBeenCalledExactlyOnceWith(`${ROOT}/README.md`, `${OUT_DIR}/README.md`);
+  });
+
+  it('refuses a folder of the package the build would empty holding the library or the workspace, or outside the workspace', async () => {
+    for (const outDir of ['/ws/libraries/ui', '/ws/libraries', '.', '/', '/elsewhere/ui', '/ws-other']) {
+      await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir, xaendarVersion: '1.2.0' }), outDir).rejects.toThrow('the build empties it first');
+    }
+
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '.', xaendarVersion: '1.2.0' })).rejects.toThrow('The outDir /ws of the library /ws/libraries/ui holds its sources or the workspace');
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/elsewhere', xaendarVersion: '1.2.0' })).rejects.toThrow('is outside the workspace');
+    expect(build).not.toHaveBeenCalled();
+    expect(readFile).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['names another package', '{ "name": "@acme/components", "version": "1.4.0" }', 'its package.json names the package @acme/components'],
+    ['names no package', '{ "version": "1.4.0" }', 'its package.json names no package']
+  ])('refuses a library whose package.json %s, before writing anything', async (_, packageJson, message) => {
+    vi.mocked(readFile).mockResolvedValueOnce(packageJson);
+
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' })).rejects.toThrow(`The library ${ROOT} is named @acme/ui, but ${message}: the applications install it by the name of its package.json, which its manifest records. Give the library in libs of xaendar.json and its package.json the same name`);
+    expect(createLibraryProgram).not.toHaveBeenCalled();
+    expect(build).not.toHaveBeenCalled();
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it('refuses a folder of the package written through a link to the library, comparing real paths', async () => {
+    const links: Record<string, string> = { '/ws': '/ws', '/ws/libraries/ui': '/ws/libraries/real-ui', '/ws/libraries/real-ui': '/ws/libraries/real-ui' };
+    vi.mocked(existsSync).mockImplementation(path => Object.hasOwn(links, path as string));
+    vi.mocked(realpathSync.native).mockImplementation((path => links[path as string]) as typeof realpathSync.native);
+
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/real-ui', outDir: '/ws/libraries/ui', xaendarVersion: '1.2.0' })).rejects.toThrow('The outDir /ws/libraries/real-ui of the library /ws/libraries/real-ui holds its sources or the workspace');
+    expect(readFile).not.toHaveBeenCalled();
+  });
+
+  it('checks its declarations before the builds empty the folder of the package, which a failure leaves as it is', async () => {
+    vi.mocked(checkLibraryDeclarations).mockImplementationOnce(() => {
+      throw new Error('TS5051');
+    });
+
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' })).rejects.toThrow('TS5051');
+
+    expect(checkLibraryDeclarations).toHaveBeenCalledWith(PROGRAM);
+    expect(build).not.toHaveBeenCalled();
+    expect(writeFile).not.toHaveBeenCalled();
   });
 
   it('builds the library for the server too when it renders there', async () => {
@@ -118,10 +169,11 @@ describe('buildLibrary()', () => {
 
     expect(build).toHaveBeenNthCalledWith(1, { server: false });
     expect(build).toHaveBeenNthCalledWith(2, { server: true });
-    expect(createLibraryPackageJson).toHaveBeenCalledWith(expect.anything(), ANALYSIS, true, '1.2.0');
+    expect(createLibraryPackageJson).toHaveBeenCalledWith(expect.anything(), ANALYSIS, true, '1.2.0', new Set());
   });
 
   it('forgets what an earlier build registered, and reads the libraries of the workspace it depends on from their builds', async () => {
+    vi.mocked(readFile).mockResolvedValueOnce('{ "name": "charts", "version": "1.0.0" }');
     await buildLibrary({ name: 'charts', root: '/ws/libraries/charts', outDir: '/ws/dist/charts', dependencies: { '@acme/ui': '/ws/dist/ui' }, xaendarVersion: '1.2.0' });
 
     expect(clearMetadataRegistry).toHaveBeenCalledOnce();
@@ -131,7 +183,7 @@ describe('buildLibrary()', () => {
   });
 
   it('writes the declarations typing its elements when the library defines some', async () => {
-    const elements = [{ selector: 'ui-card', local: 'Card', className: 'Card', module: 'card/card' }];
+    const elements = [{ selector: 'ui-card', local: 'Card', className: 'Card', module: 'card/card', type: 'Card' }];
     vi.mocked(collectLibraryElements).mockReturnValueOnce(undefined).mockReturnValueOnce(elements);
 
     await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
@@ -140,5 +192,32 @@ describe('buildLibrary()', () => {
     await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
     expect(collectLibraryElements).toHaveBeenCalledWith(ANALYSIS);
     expect(writeLibraryElementTypes).toHaveBeenCalledExactlyOnceWith(OUT_DIR, ANALYSIS, elements);
+  });
+
+  it('runs builds started together one after the other, in the order of the calls, the compiler keeping its registries for the process', async () => {
+    let finish!: () => void;
+    vi.mocked(build).mockReturnValueOnce(new Promise(resolve => finish = () => resolve(undefined as never)));
+    vi.mocked(readFile).mockResolvedValueOnce('{ "name": "@acme/ui", "version": "1.4.0" }').mockResolvedValueOnce('{ "name": "charts", "version": "1.0.0" }');
+
+    const first = buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+    const second = buildLibrary({ name: 'charts', root: '/ws/libraries/charts', outDir: '/ws/dist/charts', xaendarVersion: '1.2.0' });
+    await vi.waitFor(() => expect(build).toHaveBeenCalledOnce());
+    expect(clearMetadataRegistry).toHaveBeenCalledOnce();
+    expect(createLibraryProgram).toHaveBeenCalledOnce();
+
+    finish();
+    await first;
+    await second;
+    expect(clearMetadataRegistry).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(createLibraryProgram).mock.calls.map(([library]) => library.name)).toEqual(['@acme/ui', 'charts']);
+  });
+
+  it('runs a build once the one before failed', async () => {
+    const failed = buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/elsewhere', xaendarVersion: '1.2.0' });
+    const built = buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+
+    await expect(failed).rejects.toThrow('is outside the workspace');
+    await expect(built).resolves.toBeUndefined();
+    expect(build).toHaveBeenCalledOnce();
   });
 });

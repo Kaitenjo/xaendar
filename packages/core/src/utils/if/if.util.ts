@@ -1,23 +1,10 @@
-import { _SSR_MARKERS, BRANCH, CONTENT, POSITION } from '../../costants';
+import { _SSR_MARKERS, MAX_BLOCK_RENDERS } from '../../costants';
 import { untracked } from '../../signals';
-import { _bindSite } from '../../signals/effect/effect';
 import type { _Context } from '../../types/context.type';
 import type { BlockConfig } from '../../types/if/block-config.type';
-import type { Branch } from '../../types/if/branch.type';
-import type { InlineBranch } from '../../types/inline-branch.type';
-import type { NodeBlock } from '../../types/node-block.type';
-import type { NodeStrategy } from '../../types/node-strategy.type';
-import { blockAnchor, blockParent, clear, clearInline, containerSlot, getNodeStrategy, renderInline } from '../context/context.util';
+import { openBlock, showBranch } from '../branch/branch.util';
 import { _selectBranchIndex } from '../select-branch/select-branch.util';
-
-/**
- * The block an `@if` opened, read by its first run, which adopts the nodes of the server (see {@link showBranch}).
- *
- * N.B. Deliberate, to save memory: the first run is synchronous, inside `_if`, so the block travels through a variable
- * of the module, set by `_if` and read at once, instead of the state of the block: what it says of the server (the
- * detail of its marker) is read only by the first run, and its anchor is kept in the container. Do not keep the block.
- */
-let openedBlock: NodeBlock | null = null;
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
  * Renders an `@if` / `@else if` / `@else` chain: the first branch, in order, whose condition holds, none when no
@@ -47,16 +34,7 @@ let openedBlock: NodeBlock | null = null;
  *   through it.
  */
 export function _if(parentNode: HTMLElement, parentContext: _Context, referenceNode: Comment | null, config: BlockConfig, kind: string = _SSR_MARKERS.if): void {
-  const block = getNodeStrategy(parentContext).block(parentContext, parentNode, referenceNode, 'if', kind, config.last, config.slot);
-  const container = containerSlot(parentContext, config.container);
-  parentContext[container + BRANCH] = -1;
-  parentContext[container + POSITION] = block.anchor ?? parentNode;
-  openedBlock = block;
-  try {
-    _bindSite(parentContext, config, undefined, _runIf);
-  } finally {
-    openedBlock = null;
-  }
+  openBlock(parentNode, parentContext, referenceNode, config, 'if', kind, _runIf);
 }
 
 /**
@@ -68,70 +46,36 @@ export function _if(parentNode: HTMLElement, parentContext: _Context, referenceN
  * @param config - The block.
  */
 export function _runIf(context: _Context, _target: unknown, config: BlockConfig): void {
+  let selected = selectBranch(context, config);
+  /*
+    The branch rendered may write what the conditions read (an input of its component, an `onInit`): the effect running
+    is not notified of a write made during its own run, so they are read again, tracked, after each render, the first
+    one included (reading the effect again once watched, `_runBinding` does not run it again for a write of its own
+    run): only after a render, so that a run keeping its branch evaluates them once
+  */
+  for (let renders = 1; untracked(() => showBranch(context, config, selected)); renders++) {
+    const again = selectBranch(context, config);
+    if (again === selected) {
+      return;
+    }
+
+    if (renders === MAX_BLOCK_RENDERS) {
+      throw new Error(DEV_MODE ? `An @if or a @switch rendered ${MAX_BLOCK_RENDERS} times in a row: the content of each branch changes the conditions selecting another one` : '@if: endless renders');
+    }
+
+    selected = again;
+  }
+}
+
+/**
+ * Selects the branch of an `@if` or a `@switch`.
+ *
+ * @param context - The context holding the block.
+ * @param config - The block.
+ * @returns The index of the branch selected, `null` when none is.
+ */
+function selectBranch(context: _Context, config: BlockConfig): number | null {
   // The @default of a @switch holds only when no @case does, wherever it is written
   const index = _selectBranchIndex(config, context, true);
-  const selected = index === -1 ? null : index;
-  untracked(() => showBranch(context, config, selected));
-}
-
-/**
- * Renders the branch selected, when it is not the one rendered already. The first render, run synchronously by
- * {@link _if}, gets its nodes with the strategy of the context: in a hydration, it adopts the ones of the server.
- *
- * @param context - The context holding the block.
- * @param config - The block.
- * @param selected - The index of the branch to render, `null` to render none.
- */
-function showBranch(context: _Context, config: BlockConfig, selected: number | null): void {
-  const container = containerSlot(context, config.container);
-  const active = context[container + BRANCH] as number | null;
-  if (active === -1) {
-    const block = openedBlock!;
-    openedBlock = null;
-    const nodeStrategy = getNodeStrategy(context);
-    const parentNode = blockParent(context[container + POSITION] as Node);
-    // The marker of the server holds the index of the branch it rendered, none when it rendered none
-    renderBranch(context, config, container, selected, nodeStrategy.adopt(parentNode, block, selected === null ? '' : `${selected}`));
-    nodeStrategy.close(parentNode, block);
-  } else if (active !== selected) {
-    renderBranch(context, config, container, selected, getNodeStrategy(context));
-  }
-}
-
-/**
- * Destroys the active branch, if any, and renders the selected one, if any, getting its nodes with a strategy: its
- * context, or the branch itself when it renders inline, is held by the container of the block.
- *
- * @param context - The context holding the block.
- * @param config - The block.
- * @param container - The first slot of the container of the block.
- * @param selected - The index of the branch to render, `null` to render none.
- * @param nodeStrategy - The strategy the branch gets its nodes with.
- */
-function renderBranch(context: _Context, config: BlockConfig, container: number, selected: number | null, nodeStrategy: NodeStrategy): void {
-  const position = context[container + POSITION] as Node;
-  const parentNode = blockParent(position) as HTMLElement;
-  const shown = context[container + CONTENT] as _Context | InlineBranch | null | undefined;
-  // The nodes of the branch registered with `onLeave` leave while the selected one is inserted at the anchor
-  if (Array.isArray(shown)) {
-    clear(shown, true, context);
-  } else if (shown) {
-    clearInline(context, shown, true, parentNode, true);
-  }
-
-  context[container + BRANCH] = selected;
-  context[container + CONTENT] = null;
-  if (selected === null) {
-    return;
-  }
-
-  const branch: Branch = config.branches[selected];
-  const anchor = blockAnchor(position);
-  if (branch.base === undefined) {
-    context[container + CONTENT] = branch.block(parentNode, context, anchor, nodeStrategy);
-  } else {
-    // Held before it renders, so that clearing the context empties what a render failing halfway leaves
-    context[container + CONTENT] = branch;
-    renderInline(context, branch as Branch & InlineBranch, parentNode, anchor, nodeStrategy);
-  }
+  return index === -1 ? null : index;
 }

@@ -1,19 +1,20 @@
-import { BRANCH, COMPONENT, CONTENT, HEADER, PARENT, POSITION } from '../../costants';
+import { BRANCH, COMPONENT, CONTENT, HEADER, LAYOUT, PARENT, POSITION } from '../../costants';
 import { _bindSite } from '../../signals/effect/effect';
 import { untracked } from '../../signals/untracked';
 import type { _BoundTemplate } from '../../types/bound-template.type';
 import type { _Context } from '../../types/context.type';
+import type { Effect } from '../../types/effect.type';
 import type { LetBinding } from '../../types/let-binding.type';
 import type { RenderTemplateConfig } from '../../types/render-template-config.type';
 import type { _Template } from '../../types/template.type';
-import { _declare, blockAnchor, blockParent, clear, containerSlot, getNodeStrategy, refresh, update } from '../context/context.util';
+import { _declare, blockAnchor, blockParent, clear, containerSlot, endBlockRender, getNodeStrategy, holdInstance, refresh, startBlockRender, update } from '../context/context.util';
 import { _let } from '../let/let.util';
 
 /**
  * The values of the arguments of a `@render` passing none, shared by every one of them: the function rendering the
  * instance only reads them.
  */
-const NO_ARGUMENTS: readonly unknown[] = Object.freeze([]);
+const NO_ARGUMENTS: readonly unknown[] = /* @__PURE__ */ Object.freeze([]);
 
 /**
  * The templates read as values from each scope declaring them (see {@link _templateRef}): one, or an array of them.
@@ -22,9 +23,10 @@ const boundTemplates = new WeakMap<_Context, _BoundTemplate | _BoundTemplate[]>(
 
 /**
  * Declares a parameter with a default value in the context of an instance of a template: the value of its argument, or,
- * when the `@render` leaves the argument out, its default value, computed as the value of a `@let` (see `_let`), so that
- * it is computed again when a signal or another parameter it reads changes. An argument passed as `undefined` is not
- * left out: the parameter holds `undefined`.
+ * when the `@render` leaves the argument out or passes `undefined`, as a JavaScript function takes it, and as the
+ * type-check reads it, its default value, computed as the value of a `@let` (see `_let`), so that it is computed again
+ * when a signal or another parameter it reads changes. A later argument giving a value stops it, one giving `undefined`
+ * computes it again (see `updateInstance`).
  *
  * @param context - The context of the instance.
  * @param params - The values of the arguments the `@render` passes, in the order of the parameters.
@@ -34,9 +36,9 @@ const boundTemplates = new WeakMap<_Context, _BoundTemplate | _BoundTemplate[]>(
  */
 export function _parameter(context: _Context, params: readonly unknown[], binding: LetBinding): void {
   const slot = binding.variable;
-  const index = slot - HEADER;
-  if (index < params.length) {
-    context[slot] = params[index];
+  const value = params[slot - HEADER];
+  if (value !== undefined) {
+    context[slot] = value;
     return;
   }
 
@@ -172,37 +174,101 @@ function replaceInstance(context: _Context, container: number, bound: _BoundTemp
   context[container + BRANCH] = bound;
   context[container + CONTENT] = null;
   if (bound) {
-    renderInstance(context, container, bound.template, bound.context, values);
+    const instance = renderInstance(context, container, bound.template, bound.context, values);
+    // A refresh of the declaring scope reaches the instance through its containers only when it holds the rendering
+    // one: a template given by another component (as content or as an input) is held by its declaring scope instead
+    if (!isWithin(context, bound.context)) {
+      holdInstance(bound.context, instance);
+    }
   }
 }
 
 /**
  * Renders the instance of a `@render`, getting its nodes with the strategy of the context rendering it. The parent of
- * its context is the scope declaring the template.
+ * its context is the scope declaring the template. An instance whose render throws halfway is cleared, its nodes
+ * removed (see `startBlockRender`): the container holds none.
  *
  * @param context - The context rendering the instance.
  * @param container - The first slot of the container of the `@render`.
  * @param template - The template.
  * @param owner - The scope declaring the template.
  * @param values - The values of the arguments.
+ * @returns The context of the instance.
+ * @throws The error of the render, once the instance is cleared.
  */
-function renderInstance(context: _Context, container: number, template: _Template, owner: _Context, values: readonly unknown[]): void {
+function renderInstance(context: _Context, container: number, template: _Template, owner: _Context, values: readonly unknown[]): _Context {
   const position = context[container + POSITION] as Node;
-  context[container + CONTENT] = template.render(blockParent(position) as Element, owner, blockAnchor(position), values, getNodeStrategy(context));
+  const outer = startBlockRender();
+  let instance: _Context;
+  try {
+    instance = template.render(blockParent(position) as Element, owner, blockAnchor(position), values, getNodeStrategy(context));
+  } catch (error) {
+    endBlockRender(outer, true);
+    throw error;
+  }
+
+  endBlockRender(outer, false);
+  return context[container + CONTENT] = instance;
+}
+
+/**
+ * Tells whether a scope is a scope or inside it, up the chain of its parents.
+ *
+ * @param scope - The scope.
+ * @param ancestor - The scope it may be inside.
+ * @returns `true` when `ancestor` is `scope` or one of its parents.
+ */
+function isWithin(scope: _Context, ancestor: _Context): boolean {
+  for (let current: _Context | null = scope; current; current = current[PARENT]) {
+    if (current === ancestor) {
+      return true;
+    }
+  }
+
+  return false;
 }
 /**
  * Writes the new values of the arguments into the parameters of an instance, the slots following its header, then
- * refreshes it with the identifiers of the ones that changed, if any.
+ * refreshes it with the identifiers of the ones that changed, if any. A parameter with a default value takes it for an
+ * argument `undefined` (see `writeParameter`): when the default value throws, the parameter keeps its value, the others
+ * are written and the instance refreshed all the same, then the error is thrown, so that no parameter written stays
+ * unknown to the bindings reading it.
+ *
+ * N.B. The bindings of the default values are the first ones of the content of the template, in the order of their
+ * parameters, as the compiler writes them first (`_parameter`): each one is found by its slot as the parameters are
+ * visited, with no list of them in the template.
  *
  * @param instance - The context of the instance.
  * @param parameters - The identifiers of the parameters of the template.
- * @param values - The values of the arguments, one for each parameter passed.
+ * @param values - The values of the arguments, one for each parameter passed. The ones past the parameters are left
+ *   out, as the first render does: the slots after the parameters hold the variables and nodes of the instance (a
+ *   template given as a value may declare fewer parameters than the `@render` passes arguments, as a function does).
+ * @throws The first error thrown by a default value, once the instance is refreshed.
  */
 function updateInstance(instance: _Context, parameters: readonly number[], values: readonly unknown[]): void {
   let changed: number[] | null = null;
-  for (let i = 0; i < values.length; i++) {
+  let failure: { error: unknown } | null = null;
+  const { sites, bindings } = instance[LAYOUT];
+  // The next binding of a default value
+  let next = 0;
+  const count = Math.min(values.length, parameters.length);
+  for (let i = 0; i < count; i++) {
     const id = parameters[i];
-    if (update(instance, HEADER + i, values[i])) {
+    const site = sites?.[next] as LetBinding | undefined;
+    let written: boolean;
+    if (site?.variable === HEADER + i) {
+      next++;
+      try {
+        written = writeParameter(instance, site, bindings! + site.effect!, values[i]);
+      } catch (error) {
+        failure ??= { error };
+        written = false;
+      }
+    } else {
+      written = update(instance, HEADER + i, values[i]);
+    }
+
+    if (written) {
       changed ? changed.push(id) : changed = [id];
     }
   }
@@ -210,4 +276,51 @@ function updateInstance(instance: _Context, parameters: readonly number[], value
   if (changed) {
     refresh(instance, changed);
   }
+
+  if (failure) {
+    throw failure.error;
+  }
+}
+
+/**
+ * Writes the new value of the argument of a parameter with a default value, as a JavaScript function takes it: a value
+ * stops the binding of the default value, if it runs, so that a signal or a parameter it reads no longer writes the
+ * parameter; `undefined` starts it, unless it runs already, keeping the parameter up to date.
+ *
+ * N.B. The slot of the effect of the binding tells whether it runs: `undefined` when it is not bound (see `_bindSite`),
+ * which a refresh passes over, as the first render leaves it for an argument given. Do not keep it otherwise.
+ *
+ * @param instance - The context of the instance.
+ * @param site - The binding of the default value.
+ * @param slot - The slot of the effect of the binding.
+ * @param value - The value of the argument.
+ * @returns `true` when the parameter holds another value.
+ * @throws The exception thrown by the default value, the parameter keeping its value.
+ */
+function writeParameter(instance: _Context, site: LetBinding, slot: number, value: unknown): boolean {
+  const effect = instance[slot] as Effect | null | undefined;
+  if (value !== undefined) {
+    if (effect !== undefined) {
+      effect?.dispose();
+      instance[slot] = undefined;
+    }
+
+    return update(instance, site.variable, value);
+  }
+
+  if (effect !== undefined) {
+    return false;
+  }
+
+  const previous = instance[site.variable];
+  // The first run initializes the parameter, which tells no change: the refresh of the instance tells it
+  _declare(instance, site.variable, 'let');
+  try {
+    _let(instance, site);
+  } catch (error) {
+    instance[site.variable] = previous;
+    throw error;
+  }
+
+  return !Object.is(previous, instance[site.variable]);
 }

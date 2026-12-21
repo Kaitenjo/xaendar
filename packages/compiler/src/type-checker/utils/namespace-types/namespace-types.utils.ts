@@ -4,17 +4,21 @@ import type { ElementEventMap } from '../../types/element-event-map.type';
 /**
  * Returns the global DOM interface mapping the names of the native events of the elements of a namespace to their type.
  *
+ * N.B. A type of the DOM or of TypeScript the type-check writes is read on `globalThis` (`globalThis.Event`), here and
+ * wherever one is written: a template may import a symbol under the name of one (`@import { Event } from './model'`),
+ * which the unqualified name would then read, typing `$event` or an element by a class of the application.
+ *
  * @param namespace - The namespace of the elements.
- * @returns The event map, `HTMLElementEventMap` for the HTML namespace.
+ * @returns The event map, `globalThis.HTMLElementEventMap` for the HTML namespace.
  */
 export function getEventMap(namespace: ElementNamespace): ElementEventMap {
   switch (namespace) {
     case 'svg':
-      return 'SVGElementEventMap';
+      return 'globalThis.SVGElementEventMap';
     case 'mathml':
-      return 'MathMLElementEventMap';
+      return 'globalThis.MathMLElementEventMap';
     default:
-      return 'HTMLElementEventMap';
+      return 'globalThis.HTMLElementEventMap';
   }
 }
 
@@ -25,7 +29,7 @@ export function getEventMap(namespace: ElementNamespace): ElementEventMap {
  * itself in the map) gets the type every element of the namespace has.
  *
  * @example
- * getElementType('html', 'input');  // "(HTMLElementTagNameMap extends { 'input': infer Type } ? Type : HTMLElement)"
+ * getElementType('html', 'input');  // "(globalThis.HTMLElementTagNameMap extends { 'input': infer Type } ? Type : globalThis.HTMLElement)"
  *
  * @param namespace - The namespace of the element.
  * @param tagName - The tag name of the element.
@@ -46,10 +50,10 @@ export function getElementType(namespace: ElementNamespace, tagName: string): st
 function getTagNameMap(namespace: ElementNamespace): [tagNameMap: string, element: string] {
   switch (namespace) {
     case 'svg':
-      return ['SVGElementTagNameMap', 'SVGElement'];
+      return ['globalThis.SVGElementTagNameMap', 'globalThis.SVGElement'];
     case 'mathml':
-      return ['MathMLElementTagNameMap', 'MathMLElement'];
+      return ['globalThis.MathMLElementTagNameMap', 'globalThis.MathMLElement'];
     default:
-      return ['HTMLElementTagNameMap', 'HTMLElement'];
+      return ['globalThis.HTMLElementTagNameMap', 'globalThis.HTMLElement'];
   }
 }

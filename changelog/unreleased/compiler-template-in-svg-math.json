@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "ssr-compiler",
+    "language-core"
+  ],
+  "en": "A `<template>` element inside an `<svg>` or a `<math>` is now treated as an element of that namespace and its children render like those of any element, as the browser parses them, instead of making the render throw.",
+  "it": "Un elemento `<template>` dentro un `<svg>` o un `<math>` ora è trattato come un elemento di quel namespace e i suoi figli si renderizzano come quelli di qualunque elemento, come li interpreta il browser, invece di far lanciare il render."
+}

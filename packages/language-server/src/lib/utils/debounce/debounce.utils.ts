@@ -14,8 +14,10 @@ export class Debouncer {
    * Creates a debouncer.
    *
    * @param _delay - The milliseconds a task waits before running.
+   * @param _onError - Receives what a task throws or what the promise it returns rejects with, which nothing else would
+   * catch: an unhandled rejection ends the process.
    */
-  constructor(private readonly _delay: number) { }
+  constructor(private readonly _delay: number, private readonly _onError: (error: unknown) => void) { }
 
   /**
    * Schedules a task, cancelling the one pending for the same key.
@@ -27,7 +29,7 @@ export class Debouncer {
     this.cancel(key);
     this._timers.set(key, setTimeout(() => {
       this._timers.delete(key);
-      task();
+      new Promise(resolve => resolve(task())).catch(this._onError);
     }, this._delay));
   }
 

@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "The formatter now recognizes raw and void elements in any letter case: the content of `<PRE>` or `<Textarea>` (and of `<listing>` and `<xmp>`) is no longer reindented, and `<BR>` no longer waits for a closing tag.",
+  "it": "Il formatter ora riconosce gli elementi raw e void con qualunque maiuscola: il contenuto di `<PRE>` o `<Textarea>` (e di `<listing>` e `<xmp>`) non viene più reindentato, e `<BR>` non aspetta più un tag di chiusura."
+}

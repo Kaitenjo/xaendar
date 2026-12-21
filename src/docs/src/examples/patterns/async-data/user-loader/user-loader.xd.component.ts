@@ -1,6 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
-import type { User } from './api';
+import { computed, resource, signal } from '@xaendar/core/signals';
 import { fetchUser } from './api';
 
 /**
@@ -17,49 +16,19 @@ export class UserLoaderComponent extends CustomElement {
    */
   public readonly ids = [1, 2, 3, 4];
   /**
-   * The state of the request.
+   * The id of the user to show, `undefined` until one is picked.
    */
-  public readonly status = signal<'idle' | 'loading' | 'error' | 'ready'>('idle');
+  public readonly selected = signal<number | undefined>(undefined);
   /**
-   * The user loaded.
+   * The user picked, loaded again whenever `selected` changes, the request in progress aborted.
    */
-  public readonly user = signal<User | null>(null);
+  public readonly user = resource(
+    () => this.selected(),
+    ({ params, abortSignal }) => fetchUser(params, abortSignal),
+    { owner: this }
+  );
   /**
-   * The error of the last request.
+   * The message of what the loader rejected with, read while the user is in error.
    */
-  public readonly error = signal('');
-  /**
-   * Aborts the request in progress.
-   */
-  private _controller: AbortController | null = null;
-
-  /**
-   * Loads a user, aborting the request in progress.
-   *
-   * @param id - The id of the user.
-   */
-  public async load(id: number): Promise<void> {
-    this._controller?.abort();
-    const controller = new AbortController();
-    this._controller = controller;
-    this.status.set('loading');
-
-    try {
-      this.user.set(await fetchUser(id, controller.signal));
-      this.status.set('ready');
-    } catch (error) {
-      // An aborted request was replaced by a newer one, which owns the state now
-      if (!controller.signal.aborted) {
-        this.error.set((error as Error).message);
-        this.status.set('error');
-      }
-    }
-  }
-
-  /**
-   * Aborts the request in progress: its answer would arrive after the component is gone.
-   */
-  public onDestroy(): void {
-    this._controller?.abort();
-  }
+  public readonly failure = computed(() => (this.user.error() as Error | undefined)?.message);
 }

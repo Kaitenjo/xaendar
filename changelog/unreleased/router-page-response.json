@@ -1,0 +1,10 @@
+{
+  "type": "feature",
+  "packages": [
+    "router",
+    "common",
+    "ssr"
+  ],
+  "en": "On the server a guard and a preload write the response of the page in `context.response` (`PageResponse`): its `headers`, a Fetch `Headers` (`response?.headers.append('Set-Cookie', …)`, `Vary`), sent with the page, its error page, a redirect or a navigation refused, and its `status`, winning over the one the router answers for a page (a redirect keeps its own). The `headers` of a `RenderedPage` and of a `ServerPage` now hold `string | string[]`: each `Set-Cookie` is sent as its own header, which the generated `server.ts` and the dev server already do.",
+  "it": "Sul server una guard e un preload scrivono la risposta della pagina in `context.response` (`PageResponse`): i suoi `headers`, un `Headers` di Fetch (`response?.headers.append('Set-Cookie', …)`, `Vary`), inviati con la pagina, la sua pagina d'errore, un redirect o una navigazione rifiutata, e il suo `status`, che vince su quello risposto dal router per una pagina (un redirect mantiene il proprio). Gli `headers` di una `RenderedPage` e di una `ServerPage` ora contengono `string | string[]`: ogni `Set-Cookie` viene inviato come header a sé, cosa che il `server.ts` generato e il dev server fanno già."
+}

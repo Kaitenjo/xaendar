@@ -1,13 +1,75 @@
-import { parseStyleDeclarations, stylePriority, styleValue } from '@xaendar/internals';
+import { parseStyleDeclarations, readStyleValue, stylePriority, styleValue } from '@xaendar/internals';
+import { ServerAttributeModel } from '../server-attribute-model/server-attribute-model';
 import type { AttributeOwner } from '../types/attribute-owner.type';
+
+/**
+ * A name a style declaration gives a CSS property in camelCase (`backgroundColor`, `webkitTransform`, `cssFloat`):
+ * letters only, starting lowercase, or `Webkit`, `Moz`.
+ */
+const CAMEL_CASE_PROPERTY = /^(?:[a-z][a-zA-Z]*|Webkit[A-Z][a-zA-Z]*|Moz[A-Z][a-zA-Z]*)$/;
+
+/**
+ * The vendor prefix of a camelCase name, written without its first hyphen (`webkit-transform`).
+ */
+const VENDOR_PREFIX = /^(?:webkit|moz|ms)-/;
+
+/**
+ * Reads and writes the properties of an inline style by their camelCase names, the ones its class does not declare: a
+ * directive writing `element.style.display = 'none'` on the server writes it into the `style` attribute, as in a
+ * browser. One handler for every style: no closure per element.
+ */
+const CAMEL_CASE_PROPERTIES: ProxyHandler<ServerStyleDeclaration> = {
+  get(target, key, receiver) {
+    return isCamelCaseProperty(target, key) ? target.getPropertyValue(toPropertyName(key)) : Reflect.get(target, key, receiver);
+  },
+  set(target, key, value, receiver) {
+    if (!isCamelCaseProperty(target, key)) {
+      return Reflect.set(target, key, value, receiver);
+    }
+
+    const name = toPropertyName(key);
+    // As in a browser, an empty value or null removes the property
+    value === null || value === '' ? target.removeProperty(name) : target.setProperty(name, String(value));
+    return true;
+  }
+};
+
+/**
+ * Tells whether a key read or written on an inline style is the camelCase name of a CSS property.
+ *
+ * @param target - The inline style.
+ * @param key - The key.
+ * @returns `true` for a camelCase name its class does not declare.
+ */
+function isCamelCaseProperty(target: ServerStyleDeclaration, key: string | symbol): key is string {
+  return typeof key === 'string' && !(key in target) && CAMEL_CASE_PROPERTY.test(key);
+}
+
+/**
+ * Converts the camelCase name of a CSS property into the name a declaration writes (`backgroundColor` →
+ * `background-color`, `webkitTransform` → `-webkit-transform`, `cssFloat` → `float`).
+ *
+ * @param key - The camelCase name.
+ * @returns The name of the property.
+ */
+function toPropertyName(key: string): string {
+  if (key === 'cssFloat') {
+    return 'float';
+  }
+
+  const name = key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
+  return VENDOR_PREFIX.test(name) ? `-${name}` : name;
+}
 
 /**
  * The inline style of an element of the server DOM: the members of `CSSStyleDeclaration` the runtime uses, which read and
  * write the `style` attribute as a browser serializes it, the declarations in order, each one `name: value;`, followed by
  * `!important` for a property set with that priority, separated by a space. The attribute is read as the runtime parses
- * a `style` string (see `parseStyleDeclarations`), so a `;` inside parentheses or quotes stays in its value.
+ * a `style` string (see `parseStyleDeclarations`), so a `;` inside a block, a string or a URL stays in its value, each
+ * property once (the one the browser applies: a fallback written before it is not kept), and written once it is read
+ * (see `ServerAttributeModel`).
  */
-export class ServerStyleDeclaration {
+export class ServerStyleDeclaration extends ServerAttributeModel<Map<string, string>> {
   /**
    * The number of the declarations.
    *
@@ -23,6 +85,7 @@ export class ServerStyleDeclaration {
    * @returns The text, an empty string when the element has no `style` attribute.
    */
   public get cssText(): string {
+    this._flush();
     return this._owner.getAttribute('style') ?? '';
   }
 
@@ -33,15 +96,20 @@ export class ServerStyleDeclaration {
    * @param text - The text.
    */
   public set cssText(text: string) {
+    this._drop();
     this._owner.setAttribute('style', text);
   }
 
   /**
-   * Creates the inline style of an element.
+   * Creates the inline style of an element, whose properties are read and written by their camelCase names too
+   * (`style.backgroundColor = 'red'`), as in a browser (see {@link CAMEL_CASE_PROPERTIES}).
    *
-   * @param _owner - The element owning the `style` attribute.
+   * @param owner - The element owning the `style` attribute.
    */
-  constructor(private readonly _owner: AttributeOwner) { }
+  constructor(owner: AttributeOwner) {
+    super(owner, 'style');
+    return new Proxy(this, CAMEL_CASE_PROPERTIES);
+  }
 
   /**
    * Reads the value of a property.
@@ -68,10 +136,12 @@ export class ServerStyleDeclaration {
   /**
    * Sets a property, keeping its place when the attribute declares it already, or removes it for an empty value.
    *
-   * N.B. A value that would not stay a single declaration of the attribute (`red; position: fixed`, `red;`, `red(`) is ignored,
-   * as a browser's `setProperty` rejects it: a value bound to a single key may come from a user, and joined into the
-   * text of the attribute it would end its declaration and add others, which the browser then adopts as they are, since
-   * hydration does not write a value already present. Do not write such a value into the attribute.
+   * N.B. A value that would not stay a single declaration of the attribute (`red; position: fixed`, `red;`, `red(`,
+   * `red /*`, `red\`) is ignored, as a browser's `setProperty` rejects it, and so is one holding its priority
+   * (`red !important`): a value bound to a single key may come from a user, and joined into the text of the attribute
+   * it would end its declaration and add others, which the browser then adopts as they are, since hydration does not
+   * write a value already present. Do not write such a value into the attribute. A value is kept as the browser reads
+   * it, without its comments (see `readStyleValue`).
    *
    * @param property - The name of the property.
    * @param value - The value.
@@ -83,13 +153,11 @@ export class ServerStyleDeclaration {
       return;
     }
 
-    if (!this._isSingleDeclaration(property, value)) {
-      return;
+    // As the attribute names it: CSS compares the names of the properties that are not custom in lower case
+    const read = readStyleValue(property.startsWith('--') ? property : property.toLowerCase(), value);
+    if (read !== undefined && !stylePriority(read)) {
+      this._change().set(property, priority === 'important' ? `${read} !important` : read);
     }
-
-    const declarations = this._read();
-    declarations.set(property, priority === 'important' ? `${value} !important` : value);
-    this._write(declarations);
   }
 
   /**
@@ -99,40 +167,24 @@ export class ServerStyleDeclaration {
    * @returns The value it had, without its priority, an empty string when the attribute did not declare it.
    */
   public removeProperty(property: string): string {
-    const declarations = this._read();
-    const value = declarations.get(property);
+    const value = this._read().get(property);
     if (value === undefined) {
       return '';
     }
 
-    declarations.delete(property);
-    this._write(declarations);
+    this._change().delete(property);
     return styleValue(value);
   }
 
   /**
-   * Tells whether a value of a property, written into the attribute, is read back as that one declaration, leaving the
-   * next one whole: no `;` outside parentheses and quotes ends it, and no parenthesis or quote left open takes in the
-   * declarations after it.
+   * Reads the declarations of the text of the `style` attribute.
    *
-   * @param property - The name of the property.
-   * @param value - The value.
-   * @returns `true` when the attribute would hold the property, with the value, and the declaration after it.
-   */
-  private _isSingleDeclaration(property: string, value: string): boolean {
-    // A declaration of another name follows the value, to find what it leaves open
-    const parsed = parseStyleDeclarations(`${property}: ${value}; ${property}-: 0`);
-    return parsed?.length === 4 && parsed[1] === value.trim();
-  }
-
-  /**
-   * Reads the declarations of the `style` attribute.
-   *
+   * @param text - The text.
    * @returns The value of each property, with ` !important` for its priority.
    */
-  private _read(): Map<string, string> {
+  protected _parse(text: string): Map<string, string> {
     const declarations = new Map<string, string>();
-    const parsed = parseStyleDeclarations(this._owner.getAttribute('style') ?? '');
+    const parsed = parseStyleDeclarations(text);
     if (parsed?.length) {
       for (let i = 0; i < parsed.length; i += 2) {
         declarations.set(parsed[i], parsed[i + 1]);
@@ -143,16 +195,17 @@ export class ServerStyleDeclaration {
   }
 
   /**
-   * Writes the `style` attribute from its declarations.
+   * Writes the declarations as the text of the `style` attribute.
    *
    * @param declarations - The value of each property, with ` !important` for its priority.
+   * @returns The text.
    */
-  private _write(declarations: Map<string, string>): void {
+  protected _serialize(declarations: Map<string, string>): string {
     const parts = new Array<string>();
     for (const [property, value] of declarations) {
       parts.push(`${property}: ${value};`);
     }
 
-    this._owner.setAttribute('style', parts.join(' '));
+    return parts.join(' ');
   }
 }

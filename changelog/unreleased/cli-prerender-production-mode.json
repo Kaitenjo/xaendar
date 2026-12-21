@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd prerender` now reads the Vite configuration in the `production` mode the build ran in, so that a configuration naming another output folder for production is respected.",
+  "it": "`xd prerender` ora legge la configurazione di Vite nel mode `production` in cui è girata la build, così una configurazione che indica un'altra cartella di output per la produzione viene rispettata."
+}

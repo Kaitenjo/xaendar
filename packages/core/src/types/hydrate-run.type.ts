@@ -86,4 +86,12 @@ export type HydrateRun = {
    * `_hydrate`, called with the block as `this`.
    */
   readonly dispose: (this: HydrateRun) => void;
+  /**
+   * Disarms the triggers of the block, as the component holding it is suspended.
+   */
+  readonly suspend: (this: HydrateRun) => void;
+  /**
+   * Arms again the triggers of the block, as the component holding it resumes.
+   */
+  readonly resume: (this: HydrateRun) => void;
 };

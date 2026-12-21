@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "Server rendering now writes into the HTML the inputs or transfer state holding a `Map` keyed by an object without prototype, instead of throwing a `TypeError`.",
+  "it": "Il render sul server ora scrive nell'HTML gli input o il transfer state che contengono una `Map` con chiave un oggetto senza prototipo, invece di lanciare un `TypeError`."
+}

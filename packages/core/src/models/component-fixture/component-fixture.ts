@@ -1,8 +1,11 @@
 import { keys } from '@xaendar/common';
-import type { NoArgsVoidFunction } from '@xaendar/types';
+import type { Constructor, NoArgsVoidFunction } from '@xaendar/types';
 import type { Signal } from '../../signals/types/signal.type';
 import type { FixtureInputs } from '../../types/component-fixture/fixture-inputs.type';
+import type { WhenStableOptions } from '../../types/when-stable/when-stable-options.type';
+import { getDirective } from '../../utils/get-directive/get-directive.util';
 import { whenStable } from '../../utils/when-stable/when-stable.util';
+import type { CustomDirective } from '../custom-directive/custom-directive';
 import type { CustomElement } from '../custom-element/custom-element';
 
 /**
@@ -16,12 +19,13 @@ export class ComponentFixture<Component extends CustomElement> {
    * Creates the fixture of a component already mounted.
    *
    * @param element - The element of the component.
-   * @param _inputs - The signals the inputs of the component are bound to, by the name they were given with.
+   * @param _inputs - The signals the inputs of the component are bound to, by the name they were given with; `null` for a
+   *   component no template binds, which read its inputs elsewhere (a component hydrated from the HTML of the server).
    * @param _destroy - Destroys the component and what the fixture created to mount it.
    */
   constructor(
     public readonly element: Component,
-    private readonly _inputs: ReadonlyMap<string, Signal<unknown>>,
+    private readonly _inputs: ReadonlyMap<string, Signal<unknown>> | null,
     private readonly _destroy: NoArgsVoidFunction
   ) { }
 
@@ -70,13 +74,34 @@ export class ComponentFixture<Component extends CustomElement> {
   }
 
   /**
+   * Finds the first custom directive of a class applied to the first element matching a selector in the shadow root of
+   * the component, as {@link query} finds the element: a host directive of the element when it is a component, else one
+   * its template applies (see the `getDirective` of `@xaendar/core/testing`, which reads the directives of the component
+   * itself: `getDirective(fixture.element, Directive)`).
+   *
+   * @template D - The class of the directive.
+   * @param selector - The selector of the element.
+   * @param Directive - The class of the directive, whose subclasses match too.
+   * @returns The directive, `undefined` when no element matches or none of that class is applied to it.
+   */
+  public directive<D extends CustomDirective>(selector: string, Directive: Constructor<D>): D | undefined {
+    const element = this.query(selector);
+    return element ? getDirective(element, Directive) : undefined;
+  }
+
+  /**
    * Changes inputs of the component, as a parent binding them to signals would: the component sees them once its
    * effects run, so call {@link whenStable} before reading the DOM.
    *
    * @param values - The new values, by the name the inputs were given to `createFixture` with.
-   * @throws When an input was not given to `createFixture`: it is not bound, so it could not change.
+   * @throws When an input was not given to `createFixture`: it is not bound, so it could not change. For a fixture
+   *   `createFixture` did not create (one of `hydrateFixture` of `@xaendar/ssr/testing`), whose inputs no signal binds.
    */
   public setInputs(values: FixtureInputs<Component>): void {
+    if (!this._inputs) {
+      throw new Error(`${this.element.localName} was not mounted by createFixture, so no signal binds its inputs: set them by assigning its properties, as code outside Xaendar does`);
+    }
+
     const names = keys(values);
     for (let i = 0; i < names.length; i++) {
       const name = names[i] as string;
@@ -90,13 +115,14 @@ export class ComponentFixture<Component extends CustomElement> {
   }
 
   /**
-   * Waits for the effects, the template updates and the queries the changes made so far scheduled (see the
-   * `whenStable` of `@xaendar/core/testing`).
+   * Waits for the effects, the template updates and the queries the changes made so far scheduled, then for the
+   * resources loading (see the `whenStable` of `@xaendar/core/testing`).
    *
+   * @param options - Whether to wait for the resources loading.
    * @returns Resolves once they ran.
    */
-  public whenStable(): Promise<void> {
-    return whenStable();
+  public whenStable(options?: WhenStableOptions): Promise<void> {
+    return whenStable(options);
   }
 
   /**

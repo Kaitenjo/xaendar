@@ -12,9 +12,9 @@ export type HostListenerBinding = {
    */
   readonly name: string,
   /**
-   * The target listened to instead of the host element: `window` or `document`, left out for the host element.
+   * The target listened to instead of the host element: `window`, `document` or `visualViewport`, left out for the host element.
    */
-  readonly target?: 'window' | 'document',
+  readonly target?: 'window' | 'document' | 'visualViewport',
   /**
    * The options the listener is added with.
    */
@@ -24,6 +24,16 @@ export type HostListenerBinding = {
    * exactly its modifiers. Left out for any other event.
    */
   readonly key?: KeyEventFilter,
+  /**
+   * Set for a key event declaring `once`, which is not given to the browser: the listener leaves at the first event of
+   * its key, not at the first key event, which may be another key. Left out for any other listener.
+   */
+  readonly keyOnce?: true,
+  /**
+   * The name of the member decorated, which reads it: a subclass decorating its override alike replaces the binding of
+   * its parent, which would read the override too.
+   */
+  readonly member: string | symbol,
   /**
    * Reads the decorated method of an instance, which handles the event.
    */

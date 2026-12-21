@@ -7,8 +7,14 @@ import type { LayoutElement } from '../../types/template-layout/layout-element.t
 import type { LayoutItem } from '../../types/template-layout/layout-item.type';
 import { ExpressionScanner } from '../../../models/expression-scanner/expression-scanner.model';
 import { findClosing } from '../balanced-text/balanced-text.utils';
+import { findContentEnd, findContentStart, isAsciiWhitespace, isNotBlank, trimAsciiWhitespace } from '../chars/chars.utils';
 import { formatImportHeader } from '../import-organization/import-organization.utils';
 import { parseTemplateLayout } from '../template-layout/template-layout.utils';
+
+/**
+ * The byte order mark a file may start with.
+ */
+const BYTE_ORDER_MARK = '\uFEFF';
 
 /**
  * The rows of a content, as they are written.
@@ -67,33 +73,75 @@ class RowBuilder {
  *
  * Only whitespace is changed: what the template renders is not. A space between two inline nodes written on one line is
  * kept, no whitespace is added around a text, the text, the expressions, the values of the attributes, the comments and the
- * content of `<pre>`, `<textarea>`, `<script>` and `<style>` are kept as written, except that the lines of a text are
- * indented again.
+ * content of `<pre>`, `<listing>`, `<xmp>`, `<textarea>`, `<script>` and `<style>` (their tags in any case) are kept as
+ * written, except that the lines of a text are indented again.
  *
- * @param source - The text of the template.
+ * A comment stays on the line it is written on, wherever the lexer passes over one: in a content, before the first
+ * `@import` statement, among the items of a tag (written one item per line then, the comment on the line of the item it
+ * follows or on one of its own), between the branches of a block and the cases of a `@switch`. One written after what
+ * opens a group (the name of a tag, the `{` of a block or of a `@switch`) goes on the first line of the group. An
+ * `@import` statement holding one (among its specifiers, around its braces or its `from`) is written as it is.
+ *
+ * N.B. The whitespace of a text is the one laying out a template, the ASCII whitespace of HTML (`isAsciiWhitespace`,
+ * `isNotBlank`), as the lexer reads it: never `\s`, `trim()` nor `trimEnd()` on a text, which take a no-break space or
+ * an ideographic space, rendered by the browser, for whitespace to remove. Only an expression is trimmed as code.
+ *
+ * @param source - The text of the template. A byte order mark starting it is kept where it is.
  * @param options - How to format it.
- * @returns The formatted template, `undefined` if its layout cannot be read (e.g. a tag that is not closed), so that
- *   it is left as the user wrote it.
+ * @returns The formatted template, `undefined` if its layout cannot be read (e.g. a tag that is not closed, a comment
+ *   written inside a name or between a keyword and its braces), so that it is left as the user wrote it.
  */
 export function formatTemplate(source: string, options: TemplateFormatOptions): string | undefined {
-  const text = source.replace(/\r\n?/g, '\n');
+  // The mark is no content of the template, as for the lexer: read as a text, it would be written as one
+  const mark = source.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '';
+  const text = source.slice(mark.length).replace(/\r\n?/g, '\n');
   const header = formatImportHeader(text);
-  if (header && text.slice(0, header.start).trim()) {
-    return undefined;
-  }
-
+  // What a template holds before its first statement is read as a content: the comments, which the lexer passes over,
+  // and the `;` that may separate the statements, the only things a header can follow
+  const prefix = text.slice(0, header ? header.start : 0);
+  const before = parseTemplateLayout(prefix);
   const atoms = parseTemplateLayout(text.slice(header ? header.end : 0));
-  if (!atoms) {
+  if (!before || !atoms) {
     return undefined;
   }
 
-  const rows = printContent(atoms, 0, 0, options, true).rows;
-  const body = joinRows(rows, 0, options).trim();
+  const body = printDocument(atoms, options);
   const first = atoms[0];
   // A blank line is kept between the header and the template
-  const gap = first?.kind === 'text' && !/\S/.test(first.value) && countLineBreaks(first.value) > 1 ? '\n\n' : '\n';
-  const formatted = header ? `${header.text}${body ? `${gap}${body}` : ''}\n` : (body ? `${body}\n` : '');
-  return source.includes('\r\n') ? formatted.replace(/\n/g, '\r\n') : formatted;
+  const gap = first && isBlankText(first) && countLineBreaks(first.value) > 1 ? '\n\n' : '\n';
+  const formatted = header ? `${printHeaderPrefix(prefix, before, options)}${header.text}${body ? `${gap}${body}` : ''}\n` : (body ? `${body}\n` : '');
+  return `${mark}${source.includes('\r\n') ? formatted.replace(/\n/g, '\r\n') : formatted}`;
+}
+
+/**
+ * Writes the content of a template, or of what precedes its header, at the start of its lines.
+ *
+ * @param atoms - The content.
+ * @param options - How to format the template.
+ * @returns The text of the content, without whitespace around it.
+ */
+function printDocument(atoms: readonly LayoutAtom[], options: TemplateFormatOptions): string {
+  return trimAsciiWhitespace(joinRows(printContent(atoms, 0, 0, options, true).rows, 0, options));
+}
+
+/**
+ * Writes what a template holds before its first `@import` statement, as a content is written: what is on the line of
+ * the statement stays there, and a blank line before the statement is kept.
+ *
+ * @param prefix - The text before the first statement.
+ * @param atoms - The layout of that text.
+ * @param options - How to format the template.
+ * @returns The text to write before the header, with what separates it from the header; empty if only whitespace
+ *   precedes the header.
+ */
+function printHeaderPrefix(prefix: string, atoms: readonly LayoutAtom[], options: TemplateFormatOptions): string {
+  const end = findContentEnd(prefix);
+  if (!end) {
+    return '';
+  }
+
+  const lineBreaks = countLineBreaks(prefix.slice(end));
+  return `${printDocument(atoms, options)}${lineBreaks > 1 ? '\n\n' : lineBreaks ? '\n' : prefix.slice(end)}`;
 }
 
 /**
@@ -136,13 +184,14 @@ function joinRows(rows: readonly string[], level: number, options: TemplateForma
 }
 
 /**
- * Tells whether a text holds nothing but spaces and line breaks.
+ * Tells whether a text holds nothing but the whitespace laying out a template, spaces and line breaks, which the lexer
+ * drops between two nodes: a no-break space is content.
  *
  * @param text - The text.
  * @returns `true` if the text is blank.
  */
 function isBlank(text: string): boolean {
-  return !/\S/.test(text);
+  return !isNotBlank(text);
 }
 
 /**
@@ -181,7 +230,7 @@ function breaksBetween(previous: LayoutAtom, current: LayoutAtom): boolean {
 /**
  * Tells whether the whitespace between two nodes is replaced by a line break: an element or block that follows another node
  * (or starts the content) is on a line of its own, so the space written before it goes, unlike the one before an
- * interpolation, which is kept. Whitespace at an end of the content goes too. Nothing is moved next to a comment, whose
+ * interpolation, which is kept, and the one the lexer keeps (see {@link rendersWhitespace}). Whitespace at an end of the content goes too. Nothing is moved next to a comment, whose
  * position among the nodes is part of what the user wrote. A text is never separated from the element that follows it.
  *
  * @param previous - The atom before, if any.
@@ -193,14 +242,31 @@ function isDropped(previous: LayoutAtom | undefined, next: LayoutAtom | undefine
 }
 
 /**
- * Writes the interpolation of a property: its expression between braces, without spaces around it.
+ * Tells whether the whitespace between two nodes is rendered, as the lexer keeps it: written on one line, after an
+ * interpolation or an element its closing tag or `/>` ends (not a void element written without `/>`), before an
+ * interpolation or an element. Such whitespace stays as it is, on the line of the nodes around it.
+ *
+ * @param previous - The atom before, if any.
+ * @param value - The whitespace.
+ * @param next - The atom after, if any.
+ * @returns `true` if the whitespace is rendered.
+ */
+function rendersWhitespace(previous: LayoutAtom | undefined, value: string, next: LayoutAtom | undefined): boolean {
+  return !countLineBreaks(value)
+    && (previous?.kind === 'interpolation' || (previous?.kind === 'element' && (previous.selfClosing || previous.children !== undefined || previous.raw !== undefined)))
+    && (next?.kind === 'interpolation' || next?.kind === 'element');
+}
+
+/**
+ * Writes the interpolation of a property: its expression between braces, without spaces around it. A value is an
+ * interpolation only when its brace is its first character, as the lexer reads it: one written after whitespace,
+ * `" {x} "`, is a static text, left as it is.
  *
  * @param value - The value of the attribute, as written between the quotes.
  * @returns The value, with the spaces around the expression removed if the value is an interpolation.
  */
 function formatPropertyValue(value: string): string {
-  const trimmed = value.trim();
-  return trimmed.startsWith('{') && findClosing(trimmed, 0) === trimmed.length - 1 ? `{${trimExpression(trimmed.slice(1, -1))}}` : value;
+  return value.startsWith('{') && findClosing(value, 0) === value.length - 1 ? `{${trimExpression(value.slice(1, -1))}}` : value;
 }
 
 /**
@@ -229,13 +295,14 @@ function quote(value: string): string {
 }
 
 /**
- * Tells whether an item is written on several lines: a conditional binding, or a directive holding one.
+ * Tells whether an item has the ones written with it go one per line: a conditional binding, written on several
+ * lines, a comment, which stays on the line it is written on, or a directive holding one of them.
  *
  * @param item - The item.
- * @returns `true` for an item written on several lines.
+ * @returns `true` for an item written with one item per line.
  */
 function isMultiline(item: LayoutItem): boolean {
-  return item.kind === 'block' || (item.kind === 'directive' && !!item.items?.some(isMultiline));
+  return item.kind === 'block' || item.kind === 'comment' || (item.kind === 'directive' && !!item.items?.some(isMultiline));
 }
 
 /**
@@ -260,6 +327,9 @@ function printItem(item: LayoutItem, level: number, options: TemplateFormatOptio
     case 'event':
       return `(${item.name})=${quote(item.value)}`;
 
+    case 'comment':
+      return item.value;
+
     case 'directive': {
       const typeArguments = item.typeArguments === undefined ? '' : `<${trimExpression(item.typeArguments)}>`;
       return `${item.prefix}${item.name}${typeArguments}${item.items ? `(${printItems(item.items, level, options, ')')}` : ''}`;
@@ -272,7 +342,7 @@ function printItem(item: LayoutItem, level: number, options: TemplateFormatOptio
 
 /**
  * Writes the items between the parentheses of a directive or the braces of a conditional binding, up to what closes
- * them: on one line, or one per line when one of them is written on several.
+ * them: on one line, or one per line when one of them is written on several or is a comment.
  *
  * @param items - The items.
  * @param level - The level the group is written at.
@@ -285,8 +355,21 @@ function printItems(items: readonly LayoutItem[], level: number, options: Templa
     return `${items.map(item => printItem(item, level, options)).join(' ')})`;
   }
 
-  const rows = items.map(item => `\n${pad(level + 1, options)}${printItem(item, level + 1, options)}`).join('');
-  return `${rows}\n${pad(level, options)}${closer}`;
+  return `${printRows(items, level + 1, options)}\n${pad(level, options)}${closer}`;
+}
+
+/**
+ * Writes items one per line, each after a line break and its indentation. A comment written on the line of what
+ * precedes it stays there, after the spaces written between them: nothing is moved next to a comment, which tells
+ * about the line it is on.
+ *
+ * @param items - The items, or the comments written before a branch of a block.
+ * @param level - The level the items are written at.
+ * @param options - How to format the template.
+ * @returns The text of the items, starting with what separates the first one from what precedes it.
+ */
+function printRows(items: readonly LayoutItem[], level: number, options: TemplateFormatOptions): string {
+  return items.map(item => `${item.kind === 'comment' && item.gap !== undefined ? item.gap : `\n${pad(level, options)}`}${printItem(item, level, options)}`).join('');
 }
 
 /**
@@ -301,7 +384,9 @@ function printBranchHeader<Body>(branch: LayoutBranch<Body>): string {
 
 /**
  * Writes a control-flow block: its `{` after the header on the same line, its content indented, its `}` indented like
- * its keyword, the `@else` branches on the line of the `}` before them, the cases of a `@switch` one per line.
+ * its keyword, the `@else` branches on the line of the `}` before them, the cases of a `@switch` one per line. The
+ * comments written between its branches stay where they are: on the line of what precedes them or on one of their own,
+ * the branch after them on a new line if it is written on one.
  *
  * @param block - The block.
  * @param level - The level the block is written at.
@@ -310,12 +395,16 @@ function printBranchHeader<Body>(branch: LayoutBranch<Body>): string {
  * @returns The text of the block, whose first line is not indented.
  */
 function printBlock<Body>(block: LayoutBlock<Body>, level: number, options: TemplateFormatOptions, printBody: (body: Body, bodyLevel: number) => string): string {
-  if (block.keyword === 'switch') {
-    const cases = block.branches.map(branch => `\n${pad(level + 1, options)}${printBranch(branch, level + 1, printBody)}`).join('');
-    return `@switch (${block.expression}) {${cases}\n${pad(level, options)}}`;
+  // Only a @switch is on an expression
+  if (block.expression !== undefined) {
+    const cases = block.branches.map(branch => `${printRows(branch.comments ?? [], level + 1, options)}\n${pad(level + 1, options)}${printBranch(branch, level + 1, printBody)}`).join('');
+    return `@switch (${trimExpression(block.expression)}) {${cases}${printRows(block.trailingComments ?? [], level + 1, options)}\n${pad(level, options)}}`;
   }
 
-  return block.branches.map(branch => printBranch(branch, level, printBody)).join(' ');
+  return block.branches.map((branch, index) => {
+    const separator = index ? `${printRows(branch.comments ?? [], level, options)}${branch.newLine ? `\n${pad(level, options)}` : ' '}` : '';
+    return `${separator}${printBranch(branch, level, printBody)}`;
+  }).join('');
 }
 
 /**
@@ -337,10 +426,10 @@ function printBlockBody(atoms: readonly LayoutAtom[], level: number, options: Te
 
 /**
  * Writes the opening tag of an element:
- * - on one line if it fits the width and has no conditional binding;
- * - otherwise, if it has no conditional binding, the items fill the lines up to the width, the next ones indented one
- *   level deeper, with the `>` or `/>` at the end of the last line;
- * - with a conditional binding, one item per line, with the `>` or `/>` on a line of its own.
+ * - on one line if it fits the width and has no conditional binding nor comment;
+ * - otherwise, if it has neither, the items fill the lines up to the width, the next ones indented one level deeper,
+ *   with the `>` or `/>` at the end of the last line;
+ * - with a conditional binding or a comment, one item per line, with the `>` or `/>` on a line of its own.
  *
  * @param element - The element.
  * @param level - The level of the element.
@@ -349,18 +438,17 @@ function printBlockBody(atoms: readonly LayoutAtom[], level: number, options: Te
  * @returns The text of the tag, whether it is written on several lines, and the column its last line ends at.
  */
 function printOpeningTag(element: LayoutElement, level: number, column: number, options: TemplateFormatOptions): { text: string, multiline: boolean, endColumn: number } {
-  const items = element.items.map(item => printItem(item, level + 1, options));
-  const closer = element.selfClosing ? ' />' : '>';
   const name = element.typeArguments === undefined ? `<${element.name}` : `<${element.name}(${trimExpression(element.typeArguments)})`;
-  const flat = `${name}${items.map(item => ` ${item}`).join('')}${closer}`;
-  const hasConditionalBinding = element.items.some(isMultiline);
-  if (!element.items.length || (!hasConditionalBinding && column + flat.length <= options.printWidth)) {
-    return { text: flat, multiline: false, endColumn: column + flat.length };
+  if (element.items.some(isMultiline)) {
+    const rows = printRows(element.items, level + 1, options);
+    return { text: `${name}${rows}\n${pad(level, options)}${element.selfClosing ? '/>' : '>'}`, multiline: true, endColumn: options.indentWidth * level + 1 };
   }
 
-  if (hasConditionalBinding) {
-    const rows = items.map(item => `\n${pad(level + 1, options)}${item}`).join('');
-    return { text: `${name}${rows}\n${pad(level, options)}${element.selfClosing ? '/>' : '>'}`, multiline: true, endColumn: options.indentWidth * level + 1 };
+  const items = element.items.map(item => printItem(item, level + 1, options));
+  const closer = element.selfClosing ? ' />' : '>';
+  const flat = `${name}${items.map(item => ` ${item}`).join('')}${closer}`;
+  if (!element.items.length || column + flat.length <= options.printWidth) {
+    return { text: flat, multiline: false, endColumn: column + flat.length };
   }
 
   const rows = [name];
@@ -391,7 +479,7 @@ function printOpeningTag(element: LayoutElement, level: number, column: number, 
  */
 function printElement(element: LayoutElement, level: number, column: number, options: TemplateFormatOptions): string {
   const opening = printOpeningTag(element, level, column, options);
-  const closing = `</${element.name}>`;
+  const closing = `</${element.closingName ?? element.name}>`;
   if (element.raw !== undefined) {
     return `${opening.text}${element.raw}${closing}`;
   }
@@ -413,7 +501,7 @@ function printElement(element: LayoutElement, level: number, column: number, opt
   // A content that doesn't fit the line, or follows a tag written on several lines, goes on lines of its own if that changes nothing
   const isSingleLine = !leadingBreak && !trailingBreak && rows.length === 1 && !rows[0].includes('\n');
   if (isSingleLine && layout.canBreakStart && layout.canBreakEnd && (opening.multiline || openingEnd + rows[0].length + closing.length > options.printWidth)) {
-    rows = [rows[0].trim()];
+    rows = [trimAsciiWhitespace(rows[0])];
     leadingBreak = true;
     trailingBreak = true;
   }
@@ -436,7 +524,7 @@ function breaksAtEdge(atom: LayoutAtom | undefined, stack: boolean, edge: 'start
       return false;
 
     case 'text':
-      return isBlank(atom.value) ? stack || atom.value.includes('\n') : (edge === 'start' ? /^\s*/ : /\s*$/).exec(atom.value)![0].includes('\n');
+      return isBlank(atom.value) ? stack || atom.value.includes('\n') : edgeWhitespace(atom.value, edge).includes('\n');
 
     default:
       return stack;
@@ -456,7 +544,18 @@ function canBreakAtEdge(atom: LayoutAtom | undefined, edge: 'start' | 'end'): bo
     return true;
   }
 
-  return atom?.kind === 'text' && (isBlank(atom.value) || (edge === 'start' ? /^\s/ : /\s$/).test(atom.value));
+  return atom?.kind === 'text' && (isBlank(atom.value) || isAsciiWhitespace(atom.value.charCodeAt(edge === 'start' ? 0 : atom.value.length - 1)));
+}
+
+/**
+ * Returns the whitespace a text starts or ends with.
+ *
+ * @param value - The text, which is not blank.
+ * @param edge - Which end of the text to read.
+ * @returns The whitespace laying out the text at that end, empty if its content starts or ends there.
+ */
+function edgeWhitespace(value: string, edge: 'start' | 'end'): string {
+  return edge === 'start' ? value.slice(0, findContentStart(value)) : value.slice(findContentEnd(value));
 }
 
 /**
@@ -488,7 +587,7 @@ function printContent(atoms: readonly LayoutAtom[], level: number, firstColumn: 
 
     switch (atom.kind) {
       case 'text':
-        printText(atom.value, { builder, isFirst: i === 0, isLast: i === last, breakable: stack && isDropped(atoms[i - 1], atoms[i + 1]), atBrokenEdge: (i === 0 && leadingBreak) || (i === last && trailingBreak) });
+        printText(atom.value, { builder, isFirst: i === 0, isLast: i === last, breakable: stack && isDropped(atoms[i - 1], atoms[i + 1]) && !rendersWhitespace(atoms[i - 1], atom.value, atoms[i + 1]), atBrokenEdge: (i === 0 && leadingBreak) || (i === last && trailingBreak) });
         break;
 
       case 'interpolation':
@@ -547,8 +646,8 @@ function printText(value: string, context: { builder: RowBuilder, isFirst: boole
     return;
   }
 
-  const leading = /^\s*/.exec(value)![0];
-  const trailing = /\s*$/.exec(value)![0];
+  const leading = edgeWhitespace(value, 'start');
+  const trailing = edgeWhitespace(value, 'end');
   const lines = value.slice(leading.length, value.length - trailing.length).split('\n');
 
   if (countLineBreaks(leading)) {
@@ -557,10 +656,10 @@ function printText(value: string, context: { builder: RowBuilder, isFirst: boole
     builder.append(leading);
   }
 
-  builder.append(lines[0].trimEnd());
+  builder.append(lines[0].slice(0, findContentEnd(lines[0])));
   let blank = false;
   for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
+    const line = trimAsciiWhitespace(lines[i]);
     if (line) {
       builder.breakRow(blank);
       builder.append(line);

@@ -1,6 +1,6 @@
 import { describeDuplicateHostDirective, describeEventExposure, describeInputExposure } from '@xaendar/internals';
 import type { Constructor, Dictionary } from '@xaendar/types';
-import { DIRECTIVE_ORDER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, INTERNAL_HOST_DIRECTIVES, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
+import { DIRECTIVE_CONNECT, DIRECTIVE_ORDER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, INTERNAL_HOST_DIRECTIVES, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import { HostDirectiveMap } from '../../models/host-directive-map/host-directive-map';
@@ -15,6 +15,7 @@ import type { ResolvedHostDirective } from '../../types/web-component/resolved-h
 import type { ResolvedHostDirectives } from '../../types/web-component/resolved-host-directives.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
+import { describeInvalidHostDirective, NO_HOST_DIRECTIVE_MAP, NO_HOST_DIRECTIVES } from '../host-directive-hooks/host-directive-hooks.util';
 
 /**
  * The key the decorators keep the metadata of a class under (see `getWebComponentMetadata`).
@@ -22,46 +23,9 @@ import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 const METADATA_KEY = Symbol.for('Symbol.metadata');
 
 /**
- * Shared empty array whose iterators the methods of `EMPTY_MAP` return.
- */
-const NO_ENTRIES = new Array<unknown>();
-
-/**
- * Shared fallback object to access hostDirectives property in Custom Element
- * without creating an empty map for every single CustomElement instance
- */
-const EMPTY_MAP = {
-  forEach(_: (value: unknown, key: unknown, map: ReadonlyMap<unknown, unknown>) => void, __?: unknown): void { },
-  get(_: unknown) {
-    return undefined;
-  },
-  has(_: unknown) {
-    return false;
-  },
-  keys() {
-    return NO_ENTRIES[Symbol.iterator]();
-  },
-  values() {
-    return NO_ENTRIES[Symbol.iterator]();
-  },
-  entries() {
-    return NO_ENTRIES[Symbol.iterator]();
-  },
-  [Symbol.iterator]() {
-    return this.entries();
-  },
-  size: 0
-};
-
-/**
  * The events of a host directive whose component exposes none of them, shared by all of them.
  */
 const NO_EVENTS: ReadonlyMap<string, string> = new Map();
-
-/**
- * The host directives of a class neither declaring nor inheriting any.
- */
-const NO_HOST_DIRECTIVES: ResolvedHostDirectives = Object.freeze({ directives: Object.freeze([]), inputs: null });
 
 /**
  * The host directives of the component classes, resolved once per class (see {@link _resolveHostDirectives}).
@@ -102,7 +66,7 @@ const CHECKED_FIELDS = new WeakSet<object>();
 export function _createHostDirectives(element: CustomElement): HostDirectives {
   const { directives, inputs } = _resolveHostDirectives(element.constructor);
   if (!directives.length) {
-    return EMPTY_MAP as HostDirectives;
+    return NO_HOST_DIRECTIVE_MAP as HostDirectives;
   }
 
   let instances: CustomDirective | CustomDirective[];
@@ -273,6 +237,11 @@ function computeHostDirectives(klass: object): ResolvedHostDirectives {
       throw new Error(describeDuplicateHostDirective(className, Directive.name));
     }
 
+    // Any other class would fail only once the component connects, with no word of its declaration
+    if (!(DIRECTIVE_CONNECT in (Directive as { prototype: object }).prototype)) {
+      throw new Error(describeInvalidHostDirective(className, Directive.name));
+    }
+
     directives.push({ directive: Directive, events: resolveEvents(Directive, events, className, metadata, directives) });
     if (properties?.length) {
       inputs = exposeInputs(Directive, properties, className, metadata, prototype, inputs);
@@ -333,7 +302,8 @@ function resolveEvents(Directive: Constructor<CustomDirective>, members: HostDir
   const events = new Map<string, string>();
   for (let i = 0; i < members.length; i++) {
     const { name, alias } = toExposure(members[i]);
-    throwIfDescribed(describeEventExposure(!!declared?.has(name), !!metadata?.[INTERNAL_EVENTS]?.has(alias) || isExposedEvent(directives, alias), name, alias, className, Directive.name));
+    // The events this directive exposed already among the others: dispatched under the same name, one would stand for both
+    throwIfDescribed(describeEventExposure(!!declared?.has(name), !!metadata?.[INTERNAL_EVENTS]?.has(alias) || isExposedEvent(directives, alias) || exposes(events, alias), name, alias, className, Directive.name));
 
     events.set(name, alias);
   }
@@ -350,10 +320,25 @@ function resolveEvents(Directive: Constructor<CustomDirective>, members: HostDir
  */
 function isExposedEvent(directives: readonly ResolvedHostDirective[], alias: string): boolean {
   for (let i = 0; i < directives.length; i++) {
-    for (const [, exposed] of directives[i].events) {
-      if (exposed === alias) {
-        return true;
-      }
+    if (exposes(directives[i].events, alias)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Tells whether the events of a host directive expose one under a name.
+ *
+ * @param events - The events of the directive, by the name it dispatches them with.
+ * @param alias - The name.
+ * @returns `true` if one is exposed under that name.
+ */
+function exposes(events: ReadonlyMap<string, string>, alias: string): boolean {
+  for (const [, exposed] of events) {
+    if (exposed === alias) {
+      return true;
     }
   }
 

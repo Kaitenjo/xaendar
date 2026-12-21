@@ -1,9 +1,12 @@
 import type { ASTNode } from '../../../parser/types/ast.type';
 import { ASTNodeType } from '../../../parser/types/node.enum';
+import type { AwaitNode } from '../../../parser/types/nodes/await-node.type';
 import type { CaseNode } from '../../../parser/types/nodes/case-node.type';
 import type { ElseIfNode } from '../../../parser/types/nodes/else-if-node.type';
 import type { ElseNode } from '../../../parser/types/nodes/else-node.type';
+import type { ErrorNode } from '../../../parser/types/nodes/error-node.type';
 import type { IfNode } from '../../../parser/types/nodes/if-node.type';
+import type { LoadingNode } from '../../../parser/types/nodes/loading-node.type';
 import { isStructuralElement } from '../../../parser/utils/scope-declarations/scope-declarations.utils';
 import { GeneratorContext } from '../../context/context';
 import type { BlockBranch } from '../../types/block-branch.type';
@@ -99,7 +102,7 @@ export function appendContainer(members: string[], generatorContext: GeneratorCo
 }
 
 /**
- * Tells whether the content of a branch of an `@if` or of a `@switch` can be rendered inline into the runtime scope
+ * Tells whether the content of a branch of an `@if`, of a `@switch` or of an `@await` can be rendered inline into the runtime scope
  * holding the block, without a scope of its own (see `InlineBranch` of the runtime): it holds only texts, interpolations
  * and elements, its elements included, and declares no variable (no element ref, no `@let`, no template), renders no
  * block and applies no directive nor conditional binding, which keep their state in a scope or among its cleanups.
@@ -112,20 +115,22 @@ export function rendersInline(nodes: readonly ASTNode[]): boolean {
 }
 
 /**
- * Describes a branch of an `@if` or of a `@switch` (see `GeneratorContext.declareBlock`) and the function rendering it:
- * a branch that can be rendered inline (see {@link rendersInline}) is generated in a context of kind `inline`, any other
- * one in a scope of its own.
+ * Describes a branch of an `@if`, of a `@switch` or of an `@await` (see `GeneratorContext.declareBlock`) and the
+ * function rendering it: a branch that can be rendered inline (see {@link rendersInline}) is generated in a context of
+ * kind `inline`, any other one in a scope of its own.
  *
  * @param node - The node of the branch.
  * @param key - The name of the function rendering it.
  * @param members - What selects the branch (`condition: …`), if anything.
  * @param generatorContext - The scope rendering the block.
  * @param anchor - The name of the anchor the content is rendered before, `undefined` to append it.
+ * @param declares - Whether the branch declares a variable its block gives it (the error of the `@error` of an
+ *   `@await`), which a scope of its own holds.
  * @returns The description of the branch, and the function to generate.
  */
-export function describeBranch(node: IfNode | ElseIfNode | ElseNode | CaseNode, key: string, members: string[], generatorContext: GeneratorContext, anchor: string | undefined): { branch: BlockBranch, fn: GeneratorFunctionToProcess } {
+export function describeBranch(node: IfNode | ElseIfNode | ElseNode | CaseNode | AwaitNode | LoadingNode | ErrorNode, key: string, members: string[], generatorContext: GeneratorContext, anchor: string | undefined, declares = false): { branch: BlockBranch, fn: GeneratorFunctionToProcess } {
   members.push(`block: ${key}`);
-  const inline = rendersInline(node.children);
+  const inline = !declares && rendersInline(node.children);
   const context = new GeneratorContext(generatorContext, undefined, inline ? 'inline' : 'scope');
   return {
     branch: inline ? { members, context } : { members },
@@ -140,7 +145,7 @@ export function describeBranch(node: IfNode | ElseIfNode | ElseNode | CaseNode, 
  * @param branches - The branches of the block, in order.
  * @param described - The branch and its function.
  */
-export function addBranch(result: GeneratorTransitionFunctionReturnType, branches: BlockBranch[], { branch, fn }: { branch: BlockBranch, fn: GeneratorFunctionToProcess }): void {
+export function addBranch(result: GeneratorTransitionFunctionReturnType, branches: Array<BlockBranch | null>, { branch, fn }: { branch: BlockBranch, fn: GeneratorFunctionToProcess }): void {
   branches.push(branch);
   result.functionsToProcess!.set(fn.args![0], fn);
 }
@@ -167,8 +172,8 @@ function rendersNodeInline(node: ASTNode): boolean {
 
 /**
  * Tells whether nodes render a block holding a container of the runtime scope they are rendered in (`@if`, `@switch`,
- * `@for`, `@defer`, `@try`, `@hydrate`, `@client`, `@render`, an element structural directives are applied to), the
- * ones rendered into their elements included, which render their children in the same scope.
+ * `@for`, `@await`, `@defer`, `@try`, `@hydrate`, `@client`, `@render`, an element structural directives are applied
+ * to), the ones rendered into their elements included, which render their children in the same scope.
  *
  * @param nodes - The nodes.
  * @returns `true` when one of them renders a block.
@@ -180,6 +185,7 @@ export function rendersBlock(nodes: readonly ASTNode[]): boolean {
       case ASTNodeType.If:
       case ASTNodeType.Switch:
       case ASTNodeType.For:
+      case ASTNodeType.Await:
       case ASTNodeType.Defer:
       case ASTNodeType.Try:
       case ASTNodeType.Hydrate:

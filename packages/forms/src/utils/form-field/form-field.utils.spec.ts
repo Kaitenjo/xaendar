@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { findFormErrors, isNativeFormField, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, readNativeErrors, readNativeValue, writeFormValidity, writeState } from './form-field.utils';
+import { findFormErrors, isNativeFormField, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, readNativeErrors, readNativeValue, validityMessage, writeFormValidity, writeState } from './form-field.utils';
 
 /**
  * An `ElementInternals` recording the calls, which happy-dom lacks.
@@ -50,10 +50,17 @@ describe('form control', () => {
     writeFormValidity(internals, [{ name: 'valueMissing', message: 'Required' }, { name: 'noSundays', message: 'Sunday' }], anchor);
     writeFormValidity(internals, [{ name: 'tooLong', message: 'Too long' }], undefined);
     writeFormValidity(internals, NO_FORM_ERRORS, anchor);
+    writeFormValidity(internals, [{ name: 'odd', message: '' }], undefined);
 
     expect(internals.setValidity).toHaveBeenNthCalledWith(1, { valueMissing: true, customError: true }, 'Required', anchor);
     expect(internals.setValidity).toHaveBeenNthCalledWith(2, { tooLong: true }, 'Too long', undefined);
     expect(internals.setValidity).toHaveBeenNthCalledWith(3, {});
+    expect(internals.setValidity).toHaveBeenNthCalledWith(4, { customError: true }, 'This value is not valid.', undefined);
+  });
+
+  it('gives the browser the first message that is not empty, else a default one, since it takes no empty message for an error', () => {
+    expect(validityMessage([{ name: 'odd', message: '' }, { name: 'tooLong', message: 'Too long' }])).toBe('Too long');
+    expect(validityMessage([{ name: 'odd', message: '' }])).toBe('This value is not valid.');
   });
 
   it('adds and removes the custom states of the element', () => {

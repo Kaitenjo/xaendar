@@ -1,6 +1,7 @@
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { HookOrderComponent } from '../../../examples/components/lifecycle/hook-order/hook-order.xd.component.ts'
+@import { MovedCardComponent } from '../../../examples/components/lifecycle/moved-card/moved-card.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
@@ -74,6 +75,24 @@
         </td>
         <td @@htmlTranslation(key="pages.components.lifecycle.theHooks.td8") />
       </tr>
+      <tr>
+        <td>
+          <code>onDisconnect()</code>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.components.lifecycle.theHooks.td9') }
+        </td>
+        <td @@htmlTranslation(key="pages.components.lifecycle.theHooks.td10") />
+      </tr>
+      <tr>
+        <td>
+          <code>onConnect()</code>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.components.lifecycle.theHooks.td11') }
+        </td>
+        <td @@htmlTranslation(key="pages.components.lifecycle.theHooks.td12") />
+      </tr>
     </tbody>
   </table>
 </div>
@@ -89,6 +108,20 @@
   <ex-hook-order />
 </docs-example>
 <p @@htmlTranslation(key="pages.components.lifecycle.parentsAndChildren.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.components.lifecycle.movedWithDomApis.title') }
+</h2>
+<p @@htmlTranslation(key="pages.components.lifecycle.movedWithDomApis.p1") />
+<docs-example name="components/lifecycle/moved-card"
+  heading="{i18n.translations().pages.components.lifecycle.movedWithDomApis.example1}">
+  <!-- it reads the window in onInit: the browser renders it alone -->
+  @client {
+    <ex-moved-card />
+  }
+</docs-example>
+<p @@htmlTranslation(key="pages.components.lifecycle.movedWithDomApis.p2") />
+<p @@htmlTranslation(key="pages.components.lifecycle.movedWithDomApis.p3") />
 
 <h2>
   { t(i18n.translations(), 'pages.components.lifecycle.onTheServer.title') }
@@ -107,6 +140,8 @@
   </docs-callout>
   <docs-callout @@htmlTranslation(key="pages.components.lifecycle.edgeCases.callout4.body") kind="note"
     heading="{i18n.translations().pages.components.lifecycle.edgeCases.callout4.heading}" />
+  <docs-callout @@htmlTranslation(key="pages.components.lifecycle.edgeCases.callout5.body") kind="edge"
+    heading="{i18n.translations().pages.components.lifecycle.edgeCases.callout5.heading}" />
 </section>
 
 <h2>
@@ -127,7 +162,7 @@
     <tbody>
       <tr>
         <td>
-          <a href="{`#/${router.lang()}/reference/api/core/CustomElement`}">
+          <a href="{router.href('reference/api/core/CustomElement')}">
             <code>onInit()</code>
           </a>
         </td>
@@ -137,7 +172,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${router.lang()}/reference/api/core/CustomElement`}">
+          <a href="{router.href('reference/api/core/CustomElement')}">
             <code>afterRender()</code>
           </a>
         </td>
@@ -147,7 +182,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${router.lang()}/reference/api/core/CustomElement`}">
+          <a href="{router.href('reference/api/core/CustomElement')}">
             <code>onDestroy()</code>
           </a>
         </td>
@@ -157,7 +192,27 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${router.lang()}/reference/api/core/CustomElement`}">
+          <a href="{router.href('reference/api/core/CustomElement')}">
+            <code>onDisconnect()</code>
+          </a>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.components.lifecycle.summary.td5') }
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <a href="{router.href('reference/api/core/CustomElement')}">
+            <code>onConnect()</code>
+          </a>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.components.lifecycle.summary.td6') }
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <a href="{router.href('reference/api/core/CustomElement')}">
             <code>this.effect(fn, options?)</code>
           </a>
         </td>

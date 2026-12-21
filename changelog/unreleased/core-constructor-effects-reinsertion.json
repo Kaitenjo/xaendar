@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "Effects a component creates with `this.effect()` in its constructor or a field initializer are now created again each time the component is inserted again after its removal (also when it is only moved), instead of being lost for good; components created there with `this.createComponent()` are not, and a warning in development says so: create them in `onInit`.",
+  "it": "Gli effect che un componente crea con `this.effect()` nel costruttore o in un field initializer ora vengono ricreati ogni volta che il componente viene reinserito dopo la rimozione (anche quando viene solo spostato), invece di perdersi per sempre; i componenti creati lì con `this.createComponent()` no, e in sviluppo un avviso lo segnala: creali in `onInit`."
+}

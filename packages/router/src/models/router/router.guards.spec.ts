@@ -1,0 +1,829 @@
+// @vitest-environment happy-dom
+import { DIToken, disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
+import { loadSignals } from '@xaendar/signals';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { FakeNavigation } from '../../testing';
+import type { CanActivate, CanDeactivate, CanMatch, GuardContext, GuardResult } from '../../types/guard.type';
+import type { RouteRecord } from '../route-record/route-record.model';
+import type { Route } from '../../types/route.type';
+import { withGuards } from '../../features/guards/guards.feature';
+import { provideRouter } from '../../utils/provide-router/provide-router.utils';
+import { ELEMENTS, RELOADS, Router, VIEWS } from './router.model';
+
+const ORIGIN = location.origin;
+
+class HomePage extends HTMLElement {}
+class UserPage extends HTMLElement {}
+class AdminPage extends HTMLElement {}
+
+const AUTH = new DIToken<{ logged: boolean }>('AUTH');
+
+let navigation: FakeNavigation;
+
+/**
+ * Starts a router on a fake Navigation API showing an URL.
+ *
+ * @param routes - The routes.
+ * @param path - The path, query and fragment shown.
+ * @param state - The state of the current entry.
+ * @returns The router.
+ */
+async function start(routes: readonly Route[], path = '/', state?: unknown): Promise<Router> {
+  navigation = new FakeNavigation(ORIGIN + path, state);
+  (globalThis as { navigation?: unknown }).navigation = navigation;
+  await provideRoot([{ token: AUTH, value: { logged: false } }, ...provideRouter(routes, withGuards())]);
+  return inject(document, Router);
+}
+
+/**
+ * The paths of the history entries.
+ *
+ * @returns The paths, with their query and fragment.
+ */
+function entries(): string[] {
+  return navigation.history.map(entry => entry.url.slice(ORIGIN.length));
+}
+
+/**
+ * Follows a link, as a click does.
+ *
+ * @param path - The path, query and fragment of its `href`.
+ * @returns The promises of the navigation.
+ */
+function follow(path: string): NavigationResult {
+  return navigation.dispatch(ORIGIN + path, { navigationType: 'push' });
+}
+
+/**
+ * Waits for the promises and the tasks queued to run.
+ *
+ * @returns A promise fulfilled once they ran.
+ */
+function flush(): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+/**
+ * A promise settled from the outside.
+ *
+ * @returns The promise and what settles it.
+ */
+function deferred<Value>(): { promise: Promise<Value>; resolve: (value: Value) => void; reject: (error: unknown) => void } {
+  let resolve!: (value: Value) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<Value>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+beforeAll(() => {
+  loadSignals();
+  customElements.define('guard-home-page', HomePage);
+  customElements.define('guard-user-page', UserPage);
+  customElements.define('guard-admin-page', AdminPage);
+});
+
+afterEach(() => {
+  disposeProviders(document);
+  resetRoot();
+  delete (globalThis as { navigation?: unknown }).navigation;
+  vi.unstubAllGlobals();
+});
+
+describe('Router guards', () => {
+  describe('canActivate', () => {
+    it('lets a navigation go at once when every guard answers true at once', async () => {
+      const guard = vi.fn<CanActivate>(() => true);
+      const router = await start([{ path: '', component: HomePage }, { path: 'users/:id', component: UserPage, canActivate: [guard, () => true] }]);
+      expect(await router.navigate('/users/1')).toBe('done');
+      expect(router.path()).toBe('/users/1');
+      expect(entries()).toEqual(['/', '/users/1']);
+      expect(guard).toHaveBeenCalledOnce();
+    });
+
+    it('calls a guard with the navigation, the route and the means to inject', async () => {
+      let context!: GuardContext;
+      const routes: Route[] = [
+        { path: 'users/:id', component: UserPage },
+        { path: 'admin/:section', component: AdminPage, canActivate: [given => (context = given, true)] }
+      ];
+      const router = await start(routes, '/users/1?tab=a#bio');
+      await router.navigate('/admin/logs?x=1&x=2#top', { data: { from: 'menu' } });
+      expect(context).toMatchObject({
+        url: '/admin/logs?x=1&x=2#top',
+        path: '/admin/logs',
+        params: { section: 'logs' },
+        query: { x: '1' },
+        data: { from: 'menu' },
+        from: { url: '/users/1?tab=a#bio', path: '/users/1', params: { id: '1' } },
+        navigationType: 'push',
+        route: routes[1]
+      });
+      expect(context.signal.aborted).toBe(false);
+      expect(context.inject(AUTH)).toEqual({ logged: false });
+      expect(context.inject(new DIToken('MISSING'), { optional: true })).toBeUndefined();
+    });
+
+    it('refuses a navigation a guard answers false to, at once or later', async () => {
+      const later = deferred<GuardResult>();
+      const routes: Route[] = [
+        { path: '', component: HomePage },
+        { path: 'now', component: UserPage, canActivate: [() => false] },
+        { path: 'later', component: UserPage, canActivate: [() => later.promise] }
+      ];
+      const router = await start(routes);
+      expect(await router.navigate('/now')).toBe('blocked');
+      const outcome = router.navigate('/later');
+      later.resolve(false);
+      expect(await outcome).toBe('blocked');
+      expect(router.path()).toBe('/');
+      expect(entries()).toEqual(['/']);
+    });
+
+    it('prevents a link a guard refuses, the URL never changing', async () => {
+      const later = deferred<GuardResult>();
+      const router = await start([{ path: '', component: HomePage }, { path: 'later', component: UserPage, canActivate: [() => later.promise] }]);
+      await expect(follow('/later').finished).rejects.toThrow('Prevented');
+      later.resolve(false);
+      await flush();
+      expect(router.path()).toBe('/');
+      expect(entries()).toEqual(['/']);
+    });
+
+    it('issues again a navigation an asynchronous guard lets go, keeping its history behavior and its data', async () => {
+      const routes: Route[] = [{ path: '', component: HomePage }, { path: 'users/:id', component: UserPage, canActivate: [async () => true] }];
+      const router = await start(routes);
+      expect(await router.navigate('/users/1', { data: { a: 1 } })).toBe('done');
+      expect(router.data()).toEqual({ a: 1 });
+      expect(entries()).toEqual(['/', '/users/1']);
+      expect(await router.navigate('/', { replace: true })).toBe('done');
+      expect(await router.navigate('/users/2', { replace: true })).toBe('done');
+      expect(entries()).toEqual(['/', '/users/2']);
+      follow('/');
+      await flush();
+      follow('/users/3');
+      await flush();
+      expect(router.path()).toBe('/users/3');
+      expect(entries()).toEqual(['/', '/users/2', '/', '/users/3']);
+      navigation.dispatch(`${ORIGIN}/`, { navigationType: 'replace' });
+      await flush();
+      navigation.dispatch(`${ORIGIN}/users/4`, { navigationType: 'replace' });
+      await flush();
+      expect(entries()).toEqual(['/', '/users/2', '/', '/users/4']);
+    });
+
+    it('calls the guards of the routes entered only, the outermost first, and stops at the first refusal', async () => {
+      const calls: string[] = [];
+      const guard = (name: string, answer: GuardResult = true): CanActivate => () => (calls.push(name), answer);
+      const routes: Route[] = [
+        { path: 'admin', component: AdminPage, canActivate: [guard('admin')], children: [
+          { path: 'users/:id', component: UserPage, canActivate: [guard('users')] },
+          { path: 'logs', component: UserPage, canActivate: [guard('logs', false), guard('never')] }
+        ] }
+      ];
+      const router = await start(routes, '/admin/users/1');
+      expect(calls).toEqual(['admin', 'users']);
+      calls.length = 0;
+      await router.navigate('/admin/users/2');
+      expect(calls).toEqual([]);
+      expect(await router.navigate('/admin/logs')).toBe('blocked');
+      expect(calls).toEqual(['logs']);
+    });
+
+    it('calls no guard for a change of the query or the fragment', async () => {
+      const guard = vi.fn<CanActivate>(() => true);
+      const router = await start([{ path: 'users/:id', component: UserPage, canActivate: [guard] }], '/users/1');
+      guard.mockClear();
+      await router.navigate('?tab=a');
+      await router.navigate('#bio');
+      expect(guard).not.toHaveBeenCalled();
+      expect(router.url()).toBe('/users/1?tab=a#bio');
+    });
+
+    it('calls every guard again for a forced navigation and a reload', async () => {
+      const activate = vi.fn<CanActivate>(async () => true);
+      const deactivate = vi.fn<CanDeactivate>(() => true);
+      const router = await start([{ path: 'users/:id', component: UserPage, canActivate: [activate], canDeactivate: [deactivate] }], '/users/1');
+      expect(await router.navigate('/users/1', { force: true })).toBe('done');
+      expect(router[RELOADS]()).toBe(1);
+      navigation.reload();
+      await flush();
+      expect(router[RELOADS]()).toBe(2);
+      expect(activate).toHaveBeenCalledTimes(3);
+      expect(deactivate).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('canDeactivate', () => {
+    it('calls the guards of the routes left with their element, the innermost first', async () => {
+      const calls: [string, Element | undefined][] = [];
+      const guard = (name: string): CanDeactivate => element => (calls.push([name, element]), true);
+      const routes: Route[] = [
+        { path: '', component: HomePage },
+        { path: 'admin', component: AdminPage, canDeactivate: [guard('admin')], children: [
+          { path: 'users/:id', component: UserPage, canDeactivate: [guard('users')] }
+        ] }
+      ];
+      const router = await start(routes, '/admin/users/1');
+      const [admin, users] = router[VIEWS]() as RouteRecord[];
+      const element = new UserPage();
+      router[ELEMENTS].set(users, element);
+      await router.navigate('/');
+      expect(calls).toEqual([['users', element], ['admin', undefined]]);
+      expect(admin.route).toBe(routes[1]);
+    });
+
+    it('refuses to leave a route a guard answers false to', async () => {
+      const answer = deferred<GuardResult>();
+      const router = await start([{ path: '', component: HomePage }, { path: 'edit', component: UserPage, canDeactivate: [() => answer.promise] }], '/edit');
+      const outcome = router.navigate('/');
+      answer.resolve(false);
+      expect(await outcome).toBe('blocked');
+      expect(router.path()).toBe('/edit');
+    });
+
+    it('is called once when the guards of the target redirect', async () => {
+      const deactivate = vi.fn<CanDeactivate>(() => true);
+      const routes: Route[] = [
+        { path: 'edit', component: UserPage, canDeactivate: [deactivate] },
+        { path: 'admin', component: AdminPage, canActivate: [() => '/login'] },
+        { path: 'login', component: HomePage }
+      ];
+      const router = await start(routes, '/edit');
+      expect(await router.navigate('/admin')).toBe('redirected');
+      expect(router.path()).toBe('/login');
+      expect(deactivate).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('canMatch', () => {
+    it('makes the router try the routes after the one it refuses', async () => {
+      const auth = { admin: false };
+      const params: Record<string, string>[] = [];
+      const routes: Route[] = [
+        { path: 'org/:org', children: [
+          { path: 'dashboard', component: AdminPage, canMatch: [({ params: given }) => (params.push({ ...given }), auth.admin)] },
+          { path: 'dashboard', component: UserPage }
+        ] },
+        { path: '**', component: HomePage }
+      ];
+      const router = await start(routes, '/org/a/dashboard');
+      expect(router[VIEWS]().map(record => record.component)).toEqual([UserPage]);
+      auth.admin = true;
+      await router.navigate('/org/b/dashboard');
+      expect(router[VIEWS]().map(record => record.component)).toEqual([AdminPage]);
+      expect(params).toEqual([{ org: 'a' }, { org: 'b' }]);
+    });
+
+    it('is called again when the parameters of the same route change, asynchronously too', async () => {
+      const allowed = new Set(['1']);
+      const guard = vi.fn<CanMatch>(async ({ params }) => allowed.has(params.id));
+      const routes: Route[] = [{ path: 'users/:id', component: UserPage, canMatch: [guard] }, { path: '**', component: HomePage }];
+      const router = await start(routes, '/users/1');
+      expect(await router.navigate('/users/2')).toBe('done');
+      expect(router.matches()).toEqual([routes[1]]);
+      expect(guard).toHaveBeenCalledTimes(2);
+    });
+
+    it('ends the match on a redirect', async () => {
+      const routes: Route[] = [
+        { path: 'old', component: UserPage, canMatch: [() => ({ path: '/new', options: { query: { from: 'old' }, data: 1 } })] },
+        { path: 'new', component: HomePage }
+      ];
+      const router = await start(routes, '/new');
+      expect(await router.navigate('/old')).toBe('redirected');
+      expect(router.url()).toBe('/new?from=old');
+      expect(router.data()).toBe(1);
+    });
+  });
+
+  describe('redirects', () => {
+    it('leaves the application for the URL a guard gives, by a link, a move in the history and the first URL', async () => {
+      let open = false;
+      // as a browser, which tells the Navigation API about the document it is asked for
+      const assign = vi.spyOn(location, 'assign').mockImplementation(url => void navigation.navigate(String(url)));
+      const replace = vi.spyOn(location, 'replace').mockImplementation(() => {});
+      const sso: CanActivate = ({ request }) => open || request !== undefined || { url: 'https://id.example.com/login' };
+      const routes: Route[] = [
+        { path: '', component: HomePage },
+        { path: 'account', component: UserPage, canActivate: [sso] },
+        // a path the server answers, of this origin and under the base: left all the same
+        { path: 'export', component: UserPage, canActivate: [() => ({ url: `${ORIGIN}/api/export` })] },
+        { path: '**', component: HomePage }
+      ];
+      const router = await start(routes);
+      expect(await router.navigate('/account')).toBe('redirected');
+      expect(assign).toHaveBeenCalledExactlyOnceWith('https://id.example.com/login');
+      expect(await router.navigate('/export', { replace: true })).toBe('redirected');
+      expect(replace).toHaveBeenCalledExactlyOnceWith(`${ORIGIN}/api/export`);
+      expect(router.path()).toBe('/');
+      // the entry of the document asked for, which the router left alone
+      expect(navigation.history.map(entry => entry.url)).toEqual([`${ORIGIN}/`, 'https://id.example.com/login']);
+      expect(router.navigating()).toBeNull();
+
+      disposeProviders(document);
+      resetRoot();
+      open = true;
+      const again = await start(routes, '/account');
+      await again.navigate('/');
+      open = false;
+      navigation.traverse(0);
+      await flush();
+      expect(replace).toHaveBeenLastCalledWith('https://id.example.com/login');
+      expect(replace).toHaveBeenCalledTimes(2);
+      expect(again.path()).toBe('/');
+
+      disposeProviders(document);
+      resetRoot();
+      const first = await start(routes, '/account');
+      expect(replace).toHaveBeenCalledTimes(3);
+      expect(first.matches()).toEqual([]);
+      expect(navigation.history).toHaveLength(1);
+    });
+
+    it('follows a redirectTo, its parameters put in, keeping the query, the fragment and the data', async () => {
+      const routes: Route[] = [
+        { path: '', component: HomePage },
+        { path: 'people/:id', redirectTo: '/users/:id' },
+        { path: 'person/:id', redirectTo: 'users/:id/?tab=x#top' },
+        { path: 'missing', redirectTo: '/users/:id' },
+        { path: 'users/:id', component: UserPage },
+        { path: 'users', component: UserPage }
+      ];
+      const router = await start(routes);
+      expect(await router.navigate('/people/a%20b?tab=posts#bio', { data: 'kept' })).toBe('redirected');
+      expect(router.url()).toBe('/users/a%20b?tab=posts#bio');
+      expect(router.params()).toEqual({ id: 'a b' });
+      expect(router.data()).toBe('kept');
+      expect(entries()).toEqual(['/', '/users/a%20b?tab=posts#bio']);
+      await router.navigate('/person/1?tab=y');
+      expect(router.url()).toBe('/users/1/?tab=x#top');
+      await router.navigate('/missing');
+      expect(router.path()).toBe('/users/');
+    });
+
+    it('matches a redirect route only for the whole path', async () => {
+      const router = await start([{ path: 'a', redirectTo: '/b' }, { path: 'a/c', component: UserPage }, { path: 'b', component: HomePage }]);
+      await router.navigate('/a/c');
+      expect(router.path()).toBe('/a/c');
+    });
+
+    it('redirects where a guard answers, to a target, or a query of the URL guarded', async () => {
+      const routes: Route[] = [
+        { path: '', component: HomePage },
+        { path: 'admin', component: AdminPage, canActivate: [({ inject: given }) => given(AUTH).logged || '/login'] },
+        { path: 'login', component: UserPage },
+        { path: 'search', component: UserPage, canActivate: [({ query }) => query.q !== undefined || '?q=all'] }
+      ];
+      const router = await start(routes);
+      expect(await router.navigate('/admin', { data: 'lost' })).toBe('redirected');
+      expect(router.path()).toBe('/login');
+      expect(router.data()).toBeUndefined();
+      expect(await router.navigate('/search?page=2')).toBe('redirected');
+      expect(router.url()).toBe('/search?q=all');
+      expect(entries()).toEqual(['/', '/login', '/search?q=all']);
+    });
+
+    it('replaces the history entry when the redirect asks for it, or the navigation did', async () => {
+      const routes: Route[] = [
+        { path: '', component: HomePage },
+        { path: 'a', component: UserPage, canActivate: [() => ({ path: '/b', options: { replace: true } })] },
+        { path: 'c', component: UserPage, canActivate: [() => '/b'] },
+        { path: 'b', component: AdminPage }
+      ];
+      const router = await start(routes);
+      await router.navigate('/a');
+      expect(entries()).toEqual(['/b']);
+      await router.navigate('/');
+      await router.navigate('/c', { replace: true });
+      expect(entries()).toEqual(['/b', '/b']);
+    });
+
+    it('shows the current path redirected to without calling its guards again', async () => {
+      const activate = vi.fn<CanActivate>(() => true);
+      const routes: Route[] = [
+        { path: 'users/:id', component: UserPage, canActivate: [activate] },
+        { path: 'admin', component: AdminPage, canActivate: [() => '/users/1?denied=1'] }
+      ];
+      const router = await start(routes, '/users/1');
+      expect(await router.navigate('/admin')).toBe('redirected');
+      expect(router.url()).toBe('/users/1?denied=1');
+      expect(activate).toHaveBeenCalledOnce();
+    });
+
+    it('rejects after too many redirects, naming them', async () => {
+      const router = await start([{ path: '', component: HomePage }, { path: 'a', redirectTo: '/b' }, { path: 'b', component: UserPage, canActivate: [() => '/a'] }]);
+      await expect(router.navigate('/a')).rejects.toThrow('The routes redirect in a loop: /a -> /b -> /a');
+      expect(router.path()).toBe('/');
+    });
+  });
+
+  describe('errors', () => {
+    it('rejects the navigation with what a guard throws, at once or later', async () => {
+      const error = new Error('down');
+      const routes: Route[] = [
+        { path: '', component: HomePage },
+        { path: 'now', component: UserPage, canActivate: [() => { throw error; }] },
+        { path: 'later', component: UserPage, canActivate: [() => Promise.reject(error)] }
+      ];
+      const router = await start(routes);
+      await expect(router.navigate('/now')).rejects.toBe(error);
+      await expect(router.navigate('/later')).rejects.toBe(error);
+      expect(router.path()).toBe('/');
+    });
+
+    it('reports what a guard of a link throws', async () => {
+      const error = new Error('down');
+      const reportError = vi.fn();
+      vi.stubGlobal('reportError', reportError);
+      const router = await start([{ path: '', component: HomePage }, { path: 'now', component: UserPage, canActivate: [() => { throw error; }] }]);
+      follow('/now');
+      await flush();
+      expect(reportError).toHaveBeenCalledWith(error);
+      expect(router.path()).toBe('/');
+    });
+
+    it('rejects with the error of the loading of a route guarded, and lets the browser report it for a link', async () => {
+      const error = new Error('offline');
+      const routes: Route[] = [{ path: '', component: HomePage }, { path: 'broken', load: () => Promise.reject(error), canActivate: [async () => true] }];
+      const router = await start(routes);
+      await expect(router.navigate('/broken')).rejects.toBe(error);
+      follow('/broken');
+      await flush();
+      expect(router.path()).toBe('/');
+    });
+  });
+
+  describe('supersession', () => {
+    it('cancels a navigation whose guards another one supersedes, calling no guard after', async () => {
+      const first = deferred<GuardResult>();
+      const second = vi.fn<CanActivate>(() => true);
+      let signal!: AbortSignal;
+      const routes: Route[] = [
+        { path: '', component: HomePage },
+        { path: 'slow', component: UserPage, canActivate: [context => (signal = context.signal, first.promise), second] },
+        { path: 'fast', component: AdminPage }
+      ];
+      const router = await start(routes);
+      const slow = router.navigate('/slow');
+      const fast = router.navigate('/fast');
+      expect(await slow).toBe('cancelled');
+      expect(signal.aborted).toBe(true);
+      first.resolve(true);
+      expect(await fast).toBe('done');
+      await flush();
+      expect(second).not.toHaveBeenCalled();
+      expect(router.path()).toBe('/fast');
+    });
+
+    it('ignores the answer and the error of a guarding superseded', async () => {
+      const answer = deferred<GuardResult>();
+      const error = deferred<GuardResult>();
+      const reportError = vi.fn();
+      vi.stubGlobal('reportError', reportError);
+      const routes: Route[] = [
+        { path: '', component: HomePage },
+        { path: 'a', component: UserPage, canActivate: [() => answer.promise] },
+        { path: 'b', component: UserPage, canActivate: [() => error.promise] },
+        { path: 'c', component: AdminPage }
+      ];
+      const router = await start(routes);
+      follow('/a');
+      follow('/b');
+      follow('/c');
+      answer.resolve(true);
+      error.reject(new Error('late'));
+      await flush();
+      expect(router.path()).toBe('/c');
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it('cancels the navigation issued again when another one supersedes it', async () => {
+      const load = deferred<CustomElementConstructor>();
+      const routes: Route[] = [{ path: '', component: HomePage }, { path: 'slow', load: () => load.promise, canActivate: [async () => true] }, { path: 'fast', component: AdminPage }];
+      const router = await start(routes);
+      const slow = router.navigate('/slow');
+      await flush();
+      const fast = router.navigate('/fast');
+      load.resolve(UserPage);
+      expect(await slow).toBe('cancelled');
+      expect(await fast).toBe('done');
+    });
+
+    it('abandons the guarding running once disposed', async () => {
+      const answer = deferred<GuardResult>();
+      const router = await start([{ path: '', component: HomePage }, { path: 'a', component: UserPage, canActivate: [() => answer.promise] }]);
+      const outcome = router.navigate('/a');
+      router[Symbol.dispose]();
+      answer.resolve(true);
+      expect(await outcome).toBe('cancelled');
+      expect(router.path()).toBe('/');
+    });
+
+    it('guards a navigation issued again to another URL than the one it passed', async () => {
+      const guard = vi.fn<CanActivate>(async () => true);
+      const routes: Route[] = [{ path: '', component: HomePage }, { path: 'a', component: UserPage, canActivate: [guard] }, { path: 'b', component: AdminPage, canActivate: [guard] }];
+      const router = await start(routes);
+      const navigate = vi.spyOn(navigation, 'navigate');
+      await router.navigate('/a');
+      const passed = navigate.mock.calls[1][1]!.info;
+      guard.mockClear();
+      navigation.dispatch(`${ORIGIN}/b`, { navigationType: 'push', info: passed });
+      await flush();
+      expect(guard).toHaveBeenCalledOnce();
+      expect(router.path()).toBe('/b');
+    });
+  });
+
+  describe('moves in the history', () => {
+    /**
+     * Starts a router whose second entry is guarded.
+     *
+     * @param guard - The `canDeactivate` guard of `/edit`.
+     * @returns The router, showing `/edit` after `/`.
+     */
+    async function startEditing(guard: CanDeactivate): Promise<Router> {
+      const router = await start([{ path: '', component: HomePage }, { path: 'edit', component: UserPage, canDeactivate: [guard] }, { path: 'other', component: AdminPage }]);
+      await router.navigate('/edit');
+      return router;
+    }
+
+    it('issues again a move it could prevent once its guards let it, after the task preventing it', async () => {
+      const router = await startEditing(async () => true);
+      const traversals = vi.spyOn(navigation, 'traverseTo');
+      navigation.traverse(0, true);
+      await flush();
+      // refused by the browser in the task preventing the move, issued again in the next one
+      expect(traversals).toHaveBeenCalledOnce();
+      expect(router.navigating()).not.toBeNull();
+      await flush();
+      expect(traversals).toHaveBeenCalledTimes(2);
+      expect(router.path()).toBe('/');
+      expect(navigation.index).toBe(0);
+      expect(router.navigating()).toBeNull();
+    });
+
+    it('issues a move again at once when its guards answer in a later task', async () => {
+      const answer = deferred<GuardResult>();
+      const router = await startEditing(() => answer.promise);
+      const traversals = vi.spyOn(navigation, 'traverseTo');
+      navigation.traverse(0, true);
+      await flush();
+      answer.resolve(true);
+      await flush();
+      expect(traversals).toHaveBeenCalledOnce();
+      expect(router.path()).toBe('/');
+    });
+
+    it('does not issue a move again once another navigation superseded it', async () => {
+      const router = await startEditing(async () => true);
+      const traverseTo = navigation.traverseTo.bind(navigation);
+      let outcome: Promise<unknown> | undefined;
+      const traversals = vi.spyOn(navigation, 'traverseTo').mockImplementationOnce((key, options) => {
+        const result = traverseTo(key, options);
+        outcome = router.navigate('/other');
+        return result;
+      });
+      navigation.traverse(0, true);
+      await flush();
+      await flush();
+      expect(await outcome).toBe('done');
+      expect(traversals).toHaveBeenCalledOnce();
+      expect(router.path()).toBe('/other');
+      expect(router.navigating()).toBeNull();
+    });
+
+    it('does not issue a move again that the browser aborted', async () => {
+      const router = await startEditing(async () => true);
+      const aborted = Promise.reject(new DOMException('Aborted', 'AbortError'));
+      aborted.catch(() => undefined);
+      const traversals = vi.spyOn(navigation, 'traverseTo').mockReturnValueOnce({ committed: aborted, finished: aborted });
+      navigation.traverse(0, true);
+      await flush();
+      await flush();
+      expect(traversals).toHaveBeenCalledOnce();
+      expect(router.path()).toBe('/edit');
+      expect(router.navigating()).toBeNull();
+    });
+
+    it('cancels a move to an entry no longer in the history', async () => {
+      const answer = deferred<GuardResult>();
+      const router = await startEditing(() => answer.promise);
+      navigation.traverse(0, true);
+      navigation.history[0].key = 'gone';
+      const traversals = vi.spyOn(navigation, 'traverseTo');
+      answer.resolve(true);
+      await flush();
+      await flush();
+      expect(traversals).toHaveBeenCalledTimes(2);
+      expect(router.path()).toBe('/edit');
+      expect(router.navigating()).toBeNull();
+    });
+
+    it('shows a move it could not prevent once its guards let it', async () => {
+      const router = await startEditing(async () => true);
+      await navigation.traverse(0).finished;
+      expect(router.path()).toBe('/');
+    });
+
+    it('takes back a move it could not prevent when its guards refuse it', async () => {
+      const router = await startEditing(async () => false);
+      const intercepted: unknown[] = [];
+      navigation.addEventListener('navigate', event => intercepted.push((event as NavigateEvent).info));
+      navigation.traverse(0);
+      await flush();
+      expect(navigation.index).toBe(1);
+      expect(router.path()).toBe('/edit');
+      expect(navigation.intercepted).toEqual({ focusReset: 'manual', scroll: 'manual' });
+      expect(entries()).toEqual(['/', '/edit']);
+    });
+
+    it('takes back a refused move by replacing the entry when the entry shown is gone', async () => {
+      const router = await startEditing(() => false);
+      navigation.history[1].key = 'gone';
+      navigation.traverse(0);
+      await flush();
+      expect(router.path()).toBe('/edit');
+      expect(entries()).toEqual(['/edit', '/edit']);
+    });
+
+    it('replaces the entry moved to with the URL a guard redirects to', async () => {
+      const router = await startEditing(() => '/other');
+      navigation.traverse(0);
+      await flush();
+      expect(router.path()).toBe('/other');
+      expect(entries()).toEqual(['/other', '/edit']);
+    });
+
+    it('reports what a guard of a move throws, then takes it back', async () => {
+      const error = new Error('down');
+      const reportError = vi.fn();
+      vi.stubGlobal('reportError', reportError);
+      const router = await startEditing(async () => { throw error; });
+      navigation.traverse(0);
+      await flush();
+      expect(reportError).toHaveBeenCalledWith(error);
+      expect(router.path()).toBe('/edit');
+    });
+
+    it('follows a link to the URL shown while a move is guarded, superseding it', async () => {
+      const answer = deferred<GuardResult>();
+      const reportError = vi.fn();
+      vi.stubGlobal('reportError', reportError);
+      const router = await startEditing(() => answer.promise);
+      navigation.traverse(0);
+      await flush();
+      follow('/edit');
+      answer.reject(new Error('late'));
+      await flush();
+      expect(router.path()).toBe('/edit');
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it('ignores the last answer of a move guarded another navigation supersedes', async () => {
+      const answer = deferred<GuardResult>();
+      const routes: Route[] = [{ path: '', component: HomePage, canActivate: [() => answer.promise] }, { path: 'other', component: AdminPage }];
+      const router = await start(routes, '/other');
+      navigation.history.unshift({ url: `${ORIGIN}/`, state: undefined, key: 'home' });
+      navigation.index = 1;
+      navigation.traverse(0);
+      await flush();
+      navigation.traverse(0);
+      follow('/other?x=1');
+      answer.resolve(true);
+      await flush();
+      expect(router.url()).toBe('/other?x=1');
+    });
+
+    it('stops taking back a refused move when another navigation prevents it', async () => {
+      const router = await startEditing(async () => false);
+      const reverts: unknown[] = [];
+      navigation.addEventListener('navigate', event => {
+        if ((event as NavigateEvent).info && ((event as NavigateEvent).info as { revert?: boolean }).revert) {
+          reverts.push(event);
+          event.preventDefault();
+        }
+      });
+      navigation.traverse(0);
+      await flush();
+      expect(reverts).toHaveLength(1);
+      expect(router.path()).toBe('/edit');
+      expect(entries()).toEqual(['/', '/edit']);
+    });
+
+    it('ignores the answer of a move guarded another navigation supersedes', async () => {
+      const answer = deferred<GuardResult>();
+      const router = await startEditing(() => answer.promise);
+      navigation.traverse(0);
+      await flush();
+      follow('/other');
+      answer.resolve(true);
+      await flush();
+      expect(router.path()).toBe('/other');
+    });
+  });
+
+  describe('the first navigation', () => {
+    it('shows the current URL its guards let go', async () => {
+      const guard = vi.fn<CanActivate>(async () => true);
+      const router = await start([{ path: 'users/:id', component: UserPage, canActivate: [guard] }], '/users/1');
+      expect(router.path()).toBe('/users/1');
+      expect(guard.mock.calls[0][0]).toMatchObject({ navigationType: 'initial', from: { url: '/', path: '/', params: {} } });
+    });
+
+    it('runs no guard nor preload for a current URL out of the base, showing no route, then guards the next one', async () => {
+      const base = document.createElement('base');
+      base.href = `${ORIGIN}/app/`;
+      document.head.append(base);
+      try {
+        const guard = vi.fn<CanActivate>(async () => true);
+        const preload = vi.fn(() => 'value');
+        const router = await start([{ path: '', component: HomePage, canActivate: [guard], preload: { value: preload } }, { path: 'users/:id', component: UserPage, canActivate: [guard] }], '/elsewhere');
+        expect(router.matches()).toEqual([]);
+        expect(router.navigating()).toBeNull();
+        expect(guard).not.toHaveBeenCalled();
+        expect(preload).not.toHaveBeenCalled();
+        expect(await router.navigate('/users/1')).toBe('done');
+        expect(router.path()).toBe('/users/1');
+        expect(navigation.history.at(-1)!.url).toBe(`${ORIGIN}/app/users/1`);
+        expect(guard.mock.calls[0][0]).toMatchObject({ navigationType: 'push', path: '/users/1' });
+      } finally {
+        base.remove();
+      }
+    });
+
+    it('guards and shows the root of the base after a first URL out of it, whose path is the root too', async () => {
+      const base = document.createElement('base');
+      base.href = `${ORIGIN}/app/`;
+      document.head.append(base);
+      try {
+        const guard = vi.fn<CanActivate>(async () => true);
+        const preload = vi.fn(() => 'value');
+        const router = await start([{ path: '', component: HomePage, canActivate: [guard], preload: { value: preload } }], '/elsewhere');
+        expect(router.path()).toBe('/');
+        expect(await router.navigate('/')).toBe('done');
+        expect(navigation.history.at(-1)!.url).toBe(`${ORIGIN}/app/`);
+        expect(router.matches().map(route => (route as { component?: unknown }).component)).toEqual([HomePage]);
+        expect(guard).toHaveBeenCalledOnce();
+        expect(router.preloaded()).toEqual({ value: 'value' });
+      } finally {
+        base.remove();
+      }
+    });
+
+    it('shows no route for a current URL its guards refuse', async () => {
+      const router = await start([{ path: 'users/:id', component: UserPage, canActivate: [() => false] }], '/users/1');
+      expect(router.path()).toBe('/users/1');
+      expect(router.matches()).toEqual([]);
+    });
+
+    it('replaces the entry with the URL its guards redirect to', async () => {
+      const router = await start([{ path: '', redirectTo: '/home' }, { path: 'home', component: HomePage }], '/?a=1', 'kept');
+      expect(router.url()).toBe('/home?a=1');
+      expect(router.data()).toBe('kept');
+      expect(entries()).toEqual(['/home?a=1']);
+    });
+
+    it('rejects the start of the root with what a guard throws, or the loading of the route redirected to', async () => {
+      const error = new Error('down');
+      await expect(start([{ path: '', component: HomePage, canActivate: [async () => { throw error; }] }])).rejects.toBe(error);
+      disposeProviders(document);
+      resetRoot();
+      await expect(start([{ path: '', redirectTo: '/broken' }, { path: 'broken', load: () => Promise.reject(error) }])).rejects.toBe(error);
+    });
+
+    it('gives way to a navigation superseding it', async () => {
+      const answer = deferred<GuardResult>();
+      navigation = new FakeNavigation(`${ORIGIN}/slow`);
+      (globalThis as { navigation?: unknown }).navigation = navigation;
+      const routes: Route[] = [{ path: 'slow', component: UserPage, canActivate: [() => answer.promise] }, { path: 'fast', component: HomePage }];
+      const started = provideRoot(provideRouter(routes, withGuards()));
+      const router = inject(document, Router);
+      await router.navigate('/fast');
+      answer.resolve(true);
+      await started;
+      expect(router.path()).toBe('/fast');
+    });
+
+    it('ignores the error of a first navigation superseded, and a redirect cancelled', async () => {
+      const answer = deferred<GuardResult>();
+      navigation = new FakeNavigation(`${ORIGIN}/slow`);
+      (globalThis as { navigation?: unknown }).navigation = navigation;
+      const routes: Route[] = [{ path: 'slow', component: UserPage, canActivate: [() => answer.promise] }, { path: 'fast', component: HomePage }];
+      const started = provideRoot(provideRouter(routes, withGuards()));
+      const router = inject(document, Router);
+      await router.navigate('/fast');
+      answer.reject(new Error('late'));
+      await expect(started).resolves.toBeUndefined();
+      disposeProviders(document);
+      resetRoot();
+      navigation = new FakeNavigation(`${ORIGIN}/`);
+      (globalThis as { navigation?: unknown }).navigation = navigation;
+      navigation.addEventListener('navigate', event => event.preventDefault());
+      await provideRoot(provideRouter([{ path: '', redirectTo: '/home' }, { path: 'home', component: HomePage }], withGuards()));
+      expect(inject(document, Router).path()).toBe('/');
+    });
+  });
+});

@@ -17,8 +17,9 @@ function read<Value>(value: ValueOrGetter<Value>): Value {
 }
 
 /**
- * Tells whether a value is empty, as Angular's validators take it: nothing, an empty text, an empty list, an empty `Set`
- * or `Map`.
+ * Tells whether a value is empty, as Angular's validators take it: nothing, an empty text, an empty array or `FileList`,
+ * an empty `Set` or `Map`. Read by their kind, never by a `length` or a `size` any object may have: a `File` of zero
+ * bytes, a function without parameters or an object holding `size: 0` are values.
  *
  * @param value - The value.
  * @returns `true` when it is empty.
@@ -28,19 +29,32 @@ function isEmpty(value: unknown): boolean {
     return true;
   }
 
-  const size = (value as { length?: unknown, size?: unknown }).length ?? (value as { size?: unknown }).size;
-  return size === 0;
+  if (typeof value === 'string' || Array.isArray(value) || isFileList(value)) {
+    return value.length === 0;
+  }
+
+  return (value instanceof Set || value instanceof Map) && value.size === 0;
 }
 
 /**
- * Reads the length of a value that has one.
+ * Tells whether a value is the `FileList` of a file field, where the DOM has one (not on the server).
  *
  * @param value - The value.
- * @returns Its length, `undefined` when it has none.
+ * @returns `true` for a `FileList`.
+ */
+function isFileList(value: unknown): value is FileList {
+  return typeof FileList === 'function' && value instanceof FileList;
+}
+
+/**
+ * Reads the length of a text, an array or a `FileList`, by their kind as {@link isEmpty} does: the `length` of another
+ * object, as the parameters of a function, is not one.
+ *
+ * @param value - The value.
+ * @returns Its length, `undefined` for another value.
  */
 function lengthOf(value: unknown): number | undefined {
-  const length = (value as { length?: unknown } | null | undefined)?.length;
-  return typeof length === 'number' ? length : undefined;
+  return typeof value === 'string' || Array.isArray(value) || isFileList(value) ? value.length : undefined;
 }
 
 /**
@@ -59,8 +73,9 @@ function toNumber(value: unknown): number | undefined {
 }
 
 /**
- * Requires a value: it is missing when it is `null`, `undefined`, an empty text, an empty list, an empty `Set` or an
- * empty `Map`. A text of spaces counts as present, and so do `0` and `false`, as in Angular. Sets `valueMissing`.
+ * Requires a value: it is missing when it is `null`, `undefined`, an empty text, an empty array or `FileList`, an empty
+ * `Set` or an empty `Map`. A text of spaces counts as present, and so do `0`, `false` and any other object (a `File` of
+ * zero bytes too), as in Angular. Sets `valueMissing`.
  *
  * @param message - The message of the error.
  * @returns The validator.

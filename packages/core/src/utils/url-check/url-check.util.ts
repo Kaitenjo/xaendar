@@ -34,8 +34,8 @@ export function _checkUrl(name: string, value: unknown, resource?: boolean): unk
 
   const text = String(value);
   const { urls, resourceUrls } = SECURITY;
-  if (urls !== 'off' && !trusted && holdsUnsafeUrl(name.toLowerCase(), text)) {
-    return reject(name, value, urls, `runs code (${text})`, 'Bind a URL of the application, or mark it with trustUrl() when the application trusts it', 'urls');
+  if (urls !== 'off' && !trusted && holdsUnsafeUrl(name.toLowerCase(), text) && reject(name, value, urls, `runs code (${text})`, 'Bind a URL of the application, or mark it with trustUrl() when the application trusts it', 'urls') === null) {
+    return null;
   }
 
   if (resource && resourceUrls !== 'off' && isUntrustedResourceUrl(text, SECURITY.trustedOrigins)) {

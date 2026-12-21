@@ -118,13 +118,13 @@ describe('declareTemplateParameters', () => {
     expect(context.getIdentifierKind('label')).toBe('variable');
   });
 
-  it('writes the default values as expressions on the server, which reads every value once', () => {
+  it('writes the default values as expressions on the server, which reads every value once, for an argument left out or undefined', () => {
     const context = new GeneratorContext(cache);
     const lines = declareTemplateParameters(parseParameters('item: Item, label = item.name'), 'template_row_0', context, undefined, true);
 
     expect(lines).toEqual([
       'context[5] = params[0];',
-      'context[6] = 1 < params.length ? params[1] : (_read(context, 0, 5).name);'
+      'context[6] = params[1] === undefined ? (_read(context, 0, 5).name) : params[1];'
     ]);
     expect(context.functionDeclarations).toEqual([]);
   });

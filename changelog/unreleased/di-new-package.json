@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["di"],
+  "en": "New package `@xaendar/di`: dependency injection for any web component, with `DIToken`s and classes as tokens, providers declared on a class with `@Provide`, at the root with `provideRoot()` or by `@ProvideIn('root')`, values injected with `@Inject` or `inject()` and looked up the tree through the shadow roots, on the server too, plus initializers (`provideInitializer`) run when an injector starts.",
+  "it": "Nuovo pacchetto `@xaendar/di`: dependency injection per qualsiasi web component, con `DIToken` e classi come token, provider dichiarati su una classe con `@Provide`, alla radice con `provideRoot()` o con `@ProvideIn('root')`, valori iniettati con `@Inject` o `inject()` e cercati risalendo l'albero attraverso gli shadow root, anche sul server, più gli initializer (`provideInitializer`) eseguiti all'avvio di un injector."
+}

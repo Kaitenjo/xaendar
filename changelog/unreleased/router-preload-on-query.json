@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`preloadOn` on a route names what of the query its preloads depend on: the keys (`preloadOn: ['page', 'sort']`) or `true` for any change. When it changes, the preloads of that route run again as a navigation, its element kept, no guard called and the other routes keeping their values: a list paginated or filtered through the query no longer loads its data in the page.",
+  "it": "`preloadOn` su una route dice ciò che della query conta per i suoi preload: le chiavi (`preloadOn: ['page', 'sort']`) oppure `true` per ogni cambio. Quando cambia, i preload di quella route sono rieseguiti come una navigazione, il suo elemento resta, nessuna guard è chiamata e le altre route tengono i loro valori: una lista paginata o filtrata dalla query non carica più i suoi dati nella pagina."
+}

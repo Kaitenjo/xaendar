@@ -101,4 +101,22 @@ describe('parseTemplateParameters', () => {
     expect(() => parseTemplateParameters(text, OFFSET, 'row')).toThrow('Template "row" declares the parameter "item" more than once');
     expect(() => parseTemplateParameters(text, OFFSET, 'row')).toThrow(expect.objectContaining({ cause: at('item', text, 1) }));
   });
+  describe('nesting', () => {
+    const TOO_DEEP = 'The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component';
+
+    it('rejects a type nesting more nodes than an expression may, which the type-check reads recursively, on the node nested too deep', () => {
+      const nest = (count: number): string => `item: ${'('.repeat(count)}B${')'.repeat(count)}`;
+      expect(() => parseTemplateParameters(nest(254), OFFSET, 'row')).not.toThrow();
+
+      // The groups of the type, the first one at the depth of an expression: the 257th is nested too deep
+      const start = OFFSET + 'item: '.length + 256;
+      expect(() => parseTemplateParameters(nest(300), OFFSET, 'row')).toThrow(expect.objectContaining({ message: TOO_DEEP, cause: { start, end: start + 2 * 44 + 1 } }));
+    });
+
+    it('rejects parameters exhausting the stack of the parser of TypeScript, on the whole text', () => {
+      const text = `item = ${'('.repeat(100000)}a${')'.repeat(100000)}`;
+
+      expect(() => parseTemplateParameters(text, OFFSET, 'row')).toThrow(expect.objectContaining({ message: TOO_DEEP, cause: { start: OFFSET, end: OFFSET + text.length } }));
+    });
+  });
 });

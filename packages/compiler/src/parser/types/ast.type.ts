@@ -1,6 +1,7 @@
 import { CaseNode } from './nodes/case-node.type';
 import type { CatchNode } from './nodes/catch-node.type';
 import type { ClientNode } from './nodes/client-node.type';
+import type { AwaitNode } from './nodes/await-node.type';
 import type { DeferNode } from './nodes/defer-node.type';
 import { ElementNode } from './nodes/element-node.type';
 import { ElseIfNode } from './nodes/else-if-node.type';
@@ -45,6 +46,7 @@ export type ASTNode =
   | CatchNode
   | EmptyNode
   | DeferNode
+  | AwaitNode
   | LoadingNode
   | ErrorNode;
  

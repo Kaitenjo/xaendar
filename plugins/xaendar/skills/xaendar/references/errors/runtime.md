@@ -2,6 +2,8 @@
 
 Messages thrown or logged in the browser or on the server, signals included.
 
+A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the checks of the code that a first run in development always shows (the options of `@WebComponent`, the names given to `@HostAttribute`, `@Attribute`/`@Reflected` on `class`/`style`/`part` or on a directive, the groups of `createComponent`, an input bound by the name of its property), and throws the errors of the data with a short message (`@for: endless renders`, `@if: endless renders`, `@for: not iterable`, `createComponent: owner destroyed`, `No template 'name'`, `@Attribute: no input`): reproduce one in development to read its explanation below. `@xaendar/di` does the same: it leaves out the checks of a declaration (providers of one token with and without `multi`, `@Provide` with initializers on a class already defined, a subclass declaring its own connection callbacks under a class waiting for its injectors, the hint naming an element not defined yet), and shortens its messages, which keep the token and the node (`inject(Token): no provider creating`, `<x-page> injects Token: not connected` (`the injector given to <x-page> injects Token: not connected` for an injector out of the DOM below a node not connected), `No provider of Token for <x-page>`, `Token: root value already created`, `Class: providers already given`, `provideRoot(): called twice`, `<x-page>: initializers failed`, `createInjector(): initializers refused`).
+
 ## Runtime
 
 ### `<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally`
@@ -23,6 +25,11 @@ Messages thrown or logged in the browser or on the server, signals included.
 
 - **Cause:** createComponent received a scope not holding the component.
 - **Fix:** Add the class to the elements of the scope, or leave out scope.
+
+### `Error: <acme-button> is an element of AcmeButton, which defined it first: create LegacyButton through a scope holding it, createComponent(LegacyButton, { scope, … })`
+
+- **Cause:** createComponent received no scope for a component whose selector another class (another library or version) holds globally.
+- **Fix:** Pass a scope holding the component (createScope), or create the class defined globally.
 
 ### `XCard does not seem to have a Render Function`
 
@@ -149,6 +156,51 @@ Messages thrown or logged in the browser or on the server, signals included.
 - **Cause:** An event handler run while the template is still being rendered, for an event a child component emits from its onInit, reading a @let the render has not reached yet.
 - **Fix:** Emit the event after the render (afterRender), or read the @let later.
 
+### `Error: An @if or a @switch rendered 16 times in a row: the content of each branch changes the conditions selecting another one`
+
+- **Cause:** When a branch renders, its content writes a signal the conditions read (an input set by a child component, a directive's onInit), and the branch it selects then writes them back: the block renders again after each write, and stops after 16 renders.
+- **Fix:** Decide the condition outside the branches, in the component: a branch should not write what selects it.
+
+### `Error: A @for rendered 16 times in a row: its rows keep changing its items`
+
+- **Cause:** When rows render, a row writes the signal the items read (adding or replacing an item from a child component or a directive's onInit), and every render changes them again: the @for renders again after each write, and stops after 16 renders.
+- **Fix:** Compute the items in the component, before the @for renders them: a row should not write the list it belongs to.
+
+### `Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one`
+
+- **Cause:** A branch of the @await changes, while it renders, the params of the resources it waits for (an input set by a child component, a directive's onInit), selecting another branch, whose render changes them again: the block stops after 16 renders.
+- **Fix:** Decide the params of the resources outside of the block, in the class or in what a user does, never in what a branch renders.
+
+### `Error: @xaendar/http: the server resolves the relative URL "api/users" against the origin of the site, which the project does not give: set "ssr.origin" in xaendar.json, or give provideHttp(withServerOrigin('https://…'))`
+
+- **Cause:** On the server, out of the development server, an `httpResource` or the `HttpClient` sends a request with a relative URL while neither `ssr.origin` of `xaendar.json` nor `withServerOrigin()` gives the origin to resolve it against. The origin of the request is never used outside the development server: its `Host` header is written by whoever sends it. The resource is in `error` on the server, not transferred, and the browser loads it.
+- **Fix:** Set `"ssr": { "origin": "https://example.com" }` in `xaendar.json`, or give the address the server reaches its API by: `provideRoot([...provideHttp(withServerOrigin('http://localhost:3000'))])`. Or write an absolute URL.
+
+### `TypeError: withServerOrigin(): "/api" is not an http: or https: origin`
+
+- **Cause:** `withServerOrigin()` or `withForwardedCookies()` (`withForwardedCookies(): "…" is not an http: or https: origin`) received a relative URL, a host without scheme, or a scheme other than `http:`/`https:`.
+- **Fix:** Give an absolute origin: `withServerOrigin('http://localhost:3000')`, `withForwardedCookies(['https://api.example.com'])`.
+
+### `TypeError: createInjector() is given an initializer, which an injector out of the DOM never starts, never being connected: give it to the providers of a class (@Provide) or of the root (provideRoot())`
+
+- **Cause:** The providers given to `createInjector` of `@xaendar/di` hold a `provideInitializer(…)` (the types refuse it too; a cast or plain JavaScript reaches the check). An injector out of the DOM is never connected, so it would never call it; checked in production too (`createInjector(): initializers refused`), since an initializer ignored would leave what it sets up undone.
+- **Fix:** Call the set-up yourself once the injector is created (`inject(injector, Store).restore()`), or move the initializer to the `@Provide` of a class or to `provideRoot`.
+
+### `TypeError: @xaendar/router: the routes declare providers, which need withRouteProviders(): provideRouter(routes, withRouteProviders())`
+
+- **Cause:** A route of the table given to `provideRouter`, or one nested in it, declares `providers` while the features do not hold `withRouteProviders()`. Thrown when the router starts, in the browser and on the server, in production too: the services of the route would otherwise be looked up in the root, one instance shared by every route and never disposed of.
+- **Fix:** Add the feature, with the same features in `main.ts` and the server entry: `provideRouter(routes, withGuards(), withRouteProviders())`; or move the services to the root or to the `@Provide` of the page.
+
+### `HttpError: HTTP 404 Not Found for https://example.com/api/users/7`
+
+- **Cause:** The response of a request of `httpResource`, `HttpClient.json` or `HttpClient.text` has a status out of 200-299 (an `HttpError` in `error()` of the resource, a rejection of the client).
+- **Fix:** Show it with `@error (error)` (`error instanceof HttpError && error.status === 404`), read the API's payload with `await error.response.json()`, or call `HttpClient.fetch`, which gives the response whatever its status.
+
+### `Error: A conditional binding applied 16 branches in a row: each branch changes the conditions selecting another one`
+
+- **Cause:** When a branch of a conditional binding of a tag is applied, one of its directives writes a signal the conditions read (in its onInit), and the branch it selects then writes them back: the branch is selected again after each write, and stops after 16 branches applied.
+- **Fix:** Decide the condition outside the branches, in the component: a directive of a branch should not write what selects it.
+
 ### `Error: ToastComponent does not seem to be decorated with @WebComponent`
 
 - **Cause:** createComponent, or @Query(Class), given a class that is not decorated with @WebComponent itself: a base class, or a subclass of a component without its own decorator.
@@ -173,6 +225,11 @@ Messages thrown or logged in the browser or on the server, signals included.
 
 - **Cause:** The same directive listed twice in hostDirectives, or listed by the component and by a class it extends, whose host directives it inherits. Reported by the build, thrown when the class is registered.
 - **Fix:** List it once: drop it from the subclass, which already has the one of its parent.
+
+### `Error: XCard declares RepeatDirective among its hostDirectives, which is not a custom directive: a host directive extends CustomDirective, never StructuralDirective`
+
+- **Cause:** A class in hostDirectives that does not extend CustomDirective, such as a StructuralDirective. Thrown when the class is registered.
+- **Fix:** Apply a structural directive in the template; make a host directive extend CustomDirective.
 
 ### `Error: TipDirective does not declare an input named "text"`
 
@@ -233,6 +290,26 @@ Messages thrown or logged in the browser or on the server, signals included.
 
 - **Cause:** renderToString() received an input, or a value of the transfer state, holding an object that contains itself, such as a tree whose nodes point to their parent.
 - **Fix:** Pass the data without the cycle, such as the ids of the parents, and link the objects again in the component.
+
+### `Error: inputs.body holds Symbol(safe html), a symbol key, which cannot be written into the HTML: a trustHtml() or trustUrl() value is built in the component, from the data it is made of`
+
+- **Cause:** renderToString() received an input, or a value of the transfer state, holding a plain object with a symbol key, such as the value of trustHtml(): JSON leaves the key out, and the browser would read an empty object.
+- **Fix:** Pass the HTML as a string, and build the trusted value with trustHtml() in the component, which runs on the server and in the browser.
+
+### `Error: The key xaendar.resource of the transfer state holds the values of the resources: give the value another key`
+
+- **Cause:** The state option of renderToString()/renderPage(), or the state a component or an initializer set on the page, uses the key under which the server writes the values of the resources holding a key, which the browser reads.
+- **Fix:** Give the value another key.
+
+### `Xaendar: the value of the resource user:1 is not transferred, the browser loads it again: …` (warning)
+
+- **Cause:** A resource with a key settled on a value the transfer state cannot carry (an instance of a class, a function, a cycle), or its key function, or the text of its error, threw. The page is written all the same, without the value: every resource giving the key loads again in the browser.
+- **Fix:** Resolve the resource with plain data, and build the instance in the component; check the key function for the params the page loads.
+
+### `Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own` (warning)
+
+- **Cause:** Two resources of the page give the same key for different data: a constant key for params that vary, or one key shared by two loaders. The browser compares no params, so the key is left out of the page: every resource giving it loads again, showing `loading` over the server's HTML.
+- **Fix:** Build the key from the params (`` id => `user:${id}` ``), and give each kind of data a prefix of its own.
 
 ## Signals
 

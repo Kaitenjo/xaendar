@@ -3,13 +3,15 @@ import type { SymbolImport } from '../../types/symbol-import.type';
 
 /**
  * The names a template cannot import a symbol as, besides the ones starting with `__`, which the generated code uses:
- * the component the type-check reads its members from, and the event of an event binding.
+ * the component the type-check reads its members from, the event of an event binding, the object the type-check reads
+ * the types of the DOM on (`globalThis.Event`, which an import named `Event` would otherwise replace), and the two types
+ * of TypeScript the types of the inputs and of the component are written with, as text the metadata carry.
  */
-const RESERVED_NAMES: ReadonlySet<string> = new Set(['root', '$event']);
+const RESERVED_NAMES: ReadonlySet<string> = new Set(['root', '$event', 'globalThis', 'ReturnType', 'InstanceType']);
 
 /**
- * Ensures a template can import a symbol under its local name: the generated code uses `root`, `$event` and the
- * names starting with `__` for itself.
+ * Ensures a template can import a symbol under its local name: the generated code uses `root`, `$event`, `globalThis`,
+ * `ReturnType`, `InstanceType` and the names starting with `__` for itself.
  *
  * @param symbol - The imported symbol.
  * @throws If the local name is reserved.

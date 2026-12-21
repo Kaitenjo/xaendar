@@ -6,6 +6,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
+@import { FOCUS_TRAP_SPEC, ROVING_FOCUS_SPEC } from './focus.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.directives.focus.eyebrow') }
@@ -49,6 +50,15 @@
 <p @@htmlTranslation(key="pages.directives.focus.trap.p3") />
 <docs-code snippet="directives/focus-usage.html" />
 
+<h2>
+  { t(i18n.translations(), 'pages.directives.focus.testing.title') }
+</h2>
+<p @@htmlTranslation(key="pages.directives.focus.testing.p1") />
+<docs-code snippet="{ROVING_FOCUS_SPEC}" />
+<p @@htmlTranslation(key="pages.directives.focus.testing.p2") />
+<docs-code snippet="{FOCUS_TRAP_SPEC}" />
+<p @@htmlTranslation(key="pages.directives.focus.testing.p3") />
+
 <section class="edge-cases">
   <h2>
     { t(i18n.translations(), 'pages.directives.focus.edgeCases.title') }
@@ -90,6 +100,10 @@
       <tr>
         <td @@htmlTranslation(key="pages.directives.focus.summary.td5") />
         <td @@htmlTranslation(key="pages.directives.focus.summary.td6") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.directives.focus.summary.td7") />
+        <td @@htmlTranslation(key="pages.directives.focus.summary.td8") />
       </tr>
     </tbody>
   </table>

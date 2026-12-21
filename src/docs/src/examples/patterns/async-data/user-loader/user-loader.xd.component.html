@@ -2,11 +2,12 @@
 
 <div class="controls">
   @for (id of ids) {
-    <ex-button (click)="load(id)">User { id }</ex-button>
+    <ex-button (click)="selected.set(id)">User { id }</ex-button>
   }
+  <ex-button (click)="user.reload()" disabled="{user.status() === 'idle'}">Reload</ex-button>
 </div>
 <div class="state">
-  @switch (status()) {
+  @switch (user.status()) {
     @case ('idle') {
       <p>Pick a user. User 1 is slow, user 4 does not exist.</p>
     }
@@ -14,10 +15,10 @@
       <p class="loading">Loading…</p>
     }
     @case ('error') {
-      <p class="error">{ error() }</p>
+      <p class="error">{ failure() }</p>
     }
-    @case ('ready') {
-      <p>
+    @default {
+      <p class="{user.isLoading() ? 'loading' : ''}">
         <strong>{ user()?.name }</strong>
         — { user()?.email }
       </p>

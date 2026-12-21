@@ -58,11 +58,12 @@ jobs:
         working-directory: src/docs
         run: npm run prerender
 
-      # Wrangler 4: the action installs Wrangler 3 by default, which refuses a Worker of static assets only (no `main`)
+      # Wrangler 4: the action installs Wrangler 3 by default, which refuses a Worker of static assets only (no `main`).
+      # An exact version: the one holding the token of Cloudflare is never whatever is the latest
       - name: Deploy
         uses: cloudflare/wrangler-action@v3
         with:
-          wranglerVersion: '4'
+          wranglerVersion: '4.171.0'
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: src/docs

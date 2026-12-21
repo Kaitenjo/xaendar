@@ -1,6 +1,6 @@
 import type { KeyEventFilter } from '@xaendar/internals';
 import type { AsyncFunction, Function } from '@xaendar/types';
-import { factory, identifierToKeywordKind, SyntaxKind, type Expression } from 'typescript';
+import type { Expression } from 'typescript';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import { AttributeNode } from '../../../parser/types/nodes/attribute-node.type';
 import type { ClassBindingNode } from '../../../parser/types/nodes/class-binding-node.type';
@@ -12,13 +12,13 @@ import { EventNode } from '../../../parser/types/nodes/event-node.type';
 import type { StructuralDirectiveNode } from '../../../parser/types/nodes/structural-directive-node.type';
 import type { PartBindingNode } from '../../../parser/types/nodes/part-binding-node.type';
 import type { StyleBindingNode } from '../../../parser/types/nodes/style-binding-node.type';
-import { validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
+import { parseReservedHandler, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { isStructuralElement } from '../../../parser/utils/scope-declarations/scope-declarations.utils';
 import type { ElementNamespace } from '../../../types/element-namespace.type';
 import { mapContentTemplates } from '../../../utils/content-templates/content-templates.utils';
 import { getChildrenNamespace, getElementNamespace } from '../../../utils/element-namespace/element-namespace.utils';
 import { getElementSelector, isCustomElementSelector, splitScopedSelector } from '../../../utils/element-selector/element-selector.utils';
-import { readsEvent } from '../../../utils/event-reads/event-reads.utils';
+import { handlerReadsEvent, readsEvent } from '../../../utils/event-reads/event-reads.utils';
 import { GeneratorContext } from '../../context/context';
 import type { DescriptorOwner } from '../../types/descriptor-owner.type';
 import { GeneratorTransitionFunctionReturnType } from '../../types/generator-transition-function-return-type.type';
@@ -31,6 +31,8 @@ import { getElementIdentifier, isConstantExpression, joinVariables, resolveExpre
 import { declareExpression, toArrayLiteral, toObjectLiteral, toRoleName } from '../../utils/module-code/module-code.utils';
 import { STYLING_SHIFT, describeStyling, getDirectiveOrder, orderDirectives, splitStylingAttributes } from '../../utils/styling/styling.utils';
 import { readScopeReference } from '../../utils/scope-reference/scope-reference.utils';
+import { getTextSeparators } from '../../utils/text-separators/text-separators.utils';
+import { declareTextBinding } from '../generate-text-and-interpolation/generate-text-and-interpolation.state';
 import { appendUrlCheck, getUrlCheck } from '../../utils/url-check/url-check.utils';
 
 /**
@@ -39,9 +41,10 @@ import { appendUrlCheck, getUrlCheck } from '../../utils/url-check/url-check.uti
  * and recursively processes children.
  *
  * The element is described by a constant of the module (`td0$element`, see `RenderElement` of the runtime), which
- * the function of the runtime chosen from what it holds receives (see `getRenderFunction`): its tag, its attributes, its
- * listeners, its conditional bindings, its directives, the
- * function rendering its children and its element ref. Every expression it holds is a function of the module, named
+ * the function of the runtime chosen from what it holds receives (see `getRenderFunction`): its tag, its static
+ * attributes when no other source writes them (`statics`, names and values), its other attributes, its listeners, its
+ * conditional bindings, its directives, the function rendering its children, or the text it holds alone (`text`), and
+ * its element ref. Every expression it holds is a function of the module, named
  * after the element and the role of the expression (`tr0$class`, `td0$on_click`), which the runtime calls with the
  * component and the context: nothing of it is created at each render. The lists the element does not declare are left
  * out, and so is the namespace of an HTML element: an SVG or a MathML one, which the compiler knows from its place in the
@@ -90,7 +93,11 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   // The attributes the component or the directives may write too, collected while the bindings are mapped
   const branchDirectives = !!(branchStyling(node.conditionalBindings) & 8);
   const shared = isCustomElement || node.directives.length || branchDirectives ? new Array<string>() : undefined;
-  const [attributes, written] = await mapBindings(node, elementOwner, selector, isCustomElement, false, false, shared);
+  // The static attributes of a native element no other source writes, a flat list of names and values
+  const statics = shared || node.is || selector.includes('-') ? undefined : new Array<string>();
+  // Its static `class` and `part` join them when no other source of the template writes them (see `stylingFlags`)
+  const liftable = statics && !structural ? ~branchStyling(node.conditionalBindings) & 5 : 0;
+  const [attributes, written] = await mapBindings(node, elementOwner, selector, isCustomElement, false, false, shared, statics, liftable);
   const events = mapEvents(node.events, elementOwner);
   const conditionalBindings = await mapConditionalBindings(node.conditionalBindings, elementOwner, selector, isCustomElement, false, shared);
   const directives = await mapDirectives(node.directives, elementOwner);
@@ -104,6 +111,8 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   };
 
   const namespace = getElementNamespace(tagName, generatorContext.namespace);
+  const childrenNamespace = getChildrenNamespace(tagName, namespace, node.attributes);
+  const text = hasChildren ? describeOnlyText(node, nodeName, structural, childrenNamespace, generatorContext) : undefined;
   const members = [`tagName: '${tagName}'`];
   // An element of a scope is created by the registry of the scope, which decides its class
   if (node.scope !== undefined) {
@@ -116,6 +125,7 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   }
 
   appendNamespace(members, namespace);
+  appendList(members, 'statics', statics ?? []);
   appendList(members, 'attributes', attributes);
   appendList(members, 'events', events);
   appendList(members, 'conditionalBindings', conditionalBindings);
@@ -134,7 +144,9 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
     }
   }
 
-  if (hasChildren) {
+  if (text !== undefined) {
+    members.push(`text: ${text}`);
+  } else if (hasChildren) {
     members.push(`children: ${nodeName}Children`);
   }
 
@@ -162,11 +174,10 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   }
 
   const element = generatorContext.declareConstant(`${nodeName}$element`, toObjectLiteral(members));
-  const render = getRenderFunction(structural, !!(node.ref || node.content !== undefined || shared?.length || templates?.length), !!(directives.length || conditionalBindings.length));
+  const render = getRenderFunction(structural, !!(node.ref || node.content !== undefined || shared?.length || templates?.length || styling), !!(directives.length || conditionalBindings.length));
   retVal.code.push(`${render}(${parentNode}, context, ${anchor}, ${element});`);
 
-  if (hasChildren) {
-    const childrenNamespace = getChildrenNamespace(tagName, namespace);
+  if (hasChildren && text === undefined) {
     retVal.functionsToProcess!.set(`${nodeName}Children`, {
       fn: {
         node,
@@ -189,11 +200,40 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
 }
 
 /**
+ * Writes the code of the text an element holds alone, which goes into its constant in place of a function rendering its
+ * children (see `RenderElement.text`): a static text as its literal, an interpolation as its binding, declared in the
+ * scope of the element (see `declareTextBinding`), when the server writes `<!---->` before it, as the runtime adopts it,
+ * and the element opens no namespace. An element applying structural directives, whose children are a scope of their
+ * own, keeps its function.
+ *
+ * @param node - The element.
+ * @param nodeName - The name of the element.
+ * @param structural - Whether structural directives are applied to the element.
+ * @param childrenNamespace - The namespace of its children.
+ * @param generatorContext - The context of the element.
+ * @returns The code, `undefined` when the children are rendered by a function.
+ */
+function describeOnlyText(node: ElementNode, nodeName: string, structural: boolean, childrenNamespace: ElementNamespace, generatorContext: GeneratorContext): string | undefined {
+  const { children } = node;
+  if (structural || children.length !== 1) {
+    return undefined;
+  }
+
+  const [onlyChild] = children;
+  if (onlyChild.type === ASTNodeType.Text) {
+    return toStringLiteral(onlyChild.value);
+  }
+
+  return onlyChild.type === ASTNodeType.Interpolation && childrenNamespace === generatorContext.namespace && getTextSeparators(children, node.tagName, childrenNamespace)[0] ? declareTextBinding(onlyChild, nodeName, '0', generatorContext) : undefined;
+}
+
+/**
  * Chooses the function of the runtime rendering an element from what it holds, so that the code rendering what no
  * element of the application holds stays out of its bundle (see `_renderPlainElement` of the runtime).
  *
  * @param structural - Whether structural directives are applied to the element.
- * @param bound - Whether it holds a ref, content templates, shared attributes or the static content of a `<template>`.
+ * @param bound - Whether it holds a ref, content templates, shared attributes, the static content of a `<template>` or
+ *   styling another source may write (see `stylingFlags`).
  * @param directed - Whether it applies directives or conditional bindings.
  * @returns The name of the function.
  */
@@ -291,16 +331,24 @@ function declareElementExpression(owner: DescriptorOwner, role: string, expressi
  * @param conditional - Whether the attributes are declared inside a conditional binding.
  * @param shared - Collects the attributes, which are not inputs, other sources may write too: `undefined` when no other
  *   source writes the attributes of the element.
+ * @param statics - Collects the names and the values of the static attributes of a native element no other source
+ *   writes, which the runtime writes from a flat list instead of a descriptor each (see `RenderElement.statics`):
+ *   `undefined` for any other element.
  * @returns The code of the descriptors, one per attribute.
  * @throws If the metadata of a directive property can't be resolved, or a two-way binding binds no input.
  */
-async function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner, target: string, isCustomElement: boolean, isDirective: boolean, conditional: boolean, shared?: string[]): Promise<string[]> {
+async function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner, target: string, isCustomElement: boolean, isDirective: boolean, conditional: boolean, shared?: string[], statics?: string[]): Promise<string[]> {
   const mappedAttributes = new Array<string>();
   const { generatorContext } = owner;
   // Native elements have no metadata
   const metadata = attributes.length && (isCustomElement || isDirective) ? await generatorContext.cache?.getOrInsert(target) : undefined;
   for (let i = 0; i < attributes.length; i++) {
     const { name, value, twoWay, attribute } = attributes[i];
+    if (statics && typeof value === 'string') {
+      statics.push(toStringLiteral(attribute ?? name), toStringLiteral(value));
+      continue;
+    }
+
     const input = attribute === undefined ? metadata?.properties.get(name) : undefined;
     if (twoWay && !input) {
       throw new Error(`[(${name})] binds a model of a component or of a directive: ${target} has no input "${name}"`, { cause: attributes[i].span });
@@ -409,10 +457,13 @@ function declareAttribute(owner: DescriptorOwner, role: string, update: string, 
  * @param isDirective - Whether the owner is a directive.
  * @param conditional - Whether the bindings are declared inside a conditional binding.
  * @param shared - Collects the attributes other sources may write too (see {@link mapAttributes}).
+ * @param statics - Collects the static attributes of a native element no other source writes (see {@link mapAttributes}).
+ * @param liftable - Which of its static `class` (`1`) and `part` (`4`) join them: the ones no other source of the
+ *   template writes.
  * @returns The code of the descriptors, and what they write: `1` for `class`, `2` for `style`, `4` for `part`.
  * @throws If the metadata of a directive property can't be resolved.
  */
-async function mapBindings({ attributes, classBindings, styleBindings, partBindings }: Pick<ElementNode, 'attributes' | 'classBindings' | 'styleBindings' | 'partBindings'>, owner: DescriptorOwner, target: string, isCustomElement: boolean, isDirective: boolean, conditional: boolean, shared?: string[]): Promise<[descriptors: string[], styling: number]> {
+async function mapBindings({ attributes, classBindings, styleBindings, partBindings }: Pick<ElementNode, 'attributes' | 'classBindings' | 'styleBindings' | 'partBindings'>, owner: DescriptorOwner, target: string, isCustomElement: boolean, isDirective: boolean, conditional: boolean, shared?: string[], statics?: string[], liftable = 0): Promise<[descriptors: string[], styling: number]> {
   if (isDirective) {
     return [await mapAttributes(attributes, owner, target, false, true, conditional), 0];
   }
@@ -422,7 +473,7 @@ async function mapBindings({ attributes, classBindings, styleBindings, partBindi
   const [rest, classAttribute, styleAttribute, partAttribute] = splitStylingAttributes(attributes, name => !!metadata?.properties.has(name));
   const mapped = new Array<string>();
   let styling = 0;
-  const classes = mapStyling('class', classAttribute, classBindings, owner, conditional);
+  const classes = liftStyling(statics, liftable & 1, classAttribute, classBindings) ? undefined : mapStyling('class', classAttribute, classBindings, owner, conditional);
   if (classes) {
     mapped.push(classes);
     styling |= 1;
@@ -434,13 +485,33 @@ async function mapBindings({ attributes, classBindings, styleBindings, partBindi
     styling |= 2;
   }
 
-  const parts = mapStyling('part', partAttribute, partBindings, owner, conditional);
+  const parts = liftStyling(statics, liftable & 4, partAttribute, partBindings) ? undefined : mapStyling('part', partAttribute, partBindings, owner, conditional);
   if (parts) {
     mapped.push(parts);
     styling |= 4;
   }
 
-  return [mapped.concat(await mapAttributes(rest, owner, target, isCustomElement, false, conditional, shared)), styling];
+  return [mapped.concat(await mapAttributes(rest, owner, target, isCustomElement, false, conditional, shared, statics)), styling];
+}
+
+/**
+ * Moves the static `class` or `part` of a native element into its static attributes, written as the template writes it,
+ * as the server writes it, when no other source writes it and it binds no key: the runtime then sets the attribute,
+ * with no styling descriptor.
+ *
+ * @param statics - The static attributes of the element, `undefined` when it has none (see {@link mapAttributes}).
+ * @param liftable - Whether no other source of the template writes the attribute.
+ * @param attribute - The attribute holding the string, if any.
+ * @param keys - The keys bound one by one.
+ * @returns Whether the attribute was moved.
+ */
+function liftStyling(statics: string[] | undefined, liftable: number, attribute: AttributeNode | undefined, keys: readonly unknown[]): boolean {
+  if (!statics || !liftable || typeof attribute?.value !== 'string' || keys.length) {
+    return false;
+  }
+
+  statics.push(toStringLiteral(attribute.name), toStringLiteral(attribute.value));
+  return true;
 }
 
 /**
@@ -665,7 +736,8 @@ function mapEvents(events: EventNode[], owner: DescriptorOwner, prefix = ''): st
       continue;
     }
 
-    const listener: TemplateListenerCode = { event, call, role: toRoleName(name), readsEvent: parameters.some(readsEvent) };
+    // The handler may read the event itself (`$event.preventDefault()`), not only its arguments
+    const listener: TemplateListenerCode = { event, call, role: toRoleName(name), readsEvent: handlerReadsEvent(handler) || parameters.some(readsEvent) };
     if (key) {
       listener.keys = [toKeyCondition(key)];
     }
@@ -698,8 +770,8 @@ function toKeyCondition({ key, modifiers, code }: KeyEventFilter): string {
  * Resolves the method an event binding calls.
  *
  * A handler starting with a reserved word (`delete()`, `new()`, `void()`) is a method of the component: no variable
- * of the template can have that name. As an expression it would be read as an operator, so it is validated as the
- * name of a property, which a reserved word can be, and called on the component.
+ * of the template can have that name. As an expression it would be read as an operator, so it is read on the
+ * component, its keys resolved as in any expression (see `parseReservedHandler`).
  *
  * @param handler - The handler of the event binding, as written before its parenthesis.
  * @param generatorContext - Current render scope context, used to resolve identifier references.
@@ -707,13 +779,7 @@ function toKeyCondition({ key, modifiers, code }: KeyEventFilter): string {
  * @throws If the handler is not a valid expression.
  */
 function resolveHandler(handler: string, generatorContext: GeneratorContext): string {
-  const keyword = identifierToKeywordKind(factory.createIdentifier(handler.split(/\?\.|[.[]/)[0]));
-  if (keyword !== undefined && keyword >= SyntaxKind.FirstReservedWord && keyword <= SyntaxKind.LastReservedWord) {
-    validateExpression(`x.${handler}`);
-    return `this.${handler}`;
-  }
-
-  return resolveExpression(validateExpression(handler).node, generatorContext).expression;
+  return resolveExpression(parseReservedHandler(handler) ?? validateExpression(handler).node, generatorContext).expression;
 }
 
 /**

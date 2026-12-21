@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CLEANUP, COMPONENT, CONTAINER_SLOTS, HEADER, KEYS, LAYOUT, LEAVE_HANDLER, PARENT, PARENT_NODE, POSITION } from '../../costants';
 import { _bindEffect, _bindSite } from '../../signals/effect/effect';
 import type { BindingSite } from '../../types/binding-site.type';
+import type { Cleanup } from '../../types/cleanup.type';
 import type { _Context } from '../../types/context.type';
 import type { Branch } from '../../types/if/branch.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
@@ -11,7 +12,7 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { closeTryScope, openTryScope } from '../try-scope/try-scope.util';
-import { _declare, _read, _scope, _set, addCleanup, bindingsBase, clear, clearInline, containerSlot, createAnchor, ELEMENT_LAYOUT, EMPTY_LAYOUT, forEachChild, forEachInline, getNodeStrategy, goesWithLeaving, isLeaving, LEAVE_TIMEOUT, markLeavingScope, mountNode, moveTo, nextStaying, nodesEnd, propagate, refresh, removeCleanup, renderInline, setNodeStrategy, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode, update, withoutLeaving } from './context.util';
+import { _declare, _placeNode, _read, _releasePlacedNode, _scope, _set, addCleanup, addOwnCleanup, bindingsBase, clear, clearInline, containerSlot, createAnchor, ELEMENT_LAYOUT, EMPTY_LAYOUT, endBlockRender, forEachChild, forEachInline, getNodeStrategy, goesWithLeaving, isLeaving, LEAVE_TIMEOUT, markLeavingScope, mountNode, moveTo, nextStaying, nodesEnd, propagate, refresh, removeCleanup, renderInline, resumeScope, setNodeStrategy, startBlockRender, STRUCTURAL_LAYOUT, suspendScope, swapNodeStrategy, trackNode, update, withoutLeaving } from './context.util';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -130,6 +131,110 @@ describe('_scope', () => {
     _scope(null, EMPTY_LAYOUT);
 
     expect(scope.contexts).toEqual([created]);
+  });
+});
+
+describe('startBlockRender', () => {
+  /**
+   * Creates the scope of a block holding a node in a parent, with an effect counting its runs.
+   */
+  function renderBlock(parentNode: Element, counter: { runs: number, source: () => number }, nodeStrategy?: NodeStrategy): _Context {
+    const scope = _scope(null, layoutOf([], 1), nodeStrategy);
+    mountNode(document.createElement('span'), parentNode, scope, null, HEADER);
+    _bindEffect(scope, () => {
+      counter.source();
+      counter.runs++;
+    }, undefined);
+    return scope;
+  }
+
+  it('clears the first scope a render throwing created, its nodes and its effects, and only that one', async () => {
+    const { signal } = await import('../../signals');
+    const counter = { runs: 0, source: signal(0) };
+    const parentNode = document.createElement('div');
+    const kept = renderBlock(parentNode, counter);
+
+    const outer = startBlockRender();
+    const block = renderBlock(parentNode, counter);
+    const inner = _scope(block, layoutOf([], 1));
+    mountNode(document.createElement('b'), parentNode, inner, null, HEADER);
+    endBlockRender(outer, true);
+
+    expect(parentNode.innerHTML).toBe('<span></span><b></b>');
+    expect(block[PARENT_NODE]).toBeNull();
+    counter.source.set(1);
+    await flush();
+    expect(counter.runs).toBe(3);
+    expect(kept[PARENT_NODE]).toBe(parentNode);
+  });
+
+  it('keeps the nodes of a scope adopting the ones of the server, stopping its effects: a hydration throwing leaves the DOM as it is', async () => {
+    const { signal } = await import('../../signals');
+    const counter = { runs: 0, source: signal(0) };
+    const parentNode = document.createElement('div');
+
+    const outer = startBlockRender();
+    const block = renderBlock(parentNode, counter, { name: 'claim' } as unknown as NodeStrategy);
+    endBlockRender(outer, true);
+
+    expect(parentNode.innerHTML).toBe('<span></span>');
+    expect(block[PARENT_NODE]).toBeNull();
+    counter.source.set(1);
+    await flush();
+    expect(counter.runs).toBe(1);
+  });
+
+  it('leaves the scope of a render throwing in the first render of a @try to the @try, which clears it with its nodes', async () => {
+    const { signal } = await import('../../signals');
+    const counter = { runs: 0, source: signal(0) };
+    const parentNode = document.createElement('div');
+
+    const scope = openTryScope();
+    const outer = startBlockRender();
+    const block = renderBlock(parentNode, counter, { name: 'claim' } as unknown as NodeStrategy);
+    endBlockRender(outer, true);
+    closeTryScope(scope);
+
+    expect(block[PARENT_NODE]).toBe(parentNode);
+    expect(scope.contexts).toEqual([block]);
+    clear(block);
+    expect(parentNode.innerHTML).toBe('');
+    counter.source.set(1);
+    await flush();
+    expect(counter.runs).toBe(1);
+  });
+
+  it('keeps the scope of a render that ended, and holds the scope of each render nested in another one', () => {
+    const parentNode = document.createElement('div');
+    const outer = startBlockRender();
+    const first = _scope(null, layoutOf([], 1));
+    mountNode(document.createElement('i'), parentNode, first, null, HEADER);
+
+    const nested = startBlockRender();
+    const second = _scope(first, layoutOf([], 1));
+    mountNode(document.createElement('b'), parentNode, second, null, HEADER);
+    endBlockRender(nested, true);
+    expect(parentNode.innerHTML).toBe('<i></i>');
+
+    const ended = startBlockRender();
+    const third = _scope(first, layoutOf([], 1));
+    mountNode(document.createElement('u'), parentNode, third, null, HEADER);
+    endBlockRender(ended, false);
+
+    endBlockRender(outer, false);
+    expect(parentNode.innerHTML).toBe('<i></i><u></u>');
+  });
+
+  it('clears nothing when the render threw before creating a scope, the render holding it still waiting for its own', () => {
+    const parentNode = document.createElement('div');
+    const outer = startBlockRender();
+    endBlockRender(startBlockRender(), true);
+
+    const scope = _scope(null, layoutOf([], 1));
+    mountNode(document.createElement('i'), parentNode, scope, null, HEADER);
+    endBlockRender(outer, true);
+
+    expect(parentNode.innerHTML).toBe('');
   });
 });
 
@@ -333,6 +438,63 @@ describe('cleanups', () => {
     expect(fourth).not.toHaveBeenCalled();
   });
 
+  it('runs every cleanup left when one removes itself or one before it while they run, as a cleanup destroying its owner', () => {
+    const scope = _scope(null, EMPTY_LAYOUT);
+    const seen = new Array<string>();
+    const first = (): number => seen.push('first');
+    const second = (): void => {
+      seen.push('second');
+      removeCleanup(scope, second);
+      removeCleanup(scope, first);
+    };
+    addCleanup(scope, first);
+    addCleanup(scope, second);
+    addCleanup(scope, () => seen.push('third'));
+    addCleanup(scope, () => seen.push('fourth'));
+
+    clear(scope);
+
+    expect(seen).toEqual(['first', 'second', 'third', 'fourth']);
+    expect(scope[CLEANUP]).toBeNull();
+
+    // The cleanups of another scope, not visited, are removed at once
+    const other = _scope(null, EMPTY_LAYOUT);
+    const others = [vi.fn<() => void>(), vi.fn<() => void>(), vi.fn<() => void>()];
+    others.forEach(cleanup => addCleanup(other, cleanup));
+    addCleanup(scope, () => removeCleanup(other, others[0]));
+    addCleanup(scope, vi.fn<() => void>());
+    clear(scope);
+    expect(other[CLEANUP]).toEqual(others.slice(1));
+  });
+
+  it('takes the holes the cleanups removed while visited left out of a scope refreshed, the ones after them run again', () => {
+    const scope = _scope(null, layoutOf(['row']));
+    scope[HEADER] = 'a';
+    const runs = new Array<string>();
+    const [kept, removed] = [vi.fn<() => void>(), vi.fn<() => void>()];
+    _bindEffect(scope, (context: _Context) => {
+      runs.push(`first ${_read(context, 0, HEADER)}`);
+      if (runs.length > 2) {
+        const [binding] = scope[CLEANUP] as Cleanup[];
+        removeCleanup(scope, binding);
+        removeCleanup(scope, removed);
+      }
+    }, scope, undefined, undefined, [0]);
+    addCleanup(scope, removed);
+    addCleanup(scope, kept);
+    _bindEffect(scope, (context: _Context) => runs.push(`last ${_read(context, 0, HEADER)}`), scope, undefined, undefined, [0]);
+    const [, , , last] = scope[CLEANUP] as Cleanup[];
+
+    update(scope, HEADER, 'b');
+    refresh(scope, [0]);
+
+    expect(runs).toEqual(['first a', 'last a', 'first b', 'last b']);
+    expect(scope[CLEANUP]).toEqual([kept, last]);
+    clear(scope);
+    expect(removed).not.toHaveBeenCalled();
+    expect(kept).toHaveBeenCalledOnce();
+  });
+
   it('runs the other cleanups when one throws, reporting its error in a microtask', () => {
     const scope = _scope(null, EMPTY_LAYOUT);
     const seen = new Array<string>();
@@ -440,9 +602,32 @@ describe('moveTo', () => {
     moveTo(staging, target);
     expect(target[CLEANUP]).toBe(cleanup);
   });
+
+  it('keeps the cleanups of a scope moved to itself', () => {
+    const scope = _scope(null, EMPTY_LAYOUT);
+    const [first, second] = [vi.fn<() => void>(), vi.fn<() => void>()];
+    addCleanup(scope, first);
+    addCleanup(scope, second);
+
+    moveTo(scope, scope);
+
+    expect(scope[CLEANUP]).toEqual([first, second]);
+  });
 });
 
 describe('clear', () => {
+  // First: no node is placed before
+  it('releases no node while none is placed', () => {
+    const scope = _scope(null, layoutOf([], 1));
+    const parent = document.createElement('div');
+    const element = document.createElement('p');
+    trackNode(element, parent, scope, HEADER);
+
+    clear(scope);
+
+    expect(_releasePlacedNode(element)).toBe(false);
+  });
+
   it('removes each node from the node it is inserted into, from the last to the first, before running the cleanups and clearing the children, then empties its slots', () => {
     const scope = _scope(null, layoutOf(['row'], 2, 1));
     scope[HEADER] = 'a';
@@ -926,6 +1111,23 @@ describe('branches rendered inline', () => {
     expect(scope[CLEANUP]).toBeNull();
   });
 
+  it('keeps among the cleanups of the scope those added as its own while the branch renders', () => {
+    const scope = _scope(null, AREA_LAYOUT);
+    const own = vi.fn<() => void>();
+    const branch = branchOf((_parentNode, context) => {
+      addOwnCleanup(context, own);
+      return undefined;
+    });
+
+    renderInline(scope, branch, document.createElement('div'), null, CREATE_NODES);
+    clearInline(scope, branch, true, null);
+    expect(own).not.toHaveBeenCalled();
+    expect(scope[CLEANUP]).toBe(own);
+
+    clear(scope);
+    expect(own).toHaveBeenCalledOnce();
+  });
+
   it('gets the scope back when the branch throws', () => {
     const scope = _scope(null, AREA_LAYOUT);
     const branch = branchOf(() => {
@@ -1175,6 +1377,104 @@ describe('leaving', () => {
     expect(holder[CLEANUP]).toBeNull();
   });
 
+  it('removes at once a node whose handler returns a value that is not a promise, as an Animation instead of its finished', () => {
+    const { holder, scope, element } = render(() => ({ finished: Promise.resolve() }) as unknown as Promise<void>);
+
+    clear(scope, true, holder);
+
+    expect(element.parentNode).toBeNull();
+    expect(isLeaving(element)).toBe(false);
+    expect(holder[CLEANUP]).toBeNull();
+  });
+
+  it('leaves a node its handler moved, or wrapped, to the handler, clearing the rest of the scope, its rejection reported', async () => {
+    const layer = document.createElement('section');
+    const { promise, reject } = deferred();
+    const moved = render(element => {
+      layer.appendChild(element);
+      return promise;
+    });
+    const wrapped = render(element => {
+      element.replaceWith(layer.ownerDocument.createElement('div'));
+      layer.appendChild(element);
+    });
+    const thrown = render(element => {
+      layer.appendChild(element);
+      throw new Error('moved, then thrown');
+    });
+    const errors = new Array<unknown>();
+    const queue = queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+
+    for (const { scope, holder } of [moved, wrapped, thrown]) {
+      expect(() => clear(scope, true, holder)).not.toThrow();
+      expect(holder[CLEANUP]).toBeNull();
+    }
+
+    expect([...layer.children]).toEqual([moved.element, wrapped.element, thrown.element]);
+    expect(isLeaving(moved.element)).toBe(false);
+    reject(new Error('rejected'));
+    await flush();
+    await flush();
+    vi.restoreAllMocks();
+    expect(errors).toEqual([new Error('moved, then thrown'), new Error('rejected')]);
+  });
+
+  it('lets a node its handler wraps where it is leave through the wrapper, removed once the promise settles, or at once without one', async () => {
+    const { promise, resolve } = deferred();
+    const wrap = (element: Element) => {
+      const wrapper = document.createElement('div');
+      element.replaceWith(wrapper);
+      wrapper.append(element);
+    };
+    const kept = render(element => {
+      wrap(element);
+      return promise;
+    });
+    const gone = render(wrap);
+    for (const { parent } of [kept, gone]) {
+      parent.prepend(document.createElement('i'));
+      parent.append(document.createElement('b'));
+    }
+
+    clear(kept.scope, true, kept.holder);
+    clear(gone.scope, true, gone.holder);
+    const wrapper = kept.element.parentElement!;
+
+    expect([...kept.parent.children].map(({ tagName }) => tagName)).toEqual(['I', 'DIV', 'B']);
+    expect(isLeaving(wrapper)).toBe(true);
+    expect(goesWithLeaving(kept.element)).toBe(true);
+    expect(withoutLeaving([kept.element])).toEqual([]);
+    expect(nextStaying(wrapper)).toBe(kept.parent.lastChild);
+    expect([...gone.parent.children].map(({ tagName }) => tagName)).toEqual(['I', 'B']);
+    resolve();
+    await flush();
+    expect([...kept.parent.children].map(({ tagName }) => tagName)).toEqual(['I', 'B']);
+    expect(isLeaving(wrapper)).toBe(false);
+    expect(kept.holder[CLEANUP]).toBeNull();
+  });
+
+  it('leaves to the handler a node it moves into a sibling, which stays', () => {
+    const { holder, scope, parent, element } = render(element => {
+      element.previousElementSibling!.append(element);
+      return new Promise<void>(() => undefined);
+    });
+    const sibling = parent.insertBefore(document.createElement('i'), element);
+
+    clear(scope, true, holder);
+
+    expect(element.parentNode).toBe(sibling);
+    expect(sibling.parentNode).toBe(parent);
+    expect(isLeaving(sibling)).toBe(false);
+    expect(holder[CLEANUP]).toBeNull();
+  });
+
   it('removes at once a node whose handler throws, reporting the error in a microtask', () => {
     const { holder, scope, element } = render(() => {
       throw new Error('boom');
@@ -1385,6 +1685,77 @@ describe('leaving', () => {
     clear(holder);
   });
 
+  /**
+   * Places the element of a scope rendered by {@link render} elsewhere, in a holder appended to a target, as `@@portal`
+   * does.
+   */
+  function place(element: Element) {
+    const target = document.createElement('main');
+    const placed = target.appendChild(document.createElement('xd-portal'));
+    placed.appendChild(element);
+    _placeNode(element, placed);
+    return { target, placed };
+  }
+
+  it('removes the node standing for a node placed elsewhere at the top of a cleared scope, taking charge of it', () => {
+    const { scope, element } = render();
+    const { target, placed } = place(element);
+
+    clear(scope);
+
+    expect(placed.parentNode).toBeNull();
+    expect(target.childNodes).toHaveLength(0);
+    expect(element.parentNode).toBe(placed);
+    expect(_releasePlacedNode(element)).toBe(false);
+  });
+
+  it('keeps the node standing for a placed node while the node leaves, then removes it', async () => {
+    const { promise, resolve } = deferred();
+    const handler = vi.fn(() => promise);
+    const { holder, scope, parent, element } = render(handler);
+    const { target, placed } = place(element);
+
+    clear(scope, true, holder);
+
+    expect(handler).toHaveBeenCalledExactlyOnceWith(element);
+    expect(isLeaving(element)).toBe(true);
+    expect(placed.parentNode).toBe(target);
+    expect(holder[CLEANUP]).toEqual(expect.objectContaining({ node: element, removed: placed, parentNode: target }));
+    expect(_releasePlacedNode(element)).toBe(false);
+    expect(parent.childNodes).toHaveLength(0);
+
+    resolve();
+    await flush();
+    expect(placed.parentNode).toBeNull();
+    expect(isLeaving(element)).toBe(false);
+  });
+
+  it('removes at once the node standing for a placed node whose handler returns no promise', () => {
+    const handler = vi.fn();
+    const { holder, scope, element } = render(handler);
+    const { placed } = place(element);
+
+    clear(scope, true, holder);
+
+    expect(handler).toHaveBeenCalledOnce();
+    expect(placed.parentNode).toBeNull();
+  });
+
+  it('leaves a placed node to the directive placing it when the node standing for it is out of the DOM, or the scope does not remove its nodes', () => {
+    const removed = render();
+    const { placed } = place(removed.element);
+    placed.remove();
+    clear(removed.scope);
+    expect(_releasePlacedNode(removed.element)).toBe(true);
+
+    const kept = render();
+    const { target } = place(kept.element);
+    clear(kept.scope, false);
+    expect(target.childNodes).toHaveLength(1);
+    expect(_releasePlacedNode(kept.element)).toBe(true);
+    expect(_releasePlacedNode(kept.element)).toBe(false);
+  });
+
   // Last: from then on, every scope reads the handlers of its nodes
   it('reads the handlers of every scope once one is registered without a scope telling where its element is', () => {
     const handler = forever();
@@ -1400,5 +1771,154 @@ describe('leaving', () => {
     expect(handler.mock.calls).toEqual([[first.element], [second.element]]);
     clear(first.holder);
     clear(second.holder);
+  });
+});
+
+describe('suspendScope and resumeScope', () => {
+  /**
+   * A scope holding the slot of a binding, then three containers.
+   */
+  const SITE_HOLDER: _ScopeLayout = { size: HEADER + 1 + 3 * CONTAINER_SLOTS, nodes: HEADER, bindings: HEADER, sites: [{ update: vi.fn(), effect: 0 }], containers: HEADER + 1 };
+
+  /**
+   * Binds the effect of a scope reading a signal, recording its runs.
+   */
+  function watch(scope: _Context, signal: Signal.State<number>, runs: number[], reads?: number[]): void {
+    _bindEffect(scope, (state: Signal.State<number>) => runs.push(state.get()), signal, undefined, undefined, reads);
+  }
+
+  it('suspends the effects of a scope and of every scope it holds, keeping its nodes, then resumes them, running the ones whose signals changed', async () => {
+    const signal = new Signal.State(0);
+    const runs = new Array<number>();
+    const scope = _scope(null, SITE_HOLDER);
+    _bindSite(scope, { update: (_scope: _Context, target: number[]) => target.push(signal.get()), effect: 0 }, runs);
+    const listener = vi.fn();
+    addCleanup(scope, listener);
+    watch(scope, signal, runs);
+    watch(scope, signal, runs, [0]);
+    // A binding reading a variable and no signal keeps no effect
+    _bindEffect(scope, () => undefined, null, undefined, undefined, [0]);
+    const child = addChild(scope, _scope(scope, EMPTY_LAYOUT));
+    watch(child, signal, runs);
+    const rows = [_scope(scope, EMPTY_LAYOUT), _scope(scope, EMPTY_LAYOUT)];
+    const slot = containerSlot(scope, 1);
+    scope[slot] = rows;
+    scope[slot + KEYS] = ['a', 'b'];
+    rows.forEach(row => watch(row, signal, runs));
+    const held = _scope(null, EMPTY_LAYOUT);
+    watch(held, signal, runs);
+    addCleanup(scope, { scope: held });
+    const plain = { dispose: vi.fn() };
+    const resumable = { dispose: vi.fn(), suspend: vi.fn(), resume: vi.fn() };
+    addCleanup(scope, plain);
+    addCleanup(scope, resumable);
+    runs.length = 0;
+
+    suspendScope(scope);
+    expect(Signal.subtle.hasSinks(signal)).toBe(false);
+    expect(resumable.suspend).toHaveBeenCalledOnce();
+    signal.set(1);
+    await flush();
+    expect(runs).toEqual([]);
+
+    resumeScope(scope);
+    expect(runs).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    expect(resumable.resume).toHaveBeenCalledOnce();
+    expect(listener).not.toHaveBeenCalled();
+    expect(plain.dispose).not.toHaveBeenCalled();
+    signal.set(2);
+    await flush();
+    expect(runs).toHaveLength(14);
+    clear(scope);
+  });
+
+  it('suspends and resumes the bindings and the cleanups of a branch rendered inline into the scope', () => {
+    const signal = new Signal.State(0);
+    const runs = new Array<number>();
+    const layout: _ScopeLayout = { size: HEADER + 4 + CONTAINER_SLOTS, nodes: HEADER, bindings: HEADER, sites: [], containers: HEADER + 4 };
+    const scope = _scope(null, layout);
+    const site: BindingSite = { update: (_scope: _Context, target: number[]) => target.push(signal.get()), effect: 1 };
+    const branch: Branch & InlineBranch = {
+      block: (_parentNode, context) => {
+        _bindSite(context, site, runs);
+        watch(context, signal, runs);
+        return undefined;
+      },
+      base: HEADER, size: 4, nodes: [], sites: [site], cleanup: 3
+    };
+    renderInline(scope, branch, document.createElement('div'), null, CREATE_NODES);
+    scope[HEADER + 4] = branch;
+    const bare: Branch & InlineBranch = { block: () => undefined, base: HEADER, size: 0, nodes: [] };
+    const other = _scope(null, layout);
+    other[HEADER + 4] = bare;
+    runs.length = 0;
+
+    suspendScope(scope);
+    suspendScope(other);
+    signal.set(1);
+    expect(Signal.subtle.hasSinks(signal)).toBe(false);
+    resumeScope(scope);
+    resumeScope(other);
+
+    expect(runs).toEqual([1, 1]);
+    clearInline(scope, branch, true, null);
+  });
+
+  it('removes at once a node leaving, held by a scope suspended', () => {
+    const scope = _scope(null, ELEMENT_HOLDER);
+    const parent = document.createElement('div');
+    const child = _scope(scope, layoutOf([], 1));
+    const node = document.createElement('p');
+    mountNode(node, parent, child, null, HEADER);
+    (node as unknown as Record<symbol, LeaveHandler>)[LEAVE_HANDLER] = () => new Promise<void>(() => undefined);
+    markLeavingScope(child);
+    clear(child, true, scope);
+    expect(node.parentNode).toBe(parent);
+
+    suspendScope(scope);
+
+    expect(node.parentNode).toBeNull();
+    expect(scope[CLEANUP]).toBeNull();
+    resumeScope(scope);
+    clear(scope);
+  });
+
+  it('reports the error of an effect or of an object resuming, and of an object suspending, the others going on', async () => {
+    const signal = new Signal.State(0);
+    const runs = new Array<number>();
+    const scope = _scope(null, EMPTY_LAYOUT);
+    const error = new Error('resume');
+    _bindEffect(scope, (state: Signal.State<number>) => {
+      if (state.get() === 1) {
+        throw error;
+      }
+    }, signal);
+    _bindEffect(scope, (state: Signal.State<number>) => {
+      if (state.get() === 1) {
+        throw error;
+      }
+    }, signal, undefined, undefined, [0]);
+    addCleanup(scope, { dispose: () => undefined, suspend: () => { throw error; }, resume: () => { throw error; } });
+    watch(scope, signal, runs);
+    _bindSite(scope, { update: (_scope: _Context, state: Signal.State<number>) => {
+      if (state.get() === 1) {
+        throw error;
+      }
+    } }, signal);
+    const tasks = new Array<() => void>();
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => { tasks.push(task); });
+
+    try {
+      suspendScope(scope);
+      signal.set(1);
+      resumeScope(scope);
+    } finally {
+      queue.mockRestore();
+    }
+
+    expect(runs).toEqual([0, 1]);
+    expect(tasks).toHaveLength(5);
+    tasks.forEach(task => expect(task).toThrow(error));
+    clear(scope);
   });
 });

@@ -36,7 +36,9 @@ describe('visitNodes', () => {
     ['a @client and its @placeholder', '@client { <a></a> } @placeholder { <b></b> }', ['a', 'b']],
     ['a @try and its @catch', '@try { <a></a> } @catch (error) { <b></b> }', ['a', 'b']],
     ['a @defer', '@defer (idle) { <a></a> }', ['a']],
-    ['a @defer and the blocks following it', '@defer (idle) { <a></a> } @error { <d></d> } @placeholder { <b></b> } @loading { <c></c> }', ['a', 'b', 'c', 'd']]
+    ['a @defer and the blocks following it', '@defer (idle) { <a></a> } @error { <d></d> } @placeholder { <b></b> } @loading { <c></c> }', ['a', 'b', 'c', 'd']],
+    ['an @await and the blocks following it', '@await (x) { <a></a> } @error { <c></c> } @loading { <b></b> }', ['a', 'b', 'c']],
+    ['an @await alone', '@await (x) { <a></a> }', ['a']]
   ])('goes through %s', (_name, template, expected) => {
     expect(tags(template)).toEqual(expected);
   });

@@ -16,6 +16,20 @@ afterAll(() => {
   project.dispose();
 });
 
+/**
+ * A module declaring a component whose two inputs a template binds by the same name, which no metadata describes.
+ */
+const CLASH = [
+  'import { InputSignal, Property, WebComponent } from \'@xaendar/core\';',
+  '@WebComponent({ selector: \'clash-el\', templateUrl: \'./clash.html\' })',
+  'export class Clash {',
+  '  @Property(\'\') accessor first!: InputSignal<string>;',
+  '  @Property(\'\', { alias: \'first\' }) accessor second!: InputSignal<string>;',
+  '}',
+  'export function helper(): void {}',
+  ''
+].join('\n');
+
 describe('TemplateMetadataCache', () => {
   it('extracts the metadata of the components and directives of an imported file, once while its text is unchanged', async () => {
     const cache = new TemplateMetadataCache();
@@ -49,6 +63,13 @@ describe('TemplateMetadataCache', () => {
     expect(metadatas!.get('Tooltip')).toBe(await cache.getOrInsert('Tooltip', [project.path('src'), './directives']));
     expect(await cache.getModuleMetadatas(project.path('src'), './missing')).toBeUndefined();
     expect(await cache.getModuleMetadatas(project.path('src'), 'a-package')).toBeUndefined();
+  });
+
+  it('returns no metadata for a module whose metadata cannot be extracted', async () => {
+    const cache = new TemplateMetadataCache();
+    project.write('src/clash.ts', CLASH);
+
+    expect(await cache.getModuleMetadatas(project.path('src'), './clash')).toBeUndefined();
   });
 
   it('returns the metadata stored by selector, until cleared', async () => {
@@ -145,15 +166,7 @@ describe('TemplateMetadataCache', () => {
 
   it('returns the declarations of the given files, skipping the ones that cannot declare any', async () => {
     const cache = new TemplateMetadataCache();
-    project.write('src/clash.ts', [
-      'import { InputSignal, Property, WebComponent } from \'@xaendar/core\';',
-      '@WebComponent({ selector: \'clash-el\', templateUrl: \'./clash.html\' })',
-      'export class Clash {',
-      '  @Property(\'\') accessor first!: InputSignal<string>;',
-      '  @Property(\'\', { alias: \'first\' }) accessor second!: InputSignal<string>;',
-      '}',
-      ''
-    ].join('\n'));
+    project.write('src/clash.ts', CLASH);
     const files = ['child.ts', 'directives.ts', 'child-base.ts', 'dynamic.ts', 'clash.ts', 'missing.ts', 'types.d.ts', 'child.spec.ts'].map(name => project.path(`src/${name}`));
 
     const declarations = await cache.getDeclarations(files);

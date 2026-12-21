@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["cli"],
+  "en": "`xd new --ssr` generates an `entry-server.ts` rendering the page of the URL with `renderPage` of `@xaendar/ssr`, and a `server.ts` answering its status, its title in place of the `<title>` of `index.html` and its redirects (a `Location` and no body); a page failing to render answers 500. `xd prerender` writes the title of a page too. An entry returning the HTML alone is still answered 200.",
+  "it": "`xd new --ssr` genera un `entry-server.ts` che renderizza la pagina dell'URL con `renderPage` di `@xaendar/ssr`, e un `server.ts` che ne risponde lo status, il titolo al posto del `<title>` di `index.html` e i redirect (un `Location` senza corpo); una pagina che non riesce a renderizzare risponde 500. Anche `xd prerender` scrive il titolo di una pagina. Un'entry che restituisce solo l'HTML riceve ancora 200."
+}

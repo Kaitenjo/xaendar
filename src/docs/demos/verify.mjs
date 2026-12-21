@@ -72,7 +72,7 @@ function within(promise, ms) {
  * @returns The report of the run.
  */
 async function verify(name) {
-  const server = await serve(fileURLToPath(new URL(`../public/demos/${name}/`, import.meta.url)));
+  const server = await serve(fileURLToPath(new URL('../public/', import.meta.url)));
   const browser = new Browser({
     settings: {
       enableJavaScriptEvaluation: true,
@@ -84,7 +84,7 @@ async function verify(name) {
 
   try {
     const page = browser.newPage();
-    const loaded = await within(page.goto(`http://127.0.0.1:${server.address().port}/`), SETTLE);
+    const loaded = await within(page.goto(`http://127.0.0.1:${server.address().port}/demos/${name}/`), SETTLE);
     const settled = loaded && await within(page.waitUntilComplete(), SETTLE);
     const document = page.mainFrame.document;
     const picker = document.querySelector('ex-qty-picker');

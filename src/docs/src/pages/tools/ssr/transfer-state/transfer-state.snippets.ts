@@ -16,7 +16,7 @@ export const TRANSFER_STATE_ENTRY: SourceFile = {
 export async function render(url: string): Promise<string> {
   const { pathname } = new URL(url, 'http://localhost');
   const productId = /^\\/products\\/(\\w+)$/.exec(pathname)![1];
-  // Fetched before the render, which does not wait for a request started by a component
+  // Fetched by the entry: a resource of the component holding a key would be waited for and transferred alone
   const product = await fetchProduct(productId);
   // productId goes into the data-xd-inputs attribute of the element, the product into the transfer state
   return renderToString(ProductPageComponent, { productId }, { state: { [\`product:\${productId}\`]: product } });

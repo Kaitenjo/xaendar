@@ -14,10 +14,10 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** An HTML comment opened with <!-- and never closed.
 - **Fix:** Close the comment with -->.
 
-### `[Lexer] Unexpected end of the template: a tag or an interpolation is not closed`
+### `[Lexer] Unexpected end of the template: a tag, an interpolation or an @import is not closed`
 
-- **Cause:** A template ending inside a tag, a closing tag or an interpolation, as in <p>{ name or a < b at the end of a text: what follows the < or the { would be dropped.
-- **Fix:** Close the tag or the interpolation, and write &lt; or { '<' } for a literal <.
+- **Cause:** A template ending inside a tag, a closing tag, an interpolation, the cast closing it or an @import, as in <p>{ name, { name as string, a < b or a < at the end of a text, @import { Card from './card'; without its }, or @import { Card } from './card ending the template before the quote closing its path: what follows the <, the { or the @import would be dropped.
+- **Fix:** Close the tag, the interpolation, the list of the @import with its } or its path with its quote, and write &lt; or { '<' } for a literal <.
 
 ### `[Lexer] A tag name starts with a letter, not '…': write a '<' in a text as &lt;`
 
@@ -33,6 +33,11 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 - **Cause:** An attribute value in single quotes, or without quotes.
 - **Fix:** Use double quotes for every attribute value.
+
+### ``[Lexer] The value of an attribute bound with { } is one expression, closed by '"' right after its '}': to join text and values, bind a template literal, e.g. title="{ `Hello ${name}` }"``
+
+- **Cause:** A value starting with an expression followed by text or by a second expression, e.g. title="{ name } b".
+- **Fix:** Bind one expression: a template literal joins text and values, e.g. title="{ `${name} b` }". A value not starting with a brace is static, its braces kept as text.
 
 ### `[Lexer] Event must be included in Double Quotes`
 
@@ -58,6 +63,21 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 - **Cause:** The path of an @import without its closing quote on the same line, as a string of JavaScript cannot hold a line break.
 - **Fix:** Close the quote of the path; escape a quote it holds ('./o\'brien').
+
+### `[Lexer] The path of an @import holds an escape a module rejects: write \x with two hexadecimal digits, \u with four or a code point between braces, and no octal escape but \0 before no other digit`
+
+- **Cause:** An escape the string of a JavaScript module cannot hold, in the path of an @import: a hexadecimal or a Unicode escape without all its digits ('./\x4', './\u{}'), a code point past 10FFFF ('./\u{110000}'), or a backslash before a digit but a lone \0 ('./\1', './\01', './\8'): a module rejects the legacy octal escapes, \8 and \9. The path is read as JavaScript reads the string, its other escapes included: './\u0061' imports './a', and a backslash before a line break stands for nothing.
+- **Fix:** Write the character itself, or its hexadecimal or Unicode escape: './\x01', './\u00e8', './\u{1F600}'. \0 is the null character when no digit follows it.
+
+### `[Parser] 'class' is not a valid name for an import: it must be an identifier, e.g. { default as Card }`
+
+- **Cause:** An import named by a reserved word of JavaScript, as in @import { A as class } or @import { default }: no expression could read it, and the generated module could not import it.
+- **Fix:** Name the import by an identifier: @import { A as Klass }, or @import { default as Card } for a default export.
+
+### `[Parser] 'Card' is already imported: import it once, or give this import another name with as, e.g. { Card as other }`
+
+- **Cause:** Two imports of the template under the same name, in one @import or in two: the generated module would declare the name twice.
+- **Fix:** Import the symbol once, or give one of the imports another name with as: @import { Card as LegacyCard } from './legacy'.
 
 ### `[Lexer] Directives cannot be declared inside another directive`
 
@@ -141,29 +161,94 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** A <style>, or a <script> (`… the code of a component goes in its class, the scripts of the page in its HTML`), anywhere in a template, in an <svg> or a standard <template> too.
 - **Fix:** Move the styles into the stylesheet of the component (styleUrl), the code into its class.
 
+### `[Parser] <plaintext> cannot be written in a template: the parser of the browser never closes it, reading as its text whatever follows it, the rest of the page included. Show a preformatted text with <pre>`
+
+- **Cause:** A <plaintext> in a template: the parser of the browser never closes it, so whatever follows its start tag in the HTML of the server, the rest of the component and of the page included, would be its text.
+- **Fix:** Show a preformatted text with <pre>, whose text { value } escapes.
+
+### `[Parser] <math> cannot be written inside SVG content: the parser of the browser reads it as an SVG element, not as MathML. Write it inside a <foreignObject>`
+
+- **Cause:** A <math> written directly in SVG content: the parser of the browser creates an SVG element named math, so nothing below it is MathML, nor HTML where the template expects it.
+- **Fix:** Write the <math> inside a <foreignObject>, whose content is HTML.
+
+### `[Parser] <svg> cannot be written inside MathML content: the parser of the browser reads it as a MathML element, not as SVG. Write it inside an <annotation-xml>`
+
+- **Cause:** An <svg> written in MathML content out of an <annotation-xml>: the parser of the browser creates a MathML element named svg, so nothing below it is SVG, nor HTML where the template expects it.
+- **Fix:** Write the <svg> directly inside an <annotation-xml>, or inside an element whose content is HTML, such as <mtext>.
+
+### `[Parser] <xmp> cannot be written inside <select>: the parser of the browser reads its content as markup there, not as text, so a value interpolated in it would be elements of the page. Write it out of the <select>`
+
+- **Cause:** A raw text element (<xmp>, <iframe>, <noembed>, <noframes>) below a <select>, an <mglyph> or an <malignmark>: the server writes its text as it is, and the parser of the browser reads it there as markup, so a value of the application would become elements of the page.
+- **Fix:** Move the element out of the <select> (or of the <mglyph>, the <malignmark>); show a text there with an element whose text escapes, such as <option> or <span>.
+
+### `[Parser] <x-chart> cannot be written inside SVG content: the parser of the browser creates no custom element there, and reads what the server writes for it as markup. Write it inside an element whose content is HTML, as a <foreignObject>`
+
+- **Cause:** A component, or any custom element, written in SVG or MathML content, or below an <mglyph> or an <malignmark>: the browser creates an element of SVG or MathML there, never the custom element, and reads the shadow root the server writes for it as elements of that namespace, the text of a raw text element of its template included.
+- **Fix:** Write the component inside an element whose content is HTML: a <foreignObject> of the <svg>, an <mtext> or an <annotation-xml encoding="text/html"> of the <math>.
+
+### `[Parser] @render cannot be written inside <mglyph>: the parser of the browser reads what it writes there as MathML, not as HTML. Write it out of the <mglyph>`
+
+- **Cause:** A @render below an <mglyph> or an <malignmark>: the template it writes is HTML for the compiler, MathML for the parser of the browser, which reads a component or a raw text element of that template as markup.
+- **Fix:** Write the @render out of the <mglyph> (or of the <malignmark>).
+
+### `[Parser] <xmp> cannot hold an interpolation inside a <template>: a @render may write it where the parser of the browser reads its content as markup, as below a <select>, so its value would be elements of the page. Write the element where it is shown`
+
+- **Cause:** A raw text element (<xmp>, <iframe>, <noembed>, <noframes>) holding an interpolation inside a <template> declared by name: the compiler does not know where a @render writes it, and below a <select> the browser reads its text as markup, so a value of the application would become elements of the page.
+- **Fix:** Write the element where it is shown, out of the <template>, or show the value with an element whose text escapes, such as <pre>.
+
 ### `[Parser] The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template`
 
-- **Cause:** A template nesting more than 512 levels, as the HTML parser stops nesting elements at 512.
-- **Fix:** Move part of the content into a child component or a <template> rendered with @render.
+- **Cause:** A template nesting more than 512 levels of elements, blocks and conditional bindings, as the HTML parser stops nesting elements at 512, or an @if followed by more than 512 @else if, each branch being nested in the one before it.
+- **Fix:** Move part of the content into a child component or a <template> rendered with @render; write a long chain of @else if as a @switch.
+
+### `[Parser] The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component`
+
+- **Cause:** An expression, or the type of a cast, of a parameter of a template or a type argument of an element or a directive, so deeply nested (thousands of chained operators, calls, casts or parentheses, often generated) that compiling it would exhaust the stack.
+- **Fix:** Split it into several @let, compute it in a member of the component, or name a part of the type with a type alias.
+
+### `[Parser] 'field' is declared twice in the same scope, as an element ref and as a @let: give one of them another name.`
+
+- **Cause:** Two element refs, @let or a ref and a @let with the same name in one scope, or one named like a variable of the block opening it: the item, an alias or an implicit variable of a @for, a parameter of the template, the error of a @catch or of an @error.
+- **Fix:** Rename one of them: a nested scope (a block, the row of a @for, the content of a template) can reuse the name. Only templates may share a name.
 
 ### `[Parser] Expected closing tag input while file is over`
 
 - **Cause:** An element never closed: a void element without />, or a string or template literal never closed in an interpolation.
 - **Fix:** Self-close void elements (<input />), and close every string and template literal.
 
+### `[Parser] <br> is a void element, which holds no content: close it with />, as <br />`
+
+- **Cause:** A void element of HTML (<br>, <input>, <img>…) written with content or with an end tag: it holds no content, so the browser would never show it, and the HTML the server writes would put it beside the element.
+- **Fix:** Self-close the element (<br />) and move its content after it.
+
 ### `[Parser] Expected closing tag div, found DIV`
 
 - **Cause:** A closing tag written with a different case.
 - **Fix:** Write opening and closing tags the same way.
 
-### `[Parser] No transition function for token of type ELSE`
+### `[Parser] </span> closes no element: no <span> is open where it is written`
 
-- **Cause:** An @else not following an @if block.
-- **Fix:** Put the @else right after the closing brace of the @if.
+- **Cause:** An end tag with no element of that name open where it is written: a stray one, one written twice, or one closing a void element.
+- **Fix:** Remove it, or open the element before it: elements close in the order they are opened.
+
+### ``[Parser] '}' closes the block holding <p>, which is still open: write </p> before it, or the brace as text, &rbrace; or { '}' }``
+
+- **Cause:** A } in the content of an element written in a block: there it closes the block, while the element opened in the block is still open. Outside of blocks a } in a text is text.
+- **Fix:** Close the element before the }, or write the brace as text: &rbrace; or { '}' }.
+
+### `[Parser] @else must follow the block of an @if or of an @else if`
+
+- **Cause:** An @else or @else if not following the block of an @if: text or an element between them, a second @else, or one among the attributes of an element following no conditional binding.
+- **Fix:** Put it right after the closing brace of the @if or of the @else if.
+
+### `[Parser] @case must be written inside the braces of a @switch`
+
+- **Cause:** A @case or @default outside of a @switch, after its closing brace, or among the attributes of an element outside of a conditional @switch.
+- **Fix:** Move it inside the braces of the @switch it belongs to.
 
 ### `[Parser] Attribute "title" is bound more than once on <p>`
 
-- **Cause:** The same attribute written both outside and inside a conditional binding.
+- **Cause:** The same attribute written twice on an element, or both outside and inside a conditional binding. On a native element two names differing only by the case of their ASCII letters (id and ID) are the same attribute: the parser of the browser reads them in lower case and keeps the first (data-É and data-é stay two).
 - **Fix:** Bind it only inside the condition, in every branch that needs it.
 
 ### `[Parser] Class "on" is bound more than once on <p>`
@@ -268,7 +353,7 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `'nope' is not a part of <x-tabs>, which exposes tab, selected: exportparts forwards only the parts the component exposes.`
 
-- **Cause:** A warning of the editor and of the build (from the browser environment): a name before the `:` of a static `exportparts` entry that the template of the component (or the manifest of its library) does not expose. Not reported when the component computes `part`/`exportparts` with an expression or renders a template it is given.
+- **Cause:** A warning of the editor and of the build (from the browser environment): a name before the `:` of a static `exportparts` entry (also written `attr.exportparts`) that the template of the component (or the manifest of its library) does not expose. Not reported when the component computes `part`/`exportparts` with an expression or renders a template it is given.
 - **Fix:** Use a part the component exposes (the hover of its tag lists them), or expose it in the component.
 
 ### `@HostAttribute('part.') names no part` / `@HostAttribute('part.a:b') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'`
@@ -316,10 +401,65 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** An argument missing from a call, as in @render row(, item) or (click)="select(, item)": the parser would drop it, passing the next argument in its place.
 - **Fix:** Write every argument, or remove the extra comma.
 
+### `[Parser] 'a ? b' is not a valid expression: ':' expected.`
+
+- **Cause:** An expression TypeScript reads only by recovering from an error, as in { a ? b }, { a. }, foo(a b), items[] or 08: the browser could not run the code written from it. The message ends with the error of TypeScript.
+- **Fix:** Complete the expression: the branch of a ternary, the name after a dot, the comma between arguments.
+
+### `[Parser] '++' and '--' are not allowed inside template expressions: they assign.`
+
+- **Cause:** An increment or a decrement in an expression, as in { count++ } or (click)="pick(index++)": it assigns, which an expression may not, and a template variable cannot be assigned at all.
+- **Fix:** Write the new value in a method of the class: (click)="next()" with next() { this.count.update(count => count + 1); }.
+
+### `[Parser] 'this' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`
+
+- **Cause:** An expression or a handler reading a member through this or super, as in { this.label() } or (click)="this.save()": a template reads the members of the component by their name, and a handler headed by this was read as a member named this.
+- **Fix:** Drop this: { label() }, (click)="save()". To call the method of the parent class, override it in the class and call super there.
+
+### `[Parser] A tagged template literal is written on one line in templates: the code generated from the template, indented line by line, cannot keep the line breaks its tag reads as written. Write them as \n, or as ${'\n'} where the tag reads the raw strings (String.raw).`
+
+- **Cause:** A tagged template literal going on to a new line, as in { String.raw`a<new line>b` } or { dedent`<new line>text` }: the generated code is indented line by line, which would add spaces to its strings, and its tag reads them as written, so it cannot be written on one line with the same value either. An untagged literal on several lines is fine: it is written on one line with the same value; so is a substitution going on several lines (${<new line>x<new line>}), which is code, not a string the tag reads.
+- **Fix:** Write the line breaks as \n in the literal, or as ${'\n'} where the tag reads the raw strings, as String.raw does: { String.raw`a${'\n'}b` }. A longer text goes in a member of the class.
+
+### `[Parser] '??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.`
+
+- **Cause:** ?? sharing an operand with || or && without parentheses, as in { a ?? b || c }, which JavaScript rejects.
+- **Fix:** Add the parentheses that tell the order: { a ?? (b || c) } or { (a ?? b) || c }.
+
+### `[Parser] 'number + 1' is not a type alone: a cast closes a whole interpolation or argument, so nothing follows its type. Cast inside a call (format(value as Date)) or compute the value in the class.`
+
+- **Cause:** Something after the type of a cast, as in { count as number + 1 }: the code would drop it, rendering count.
+- **Fix:** Cast an argument of a call ({ format(value as Date) }), or compute the value in the class.
+
+### `[Parser] 'number); alert(1); (0' is not a valid type: ',' expected.`
+
+- **Cause:** Text after as that is not a type, as in { a as number); … }: it would leave the parentheses of the type-check code.
+- **Fix:** Write a TypeScript type after as.
+
 ### `[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`
 
 - **Cause:** A block, a @render or an element with a structural directive inside <textarea>, <title> or a raw text element (<xmp>, <noscript>…), whose content the HTML parser reads as text: the comments marking it in the HTML of the server would be shown, and submitted with a form.
 - **Fix:** Compute the text with an interpolation, or move the block around the element.
+
+### `[Parser] <b> cannot be written inside <textarea>, whose content the HTML parser reads as text: its tags would be text in the HTML of the server. Write text and interpolations only`
+
+- **Cause:** An element inside <textarea>, <title>, a raw text element (<xmp>, <iframe>…) or a <noscript>, whose content the HTML parser reads as text (a <noscript> in the browser running the scripts, the one hydrating the page): the browser rendering the template creates the element, while the HTML of the server holds its tags as text, which hydration cannot adopt.
+- **Fix:** Write text and interpolations only, computing the text with an expression, e.g. <textarea>{ bold ? '*' + text + '*' : text }</textarea>, or move the element out.
+
+### `[Parser] "Style" is read by the parser of the browser in lower case, and a template names style so: write style`
+
+- **Cause:** An attribute of an element naming class, style, part or the prefix attr. with upper-case letters (Style="…", CLASS="…", Class.active, ATTR.title). The parser of the browser reads the name of an attribute in any case, so the HTML of the server would hold a style attribute the template did not merge, or two class attributes of which the browser keeps the first, while a template reads these names in lower case only.
+- **Fix:** Write the name as the message says: class, style, part and attr. in lower case. The inputs of a directive keep their case, in its conditional bindings too, and so do the static attributes of a <template> declaring a template (`<template column() Header="…">`), keys of `ContentTemplate.attributes` that no browser parses.
+
+### `[Parser] <DIV> is read by the parser of the browser as <div>: write <div>`
+
+- **Cause:** A tag written otherwise than the parser of the browser names the element: an HTML or MathML element not in lower case (<DIV>, <SVG>, <My-Card>), an SVG element not named as the parser names it (<clippath> for <clipPath>, <foreignobject>). The browser gives its own name to the element the server writes, while the code rendering the template would create the element as written, which no style, query or hydration finds, or an HTML element drawing nothing for an <SVG>.
+- **Fix:** Write the tag as the message says: in lower case, but for the SVG elements holding upper-case letters (clipPath, foreignObject, linearGradient, feGaussianBlur…).
+
+### `[Parser] The encoding of an <annotation-xml> decides whether the browser reads its content as HTML or as MathML: write it as a static attribute, e.g. encoding="text/html"`
+
+- **Cause:** An <annotation-xml> whose encoding is bound or written by a branch of a conditional binding: the parser of the browser reads its content as HTML for text/html or application/xhtml+xml, as MathML otherwise, while the code rendering the template creates its content in a namespace chosen when it is compiled.
+- **Fix:** Write the encoding as a static attribute, e.g. <annotation-xml encoding="text/html">, and render two elements with @if if it varies.
 
 ### `[Parser] @for has at most three sections, separated by ";": write its aliases in the third one, separated by ",", e.g. 'i = $index, c = $count'.`
 
@@ -328,7 +468,7 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] 'FirstAssignment' is not allowed inside template expressions.`
 
-- **Cause:** A construct forbidden in expressions. The same message names the others: 'new', function expressions, 'ThisKeyword', 'RegularExpressionLiteral', 'CommaToken'.
+- **Cause:** A construct forbidden in expressions. The same message names the others: 'new', function expressions, 'RegularExpressionLiteral', 'CommaToken'.
 - **Fix:** Move the logic into a method or a computed signal of the class.
 
 ### `[Parser] A cast with 'as' only closes a whole interpolation or an argument of a call, e.g. { value() as string }, { format(value() as Date) } or (click)="select($event as MouseEvent)".`
@@ -340,6 +480,11 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 - **Cause:** An alias of @for written with let.
 - **Fix:** Write the alias as index = $index.
+
+### `[Parser] 'package' is reserved in templates: give the item another name.`
+
+- **Cause:** An item or an alias of @for named as a word reserved in strict mode (let, static, package, interface, private, protected, public, implements, yield, await), as eval or arguments, which the generated module, strict, cannot declare, or as a name the generated code uses (root, $event, a name starting with __ or $$).
+- **Fix:** Give the item or the alias another name.
 
 ### `[Parser] <input> declares more than one element ref (#first, #second): an element has a single name`
 
@@ -353,12 +498,12 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] '2fields' is not a valid name for an element ref: it must be an identifier.`
 
-- **Cause:** An element ref named by something other than an identifier; 'root' is reserved in templates is reported for root, $event and the names starting with __ or $$.
+- **Cause:** An element ref named by something other than an identifier; 'root' is reserved in templates is reported for root, $event, the names starting with __ or $$, and the words a strict module cannot declare (let, static, package, eval, arguments…).
 - **Fix:** Use an identifier the generated code does not reserve.
 
 ### `[Parser] '2total' is not a valid name for a @let: it must be an identifier.`
 
-- **Cause:** A @let named by something other than an identifier; 'root' is reserved in templates is reported for root, $event and the names starting with __ or $$.
+- **Cause:** A @let named by something other than an identifier; 'root' is reserved in templates is reported for root, $event, the names starting with __ or $$, and the words a strict module cannot declare (let, static, package, eval, arguments…).
 - **Fix:** Use an identifier the generated code does not reserve.
 
 ### `[Parser] The content of a <template> is static HTML, which the code using the template clones: it cannot interpolate values, render blocks or declare templates. Declare a template with <template name(…)> and render it with @render to bind values`
@@ -373,8 +518,63 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] A <template> cannot declare a shadow root with "shadowrootmode": the server writes the shadow root of each component`
 
-- **Cause:** A standard <template> element with shadowrootmode, shadowrootclonable, shadowrootdelegatesfocus or shadowrootserializable.
+- **Cause:** A standard <template> element with shadowrootmode, shadowrootclonable, shadowrootdelegatesfocus or shadowrootserializable, in any case, also written with `attr.`.
 - **Fix:** Remove the attribute: a component has its own shadow root, written by the server when it renders it.
+
+### `[Parser] <TEMPLATE> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case`
+
+- **Cause:** A <template> of HTML written with an upper case letter: the parser of the browser reads it as a <template>, whose children are its content, while the browser would create an element holding them.
+- **Fix:** Write it in lower case, `<template>`.
+
+### `[Parser] <h1> is marked with i18n but holds no text: a message is a text, which interpolations and elements may be written in, e.g. <h1 i18n>Hello, { name() }!</h1>`
+
+- **Cause:** An element with the `i18n` attribute whose content holds no text with a character other than whitespace: it is empty, or holds only interpolations and elements without text.
+- **Fix:** Write the text of the message, with the interpolations and the elements inside it, or remove `i18n`. To translate an attribute write `i18n.title` instead.
+
+### `[Parser] A message holds only text, interpolations and elements: a block, a @let, a @render or a <template> cannot be written inside <p>, marked with i18n. Mark the content of each branch apart, e.g. @if (done()) { <span i18n>Done</span> }`
+
+- **Cause:** An element with `i18n` holding, at any depth, a block (`@if`, `@for`, `@switch`, `@defer`…), a `@let`, a `@render` or a `<template>`: the translation of the message could not move it.
+- **Fix:** Mark the content of each branch with `i18n` apart, or write the text in the message and the block around the element.
+
+### `[Parser] <b> cannot be marked with i18n inside the message of <p>: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only`
+
+- **Cause:** An element nested in a message carrying `i18n` or `i18n.<attribute>`. A nested element with a structural directive is rejected too (`<b> cannot apply a structural directive inside the message of <p>`).
+- **Fix:** Mark the outer element only, or mark each element apart.
+
+### `[Parser] i18n.title marks the attribute title, which <button> does not write: add a static title="…", the text of the message, e.g. <button i18n.title title="Close">`
+
+- **Cause:** `i18n.<attribute>` on an element that writes no static attribute with that name, or writes it bound to an expression or without a value (`… whose value is bound to an expression`, `… whose value is missing`). A branch of a conditional binding does not count.
+- **Fix:** Write the attribute statically with its text, `title="Close"`.
+
+### `[Parser] "a b" is not a valid id of a message: write the id after @@ with letters, digits and _ . : - only, e.g. i18n="Greeting of the home page@@home.greeting"`
+
+- **Cause:** The text after the last `@@` of the value of `i18n` holds a character other than letters, digits, `_`, `.`, `:` and `-`.
+- **Fix:** Use an id made of those characters, or leave it out: the id is then a hash of the text.
+
+### `[Parser] Attribute "i18n" is written more than once on <h1>`
+
+- **Cause:** `i18n` (or the same `i18n.<attribute>`, in any case) written twice on an element.
+- **Fix:** Write each marker once, with the whole value `meaning|description@@id`.
+
+### `[Parser] i18n on <h1> must be static, e.g. i18n="description@@id": the message is the text of the template, a bound value is not known when it is compiled`
+
+- **Cause:** The value of `i18n` or `i18n.<attribute>` is bound to an expression (`i18n="{ x }"`).
+- **Fix:** Write the value as a static text.
+
+### `[Parser] i18n of <h1> cannot be written by a branch: a message is written as a static attribute of the element, e.g. <h1 i18n="description">`
+
+- **Cause:** `i18n` or `i18n.<attribute>` inside a conditional binding of the tag (`<h1 @if (a()) { i18n }>`, nested ones too).
+- **Fix:** Write it among the attributes of the tag, outside the conditional bindings.
+
+### `[Parser] A <template> cannot be marked with i18n: a message is the content of an element, or one of its static attributes. Mark the elements inside the template, e.g. <h1 i18n>…</h1>`
+
+- **Cause:** `i18n` or `i18n.<attribute>` on a `<template>`, a standard one or one declaring a template.
+- **Fix:** Mark the elements in its content.
+
+### `[Parser] "I18N" is read by the parser of the browser in lower case, and a template names i18n so: write i18n`
+
+- **Cause:** `i18n` or `i18n.<attribute>` written with upper-case letters, as `class`, `style`, `part` and `attr.` are.
+- **Fix:** Write it in lower case.
 
 ### `[Generator] <my-list> cannot receive the template "row" as content: a structural directive is applied to it, whose content is a scope of its own. Apply the directive to an element wrapping it`
 
@@ -383,7 +583,7 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[TypeChecker] <user-list> reads no content template named "rwo": UserListComponent reads row (@Query.contentTemplate)`
 
-- **Cause:** A <template> among the children of a component under a name none of its content template queries reads. The message lists the names it reads.
+- **Cause:** A <template> among the children of a component under a name none of its content template queries reads. The message lists the names it reads. A component that may read names the compiler cannot know (a query naming its template with a constant, a mixin among its base classes, a base class of a library whose manifest describes no template) accepts any name.
 - **Fix:** Rename the template to a name the component reads, or add the query to the component.
 
 ### `[TypeChecker] <user-list> is given the template "row" more than once, while UserListComponent reads one: pass one, or read them all with @Query.contentTemplateAll`
@@ -551,10 +751,20 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** A @placeholder, a @loading or an @error written twice after the same @defer.
 - **Fix:** Keep one of them: each block follows a @defer once, in any order.
 
-### `[Parser] @loading must follow the block of a @defer`
+### `[Parser] @loading must follow the block of a @defer or of an @await`
 
-- **Cause:** A @loading or an @error (`@error must follow the block of a @defer`) not right after a @defer or one of the blocks following it.
-- **Fix:** Write it right after the @defer: @defer (idle) { … } @loading { … } @error (error) { … }.
+- **Cause:** A @loading or an @error (`@error must follow the block of a @defer or of an @await`) not right after a @defer, an @await or one of the blocks following them.
+- **Fix:** Write it right after the block: @defer (idle) { … } @loading { … } @error (error) { … }, or @await (user) { … } @loading { … } @error (error) { … }.
+
+### `[Parser] @loading is declared twice for this @await`
+
+- **Cause:** An @await followed by two @loading blocks (or two @error: `@error is declared twice for this @await`).
+- **Fix:** Keep one of each: @await (user) { … } @loading { … } @error (error) { … }.
+
+### `[Parser] The @loading of an @await takes no parameters: it is rendered while one of its resources loads`
+
+- **Cause:** A @loading after an @await with parameters, as the minimum or after of the @loading of a @defer.
+- **Fix:** Remove the parentheses: @await (user) { … } @loading { … }.
 
 ### `[TypeChecker] The trigger "visible" watches the elements of the @placeholder, and this @defer renders none before its trigger: add a @placeholder holding an element, or name the element to watch with an element ref, such as hover(button)`
 

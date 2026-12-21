@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`matchedRoutes(router)` lists the routes of the page shown with what each level gives: the `path` down to it (the target of a link to that level), its `params`, the values it `preloaded` and its `title`. A breadcrumb or a row of tabs is one `@for` over it, where `router.matches()` gave the routes alone.",
+  "it": "`matchedRoutes(router)` elenca le route della pagina mostrata con ciò che dà ogni livello: il `path` fino a esso (il target di un link a quel livello), i suoi `params`, i valori che ha precaricato (`preloaded`) e il suo `title`. Un breadcrumb o una fila di tab è un `@for` su di essa, dove `router.matches()` dava le sole route."
+}

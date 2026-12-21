@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["claude-plugin"],
+  "en": "The plugin describes how a node given an injector out of the DOM reads the parents of that injector (stopping only at one a node above reads, each one read once per lookup), the error of an injector below a node not connected, and keeps the providers of `createInjector` in a module constant in its examples, the reviewer flagging a list written at each call only where calls are many.",
+  "it": "Il plugin descrive come un nodo che riceve un injector fuori dal DOM legge i genitori di quell’injector (fermandosi solo a uno che un nodo sopra legge, ciascuno letto una volta per ricerca), l’errore di un injector sotto un nodo non connesso, e tiene i provider di `createInjector` in una costante del modulo nei suoi esempi, con il reviewer che segnala una lista scritta a ogni chiamata solo dove le chiamate sono molte."
+}

@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["common"],
+  "en": "`@xaendar/common` describes the page a server renders with `RenderedPage` (`html`, `status`, `location`, `title`): `toRenderedPage` reads the result of `render(url)`, a string still being a page answering 200, `isRedirectPage` tells a redirection, `fillPageTemplate` writes the title and the HTML into the template, and `writeRedirectPage` writes the document a static host serves for a page redirecting.",
+  "it": "`@xaendar/common` descrive la pagina renderizzata da un server con `RenderedPage` (`html`, `status`, `location`, `title`): `toRenderedPage` legge il risultato di `render(url)`, dove una stringa resta una pagina che risponde 200, `isRedirectPage` riconosce un reindirizzamento, `fillPageTemplate` scrive il titolo e l'HTML nel template e `writeRedirectPage` scrive il documento che un host statico serve per una pagina che reindirizza."
+}

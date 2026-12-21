@@ -93,5 +93,6 @@ function findLibrary({ config, dir }: XaendarConfigFile, fromDir: string): Xaend
   }
 
   const path = `${normalizeFileName(fromDir)}/`;
-  return Object.values(config.libs).find(({ root }) => path.startsWith(`${normalizeFileName(resolvePosixPath(dir, root))}/`));
+  // A library still being written in the file may hold no folder yet, and libs no library: the editor reads no library there
+  return Object.values(config.libs).find(library => typeof library?.root === 'string' && path.startsWith(`${normalizeFileName(resolvePosixPath(dir, library.root))}/`));
 }

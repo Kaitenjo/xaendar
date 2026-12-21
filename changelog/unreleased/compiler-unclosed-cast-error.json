@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A template ending inside the cast of an interpolation (`{ value as string` with no `}`) is now a compile error, instead of compiling as a whole interpolation and silently dropping the cast.",
+  "it": "Un template che finisce dentro il cast di un'interpolazione (`{ value as string` senza `}`) ora è un errore di compilazione, invece di compilare come un'interpolazione completa scartando in silenzio il cast."
+}

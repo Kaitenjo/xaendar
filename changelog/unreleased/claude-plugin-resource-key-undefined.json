@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The plugin knows that the `key` function of a `resource()` may give `undefined` to transfer nothing for some params.",
+  "it": "Il plugin sa che la funzione `key` di una `resource()` può dare `undefined` per non trasferire niente per alcuni params."
+}

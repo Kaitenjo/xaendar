@@ -1,20 +1,22 @@
+import { LEFT_BRACE, SEMICOLON } from '../../../costants/chars.constant';
+import { COMMENT_END, COMMENT_START } from '../../../costants/comment.costant';
 import { Lexer } from '../../lexer/lexer';
+import type { ImportStatementEnd } from '../../types/import-statement-end.type';
 import type { LexerTolerantResult } from '../../types/lexer-tolerant-result.type';
 import { TokenType } from '../../types/token-type.enum';
 import type { Token } from '../../types/token.type';
+import type { ImportPathToken } from '../../types/tokens/import-path-token.type';
+import type { ImportToken } from '../../types/tokens/import-token.type';
 
 /**
- * What follows the braces of an `@import` statement: the `from` keyword, the quoted path of the module and the optional `;`.
+ * The text that may separate the `@import` statements: the whitespace laying out a template (see `isAsciiWhitespace`)
+ * and the `;` closing a statement.
  */
-export const IMPORT_STATEMENT_END = /^\}\s*from\s*(['"])[^'"]*\1(;?)/;
-
-/**
- * The text that may separate the `@import` statements: spaces, line breaks and the `;` closing a statement.
- */
-const STATEMENT_SEPARATOR = /^[;\s]*$/;
+const STATEMENT_SEPARATOR = /^[; \t\n\f\r]*$/;
 
 /**
  * Tells whether a text is only what separates the `@import` statements of a template: spaces, line breaks and `;`.
+ * Any other character is content, which ends the header, a no-break space too.
  *
  * @param text - The text.
  * @returns Whether the text can be in the header of a template.
@@ -58,4 +60,53 @@ function isAfterImportHeader(token: Token): boolean {
  */
 export function lexImportHeader(source: string): LexerTolerantResult {
   return new Lexer(source).tokenizeTolerant(isAfterImportHeader);
+}
+
+/**
+ * Reads how an `@import` statement ends from the token of its path, where the lexer recorded it.
+ *
+ * N.B. The end of a statement is never read again with a pattern: only the lexer tells the quotes of a path from
+ * the ones it holds (`"./it's"`, `'./it\'s'`) and passes over a comment written before the path, so a pattern
+ * matched no statement written so, or ended it inside its path.
+ *
+ * @example
+ * readStatementEnd('@import { A } from "./it\'s" ;', token);  // { end: 29, quote: '"', semicolon: ';', writtenPath: './it\'s' }
+ *
+ * @param source - The source of the template.
+ * @param token - The token of the path of the statement.
+ * @returns Where the statement ends, the quote of its path, its `;` and its path as written.
+ */
+export function readStatementEnd(source: string, { span: { end }, pathSpan }: ImportPathToken): ImportStatementEnd {
+  return {
+    end,
+    quote: source[pathSpan.start - 1],
+    // The token ends after the quote closing the path, or after the `;` closing the statement
+    semicolon: source.charCodeAt(end - 1) === SEMICOLON ? ';' : '',
+    writtenPath: source.slice(pathSpan.start, pathSpan.end)
+  };
+}
+
+/**
+ * Finds the `{` opening the braces of an `@import` statement from the token of its first specifier, whose span starts
+ * right after the keyword: what the lexer passes over up to the brace is skipped, the whitespace, the `lazy` modifier and
+ * the comments, each ended at the first `-->` after its `<!--`, as the lexer ends it.
+ *
+ * N.B. Never the first `{` after the keyword: a comment written before the braces may hold one (`@import <!-- { --> {`),
+ * and a change written after it went inside the comment, the brace of the statement replaced.
+ *
+ * @example
+ * findOpeningBrace('@import <!-- { --> { A } from \'./a\';', token);  // 19
+ *
+ * @param source - The source of the template.
+ * @param token - The token of the first specifier of the statement.
+ * @returns The offset of the `{`.
+ */
+export function findOpeningBrace(source: string, { span: { start } }: ImportToken): number {
+  let index = start;
+  // The lexer read the statement up to its braces: every comment written before them is closed
+  while (source.charCodeAt(index) !== LEFT_BRACE) {
+    index = source.startsWith(COMMENT_START, index) ? source.indexOf(COMMENT_END, index + COMMENT_START.length) + COMMENT_END.length : index + 1;
+  }
+
+  return index;
 }

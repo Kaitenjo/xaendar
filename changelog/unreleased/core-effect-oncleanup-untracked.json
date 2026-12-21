@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "The `onCleanup` callback of an effect now runs untracked, so an effect disposing another one in its run no longer depends on the signals that cleanup reads.",
+  "it": "Il callback `onCleanup` di un effect ora gira senza tracking, così un effect che ne rilascia un altro durante l'esecuzione non dipende più dai signal letti da quel cleanup."
+}

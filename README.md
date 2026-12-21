@@ -91,6 +91,10 @@ npm start
 | [`@xaendar/core`](packages/core) | Runtime: `CustomElement`, the decorators, directives, queries and the template runtime. The signals live in `@xaendar/core/signals` |
 | [`@xaendar/signals`](packages/signals) | Signal polyfill based on the TC39 proposal, installed with `loadSignals()` |
 | [`@xaendar/di`](packages/di) | Dependency injection for any web component: `DIToken`, `@Provide`, `@Inject`, `inject()`, values looked up the tree through the shadow roots, a root per document (and per page on the server) |
+| [`@xaendar/router`](packages/router) | Router on the Navigation API, independent of core: routes as data (nested, lazy), the URL as signals (`params()`, `query()`, `data()`), `navigate` with hidden data, `force` and query handling, `<xd-router-outlet>` |
+| [`@xaendar/router-directives`](packages/router-directives) | `@@routerLink`, the link to a route of `@xaendar/router`: its `href` with the base and the query, the active class and `aria-current`, the options of a navigation, and `@@prefetch`, loading the page of a link before it is followed, on any element |
+| [`@xaendar/http`](packages/http) | `httpResource`, a resource fetching a request (JSON, `HttpError` for a failed status), and `HttpClient`, with interceptors given through DI; on the server it resolves URLs against the origin of the site, forwards the cookies of the page to it only, and transfers the responses to the browser |
+| [`@xaendar/i18n`](packages/i18n) | The locale as a signal (`locale`, `setLocale`) and formatters of numbers, currencies, percentages, dates, relative times, lists and plural forms over `Intl`, which follow it and are cached per locale and options. |
 | [`@xaendar/directives`](packages/directives) | Built-in directives: `@@animation`, `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet` |
 | [`@xaendar/forms`](packages/forms) | `FormAssociatedDirective` (a component as a field of the native forms), `FormFieldDirective` (states, validators and errors, on native fields and components), the standard validators |
 | [`@xaendar/compiler`](packages/compiler) | Template lexer, parser, type-checker and code generator |

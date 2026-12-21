@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A component created with `createComponent` without an owner, or with an owner outside the `@try`, while the content of a `@try` first renders is no longer destroyed when a later part of that content throws.",
+  "it": "Un componente creato con `createComponent` senza owner, o con un owner fuori dal `@try`, mentre il contenuto di un `@try` renderizza la prima volta non viene più distrutto quando una parte successiva di quel contenuto lancia."
+}

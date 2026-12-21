@@ -1,0 +1,11 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core",
+    "compiler",
+    "ssr-compiler",
+    "build-tools"
+  ],
+  "en": "Compiled templates changed shape again: a `style` string bound to an expression now carries the parser of its declarations. Templates compiled by an earlier version, libraries included, must be compiled again with this one. Applications whose elements no other source styles (no component or directive writing their `class`, `style` or `part`, no structural directive, no conditional binding) no longer bundle the merge of the styling, and the ones binding no style string the parser of CSS: the comparison page of the site goes from 85.2 to 79.5 KB, from 28.3 to 26.2 KB compressed.",
+  "it": "I template compilati cambiano di nuovo forma: una stringa `style` legata a un'espressione ora porta con sé il parser delle sue dichiarazioni. I template compilati con una versione precedente, librerie comprese, vanno ricompilati con questa. Le applicazioni i cui elementi non ricevono stili da altre sorgenti (nessun componente o direttiva che scrive il loro `class`, `style` o `part`, nessuna direttiva strutturale, nessun binding condizionale) non includono più nel bundle la fusione degli stili, e quelle che non legano stringhe `style` il parser del CSS: la pagina di confronto del sito passa da 85,2 a 79,5 KB, da 28,3 a 26,2 KB compressi."
+}

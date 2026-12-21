@@ -10,7 +10,9 @@ import { createNamespacedElement } from '../create-element/create-element.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { _elementScope, _getScope } from '../element-scope/element-scope.util';
 import { deferElementHydration, waitedForTrigger } from '../hydration-triggers/hydration-triggers.util';
+import { _removeNode } from '../node-removal/node-removal.util';
 import { adoptServerStyles } from '../server-styles/server-styles.util';
+import { reportError } from '../report-error/report-error.util';
 import { _encodeTrackKey } from '../track-key/track-key.util';
 
 /**
@@ -50,6 +52,13 @@ export class ClaimNodes implements NodeStrategy {
    * The next node to adopt among the children of each node, `null` once every child is adopted.
    */
   private readonly _positions = new Map<Node, Node | null>();
+  /**
+   * The nodes whose children no longer match the template from a node the browser had to create on: the nodes after it
+   * may be shifted (comments a proxy stripped, a block the server did not render), so an element of the same tag would be
+   * adopted with the attributes of another one. Their next children are created, what the server rendered there
+   * removed with what is left, until the anchor of a block the server rendered brings the position back in line.
+   */
+  private readonly _shifted = new Set<Node>();
 
   /**
    * Creates the strategy adopting the content of the shadow root of a component, or the one of a `@hydrate`.
@@ -82,12 +91,18 @@ export class ClaimNodes implements NodeStrategy {
    */
   public element(context: _Context, parentNode: Node, tagName: string, namespace?: RenderElementNamespace, is?: string, scope?: ElementScope): Element {
     const node = this._next(parentNode);
-    if (node?.nodeType === Node.ELEMENT_NODE && (node as Element).localName === tagName && (is === undefined || (node as Element).getAttribute('is') === is)) {
+    const shifted = this._shifted.has(parentNode);
+    if (!shifted && node?.nodeType === Node.ELEMENT_NODE && (node as Element).localName === tagName && (is === undefined || (node as Element).getAttribute('is') === is)) {
       this._positions.set(parentNode, node.nextSibling);
       return node as Element;
     }
 
-    this._warn(`${describe(node)} where the browser renders <${is === undefined ? tagName : `${tagName} is="${is}"`}>, which it creates`);
+    // Once: the next children of the node are created too
+    if (!shifted) {
+      this._warn(`${describe(node)} where the browser renders <${is === undefined ? tagName : `${tagName} is="${is}"`}>, which it creates, as what follows it`);
+      this._shifted.add(parentNode);
+    }
+
     const element = createNamespacedElement(tagName, namespace, is, _elementScope(context, tagName, scope)?.registry);
     this._created.add(element);
     return element;
@@ -146,7 +161,7 @@ export class ClaimNodes implements NodeStrategy {
   public text(context: _Context, parentNode: Node, _referenceNode: Node | null, value: string, separated: boolean, slot?: number): Text {
     this.separator(parentNode, separated);
     let node = this._next(parentNode);
-    if (node?.nodeType === Node.TEXT_NODE) {
+    if (node?.nodeType === Node.TEXT_NODE && !this._shifted.has(parentNode)) {
       this._positions.set(parentNode, node.nextSibling);
     } else {
       node = document.createTextNode(value);
@@ -186,19 +201,25 @@ export class ClaimNodes implements NodeStrategy {
    */
   public block(context: _Context, parentNode: Node, _referenceNode: Node | null, label: string, kind: string, last = false, slot?: number): NodeBlock {
     const open = this._next(parentNode);
-    const opens = isMarker(open, kind) || isMarker(open, `${kind}:`, true);
+    const shifted = this._shifted.has(parentNode);
+    const opens = !shifted && (isMarker(open, kind) || isMarker(open, `${kind}:`, true));
     const close = opens && !last ? findClose(open!, kind) : null;
     if (opens && (last || close)) {
       const marker = (open as Comment).data.slice(kind.length + 1);
+      const previous = open!.previousSibling;
       this._remove(parentNode, open!);
       if (close) {
         trackNode(close, parentNode, context, slot);
       }
 
-      return { anchor: close, marker, kind };
+      return { anchor: close, marker, kind, previous };
     }
 
-    this._warn(`${describe(open)} where the browser renders <!--${kind}-->, which it creates`);
+    if (!shifted) {
+      this._warn(`${describe(open)} where the browser renders <!--${kind}-->, which it creates, as what follows it`);
+      this._shifted.add(parentNode);
+    }
+
     if (last) {
       this._empty(parentNode, null);
       return CREATE_NODES.block(context, parentNode, null, label, kind, true);
@@ -214,6 +235,10 @@ export class ClaimNodes implements NodeStrategy {
    * Returns this strategy when the server rendered in the block what the browser renders, the creating one otherwise,
    * after emptying the block with a warning. A block created in place of a missing one is created.
    *
+   * The `@catch` of a `@try` whose content threw is adopted once the content is cleared, which removed the nodes the
+   * content adopted, the node to adopt next among them when the last node of a block inside threw (the marker closing
+   * it): the block is then emptied from the node following the one before it.
+   *
    * @param parentNode - The node the block is rendered into.
    * @param block - The block.
    * @param detail - The detail of the marker the server writes for what the browser renders.
@@ -226,6 +251,11 @@ export class ClaimNodes implements NodeStrategy {
 
     if (block.marker !== undefined) {
       this._warn(`${blockName(block, block.marker)} where the browser renders ${blockName(block, detail)}, which it renders again`);
+      const next = this._next(parentNode);
+      if (next && next.parentNode !== parentNode) {
+        this._positions.set(parentNode, block.previous ? block.previous.nextSibling : parentNode.firstChild);
+      }
+
       this._empty(parentNode, block.anchor);
     }
 
@@ -318,12 +348,27 @@ export class ClaimNodes implements NodeStrategy {
    *
    * @param parentNode - The node the block is rendered into.
    * @param block - The block.
+   * @param end - The node following what the server rendered in the block: its anchor, unless the block, last of its
+   * parent, has none and adopts its nodes later than its parent, which other code may have appended nodes to meanwhile.
    */
-  public close(parentNode: Node, block: NodeBlock): void {
+  public close(parentNode: Node, block: NodeBlock, end: Node | null = block.anchor): void {
     if (block.marker !== undefined) {
-      this._removeRest(parentNode, block.anchor);
-      this._positions.set(parentNode, block.anchor?.nextSibling ?? null);
+      this._removeRest(parentNode, end);
+      this._positions.set(parentNode, end?.nextSibling ?? null);
+      // The anchor the server rendered: what follows it is in line again
+      this._shifted.delete(parentNode);
     }
+  }
+
+  /**
+   * Removes what the server rendered in an element adopted after the children the browser adopted, with a warning: the
+   * parser of the browser may have changed it (a `<tbody>` added to a `<table>`), and what is left would stay beside
+   * what the browser created in its place, never updated.
+   *
+   * @param element - The element.
+   */
+  public finish(element: Element): void {
+    this._removeRest(element, null);
   }
 
   /**
@@ -336,6 +381,7 @@ export class ClaimNodes implements NodeStrategy {
   public end(root: ShadowRoot, context: _Context): void {
     this._removeRest(root, null);
     this._positions.clear();
+    this._shifted.clear();
     setNodeStrategy(context, CREATE_NODES);
   }
 
@@ -358,7 +404,7 @@ export class ClaimNodes implements NodeStrategy {
    */
   private _remove(parentNode: Node, node: Node): void {
     this._positions.set(parentNode, node.nextSibling);
-    parentNode.removeChild(node);
+    _removeNode(parentNode, node);
   }
 
   /**
@@ -434,7 +480,8 @@ export function claimShadowRoot(root: ShadowRoot): ClaimNodes {
 /**
  * Gives the elements of a declarative shadow root without registry their registry, before the hydration adopts them:
  * the one of the scope an element of a scope names (see `_SCOPE_ATTRIBUTE`), the global one for the other custom
- * elements, then the global one for every element left, the native ones. An element gets its registry before the
+ * elements and the native children of an element of a scope, then the global one for every element left, the native
+ * ones. An element gets its registry before the
  * elements holding it, the last ones first: `initialize` gives the registry to the descendants still without one too,
  * so the children another template created globally in an element of a scope, or in a scope in a global element, keep
  * their own. The components it upgrades wait for the hydration to adopt them.
@@ -457,7 +504,8 @@ function initializeRegistries(root: ShadowRoot): void {
       console.warn(`Xaendar: the server rendered <${element.localName}> of scope "${name}" in <${root.host.localName}>, but the browser created no scope with that name: its element gets the global registry`);
     }
 
-    if (element.localName.includes('-')) {
+    // A native child of an element of a scope, created globally, would get the registry of the scope with its parent
+    if (element.localName.includes('-') || element.parentElement?.hasAttribute(_SCOPE_ATTRIBUTE)) {
       customElements.initialize(element);
     }
   }
@@ -473,6 +521,16 @@ function initializeRegistries(root: ShadowRoot): void {
  */
 export function isClaimed(element: Element): boolean {
   return claimedElements.has(element);
+}
+
+/**
+ * Marks an element as adopted by what holds it, a library independent of core, which sets no input (see
+ * `_HYDRATE_KEY`): its hydration no longer waits for a component to adopt it.
+ *
+ * @param element - The element.
+ */
+export function markClaimed(element: Element): void {
+  claimedElements.add(element);
 }
 
 /**
@@ -598,10 +656,16 @@ function describe(node: Node | null): string {
 
 /**
  * Starts the hydration of an element adopted: an element whose class is not defined yet starts it once the class is
- * defined.
+ * defined. The error of the component is reported, as the browser reports the one of a component a template rendered
+ * in the browser inserts, rather than ending the hydration of the components holding it; inside a `@try` the
+ * connection keeps it for the template, which throws it (see `connectChild`).
  *
  * @param element - The element.
  */
 function startHydration(element: Element): void {
-  (element as Partial<Record<typeof HYDRATE, NoArgsVoidFunction>>)[HYDRATE]?.();
+  try {
+    (element as Partial<Record<typeof HYDRATE, NoArgsVoidFunction>>)[HYDRATE]?.();
+  } catch (error) {
+    reportError(error);
+  }
 }

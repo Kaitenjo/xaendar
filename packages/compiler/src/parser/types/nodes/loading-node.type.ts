@@ -4,7 +4,7 @@ import { ASTNodeType } from '../node.enum';
 
 /**
  * AST node representing a `@loading` block: what a `@defer` renders from when a trigger fires until the modules of its
- * content are loaded.
+ * content are loaded, or what an `@await` renders while one of its resources loads (never with parameters).
  */
 export type LoadingNode = ASTNodeWithSpan<{
   /**

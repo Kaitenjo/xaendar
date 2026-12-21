@@ -51,29 +51,60 @@ describe('readAnimationTimes', () => {
       transitionDelay: '0s, 1s'
     });
 
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 400, end: 450 });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 400, end: 450, names: new Set(['a', 'b', 'all']) });
   });
 
   it('counts the animations and the transitions by their names, every other list repeated as CSS does', () => {
     styleWith({ animationName: 'a, b', animationDuration: '1s', animationDelay: '0s, 2s' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 3000 });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 3000, names: new Set(['a', 'b']) });
 
     styleWith({ transitionProperty: 'opacity, transform', transitionDuration: '1s', transitionDelay: '0s, 2s' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 3000 });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 3000, names: new Set(['opacity', 'transform']) });
+
+    styleWith({ animationName: 'a', animationDuration: '1s', transitionProperty: 'opacity', transitionDuration: '0s, 1s' });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 1000, names: new Set(['a']) });
 
     styleWith({ transitionProperty: 'none', transitionDuration: '1s' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 0, end: 0 });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 0, end: 0, names: new Set() });
   });
 
   it('passes over the animations without name, the empty lists and the times that are not times', () => {
     styleWith({ animationName: 'none', animationDuration: '1s', transitionDuration: 'auto', transitionDelay: '' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 0, end: 0 });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 0, end: 0, names: new Set() });
 
     styleWith({ animationDuration: '1s' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 0, end: 0 });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 0, end: 0, names: new Set() });
 
-    styleWith({ animationName: 'a', animationDuration: '', animationIterationCount: '1', transitionDuration: '0.1s', transitionDelay: '-1s' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 100, end: 100 });
+    styleWith({ animationName: 'a', animationDuration: '', animationIterationCount: '1', transitionDuration: '0.1s', transitionDelay: 'auto' });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 100, end: 100, names: new Set(['all']) });
+  });
+
+  it('reads the animations and the transitions the browser runs, where it makes them animations, instead of the declared ones', () => {
+    vi.stubGlobal('CSSTransition', class { });
+    const style = vi.spyOn(window, 'getComputedStyle');
+    const element = document.createElement('div');
+    const timing = (activeDuration: number, duration: number, delay: number, localTime: number | null) => ({ effect: { getComputedTiming: () => ({ activeDuration, duration, delay, localTime }) } });
+    element.getAnimations = () => [
+      { animationName: 'fadeOut', ...timing(1000, 1000, -600, null) },
+      { transitionProperty: 'opacity', ...timing(2000, 2000, 0, 500) },
+      { animationName: 'spin', ...timing(Infinity, 300, 0, 0) },
+      { animationName: 'done', ...timing(500, 500, 0, 500) },
+      { transitionProperty: 'width', ...timing(0, 0, 100, 0) },
+      { ...timing(5000, 5000, 0, 0) }
+    ] as unknown as Animation[];
+
+    expect(readAnimationTimes(element)).toEqual({ duration: 2000, end: 1500, names: new Set(['fadeOut', 'opacity', 'spin']) });
+    element.getAnimations = () => [];
+    expect(readAnimationTimes(element)).toEqual({ duration: 0, end: 0, names: new Set() });
+    expect(style).not.toHaveBeenCalled();
+  });
+
+  it('ends an animation started into its run by a negative delay sooner, and counts none started past its end', () => {
+    styleWith({ animationName: 'fadeOut', animationDuration: '1s', animationDelay: '-0.6s' });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 400, names: new Set(['fadeOut']) });
+
+    styleWith({ animationName: 'a, b', animationDuration: '1s, 300ms', animationDelay: '-1s, -100ms', transitionDuration: '0.1s', transitionDelay: '-200ms' });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 300, end: 200, names: new Set(['b']) });
   });
 });
 
@@ -105,6 +136,13 @@ describe('playClass', () => {
     vi.useRealTimers();
   });
 });
+
+/**
+ * Creates the event of an animation cancelled.
+ */
+function cancelOf(animationName: string): Event {
+  return Object.assign(new Event('animationcancel'), { animationName });
+}
 
 describe('enterClass', () => {
   /**
@@ -140,7 +178,7 @@ describe('enterClass', () => {
     expect(plain.className).toBe('');
     expect(animated.className).toBe('in');
 
-    animated.dispatchEvent(new Event('animationcancel'));
+    animated.dispatchEvent(cancelOf('run'));
     expect(animated.className).toBe('');
     await Promise.resolve();
   });
@@ -161,7 +199,7 @@ describe('enterClass', () => {
     expect(calls.slice(32)).toEqual(['read late-0', 'read animated-late', 'read late-1', 'remove late-0', 'remove late-1']);
     expect(elements[17].className).toBe('in');
 
-    elements[17].dispatchEvent(new Event('animationcancel'));
+    elements[17].dispatchEvent(cancelOf('run'));
     expect(elements[17].className).toBe('');
   });
 

@@ -13,16 +13,42 @@ type ReadToken = { type: TokenType, parts?: readonly (string | undefined)[], spa
 describe('Lexer', () => {
   it.each([
     ['a "<" followed by a space and a word', 'a < b', 2],
+    ['a "<" ending a text', 'a <', 2],
+    ['a "<" alone', '<', 0],
+    ['a "<" ending the content of an element', '<p>a <', 5],
     ['an opening tag cut at its name', '<p>x</p><div', 8],
     ['an interpolation never closed', '<p>x</p>{ a', 8],
     ['an interpolation opened at the end', '<p>x</p>{ a }{', 13],
-    ['a closing tag never closed', '<p>x</p></p', 8]
+    ['the cast of an interpolation never closed', '<p>x</p>{ a as string', 11],
+    ['the cast of an interpolation never closed, before other content', '{ a as string\n<p>text</p>', 3],
+    ['the cast of a bound value never closed', '<p title="{ a as string', 13],
+    ['the cast of a parameter of an event never closed', '<p (click)="go($event as MouseEvent', 21],
+    ['a closing tag never closed', '<p>x</p></p', 8],
+    ['an @import list never closed', "@import { Foo from './foo';\n<p>text</p>", 8],
+    ['a lazy @import list never closed', '<p>x</p>@import lazy { Foo', 16],
+    ['an @import cut after its list', '@import { Foo }', 15],
+    ['an @import cut after its list and a space', '@import { Foo } ', 15],
+    ['an @import cut after its from', '@import { Foo } from', 15],
+    ['an @import cut before the quote of its path', '@import { Foo } from ', 15],
+    ['an @import cut after the quote of its path', '@import { Foo } from \'', 15],
+    ['the path of an @import never closed', '@import { Foo } from \'./foo', 15],
+    ['the path of an @import never closed, written with double quotes', '@import { Foo } from "./foo', 15],
+    ['the path of a lazy @import never closed', '@import lazy { Foo } from \'./foo', 20],
+    ['the path of a second @import never closed', '@import { Foo } from \'./foo\';\n@import { Bar } from \'./bar', 45]
   ])('throws for the end of the template inside %s, instead of dropping it', (_description, template, start) => {
-    expect(() => new Lexer(template).tokenize()).toThrow(expect.objectContaining({ detail: 'Unexpected end of the template: a tag or an interpolation is not closed', span: { start, end: template.length } }));
+    expect(() => new Lexer(template).tokenize()).toThrow(expect.objectContaining({ detail: 'Unexpected end of the template: a tag, an interpolation or an @import is not closed', span: { start, end: template.length } }));
   });
 
   it.each(['<p>x</p>', 'text', '<p>{ a }</p>', '@render row()', '@if (a) { x }', '@let x = 1;', '@import { A } from \'./a\'', '<br />'])('tokenizes "%s", ending outside of any construct', template => {
     expect(() => new Lexer(template).tokenize()).not.toThrow();
+  });
+
+  it('ends in the path of an @import cut before its end while tolerant, its names read', () => {
+    const { tokens, state, error } = new Lexer('@import { Foo, Bar } from \'./fo').tokenizeTolerant();
+
+    expect(error).toBeUndefined();
+    expect(state).toBe(LexerState.IMPORT_PATH);
+    expect(tokens.map(({ type }) => type)).toEqual([TokenType.IMPORT, TokenType.IMPORT]);
   });
 
   it('keeps reading the tokens of a template ending inside a construct while tolerant', () => {
@@ -30,6 +56,95 @@ describe('Lexer', () => {
 
     expect(error).toBeUndefined();
     expect(tokens.map(({ type }) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_OPEN_END, TokenType.TEXT, TokenType.TAG_CLOSE_NAME]);
+  });
+
+  it.each([
+    ['<div @if\t(a) { class="x" } @else\n{ class="y" }></div>'],
+    ['<div @if\r\n(a) { class="x" } @else if\n(b) { class="y" } @else\r{ class="y" }></div>'],
+    ['<div @switch\n(a) { @case\t(1) { class="x" } @default\n{ class="y" } }></div>'],
+    ['<div @switch (a) { @case (1) { class="x" } @default\nnever; }></div>'],
+    ['<div @@tip(@if\n(a) { text="x" } @else\t{ text="y" })></div>']
+  ])('reads the keyword of a conditional binding followed by a tab or a line break as one followed by a space: %s', template => {
+    const read = (text: string) => new Lexer(text).tokenize().map(({ type, ...token }) => ({ type, parts: 'parts' in token ? token.parts : [] }));
+
+    expect(read(template)).toEqual(read(template.replace(/[\t\r\n]+/g, ' ')));
+  });
+
+  it.each([
+    ['a keyword cut at its @', 'text @', { start: 5, end: 6 }],
+    ['an @ alone', '@', { start: 0, end: 1 }],
+    ['an @import cut before its list', '@import x', { start: 8, end: 9 }],
+    ['an @ ending the content after an element', '<p>{ a }</p>@', { start: 12, end: 13 }],
+    ['an @ ending the bindings of a tag', '<p @', { start: 2, end: 4 }],
+    ['a keyword that is none, before other content', 'text @x y', { start: 5, end: 7 }]
+  ])('locates the error of %s inside the template, never past its end', (_description, template, span) => {
+    const error = new Lexer(template).tokenizeTolerant().error;
+
+    expect(error?.span).toEqual(span);
+    expect(error!.span!.end).toBeLessThanOrEqual(template.length);
+  });
+
+  it('ends in the cast of a template ending inside one while tolerant, the expression it casts read', () => {
+    const { tokens, state, error } = new Lexer('<p>x</p>{ a as str').tokenizeTolerant();
+
+    expect(error).toBeUndefined();
+    expect(state).toBe(LexerState.CAST);
+    expect(tokens.at(-1)).toMatchObject({ type: TokenType.INTERPOLATION_EXPRESSION, parts: ['a'] });
+  });
+
+  it.each([
+    ['text after it', '<p title="{ name } b"></p>'],
+    ['a second expression', '<p title="{ a }{ b }"></p>'],
+    ['text after a cast', '<p title="{ name as string } b"></p>'],
+    ['text after it in a conditional binding', '<p @if (a) { title="{ name } b" }></p>']
+  ])('rejects a bound value holding %s, suggesting a template literal', (_description, template) => {
+    expect(() => new Lexer(template).tokenize()).toThrow(expect.objectContaining({
+      detail: 'The value of an attribute bound with { } is one expression, closed by \'"\' right after its \'}\': to join text and values, bind a template literal, e.g. title="{ `Hello ${name}` }"'
+    }));
+  });
+
+  it('keeps as text the braces of a static value, which does not start with one', () => {
+    expect(new Lexer('<p title="a { b }"></p>').tokenize()).toContainEqual(expect.objectContaining({ type: TokenType.ATTRIBUTE_VALUE, parts: ['a { b }'] }));
+  });
+
+  describe('a byte order mark starting the template', () => {
+    it('is no content: the tokens are the ones of the template without it, their spans counting it', () => {
+      const tokens: ReadToken[] = new Lexer('\uFEFF<p>a</p>').tokenize();
+
+      expect(tokens.map(({ type, parts, span }) => [type, parts, span])).toEqual([
+        [TokenType.TAG_OPEN_NAME, ['p'], { start: 1, end: 3 }],
+        [TokenType.TAG_OPEN_END, [], { start: 3, end: 4 }],
+        [TokenType.TEXT, ['a'], { start: 4, end: 5 }],
+        [TokenType.TAG_CLOSE_NAME, ['p'], { start: 5, end: 9 }]
+      ]);
+    });
+
+    it('is left out of the text it is followed by', () => {
+      expect(new Lexer('\uFEFFHello').tokenize()).toEqual([{ type: TokenType.TEXT, parts: ['Hello'], span: { start: 1, end: 6 } }]);
+    });
+
+    it('lets the template start with its @import statements', () => {
+      const tokens: ReadToken[] = new Lexer('\uFEFF@import { Foo } from \'./foo\';\n<p>a</p>').tokenize();
+      expect(tokens.slice(0, 2).map(({ type, parts }) => [type, parts])).toEqual([[TokenType.IMPORT, ['Foo']], [TokenType.IMPORT_PATH, ['./foo']]]);
+    });
+
+    it('gives no token alone', () => {
+      expect(new Lexer('\uFEFF').tokenize()).toEqual([]);
+    });
+
+    it('is content anywhere else, a zero width no-break space the browser renders', () => {
+      expect(new Lexer('<p>\uFEFF</p>').tokenize()).toContainEqual(expect.objectContaining({ type: TokenType.TEXT, parts: ['\uFEFF'] }));
+      expect(new Lexer('\uFEFF\uFEFF<p></p>').tokenize()[0]).toEqual({ type: TokenType.TEXT, parts: ['\uFEFF'], span: { start: 1, end: 2 } });
+    });
+
+    it('is not counted as a column by the position of an error', () => {
+      expect(() => new Lexer('\uFEFF<input type=text>').tokenize()).toThrow('[Lexer] [Ln 1, Col 13] - ');
+    });
+  });
+
+  it('keeps the text made of a no-break space, which is content, and drops the whitespace laying out the template', () => {
+    const tokens: ReadToken[] = new Lexer('<tr>\n  <td>\u00A0</td>\n</tr>').tokenize();
+    expect(tokens.filter(({ type }) => type === TokenType.TEXT).map(({ parts }) => parts)).toEqual([['\u00A0']]);
   });
 
   it('tokenizes a simple element with text content', () => {
@@ -66,6 +181,14 @@ describe('Lexer', () => {
       [TokenType.TAG_OPEN_END, []],
       [TokenType.TAG_CLOSE_NAME, ['template']]
     ]);
+  });
+
+  it('gives the text ending a block and the } closing it each its own span', () => {
+    const template = '@if (a) { some text }\n@else {  }';
+    const tokens = new Lexer(template).tokenize() as ReadToken[];
+    const spans = tokens.filter(({ type }) => type === TokenType.TEXT || type === TokenType.BLOCK_CLOSE).map(({ type, span }) => [type, template.slice(span!.start, span!.end)]);
+
+    expect(spans).toEqual([[TokenType.TEXT, ' some text '], [TokenType.BLOCK_CLOSE, '}'], [TokenType.BLOCK_CLOSE, '}']]);
   });
 
   it('tokenizes the render of a template, the keyword spanning from the @ and the call from the name to the closing parenthesis', () => {
@@ -587,6 +710,51 @@ describe('Lexer', () => {
 
     expect(caught).toBeInstanceOf(TemplateError);
     expect(`${caught}`).toContain('[Lexer]');
+  });
+});
+
+describe('Lexer: the content of an element the parser of HTML does not parse', () => {
+  const read = (template: string) => (new Lexer(template).tokenize() as ReadToken[]).map(({ type, parts, span }) => [type, parts?.join('|') ?? '', span!.start, span!.end]);
+
+  it('reads the content of a <style> as one text, then its end tag and what follows it', () => {
+    expect(read('<style>@media (max-width: 1px) { a { } }</style><p>{ b }</p>')).toEqual([
+      [TokenType.TAG_OPEN_NAME, 'style', 0, 6],
+      [TokenType.TAG_OPEN_END, '', 6, 7],
+      [TokenType.TEXT, '@media (max-width: 1px) { a { } }', 7, 40],
+      [TokenType.TAG_CLOSE_NAME, 'style', 40, 48],
+      [TokenType.TAG_OPEN_NAME, 'p', 48, 50],
+      [TokenType.TAG_OPEN_END, '', 50, 51],
+      [TokenType.INTERPOLATION_EXPRESSION, 'b', 53, 56],
+      [TokenType.TAG_CLOSE_NAME, 'p', 56, 60]
+    ]);
+  });
+
+  it('reads the content of a <script> as one text, a comment and a tag included', () => {
+    expect(read('<script title="{ a }">if (a < b) { /* <!-- */ c = "</p>" }</script>')).toEqual([
+      [TokenType.TAG_OPEN_NAME, 'script', 0, 7],
+      [TokenType.ATTRIBUTE, 'title', 8, 15],
+      [TokenType.INTERPOLATION_EXPRESSION, 'a', 17, 21],
+      [TokenType.TAG_OPEN_END, '', 21, 22],
+      [TokenType.TEXT, 'if (a < b) { /* <!-- */ c = "</p>" }', 22, 58],
+      [TokenType.TAG_CLOSE_NAME, 'script', 58, 67]
+    ]);
+  });
+
+  it('reads the content of an element never closed up to the end of the template', () => {
+    expect(read('<div><script>a {</div>').at(-1)).toEqual([TokenType.TEXT, 'a {</div>', 13, 22]);
+    expect(read('<plaintext>a @b {</plaintext>').at(-1)).toEqual([TokenType.TEXT, 'a @b {</plaintext>', 11, 29]);
+    expect(read('<script>').at(-1)).toEqual([TokenType.TAG_OPEN_END, '', 7, 8]);
+    expect(read('<script> \n').at(-1)).toEqual([TokenType.TAG_OPEN_END, '', 7, 8]);
+  });
+
+  it('emits no text for an empty or a blank content', () => {
+    expect(read('<style></style>').map(([type]) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_OPEN_END, TokenType.TAG_CLOSE_NAME]);
+    expect(read('<style>\n</style>').map(([type]) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_OPEN_END, TokenType.TAG_CLOSE_NAME]);
+  });
+
+  it('reads the content of a self-closed <style /> and of the other elements as a content of the template', () => {
+    expect(read('<style />@if (a) { }').map(([type]) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_SELF_CLOSE, TokenType.IF, TokenType.CONDITION, TokenType.BLOCK_OPEN, TokenType.BLOCK_CLOSE]);
+    expect(read('<xmp>{ a }</xmp>').map(([type]) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_OPEN_END, TokenType.INTERPOLATION_EXPRESSION, TokenType.TAG_CLOSE_NAME]);
   });
 });
 

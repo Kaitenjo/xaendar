@@ -200,6 +200,19 @@ describe('_ssrStructural', () => {
     expect(self).toBe(component);
   });
 
+  it('handles the rejection of an asynchronous outcome when a later structural directive throws, which would end Node', async () => {
+    const unhandled: unknown[] = [];
+    const collect = (reason: unknown): void => void unhandled.push(reason);
+    process.on('unhandledRejection', collect);
+    try {
+      expect(() => _ssrStructural([], context, { structuralDirectives: [guard(true), guard(Promise.reject(new Error('late'))), { selector: 'missing' } as StructuralDirectiveDescriptor], render })).toThrow();
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', collect);
+    }
+  });
+
   it('throws when no structural directive is registered for a selector', () => {
     expect(() => _ssrStructural([], context, { structuralDirectives: [{ selector: 'missing', attributes: [] }], render })).toThrow('No directive registered for selector "missing"');
   });

@@ -1,4 +1,4 @@
-import { forEachExpressionChild, getTemplateSpan, type Span, walkTemplate } from '@xaendar/compiler';
+import { forEachExpressionChild, getTemplateSpan, readHandlerHead, type Span, walkTemplate } from '@xaendar/compiler';
 import { isIdentifier, isPropertyAccessExpression, isPropertyAssignment, type Node } from 'typescript';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateSemanticTokenModifier } from '../types/template-semantic-token-modifier.type';
@@ -47,10 +47,10 @@ export function getTemplateSemanticTokens({ ast, metadatas }: TemplateAnalysis):
         addToken(tokens, node.nameSpan, 'event');
       }
 
-      // A handler called on a variable of the template, e.g. `dialog.showModal()`
-      const head = node.handler.split(/\?\.|[.[]/)[0];
-      if (variables.has(head)) {
-        addToken(tokens, { start: node.handlerSpan.start, end: node.handlerSpan.start + head.length }, 'variable', ['readonly']);
+      // A handler called on a variable of the template, e.g. `dialog.showModal()`, or on its event, which only its arguments declare
+      const head = readHandlerHead(node.handler);
+      if (head && (head.name === '$event' || variables.has(head.name))) {
+        addToken(tokens, { start: node.handlerSpan.start + head.start, end: node.handlerSpan.start + head.end }, 'variable', ['readonly']);
       }
     },
     ref: node => addToken(tokens, node.nameSpan, 'variable', ['readonly']),
@@ -69,6 +69,7 @@ export function getTemplateSemanticTokens({ ast, metadatas }: TemplateAnalysis):
     },
     tryBlock: node => addToken(tokens, node.catch.nameSpan, 'variable', ['readonly']),
     defer: node => addToken(tokens, node.error?.nameSpan, 'variable', ['readonly']),
+    awaitBlock: node => addToken(tokens, node.error?.nameSpan, 'variable', ['readonly']),
     // The name a @render calls: an expression it calls is visited as one
     render: node => isIdentifier(node.calleeExpression) && addToken(tokens, node.calleeSpan, 'function'),
     let: node => addToken(tokens, node.nameSpan, 'variable', ['readonly']),

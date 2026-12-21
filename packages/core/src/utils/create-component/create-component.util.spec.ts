@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { Constructor } from '@xaendar/types';
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP } from '../../costants';
+import { CLEANUP, INSTALL_HOST_DIRECTIVES } from '../../costants';
 import type { Aliased } from '../../signals/types/aliased.type';
 import type { InputSignal } from '../../signals/types/input-signal.type';
 import type { ModelSignal } from '../../signals/types/model-signal.type';
@@ -16,12 +16,16 @@ const { input } = await import('../../signals/input/input');
 const { createModelPrototype, model } = await import('../../signals/model/model');
 const { computed, effect, signal } = await import('../../signals');
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
+// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
+CustomDirective[INSTALL_HOST_DIRECTIVES]();
 const { CustomElement } = await import('../../models/custom-element/custom-element');
 const { Output } = await import('../../models/output/output');
 const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');
-const { _scope, forEachChild, EMPTY_LAYOUT, clear, moveTo } = await import('../context/context.util');
+const { _scope, forEachChild, EMPTY_LAYOUT, STRUCTURAL_LAYOUT, clear, moveTo } = await import('../context/context.util');
+const { _try } = await import('../try/try.util');
 const { _defineRender } = await import('../render-registry/render-registry.util');
-const { _createComponent } = await import('./create-component.util');
+const { _createComponent, _setCreatedInputs } = await import('./create-component.util');
+const { createComponent } = await import('../component-creation/component-creation.util');
 
 /**
  * The scopes a scope holds: the ones of its containers, then the ones its cleanups hold, as the branch of a conditional
@@ -228,6 +232,15 @@ describe('_createComponent', () => {
     createElement.mockRestore();
   });
 
+  it('throws for a component whose selector another class holds globally, which only a scope creates', () => {
+    class Shadowed extends CustomElement { }
+    Object.defineProperty(Shadowed, Symbol.for('Symbol.metadata'), { value: { selector: customElements.getName(Card) } });
+    const target = document.createElement('div');
+
+    expect(() => _createComponent(owner, Shadowed, { target })).toThrow(`<${customElements.getName(Card)}> is an element of Card, which defined it first: create Shadowed through a scope holding it, createComponent(Shadowed, { scope, … })`);
+    expect(target.childNodes).toHaveLength(0);
+  });
+
   it('sets the inputs before the component is initialized', () => {
     const { element } = _createComponent(owner, Card, { target: document.body, properties: [{ heading: () => 'Hello', size: () => '21' }] });
 
@@ -260,6 +273,20 @@ describe('_createComponent', () => {
     expect([element.heading(), element.count(), element.mode()]).toEqual(['fixed', 0, 'wide']);
   });
 
+  it('throws for an input bound as condition or an event named condition, which it reads as the condition of their group', () => {
+    const Toggle = define(class Toggle extends CustomElement {
+      public readonly condition = input<boolean>(true);
+      public readonly label = input<string>('default');
+    });
+    Object.assign((Toggle as unknown as Record<symbol, object>)[Symbol.for('Symbol.metadata')], { aliasToAttribute: { condition: 'condition', label: 'label' }, events: new Set(['condition']) });
+
+    expect(() => _createComponent(owner, Toggle, { target: document.body, properties: [{ condition: () => false, label: () => 'given' }] }))
+      .toThrow('Toggle declares an input bound as "condition", which createComponent reads as the condition of its group: give the input an alias to bind it');
+    expect(() => _createComponent(owner, Toggle, { target: document.body, events: [{ condition: () => true }] } as never))
+      .toThrow('Toggle declares an event named "condition", which createComponent reads as the condition of its group: listen to it with addEventListener');
+    expect(() => _createComponent(owner, Card, { target: document.body, properties: [{ condition: () => true, count: () => 1 }], events: [{ condition: () => true, closed: () => undefined }] })).not.toThrow();
+  });
+
   it('throws when an input is bound by more than one group', () => {
     expect(() => _createComponent(owner, Card, { target: document.body, properties: [{ count: () => 1 }, { condition: () => true, count: () => 2 }] }))
       .toThrow('Property "count" is bound by more than one group');
@@ -282,6 +309,16 @@ describe('_createComponent', () => {
 
     expect(element.internalValue()).toBe('second');
     expect(element.value()).toBe(7);
+  });
+
+  it('sets once the inputs it is given, as the server does, an exposed one into its directive, a group whose condition fails left out', () => {
+    const element = new Tipped();
+    _setCreatedInputs(element, Tipped, [{ condition: () => false, tip: () => 'never' }]);
+    expect((element.hostDirectives.get(Hint) as Hint).text()).toBe('');
+
+    _setCreatedInputs(element, Tipped, [{ condition: () => true, tip: () => 'given' }]);
+    expect((element.hostDirectives.get(Hint) as Hint).text()).toBe('given');
+    expect(() => _setCreatedInputs(element, Tipped, [{ nope: () => 1 } as never])).toThrow('nope');
   });
 
   it('binds an input a host directive exposes by the name it is exposed with, setting it into the directive', async () => {
@@ -512,6 +549,35 @@ describe('_createComponent', () => {
       expect(lastTooltip().destroyed).toHaveBeenCalledOnce();
       expect(element.heading()).toBe('first');
     });
+
+    it('keeps out of a @try a component created while its content renders without owner, or for an owner outside of it, as a toast a service shows', () => {
+      const parentContext = _scope(null, STRUCTURAL_LAYOUT);
+      const parentNode = document.body.appendChild(document.createElement('div'));
+      const outside = _scope(null, EMPTY_LAYOUT);
+      const created: Array<InstanceType<typeof Card>> = [];
+
+      _try(parentNode, parentContext, null, {
+        container: 0,
+        content: (_parentNode, context) => {
+          const scope = _scope(context, EMPTY_LAYOUT);
+          created.push(_createComponent(null, Card, { target: document.body }).element);
+          created.push(_createComponent(() => scope, Card, { target: document.body }).element);
+          created.push(_createComponent(() => outside, Card, { target: document.body }).element);
+          throw new Error('boom');
+        },
+        catch: (_parentNode, context) => _scope(context, EMPTY_LAYOUT)
+      });
+
+      const [toast, owned, shown] = created;
+      expect(toast.isConnected).toBe(true);
+      expect(toast.destroyed).not.toHaveBeenCalled();
+      expect(owned.isConnected).toBe(false);
+      expect(owned.destroyed).toHaveBeenCalledOnce();
+      expect(shown.isConnected).toBe(true);
+      clear(outside);
+      expect(shown.isConnected).toBe(false);
+      expect(shown.destroyed).toHaveBeenCalledOnce();
+    });
   });
 
   describe('content', () => {
@@ -549,47 +615,47 @@ describe('_createComponent', () => {
     const check = () => {
       const host = null as unknown as InstanceType<typeof CustomElement>;
       // A native event gets the type its map declares, a literal value is kept for an input typed as a union of literals
-      host.createComponent(Card, { target: document.body, properties: [{ mode: () => 'compact' }], events: [{ click: event => event.clientX }] });
+      createComponent(Card, { owner: host, target: document.body, properties: [{ mode: () => 'compact' }], events: [{ click: event => event.clientX }] });
       // @ts-expect-error the value of an input has its type
-      host.createComponent(Card, { target: document.body, properties: [{ count: () => 'one' }] });
+      createComponent(Card, { owner: host, target: document.body, properties: [{ count: () => 'one' }] });
       // The value of an input with a transform is the one its transform takes
-      host.createComponent(Card, { target: document.body, properties: [{ size: () => '21' }] });
+      createComponent(Card, { owner: host, target: document.body, properties: [{ size: () => '21' }] });
       // @ts-expect-error the transform of the input takes a string, not the type of its value
-      host.createComponent(Card, { target: document.body, properties: [{ size: () => 21 }] });
+      createComponent(Card, { owner: host, target: document.body, properties: [{ size: () => 21 }] });
       // An input declaring an alias is bound by it, with the type its transform takes
-      host.createComponent(Crossed, { target: document.body, properties: [{ value: () => 'x', initialValue: () => '1' }], directives: [{ directive: Hint, properties: [{ hint: () => 'tip' }] }] });
+      createComponent(Crossed, { owner: host, target: document.body, properties: [{ value: () => 'x', initialValue: () => '1' }], directives: [{ directive: Hint, properties: [{ hint: () => 'tip' }] }] });
       // @ts-expect-error the input named like the alias of another one takes the type of its transform
-      host.createComponent(Crossed, { target: document.body, properties: [{ initialValue: () => 1 }] });
+      createComponent(Crossed, { owner: host, target: document.body, properties: [{ initialValue: () => 1 }] });
       // @ts-expect-error the input of a directive declaring an alias is not bound by the name of its property
-      host.createComponent(Card, { target: document.body, directives: [{ directive: Hint, properties: [{ text: () => 'tip' }] }] });
+      createComponent(Card, { owner: host, target: document.body, directives: [{ directive: Hint, properties: [{ text: () => 'tip' }] }] });
       // @ts-expect-error the detail of an event is the value of its output
-      host.createComponent(Card, { target: document.body, events: [{ changed: event => event.detail.toUpperCase() }] });
+      createComponent(Card, { owner: host, target: document.body, events: [{ changed: event => event.detail.toUpperCase() }] });
       // @ts-expect-error the value of a directive input has its type
-      host.createComponent(Card, { target: document.body, directives: [{ directive: Tooltip, properties: [{ text: () => 1 }] }] });
+      createComponent(Card, { owner: host, target: document.body, directives: [{ directive: Tooltip, properties: [{ text: () => 1 }] }] });
       // @ts-expect-error the detail of a directive event is the value of its output
-      host.createComponent(Card, { target: document.body, directives: [{ directive: Tooltip, events: [{ toggled: event => event.detail.toUpperCase() }] }] });
+      createComponent(Card, { owner: host, target: document.body, directives: [{ directive: Tooltip, events: [{ toggled: event => event.detail.toUpperCase() }] }] });
       // A model is bound as an input, by its alias when it declares one, and its event of change is named after it, its detail being its value
-      host.createComponent(Picker, { target: document.body, properties: [{ value: () => 1, on: () => true }], events: [{ valueChange: event => event.detail.toFixed(), onChange: event => !event.detail }] });
+      createComponent(Picker, { owner: host, target: document.body, properties: [{ value: () => 1, on: () => true }], events: [{ valueChange: event => event.detail.toFixed(), onChange: event => !event.detail }] });
       // @ts-expect-error the value of a model has its type
-      host.createComponent(Picker, { target: document.body, properties: [{ value: () => 'one' }] });
+      createComponent(Picker, { owner: host, target: document.body, properties: [{ value: () => 'one' }] });
       // @ts-expect-error the detail of the event of change of a model is its value
-      host.createComponent(Picker, { target: document.body, events: [{ valueChange: event => event.detail.toUpperCase() }] });
+      createComponent(Picker, { owner: host, target: document.body, events: [{ valueChange: event => event.detail.toUpperCase() }] });
       /*
         A name the component does not declare may be one a host directive exposes, which TypeScript cannot see: it is
         accepted, with a getter of any value or a listener taking an event
       */
-      host.createComponent(Card, { target: document.body, properties: [{ double: () => 1, tip: () => true }], events: [{ heading: () => 'x', tipShown: (event: CustomEvent<string>) => event.detail.toUpperCase() }] });
-      host.createComponent(Picker, { target: document.body, events: [{ checkedChange: event => event.type, value: () => undefined }] });
+      createComponent(Card, { owner: host, target: document.body, properties: [{ double: () => 1, tip: () => true }], events: [{ heading: () => 'x', tipShown: (event: CustomEvent<string>) => event.detail.toUpperCase() }] });
+      createComponent(Picker, { owner: host, target: document.body, events: [{ checkedChange: event => event.type, value: () => undefined }] });
       // @ts-expect-error the inputs of a directive are the ones it declares, since a directive exposes nothing
-      host.createComponent(Card, { target: document.body, directives: [{ directive: Tooltip, properties: [{ tip: () => 1 }] }] });
+      createComponent(Card, { owner: host, target: document.body, directives: [{ directive: Tooltip, properties: [{ tip: () => 1 }] }] });
       // @ts-expect-error the events of a directive are the ones it declares
-      host.createComponent(Card, { target: document.body, directives: [{ directive: Tooltip, events: [{ tipShown: () => undefined }] }] });
+      createComponent(Card, { owner: host, target: document.body, directives: [{ directive: Tooltip, events: [{ tipShown: () => undefined }] }] });
       // A member typed any is neither an input nor an event, and leaves the others typed
-      host.createComponent(Loose, { target: document.body, properties: [{ label: () => 'x' }], events: [{ picked: event => event.detail.toFixed() }] });
+      createComponent(Loose, { owner: host, target: document.body, properties: [{ label: () => 'x' }], events: [{ picked: event => event.detail.toFixed() }] });
       // @ts-expect-error the value of an input keeps its type next to a member typed any
-      host.createComponent(Loose, { target: document.body, properties: [{ label: () => 1 }] });
+      createComponent(Loose, { owner: host, target: document.body, properties: [{ label: () => 1 }] });
       // @ts-expect-error the detail of an event keeps its type next to a member typed any
-      host.createComponent(Loose, { target: document.body, events: [{ picked: event => event.detail.toUpperCase() }] });
+      createComponent(Loose, { owner: host, target: document.body, events: [{ picked: event => event.detail.toUpperCase() }] });
     };
 
     expect(check).toBeTypeOf('function');

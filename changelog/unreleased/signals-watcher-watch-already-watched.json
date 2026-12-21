@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "`Watcher.watch()` now passes over a signal it already watches, as the TC39 proposal does, instead of throwing after watching the signals before it.",
+  "it": "`Watcher.watch()` ora ignora un signal che osserva già, come la proposta TC39, invece di lanciare un errore dopo aver osservato i signal precedenti."
+}

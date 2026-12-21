@@ -1,8 +1,10 @@
+@import { RouterLinkDirective } from '@xaendar/router-directives'
+
 
 @if (previous() || next()) {
   <nav class="pager">
     @if (previous()) {
-      <a class="card card--previous" href="{`#/${router.lang()}/${previous()?.path}`}">
+      <a class="card card--previous" @@routerLink(to="{router.pathOf(`${previous()?.path}`)}")>
         <span class="card__label">← { i18n.translations().pager.previous }</span>
         <span class="card__title">{ titleOf(previous()) }</span>
       </a>
@@ -10,7 +12,7 @@
       <span />
     }
     @if (next()) {
-      <a class="card card--next" href="{`#/${router.lang()}/${next()?.path}`}">
+      <a class="card card--next" @@routerLink(to="{router.pathOf(`${next()?.path}`)}")>
         <span class="card__label">{ i18n.translations().pager.next } →</span>
         <span class="card__title">{ titleOf(next()) }</span>
       </a>

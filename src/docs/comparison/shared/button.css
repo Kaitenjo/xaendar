@@ -1,4 +1,4 @@
-/* The button component of the four frameworks */
+/* The button component of every framework */
 :host { display: contents; }
 .ui-button {
   height: 36px;

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "A guard's `{ url }` pointing to a URL of the application's own origin and base (a path the server answers) loads the document there instead of being routed by the application, and `withChunkReload()` really loads the document again: the router intercepted, or refused, the navigation it asked the browser for.",
+  "it": "Il comando `{ url }` di una guard verso un URL della stessa origine e base dell'applicazione (un percorso a cui risponde il server) carica il documento lì invece di essere instradato dall'applicazione, e `withChunkReload()` ricarica davvero il documento: il router intercettava, o rifiutava, la navigazione che chiedeva al browser."
+}

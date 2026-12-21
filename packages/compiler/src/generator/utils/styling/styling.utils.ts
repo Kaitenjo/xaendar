@@ -91,7 +91,7 @@ export function splitStylingAttributes(attributes: readonly AttributeNode[], isI
 /**
  * Writes the members of the descriptor of the `class`, of the `style` or of the `part` of an element (see
  * `_RenderStyling` of the runtime), without its setter: its string, static, parsed here (`text`, `statics`), or an
- * expression (`string`), and the keys it binds one by one (`keys`, `values`, `units`). The expressions are functions of
+ * expression (`string`, with `parse: _parseStyle`, the parser of the declarations, for `style`), and the keys it binds one by one (`keys`, `values`, `units`). The expressions are functions of
  * the module, named after the attribute (`div0$class`, `div0$class_active`, `div0$style_width`), which `declare`
  * writes.
  *
@@ -107,6 +107,10 @@ export function describeStyling(attribute: StylingAttributeName, string: Attribu
     const { value } = string;
     if (typeof value !== 'string') {
       members.push(`string: ${declare(attribute, value.expression)}`);
+      // The parser of the declarations comes with the templates binding a style string alone
+      if (attribute === 'style') {
+        members.push('parse: _parseStyle');
+      }
     } else {
       const statics = attribute === 'style' ? toStyleStatics(value) : toClassStatics(value);
       if (statics) {

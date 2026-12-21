@@ -1,5 +1,6 @@
 import { isIdentifier, isObjectLiteralExpression } from 'typescript';
 import { splitTopLevel } from '../../../lexer/utils/balanced-text/balanced-text.utils';
+import { IDENTIFIER as IDENTIFIER_SOURCE } from '../../../lexer/utils/chars/chars.utils';
 import type { Span } from '../../../types/span.type';
 import type { DeferNode } from '../../types/nodes/defer-node.type';
 import type { HydrateNode } from '../../types/nodes/hydrate-node.type';
@@ -42,7 +43,7 @@ const KEYWORD_TRIGGER = /^([a-z]+)\s*(?:\(([\s\S]*)\))?$/;
 /**
  * The name of an element ref.
  */
-const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+const IDENTIFIER = new RegExp(`^${IDENTIFIER_SOURCE}$`, 'u');
 
 /**
  * Parses the triggers of a `@hydrate`, written between its parentheses and separated by commas: the ones of a `@defer`

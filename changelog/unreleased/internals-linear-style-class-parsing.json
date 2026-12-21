@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "internals",
+    "core",
+    "ssr"
+  ],
+  "en": "Style and class strings are parsed in linear time, and the server reads them once per element, so binding a long `style` or `class` value (for example from user data) no longer costs seconds of rendering at every request.",
+  "it": "Le stringhe di stile e di classi vengono analizzate in tempo lineare e il server le legge una volta per elemento, quindi un binding di un valore lungo di `style` o `class` (per esempio da dati dell'utente) non costa più secondi di render a ogni richiesta."
+}

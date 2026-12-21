@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, DIRECTIVE_ORDER, HEADER, LAYOUT, PARENT_NODE } from '../../costants';
+import { CLEANUP, CONTAINER_SLOTS, DIRECTIVE_ORDER, HEADER, INSTALL_HOST_DIRECTIVES, LAYOUT, PARENT_NODE } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { RenderChildren } from '../../types/render-children.type';
 import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
@@ -19,7 +19,7 @@ await vi.hoisted(async () => {
 
 const { SVG_NS } = await import('../../costants');
 const { input } = await import('../../signals/input/input');
-const { _declare, _read, _scope, forEachChild, nodesEnd, STRUCTURAL_LAYOUT, EMPTY_LAYOUT, addCleanup, getNodeStrategy, clear, refresh, update } = await import('../context/context.util');
+const { _declare, _read, _scope, containerSlot, forEachChild, nodesEnd, STRUCTURAL_LAYOUT, EMPTY_LAYOUT, addCleanup, getNodeStrategy, clear, refresh, resumeScope, suspendScope, update } = await import('../context/context.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { ClaimNodes } = await import('../claim-nodes/claim-nodes.util');
 
@@ -47,6 +47,7 @@ function childrenOf(context: Context): Context[] {
   return children;
 }
 const {
+  _leavingBranch,
   _removeAttribute,
   _renderBoundElement,
   _renderDirectiveElement,
@@ -63,6 +64,8 @@ const {
 const { effect, signal } = await import('../../signals');
 const { AttributeUnbinding } = await import('../../models/attribute-unbinding/attribute-unbinding');
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
+// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
+CustomDirective[INSTALL_HOST_DIRECTIVES]();
 const { CustomElement } = await import('../../models/custom-element/custom-element');
 const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');
 const { TemplateListener } = await import('../../models/template-listener/template-listener');
@@ -72,6 +75,7 @@ const { _getAppliedDirectives } = await import('../applied-directives/applied-di
 const { _getElementRef, _queryElementRef } = await import('../element-refs/element-refs.util');
 const { _hasAttributeState } = await import('../attribute-state/attribute-state.util');
 const { _bindHostAttributes } = await import('../host-bindings/host-bindings.util');
+const { onLeave } = await import('../on-leave/on-leave.util');
 
 type Context = _Context;
 
@@ -212,7 +216,17 @@ class GateDirective extends StructuralDirective {
   }
 }
 
+/**
+ * Structural directive whose evaluation throws.
+ */
+class FailingDirective extends StructuralDirective {
+  public shouldRender(): boolean {
+    throw new Error('guard failed');
+  }
+}
+
 _defineDirective('visible', VisibleDirective);
+_defineDirective('failing', FailingDirective);
 _defineDirective('asyncVisible', AsyncVisibleDirective);
 _defineDirective('gate', GateDirective);
 
@@ -493,6 +507,22 @@ describe('property setters', () => {
       expect(element.hasAttribute('label')).toBe(false);
     });
 
+    it('keep an input named like a property of the native element in an own property of an element whose class is not defined yet, writing no attribute', () => {
+      const element = document.createElement('x-not-defined-native') as HTMLElement;
+      const button = document.createElement('button', { is: 'x-not-defined-button' } as ElementCreationOptions);
+
+      _setInput(createRoot(), element, attributeOf('title', 'Hello'));
+      _setInput(createRoot(), element, attributeOf('hidden', 'until-found'));
+      _setInput(createRoot(), button, attributeOf('type', 'button-kind'));
+
+      expect(Object.getOwnPropertyDescriptor(element, 'title')).toEqual({ value: 'Hello', writable: true, enumerable: true, configurable: true });
+      expect(Object.hasOwn(element, 'hidden')).toBe(true);
+      expect(Object.hasOwn(button, 'type')).toBe(true);
+      expect(element.hasAttribute('title')).toBe(false);
+      expect(element.hasAttribute('hidden')).toBe(false);
+      expect(button.hasAttribute('type')).toBe(false);
+    });
+
     it('assign the property of an element whose class is not defined yet, as is, not as an attribute', async () => {
       const element = document.createElement('x-not-defined-input') as HTMLElement & { items?: unknown, count?: unknown };
       const items = [1, 2];
@@ -544,6 +574,56 @@ describe('the render functions the compiler chooses', () => {
     const template = parent.firstChild as HTMLTemplateElement;
     expect(template.innerHTML).toBe('');
     expect(LabelDirective.instances.at(-1)!.element).toBe(template);
+  });
+
+  it('renders the text an element holds alone, adopting the one of the server and writing it only when it differs', () => {
+    const parent = document.createElement('div');
+    _renderPlainElement(parent, createRoot(), null, { tagName: 'button', text: 'Apply' });
+    expect(parent.innerHTML).toBe('<button>Apply</button>');
+
+    const server = document.createElement('section');
+    server.innerHTML = '<b>server</b><i>same</i>';
+    const [bold, italic] = [server.firstChild!.firstChild as Text, server.lastChild!.firstChild as Text];
+    const write = vi.spyOn(italic, 'data', 'set');
+    const context = _scope(null, EMPTY_LAYOUT, new ClaimNodes('x-host'));
+    _renderPlainElement(server, context, null, { tagName: 'b', text: 'client' });
+    _renderPlainElement(server, context, null, { tagName: 'i', text: 'same' });
+    expect(server.firstChild!.firstChild).toBe(bold);
+    expect(bold.data).toBe('client');
+    expect(server.lastChild!.firstChild).toBe(italic);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('renders the interpolation an element holds alone, adopting the text the server writes after <!---->', async () => {
+    const parent = document.createElement('div');
+    const label = signal('one');
+    _renderPlainElement(parent, createRoot(), null, { tagName: 'td', text: { value: () => label() } });
+    expect(parent.innerHTML).toBe('<td>one</td>');
+    label.set('two');
+    await flush();
+    expect(parent.innerHTML).toBe('<td>two</td>');
+
+    const server = document.createElement('section');
+    server.innerHTML = '<span><!---->server</span>';
+    const text = server.firstChild!.lastChild as Text;
+    const context = _scope(null, EMPTY_LAYOUT, new ClaimNodes('x-host'));
+    _renderPlainElement(server, context, null, { tagName: 'span', text: { value: () => 'client' } });
+    expect(server.firstChild!.lastChild).toBe(text);
+    expect(text.data).toBe('client');
+  });
+
+  it('writes the static attributes of the element before its bindings, leaving alone the ones an adopted element holds', () => {
+    const parent = document.createElement('div');
+    _renderPlainElement(parent, createRoot(), null, { tagName: 'button', statics: ['type', 'button', 'class', 'a  b'], attributes: [attributeOf('title', 'x')] });
+    expect(parent.innerHTML).toBe('<button type="button" class="a  b" title="x"></button>');
+
+    const server = document.createElement('section');
+    server.innerHTML = '<button type="button" class="old"></button>';
+    const button = server.firstChild as HTMLButtonElement;
+    const write = vi.spyOn(button, 'setAttribute');
+    _renderPlainElement(server, _scope(null, EMPTY_LAYOUT, new ClaimNodes('x-host')), null, { tagName: 'button', statics: ['type', 'button', 'class', 'new'] });
+    expect(server.firstChild).toBe(button);
+    expect(write.mock.calls).toEqual([['class', 'new']]);
   });
 
   it('renders with _renderBoundElement the ref, the content and the directives', () => {
@@ -1033,6 +1113,55 @@ describe('_renderElement', () => {
       expect(element.hasAttribute('data-on')).toBe(false);
     });
 
+    it('selects the branch again when a directive of the branch applied writes what the conditions read, as an @if renders again', async () => {
+      const enabled = signal(false);
+      _defineDirective('switchOff', class extends CustomDirective {
+        public onInit(): void {
+          enabled.set(false);
+        }
+      });
+      const element = render(document.createElement('div'), createRoot(), {
+        conditionalBindings: [ifBinding({ condition: () => enabled(), attributes: [attribute('data-on')], directives: [{ selector: 'switchOff' }] }, { attributes: [attribute('data-off')] })]
+      });
+
+      enabled.set(true);
+      await flush();
+      expect(element.hasAttribute('data-on')).toBe(false);
+      expect(element.hasAttribute('data-off')).toBe(true);
+
+      enabled.set(true);
+      await flush();
+      expect(element.hasAttribute('data-off')).toBe(true);
+    });
+
+    it('throws once the branches applied keep changing the conditions selecting another one', async () => {
+      const enabled = signal(false);
+      const errors = new Array<unknown>();
+      const queue = queueMicrotask;
+      const spy = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+        try {
+          task();
+        } catch (error) {
+          errors.push(error);
+        }
+      }));
+      _defineDirective('toggle', class extends CustomDirective {
+        public onInit(): void {
+          enabled.set(!enabled());
+        }
+      });
+      const element = render(document.createElement('div'), createRoot(), {
+        conditionalBindings: [ifBinding({ condition: () => enabled(), attributes: [attribute('data-on')], directives: [{ selector: 'toggle' }] }, { directives: [{ selector: 'toggle' }] })]
+      });
+
+      enabled.set(true);
+      await flush();
+      await flush();
+      spy.mockRestore();
+      expect(errors).toEqual([new Error('A conditional binding applied 16 branches in a row: each branch changes the conditions selecting another one')]);
+      expect(element.isConnected).toBe(false);
+    });
+
     it('calls the conditions with the component as this and the context of the branch, reading the variables of the scope', () => {
       const component = { enabled: true };
       const context = _scope(createRoot(), ROOT_LAYOUT, undefined, component);
@@ -1046,7 +1175,8 @@ describe('_renderElement', () => {
       });
 
       expect(element.hasAttribute('data-on')).toBe(true);
-      expect(condition.mock.contexts).toEqual([component]);
+      // Read again once the branch is applied, which may have changed what it reads
+      expect(condition.mock.contexts).toEqual([component, component]);
       expect(childrenOf(context)).toContain(condition.mock.calls[0][0]);
     });
 
@@ -1119,6 +1249,103 @@ describe('_renderElement', () => {
       expect(dispose).toHaveBeenCalledTimes(2);
       expect(unbound).toEqual(['data-a', 'data-b', 'data-c']);
       dispose.mockRestore();
+    });
+
+    it('tells the directives of a branch stopping that the branch is left only while the conditional binding clears it, not when the scope of the element is cleared', async () => {
+      const seen = new Array<boolean>();
+      _defineDirective('branchLeft', class extends CustomDirective {
+        public onDestroy(): void {
+          seen.push(_leavingBranch());
+        }
+      });
+      const enabled = signal(true);
+      const context = createRoot();
+      render(document.createElement('div'), context, { conditionalBindings: [ifBinding({ condition: () => enabled(), directives: [{ selector: 'branchLeft' }] })] });
+      expect(_leavingBranch()).toBe(false);
+
+      enabled.set(false);
+      await flush();
+      expect(seen).toEqual([true]);
+      expect(_leavingBranch()).toBe(false);
+
+      enabled.set(true);
+      await flush();
+      clear(context);
+      expect(seen).toEqual([true, false]);
+    });
+
+    describe('a directive of a branch leaving with onLeave', () => {
+      /**
+       * The layout of a scope holding a block.
+       */
+      const HOLDER: _ScopeLayout = { size: HEADER + CONTAINER_SLOTS, nodes: HEADER, containers: HEADER };
+      const handler = vi.fn(() => new Promise<void>(() => undefined));
+      _defineDirective('leaving', class extends CustomDirective {
+        public onInit(): void {
+          onLeave(this.element, handler);
+        }
+      });
+      _defineDirective('quiet', class extends CustomDirective { });
+
+      /**
+       * Renders an element at the top of a scope held by another one, as the branch of a block, which a block replacing
+       * it clears with `clear(scope, true, holder)`.
+       */
+      function renderHeld(element: Omit<RenderElement, 'tagName'>) {
+        const holder = _scope(null, HOLDER);
+        const scope = _scope(holder, ROOT_LAYOUT);
+        holder[containerSlot(holder)] = scope;
+        const parent = document.createElement('section');
+        return { holder, scope, parent, element: render(parent, scope, element) };
+      }
+
+      it('takes its exit away once the branch is no longer applied: the element is removed at once, without its handler', async () => {
+        handler.mockClear();
+        const enabled = signal(true);
+        const { holder, scope, element } = renderHeld({ conditionalBindings: [ifBinding({ condition: () => enabled(), directives: [{ selector: 'leaving' }] })] });
+
+        enabled.set(false);
+        await flush();
+        clear(scope, true, holder);
+
+        expect(handler).not.toHaveBeenCalled();
+        expect(element.parentNode).toBeNull();
+        clear(holder);
+      });
+
+      it('makes the element wait again once the branch is applied again, its new directive registering the exit again', async () => {
+        handler.mockClear();
+        const enabled = signal(true);
+        const { holder, scope, parent, element } = renderHeld({ conditionalBindings: [ifBinding({ condition: () => enabled(), directives: [{ selector: 'leaving' }] })] });
+
+        enabled.set(false);
+        await flush();
+        enabled.set(true);
+        await flush();
+        clear(scope, true, holder);
+
+        expect(handler).toHaveBeenCalledExactlyOnceWith(element);
+        expect(element.parentNode).toBe(parent);
+        clear(holder);
+        expect(element.parentNode).toBeNull();
+      });
+
+      it('keeps the exit of a directive always applied once a branch applying another directive, registering none, is no longer applied', async () => {
+        handler.mockClear();
+        const enabled = signal(true);
+        const { holder, scope, parent, element } = renderHeld({
+          directives: [{ selector: 'leaving' }],
+          conditionalBindings: [ifBinding({ condition: () => enabled(), directives: [{ selector: 'quiet' }] })]
+        });
+
+        enabled.set(false);
+        await flush();
+        clear(scope, true, holder);
+
+        expect(handler).toHaveBeenCalledExactlyOnceWith(element);
+        expect(element.parentNode).toBe(parent);
+        clear(holder);
+      });
     });
 
     describe('@if chains', () => {
@@ -1217,7 +1444,8 @@ describe('_renderElement', () => {
         other.set(1);
         await flush();
 
-        expect(first).toHaveBeenCalledOnce();
+        // Read again once the branch is applied only
+        expect(first).toHaveBeenCalledTimes(2);
         expect(second).not.toHaveBeenCalled();
       });
 
@@ -1295,13 +1523,13 @@ describe('_renderElement', () => {
         expect(unbind).not.toHaveBeenCalled();
       });
 
-      it('evaluates the expression once per selection, whatever the number of branches', () => {
+      it('evaluates the expression once per selection, whatever the number of branches, and once again after applying a branch', () => {
         const expression = vi.fn(() => 'z');
         render(document.createElement('div'), createRoot(), {
           conditionalBindings: [switchBinding(expression, ...branches())]
         });
 
-        expect(expression).toHaveBeenCalledOnce();
+        expect(expression).toHaveBeenCalledTimes(2);
       });
     });
 
@@ -1845,6 +2073,24 @@ describe('_renderElement', () => {
       expect(createElement).not.toHaveBeenCalled();
     });
 
+    it('suspends the evaluations of its structural directives with the component holding it, evaluating them again as it resumes', async () => {
+      const shown = signal(true);
+      const parent = document.createElement('section');
+      const context = createRoot();
+      renderStructural(parent, context, { structuralDirectives: [structural('visible', [visible(() => shown())]), structural('visible', [visible(() => shown())])] });
+      await settle();
+      expect(target(parent)).not.toBeNull();
+
+      suspendScope(context);
+      shown.set(false);
+      await settle();
+      expect(target(parent)).not.toBeNull();
+
+      resumeScope(context);
+      await settle();
+      expect(target(parent)).toBeNull();
+    });
+
     it('keeps the position given by the anchor the element is rendered before', async () => {
       const shown = signal(true);
       const parent = document.createElement('section');
@@ -2094,6 +2340,42 @@ describe('_renderElement', () => {
         enabled.set(true);
         await settle();
         expect(target(parent)).toBeNull();
+      });
+
+      it('takes off the element a structural directive whose first evaluation threw once its branch is no longer selected', async () => {
+        const failing = signal(false);
+        const hidden = signal(false);
+        const errors = new Array<unknown>();
+        const queue = queueMicrotask;
+        const spy = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+          try {
+            task();
+          } catch (error) {
+            errors.push(error);
+          }
+        }));
+        try {
+          const parent = document.createElement('section');
+          renderStructural(parent, createRoot(), {
+            structuralConditionalBindings: [{
+              branches: [
+                { condition: () => failing(), structuralDirectives: [structural('failing')] },
+                { condition: () => hidden(), structuralDirectives: [structural('visible', [visible(() => false)])] }
+              ]
+            }]
+          });
+
+          failing.set(true);
+          await settle();
+          expect(errors).toEqual([new Error('guard failed')]);
+
+          failing.set(false);
+          hidden.set(true);
+          await settle();
+          expect(target(parent)).toBeNull();
+        } finally {
+          spy.mockRestore();
+        }
       });
 
       it('applies the structural directives of the selected branch of a @switch', async () => {

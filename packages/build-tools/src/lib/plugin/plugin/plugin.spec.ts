@@ -116,11 +116,12 @@ beforeEach(() => {
 });
 
 describe('xaendarPlugin()', () => {
-  it('builds a Vite plugin wiring the config, configResolved, resolveId, load, transform, buildEnd, watchChange, hotUpdate and configureServer hooks', () => {
+  it('builds a Vite plugin wiring the config, configEnvironment, configResolved, resolveId, load, transform, buildEnd, watchChange, hotUpdate and configureServer hooks', () => {
     const plugin = xaendarPlugin();
 
     expect(plugin.name).toBe('xaendar');
     expect(plugin.config).toEqual(expect.any(Function));
+    expect(plugin.configEnvironment).toEqual(expect.any(Function));
     expect(plugin.configResolved).toBe(configResolvedHook);
     expect(plugin.resolveId).toBe(resolveIdHook);
     expect(plugin.load).toBe(loadHook);
@@ -202,11 +203,15 @@ describe('xaendarPlugin()', () => {
 
   it('builds a library with the tsconfig.json of its folder and its options, for the server too when it renders there', () => {
     xaendarPlugin({ library: { name: '@acme/ui', root: '/ws/libraries/ui', ssr: true } });
-    xaendarPlugin({ library: { name: 'charts', root: '/ws/libraries/charts' } });
+    xaendarPlugin({ library: { name: 'charts', root: '/ws/libraries/charts', dependencies: { '@acme/ui': '/ws/dist/ui' } } });
+    xaendarPlugin();
 
-    const [rendering, browserOnly] = vi.mocked(createTransformHook).mock.calls.map(call => call[0]);
+    const [rendering, browserOnly, project] = vi.mocked(createTransformHook).mock.calls.map(call => call[0]);
     expect(loadTsConfig).toHaveBeenNthCalledWith(1, resolve('/ws/libraries/ui'));
     expect(rendering.libraries).toEqual([expect.objectContaining({ name: '@acme/ui', ssr: true })]);
+    expect(rendering.library).toEqual(Object.assign({ dependencies: undefined }, rendering.libraries![0]));
+    expect(browserOnly.library).toEqual(expect.objectContaining({ name: 'charts', dependencies: { '@acme/ui': '/ws/dist/ui' } }));
+    expect(project.library).toBeUndefined();
     expect(rendering.ssr).toBeUndefined();
     expect(rendering.strategies.server).toBe(SERVER_STRATEGY);
     expect(browserOnly.strategies.server).toBe(CLIENT_STRATEGY);

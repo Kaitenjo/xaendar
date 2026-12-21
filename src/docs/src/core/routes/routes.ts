@@ -1,4 +1,4 @@
-import type { Messages } from '../i18n/i18n.service';
+import type { Messages } from '../i18n/messages';
 
 /**
  * The path of a page listed in the navigation, e.g. `signals/computed`: the key of its title
@@ -202,6 +202,7 @@ export const NAV: readonly NavSection[] = [
         page('templates/let', 'let variable alias getter computed derived value'),
         page('templates/try', 'try catch error exception fallback broken'),
         page('templates/defer', 'defer lazy deferred placeholder loading error trigger idle visible interaction when chunk code splitting'),
+        page('templates/await', 'await resource loading error async data http fetch'),
         page('templates/element-refs', 'element ref reference ref # element focus dialog'),
         page('templates/conditional-bindings', 'conditional binding attribute if switch tag'),
         page('templates/reusable-templates', 'template render reusable fragment parameters optional default recursion tree ng-template outlet'),
@@ -229,9 +230,9 @@ export const NAV: readonly NavSection[] = [
         page('dependency-injection/initializers', 'provideInitializer initializer APP_INITIALIZER async waitForConnection ProvideOptions render delay ready')
       ]),
       group('patterns', [
-        page('patterns/forms', 'form input checkbox select validation two-way'),
-        page('patterns/async-data', 'fetch loading error abort race'),
-        page('patterns/routing', 'router hash navigation'),
+        page('patterns/forms', 'form input checkbox select validation two-way formHarness formFieldHarness'),
+        page('patterns/async-data', 'fetch loading error abort race resource Resource ResourceStatus loader params abortSignal reload reloading resolved local optimistic defaultValue owner key server ssr http @xaendar/http httpResource HttpClient HttpError interceptor interceptors withInterceptors provideHttp withServerOrigin withForwardedCookies cookies api'),
+        page('patterns/router', 'router @xaendar/router Router routes defineRoutes provideRouter outlet xd-router-outlet RouterOutlet navigate href isActive routerLink @@routerLink routerLinkActive @xaendar/router-directives RouterLinkDirective activeClass params query hash data navigation api history pushState popstate lazy nested layout link active aria-current guard guards canMatch canActivate canDeactivate redirect redirectTo RedirectCommand GuardContext blocked redirected preload preloaded Preload resolve resolver navigating progress PendingNavigation errorComponent error page notFound isNotFound 404 scroll fragment anchor focus announce live region screen reader title document.title meta RouteMeta view transition viewTransitions startViewTransition'),
         page('patterns/theming', 'theme dark light css variables'),
         page('patterns/lists', 'table crud add remove')
       ])
@@ -243,9 +244,10 @@ export const NAV: readonly NavSection[] = [
     items: [
       link(page('tools/cli', 'xd new start build generate')),
       link(page('tools/build', 'vite plugin xaendarPlugin babel hmr')),
+      link(page('tools/testing', 'test tests spec specs vitest happy-dom xd test createFixture fixture ComponentFixture whenStable destroyFixtures mock fake double provideRoot resetRoot interceptor httpResource defer getDeferBlocks setDeferBlockBehavior startRouter guardContext preloadParent checkRoutes checkLinks installFakeNavigation FakeNavigation browser chromium playwright userEvent e2e end-to-end keyboard press tab focus blur activeElement typeText clearText selectOption setChecked keydown input formHarness formFieldHarness')),
       group('ssr', [
         page('tools/ssr/overview', 'server side rendering ssr declarative shadow dom renderToString loadServerDom entry-server node'),
-        page('tools/ssr/transfer-state', 'transfer state getTransferState data-xd-state data-xd-inputs inputs json'),
+        page('tools/ssr/transfer-state', 'transfer state getTransferState data-xd-state data-xd-inputs inputs json resource key xaendar.resource httpResource http'),
         page('tools/ssr/hydration', 'hydration adopt mismatch warning event contract replay content security policy nonce'),
         page('tools/ssr/progressive-hydration', 'hydrate trigger idle visible interaction never when lazy deferred islands'),
         page('tools/ssr/client-only', 'client placeholder render false browser only window'),
@@ -263,7 +265,8 @@ export const NAV: readonly NavSection[] = [
       link(page(API_REFERENCE_PATH, 'api exports symbols packages')),
       link(page('reference/template-syntax', 'cheat sheet syntax')),
       link(page('reference/errors', 'error message lexer parser type checker runtime')),
-      link(page('reference/framework-comparison', 'performance benchmark measurement methodology memory heap startup bundle size angular lit react table filters')),
+      link(page('reference/framework-comparison', 'performance benchmark measurement methodology memory heap startup bundle size angular fast lit react stencil svelte vue table filters')),
+      link(page('reference/changelog', 'changelog release version changes fixes features breaking')),
       link(page('reference/coming-from-angular', 'angular migration comparison'))
     ]
   }

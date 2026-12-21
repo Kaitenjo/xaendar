@@ -2,9 +2,14 @@ import type { EnvironmentModuleNode, HookHandler, Plugin } from 'vite';
 import { RESOLVED_TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
 import { findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
 import { findComponentsForImport } from '../../registry/import-registry/import-registry';
-import { findComponentPathsForStyleDependency } from '../../registry/style-registry/style-registry';
+import { findComponentPathsForStyleDependency, findFailedStyleModules } from '../../registry/style-registry/style-registry';
 import { findComponentPathsForTemplate } from '../../registry/template-registry/template-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+
+/**
+ * A stylesheet, which a style module that failed to load may need.
+ */
+const STYLE_FILE = /\.(?:css|scss|sass|less)$/;
 
 /**
  * Fully invalidates the components depending on the changed file, and the ones whose template or style was just created,
@@ -21,20 +26,23 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
  * soft-invalidated, reusing its transform result, and a file holding only types is not part of the module
  * graph at all: a hard invalidation forces the `transform` hook to run again. A component transformed before
  * its template or its style existed was left without its render function, so it is compiled again once the file is
- * created. The components are added to the HMR update as well, since the changed file might not be part of
- * the module graph at all (e.g. a `.d.ts` file).
+ * created; and so is a component whose style module failed to load, which links no file to the module, along with the
+ * module, once a stylesheet changes, the one it imports maybe, created or fixed. The components are added to the HMR
+ * update as well, since the changed file might not be part of the module graph at all (e.g. a `.d.ts` file).
  *
  * The hook runs for each environment, invalidating the modules of its own graph: the ones of the server are evaluated
- * again by the next page the server renders. A file the environment evaluates is handed to the `hotUpdate` of its
- * strategy too: the one of the server rendering reloads the page when the browser does not evaluate the file.
+ * again by the next page the server renders. A file the environment evaluates or reads, and a component it invalidates,
+ * are handed to the `hotUpdate` of its strategy too: the one of the server rendering reloads the page when the browser
+ * does not follow the file, such as a component the browser loads only to hydrate it, or never.
  *
  * @param state - The shared plugin state, holding the dev server.
  * @returns The `hotUpdate` hook handler.
  */
 export function createHotUpdateHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['hotUpdate']>> {
   return function hotUpdate({ type, file, modules, timestamp }) {
+    const strategy = state.strategies[this.environment.config.consumer];
     if (modules.length) {
-      state.strategies[this.environment.config.consumer].hotUpdate?.(file, state.server!);
+      strategy.hotUpdate?.(file, this.environment, state.server!);
     }
 
     const componentPaths = new Set(findComponentPathsForDependency(file));
@@ -70,11 +78,34 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
           componentPaths.add(componentPath);
         }
       }
+    }
 
+    // A style created once its component compiled
+    if (type === 'create') {
       const componentPathsForStyle = findComponentPathsForStyleDependency(file);
       if (componentPathsForStyle?.size) {
         for (const componentPath of componentPathsForStyle) {
           componentPaths.add(componentPath);
+        }
+      }
+    }
+
+    // The style modules that failed to load watch no file: any stylesheet may be the one they need, created or fixed
+    const failedStyleModules = STYLE_FILE.test(file) ? findFailedStyleModules(this.environment.name) : undefined;
+    if (failedStyleModules?.size) {
+      for (const [id, stylePath] of failedStyleModules) {
+        // Invalidated too, so that its component imports it under another URL, the browser keeping the failed one
+        const styleModule = moduleGraph.getModuleById(id);
+        if (styleModule) {
+          moduleGraph.invalidateModule(styleModule, new Set(), timestamp, true);
+          updatedModules.add(styleModule);
+        }
+
+        const componentPathsForStyle = findComponentPathsForStyleDependency(stylePath);
+        if (componentPathsForStyle?.size) {
+          for (const componentPath of componentPathsForStyle) {
+            componentPaths.add(componentPath);
+          }
         }
       }
     }
@@ -90,6 +121,9 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
           moduleGraph.invalidateModule(componentModule, new Set(), timestamp, true);
           updatedModules.add(componentModule);
         }
+
+        // A component the environment evaluates, the changed file maybe not: one only the server evaluates reloads the page
+        strategy.hotUpdate?.(componentPath, this.environment, state.server!);
       }
     }
 

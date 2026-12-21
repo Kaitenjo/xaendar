@@ -16,6 +16,14 @@ describe('compileServer', () => {
     expect(code).toContain('out.push(\'<p><!---->\' + _escapeText(this.title()) + \'</p>\');');
   });
 
+  it('compiles a template with the i18n markers as the same template without them', async () => {
+    const marked = '<h1 i18n="a|b@@c">Hello, { name() }!</h1><button i18n.title="Close it" title="Close" type="button" i18n>Go <b>on</b></button><a-b i18n.title="d" title="x"><i i18n>Text</i></a-b>';
+    const plain = '<h1>Hello, { name() }!</h1><button title="Close" type="button">Go <b>on</b></button><a-b title="x"><i>Text</i></a-b>';
+    const options = { signals: ['name'], cache: createCache() };
+
+    expect(await compileServer(marked, options)).toBe(await compileServer(plain, options));
+  });
+
   it('checks the URLs bound to the attributes holding one, on the elements written inline and by the runtime', async () => {
     const template = '<a href="{ link }" title="{ hint }" attr.formaction="{ link }"></a><a class.on="{ on }" href="{ link }"></a>';
     const code = await compileServer(template, { signals: [], cache: createCache() });
@@ -23,7 +31,7 @@ describe('compileServer', () => {
     expect(code).toContain('_ssrAttribute(\'href\', _checkUrl(\'href\', this.link))');
     expect(code).toContain('_ssrAttribute(\'formaction\', _checkUrl(\'formaction\', this.link))');
     expect(code).toContain('_ssrAttribute(\'title\', this.hint)');
-    expect(code).toContain('{ name: \'href\', value: a1$href, setter: _setExpressionProperty, url: true }');
+    expect(code).toContain('{ name: \'href\', value: a1$href, setter: _setExpressionProperty, url: _checkUrl }');
   });
 
   it('writes the scope of the elements and of the directives naming one, and leaves the shadow root without registry', async () => {
@@ -51,7 +59,7 @@ describe('compileServer', () => {
 
     const code = await compileServer(template, { signals: [], cache: createCache() });
     expect(code).toContain('_ssrAttribute(\'src\', _checkUrl(\'src\', this.page, true))');
-    expect(code).toContain('{ name: \'src\', value: iframe1$src, setter: _setExpressionProperty, url: true, resource: true }');
+    expect(code).toContain('{ name: \'src\', value: iframe1$src, setter: _setExpressionProperty, url: _checkUrl, resource: true }');
   });
 
   it('writes an element with a style, static or bound, through the runtime, which moves it into the <style> of its tree', async () => {

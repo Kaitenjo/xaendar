@@ -15,10 +15,20 @@ describe('isConditionalBindingKeyword', () => {
   });
 
   it.each([
+    ['a tab', '@if\t(cond()) { title="x" }'],
+    ['a line break', '@else\n{ title="x" }'],
+    ['a CR LF', '@case\r\n(1) { title="x" }'],
+    ['a lone CR', '@default\r{ title="x" }']
+  ])('recognises a keyword followed by %s, as the keyword of a block', (_description, input) => {
+    expect(isConditionalBindingKeyword(new LexerCursor(input))).toBe(true);
+  });
+
+  it.each([
     ['a word starting with a keyword', '@iffy="x"'],
     ['a directive', '@@myDirective(display="block")'],
     ['a keyword declared outside of a tag only', '@for (item of items; track item) { }'],
-    ['a keyword not followed by a space', '@if(cond()) { }']
+    ['a keyword not followed by whitespace', '@if(cond()) { }'],
+    ['a keyword followed by a form feed, which no block keyword takes', '@if\f(cond()) { }']
   ])('does not recognise %s', (_description, input) => {
     expect(isConditionalBindingKeyword(new LexerCursor(input))).toBe(false);
   });

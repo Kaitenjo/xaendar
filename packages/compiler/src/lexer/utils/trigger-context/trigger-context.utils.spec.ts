@@ -31,6 +31,7 @@ describe('getTriggerContext', () => {
     expect(contextOf('@defer { a } @loading (af|')).toEqual({ names: ['after', 'minimum'], written: 'af' });
     expect(contextOf('@defer { a } @loading (after 1s, |')).toEqual({ names: ['minimum'], written: '' });
     expect(contextOf('@defer { a } @loading (1s, |')).toEqual({ names: ['after', 'minimum'], written: '' });
+    expect(contextOf('@defer { a } @error { b } @loading (|')).toEqual({ names: ['after', 'minimum'], written: '' });
   });
 
   it.each([
@@ -40,7 +41,9 @@ describe('getTriggerContext', () => {
     ['a @defer before its parentheses', '@defer |'],
     ['the expression of a when', '@defer (when a|'],
     ['the arguments of a trigger', '@defer (hover(|'],
-    ['the value of a parameter', '@defer { a } @loading (after |']
+    ['the value of a parameter', '@defer { a } @loading (after |'],
+    ['the @loading of an @await, which takes no parameters', '@await (a) { a } @loading (|'],
+    ['the @loading of an @await after its @error', '@await (a) { a } @error (e) { b } @loading (|']
   ])('finds no name in %s', (_name, template) => {
     expect(contextOf(template)).toBeUndefined();
   });

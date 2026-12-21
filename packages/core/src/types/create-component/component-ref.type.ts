@@ -1,7 +1,7 @@
 import type { NoArgsVoidFunction } from '@xaendar/types';
 
 /**
- * A component created by `createComponent` of `CustomElement` or of `CustomDirective`.
+ * A component created by `createComponent`.
  *
  * @template Component - The created component.
  */

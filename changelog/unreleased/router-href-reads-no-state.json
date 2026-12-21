@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["router"],
+  "en": "`router.href()` of a path (and so the `href` of `@@routerLink`) no longer reads the state of the router: the bindings of the links of a page ran again at every navigation, a change of query or fragment included, each allocating the URL of the page. Only a target or a query relative to the current URL (`?…`, `#…`, `merge`, `preserve`) still follows it.",
+  "it": "`router.href()` di un path (e quindi l'`href` di `@@routerLink`) non legge più lo stato del router: i binding dei link di una pagina rigiravano a ogni navigazione, anche a un cambio di query o di frammento, allocando ognuno l'URL della pagina. Solo un target o una query relativi all'URL corrente (`?…`, `#…`, `merge`, `preserve`) lo seguono ancora."
+}

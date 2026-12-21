@@ -1,0 +1,10 @@
+@import { RouterLinkDirective } from '@xaendar/router-directives'
+
+<!-- elements.xd.component.html: a card, role="link" and tabindex="0", Enter and click navigate, its button keeps its own -->
+@for (user of users(); track user.id) {
+  <div class="card" @@routerLink(to="{ '/users/' + user.id }")>
+    <h3>{ user.name }</h3>
+    <p>{ user.email }</p>
+    <button (click)="follow(user)">Follow</button>
+  </div>
+}

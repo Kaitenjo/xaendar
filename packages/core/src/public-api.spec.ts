@@ -21,20 +21,82 @@ const HOST_STYLING_AND_LISTENERS_CODE = ['_bindHostStyling', 'HostStylingRun', '
 const BOUND_ELEMENT_CODE = ['_renderStructuralElement', 'prepareElement', '_setContentTemplates', '_prepareAttributes', 'toTrustedHtml'];
 
 /**
- * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
- * the hydration defined as given, without comments, which may name what the code left out.
+ * What the runtime keeps only to create components in code, with `createComponent`.
  */
-async function bundle(exports: string[], hydration = false): Promise<string> {
-  const entry = resolve(import.meta.dirname, 'public-api.ts');
+const CREATE_COMPONENT_CODE = ['_createComponent', 'collectBindings', 'REQUIRED_INPUTS_BINDER'];
+
+/**
+ * What an application bundles only by importing what declares it: the classes, the decorators and the state of the
+ * runtime, kept by any top-level call the bundler cannot tell free of side effects.
+ */
+const MODULE_CODE = ['CustomElement', 'CustomDirective', 'StructuralDirective', 'QUERY_PROTOTYPE', 'MODEL_PROTOTYPE', 'COMPUTED_PROTOTYPE', 'NO_HOST_DIRECTIVES', 'DISCONNECTED_CONTEXT', 'EMPTY_LAYOUT', 'NO_CONTENT_TEMPLATES'];
+
+/**
+ * What the runtime keeps only for the host directives and their native form callbacks, which come with `CustomDirective`.
+ */
+const HOST_DIRECTIVE_CODE = ['_createHostDirectives', 'HostDirectiveMap', '_applyHostCallbacks', 'FORM_CALLBACKS'];
+
+/**
+ * What the runtime keeps only for the inputs reflected on their host and written by attributes, which come with
+ * `@Reflected` and `@Attribute`: the host attributes, their URL checks and the observation of the attributes.
+ */
+const REFLECTED_ATTRIBUTE_CODE = ['applyHostAttribute', 'checkHostUrl', 'describeUnsafeAttribute', 'onAttributeChanged', 'FRAMEWORK_CALLBACKS'];
+
+/**
+ * What the runtime keeps only for the templates binding a URL, whose descriptor gives the check (`url: _checkUrl`), and
+ * for the elements merging their attributes or their styling with other sources, which the compiler renders through
+ * `_renderBoundElement`.
+ */
+const URL_AND_SHARED_CODE = ['isUntrustedResourceUrl', 'holdsUnsafeUrl', 'getAttributeState', 'keepTemplateValue', 'hostStylingFlags'];
+
+/**
+ * What the runtime keeps only for the elements whose `class`, `style` or `part` another source may write, which the
+ * compiler renders through `_renderBoundElement` or `_renderStructuralElement`, and for the templates binding a style
+ * string, whose descriptor gives the parser (`parse: _parseStyle`).
+ */
+const STYLING_MERGE_CODE = ['sharesNewKey', 'setTemplateStyling', 'insertEntry', 'parseStyleDeclarations'];
+
+/**
+ * What the runtime keeps only for the resources, which `resource` of `@xaendar/core/signals` creates.
+ */
+const RESOURCE_CODE = ['RESOURCE_PROTOTYPE', 'ResourceNode', 'STANDALONE'];
+
+/**
+ * What the runtime keeps only for the `@await` blocks.
+ */
+const AWAIT_CODE = ['_runAwait', 'rankOf', 'takeFailure'];
+
+/**
+ * The explanations of the errors a build for development throws, which one for production replaces with a short message,
+ * or leaves out with the check of a mistake of the code.
+ */
+const DEV_MESSAGES = ['a customized built-in element cannot be', 'a clone would hold a copy', 'only a templateUrl gives it', 'its rows keep changing its items', 'the content of each branch changes', 'changes the resources selecting', 'an iterable (a Map, a Set', 'which runs again once it is inserted again', 'bound as an attribute', 'which another member binds already', 'is not a unit of CSS', 'the classes, the style and the parts are not', 'a structural directive holds no element'];
+
+/**
+ * What only `@xaendar/core/testing` holds: the fixtures, the waiting for the work scheduled, the keyboard, focus and
+ * input helpers, with the tab order they read, the fake `ElementInternals`, and the lookup of the directives applied to
+ * an element, written so that `_getDirective` of the registry and the `getDirectives` of the queries, which core holds,
+ * do not match it.
+ */
+const TESTING_CODE = ['destroyFixtures', 'whenStable', 'resourceRunsEnded', 'ComponentFixture', 'typeText', 'clearText', 'selectOption', 'setChecked', 'keyInitOf', 'dispatchKeyboardEvent', 'warnWithoutDocumentFocus', 'collectTabbables', 'isFocusable', 'installFakeElementInternals', 'new FakeInternals(', 'function getDirective(', 'getDirectives(element, Directive)'];
+
+/**
+ * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
+ * the hydration defined as given, and the one of the development when given, without comments, which may name what the
+ * code left out. The exports are the ones of the main entry point, or of the one given (`signals/index.ts` for
+ * `@xaendar/core/signals`); `['*']` exports all of them.
+ */
+async function bundle(exports: string[], hydration = false, dev?: boolean, file = 'public-api.ts'): Promise<string> {
+  const entry = resolve(import.meta.dirname, file);
   const output = await build({
     configFile: false,
     logLevel: 'silent',
-    define: { __XAENDAR_HYDRATION__: String(hydration) },
+    define: dev === undefined ? { __XAENDAR_HYDRATION__: String(hydration) } : { __XAENDAR_HYDRATION__: String(hydration), __XAENDAR_DEV__: String(dev) },
     resolve: { tsconfigPaths: true },
     plugins: [{
       name: 'entry',
       resolveId: id => id === 'entry' ? '\0entry' : null,
-      load: id => id === '\0entry' ? `export { ${exports.join(', ')} } from '${entry}';` : null
+      load: id => id === '\0entry' ? `export ${exports[0] === '*' ? '*' : `{ ${exports.join(', ')} }`} from '${entry}';` : null
     }],
     build: { write: false, minify: false, rolldownOptions: { input: 'entry', preserveEntrySignatures: 'strict', output: { comments: false } } }
   }) as Rolldown.RolldownOutput;
@@ -49,6 +111,41 @@ function found(code: string, names: string[]): string[] {
 }
 
 describe('the bundle of @xaendar/core', () => {
+  it('holds none of the helpers of @xaendar/core/testing, which only the tests import', async () => {
+    expect(found(await bundle(['*'], true, true), TESTING_CODE)).toEqual([]);
+    expect(found(await bundle(['*'], true, true, 'testing/index.ts'), TESTING_CODE)).toEqual(TESTING_CODE);
+  });
+
+  it('leaves the checks of the code and the explanations of the errors out of a build for production', async () => {
+    const exports = ['WebComponent', 'HostAttribute', 'Attribute', 'Reflected', 'createComponent', '_await', '_for', '_if', '_setProperty'];
+    expect(found(await bundle(exports, false, true), DEV_MESSAGES)).toEqual(DEV_MESSAGES);
+    expect(found(await bundle(exports, false, false), DEV_MESSAGES)).toEqual([]);
+  });
+
+  it('leaves out every module of an application using none of it', async () => {
+    expect(found(await bundle(['_DEV_MODE']), MODULE_CODE)).toEqual([]);
+    expect(found(await bundle(['Query', 'Model']), ['QUERY_PROTOTYPE', 'MODEL_PROTOTYPE', 'COMPUTED_PROTOTYPE'])).toEqual(['QUERY_PROTOTYPE', 'MODEL_PROTOTYPE']);
+  });
+
+  it('leaves the resources out of an application not creating any', async () => {
+    expect(found(await bundle(['signal', 'computed', 'effect', 'untracked'], false, undefined, 'signals/index.ts'), RESOURCE_CODE)).toEqual([]);
+    expect(found(await bundle(['CustomElement', 'CustomDirective', 'WebComponent', 'Property', 'createComponent']), RESOURCE_CODE)).toEqual([]);
+    expect(found(await bundle(['resource'], false, undefined, 'signals/index.ts'), RESOURCE_CODE)).toEqual(RESOURCE_CODE);
+  });
+
+  it('leaves the @await blocks out of an application declaring none, and the resources out of the blocks', async () => {
+    expect(found(await bundle(['_if', '_switch', '_for', '_try', '_defer', '_serveResource']), AWAIT_CODE)).toEqual([]);
+    const code = await bundle(['_await']);
+    expect(found(code, AWAIT_CODE)).toEqual(AWAIT_CODE);
+    expect(found(code, RESOURCE_CODE)).toEqual([]);
+  });
+
+  it('leaves the transfer state of the resources out of an application not rendered on the server, and their server rendering out of every browser', async () => {
+    const code = ['_parseState', 'xaendar.resource', 'keyOf', '_serveResource', '_transferResource'];
+    expect(found(await bundle(['resource'], true, undefined, 'signals/index.ts'), code)).toEqual(['_parseState', 'xaendar.resource', 'keyOf']);
+    expect(found(await bundle(['resource'], false, undefined, 'signals/index.ts'), code)).toEqual([]);
+  });
+
   it('leaves the hydration out of an application not rendered on the server', async () => {
     const exports = ['CustomElement', 'WebComponent'];
     expect(found(await bundle(exports, true), HYDRATION_CODE)).toEqual(HYDRATION_CODE);
@@ -64,5 +161,35 @@ describe('the bundle of @xaendar/core', () => {
     const exports = ['CustomElement', 'WebComponent', 'Property', '_renderPlainElement', '_renderDirectiveElement'];
     expect(found(await bundle(exports), BOUND_ELEMENT_CODE)).toEqual([]);
     expect(found(await bundle(exports.concat('_renderBoundElement', '_renderStructuralElement')), BOUND_ELEMENT_CODE)).toEqual(BOUND_ELEMENT_CODE);
+  });
+
+  it('leaves the creation of components in code out of an application not calling createComponent', async () => {
+    const exports = ['CustomElement', 'CustomDirective', 'WebComponent', 'Directive', 'Property', '_renderPlainElement', '_renderText', '_scope'];
+    expect(found(await bundle(exports), CREATE_COMPONENT_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('createComponent')), CREATE_COMPONENT_CODE)).toEqual(CREATE_COMPONENT_CODE);
+  });
+
+  it('leaves the host directives out of an application declaring no custom directive', async () => {
+    const exports = ['CustomElement', 'WebComponent', 'Property', 'Model', 'Query', '_renderPlainElement', '_renderText', '_scope', '_setStyling', '_setInput'];
+    expect(found(await bundle(exports), HOST_DIRECTIVE_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('CustomDirective')), HOST_DIRECTIVE_CODE)).toEqual(HOST_DIRECTIVE_CODE);
+  });
+
+  it('leaves the host attributes and the attribute inputs out of an application declaring no @Reflected nor @Attribute', async () => {
+    const exports = ['CustomElement', 'WebComponent', 'Property', 'Model', '_renderPlainElement', '_renderText', '_scope', '_setInput'];
+    expect(found(await bundle(exports), REFLECTED_ATTRIBUTE_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('Reflected', 'Attribute')), REFLECTED_ATTRIBUTE_CODE)).toEqual(REFLECTED_ATTRIBUTE_CODE);
+  });
+
+  it('leaves the URL checks and the merge of the attributes out of an application whose templates bind no URL and share no attribute', async () => {
+    const exports = ['CustomElement', 'WebComponent', 'Property', '_renderPlainElement', '_scope', '_setExpressionProperty', '_setReactiveProperty', '_setExpressionAttribute', '_setReactiveAttribute'];
+    expect(found(await bundle(exports), URL_AND_SHARED_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('_checkUrl', '_renderBoundElement')), URL_AND_SHARED_CODE)).toEqual(URL_AND_SHARED_CODE);
+  });
+
+  it('leaves the merge of the styling and the parser of the style strings out of an application whose elements no other source writes', async () => {
+    const exports = ['CustomElement', 'WebComponent', 'Property', '_renderPlainElement', '_scope', '_setStyling', '_setExpressionStyling', '_setReactiveStyling'];
+    expect(found(await bundle(exports), STYLING_MERGE_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('_renderBoundElement', '_parseStyle')), STYLING_MERGE_CODE)).toEqual(STYLING_MERGE_CODE);
   });
 });

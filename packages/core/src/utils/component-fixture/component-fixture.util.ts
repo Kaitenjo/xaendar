@@ -1,4 +1,4 @@
-import type { Constructor, NoArgsFunction } from '@xaendar/types';
+import type { Constructor, NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
 import { keys } from '@xaendar/common';
 import { ComponentFixture } from '../../models/component-fixture/component-fixture';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
@@ -82,9 +82,17 @@ export function createFixture<Component extends CustomElement, const Directives 
 
   const fixture: ComponentFixture<Component> = new ComponentFixture(ref.element, inputs, () => {
     fixtures.delete(fixture);
-    ref.destroy();
-    if (!givenTarget) {
-      target.remove();
+    // A node throwing as it is removed (happy-dom throws the error of a reaction to the code removing the element) stops
+    // the destruction halfway: the element is out, so destroying it again disposes the rest. Nor is the <div> left behind
+    try {
+      ref.destroy();
+    } catch (error) {
+      ref.destroy();
+      throw error;
+    } finally {
+      if (!givenTarget) {
+        target.remove();
+      }
     }
   });
 
@@ -93,7 +101,35 @@ export function createFixture<Component extends CustomElement, const Directives 
 }
 
 /**
- * Destroys every fixture `createFixture` created and no test destroyed yet: what an `afterEach` calls, so that no
+ * Registers the fixture of a component mounted by other code than `createFixture`, such as `hydrateFixture` of
+ * `@xaendar/ssr/testing`, so that {@link destroyFixtures} destroys it too. No signal binds its inputs: `setInputs` of
+ * the fixture throws.
+ *
+ * @template Component - The component mounted.
+ * @param element - The element of the component.
+ * @param destroy - Destroys the component and what was created to mount it, called once: calling `destroy` of the
+ *   fixture again does nothing.
+ * @returns The fixture of the component.
+ */
+export function _registerFixture<Component extends CustomElement>(element: Component, destroy: NoArgsVoidFunction): ComponentFixture<Component> {
+  let destroyed = false;
+  const fixture: ComponentFixture<Component> = new ComponentFixture(element, null, () => {
+    if (destroyed) {
+      return;
+    }
+
+    destroyed = true;
+    fixtures.delete(fixture);
+    destroy();
+  });
+
+  fixtures.add(fixture);
+  return fixture;
+}
+
+/**
+ * Destroys every fixture `createFixture` (or another helper of the tests, such as `hydrateFixture` of
+ * `@xaendar/ssr/testing`) created and no test destroyed yet: what an `afterEach` calls, so that no
  * component of a test is left in the document, nor its effects running, when the next one starts.
  *
  * @example
@@ -102,7 +138,17 @@ export function createFixture<Component extends CustomElement, const Directives 
  * ```
  */
 export function destroyFixtures(): void {
+  // One fixture throwing as it is destroyed leaves none of the others to the next tests
+  let failure: { readonly error: unknown } | undefined;
   for (const fixture of Array.from(fixtures)) {
-    fixture.destroy();
+    try {
+      fixture.destroy();
+    } catch (error) {
+      failure ??= { error };
+    }
+  }
+
+  if (failure) {
+    throw failure.error;
   }
 }

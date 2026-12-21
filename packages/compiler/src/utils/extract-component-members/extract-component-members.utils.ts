@@ -1,4 +1,4 @@
-import { ClassElement, EntityName, Expression, FunctionDeclaration, Identifier, ModifierFlags, Node, PropertyDeclaration, SourceFile, Statement, SyntaxKind, TypeNode, VariableDeclaration, forEachChild, getCombinedModifierFlags, isArrowFunction, isCallExpression, isFunctionDeclaration, isFunctionExpression, isGetAccessorDeclaration, isIdentifier, isImportDeclaration, isImportTypeNode, isLiteralTypeNode, isMethodDeclaration, isNamespaceImport, isPropertyAccessExpression, isPropertyDeclaration, isQualifiedName, isStringLiteralLike, isTypeReferenceNode, isVariableStatement } from 'typescript';
+import { ClassElement, CompilerOptions, EntityName, Expression, FunctionDeclaration, Identifier, ModifierFlags, Node, ParameterPropertyDeclaration, PropertyDeclaration, SourceFile, Statement, SyntaxKind, TypeNode, VariableDeclaration, forEachChild, getCombinedModifierFlags, isArrowFunction, isCallExpression, isFunctionDeclaration, isFunctionExpression, isGetAccessorDeclaration, isIdentifier, isImportDeclaration, isImportTypeNode, isLiteralTypeNode, isMethodDeclaration, isNamespaceImport, isParameter, isPropertyAccessExpression, isPropertyDeclaration, isQualifiedName, isStringLiteralLike, isTypeReferenceNode, isVariableStatement } from 'typescript';
 import { GLOBAL_IDENTIFIERS } from '../../generator/utils/generator/generator.utils';
 import type { ComponentMembers } from '../../types/component-members.type';
 import type { DeclarationFinder } from '../../types/declaration-finder.type';
@@ -8,19 +8,22 @@ import type { ResolvedClass } from '../../types/resolved-class.type';
 import type { ResolvedDeclaration } from '../../types/resolved-declaration.type';
 import type { SignalImportBindings } from '../../types/signal-import-bindings.type';
 import type { ClassDeclarationWithName } from '../../types/typescript-decorator-nodes/class-declaration-with-name.type';
-import { DEFAULT_COMPILER_OPTIONS, clearSourceFileCache, isExportedAs, resolveBaseClass, resolveModuleExport, resolveReference } from '../resolve-declaration/resolve-declaration.utils';
+import { getNativeClassMembers, HTML_ELEMENT } from '../dom-members/dom-members.utils';
+import { findNativeClass } from '../metadata/metadata.utils';
+import { DEFAULT_COMPILER_OPTIONS, clearSourceFileCache, getClassMembers, isExportedAs, resolveBaseClass, resolveModuleExport, resolveReference } from '../resolve-declaration/resolve-declaration.utils';
 
 /**
  * Module specifiers exporting the signal functions and types a class member
  * must be initialised with, or typed as, to be recognised as a signal.
  */
-const SIGNAL_MODULE_SPECIFIERS: ReadonlySet<string> = new Set(['@xaendar/core/signals']);
+const SIGNAL_MODULE_SPECIFIERS: ReadonlySet<string> = new Set(['@xaendar/core/signals', '@xaendar/http']);
 
 /**
  * The exports of the signal modules that make a member a signal: the functions creating a signal and the signal
- * types. The others (`effect`, `untracked`, `EffectOptions`, the query option types...) don't.
+ * types, resources included (`resource()` and `httpResource()` of `@xaendar/http` are read as signals of their value).
+ * The others (`effect`, `untracked`, `EffectOptions`, the query option types, `ResourceStatus`, `HttpClient`...) don't.
  */
-const SIGNAL_EXPORTS: ReadonlySet<string> = new Set(['signal', 'computed', 'Signal', 'Computed', 'InputSignal', 'Aliased', 'SettableInputSignal', 'ModelSignal', 'QuerySignal', 'ReadonlySignal', 'WritableComputed']);
+const SIGNAL_EXPORTS: ReadonlySet<string> = new Set(['signal', 'computed', 'resource', 'httpResource', 'Signal', 'Computed', 'InputSignal', 'Aliased', 'SettableInputSignal', 'ModelSignal', 'QuerySignal', 'ReadonlySignal', 'WritableComputed', 'Resource', 'ReadonlyResource']);
 
 /**
  * Finds the function declarations of a file: the module functions a template imports.
@@ -87,7 +90,23 @@ export function extractComponentMembers(sourceFile: SourceFile, classDeclaration
   const chain = collectClassChain({ sourceFile, declaration: classDeclaration }, context);
   const signals = collectSignalMembers(chain, context);
   const reactiveMembers = [...signals, ...collectReactiveMethods(chain, new Set(signals), context)];
-  return { reactiveMembers, shadowingMembers: collectShadowingMembers(chain), dependencies: [...context.dependencies] };
+  const shadowingMembers = [...new Set([...collectNativeShadowingMembers(chain[0], compilerOptions), ...collectShadowingMembers(chain)])];
+  return { reactiveMembers, shadowingMembers, dependencies: [...context.dependencies] };
+}
+
+/**
+ * Collects the members a component inherits from the native class it extends (`HTMLElement`, through `CustomElement`,
+ * or the class `customElementOf(…)` gives it) and from `Object.prototype`, which no declaration of a class gives, named
+ * like a global identifier: `focus`, `scrollTo`, `dispatchEvent`, the `on…` handlers, `toString`. A template reading
+ * one of them reads the member, as a handler calling it calls the method of the component, not the one of `window`.
+ *
+ * @param farthest - The farthest base class of the chain that could be resolved.
+ * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
+ * @returns The names of the members.
+ */
+function collectNativeShadowingMembers(farthest: ResolvedClass, compilerOptions: CompilerOptions): string[] {
+  const members = [...getNativeClassMembers(findNativeClass(farthest, compilerOptions) ?? HTML_ELEMENT), ...Object.getOwnPropertyNames(Object.prototype)];
+  return members.filter(name => GLOBAL_IDENTIFIERS.has(name));
 }
 
 /**
@@ -98,7 +117,7 @@ export function extractComponentMembers(sourceFile: SourceFile, classDeclaration
  * @returns The names of the members, each listed once, inherited ones first.
  */
 function collectShadowingMembers(chain: readonly ResolvedClass[]): string[] {
-  const members = chain.flatMap(({ declaration }) => declaration.members.flatMap(member => {
+  const members = chain.flatMap(({ declaration }) => getClassMembers(declaration).flatMap(member => {
     const isStatic = !!(getCombinedModifierFlags(member) & ModifierFlags.Static);
     return isNamedMember(member) && !isStatic && GLOBAL_IDENTIFIERS.has(member.name.text) ? [member.name.text] : [];
   }));
@@ -134,7 +153,7 @@ function collectSignalMembers(chain: readonly ResolvedClass[], context: Resoluti
   let members = new Array<string>();
   for (let i = 0; i < chain.length; i++) {
     const klass = chain[i];
-    const declared = new Set(klass.declaration.members.flatMap(member => isNamedMember(member) ? [member.name.text] : []));
+    const declared = new Set(getClassMembers(klass.declaration).flatMap(member => isNamedMember(member) ? [member.name.text] : []));
     members = [...new Set([...members.filter(name => !declared.has(name)), ...extractOwnSignalMembers(klass, context)])];
   }
   return members;
@@ -155,8 +174,9 @@ function collectReactiveMethods(chain: readonly ResolvedClass[], signals: Readon
   const methods = new Map<string, MemberReads>();
   for (let i = 0; i < chain.length; i++) {
     const { sourceFile, declaration } = chain[i];
-    for (let j = 0; j < declaration.members.length; j++) {
-      const member = declaration.members[j];
+    const members = getClassMembers(declaration);
+    for (let j = 0; j < members.length; j++) {
+      const member = members[j];
       if (!isNamedMember(member)) {
         continue;
       }
@@ -240,7 +260,7 @@ function readsReactiveMember(reads: MemberReads, reactive: ReadonlySet<string>, 
  * @param member - The class member.
  * @returns `true` if the member has an identifier as name.
  */
-function isNamedMember(member: ClassElement): member is ClassElement & { name: Identifier } {
+function isNamedMember(member: ClassElement | ParameterPropertyDeclaration): member is (ClassElement | ParameterPropertyDeclaration) & { name: Identifier } {
   return !!member.name && isIdentifier(member.name);
 }
 
@@ -310,9 +330,10 @@ function collectSignalImportBindings(sourceFile: SourceFile): SignalImportBindin
 function extractOwnSignalMembers({ sourceFile, declaration }: ResolvedClass, context: ResolutionContext): string[] {
   const bindings = collectSignalImportBindings(sourceFile);
   const result = new Array<string>();
-  for (let i = 0; i < declaration.members.length; i++) {
-    const member = declaration.members[i];
-    if (isPropertyDeclaration(member) && isIdentifier(member.name) && isSignalMember(member, sourceFile, bindings, context)) {
+  const members = getClassMembers(declaration);
+  for (let i = 0; i < members.length; i++) {
+    const member = members[i];
+    if ((isPropertyDeclaration(member) || isParameter(member)) && isIdentifier(member.name) && isSignalMember(member, sourceFile, bindings, context)) {
       result.push(member.name.text);
     }
   }
@@ -329,7 +350,7 @@ function extractOwnSignalMembers({ sourceFile, declaration }: ResolvedClass, con
  * @param context - State of the current extraction.
  * @returns `true` if the member is backed by a signal.
  */
-function isSignalMember(member: PropertyDeclaration, sourceFile: SourceFile, bindings: SignalImportBindings, context: ResolutionContext): boolean {
+function isSignalMember(member: PropertyDeclaration | ParameterPropertyDeclaration, sourceFile: SourceFile, bindings: SignalImportBindings, context: ResolutionContext): boolean {
   /*
     A signal type makes the member a signal member whatever initialises it: the @Property accessors,
     declared without initializer, and members initialised by a function returning a signal

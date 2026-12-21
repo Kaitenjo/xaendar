@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The `sideEffects` of a library package now lists the entry when it runs code of its own (an `import './setup'`, a registration), unless the library declares `\"sideEffects\": false`, so the bundler of an application no longer drops that code once the library is published.",
+  "it": "Il `sideEffects` del pacchetto di una libreria ora elenca l'entry quando esegue codice proprio (un `import './setup'`, una registrazione), a meno che la libreria dichiari `\"sideEffects\": false`, così il bundler di un'applicazione non elimina più quel codice una volta pubblicata la libreria."
+}

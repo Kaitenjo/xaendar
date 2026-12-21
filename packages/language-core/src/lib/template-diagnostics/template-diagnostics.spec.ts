@@ -1,7 +1,7 @@
 import { createSourceFile, type Diagnostic, DiagnosticCategory, type LanguageService, ScriptTarget } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { analyzeTemplate } from '../template-analysis/template-analysis';
-import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
+import { COUNTER_FIXTURE, createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import type { TemplateAnalysisResult } from '../types/template-analysis-result.type';
 import { getTemplateDiagnostics } from './template-diagnostics';
@@ -29,6 +29,43 @@ describe('getTemplateDiagnostics of an exportparts', () => {
 
     expect(diagnostics).toEqual([
       ['nope', '\'nope\' is not a part of <my-child>, which exposes label: exportparts forwards only the parts the component exposes.', DiagnosticCategory.Warning]
+    ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of the i18n markers', () => {
+  it('reports nothing for the markers, which are no attributes nor inputs of the elements', async () => {
+    const source = '@import { Child } from \'./child\';\n<my-child label="a" i18n.title="The title" title="x" i18n="d@@id">Hello, { title }!</my-child>\n<button i18n.title title="Close" i18n>Go <b>on</b></button>';
+
+    expect(await diagnose(source)).toEqual([]);
+  }, TIMEOUT);
+
+  it('reports a marker the parser rejects on the marker', async () => {
+    expect(await diagnose('<p i18n.title>Hello</p>')).toEqual([
+      ['i18n.title', expect.stringContaining('i18n.title marks the attribute title, which <p> does not write'), DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of a template importing a symbol named like a type of the DOM', () => {
+  it.each([
+    ['Event', '<b (foo)="select($event.timeStamp)">x</b>'],
+    ['HTMLElementEventMap', '<b (click)="select($event.clientX)">x</b>'],
+    ['CustomEvent', '@import { Child } from \'./child\';\n<my-child label="a" (picked)="select($event.detail)"></my-child>'],
+    ['HTMLElementTagNameMap', '<input #box />{ select(box.valueAsNumber) }'],
+    ['HTMLElement', '<blink #box>x</blink>{ select(box.tabIndex) }'],
+    ['Element', '<b #more>x</b>@defer (hover(more)) { a }'],
+    ['IntersectionObserverInit', '<b #more>x</b>@defer (visible(more, { rootMargin: \'1px\' })) { a }'],
+    ['Iterable', '@for (item of items; track item.id) { { select(item.id) } }']
+  ])('keeps the types of the DOM the type-check writes when the template imports a class as %s', async (name, template) => {
+    const errors = (await diagnose(`@import { Shape as ${name} } from './utils';\n${template}`)).filter(([, , category]) => category === DiagnosticCategory.Error);
+
+    expect(errors).toEqual([]);
+  }, TIMEOUT);
+
+  it.each(['globalThis', 'ReturnType', 'InstanceType'])('rejects an import named %s, which the type-check reads the types through', async name => {
+    expect(await diagnose(`@import { Shape as ${name} } from './utils';`)).toEqual([
+      [name, `"${name}" is reserved in templates: import it under another name (… as name).`, DiagnosticCategory.Error]
     ]);
   }, TIMEOUT);
 });
@@ -102,6 +139,141 @@ describe('getTemplateDiagnostics of the parameters written without type', () => 
   it('reports them where no component gives them a type', async () => {
     expect(await diagnose('<template row(item)>{ item }</template>')).toEqual([
       ['item', expect.stringContaining('The parameter \'item\' of template "row" needs a type or a default value'), DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of an input with a transform', () => {
+  it('reads the incoming type through the accessor when the parameter of the transform names a type its file does not export', async () => {
+    // The type of the input signals of core, the incoming type read by the type-check
+    project.write('stubs/signals.ts', 'export type Signal<T> = () => T;\nexport type Computed<T> = () => T;\nexport type InputSignal<T, Incoming = T> = (() => T) & { readonly incoming?: Incoming };\n');
+    project.write('src/gauge.ts', [
+      'import { CustomElement, Property, WebComponent } from \'@xaendar/core\';',
+      'import type { InputSignal } from \'@xaendar/core/signals\';',
+      'interface Level { value: number }',
+      '@WebComponent({ selector: \'my-gauge\', templateUrl: \'./gauge.html\' })',
+      'export class Gauge extends CustomElement {',
+      '  @Property(0, { transform: (level: Level | number) => typeof level === \'number\' ? level : level.value }) public accessor level!: InputSignal<number>;',
+      '}',
+      ''
+    ].join('\n'));
+    const diagnostics = await diagnose('@import { Gauge } from \'./gauge\';\n<my-gauge level="{ 3 }"></my-gauge>\n<my-gauge level="{ \'x\' }"></my-gauge>');
+
+    expect(diagnostics.map(([text, message]) => [text, message.split('\n')[0]])).toEqual([
+      ['level="{ \'x\' }"', 'Type \'string\' does not satisfy the expected type \'number\'.']
+    ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of a static value', () => {
+  it('checks a static value as its literal, so that it fits an input typed by a union of literals', async () => {
+    project.write('stubs/signals.ts', 'export type Signal<T> = () => T;\nexport type Computed<T> = () => T;\nexport type InputSignal<T, Incoming = T> = (() => T) & { readonly incoming?: Incoming };\n');
+    project.write('src/panel.ts', [
+      'import { CustomElement, Property, WebComponent } from \'@xaendar/core\';',
+      'import type { InputSignal } from \'@xaendar/core/signals\';',
+      '@WebComponent({ selector: \'my-panel\', templateUrl: \'./panel.html\' })',
+      'export class Panel extends CustomElement {',
+      '  @Property(\'auto\') public accessor scroll!: InputSignal<\'auto\' | \'preserve\'>;',
+      '}',
+      ''
+    ].join('\n'));
+    const diagnostics = await diagnose('@import { Panel } from \'./panel\';\n<my-panel scroll="preserve"></my-panel>\n<my-panel scroll="keep"></my-panel>');
+
+    expect(diagnostics.map(([text, message]) => [text, message.split('\n')[0]])).toEqual([
+      ['scroll="keep"', 'Type \'"keep"\' does not satisfy the expected type \'"auto" | "preserve"\'.']
+    ]);
+  }, TIMEOUT);
+
+  it('names the value as written in the message, a root. it holds included', async () => {
+    const diagnostics = await diagnose('@import { Panel } from \'./panel\';\n<my-panel scroll="see root.config"></my-panel>');
+
+    expect(diagnostics.map(([text, message]) => [text, message.split('\n')[0]])).toEqual([
+      ['scroll="see root.config"', 'Type \'"see root.config"\' does not satisfy the expected type \'"auto" | "preserve"\'.']
+    ]);
+  }, TIMEOUT);
+
+  it('infers no type parameter from a static value bound to an @Attribute input, which the component converts', async () => {
+    project.write('src/pager.ts', [
+      'import { InputSignal, Property, WebComponent } from \'@xaendar/core\';',
+      'declare function Attribute(): (...args: any[]) => any;',
+      '@WebComponent({ selector: \'x-pager\', templateUrl: \'./pager.html\' })',
+      'export class Pager<const N extends number = number> {',
+      '  @Attribute() @Property(0) accessor page!: InputSignal<N>;',
+      '}',
+      ''
+    ].join('\n'));
+
+    expect(await diagnose('@import { Pager } from \'./pager\';\n<x-pager page="3"></x-pager>')).toEqual([]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of a member read', () => {
+  it('reports what TypeScript reports on the read of a member on the member, or on the part of the expression it covers, naming it as the template does', async () => {
+    project.write('src/record.ts', [
+      'import { CustomElement, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-record\', templateUrl: \'./record.html\' })',
+      'export class Record extends CustomElement {',
+      '  maybe: { name: string } | null = null;',
+      '  title = \'x\';',
+      '  root: { inner: { a: string } | null } = { inner: null };',
+      '  select(value: number): number { return value; }',
+      '}',
+      ''
+    ].join('\n'));
+    const source = [
+      '<p>{ select(title) }</p>',
+      '<p>{ maybe.name }</p>',
+      '<p style.width.px="{ maybe }">a</p>',
+      '<p>{ select(title + title) }</p>',
+      '<p>{ root.inner.a }</p>'
+    ].join('\n');
+    const analysis = await analyzeTemplate(project.path('src/record.html'), source, new Map([[project.path('src/record.ts'), ['Record']]]));
+    const at = (text: string, from = 0) => source.indexOf(text, from);
+
+    expect(getTemplateDiagnostics(analysis).map(({ span, message }) => [span.start, source.slice(span.start, span.end), message.split('\n')[0]])).toEqual([
+      [at('title'), 'title', 'Argument of type \'string\' is not assignable to parameter of type \'number\'.'],
+      [at('maybe'), 'maybe', '\'maybe\' is possibly \'null\'.'],
+      [at('maybe', at('style')), 'maybe', 'Type \'{ name: string; } | null\' does not satisfy the expected type \'number | null | undefined\'.'],
+      [at('title + title'), 'title + title', 'Argument of type \'string\' is not assignable to parameter of type \'number\'.'],
+      // A member named root keeps its name
+      [at('root.inner'), 'root.inner', '\'root.inner\' is possibly \'null\'.']
+    ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of a two-way binding', () => {
+  it('reports what TypeScript reports on the write into the signal on the signal, not on the text after it', async () => {
+    project.write(COUNTER_FIXTURE.path, COUNTER_FIXTURE.text);
+    const source = '@import { Counter } from \'./counter\';\n<my-counter [(value)]="title"></my-counter>\n<my-counter [(value)]="items.length"></my-counter>';
+
+    expect(await diagnose(source)).toEqual([
+      ['title', 'This expression is not callable.\n  Type \'String\' has no call signatures.', DiagnosticCategory.Error],
+      ['title', 'Property \'set\' does not exist on type \'string\'.', DiagnosticCategory.Error],
+      ['length', 'This expression is not callable.\n  Type \'Number\' has no call signatures.', DiagnosticCategory.Error],
+      ['items.length', 'Property \'set\' does not exist on type \'number\'.', DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of the content of an element failing', () => {
+  it('reports only the error of the element, its content checked as it would be had it passed', async () => {
+    project.write('src/sheet.html', '');
+    project.write('src/sheet.ts', [
+      'import { InputSignal, Property, Query, QuerySignal, TemplateRef, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-sheet\', templateUrl: \'./sheet.html\' })',
+      'export class Sheet<Row> {',
+      '  @Property.required() public accessor rows!: InputSignal<Row[]>;',
+      '  @Query.contentTemplate(\'cell\') public accessor cell!: QuerySignal<TemplateRef<[row: Row]> | null>;',
+      '}',
+      ''
+    ].join('\n'));
+
+    expect(await diagnose('@import { Sheet } from \'./sheet\';\n<my-sheet><template cell(row)>{ row.id }</template></my-sheet>')).toEqual([
+      ['my-sheet', expect.stringContaining('my-sheet is missing the following required properties'), DiagnosticCategory.Error]
+    ]);
+    expect(await diagnose('@import { Media } from \'./directives\';\n<my-nope *media(query="{ title }")><span #box></span>{ box.offsetWidth } { box.nope }</my-nope>')).toEqual([
+      ['my-nope', expect.stringContaining('my-nope selector is not associated to any WebComponent'), DiagnosticCategory.Error],
+      ['nope', 'Property \'nope\' does not exist on type \'HTMLSpanElement\'.', DiagnosticCategory.Error]
     ]);
   }, TIMEOUT);
 });
@@ -238,13 +410,12 @@ describe('getTemplateDiagnostics', () => {
 
   it('types an element ref with the type of the element it names, reporting its reads before the element and its duplicates', async () => {
     expect(await diagnose('<p>{ field.value }</p>\n<input #field />\n{ field.valu }')).toEqual([
-      ['field', '"field" is read before the element it names is created: only an event handler can read an element ref declared after it', DiagnosticCategory.Error],
+      ['field', '"field" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it', DiagnosticCategory.Error],
       ['valu', 'Property \'valu\' does not exist on type \'HTMLInputElement\'. Did you mean \'value\'?', DiagnosticCategory.Error]
     ]);
 
     expect(await diagnose('<input #field />\n<select #field />')).toEqual([
-      ['field', 'Cannot redeclare block-scoped variable \'field\'.', DiagnosticCategory.Error],
-      ['field', 'Cannot redeclare block-scoped variable \'field\'.', DiagnosticCategory.Error]
+      ['field', '\'field\' is declared twice in the same scope, as an element ref and as an element ref: give one of them another name.', DiagnosticCategory.Error]
     ]);
   }, TIMEOUT);
 
@@ -257,7 +428,7 @@ describe('getTemplateDiagnostics', () => {
 
     expect(await diagnose(source)).toEqual([
       ['key', 'Property \'key\' does not exist on type \'InputEvent\'.', DiagnosticCategory.Error],
-      ['formatDate', 'Argument of type \'string\' is not assignable to parameter of type \'number\'.', DiagnosticCategory.Error]
+      ['formatDate($event.detail)', 'Argument of type \'string\' is not assignable to parameter of type \'number\'.', DiagnosticCategory.Error]
     ]);
   }, TIMEOUT);
 
@@ -273,7 +444,7 @@ describe('getTemplateDiagnostics', () => {
     ].join('\n');
 
     expect(await diagnose(source)).toEqual([
-      ['early', '"early" is read before its @let: only an event handler can read a @let declared after it', DiagnosticCategory.Error],
+      ['early', '"early" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it', DiagnosticCategory.Error],
       ['nope', 'Property \'nope\' does not exist on type \'number\'.', DiagnosticCategory.Error]
     ]);
   }, TIMEOUT);
@@ -318,12 +489,13 @@ describe('getTemplateDiagnostics', () => {
     ]);
   }, TIMEOUT);
 
-  it('lets a @render leave out the arguments of the optional parameters and of the ones with a default value, typed by it or as declared', async () => {
+  it('lets a @render leave out or pass undefined the arguments of the optional parameters and of the ones with a default value, typed by it or as declared', async () => {
     const source = [
       '@import { Row } from \'./utils\';',
       '@render row(items[0])',
       '@render row(items[0], \'x\', true, 2)',
-      '@render row(items[0], undefined)',
+      '@render row(items[0], undefined, title ? true : undefined, undefined)',
+      '@render row(undefined)',
       '@render row(items[0], \'x\', 1)',
       '@render row()',
       '<template row(item: Row, label = \'#\' + item.id, dense: boolean = title === \'\', count?: number)>',
@@ -333,8 +505,8 @@ describe('getTemplateDiagnostics', () => {
     ].join('\n');
 
     expect(await diagnose(source)).toEqual([
-      ['undefined', 'Argument of type \'undefined\' is not assignable to parameter of type \'string\'.', DiagnosticCategory.Error],
-      ['1', 'Argument of type \'number\' is not assignable to parameter of type \'boolean\'.', DiagnosticCategory.Error],
+      ['undefined', 'Argument of type \'undefined\' is not assignable to parameter of type \'Row\'.', DiagnosticCategory.Error],
+      ['1', 'Argument of type \'1\' is not assignable to parameter of type \'boolean | undefined\'.', DiagnosticCategory.Error],
       ['@render row()', 'Expected 1-4 arguments, but got 0.', DiagnosticCategory.Error],
       ['count', '\'count\' is possibly \'undefined\'.', DiagnosticCategory.Error],
       ['nope', 'Property \'nope\' does not exist on type \'string\'.', DiagnosticCategory.Error],
@@ -434,6 +606,71 @@ describe('getTemplateDiagnostics', () => {
       { span: { start: 0, end: 0 }, message: 'chain\n  next', category: DiagnosticCategory.Warning, code: 1 },
       { span: { start: 0, end: 0 }, message: 'chain\n  next', category: DiagnosticCategory.Warning, code: 1 }
     ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics after an expression written on several lines', () => {
+  it('reports the diagnostics of the lines after it where they are, an error staying an error', async () => {
+    project.write('src/child.html', '');
+    const imports = '@import { Child } from \'./child\';\n';
+    // A line break of the template, or a character TypeScript breaks lines at in a string
+    const expressions = ['\n', '\r\n', '\r'].map(lineBreak => `select(${lineBreak}  1${lineBreak})`).concat('select(\'a\u2028b\'.length)');
+    for (const expression of expressions) {
+      const source = `${imports}<p>{ ${expression} }</p>\n<my-child label="{ select(1) }"></my-child>\n<div (bubbling)="select(1)"></div>`;
+
+      expect(await diagnose(source)).toEqual([
+        ['label="{ select(1) }"', 'Type \'number\' does not satisfy the expected type \'string\'.', DiagnosticCategory.Error],
+        ['bubbling', expect.stringContaining('\'bubbling\' is not an event of <div>'), DiagnosticCategory.Warning]
+      ]);
+    }
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of a cast followed by a comment', () => {
+  it('checks the binding of the cast, the comment commenting out nothing and silencing nothing', async () => {
+    project.write('src/child.html', '');
+    const imports = '@import { Child } from \'./child\';\n';
+    for (const comment of ['// note\n', '/* @ts-ignore */', '/* a */ // b\r\n']) {
+      const source = `${imports}<my-child label="{ select(1) as number ${comment}}"></my-child>\n<my-child label="{ select(2) }"></my-child>`;
+
+      expect(await diagnose(source)).toEqual([
+        [`label="{ select(1) as number ${comment}}"`, 'Type \'number\' does not satisfy the expected type \'string\'.', DiagnosticCategory.Error],
+        ['label="{ select(2) }"', 'Type \'number\' does not satisfy the expected type \'string\'.', DiagnosticCategory.Error]
+      ]);
+    }
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of the handler of an event', () => {
+  it('calls the methods the component inherits from HTMLElement, and resolves the keys of the handler', async () => {
+    expect(await diagnose('<button (click)="focus()"></button><button (click)="scrollTo(0, 0)"></button><button (click)="items[title.length].name.at(0)"></button>')).toEqual([]);
+  }, TIMEOUT);
+
+  it('rejects a handler calling a global the component does not declare', async () => {
+    expect(await diagnose('<button (click)="alert(title)"></button>')).toEqual([
+      ['alert', 'Property \'alert\' does not exist on type \'App\'.', DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of two components of one file', () => {
+  it('checks each template against its component, on a shim of its own', async () => {
+    project.write('src/pair.ts', [
+      'import { CustomElement, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-first\', templateUrl: \'./first.html\' })',
+      'export class First extends CustomElement { first = 1; }',
+      '@WebComponent({ selector: \'my-second\', templateUrl: \'./second.html\' })',
+      'export class Second extends CustomElement { second = 2; }',
+      ''
+    ].join('\n'));
+    const analyze = (template: string, source: string, className: string) => analyzeTemplate(project.path(`src/${template}`), source, new Map([[project.path('src/pair.ts'), [className]]]));
+    const first = await analyze('first.html', '{ first } { second }', 'First');
+    const second = await analyze('second.html', '{ second } { first }', 'Second');
+    const messages = (result: TemplateAnalysisResult) => getTemplateDiagnostics(result).map(({ message }) => message);
+
+    expect(first.analysis!.shimPath).not.toBe(second.analysis!.shimPath);
+    expect(messages(first)).toEqual(['Property \'second\' does not exist on type \'First\'.']);
+    expect(messages(second)).toEqual(['Property \'first\' does not exist on type \'Second\'.']);
   }, TIMEOUT);
 });
 
@@ -646,6 +883,23 @@ describe('getTemplateDiagnostics generic components', () => {
     ]);
   }, TIMEOUT);
 
+  it('infers a const type parameter as the literal of a static value', async () => {
+    project.write('src/link.ts', [
+      'import { InputSignal, Property, WebComponent } from \'@xaendar/core\';',
+      'type Absolute<To extends string> = To extends `/${string}` ? To : `"${To}" is not an absolute path`;',
+      '@WebComponent({ selector: \'my-link\', templateUrl: \'./link.html\' })',
+      'export class Link<const To extends string = string> {',
+      '  @Property(null!) accessor to!: InputSignal<Absolute<To>>;',
+      '}',
+      ''
+    ].join('\n'));
+    const diagnostics = await diagnose('@import { Link } from \'./link\';\n<my-link to="/docs"></my-link>\n<my-link to="docs"></my-link>');
+
+    expect(diagnostics.map(([text, message]) => [text, message.split('\n')[0]])).toEqual([
+      ['to="docs"', 'Type \'"docs"\' does not satisfy the expected type \'"\\"docs\\" is not an absolute path"\'.']
+    ]);
+  }, TIMEOUT);
+
   it('reports an inferred type that does not satisfy the constraint of the type parameter on the tag name', async () => {
     expect(await diagnose(`${imports}<my-grid rows="{ [1, 2] }"></my-grid>`)).toContainEqual(
       ['my-grid', 'Type \'number\' does not satisfy the constraint \'{ id: number; }\'.', DiagnosticCategory.Error]
@@ -745,7 +999,7 @@ describe('getTemplateDiagnostics narrowed signals', () => {
 
     // Only the read outside of the @if keeps null
     expect(await diagnoseProfile(source)).toEqual([
-      ['user().name }', 'Object is possibly \'null\'.']
+      ['user()', 'Object is possibly \'null\'.']
     ]);
   }, TIMEOUT);
 
@@ -758,8 +1012,138 @@ describe('getTemplateDiagnostics narrowed signals', () => {
     ].join('\n');
 
     expect(await diagnoseProfile(source)).toEqual([
-      ['current', '\'current.address\' is possibly \'undefined\'.']
+      ['current.address', '\'current.address\' is possibly \'undefined\'.']
     ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of an @await', () => {
+  beforeAll(() => {
+    project.write('src/account.ts', [
+      'import { CustomElement, WebComponent } from \'@xaendar/core\';',
+      'import type { Signal } from \'@xaendar/core/signals\';',
+      // The shape of the resources of core, which the stubs of the project leave out
+      'interface ReadonlyResource<T> { (): T; status(): string; error(): unknown; hasValue(): this is ReadonlyResource<Exclude<T, undefined>>; }',
+      'interface Resource<T> extends ReadonlyResource<T> { hasValue(): this is Resource<Exclude<T, undefined>>; reload(): boolean; }',
+      'type User = { name: string };',
+      '@WebComponent({ selector: \'my-account\', templateUrl: \'./account.html\' })',
+      'export class Account extends CustomElement {',
+      '  declare user: Resource<User | undefined>;',
+      '  declare posts: ReadonlyResource<string[] | undefined>;',
+      '  declare name: Signal<string>;',
+      '  declare ready: boolean;',
+      '  declare store: { user: Resource<User | undefined> };',
+      '}',
+      ''
+    ].join('\n'));
+  });
+
+  /**
+   * Analyzes a source as the template of `Account` and returns its diagnostics as the text they are reported on and their message.
+   */
+  const diagnoseAccount = async (source: string) => {
+    const analysis = await analyzeTemplate(project.path('src/account.html'), source, new Map([[project.path('src/account.ts'), ['Account']]]));
+    return getTemplateDiagnostics(analysis).map(({ span, message }) => [source.slice(span.start, span.end), message]);
+  };
+
+  it('narrows the value of every resource in its content, the error of its @error unknown, and keeps undefined outside', async () => {
+    const source = [
+      '@await (user, posts) { { user().name } { posts().length } } @loading { loading } @error (error) { { error } }',
+      '@await (user) { } @loading { { user().name } } @error (error) { { error.message } }',
+      '{ user().name }'
+    ].join('\n');
+
+    // The value keeps undefined out of the content, where the resource is not narrowed
+    expect(await diagnoseAccount(source)).toEqual([
+      ['user()', 'Object is possibly \'undefined\'.'],
+      ['error', '\'error\' is of type \'unknown\'.'],
+      ['user()', 'Object is possibly \'undefined\'.']
+    ]);
+  }, TIMEOUT);
+
+  it('rejects an expression that is no resource', async () => {
+    const diagnostics = await diagnoseAccount('@await (name) { }');
+
+    expect(diagnostics).toEqual([['name', expect.stringContaining('does not satisfy the expected type')]]);
+  }, TIMEOUT);
+
+  it('rejects an operand that is no resource, the expression checked whole', async () => {
+    const diagnostics = await diagnoseAccount('@await (ready ? name : user) { }');
+
+    expect(diagnostics).toEqual([['ready ? name : user', expect.stringContaining('does not satisfy the expected type')]]);
+  }, TIMEOUT);
+
+  it('narrows a resource listed by its name in the templates its content declares, and one reached through a member in its content', async () => {
+    const source = [
+      '@await (user, store.user) {',
+      '  <template row()>{ user().name }</template>',
+      '  @render row();',
+      '  { store.user().name }',
+      '}'
+    ].join('\n');
+
+    expect(await diagnoseAccount(source)).toEqual([]);
+  }, TIMEOUT);
+
+  it('reports once, where it is written, the error of a resource written on several lines', async () => {
+    const diagnostics = await diagnoseAccount('@await (store\n  .usr) { }');
+
+    expect(diagnostics).toEqual([['usr', expect.stringContaining('Property \'usr\' does not exist')]]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of the iterable of a @for', () => {
+  beforeAll(() => {
+    project.write('src/listing.ts', [
+      'import { CustomElement, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-listing\', templateUrl: \'./listing.html\' })',
+      'export class Listing extends CustomElement {',
+      '  declare text: string;',
+      '  declare either: string | string[];',
+      '  declare kind: \'a\' | \'b\';',
+      '  declare several: string | number | Set<string>;',
+      '  declare count: number;',
+      '  declare mixed: number | { id: number }[];',
+      '  declare tags: Set<string>;',
+      '  declare entries: Map<string, number>;',
+      '  declare anything: any;',
+      '  take(value: number | { id: number }): void { }',
+      '  pick(name: string, value?: number): void { }',
+      '}',
+      ''
+    ].join('\n'));
+  });
+
+  /**
+   * Analyzes a source as the template of `Listing` and returns its diagnostics as the text they are reported on and their message.
+   */
+  const diagnoseListing = async (source: string) => {
+    const analysis = await analyzeTemplate(project.path('src/listing.html'), source, new Map([[project.path('src/listing.ts'), ['Listing']]]));
+    return getTemplateDiagnostics(analysis).map(({ span, message }) => [source.slice(span.start, span.end), message]);
+  };
+
+  it.each([
+    ['text', 'string'],
+    ['either', 'string | string[]'],
+    ['kind', '"a" | "b"'],
+    ['several', 'string | number | Set<string>']
+  ])('reports the iterable %s, a string at runtime for some of its values, which _forItems throws for', async (name, type) => {
+    const source = `@for (item of ${name}; track $index) { a }`;
+
+    expect(await diagnoseListing(source)).toEqual([
+      [name, expect.stringContaining(`Argument of type '${type}' is not assignable to parameter of type 'never'.`)]
+    ]);
+  }, TIMEOUT);
+
+  it('accepts a number, an iterable, a union of them and any, typing their items', async () => {
+    expect(await diagnoseListing([
+      '@for (index of count; track index) { { take(index) } }',
+      '@for (item of mixed; track $index) { { take(item) } }',
+      '@for (tag of tags; track tag) { { pick(tag) } }',
+      '@for (entry of entries; track entry[0]) { { pick(entry[0], entry[1]) } }',
+      '@for (item of anything; track item.id) { { pick(item.name) } }',
+      '@for (letter of [...text]; track $index) { { pick(letter) } }'
+    ].join('\n'))).toEqual([]);
   }, TIMEOUT);
 });
 

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "An input named like a native property of the element (`title`, `hidden`, `id`, `lang`…) set before the child component is defined (with `@import lazy` or a child defined after its parent) is now received by the component at the upgrade, instead of being lost while the native attribute it wrote stayed on the host.",
+  "it": "Un input con il nome di una proprietà nativa dell'elemento (`title`, `hidden`, `id`, `lang`…) impostato prima che il componente figlio sia definito (con `@import lazy` o con un figlio definito dopo il genitore) ora viene ricevuto dal componente all'upgrade, invece di andare perso mentre l'attributo nativo scritto restava sull'host."
+}

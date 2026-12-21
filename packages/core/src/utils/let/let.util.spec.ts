@@ -11,7 +11,7 @@ await vi.hoisted(async () => {
 
 const { _let, _runLet } = await import('./let.util');
 const { _declare, _scope, clear, refresh, update } = await import('../context/context.util');
-const { _bindEffect } = await import('../../signals/effect/effect');
+const { _bindEffect, _bindSite } = await import('../../signals/effect/effect');
 const { signal } = await import('../../signals');
 
 const flush = () => new Promise<void>(resolve => setTimeout(resolve));
@@ -149,6 +149,27 @@ describe('_let', () => {
     await flush();
 
     expect(seen).toEqual([1, 2]);
+  });
+
+  it('runs again the bindings listed before it reading it, as the compiler lists a @let nested in an element after its siblings', async () => {
+    // `@let a = count();<div><span>@let b = a + 1;</span></div><p>{ b }</p>`, its bindings listed as the compiler does
+    const count = signal(1);
+    const texts = new Array<unknown>();
+    const letA: LetBinding = { variable: HEADER, id: 0, value: () => count(), update: _runLet, effect: 0 };
+    const text = { reads: [1], effect: 1, update: (scope: _Context) => void texts.push(scope[HEADER + 1]) };
+    const letB: LetBinding = { variable: HEADER + 1, id: 1, value: scope => (scope[HEADER] as number) + 1, reads: [0], update: _runLet, effect: 2 };
+    const context = _scope(null, { size: HEADER + 5, nodes: HEADER + 2, bindings: HEADER + 2, sites: [letA, text, letB], variables: ['a', 'b'] });
+    _declare(context, HEADER, 'let');
+    _declare(context, HEADER + 1, 'let');
+    _let(context, letA);
+    _let(context, letB);
+    _bindSite(context, text);
+
+    count.set(5);
+    await flush();
+
+    expect(texts).toEqual([2, 6]);
+    clear(context);
   });
 
   it('keeps its effect in the slot the layout of a compiled scope reserves, disposed when the scope is cleared', async () => {

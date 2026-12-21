@@ -25,6 +25,11 @@ const NATIVE_FIELD_TAGS: ReadonlySet<string> = new Set(['input', 'select', 'text
 const VALIDITY_FLAGS: ReadonlyArray<keyof ValidityStateFlags> = ['valueMissing', 'typeMismatch', 'patternMismatch', 'tooLong', 'tooShort', 'rangeUnderflow', 'rangeOverflow', 'stepMismatch', 'badInput', 'customError'];
 
 /**
+ * The message the browser shows for errors whose messages are all empty, since it takes no empty message for an error.
+ */
+const DEFAULT_MESSAGE = 'This value is not valid.';
+
+/**
  * Finds the errors of a value, computed by validators in order: each error of each validator, in the order they are
  * returned.
  *
@@ -68,8 +73,8 @@ export function joinFormErrors(first: readonly FormError[], second: readonly For
 
 /**
  * Gives the form the validity of a component: valid without errors, otherwise with the flag of each error, the one of
- * its name or `customError` for a name of your own, and the message of the first one, which the browser shows on the
- * anchor.
+ * its name or `customError` for a name of your own, and the message of the first one (see {@link validityMessage}),
+ * which the browser shows on the anchor.
  *
  * @param internals - The `ElementInternals` of the element.
  * @param errors - The errors of the component.
@@ -88,7 +93,25 @@ export function writeFormValidity(internals: ElementInternals, errors: readonly 
     flags[VALIDITY_FLAGS.includes(name) ? name : 'customError'] = true;
   }
 
-  internals.setValidity(flags, errors[0].message, anchor);
+  internals.setValidity(flags, validityMessage(errors), anchor);
+}
+
+/**
+ * Chooses the message the browser shows for errors: the first one that is not empty, else a default one. The browser
+ * takes no empty message for an error: a native field reads `setCustomValidity('')` as valid, and
+ * `ElementInternals.setValidity` throws for a flag without a message.
+ *
+ * @param errors - The errors, at least one.
+ * @returns The message.
+ */
+export function validityMessage(errors: readonly FormError[]): string {
+  for (let i = 0; i < errors.length; i++) {
+    if (errors[i].message) {
+      return errors[i].message;
+    }
+  }
+
+  return DEFAULT_MESSAGE;
 }
 
 /**

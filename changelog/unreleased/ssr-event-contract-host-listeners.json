@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "The event contract now records before the hydration the events of the `@HostListener` of directives and host directives too, and an element listening to `submit` with `@HostListener` is protected from submitting before it hydrates.",
+  "it": "L'event contract ora registra prima dell'idratazione anche gli eventi degli `@HostListener` di direttive e host directive, e un elemento che ascolta `submit` con `@HostListener` non invia più il form prima di essere idratato."
+}

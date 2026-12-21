@@ -17,6 +17,7 @@ import type { HydrateNode } from '../../parser/types/nodes/hydrate-node.type';
 import type { IfNode } from '../../parser/types/nodes/if-node.type';
 import type { StructuralDirectiveNode } from '../../parser/types/nodes/structural-directive-node.type';
 import type { HydrateTrigger } from '../../parser/types/triggers/hydrate-trigger.type';
+import { validateExpression } from '../../parser/utils/expression-validator/expression-validator';
 import { getForVariables } from '../../parser/utils/for-variables/for-variables.utils';
 import { isStructuralElement, visitScopeDeclarations } from '../../parser/utils/scope-declarations/scope-declarations.utils';
 import type { ComponentMetadata } from '../../types/component-metadata.type';
@@ -146,6 +147,7 @@ class TemplateWalker {
         for (let i = 0; i < node.children.length; i++) {
           const caseNode: CaseNode = node.children[i];
           this._visitor.switchCase?.(caseNode);
+          this._walkCaseValues(caseNode, variables);
           this.walkScope(caseNode.children, variables);
         }
         break;
@@ -169,6 +171,23 @@ class TemplateWalker {
       case ASTNodeType.Defer:
         this._visitor.defer?.(node);
         this._walkDefer(node, variables);
+        break;
+
+      case ASTNodeType.Await:
+        // Each part may render on the server too: the resources of a component settle before it renders, or load later
+        this._visitor.awaitBlock?.(node);
+        for (let i = 0; i < node.resources.length; i++) {
+          this._visitor.expression?.(node.resources[i], variables);
+        }
+
+        this.walkScope(node.children, variables);
+        if (node.loading) {
+          this.walkScope(node.loading.children, variables);
+        }
+
+        if (node.error) {
+          this._walkErrorScope(node.error, variables);
+        }
         break;
 
       case ASTNodeType.Template: {
@@ -228,6 +247,20 @@ class TemplateWalker {
       this.walkScope(node.children, variables);
     } else {
       this._walkNodes(node.children, variables);
+    }
+  }
+
+  /**
+   * Walks the values of a `@case`, expressions of the scope of the `@switch`: kept as texts by the node, they are parsed
+   * only for a visitor of the expressions.
+   *
+   * @param node - The `@case` of a block or of a switch binding, or the `@default`, which has none.
+   * @param variables - The variables in scope.
+   */
+  private _walkCaseValues({ condition, conditionSpans }: Pick<CaseNode, 'condition' | 'conditionSpans'>, variables: ReadonlySet<string>): void {
+    const { expression } = this._visitor;
+    for (let i = 0; expression && condition && i < condition.length; i++) {
+      expression(validateExpression(condition[i], conditionSpans[i].start).node, variables);
     }
   }
 
@@ -301,7 +334,8 @@ class TemplateWalker {
   }
 
   /**
-   * Walks a conditional binding: its conditions and the bindings of its branches.
+   * Walks a conditional binding: its conditions, the values of the `@case` of a switch binding, and the bindings of its
+   * branches.
    *
    * @param node - The conditional binding.
    * @param owner - The component or directive the attributes and events are bound to, if any.
@@ -311,6 +345,7 @@ class TemplateWalker {
     if (node.type === ASTNodeType.SwitchBinding) {
       this._visitor.expression?.(node.expression, variables);
       for (let i = 0; i < node.branches.length; i++) {
+        this._walkCaseValues(node.branches[i], variables);
         this._walkBindings(node.branches[i], owner, variables);
       }
     } else {
@@ -459,7 +494,7 @@ class TemplateWalker {
 
   /**
    * Walks a block receiving an error, a scope of its own declaring the error under the name it gives it: the `@catch` of
-   * a `@try`, which the server renders as it does the content, or the `@error` of a `@defer`.
+   * a `@try`, which the server renders as it does the content, or the `@error` of a `@defer` or of an `@await`.
    *
    * @param node - The `@catch` or `@error` block.
    * @param variables - The variables declared in the scope enclosing the block.

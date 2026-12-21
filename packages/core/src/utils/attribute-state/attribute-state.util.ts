@@ -7,16 +7,16 @@ import type { RenderElementAttribute } from '../../types/render-element-attribut
 import { ensureElementSources, getElementSources, getHostRuns } from '../element-sources/element-sources.util';
 import { entrySize, findEntry, insertEntry, removeEntry } from '../source-rank/source-rank.util';
 import { runValue } from '../styling-opinions/styling-opinions.util';
-import { _attributeValue } from '../write-attribute/write-attribute.util';
+import { _attributeValue, setAttributeText, writeAttribute } from '../write-attribute/write-attribute.util';
 
 /**
  * The values of the template of an element whose attributes are all merged, before it binds any (see
  * `ElementSources.template`).
  */
-const NO_TEMPLATE_VALUES: readonly unknown[] = Object.freeze([]);
+const NO_TEMPLATE_VALUES: readonly unknown[] = /* @__PURE__ */ Object.freeze([]);
 
 /**
- * Whether some elements merge all their attributes (see {@link _mergeAttributes}): until then, an attribute of the
+ * Whether some elements merge all their attributes (see {@link mergeAllAttributes}): until then, an attribute of the
  * template the compiler does not flag as shared never looks its state up.
  */
 let merging = false;
@@ -50,16 +50,6 @@ export function getAttributeState(element: Element, name: string): AttributeStat
 }
 
 /**
- * Tells whether some elements merge all their attributes (see {@link _mergeAttributes}): only then a source of the
- * template not flagged as shared looks its state up.
- *
- * @returns `true` once an element merges them.
- */
-export function mergesAllAttributes(): boolean {
-  return merging;
-}
-
-/**
  * Tells whether an element has a state merging the sources of an attribute: a helper of the tests, which check that an
  * attribute written by a single level has none.
  *
@@ -72,16 +62,53 @@ export function _hasAttributeState(element: Element, name: string): boolean {
 }
 
 /**
- * Merges every attribute of an element written through the runtime, whatever writes it: the state of an attribute is
- * created when a second level writes it, the values the template bound kept until then (see `ElementSources.template`).
- * The server writes so the elements of the components and of the directives, whose template, directives and component
- * it applies once each, in an order that is not the one of the precedence.
+ * Marks an element whose attributes are all merged, whatever writes them (see `_mergeAttributes`): the values its
+ * template binds are kept, and merged once a second level writes the attribute (see `ElementSources.template`).
  *
  * @param element - The element.
  */
-export function _mergeAttributes(element: Element): void {
+export function mergeAllAttributes(element: Element): void {
   merging = true;
   ensureElementSources(element).template ??= NO_TEMPLATE_VALUES;
+}
+
+/**
+ * Writes the value a template binds to an attribute of an element: as the opinion of the template in the state of the
+ * attribute, when the attribute is merged with the directives and the component writing it, otherwise directly (see
+ * `writeAttribute`). Only an attribute the compiler flags as shared (see `RenderElementAttribute.shared`) looks its
+ * state up, and any attribute once elements merge all of them (see {@link mergeAllAttributes}).
+ *
+ * @param element - The element.
+ * @param attribute - The attribute.
+ * @param value - The value bound to it, its URLs checked.
+ */
+export function writeSharedAttribute(element: Element, attribute: RenderElementAttribute, value: unknown): void {
+  const { name } = attribute;
+  if (!attribute.shared && !merging) {
+    writeAttribute(element, name, value);
+    return;
+  }
+
+  let state = getAttributeState(element, name);
+  const record = state ? undefined : getElementSources(element);
+  // An element whose attributes are all merged keeps the value, and merges it once a second level writes the attribute
+  if (record?.template) {
+    hostWritesAttribute(element, name) ? state = createAttributeState(element, name) : keepTemplateValue(record, attribute, value);
+  }
+
+  state ? setAttributeOpinion(element, state, attribute, 0, value) : writeAttribute(element, name, value);
+}
+
+/**
+ * Removes the value a template bound to an attribute of an element (see {@link writeSharedAttribute}): the state of the
+ * attribute writes again the value of the sources below, if it is merged, otherwise the attribute is removed.
+ *
+ * @param element - The element.
+ * @param attribute - The attribute.
+ */
+export function removeSharedAttribute(element: Element, attribute: RenderElementAttribute): void {
+  const state = attribute.shared ? getAttributeState(element, attribute.name) : undefined;
+  state ? removeAttributeOpinion(element, state, attribute) : element.removeAttribute(attribute.name);
 }
 
 /**
@@ -347,6 +374,6 @@ function writeResolved(element: Element, name: string, before: unknown, value: u
 
   const text = _attributeValue(name, value);
   if (element.getAttribute(name) !== text) {
-    text === null ? element.removeAttribute(name) : element.setAttribute(name, text);
+    text === null ? element.removeAttribute(name) : setAttributeText(element, name, text);
   }
 }

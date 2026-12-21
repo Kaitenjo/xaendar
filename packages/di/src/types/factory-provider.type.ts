@@ -11,7 +11,8 @@ import type { SingleTarget } from './single-target.type';
 export type FactoryProvider<Value> = ((SingleTarget<Value> & {
   /**
    * Creates the value. It receives the node providing it: the element declaring the provider, so that a value can be
-   * taken from it, or the document for a provider of the root.
+   * taken from it, the document for a provider of the root, or the injector for one of an injector out of the DOM
+   * (see `createInjector`), which holds its `parentNode` and `ownerDocument`.
    */
   readonly factory: (owner: Node) => NoInfer<Value>;
 }) | (MultipleTarget<Value> & {

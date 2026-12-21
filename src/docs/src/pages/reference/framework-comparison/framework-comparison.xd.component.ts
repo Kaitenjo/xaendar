@@ -19,14 +19,14 @@ import results from './framework-comparison.results.json';
 export class ReferenceFrameworkComparisonPage extends PageElement {
   /**
    * The pages of the comparison, in the order of the columns of the tables: the name of the framework, its figures,
-   * and the page relative to the documentation site (its folder under `src/docs/comparison`, built into
+   * and the page from the root of the site (its folder under `src/docs/comparison`, built into
    * `public/comparison`). The file is named, since the dev server answers a folder with the documentation itself.
    */
   public readonly frameworks = [
-    { label: 'Angular', figures: results.pages.angular, src: 'comparison/angular/index.html' },
-    { label: 'Lit', figures: results.pages.lit, src: 'comparison/lit/index.html' },
-    { label: 'React', figures: results.pages.react, src: 'comparison/react/index.html' },
-    { label: 'Xaendar', figures: results.pages.xaendar, src: 'comparison/xaendar/index.html' }
+    { label: 'Angular', figures: results.pages.angular, src: '/comparison/angular/index.html' },
+    { label: 'Lit', figures: results.pages.lit, src: '/comparison/lit/index.html' },
+    { label: 'React', figures: results.pages.react, src: '/comparison/react/index.html' },
+    { label: 'Xaendar', figures: results.pages.xaendar, src: '/comparison/xaendar/index.html' }
   ] as const;
 
   /**

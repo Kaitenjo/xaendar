@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core",
+    "build-tools"
+  ],
+  "en": "An `@import … from './button'` whose `button` is a folder with an `index.ts` now resolves to that file, in the build and in the editor, instead of failing to find the module.",
+  "it": "Un `@import … from './button'` in cui `button` è una cartella con un `index.ts` viene ora risolto su quel file, sia nella build sia nell'editor, invece di non trovare il modulo."
+}

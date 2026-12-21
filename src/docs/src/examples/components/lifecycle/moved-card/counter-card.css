@@ -1,0 +1,10 @@
+:host {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, #6750a4 15%, transparent);
+}
+
+p {
+  margin: 0 0 0.4rem;
+}

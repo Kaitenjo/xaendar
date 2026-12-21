@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "`createComponent` and `createFixture` now throw for an input bound as `condition` or an event named `condition`, which they silently read as the condition of their group: give the input an alias, or listen to the event with `addEventListener`.",
+  "it": "`createComponent` e `createFixture` ora lanciano un errore per un input legato come `condition` o un evento chiamato `condition`, che leggevano silenziosamente come la condizione del loro gruppo: dai un alias all'input, o ascolta l'evento con `addEventListener`."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "Queries no longer stop updating, in every component, after `@@portal` moves an element into the shadow root of a component that has no queries; before a `TypeError` broke their observer.",
+  "it": "Le query non smettono più di aggiornarsi, in tutti i componenti, dopo che `@@portal` sposta un elemento nello shadow root di un componente senza query; prima un `TypeError` bloccava il loro observer."
+}

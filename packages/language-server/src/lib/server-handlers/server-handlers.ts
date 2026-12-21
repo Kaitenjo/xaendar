@@ -1,7 +1,8 @@
 import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
-import { basename } from 'node:path';
+import { stat } from 'node:fs/promises';
+import { basename, dirname, relative, sep } from 'node:path';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
-import { type CodeAction, CodeActionKind, type CodeActionParams, type CompletionItem, type CompletionParams, type Connection, type DefinitionParams, type Diagnostic, DiagnosticSeverity, DiagnosticTag, type DidChangeWatchedFilesParams, type DocumentFormattingParams, FileChangeType, type Hover, type HoverParams, type InitializeParams, type InitializeResult, InsertTextFormat, type LocationLink, MarkupKind, type SemanticTokens, SemanticTokensBuilder, type SemanticTokensParams, type TextDocuments, TextDocumentSyncKind, type TextEdit } from 'vscode-languageserver/node';
+import { type CodeAction, CodeActionKind, type CodeActionParams, type CompletionItem, type CompletionParams, type Connection, type DefinitionParams, type Diagnostic, DiagnosticSeverity, DiagnosticTag, DidChangeWatchedFilesNotification, type DidChangeWatchedFilesParams, type DocumentFormattingParams, FileChangeType, type FileSystemWatcher, type Hover, type HoverParams, type InitializeParams, type InitializeResult, InsertTextFormat, type LocationLink, MarkupKind, type SemanticTokens, SemanticTokensBuilder, type SemanticTokensParams, type TextDocuments, TextDocumentSyncKind, type TextEdit, WatchKind, type WorkspaceFoldersChangeEvent } from 'vscode-languageserver/node';
 import { COMPONENT_FILE_SUFFIX, TemplateRegistry } from '../template-registry/template-registry';
 import type { DocumentAnalysis } from '../types/document-analysis.type';
 import { Debouncer } from '../utils/debounce/debounce.utils';
@@ -21,6 +22,29 @@ const TYPESCRIPT_SUFFIX = '.ts';
  * The configuration file of a Xaendar project, whose `customElements` patterns change how the templates are checked.
  */
 const XAENDAR_CONFIG_FILE = 'xaendar.json';
+
+/**
+ * The configuration files of a TypeScript project, whose compiler options the templates are checked with.
+ */
+const PROJECT_CONFIG_FILE = /^[jt]sconfig.*\.json$/;
+
+/**
+ * The files a `@WebComponent` decorator leads to: the templates and the stylesheets.
+ */
+const DECORATOR_FILE = /\.(html|css|scss|sass|less)$/;
+
+/**
+ * The files and the folders the server asks the client to watch.
+ */
+const WATCHERS: FileSystemWatcher[] = [
+  // The client reports a folder created, moved or deleted alone, not the files it holds
+  { globPattern: '**/*', kind: WatchKind.Create | WatchKind.Delete },
+  { globPattern: '**/*.ts', kind: WatchKind.Change },
+  { globPattern: '**/*.{html,css,scss,sass,less}', kind: WatchKind.Change },
+  { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: WatchKind.Change },
+  { globPattern: '**/tsconfig*.json', kind: WatchKind.Change },
+  { globPattern: '**/jsconfig*.json', kind: WatchKind.Change }
+];
 
 /**
  * Milliseconds a template waits, after the last change, before being validated again.
@@ -50,7 +74,7 @@ export class XaendarLanguageServer {
   /**
    * The validations of the templates pending while the user is typing, keyed by URI.
    */
-  private readonly _validations = new Debouncer(VALIDATION_DELAY);
+  private readonly _validations = new Debouncer(VALIDATION_DELAY, error => this._logError(error));
   /**
    * The last analysis of each open template, keyed by URI.
    */
@@ -63,6 +87,15 @@ export class XaendarLanguageServer {
    * Whether the client answers the requests for its settings.
    */
   private _hasConfiguration = false;
+  /**
+   * Whether the client watches the files the server asks for: without it the components of a template are looked for
+   * next to it when the index has none.
+   */
+  private _watchesFiles = false;
+  /**
+   * Whether the client reports the workspace folders added and removed.
+   */
+  private _reportsWorkspaceFolders = false;
 
   /**
    * Creates the server.
@@ -87,8 +120,9 @@ export class XaendarLanguageServer {
     connection.onDocumentFormatting(params => this.onDocumentFormatting(params));
     connection.languages.semanticTokens.on(params => this.onSemanticTokens(params));
     connection.onShutdown(() => this.onShutdown());
-    this._documents.onDidChangeContent(({ document }) => this.onDidChangeContent(document));
-    this._documents.onDidClose(({ document }) => this.onDidClose(document));
+    // The documents drop the promises of their listeners: a rejection nobody catches would end the process
+    this._documents.onDidChangeContent(({ document }) => this.onDidChangeContent(document).catch(error => this._logError(error)));
+    this._documents.onDidClose(({ document }) => this.onDidClose(document).catch(error => this._logError(error)));
     this._documents.listen(connection);
     connection.listen();
   }
@@ -102,6 +136,8 @@ export class XaendarLanguageServer {
   public onInitialize({ workspaceFolders, rootUri, capabilities }: InitializeParams): InitializeResult {
     this._workspaceRoots = workspaceFolders?.map(({ uri }) => fromUri(uri)) ?? (rootUri ? [fromUri(rootUri)] : []);
     this._hasConfiguration = !!capabilities?.workspace?.configuration;
+    this._watchesFiles = !!capabilities?.workspace?.didChangeWatchedFiles?.dynamicRegistration;
+    this._reportsWorkspaceFolders = !!capabilities?.workspace?.workspaceFolders;
 
     return {
       capabilities: {
@@ -114,27 +150,72 @@ export class XaendarLanguageServer {
         semanticTokensProvider: {
           legend: { tokenTypes: [...TEMPLATE_SEMANTIC_TOKEN_TYPES], tokenModifiers: [...TEMPLATE_SEMANTIC_TOKEN_MODIFIERS] },
           full: true
-        }
+        },
+        workspace: { workspaceFolders: { supported: true, changeNotifications: true } }
       }
     };
   }
 
   /**
-   * Indexes the components of the workspace, then validates the templates already open.
+   * Asks the client to watch the files and the folders, follows the workspace folders, indexes the components of the
+   * workspace, then validates the templates already open, also when the indexing fails.
    */
   public async onInitialized(): Promise<void> {
-    await this._registry.build(this._workspaceRoots);
+    try {
+      if (this._reportsWorkspaceFolders) {
+        this._connection.workspace.onDidChangeWorkspaceFolders(event => this.onDidChangeWorkspaceFolders(event).catch(error => this._logError(error)));
+      }
+
+      if (this._watchesFiles) {
+        await this._connection.client.register(DidChangeWatchedFilesNotification.type, { watchers: WATCHERS });
+      }
+
+      await this._registry.build(this._workspaceRoots);
+    } finally {
+      this._scheduleOpenTemplatesValidation();
+    }
+  }
+
+  /**
+   * Indexes the components of the workspace folders added, forgets the ones of the folders removed, and validates the
+   * open templates again.
+   *
+   * @param event - The folders added and removed.
+   */
+  public async onDidChangeWorkspaceFolders({ added, removed }: WorkspaceFoldersChangeEvent): Promise<void> {
+    for (let i = 0; i < removed.length; i++) {
+      const folder = fromUri(removed[i].uri);
+      this._workspaceRoots = this._workspaceRoots.filter(root => root !== folder);
+      this._registry.removeFolder(folder);
+    }
+
+    for (let i = 0; i < added.length; i++) {
+      const folder = fromUri(added[i].uri);
+      this._workspaceRoots.push(folder);
+      await this._registry.indexFolder(folder);
+    }
+
     this._scheduleOpenTemplatesValidation();
   }
 
   /**
-   * Validates a template again after a change, or applies the change of a TypeScript file to the templates depending on it.
+   * Validates a template again after a change, with the open templates whose analysis reads it (the `exportparts` of
+   * the components it is the template of), or applies the change of a TypeScript file to the templates depending on it.
+   * Both are read with their unsaved text (`setDocumentOverlay`). A document that is not a file on disk, such as the
+   * copy of a file a diff shows (`git:`), is left out: its text would replace the one of the file.
    *
    * @param document - The changed document.
    */
   public async onDidChangeContent(document: TextDocument): Promise<void> {
+    if (!isFile(document)) {
+      return;
+    }
+
     if (isTemplate(document)) {
+      const fileName = fromUri(document.uri);
+      setDocumentOverlay(fileName, document.getText());
       this._scheduleValidation(document.uri);
+      this._scheduleDependentTemplates(normalizeFileName(fileName));
     } else {
       const fileName = fromUri(document.uri);
       setDocumentOverlay(fileName, document.getText());
@@ -143,15 +224,23 @@ export class XaendarLanguageServer {
   }
 
   /**
-   * Forgets a closed template, or reads the file on disk again for a closed TypeScript file.
+   * Forgets a closed template, whose file on disk the open templates reading it read again, or reads the file on disk
+   * again for a closed TypeScript file. A document that is not a file on disk is left out, as by `onDidChangeContent`.
    *
    * @param document - The closed document.
    */
   public async onDidClose(document: TextDocument): Promise<void> {
+    if (!isFile(document)) {
+      return;
+    }
+
     if (isTemplate(document)) {
+      const fileName = fromUri(document.uri);
       this._validations.cancel(document.uri);
       this._analyses.delete(document.uri);
-      removeTemplateAnalysis(fromUri(document.uri));
+      removeTemplateAnalysis(fileName);
+      removeDocumentOverlay(fileName);
+      this._scheduleDependentTemplates(normalizeFileName(fileName));
       await this._connection.sendDiagnostics({ uri: document.uri, diagnostics: [] });
     } else {
       const fileName = fromUri(document.uri);
@@ -164,8 +253,9 @@ export class XaendarLanguageServer {
 
   /**
    * Applies the changes of the TypeScript files watched by the client to the templates depending on them, the changes
-   * of a `xaendar.json` to every open template, and the ones of the other files, the templates and the stylesheets a
-   * decorator can lead to, to every open component file.
+   * of a `xaendar.json` or of a `tsconfig.json` to every open template, the folders created and deleted to the index,
+   * and the changes of the other files, the templates and the stylesheets a decorator can lead to, to every open
+   * component file, and the ones of a template to the open templates whose analysis reads it.
    *
    * @param params - The changes.
    */
@@ -180,7 +270,21 @@ export class XaendarLanguageServer {
         continue;
       }
 
+      if (PROJECT_CONFIG_FILE.test(basename(fileName))) {
+        // The analyses made with its former options hold a language service the next analysis disposes
+        this._analyses.clear();
+        this._scheduleOpenTemplatesValidation();
+        this._scheduleOpenComponentsValidation();
+        continue;
+      }
+
       if (!fileName.endsWith(TYPESCRIPT_SUFFIX)) {
+        if (DECORATOR_FILE.test(fileName)) {
+          this._scheduleDependentTemplates(normalizeFileName(fileName));
+        } else {
+          await this._onFolderChanged(fileName, type);
+        }
+
         this._scheduleOpenComponentsValidation();
         continue;
       }
@@ -400,7 +504,13 @@ export class XaendarLanguageServer {
     this._validations.cancel(uri);
     const document = this._documents.get(uri);
     const templatePath = fromUri(uri);
-    const components = this._registry.resolve(templatePath);
+    let components = this._registry.resolve(templatePath);
+    if (document && !components && !this._watchesFiles) {
+      // The client reports neither the component files created nor the ones changed on disk
+      await this._registry.indexFolder(dirname(templatePath), false);
+      components = this._registry.resolve(templatePath);
+    }
+
     if (!document || !components) {
       await this._connection.sendDiagnostics({ uri, diagnostics: [] });
       return undefined;
@@ -479,6 +589,15 @@ export class XaendarLanguageServer {
   }
 
   /**
+   * Logs in the output of the client an error thrown while handling a document, instead of ending the process.
+   *
+   * @param error - The error.
+   */
+  private _logError(error: unknown): void {
+    this._connection.console.error(`Xaendar: ${error instanceof Error ? error.stack : String(error)}`);
+  }
+
+  /**
    * Converts definitions into the locations of the client, reading the files not open in the editor from disk.
    *
    * @param definitions - The definitions.
@@ -541,7 +660,17 @@ export class XaendarLanguageServer {
       await this._registry.index(fileName);
     }
 
-    const key = normalizeFileName(fileName);
+    this._scheduleDependentTemplates(normalizeFileName(fileName));
+    this._scheduleOpenComponentsValidation();
+  }
+
+  /**
+   * Validates again the open templates depending on a file: the ones whose last analysis lists it in its `dependencies`,
+   * and the ones of the components it declares.
+   *
+   * @param key - The normalized path of the file (see `normalizeFileName`).
+   */
+  private _scheduleDependentTemplates(key: string): void {
     const templates = this._documents.all().filter(isTemplate);
     for (let i = 0; i < templates.length; i++) {
       const document = templates[i];
@@ -561,8 +690,36 @@ export class XaendarLanguageServer {
         this._scheduleValidation(document.uri);
       }
     }
+  }
 
-    this._scheduleOpenComponentsValidation();
+  /**
+   * Applies to the index a folder created or deleted, a move or a rename being both: the client reports the folder alone,
+   * not the files it holds. The other files reported change nothing, and so do the folders the index leaves out, such as
+   * `node_modules` and the hidden ones.
+   *
+   * @param path - The path of the folder.
+   * @param type - The change.
+   */
+  private async _onFolderChanged(path: string, type: FileChangeType): Promise<void> {
+    if (type === FileChangeType.Deleted) {
+      if (this._registry.removeFolder(path)) {
+        this._scheduleOpenTemplatesValidation();
+      }
+    } else if (type === FileChangeType.Created && this._isIndexed(path) && await isDirectory(path)) {
+      await this._registry.indexFolder(path);
+      this._scheduleOpenTemplatesValidation();
+    }
+  }
+
+  /**
+   * Tells whether the index covers a path: inside a workspace folder, outside `node_modules`, `dist` and the hidden
+   * folders.
+   *
+   * @param path - The path.
+   * @returns `true` if the index covers it.
+   */
+  private _isIndexed(path: string): boolean {
+    return this._workspaceRoots.some(root => relative(root, path).split(sep).every(segment => !segment.startsWith('.') && segment !== 'node_modules' && segment !== 'dist'));
   }
 
   /**
@@ -594,6 +751,26 @@ export class XaendarLanguageServer {
   private _scheduleValidation(uri: string): void {
     this._validations.schedule(uri, () => this.validate(uri));
   }
+}
+
+/**
+ * Tells whether a path is a directory.
+ *
+ * @param path - The path.
+ * @returns `true` if it is a directory, `false` if it is something else or nothing.
+ */
+async function isDirectory(path: string): Promise<boolean> {
+  return stat(path).then(stats => stats.isDirectory(), () => false);
+}
+
+/**
+ * Tells whether a document is a file on disk, not a copy a client shows under another scheme, such as `git:`.
+ *
+ * @param document - The document.
+ * @returns `true` if the document is a file.
+ */
+function isFile(document: TextDocument): boolean {
+  return document.uri.startsWith('file:');
 }
 
 /**

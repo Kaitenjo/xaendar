@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "An event handler headed by `this` or `super` (`(click)=\"this.save()\"`) is now a compile error explaining that templates read the members of the component by their name, instead of compiling to code calling `this.this.save()`.",
+  "it": "Un handler di evento che inizia con `this` o `super` (`(click)=\"this.save()\"`) ora è un errore di compilazione che spiega che i template leggono i membri del componente per nome, invece di compilare in codice che chiama `this.this.save()`."
+}

@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "The router renders on the server the route of the URL `renderPage` of `@xaendar/ssr` receives, reading the base of the page: its guards and preloads run with the signal of the page, a redirect answers `302` and its `location` without rendering a route, a guard refusing `403`, no route `404`, an error page `404` for `notFound()` and `500` for another error, else the `status` of the innermost route declaring one (new field of `ViewRoute`, `404` for a `**` route) or `200`; the title of the routes becomes the `title` of the response. A status the entry set is kept.",
+  "it": "Il router renderizza sul server la route dell'URL che riceve `renderPage` di `@xaendar/ssr`, leggendo la base della pagina: guard e preload girano con il signal della pagina, un redirect risponde `302` con la sua `location` senza renderizzare una route, una guard che rifiuta `403`, nessuna route `404`, una pagina d'errore `404` per `notFound()` e `500` per un altro errore, altrimenti lo `status` della route più interna che ne dichiara uno (nuovo campo di `ViewRoute`, `404` per una route `**`) o `200`; il titolo delle route diventa il `title` della risposta. Uno status impostato dall'entry resta."
+}

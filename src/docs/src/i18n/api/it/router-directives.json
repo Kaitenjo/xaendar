@@ -1,0 +1,58 @@
+{
+  "RouterLinkDirective": {
+    "summary": "<code>@@routerLink</code>: rende un elemento un link a una route del <a href=\"/it/reference/api/router/Router\"><code>Router</code></a>, con la sua classe attiva e <code>aria-current</code>.",
+    "description": "<p>L’equivalente di <code>routerLink</code> e <code>routerLinkActive</code> di Angular, in un pacchetto a sé così che <code>@xaendar/router</code> resti indipendente da <code>@xaendar/core</code>: <code>npm install @xaendar/router-directives</code>, poi <code>@import { RouterLinkDirective } from '@xaendar/router-directives'</code> nel template.</p><p>Su un <code>&lt;a&gt;</code> (o un <code>&lt;area&gt;</code>) scrive l’<code>href</code> del target con <a href=\"/it/reference/api/router/Router\"><code>router.href()</code></a>, base dell’applicazione e query incluse. Il link resta un link: si apre in una nuova scheda, si copia, viene indicizzato, e il router intercetta la sua navigazione nella pagina come per qualsiasi <code>&lt;a href&gt;</code>. Un click con <code>Ctrl</code>, <code>Meta</code>, <code>Shift</code> o <code>Alt</code>, un <code>target</code> o un <code>download</code> restano al browser.</p><p>Finché il suo target è attivo (anche i percorsi sotto di esso, salvo <code>exact</code>) l’elemento riceve <code>activeClass</code>; finché il target è la pagina corrente, <code>aria-current=\"page\"</code>. Un target della pagina corrente (<code>?…</code>, <code>#…</code>) non è mai attivo. Tutto viene scritto come attributi host di una direttiva: il template che renderizza l’elemento vince su di essi, così un <code>href</code> o un <code>aria-current</code> legati lì restano.</p>",
+    "members": {
+      "to": "<p>Il target, come lo prende <code>router.navigate()</code>: un percorso dalla radice dell’applicazione (<code>/users/42</code>), oppure <code>?…</code>/<code>#…</code> risolti sull’URL corrente. <code>null</code>, il predefinito, non fa alcun link: niente <code>href</code>, niente ruolo, click ignorati.</p><p>Una volta che l’applicazione registra la sua tabella (<a href=\"/it/reference/api/router/Register\"><code>Register</code></a>), una destinazione che non corrisponde a nessuna route è un errore del template: la direttiva è generica sul suo <code>to</code> (<code>const To</code>), e il compilatore tipizza un valore statico come il suo letterale, quindi <code>to=\"/user/42\"</code> è controllato come lo è un binding <code>to=\"{`/users/${id}`}\"</code> (<a href=\"/it/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>).</p>",
+      "query": "<p>La query aggiunta a quella del target, che vince su di essa; i valori <code>null</code> e <code>undefined</code> vengono tralasciati.</p>",
+      "queryHandling": "<p>Come viene trattata la query dell’URL corrente: <code>replace</code> (il predefinito), <code>merge</code> o <code>preserve</code>.</p>",
+      "data": "<p>Lo stato della voce di cronologia, clonabile, che <code>router.data()</code> restituisce: un link non può portarlo, quindi un click semplice naviga con <code>router.navigate()</code>.</p>",
+      "replace": "<p>Se la navigazione sostituisce la voce corrente della cronologia invece di aggiungerne una. <code>false</code> di default.</p>",
+      "force": "<p>Se la navigazione avviene anche verso l’URL corrente, ricreando gli elementi delle sue route. <code>false</code> di default.</p>",
+      "viewTransition": "<p>Se la navigazione avviene in una view transition: <code>undefined</code>, il predefinito, per quanto dice <code>withViewTransitions()</code>: il router anima solo con quella funzionalità.</p>",
+      "scroll": "<p><code>'preserve'</code> lascia lo scroll dov’è, come fa un cambio di lingua; <code>'auto'</code>, il predefinito, lascia che il router scorra in cima o al frammento.</p>",
+      "activeClass": "<p>Le classi date all’elemento finché il suo target è attivo, separate da spazi. Nessuna di default.</p>",
+      "exact": "<p>Se solo il target stesso rende attivo l’elemento, non i percorsi sotto di esso. <code>false</code> di default, così il link di una sezione resta attivo sulle sue pagine.</p>",
+      "matchQuery": "<p>Se l’elemento è attivo solo mentre l’URL mostrato contiene anche la query del link, ogni parametro con tutti i suoi valori, e il suo frammento quando ne ha uno; l’URL può contenere altro. Per ciò che una query distingue: tab (<code>to=\"?tab=posts\"</code>, una destinazione della pagina corrente è allora attiva), filtri, le pagine di una lista. <code>false</code> di default: decide il solo percorso, e una destinazione <code>?…</code> o <code>#…</code> non è mai attiva.</p>",
+      "ariaCurrent": "<p>L’<code>aria-current</code> dell’elemento finché il suo target è la pagina corrente (esattamente, mai un percorso sotto di esso): <code>'page'</code> di default, un altro valore (<code>'location'</code>, <code>'step'</code>) o <code>null</code> per nessuno.</p>",
+      "onInit": "<p>Trova il router dell’elemento con <code>@xaendar/di</code>, prima che vengano scritti gli attributi host: nel browser e sul server.</p>"
+    },
+    "usage": {
+      "links": {
+        "title": "Un menu",
+        "body": "<p>Ogni link riceve il suo <code>href</code>, <code>active</code> finché la sua sezione è mostrata e <code>aria-current=\"page\"</code> sulla sua pagina: la home con <code>exact</code>, perché ogni percorso sta sotto <code>/</code>.</p>"
+      },
+      "options": {
+        "title": "Le opzioni di una navigazione",
+        "body": "<p><code>data</code>, <code>replace</code>, <code>force</code>, <code>viewTransition</code> e <code>scroll: 'preserve'</code> non si possono scrivere in un <code>href</code>: con una di esse un click semplice viene annullato e <code>router.navigate()</code> le applica. Un click che apre una nuova scheda apre comunque l’<code>href</code>, senza di esse. Un link che cambia solo la query, come una pagina successiva, ha come target <code>?</code> con <code>queryHandling: 'merge'</code>: la classe attiva e <code>aria-current</code> ignorano la query, quindi un link a <code>router.path()</code> verrebbe marcato come la pagina corrente, mentre un target <code>?…</code> non è mai attivo.</p>"
+      },
+      "elements": {
+        "title": "Un elemento che non è un link",
+        "body": "<p>Su qualsiasi altro elemento la direttiva non scrive un <code>href</code> ma <code>role=\"link\"</code> e <code>tabindex=\"0\"</code>, e naviga con un click o con <code>Invio</code> come un link: <code>Ctrl</code>, <code>Meta</code>, <code>Shift</code> o il tasto centrale aprono il target in una nuova scheda o finestra, e un pulsante, un campo o un link dentro l’elemento tiene i suoi click e i suoi tasti. Scegli un elemento senza un ruolo proprio, come una card: <code>role=\"link\"</code> cancellerebbe il significato di una riga di una tabella o di un elemento di una lista, per cui va meglio un <code>&lt;a&gt;</code> al suo interno. Preferisci un <code>&lt;a&gt;</code> ovunque vada bene: un link HTML si copia, si apre e viene indicizzato da solo.</p>"
+      },
+      "server": {
+        "title": "Sul server e senza Navigation API",
+        "body": "<p>Il server scrive nella pagina l’<code>href</code>, la classe attiva e <code>aria-current</code>: i link funzionano prima dell’idratazione, caricando la loro pagina. Dove il router non parte (un browser senza Navigation API) i link restano al browser, e un elemento che non è un link carica la pagina del suo target.</p>"
+      }
+    }
+  },
+  "PrefetchDirective": {
+    "summary": "<code>@@prefetch</code>: carica la pagina di un link prima che venga seguito, quando il puntatore ci resta sopra o quando entra nella vista.",
+    "description": "<p>Chiama <a href=\"/it/reference/api/router/prefetch\"><code>prefetch()</code></a> di <code>@xaendar/router</code> per l’URL del suo elemento: il codice delle route lazy a cui corrisponde e, con <code>preloads</code>, i valori che precaricano, così che il clic mostri subito la pagina. <code>@import { PrefetchDirective } from '@xaendar/router-directives'</code> nel template, accanto a <code>@@routerLink</code> o su un semplice <code>&lt;a href&gt;</code>: legge l’<code>href</code> dell’elemento quando carica, base dell’applicazione compresa.</p><p>Nulla viene caricato per un lettore che chiede di risparmiare dati (<code>navigator.connection.saveData</code>), per un URL fuori dall’applicazione, né sul server. Nessuna guard viene chiamata, e nulla di ciò che carica fa fallire la pagina: vedi <code>prefetch()</code>.</p>",
+    "members": {
+      "on": "<p>Quando caricare. <code>hover</code>, il default: dopo che il puntatore è rimasto 80 ms sull’elemento, e subito quando prende il focus o un dito lo tocca. <code>visible</code>: appena l’elemento entra nella vista (un <code>IntersectionObserver</code>), una volta per connessione; da riservare ai pochi link che quasi tutti i lettori seguono.</p>",
+      "to": "<p>Il target, come lo accetta <code>router.navigate()</code>, per un elemento senza <code>href</code> (una card con <code>@@routerLink</code>). <code>null</code>, il default, legge l’<code>href</code> dell’elemento.</p><p>Controllata rispetto alla tabella registrata come il <code>to</code> di <code>@@routerLink</code> (<a href=\"/it/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>).</p>",
+      "preloads": "<p>Se le route precaricano anche i loro valori (<code>withGuards()</code>), che la navigazione poi prende: <code>false</code> per default. I loro preload girano prima di qualsiasi guard: da lasciare spento per una route il cui preload conta sulle sue guard.</p>"
+    },
+    "usage": {
+      "links": {
+        "title": "Link caricati in anticipo",
+        "body": "<p>Su un link di <code>@@routerLink</code>, su un link semplice con i valori della sua route, su un link caricato appena viene visto, e su un elemento che non è un link.</p>"
+      }
+    }
+  },
+  "PrefetchTrigger": {
+    "summary": "Quando <code>@@prefetch</code> carica ciò che il suo link mostra.",
+    "description": "<p><code>hover</code>: il puntatore che resta sul link, il focus o un tocco. <code>visible</code>: il link che entra nella vista. L’input <code>on</code> di <a href=\"/it/reference/api/router-directives/PrefetchDirective\"><code>PrefetchDirective</code></a>.</p>"
+  }
+}

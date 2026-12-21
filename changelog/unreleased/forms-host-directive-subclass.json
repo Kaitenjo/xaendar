@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "`FormFieldDirective` now accepts a component whose host directive is a subclass of `FormAssociatedDirective`, instead of throwing that it is not a field.",
+  "it": "`FormFieldDirective` ora accetta un componente la cui host directive è una sottoclasse di `FormAssociatedDirective`, invece di lanciare un errore perché non è un campo."
+}

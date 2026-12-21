@@ -1,4 +1,4 @@
-/* The page around the application, the same for the four frameworks */
+/* The page around the application, the same for every framework */
 html { color-scheme: light; }
 body {
   margin: 0;

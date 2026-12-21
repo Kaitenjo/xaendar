@@ -23,6 +23,16 @@ describe('compile', () => {
     vi.restoreAllMocks();
   });
 
+  it('compiles a template with the i18n markers as the same template without them', async () => {
+    const marked = '<h1 i18n="a|b@@c">Hello, { name() }!</h1><button i18n.title="Close it" title="Close" type="button" i18n>Go <b>on</b></button><a-b i18n.title="d" title="x"><i i18n>Text</i></a-b>';
+    const plain = '<h1>Hello, { name() }!</h1><button title="Close" type="button">Go <b>on</b></button><a-b title="x"><i>Text</i></a-b>';
+    const { javascript, typescript } = await compile(marked, { baseDir: '/base', signals: ['name'], customElements: ['a-b'], cache: createCache() });
+    const expected = await compile(plain, { baseDir: '/base', signals: ['name'], customElements: ['a-b'], cache: createCache() });
+
+    expect(javascript).toBe(expected.javascript);
+    expect(typescript.text).toBe(expected.typescript.text);
+  });
+
   it('generates only javascript when no base directory is provided', async () => {
     const result = await compile('hello', { signals: [], cache: createCache() });
     expect(result).toContain('function render(nodeStrategy) {');
@@ -30,11 +40,18 @@ describe('compile', () => {
 
   it('generates only the type-check result when signals are not provided', async () => {
     const cache = createCache();
-    const result = await compile('@import { A, default } from \'./a\'\n{heading}', { baseDir: '/base', cache });
+    const result = await compile('@import { A, default as D } from \'./a\'\n{heading}', { baseDir: '/base', cache });
 
     expect(result).toMatchObject({ text: 'function typeCheck() {\n  root.heading;\n}' });
     expect(cache.getImport).toHaveBeenCalledWith('A', 'A', '/base', './a');
-    expect(cache.getImport).toHaveBeenCalledWith('default', 'default', '/base', './a');
+    expect(cache.getImport).toHaveBeenCalledWith('default', 'D', '/base', './a');
+  });
+
+  it('imports the module an @import names with escapes, read as JavaScript reads the string', async () => {
+    const cache = createCache();
+    await compile('@import { A } from \'./\\u0061\';\n<p>{ A }</p>', { baseDir: '/base', cache });
+
+    expect(cache.getImport).toHaveBeenCalledWith('A', 'A', '/base', './a');
   });
 
   it('compiles the custom elements of other libraries matching the customElements patterns like native elements', async () => {
@@ -42,7 +59,7 @@ describe('compile', () => {
     const { javascript, typescript } = await compile(template, { baseDir: '/base', signals: [], customElements: ['sl-*'], cache: createCache() });
 
     expect(javascript).toContain('unbind: _removeAttribute');
-    expect(typescript.text).toContain('let $event!: (HTMLElementEventMap extends { \'sl-click\': infer Event } ? Event : any);');
+    expect(typescript.text).toContain('let $event!: (globalThis.HTMLElementEventMap extends { \'sl-click\': infer Event } ? Event : any);');
     await expect(compile(template, { signals: [], customElements: ['sl-*'], cache: createCache() })).resolves.toContain('unbind: _removeAttribute');
     await expect(compile(template, { baseDir: '/base', customElements: ['sl-*'], cache: createCache() })).resolves.toMatchObject({ text: expect.stringContaining('sl-click') });
   });
@@ -103,9 +120,9 @@ describe('compile', () => {
     const cache = { ...createCache(), getOrInsert: vi.fn(async () => ({ ...component, properties: new Map([['href', { name: 'href' }]]) }) as never) };
 
     const checked = await compile(template, { signals: [], cache });
-    expect(checked).toMatch(/name: 'href',\s+value: a0\$href,\s+url: true,/);
-    expect(checked).toMatch(/name: 'formAction',\s+value: a0\$attr_formAction,\s+url: true,/);
-    expect(checked).toMatch(/name: 'src',\s+value: a0\$src,\s+url: true,/);
+    expect(checked).toMatch(/name: 'href',\s+value: a0\$href,\s+url: _checkUrl,/);
+    expect(checked).toMatch(/name: 'formAction',\s+value: a0\$attr_formAction,\s+url: _checkUrl,/);
+    expect(checked).toMatch(/name: 'src',\s+value: a0\$src,\s+url: _checkUrl,/);
     // Neither the title, nor the static href, nor the input href of the component
     expect(checked.match(/url: /g)).toHaveLength(3);
     // The runtime checks them as the project asks: the security of the template changes nothing
@@ -116,12 +133,12 @@ describe('compile', () => {
     const template = '<iframe src="{ page }"></iframe><img src="{ page }" srcset="{ images }" /><a ping="{ tracker }"></a><link href="{ sheet }" />';
 
     const checked = await compile(template, { signals: [], cache: createCache() });
-    expect(checked).toMatch(/name: 'src',\s+value: iframe0\$src,\s+url: true,\s+resource: true,/);
-    expect(checked).toMatch(/name: 'href',\s+value: link3\$href,\s+url: true,\s+resource: true,/);
+    expect(checked).toMatch(/name: 'src',\s+value: iframe0\$src,\s+url: _checkUrl,\s+resource: true,/);
+    expect(checked).toMatch(/name: 'href',\s+value: link3\$href,\s+url: _checkUrl,\s+resource: true,/);
     expect(checked.match(/resource: /g)).toHaveLength(2);
-    expect(checked).toMatch(/name: 'src',\s+value: img1\$src,\s+url: true,\s+setter/);
-    expect(checked).toMatch(/name: 'srcset',\s+value: img1\$srcset,\s+url: true,/);
-    expect(checked).toMatch(/name: 'ping',\s+value: a2\$ping,\s+url: true,/);
+    expect(checked).toMatch(/name: 'src',\s+value: img1\$src,\s+url: _checkUrl,\s+setter/);
+    expect(checked).toMatch(/name: 'srcset',\s+value: img1\$srcset,\s+url: _checkUrl,/);
+    expect(checked).toMatch(/name: 'ping',\s+value: a2\$ping,\s+url: _checkUrl,/);
   });
 
   it('compiles the elements and the directives of a scope the template imports, by the name of the scope', async () => {
@@ -256,6 +273,20 @@ describe('compile', () => {
     expect(typescript.text).toContain('root.delete();');
   });
 
+  it('reads a name a handler writes with a Unicode escape, and $event after a spread, as the code reads them, in the generated code and the type-check alike', async () => {
+    const template = '@for (item of items; track item) {\n<button (click)="\\u0069tem.select(1)" (focus)="handlers[[...$event.path][0]](1)" (blur)="\\u0024event.preventDefault()">x</button>\n}';
+    const { javascript, typescript } = await compile(template, { baseDir: '/base', signals: [], cache: createCache() });
+
+    expect(javascript).toContain('function for0__button0$on_click(context) {\n  _read(context, 0, 5).select(1);\n}');
+    expect(javascript).toContain('function for0__button0$on_focus(context, $event) {\n  this.handlers[[...$event.path][0]](1);\n}');
+    expect(javascript).toContain('function for0__button0$on_blur(context, $event) {\n  $event.preventDefault();\n}');
+    expect(typescript.text).toContain('item.select(1);');
+    expect(typescript.text).not.toContain('root.item.select');
+    expect(typescript.text).toContain('root.handlers[[...$event.path][0]](1);');
+    expect(typescript.text).toContain('$event.preventDefault();');
+    expect(typescript.text).not.toContain('root.$event');
+  });
+
   it('compiles object literals starting an expression, shorthand properties included', async () => {
     const template = '<p title="{ {count} }">{ {count} } { { a: count }.a }</p>\n@if ({ count }.count) {\n  <i>x</i>\n}';
     const { javascript, typescript } = await compile(template, { baseDir: '/base', signals: ['count'], cache: createCache() });
@@ -277,7 +308,7 @@ describe('compile', () => {
 
     expect(multiLine.javascript).toBe(singleLine.javascript);
     expect(multiLine.typescript.text).toBe(singleLine.typescript.text);
-    expect(multiLine.javascript).toContain('name: \'class\'');
+    expect(multiLine.javascript).toContain('statics: [\'class\', \'a\']');
     expect(multiLine.typescript.text).toContain('if (root.dark) {');
   });
 
@@ -330,6 +361,13 @@ describe('parseTemplate', () => {
 
   it('throws a TemplateError for a template that cannot be parsed', () => {
     expect(() => parseTemplate('<b>')).toThrow(TemplateError);
+  });
+
+  it.each([
+    ['the character that is not a digit of a hexadecimal escape', '@import { A } from \'./\\x4g\';', 'Col 26'],
+    ['the digit taking a Unicode escape past the last code point', '@import { A } from \'./\\u{1100000}\';', 'Col 31']
+  ])('reports the escape of the path of an @import a module rejects on %s', (_name, template, column) => {
+    expect(() => parseTemplate(template)).toThrow(`[Lexer] [Ln 1, ${column}] - The path of an @import holds an escape a module rejects`);
   });
 });
 

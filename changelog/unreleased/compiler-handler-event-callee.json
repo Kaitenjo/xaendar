@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "An event handler that reads `$event` itself, as `(click)=\"$event.preventDefault()\"`, now runs, instead of throwing a `ReferenceError` at the event, and is type-checked against the event rather than the component.",
+  "it": "Un handler di evento che legge `$event` stesso, come `(click)=\"$event.preventDefault()\"`, ora funziona, invece di lanciare un `ReferenceError` all'evento, e viene controllato dal type-check contro l'evento invece che contro il componente."
+}

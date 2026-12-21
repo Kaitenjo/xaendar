@@ -12,7 +12,8 @@ await vi.hoisted(async () => {
 const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT } = await import('../utils/context/context.util');
 const { _renderElement } = await import('../utils/render-element/render-element.util');
 const { _defer } = await import('../utils/defer/defer.util');
-const { getDeferBlocks, setDeferBlockBehavior } = await import('./index');
+const { getDeferBlocks, setDeferBlockBehavior, whenStable } = await import('./index');
+const { resource } = await import('../signals/resource/resource');
 
 type Context = _Context;
 
@@ -40,6 +41,15 @@ describe('@xaendar/core/testing', () => {
     const [block] = getDeferBlocks(host());
 
     expect(block.state).toBe('placeholder');
+  });
+
+  it('lets whenStable wait for the resources loading once imported', async () => {
+    const user = resource(() => 1, () => new Promise<string>(resolve => setTimeout(() => resolve('Ada'), 5)));
+
+    await whenStable();
+
+    expect(user()).toBe('Ada');
+    user[Symbol.dispose]();
   });
 
   it('lets the tests drive the blocks by hand', async () => {

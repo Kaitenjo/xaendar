@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enterProject, findXaendarConfigPath, readProject, readXaendarConfig, resolveSsrPaths } from './xaendar-config.utils';
+import { enterProject, findXaendarConfigPath, isWorkspace, readProject, readProjectStyle, readXaendarConfig, resolveSsrPaths } from './xaendar-config.utils';
 
 /**
  * Temporary project directory the configuration is read from.
@@ -29,6 +29,35 @@ describe('readXaendarConfig()', () => {
   it('reads nothing without a xaendar.json', () => {
     expect(readXaendarConfig()).toBeUndefined();
   });
+
+  it('exits, naming the file, when it is not JSON, or a field holds a value of another type', () => {
+    const path = join(projectDir, 'xaendar.json');
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    writeFileSync(path, '{ "ssr": { "entry": "src/entry-server", } }');
+
+    expect(() => readXaendarConfig()).toThrow('process.exit');
+    // The message of JSON.parse, which tells where the file stops being JSON, differs between Node versions
+    expect(error.mock.lastCall?.[0]).toContain(`✖  Cannot read ${path}: `);
+    expect(error.mock.lastCall?.[0]).toContain('JSON');
+    writeFileSync(path, JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: '/about' } }));
+    expect(() => readXaendarConfig()).toThrow('process.exit');
+    expect(error).toHaveBeenLastCalledWith(`✖  Invalid ssr.prerender in ${path}: expected an array of strings, or true for every route of the table the entry exports.`);
+  });
+
+  it('exits, naming the file and the field, when the entry of the server is written with the extension of its module', () => {
+    const path = join(projectDir, 'xaendar.json');
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    writeFileSync(path, JSON.stringify({ ssr: { entry: 'src/entry-server.ts' } }));
+
+    expect(() => readXaendarConfig()).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Invalid ssr.entry in ${path}: expected the path of a module, without its extension.`);
+  });
 });
 
 describe('readProject()', () => {
@@ -43,6 +72,19 @@ describe('readProject()', () => {
 
   it('reads nothing without a xaendar.json up to the root of the file system', () => {
     expect(readProject(projectDir)).toBeUndefined();
+  });
+
+  it('exits, naming the file, when a field holds a value of another type', () => {
+    const nested = join(projectDir, 'src');
+    mkdirSync(nested);
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ libs: { '@acme/ui': 'libraries/ui' } }));
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(() => readProject(nested)).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Invalid libs["@acme/ui"] in ${join(projectDir, 'xaendar.json')}: expected an object.`);
   });
 });
 
@@ -68,32 +110,60 @@ describe('enterProject()', () => {
   });
 });
 
+describe('isWorkspace()', () => {
+  it('tells a project declaring a library in its libs, as a workspace', () => {
+    expect(isWorkspace({ libs: { '@acme/ui': { root: 'libraries/ui' } } })).toBe(true);
+  });
+
+  it('tells a project without libs, or whose libs declare no library, as no workspace', () => {
+    expect(isWorkspace(undefined)).toBe(false);
+    expect(isWorkspace({})).toBe(false);
+    expect(isWorkspace({ libs: {} })).toBe(false);
+  });
+});
+
+describe('readProjectStyle()', () => {
+  it('reads the style from the nearest xaendar.json, walking up from a directory of the project', () => {
+    const nested = join(projectDir, 'src', 'components');
+    mkdirSync(nested, { recursive: true });
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ generate: { components: { style: 'less' } } }));
+
+    expect(readProjectStyle(projectDir)).toBe('less');
+    expect(readProjectStyle(nested)).toBe('less');
+  });
+
+  it('defaults to css when the xaendar.json has no style, or no xaendar.json is found', () => {
+    // The temporary directory is outside any project, so no xaendar.json is found walking up from it
+    expect(readProjectStyle(projectDir)).toBe('css');
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'my-app', generate: {} }));
+    expect(readProjectStyle(projectDir)).toBe('css');
+  });
+
+  it('exits, naming the file and the field, on a style that is no format', () => {
+    const path = join(projectDir, 'xaendar.json');
+    writeFileSync(path, JSON.stringify({ generate: { components: { style: 'styl' } } }));
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(() => readProjectStyle(projectDir)).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Invalid generate.components.style in ${path}: expected one of "css", "scss", "sass", "less".`);
+  });
+});
+
 describe('resolveSsrPaths()', () => {
-  it('resolves the entry, the folder of the build of the server, dist/server by default, and the entry built there', () => {
+  it('resolves the entry and the folder of the build of the server, dist/server by default', () => {
     expect(resolveSsrPaths({ entry: 'src/entry-server' })).toEqual({
       entry: resolve(projectDir, 'src/entry-server'),
-      outDir: resolve(projectDir, 'dist/server'),
-      builtEntry: resolve(projectDir, 'dist/server/entry-server.js')
+      outDir: resolve(projectDir, 'dist/server')
     });
   });
 
   it('resolves the folder of the build the configuration gives', () => {
     expect(resolveSsrPaths({ entry: 'src\\server\\render', outDir: 'build/ssr' })).toEqual({
       entry: resolve(projectDir, 'src\\server\\render'),
-      outDir: resolve(projectDir, 'build/ssr'),
-      builtEntry: resolve(projectDir, 'build/ssr/render.js')
+      outDir: resolve(projectDir, 'build/ssr')
     });
-  });
-
-  it.each(['src/entry-server.ts', 'src/entry-server.mts', 'src/entry-server.js'])('exits when the entry %s is written with its extension', (entry) => {
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {
-      throw new Error('process.exit called');
-    });
-
-    expect(() => resolveSsrPaths({ entry })).toThrow('process.exit called');
-
-    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  Invalid ssr entry "${entry}" in xaendar.json: write it without extension.`);
-    expect(exitSpy).toHaveBeenCalledWith(1);
   });
 });

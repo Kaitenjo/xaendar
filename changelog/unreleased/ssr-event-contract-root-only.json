@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "The event contract of a server-rendered page now records only the events inside the root of the page and its shadow roots, instead of the whole document, so the listeners of other scripts on the page no longer handle an event twice when it is replayed after hydration.",
+  "it": "Il contratto degli eventi di una pagina renderizzata sul server ora registra solo gli eventi dentro la root della pagina e i suoi shadow root, invece dell'intero documento, così i listener di altri script della pagina non gestiscono più due volte un evento riprodotto dopo l'idratazione."
+}

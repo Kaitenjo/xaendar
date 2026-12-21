@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr",
+    "ssr-compiler",
+    "internals"
+  ],
+  "en": "The server rendering now escapes each text and interpolation of a raw text element (`<xmp>`, `<iframe>`, `<noembed>`, `<noframes>`) on its own, so pieces written side by side can no longer close the element and inject markup: before, `<xmp>{ a }{ b }</xmp>` with `a = '<'` and `b = '/xmp><img …>'` wrote the `<img>` into the server HTML.",
+  "it": "Il rendering sul server ora fa l'escape di ogni testo e interpolazione di un elemento raw text (`<xmp>`, `<iframe>`, `<noembed>`, `<noframes>`) separatamente, così pezzi scritti uno accanto all'altro non possono più chiudere l'elemento e iniettare markup: prima `<xmp>{ a }{ b }</xmp>` con `a = '<'` e `b = '/xmp><img …>'` scriveva l'`<img>` nell'HTML del server."
+}

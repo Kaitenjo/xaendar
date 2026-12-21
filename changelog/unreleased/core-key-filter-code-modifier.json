@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A key filter by `code` naming a modifier (`keydown.code.shiftleft`) now matches when that key is pressed; before, the modifier pressed with it ruled the event out, so it never matched.",
+  "it": "Un filtro di tasto per `code` che nomina un modificatore (`keydown.code.shiftleft`) ora corrisponde quando quel tasto viene premuto; prima il modificatore premuto insieme escludeva l'evento, quindi non corrispondeva mai."
+}

@@ -48,6 +48,40 @@ export function isInTryScope(): boolean {
 }
 
 /**
+ * Tells whether the innermost `@try` whose content renders for the first time collected a context: the content created
+ * it, so the `@try` clears it when the content throws.
+ *
+ * @param context - The context.
+ * @returns `true` when the `@try` collected it, `false` outside of any `@try`.
+ */
+export function isCollected(context: _Context): boolean {
+  return !!current && current.contexts.includes(context);
+}
+
+/**
+ * Suspends the `@try`s whose content renders for the first time, for code bound to no lifecycle they hold running
+ * meanwhile (a component `createComponent` creates without owner, or for an owner outside of them): the contexts it
+ * creates are not collected, so a content throwing later does not clear them, and its components report their errors,
+ * as the ones other code inserts.
+ *
+ * @returns The scope of the innermost `@try`, for {@link resumeTryScope}.
+ */
+export function suspendTryScope(): TryScope | undefined {
+  const scope = current;
+  current = undefined;
+  return scope;
+}
+
+/**
+ * Ends what {@link suspendTryScope} started.
+ *
+ * @param scope - What {@link suspendTryScope} returned.
+ */
+export function resumeTryScope(scope: TryScope | undefined): void {
+  current = scope;
+}
+
+/**
  * Collects a context created in the first render of the content of a `@try`, and of the ones holding it.
  *
  * @param context - The context.

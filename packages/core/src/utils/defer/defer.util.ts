@@ -7,10 +7,11 @@ import type { DeferRun } from '../../types/defer-run.type';
 import type { DeferBlockFixture } from '../../types/defer-testing/defer-block-fixture.type';
 import type { DeferBlockState } from '../../types/defer-testing/defer-block-state.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
+import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { Trigger } from '../../types/triggers/trigger.type';
-import { addCleanup, blockAnchor, blockParent, clear, containerSlot, forEachChild, forEachInline, getNodeStrategy, nodesEnd, removeCleanup } from '../context/context.util';
+import { addCleanup, blockAnchor, blockParent, clear, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, nodesEnd, removeCleanup, startBlockRender } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
-import { registerDeferBlock, testsDeferBlocks } from '../defer-testing/defer-testing.util';
+import { registerDeferBlock, rendersDeferBlocksByHand, testsDeferBlocks } from '../defer-testing/defer-testing.util';
 import { armTriggers, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
 import { reportError } from '../report-error/report-error.util';
 import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
@@ -18,7 +19,15 @@ import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
 /**
  * The elements watched by the triggers of a block none of which watches the elements of its `@placeholder`: none.
  */
-const NO_ELEMENTS: readonly Element[] = Object.freeze([]);
+const NO_ELEMENTS: readonly Element[] = /* @__PURE__ */ Object.freeze([]);
+/**
+ * The blocks whose modules loaded once, by their constant: a block rendered again finds them loaded, and shows no
+ * `@loading` while its load settles.
+ *
+ * N.B. Deliberate, to save memory: one entry per block of a template, never per instance, in a weak set, since the
+ * constant of the block is never written.
+ */
+const loadedBlocks = new WeakSet<DeferBlock>();
 
 /**
  * Renders a `@defer` block: its `@placeholder`, if any, until the first of its triggers fires, then its content, once
@@ -73,14 +82,16 @@ export function _defer(parentNode: HTMLElement, parentContext: _Context, referen
     settled: false,
     state: 'placeholder',
     loaded: undefined,
-    dispose: disposeRun
+    dispose: disposeRun,
+    suspend: suspendRun,
+    resume: resumeRun
   };
 
   addCleanup(parentContext, run);
 
   // The placeholder the server rendered is adopted
   if (block.placeholder) {
-    parentContext[slot + CONTENT] = block.placeholder(parentNode, parentContext, nodeBlock.anchor, nodeStrategy.adopt(parentNode, nodeBlock, ''));
+    renderPart(parentContext, slot, block.placeholder, parentNode, nodeBlock.anchor, nodeStrategy.adopt(parentNode, nodeBlock, ''));
   }
   nodeStrategy.close(parentNode, nodeBlock);
   // Without a minimum the time stays 0, already passed: no number is allocated for the time it is rendered at
@@ -135,6 +146,31 @@ function disposeRun(this: DeferRun): void {
 }
 
 /**
+ * Disarms the triggers of a block, as the component holding it is suspended (see `suspendScope`): an observer of the
+ * page watching its elements would hold the component for good.
+ *
+ * N.B. Deliberate, to save memory: a function of the module, as {@link disposeRun}.
+ *
+ * @param this - The block.
+ */
+function suspendRun(this: DeferRun): void {
+  disarm(this);
+}
+
+/**
+ * Arms again the triggers of a block still waiting for them, as the component holding it resumes: a timer starts over.
+ *
+ * @param this - The block.
+ */
+function resumeRun(this: DeferRun): void {
+  // Rendered by hand by the tests, it never armed them
+  if (!rendersDeferBlocksByHand()) {
+    disarm(this);
+    arm(this);
+  }
+}
+
+/**
  * Disarms the triggers of a block, the ones loading its modules included.
  *
  * @param run - The block.
@@ -149,12 +185,13 @@ function disarm(run: DeferRun): void {
 
 /**
  * Arms the triggers of a block, once the template holding it is rendered, so that the element refs they name are
- * initialized. The elements of the `@placeholder` are collected only for the triggers watching them.
+ * initialized, and again when the component holding it resumes (see `DeferRun.resume`). The elements of the `@placeholder` are collected only for the triggers watching them.
  *
  * @param run - The block.
  */
 function arm(run: DeferRun): void {
-  if (!run.active || run.fired) {
+  // Armed already by its component resuming before the microtask arming it ran
+  if (!run.active || run.fired || run.armed || run.prefetchArmed) {
     return;
   }
 
@@ -255,9 +292,37 @@ function show(run: DeferRun, next: DeferBlockState, part?: DeferBlock['error'], 
       clear(shown);
     }
 
-    const position = parentContext[slot + POSITION] as Node;
-    parentContext[slot + CONTENT] = part ? part(blockParent(position) as HTMLElement, parentContext, blockAnchor(position), CREATE_NODES, failure) : null;
+    parentContext[slot + CONTENT] = null;
+    if (part) {
+      const position = parentContext[slot + POSITION] as Node;
+      renderPart(parentContext, slot, part, blockParent(position) as HTMLElement, blockAnchor(position), CREATE_NODES, failure);
+    }
   });
+}
+
+/**
+ * Renders a part of a block into its container. A part throwing halfway is cleared, its nodes removed (see
+ * `startBlockRender`), and the container holds none: its nodes would stay when the block is removed.
+ *
+ * @param parentContext - The scope holding the block.
+ * @param slot - The first slot of the container of the block.
+ * @param part - Renders the part.
+ * @param parentNode - The node the part is rendered into.
+ * @param anchor - The node the nodes of the part are inserted before, `null` to append them.
+ * @param nodeStrategy - How the nodes of the part are got.
+ * @param failure - The error the modules failed to load with, for the `@error`.
+ */
+function renderPart(parentContext: _Context, slot: number, part: NonNullable<DeferBlock['error']>, parentNode: HTMLElement, anchor: Node | null, nodeStrategy: NodeStrategy, failure?: unknown): void {
+  const outer = startBlockRender();
+  try {
+    parentContext[slot + CONTENT] = part(parentNode, parentContext, anchor, nodeStrategy, failure);
+  } catch (error) {
+    parentContext[slot + CONTENT] = null;
+    endBlockRender(outer, true);
+    throw error;
+  }
+
+  endBlockRender(outer, false);
 }
 
 /**
@@ -267,7 +332,18 @@ function show(run: DeferRun, next: DeferBlockState, part?: DeferBlock['error'], 
  * @returns The load.
  */
 function load(run: DeferRun): Promise<unknown> {
-  return run.loaded ??= run.block.load!();
+  if (!run.loaded) {
+    run.loaded = run.block.load!();
+    // Settled before a trigger renders the content (a prefetch), the load shows no @loading
+    run.loaded.then(() => {
+      run.settled = true;
+      loadedBlocks.add(run.block);
+    }, () => {
+      run.settled = true;
+    });
+  }
+
+  return run.loaded;
 }
 
 /**
@@ -316,11 +392,11 @@ function fire(run: DeferRun): void {
     return;
   }
 
+  // Started first: a @loading throwing as it is shown at once throws to the trigger, the content still coming
+  load(run).then(() => settle(run, () => complete(run)), (failure: unknown) => settle(run, () => fail(run, failure)));
   if (block.loading) {
     at(run, Math.max(run.placeholderEnd, performance.now() + (block.loadingAfter ?? 0)), () => showLoading(run));
   }
-
-  load(run).then(() => settle(run, () => complete(run)), (failure: unknown) => settle(run, () => fail(run, failure)));
 }
 
 /**
@@ -334,12 +410,13 @@ function complete(run: DeferRun): void {
 }
 
 /**
- * Shows the `@loading` of a block, unless its modules have already loaded.
+ * Shows the `@loading` of a block, unless its modules have already loaded, by this block or by another one rendering
+ * the same block before.
  *
  * @param run - The block, which declares a `@loading`.
  */
 function showLoading(run: DeferRun): void {
-  if (!run.settled) {
+  if (!run.settled && !loadedBlocks.has(run.block)) {
     show(run, 'loading', run.block.loading);
     run.loadingEnd = performance.now() + (run.block.loadingMinimum ?? 0);
   }
@@ -381,14 +458,19 @@ function fail(run: DeferRun, failure: unknown): void {
 }
 
 /**
- * Shows a part of a block a test asks for, disarming its triggers: the content once its modules are loaded.
+ * Shows a part of a block a test asks for, disarming its triggers: the content once its modules are loaded, unless the
+ * block is destroyed meanwhile (the test over, its component removed), which then shows nothing.
  *
  * @param run - The block.
  * @param next - The part to show.
  * @param failure - The error the `@error` is rendered with.
- * @throws When the block does not declare the part.
+ * @throws When the block does not declare the part, or is destroyed: its scope cleared, it has no place to show it.
  */
 async function renderByHand(run: DeferRun, next: DeferBlockState, failure: unknown): Promise<void> {
+  if (!run.active) {
+    throw new Error(`The @defer is destroyed: it can no longer render its ${next === 'complete' ? 'content' : `@${next}`}`);
+  }
+
   run.fired = true;
   disarm(run);
   const { block } = run;
@@ -408,6 +490,9 @@ async function renderByHand(run: DeferRun, next: DeferBlockState, failure: unkno
     default:
       if (block.load) {
         await load(run);
+        if (!run.active) {
+          return;
+        }
       }
 
       show(run, next, block.content);
@@ -447,7 +532,7 @@ let watchedNode: Node | null = null;
  * a `@placeholder` renders, and the triggers keep the elements while the block waits. They are collected into this
  * array of the module, and the triggers get a copy of their exact number. Do not give them the array filled.
  */
-const collected = new Array<Element>();
+const collected = /* @__PURE__ */ new Array<Element>();
 
 /**
  * Returns the elements the part of a block shown renders where the block is: the ones its context, or a context it

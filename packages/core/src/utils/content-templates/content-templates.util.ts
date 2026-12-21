@@ -22,12 +22,12 @@ const ENTRY_SIZE = 3;
 /**
  * The attributes of a template written without any, shared by all of them.
  */
-const NO_ATTRIBUTES: Readonly<Record<string, string>> = Object.freeze({});
+const NO_ATTRIBUTES: Readonly<Record<string, string>> = /* @__PURE__ */ Object.freeze({});
 
 /**
  * The templates of a name no template is passed under, shared by every element.
  */
-export const NO_CONTENT_TEMPLATES: readonly never[] = Object.freeze([]);
+export const NO_CONTENT_TEMPLATES: readonly never[] = /* @__PURE__ */ Object.freeze([]);
 
 /**
  * Passes to the element of a component the templates written among its children (`<my-list><template row(item:

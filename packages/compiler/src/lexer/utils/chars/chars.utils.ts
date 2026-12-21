@@ -1,15 +1,17 @@
-import { A, BACKSLASH, CR, DELETE, DOLLAR, DOUBLE_QUOTE, LESS_THAN, LF, NINE, SINGLE_QUOTE, SPACE, TAB, UNDERSCORE, Z, ZERO, a, z } from '../../../costants/chars.constant';
+import { A, BACKSLASH, CR, DELETE, DOLLAR, DOUBLE_QUOTE, FF, LESS_THAN, LF, NINE, SINGLE_QUOTE, SPACE, TAB, UNDERSCORE, Z, ZERO, a, z } from '../../../costants/chars.constant';
 
 /**
- * Checks whether a string contains at least one non-whitespace character.
+ * Checks whether a text holds at least one character that is not whitespace laying out the template (see
+ * {@link isAsciiWhitespace}): a text made of nothing else is the inter-element whitespace of HTML, which the lexer drops.
  *
- * Whitespace characters include space, `\n`, `\r`, `\t`, `\f`, and `\v`.
+ * N.B. Not `/\S/`: what JavaScript calls whitespace holds characters a browser renders, a no-break space, an
+ * ideographic space, U+FEFF, and a text made of them (`<td>`, a no-break space, `</td>`) was dropped as blank.
  *
- * @param str - The string to check.
- * @returns `true` if the string is not blank, `false` if it consists entirely of whitespace.
+ * @param str - The text to check.
+ * @returns `true` if the text holds content, `false` if it is empty or made of ASCII whitespace alone.
  */
 export function isNotBlank(str: string): boolean {
-  /* 
+  /*
     Differently from the approach of the other functions
     here we are working with string and not numbers.
 
@@ -21,18 +23,103 @@ export function isNotBlank(str: string): boolean {
 
     This has been proven slower than using a regex
   */
-  return /\S/.test(str)
+  return /[^ \t\n\f\r]/.test(str);
 }
 
 /**
- * Tells whether a character can be part of a name the template declares, e.g. the one of a template in `@render row()`
- * or the one of a `@let`.
+ * Tells whether a character is whitespace laying out the content of a template: the ASCII whitespace of HTML, a space,
+ * a tab, a line feed, a form feed or a carriage return. Every other character of a text is content, the ones
+ * JavaScript reads as whitespace included (a no-break space, an ideographic space, U+FEFF).
  *
  * @param code - The code of the character.
- * @returns `true` for a letter, a digit, `_` or `$`.
+ * @returns `true` for a space, a tab, a line feed, a form feed or a carriage return.
+ */
+export function isAsciiWhitespace(code: number): boolean {
+  return code === SPACE || code === TAB || code === LF || code === FF || code === CR;
+}
+
+/**
+ * Finds where the content of a text starts, after the whitespace laying it out (see {@link isAsciiWhitespace}).
+ *
+ * N.B. Deliberate, for speed: a loop, here and in {@link findContentEnd}, not a regular expression. The one anchored at
+ * the end of a text tried every run of spaces of the text again, quadratic for a text holding thousands of them.
+ *
+ * @param text - The text.
+ * @returns The offset of its first character that is not ASCII whitespace, its length when it holds none.
+ */
+export function findContentStart(text: string): number {
+  let start = 0;
+  while (start < text.length && isAsciiWhitespace(text.charCodeAt(start))) {
+    start++;
+  }
+
+  return start;
+}
+
+/**
+ * Finds where the content of a text ends, before the whitespace laying it out (see {@link isAsciiWhitespace}).
+ *
+ * @param text - The text.
+ * @returns The offset after its last character that is not ASCII whitespace, `0` when it holds none.
+ */
+export function findContentEnd(text: string): number {
+  let end = text.length;
+  while (end > 0 && isAsciiWhitespace(text.charCodeAt(end - 1))) {
+    end--;
+  }
+
+  return end;
+}
+
+/**
+ * Removes the whitespace laying out a text from both its ends (see {@link isAsciiWhitespace}), and nothing else: unlike
+ * `String.prototype.trim`, it keeps a no-break space, which is content.
+ *
+ * @param text - The text.
+ * @returns The text without the ASCII whitespace around it.
+ */
+export function trimAsciiWhitespace(text: string): string {
+  return text.slice(findContentStart(text), findContentEnd(text));
+}
+
+/**
+ * The first character of an identifier of JavaScript, as the source of a pattern with the `u` flag: `$`, `_` or a
+ * character of `ID_Start`, a letter of any script.
+ *
+ * N.B. A name a template declares or reads is an identifier of JavaScript, not of ASCII alone: `città` names a member
+ * of a component, so it names a `@let`, a template or an import too. Every pattern reading one is built from these
+ * sources: a pattern of its own (`[\w$]`) read some names and not others, with a generic error for the ones it missed.
+ */
+export const IDENTIFIER_START = '[$_\\p{ID_Start}]';
+
+/**
+ * A character an identifier of JavaScript goes on with, as the source of a pattern with the `u` flag: `$`, a character
+ * of `ID_Continue` (letters, digits, `_`, combining marks) or a zero width joiner. The second half of a character
+ * outside the basic plane is one too, for the patterns matched one character of the text at a time: the name is then
+ * checked whole (`isValidIdentifier`).
+ */
+export const IDENTIFIER_PART = '[$\\p{ID_Continue}\\u200c\\u200d\\udc00-\\udfff]';
+
+/**
+ * An identifier of JavaScript, as the source of a pattern with the `u` flag.
+ */
+export const IDENTIFIER = `${IDENTIFIER_START}${IDENTIFIER_PART}*`;
+
+/**
+ * A character beyond ASCII an identifier goes on with, either half of a character outside the basic plane included.
+ */
+const UNICODE_IDENTIFIER_PART = /[\ud800-\udfff\p{ID_Continue}\u200c-\u200d]/u;
+
+/**
+ * Tells whether a character can be part of a name the template declares, e.g. the one of a template in `@render row()`
+ * or the one of a `@let`: a character of an identifier of JavaScript (see {@link IDENTIFIER_PART}).
+ *
+ * @param code - The code of the character.
+ * @returns `true` for a letter of any script, a digit, `_` or `$`.
  */
 export function isIdentifierChar(code: number): boolean {
-  return (code >= a && code <= z) || (code >= A && code <= Z) || (code >= ZERO && code <= NINE) || code === UNDERSCORE || code === DOLLAR;
+  return (code >= a && code <= z) || (code >= A && code <= Z) || (code >= ZERO && code <= NINE) || code === UNDERSCORE || code === DOLLAR ||
+    (code > DELETE && UNICODE_IDENTIFIER_PART.test(String.fromCharCode(code)));
 }
 
 /**
@@ -88,7 +175,8 @@ export function isAsciiLetter(code: number): boolean {
 }
 
 /**
- * Tells whether a character is whitespace laying out a template: a space, a tab or a line break.
+ * Tells whether a character is whitespace separating what a tag, a block or an expression holds: a space, a tab or a
+ * line break. The whitespace of a text is told by {@link isAsciiWhitespace}.
  *
  * @param code - The code of the character.
  * @returns `true` for a space, a tab, a line feed or a carriage return.

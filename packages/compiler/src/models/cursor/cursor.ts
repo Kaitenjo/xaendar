@@ -1,3 +1,5 @@
+import { BYTE_ORDER_MARK } from '../../costants/chars.constant';
+
 /**
  * Abstract base class for tracking position within a text input.
  *
@@ -50,15 +52,15 @@ export class Cursor {
   /**
    * Computes the offset (into `input`) at which each line begins.
    *
-   * The result always starts with `0` (the first line always begins at
-   * offset 0), followed by the offset immediately after every `\n`
-   * encountered in the text.
+   * The result always starts with the offset of the first line (`0`, or `1`
+   * after a byte order mark, which an editor does not count as a column),
+   * followed by the offset immediately after every `\n` encountered in the text.
    *
    * @returns An array of absolute offsets, one per line, in ascending order.
    */
   private getLineStarts(): number[] {
-    const result = [0];
     const input = this.input;
+    const result = [input.charCodeAt(0) === BYTE_ORDER_MARK ? 1 : 0];
 
     for (let i = 0; i < input.length; i++) {
       if (input[i] === '\n') {

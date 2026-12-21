@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { loadSignals } from '@xaendar/signals';
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
+import { CLEANUP, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_SUSPEND, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
 import { HostListener } from '../../decorators/host-listener/host-listener.decorator';
 import { effect } from '../../signals/effect/effect';
 import type { _Context } from '../../types/context.type';
-import { EMPTY_LAYOUT, _scope, addCleanup, clear, forEachChild } from '../../utils/context/context.util';
+import { createComponent } from '../../utils/component-creation/component-creation.util';
+import { EMPTY_LAYOUT, _scope, addCleanup, clear, forEachChild, resumeScope, suspendScope } from '../../utils/context/context.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { CustomElement } from '../custom-element/custom-element';
 import { CustomDirective } from './custom-directive';
@@ -154,6 +155,45 @@ describe('CustomDirective', () => {
     expect(() => clear(connect(directive))).not.toThrow();
   });
 
+  it('invokes onDisconnect and onConnect as the component holding its element is suspended and resumes, its effects suspended with its context', async () => {
+    const source = new Signal.State(0);
+    const calls = new Array<string>();
+    const directive = create(class extends TestDirective {
+      public onInit(): void {
+        this.effect(() => calls.push(`effect ${source.get()}`));
+      }
+
+      public onDisconnect(): void {
+        calls.push('onDisconnect');
+      }
+
+      public onConnect(): void {
+        calls.push('onConnect');
+      }
+    });
+    const context = connect(directive);
+    calls.length = 0;
+
+    directive[DIRECTIVE_SUSPEND]();
+    suspendScope(context);
+    source.set(1);
+    await flush();
+    resumeScope(context);
+    directive[DIRECTIVE_RESUME]();
+
+    expect(calls).toEqual(['onDisconnect', 'effect 1', 'onConnect']);
+    clear(context);
+  });
+
+  it('can be suspended and resumed without onDisconnect and onConnect', () => {
+    const directive = create(class extends CustomDirective { });
+
+    expect(() => {
+      directive[DIRECTIVE_SUSPEND]();
+      directive[DIRECTIVE_RESUME]();
+    }).not.toThrow();
+  });
+
   it('invokes onDestroy before disposing its effects when disconnected', () => {
     const calls = new Array<string>();
     const directive = create(class extends TestDirective {
@@ -182,6 +222,24 @@ describe('CustomDirective', () => {
     clear(context);
 
     expect(onCleanup).toHaveBeenCalledOnce();
+  });
+
+  it('creates nothing once disconnected, until it connects again', async () => {
+    const state = new Signal.State(0);
+    const spy = vi.fn();
+    const directive = create(class extends CustomDirective { });
+    clear(connect(directive));
+
+    directive.effect(() => spy(state.get()));
+    expect(() => createComponent(Child, { owner: directive, target: document.body })).toThrow('Cannot create a component from a component or a directive already destroyed');
+    expect(spy).not.toHaveBeenCalled();
+
+    const context = connect(directive);
+    directive.effect(() => spy(state.get()));
+    state.set(1);
+    await flush();
+    expect(spy).toHaveBeenCalledTimes(2);
+    clear(context);
   });
 
   it('does not dispose on disconnection the effects created outside of the directive', () => {
@@ -293,7 +351,7 @@ describe('CustomDirective', () => {
     });
 
     describe('created before the connection', () => {
-      it('can be created in the constructor and in a field initializer, and is disposed on disconnection', async () => {
+      it('can be created in the constructor and in a field initializer, starts at the connection and is disposed on disconnection', async () => {
         const state = new Signal.State(0);
         const runs = new Array<string>();
         const onCleanup = vi.fn();
@@ -306,14 +364,57 @@ describe('CustomDirective', () => {
           }
         });
 
-        expect(runs).toEqual(['field 0', 'constructor 0']);
+        expect(runs).toEqual([]);
         const context = connect(directive);
+        expect(runs).toEqual(['field 0', 'constructor 0']);
         state.set(1);
         await flush();
         expect(runs).toEqual(['field 0', 'constructor 0', 'field 1', 'constructor 1']);
 
         clear(context);
         expect(onCleanup).toHaveBeenCalledTimes(2);
+      });
+
+      it('starts once its element is set, before onInit, and subscribes nothing for a directive never connected', () => {
+        const state = new Signal.State(0);
+        const calls = new Array<string>();
+        class Probe extends TestDirective {
+          constructor() {
+            super();
+            this.effect(() => calls.push(`${this.element.tagName} ${state.get()}`));
+          }
+
+          public override onInit(): void {
+            calls.push('onInit');
+          }
+        }
+        create(Probe);
+        expect(Signal.subtle.hasSinks(state)).toBe(false);
+
+        const context = connect(create(Probe));
+        clear(context);
+
+        expect(calls).toEqual(['DIV 0', 'onInit']);
+      });
+
+      it('is disposed by the disposer its constructor kept, before the connection or after it', async () => {
+        const state = new Signal.State(0);
+        const runs = new Array<string>();
+        class Probe extends TestDirective {
+          public readonly stopFirst = this.effect(() => runs.push(`first ${state.get()}`));
+          public readonly stopSecond = this.effect(() => runs.push(`second ${state.get()}`));
+        }
+        const directive = create(Probe);
+        directive.stopFirst();
+
+        const context = connect(directive);
+        directive.stopSecond();
+        state.set(1);
+        await flush();
+        clear(context);
+
+        expect(runs).toEqual(['second 0']);
+        expect(Signal.subtle.hasSinks(state)).toBe(false);
       });
 
       it('is disposed by its disposer before the connection, and not again on disconnection', () => {
@@ -350,7 +451,7 @@ describe('CustomDirective', () => {
     it('destroys the component on disconnection', () => {
       const directive = create(TestDirective);
       const context = connect(directive);
-      const { element } = directive.createComponent(Child, { target: document.body });
+      const { element } = createComponent(Child, { owner: directive, target: document.body });
       expect(element.isConnected).toBe(true);
 
       clear(context);
@@ -360,7 +461,7 @@ describe('CustomDirective', () => {
 
     it('can be created before the connection, moving to the context of the element', () => {
       const directive = create(TestDirective);
-      const { element, destroy } = directive.createComponent(Child, { target: document.body });
+      const { element, destroy } = createComponent(Child, { owner: directive, target: document.body });
       const context = connect(directive);
       expect(childrenOf(context)).toHaveLength(1);
 
@@ -376,7 +477,7 @@ describe('CustomDirective', () => {
         const directive = create(TestDirective, host);
         connect(directive);
 
-        const { element } = directive.createComponent(Child);
+        const { element } = createComponent(Child, { owner: directive });
 
         expect(element.parentNode).toBe(host);
       });
@@ -387,7 +488,7 @@ describe('CustomDirective', () => {
         const directive = create(TestDirective, host);
         connect(directive);
 
-        const { element } = directive.createComponent(Child, { content: [content] });
+        const { element } = createComponent(Child, { owner: directive, content: [content] });
 
         expect(element.parentNode).toBe(host);
         expect(element.contains(content)).toBe(true);
@@ -398,7 +499,7 @@ describe('CustomDirective', () => {
         const directive = create(TestDirective, host);
         connect(directive);
 
-        const { element } = directive.createComponent(Child, { target: undefined });
+        const { element } = createComponent(Child, { owner: directive, target: undefined });
 
         expect(element.parentNode).toBe(host);
       });
@@ -406,22 +507,22 @@ describe('CustomDirective', () => {
       it('is the one of the options when it is given, leaving the options as they are', () => {
         const host = document.createElement('div');
         const target = document.createElement('section');
-        const options = { target };
         const directive = create(TestDirective, host);
+        const options = { owner: directive, target };
         connect(directive);
 
-        const { element } = directive.createComponent(Child, options);
+        const { element } = createComponent(Child, options);
 
         expect(element.parentNode).toBe(target);
         expect(host.childNodes).toHaveLength(0);
-        expect(options).toEqual({ target });
+        expect(options).toEqual({ owner: directive, target });
       });
 
       it('leaves the host without the component once it is destroyed', () => {
         const host = document.createElement('div');
         const directive = create(TestDirective, host);
         const context = connect(directive);
-        directive.createComponent(Child);
+        createComponent(Child, { owner: directive });
         expect(host.childNodes).toHaveLength(1);
 
         clear(context);

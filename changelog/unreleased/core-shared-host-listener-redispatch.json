@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `@HostListener` on `window`, `document` or `visualViewport` shared by several instances now calls all of them when an event one of them stopped with `stopImmediatePropagation` is dispatched again; before, the redispatched event reached none.",
+  "it": "Un `@HostListener` su `window`, `document` o `visualViewport` condiviso da più istanze ora le richiama tutte quando un evento fermato da una di esse con `stopImmediatePropagation` viene dispatchato di nuovo; prima l'evento dispatchato di nuovo non raggiungeva nessuna."
+}

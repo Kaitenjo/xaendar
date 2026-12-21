@@ -7,8 +7,9 @@ vi.mock('node:fs', () => ({
   existsSync: vi.fn()
 }));
 
+import type { Entry } from '../../../types/entry.type';
 import { buildLibraryStructure } from '../../generate/library/library-structure/library-structure';
-import { CLIENT_RENDERING, SERVER_RENDERING } from '../rendering/rendering';
+import { CLIENT_RENDERING, ROUTED_CLIENT_RENDERING, ROUTED_SERVER_RENDERING, SERVER_RENDERING } from '../rendering/rendering';
 import { buildStructure } from './structure';
 
 beforeEach(() => {
@@ -22,7 +23,7 @@ describe('buildStructure()', () => {
 
     const entries = buildStructure({ name: 'my-app', style: 'scss', rendering: CLIENT_RENDERING });
 
-    expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', 'src']);
+    expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'src']);
 
     const packageJsonEntry = entries.find((entry) => entry.name === 'package.json');
     expect(packageJsonEntry?.type).toBe('file');
@@ -79,10 +80,10 @@ describe('buildStructure()', () => {
     const children = srcEntry && 'children' in srcEntry ? srcEntry.children : undefined;
     const content = (name: string, list = entries) => (list.find((entry) => entry.name === name) as { content: string }).content;
 
-    expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', 'server.ts', 'src']);
+    expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'server.ts', 'src']);
     expect(children?.map((entry) => entry.name)).toEqual(['index.html', 'main.ts', 'bootstrap.ts', 'my-app-root', 'styles.css', 'entry-server.ts']);
     expect(content('server.ts')).toContain('const FALLBACK = \'<my-app-root></my-app-root>\';');
-    expect(content('entry-server.ts', children)).toContain('renderToString(MyAppRootComponent)');
+    expect(content('entry-server.ts', children)).toContain('renderPage(MyAppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) })');
     expect(content('package.json')).toContain('"@xaendar/ssr": "^1.2.3"');
     expect(content('xaendar.json')).toContain('"entry": "src/entry-server",');
     expect(content('vite.config.ts')).toContain('../dist/client');
@@ -99,7 +100,7 @@ describe('buildStructure()', () => {
     const children = srcEntry && 'children' in srcEntry ? srcEntry.children : undefined;
     const content = (name: string, list = entries) => (list.find((entry) => entry.name === name) as { content: string }).content;
 
-    expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', 'src', 'libraries']);
+    expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'src', 'libraries']);
     expect(JSON.parse(content('xaendar.json')).libs).toEqual({ '@acme/ui': { root: 'libraries/ui', ssr: true } });
     expect(JSON.parse(content('tsconfig.json')).compilerOptions.paths['@acme/ui']).toEqual(['./libraries/ui/src/public-api.ts']);
     expect(children?.map((entry) => entry.name)).toEqual(['index.html', 'main.ts', 'bootstrap.ts', 'ui-root', 'styles.css', 'ui-root/ui-root.xd.component.html']);
@@ -151,5 +152,39 @@ describe('buildStructure()', () => {
     expect(consoleErrorSpy).toHaveBeenCalledWith('Error reading Xaendar CLI version:', new Error('Unable to locate the CLI package.json.'));
     expect(exitSpy).toHaveBeenCalledWith(1);
     expect(readFileSync).not.toHaveBeenCalled();
+  });
+
+  it('gives a project with a router its packages, its table, its home page, and the bootstrap and root template starting it', () => {
+    vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ version: '1.2.3' }));
+
+    const entries = buildStructure({ name: 'my-app', style: 'css', rendering: ROUTED_CLIENT_RENDERING });
+    const children = (entries.find(entry => entry.name === 'src') as { children: Entry[] }).children;
+    const content = (name: string) => (children.find(entry => entry.name === name) as { content: string }).content;
+
+    expect(children.map(entry => entry.name))
+      .toEqual(['index.html', 'main.ts', 'bootstrap.ts', 'my-app-root', 'styles.css', 'app.routes.ts', 'pages', 'my-app-root/my-app-root.xd.component.html']);
+    expect(children.find(entry => entry.name === 'pages')).toEqual({ type: 'directory', name: 'pages', children: [{ type: 'generateComponent', name: 'home-page' }] });
+    expect(content('bootstrap.ts')).toContain('await provideRoot(provideRouter(routes));');
+    expect(content('app.routes.ts')).toContain('./pages/home-page/home-page.xd.component');
+    expect(content('my-app-root/my-app-root.xd.component.html')).toContain('<xd-router-outlet />');
+    expect(JSON.parse((entries[0] as { content: string }).content).dependencies).toMatchObject({ '@xaendar/di': '^1.2.3', '@xaendar/router': '^1.2.3' });
+    expect(JSON.parse((entries[1] as { content: string }).content)).toEqual({ name: 'my-app', customElements: ['xd-router-outlet'], generate: { components: { style: 'css' } } });
+  });
+
+  it('gives a project with a router rendering on the server the entry starting the router, and prerenders every route', () => {
+    vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ version: '1.2.3' }));
+
+    const entries = buildStructure({ name: 'my-app', style: 'css', rendering: ROUTED_SERVER_RENDERING });
+    const children = (entries.find(entry => entry.name === 'src') as { children: Entry[] }).children;
+
+    expect(children.map(entry => entry.name)).toEqual([
+      'index.html', 'main.ts', 'bootstrap.ts', 'my-app-root', 'styles.css', 'entry-server.ts', 'app.routes.ts', 'pages',
+      'my-app-root/my-app-root.xd.component.html'
+    ]);
+    expect((children.find(entry => entry.name === 'entry-server.ts') as { content: string }).content).toContain('export { routes };');
+    expect(Object.keys(JSON.parse((entries[0] as { content: string }).content).dependencies))
+      .toEqual(['@xaendar/common', '@xaendar/core', '@xaendar/di', '@xaendar/router', '@xaendar/signals', '@xaendar/ssr', '@xaendar/types']);
+    expect(JSON.parse((entries[1] as { content: string }).content)).toMatchObject({ customElements: ['xd-router-outlet'], ssr: { entry: 'src/entry-server', prerender: true } });
+    expect(entries.map(entry => entry.name)).toContain('server.ts');
   });
 });

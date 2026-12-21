@@ -2,7 +2,7 @@
 
 Xaendar builds Web Components from a template language extending HTML5. No virtual DOM, no re-renders: the compiler turns each template into code creating its DOM nodes, and each binding (element, attribute, text) becomes an effect on the signals it reads at runtime. Template variables (`@for` item, `$index`, `@let`, `<template>` parameters) are plain values, not signals: when a scope's variables change, only the bindings the compiler found reading them rerun; a binding reading no signal is no effect at all.
 
-This monorepo holds the `@xaendar/*` packages. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/core/signals`, `@xaendar/core/testing`, `@xaendar/ssr/dom`), reused by `vitest.config.ts`: define aliases nowhere else.
+This monorepo holds the `@xaendar/*` packages. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/core/signals`, `@xaendar/core/testing`, `@xaendar/directives/testing`, `@xaendar/forms/testing`, `@xaendar/router/testing`, `@xaendar/ssr/dom`, `@xaendar/ssr/testing`), reused by `vitest.config.ts`: define aliases nowhere else.
 
 ## Roadmap
 
@@ -40,6 +40,7 @@ The owner reviews every change before it reaches `main` and decides each step, i
 
 ## Commits
 
+- A change users see (a fix, a feature, a breaking change of a package, the VS Code extension or the Claude plugin) adds its file to `changelog/unreleased/` in its commit, as `changelog/README.md` describes: the release writes them into `CHANGELOG.md` and the Changelog page of the site under the version it releases. None for refactors, specs, the site alone or the scripts of the repository.
 - One commit per change. Subject:
   - touching `packages/` or `src/docs`: `@xaendar/<package>[, <package>] - Feature|Fix|Refactor|Chore: <title>` (`@xaendar/core, compiler - Fix: …`; `@xaendar/docs` for the site);
   - anything else (`schematics/`, root files, `.claude/`, `plugins/`): the title alone, no prefix or type (`Add automatic tag push to deploy`).
@@ -58,8 +59,12 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `signals` | browser | common, types | TC39 Signals polyfill (`loadSignals()`) |
 | `core` | browser | common, signals, types; peer internals | components, directives, decorators, template runtime |
 | `di` | browser | types | dependency injection for any web component: `DIToken`, `@Provide`, `@Inject`, `inject()`, values looked up the tree through the shadow roots |
+| `router` | browser | di | router on the Navigation API: routes as data, `provideRouter`, `Router` (the URL as signals, `navigate` with hidden `data`, `force`, query handling), `<xd-router-outlet>` |
 | `directives` | library | types; peer core, internals | `@@animation`, `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap` |
 | `forms` | library | peer core | `FormAssociatedDirective`, `FormFieldDirective`, validators |
+| `router-directives` | library | peer core, di, router | `@@routerLink`: the link to a route (`href` with the base and the query, active class, `aria-current`, the options of `navigate`) and `@@prefetch` (the page of a link loaded before it is followed), apart so that neither `router` nor `directives` depends on the other's packages |
+| `http` | browser | peer core, di | `httpResource` (a `resource` fetching a request), `HttpClient` with interceptors given through DI (`provideHttp`, `withInterceptors`), on the server the origin of the site and the cookies of the page forwarded, the responses transferred to the browser |
+| `i18n` | browser | peer core | the locale as a signal (`locale`, `setLocale`) and formatters over `Intl` (`formatNumber`, `formatCurrency`, `formatPercent`, `formatDate`, `formatRelativeTime`, `formatList`, `pluralCategory`) that follow it; the messages, catalogs and builds per locale come with item 4 of the roadmap |
 | `ssr` | browser (run by Node) | common, types; exact peer core, internals | runtime of the server rendering |
 | `compiler` | node | common, types; peer internals | template → render code + type-check |
 | `ssr-compiler` | node | common, compiler, types; peer internals | template → server render code |

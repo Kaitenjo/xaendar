@@ -1,0 +1,254 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+@import { RESOURCE_SPEC } from '../../patterns/async-data/async-data.snippets.ts'
+@import { DIRECTIVE_SPEC, KEYBOARD_SPEC, PROVIDERS_SPEC } from '../../reference/api/packages/core-testing.snippets.ts'
+@import { CHECKED_ROUTES_SPEC, GUARD_SPEC, HARNESS_SPEC } from '../../reference/api/packages/router-testing.snippets.ts'
+@import { HYDRATION_SPEC, SERVER_SPEC } from '../../reference/api/packages/ssr-testing.snippets.ts'
+@import { FOCUS_TRAP_SPEC } from '../../directives/focus/focus.snippets.ts'
+@import { FORM_HARNESS_SPEC } from '../../patterns/forms/forms.snippets.ts'
+@import { DEFER_TESTING } from '../../templates/defer/defer.snippets.ts'
+@import { BROWSER_SPEC, BROWSER_VITE_CONFIG, E2E_SPEC, GENERATED_SPEC, HTTP_FAKE_SPEC, PLAYWRIGHT_CONFIG } from './testing.snippets.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.tools.testing.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.tools.testing.title') }
+</h1>
+<p @@htmlTranslation(key="pages.tools.testing.lead") class="lead" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.testing.running.title') }
+</h2>
+<docs-code snippet="tools/test-run.sh" />
+<p @@htmlTranslation(key="pages.tools.testing.running.p1") />
+<p @@htmlTranslation(key="pages.tools.testing.running.p2") />
+<p @@htmlTranslation(key="pages.tools.testing.running.p3") />
+<docs-code snippet="tools/test-template-error.txt" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.testing.firstSpec.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.testing.firstSpec.p1") />
+<docs-code snippet="{GENERATED_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.firstSpec.p2") />
+<p @@htmlTranslation(key="pages.tools.testing.firstSpec.p3") />
+<docs-code snippet="{component}" />
+<docs-code snippet="{template}" />
+<p @@htmlTranslation(key="pages.tools.testing.firstSpec.p4") />
+<docs-code snippet="{spec}" />
+<p @@htmlTranslation(key="pages.tools.testing.firstSpec.p5") />
+<p @@htmlTranslation(key="pages.tools.testing.firstSpec.p6") />
+<p @@htmlTranslation(key="pages.tools.testing.firstSpec.p7") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.testing.waiting.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.testing.waiting.p1") />
+<p @@htmlTranslation(key="pages.tools.testing.waiting.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.testing.services.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.testing.services.p1") />
+<docs-code snippet="{PROVIDERS_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.services.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.testing.asyncData.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.testing.asyncData.p1") />
+<docs-code snippet="{RESOURCE_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.asyncData.p2") />
+<p @@htmlTranslation(key="pages.tools.testing.asyncData.p3") />
+<docs-code snippet="{HTTP_FAKE_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.asyncData.p4") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.testing.defer.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.testing.defer.p1") />
+<docs-code snippet="{DEFER_TESTING}" />
+<p @@htmlTranslation(key="pages.tools.testing.defer.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.testing.input.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.testing.input.p1") />
+<docs-code snippet="{KEYBOARD_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.input.p2") />
+<p @@htmlTranslation(key="pages.tools.testing.input.p3") />
+<p @@htmlTranslation(key="pages.tools.testing.input.p4") />
+<p @@htmlTranslation(key="pages.tools.testing.input.p5") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.testing.directives.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.testing.directives.p1") />
+<docs-code snippet="{DIRECTIVE_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.directives.p2") />
+<docs-code snippet="{FOCUS_TRAP_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.directives.p3") />
+<p @@htmlTranslation(key="pages.tools.testing.directives.p4") />
+<docs-code snippet="{FORM_HARNESS_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.directives.p5") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.testing.routing.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.testing.routing.p1") />
+<docs-code snippet="{HARNESS_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.routing.p2") />
+<docs-code snippet="{GUARD_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.routing.p3") />
+<docs-code snippet="{CHECKED_ROUTES_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.routing.p4") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.testing.ssr.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.testing.ssr.p1") />
+<docs-code snippet="{SERVER_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.ssr.p2") />
+<docs-code snippet="{HYDRATION_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.ssr.p3") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.testing.browser.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.testing.browser.p1") />
+<docs-code snippet="tools/test-browser-install.sh" />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p2") />
+<docs-code snippet="{BROWSER_VITE_CONFIG}" />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p3") />
+<docs-code snippet="{BROWSER_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p4") />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p5") />
+<docs-code snippet="tools/test-browser-gitignore.txt" />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p6") />
+<docs-code snippet="{PLAYWRIGHT_CONFIG}" />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p7") />
+<docs-code snippet="{E2E_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.browser.p8") />
+
+<section class="edge-cases">
+  <h2>
+    { t(i18n.translations(), 'pages.tools.testing.edgeCases.title') }
+  </h2>
+  <docs-callout @@htmlTranslation(key="pages.tools.testing.edgeCases.happyDom.body") kind="edge"
+    heading="{i18n.translations().pages.tools.testing.edgeCases.happyDom.heading}" />
+  <docs-callout @@htmlTranslation(key="pages.tools.testing.edgeCases.elementInternals.body") kind="edge"
+    heading="{i18n.translations().pages.tools.testing.edgeCases.elementInternals.heading}" />
+  <docs-callout @@htmlTranslation(key="pages.tools.testing.edgeCases.focus.body") kind="edge"
+    heading="{i18n.translations().pages.tools.testing.edgeCases.focus.heading}" />
+  <docs-callout @@htmlTranslation(key="pages.tools.testing.edgeCases.suspended.body") kind="edge"
+    heading="{i18n.translations().pages.tools.testing.edgeCases.suspended.heading}" />
+  <docs-callout @@htmlTranslation(key="pages.tools.testing.edgeCases.moduleState.body") kind="edge"
+    heading="{i18n.translations().pages.tools.testing.edgeCases.moduleState.heading}" />
+  <docs-callout @@htmlTranslation(key="pages.tools.testing.edgeCases.internals.body") kind="edge"
+    heading="{i18n.translations().pages.tools.testing.edgeCases.internals.heading}" />
+  <docs-callout @@htmlTranslation(key="pages.tools.testing.edgeCases.ssr.body") kind="edge"
+    heading="{i18n.translations().pages.tools.testing.edgeCases.ssr.heading}" />
+</section>
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.testing.summary.title') }
+</h2>
+<div class="table-wrap">
+  <table class="summary">
+    <thead>
+      <tr>
+        <th>
+          { t(i18n.translations(), 'pages.tools.testing.summary.th1') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.tools.testing.summary.th2') }
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td1") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td2") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td3") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td4") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td5") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td6") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td7") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td8") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td9") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td10") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td11") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td12") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.input1") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.input2") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.input3") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.input4") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.input5") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.input6") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.dir1") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.dir2") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.dir3") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.dir4") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.dir5") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.dir6") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td13") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td14") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td15") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td16") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td17") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td18") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td19") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td20") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.ssr1") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.ssr2") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.ssr3") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.ssr4") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td21") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td22") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td23") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.td24") />
+      </tr>
+    </tbody>
+  </table>
+</div>

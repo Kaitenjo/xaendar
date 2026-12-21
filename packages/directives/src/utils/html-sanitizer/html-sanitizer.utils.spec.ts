@@ -38,6 +38,8 @@ const attacks = [
   '<a href="vbscript:msgbox(1)">x</a>',
   '<a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">x</a>',
   '<img srcset="a.png 1x, javascript:alert(1) 2x">',
+  // The first `)` closes both parentheses: the browser reads a second candidate
+  '<img srcset="a ((), javascript:alert(1) 1x">',
   '<iframe src="javascript:alert(1)"></iframe>',
   '<iframe srcdoc="<script>alert(1)</script>"></iframe>',
   '<object data="javascript:alert(1)"></object>',
@@ -108,6 +110,11 @@ describe('sanitizeHtml', () => {
     }
   });
 
+  it('reads the candidates of a srcset as the browser does, the first `)` closing every parenthesis', () => {
+    expect(sanitizeHtml('<img srcset="a ((), javascript:alert(1) 1x">')).toBe('<img>');
+    expect(sanitizeHtml('<img srcset="a ((), b 1x">')).toBe('<img srcset="a ((), b 1x">');
+  });
+
   it('keeps by default the elements and the attributes Angular keeps, and the aria-* attributes', () => {
     const text = '<h2 title="t">Title</h2><p class="lead" lang="en">A <a href="https://x" target="_blank" rel="noopener">link</a>, <code>code</code> and <img src="/a.png" alt="a" width="10" srcset="/a.png 1x, /b.png 2x"></p>';
     const blocks = '<ul><li aria-label="one">1</li></ul><table><tbody><tr><td colspan="2">c</td></tr></tbody></table><video controls="" poster="/p.png"><source src="/v.mp4" type="video/mp4"></video>';
@@ -125,6 +132,13 @@ describe('sanitizeHtml', () => {
 
     expect(sanitizeHtml('<svg viewBox="0 0 1 1"><path d="M0 0"/></svg><x-card data-id="1" style="color:red">c</x-card>', options))
       .toBe('<svg viewbox="0 0 1 1"><path d="M0 0"></path></svg><x-card data-id="1" style="color:red">c</x-card>');
+  });
+
+  it('never keeps the attributes of the framework, which could set the inputs of a component or hold its hydration', () => {
+    const html = '<x-card data-id="1" data-xd-inputs=\'{"admin":true}\' DATA-XD-CLIENT data-xd-hydrate="never" data-xd-style="0">c</x-card>';
+
+    expect(sanitizeHtml(html, { allowElements: ['x-*'], allowAttributes: ['data-*'] })).toBe('<x-card data-id="1">c</x-card>');
+    expect(sanitizeHtml(html, { allowElements: ['x-*'], allowAttributes: ['data-xd-inputs', 'x-card[data-xd-client]'] })).toBe('<x-card>c</x-card>');
   });
 
   it('removes the elements and the attributes removed by the options, keeping the content of the elements', () => {

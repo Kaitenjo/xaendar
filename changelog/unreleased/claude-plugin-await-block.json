@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The plugin knows the `@await` block, shows resources with it instead of an `@switch` over their status, maps Angular's checks of a resource to it, and the reviewer flags its pitfalls: a resource called in its list, `?.` on a value already narrowed, no `@error` where a failure must show something, a `@try` expected to catch a resource failing.",
+  "it": "Il plugin conosce il blocco `@await`, mostra le resource con esso invece di uno `@switch` sul loro stato, vi traduce i controlli di una resource di Angular, e il reviewer ne segnala gli errori comuni: una resource chiamata nel suo elenco, `?.` su un valore già ristretto, nessun `@error` dove un fallimento deve mostrare qualcosa, un `@try` che dovrebbe catturare una resource che fallisce."
+}

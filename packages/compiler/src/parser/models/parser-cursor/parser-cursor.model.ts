@@ -10,6 +10,16 @@ import { findSpan } from '../../../utils/span/span.utils';
 import { CurrentToken } from '../../types/current-token.type';
 
 /**
+ * How many nodes and conditional bindings a node of a template can be nested into: the parser of HTML stops nesting
+ * elements at 512 too.
+ *
+ * N.B. Every stage of the compiler, and the editor, walks the nodes and the conditional bindings recursively: a
+ * template nesting thousands of them (5,000 `<div>`) exhausted the stack with a `RangeError` pointing nowhere. Do not
+ * remove the limit, nor raise it past what the stages read without exhausting the stack.
+ */
+export const MAX_DEPTH = 512;
+
+/**
  * Cursor abstraction used by the Parser to navigate
  * through a sequence of tokens produced by the Lexer.
  *
@@ -26,6 +36,32 @@ export class ParserCursor extends Cursor {
    * The namespace the nodes being parsed are created in: set by the element parsing its children, for their time.
    */
   public namespace: ElementNamespace = 'html';
+  /**
+   * The tag name of the element whose children are being parsed, `undefined` at the top level: set by the element
+   * parsing its children, for their time.
+   */
+  public parentTag: string | undefined;
+  /**
+   * The tag name of the closest element above what is being parsed under which the parser of the browser reads a raw
+   * text element (`<xmp>`, `<iframe>`…) as markup, `undefined` without one: a `<select>`, an `<mglyph>` or an
+   * `<malignmark>`, the last two kept below a `<select>` nested in them. Set by that element parsing its children, for
+   * their time.
+   */
+  public markupAncestor: string | undefined;
+  /**
+   * Whether what is being parsed is the content of a `<template>` declared by name, which a `@render` writes wherever
+   * it stands: set by the template parsing its children, for their time.
+   */
+  public inDeclaredTemplate = false;
+  /**
+   * The local names the `@import` statements parsed so far declare: two imports cannot share one, which the generated
+   * module would declare twice.
+   */
+  public readonly importedNames = new Set<string>();
+  /**
+   * How many nodes and conditional bindings enclose what is being parsed: `0` at the top level.
+   */
+  private _depth = 0;
   /**
    * Representation of the current token.
    *
@@ -47,6 +83,38 @@ export class ParserCursor extends Cursor {
    */
   public getCurrentToken<TokenType extends Exclude<Token, EOFToken>>(): Readonly<CurrentToken<TokenType>> {
     return this._currentToken as Readonly<CurrentToken<TokenType>>;
+  }
+
+  /**
+   * How many nodes and conditional bindings enclose what is being parsed: `0` at the top level.
+   */
+  public get depth(): number {
+    return this._depth;
+  }
+
+  /**
+   * Counts a node or a conditional binding among those enclosing what is parsed next, until `leave` is called. A branch
+   * of an `@if` counts too: it is nested in the one before it.
+   *
+   * @param span - Where the error points: the keyword of a conditional binding or of a branch; left out for a node,
+   *   which the parser locates itself.
+   * @throws When `MAX_DEPTH` nodes and conditional bindings already enclose it.
+   */
+  public enter(span?: Span): void {
+    if (this._depth === MAX_DEPTH) {
+      throw new Error(`The template nests more than ${MAX_DEPTH} elements, blocks and bindings into one another: move part of it into a component or a template`, { cause: span });
+    }
+
+    this._depth++;
+  }
+
+  /**
+   * Stops counting the nodes or the conditional bindings `enter` counted last, once they are parsed.
+   *
+   * @param count - How many: the branches of a conditional binding are left together.
+   */
+  public leave(count = 1): void {
+    this._depth -= count;
   }
 
   /**

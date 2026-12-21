@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Templates with long runs of whitespace inside an interpolation or tags with thousands of attributes are now read in linear time, instead of taking seconds to compile and slowing the editor at every key.",
+  "it": "I template con lunghe sequenze di spazi dentro un'interpolazione o con tag che hanno migliaia di attributi ora vengono letti in tempo lineare, invece di richiedere secondi per la compilazione e rallentare l'editor a ogni tasto."
+}

@@ -29,6 +29,16 @@ describe('ServerTokenList', () => {
     expect(element.getAttribute('class')).toBe('a b c d');
   });
 
+  it('adds no attribute for no token, and writes the one the element has as an ordered set', () => {
+    const element = new ServerElement();
+    element.classList.add();
+    expect(element.hasAttribute('class')).toBe(false);
+
+    element.setAttribute('class', 'a  b a');
+    element.classList.add();
+    expect(element.getAttribute('class')).toBe('a b');
+  });
+
   it('removes tokens, writing the attribute even when nothing changes, unless the element does not have it', () => {
     const element = new ServerElement();
     element.classList.remove('a');

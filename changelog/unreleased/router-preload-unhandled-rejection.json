@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["router"],
+  "en": "A preload throwing at once no longer leaves the preloads called before it unhandled: when one of them rejected later, the browser reported an unhandled rejection and Node ended the process of a server rendering the page.",
+  "it": "Un preload che lancia subito non lascia più senza gestione i preload chiamati prima di lui: quando uno di essi veniva poi rifiutato, il browser segnalava una unhandled rejection e Node terminava il processo di un server che rendeva la pagina."
+}

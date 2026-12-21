@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { parseStyleDeclarations } from '@xaendar/internals';
 import { describe, expect, it, vi } from 'vitest';
 import { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
 import type { _RenderStyling } from '../../types/styling/render-styling.type';
@@ -12,14 +13,14 @@ import { _hasStylingState, applyDirectStyling, createStylingState, ensureStyling
  * Describes a binding of the template with a string and keys bound one by one, its values being the string, then the
  * values of the keys.
  */
-const templateOf = (name: StylingAttribute, keys: string[] = []): _RenderStyling => ({ name, string: () => null, keys, values: keys.map(() => () => null), setter: () => undefined });
+const templateOf = (name: StylingAttribute, keys: string[] = []): _RenderStyling => ({ name, string: () => null, parse: parseStyleDeclarations, keys, values: keys.map(() => () => null), setter: () => undefined });
 
 /**
  * Creates a run of host attributes with a string and keys bound one by one, at a level and an order.
  */
 function hostOf(element: Element, attribute: StylingAttribute, tier: 1 | 2, order: number, keys: string[] = []): HostStylingRun {
   const read = () => undefined;
-  return new HostStylingRun({} as never, element, attribute, [{ name: '', kind: attribute, read }, ...keys.map(name => ({ name, kind: attribute, read }))], toRank(tier, order));
+  return new HostStylingRun({} as never, element, attribute, [{ name: '', kind: attribute, member: attribute, read, parse: parseStyleDeclarations }, ...keys.map(name => ({ name, kind: attribute, member: name, read }))], toRank(tier, order));
 }
 
 /**
@@ -374,6 +375,17 @@ describe('writeStylingAttribute', () => {
     expect(element.style.getPropertyValue('position')).toBe('');
     expect(element.style.getPropertyValue('width')).toBe('1px');
     expect(element.style.getPropertyValue('background-image')).toBe('url("a;b")');
+  });
+
+  it('sets alone a value leaving a quote, a bracket or a comment open, which takes no declaration after it', () => {
+    const element = document.createElement('div');
+    const values = ['"Open Sans', "'abc", 'calc(10px', 'a[b', 'a{b', 'a /* b', 'a\\'];
+    const setProperty = vi.spyOn(element.style, 'setProperty');
+    writeStylingAttribute(element, 'style', ['color', 'red', ...values.flatMap((value, i) => [`--k${i}`, value]), 'width', '1px'], null);
+
+    expect(setProperty.mock.calls.map(([key, value]) => [key, value])).toEqual(values.map((value, i) => [`--k${i}`, value]));
+    expect(element.style.getPropertyValue('color')).toBe('red');
+    expect(element.style.getPropertyValue('width')).toBe('1px');
   });
 
   it('writes nothing without opinions present', () => {

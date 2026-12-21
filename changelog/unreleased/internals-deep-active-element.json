@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "internals",
+    "directives"
+  ],
+  "en": "Under happy-dom, `@@focusTrap` no longer throws `Cannot read properties of undefined (reading 'getRootNode')` when the focus is on a component that is itself focusable (a button component with a `tabindex`) rendered inside another component.",
+  "it": "Con happy-dom, `@@focusTrap` non lancia più `Cannot read properties of undefined (reading 'getRootNode')` quando il focus è su un componente a sua volta focusabile (un componente bottone con un `tabindex`) renderizzato dentro un altro componente."
+}

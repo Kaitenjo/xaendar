@@ -9,6 +9,12 @@ describe('collectTemplateParts', () => {
     expect(collectTemplateParts(ast)).toEqual({ names: ['header', 'title', 'selected', 'tab', 'first', 'icon', 'size'] });
   });
 
+  it('reads an exportparts as the element gets it: written attr.exportparts or in any case', () => {
+    const ast = parseTemplate('<x-a attr.exportparts="glyph: icon"></x-a><x-b EXPORTPARTS="size"></x-b>');
+
+    expect(collectTemplateParts(ast)).toEqual({ names: ['icon', 'size'] });
+  });
+
   it('reads the parts of the nested blocks and of the templates it declares and renders', () => {
     expect(collectTemplateParts(parseTemplate('@if (a) { @for (i of items; track i) { <li part="item"></li> } }<template row()><b part="cell"></b></template>@render row()'))).toEqual({ names: ['item', 'cell'] });
   });
@@ -16,6 +22,7 @@ describe('collectTemplateParts', () => {
   it.each([
     ['a part computed by an expression', '<p part="{kind}"></p><i part="known"></i>'],
     ['an exportparts computed by an expression', '<x-a exportparts="{names}"></x-a><i part="known"></i>'],
+    ['an attr.exportparts computed by an expression', '<x-a attr.exportparts="{names}"></x-a><i part="known"></i>'],
     ['a part computed in a branch', '<i part.known="{1}" @if (x) { part="{kind}" }></i>'],
     ['a @render of a template given to the component', '<i part="known"></i>@render row()']
   ])('keeps the known parts and opens the parts for %s', (_name, template) => {

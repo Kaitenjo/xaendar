@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@componentOutlet` with a `component` that is `null` or `undefined` (a class loaded lazily) now creates nothing, and destroys the component it showed, then creates the component once the class arrives; before, it threw an unclear `TypeError` and stopped for good.",
+  "it": "`@@componentOutlet` con un `component` `null` o `undefined` (una classe caricata in lazy) ora non crea nulla, distruggendo il componente che mostrava, e crea il componente quando la classe arriva; prima lanciava un `TypeError` poco chiaro e si fermava per sempre."
+}

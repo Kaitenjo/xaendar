@@ -2,7 +2,7 @@ import { CustomElement, Property, WebComponent } from '@xaendar/core';
 import type { InputSignal } from '@xaendar/core/signals';
 import { computed } from '@xaendar/core/signals';
 import { Inject } from '@xaendar/di';
-import type { Messages } from '../../core/i18n/i18n.service';
+import type { Messages } from '../../core/i18n/messages';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 /**

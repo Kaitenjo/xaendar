@@ -100,12 +100,12 @@ export const CORE_API: ApiPackage = {
     {
       name: 'Property',
       kind: 'decorator',
-      signature: 'function Property<Value extends InputSignal<ActualValue, IncomingValue>, IncomingValue = Value extends InputSignal<unknown, infer Type> ? Type : unknown, ActualValue = Value extends InputSignal<infer Type, unknown> ? Type : unknown>(value?: ActualValue, options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string; reflect?: boolean | string; attribute?: boolean | string | ((value: string) => IncomingValue) }): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
+      signature: 'function Property<Value extends InputSignal<ActualValue, IncomingValue>, IncomingValue = Value extends InputSignal<unknown, infer Type> ? Type : unknown, ActualValue = Value extends InputSignal<infer Type, unknown> ? Type : unknown>(value?: ActualValue, options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string}): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
       members: [
         {
           name: 'Property.required',
           group: 'variants',
-          signature: 'Property.required<ActualValue = unknown, IncomingValue = ActualValue>(options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string; reflect?: boolean | string; attribute?: boolean | string | ((value: string) => IncomingValue) }): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
+          signature: 'Property.required<ActualValue = unknown, IncomingValue = ActualValue>(options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string}): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
           snippets: ['components/required-error.txt', 'components/required-branch-error.txt']
         },
         {
@@ -118,18 +118,6 @@ export const CORE_API: ApiPackage = {
           name: 'alias',
           group: 'options',
           signature: 'alias?: string'
-        },
-        {
-          name: 'reflect',
-          group: 'options',
-          signature: 'reflect?: boolean | string',
-          snippets: [REFLECT_INPUT]
-        },
-        {
-          name: 'attribute',
-          group: 'options',
-          signature: 'attribute?: boolean | string | ((value: string) => IncomingValue)',
-          snippets: [ATTRIBUTE_INPUT]
         },
         {
           name: 'transform',
@@ -210,6 +198,38 @@ export const CORE_API: ApiPackage = {
         { key: 'errors', snippets: ['components/two-way-binding-errors.txt'] }
       ],
       guides: ['components/two-way-binding', 'components/inputs', 'directives/custom', 'components/dynamic-creation']
+    },
+    {
+      name: 'Attribute',
+      kind: 'decorator',
+      signature: 'function Attribute<Incoming = never>(option?: string | ((value: string) => Incoming)): <This extends CustomElement | CustomDirective | StructuralDirective, Value extends InputSignal<unknown, unknown>>(target: ClassAccessorDecoratorTarget<This, Value>, context: ClassAccessorDecoratorContext<This, Value>) => void',
+      members: [
+        {
+          name: 'option',
+          group: 'parameters',
+          signature: 'option?: string | ((value: string) => Incoming)'
+        }
+      ],
+      usage: [
+        { key: 'declaring', snippets: [ATTRIBUTE_INPUT] }
+      ],
+      guides: ['components/inputs']
+    },
+    {
+      name: 'Reflected',
+      kind: 'decorator',
+      signature: 'function Reflected(name?: string): <This extends CustomElement | CustomDirective, Value extends InputSignal<unknown, unknown>>(target: ClassAccessorDecoratorTarget<This, Value>, context: ClassAccessorDecoratorContext<This, Value>) => void',
+      members: [
+        {
+          name: 'name',
+          group: 'parameters',
+          signature: 'name?: string'
+        }
+      ],
+      usage: [
+        { key: 'declaring', snippets: [REFLECT_INPUT] }
+      ],
+      guides: ['components/host-bindings', 'components/inputs']
     },
     {
       name: 'Event',
@@ -392,7 +412,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'CustomElement',
       kind: 'class',
-      signature: 'class CustomElement extends HTMLElement {\n  readonly hostDirectives: HostDirectives;\n  onInit?(): void;\n  afterRender?(): void;\n  effect(fn: () => void, options?: EffectOptions): () => void;\n  createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component>;\n  onDestroy?(): void;\n}',
+      signature: 'class CustomElement extends HTMLElement {\n  readonly hostDirectives: HostDirectives;\n  onInit?(): void;\n  afterRender?(): void;\n  effect(fn: () => void, options?: EffectOptions): () => void;\n  onDestroy?(): void;\n  onDisconnect?(): void;\n  onConnect?(): void;\n}',
       members: [
         {
           name: 'hostDirectives',
@@ -416,15 +436,19 @@ export const CORE_API: ApiPackage = {
           signature: 'onDestroy?(): void'
         },
         {
+          name: 'onDisconnect',
+          group: 'methods',
+          signature: 'onDisconnect?(): void'
+        },
+        {
+          name: 'onConnect',
+          group: 'methods',
+          signature: 'onConnect?(): void'
+        },
+        {
           name: 'effect',
           group: 'methods',
           signature: 'effect(fn: () => void, options?: EffectOptions): () => void'
-        },
-        {
-          name: 'createComponent',
-          group: 'methods',
-          signature: 'createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component>',
-          snippets: [CREATE_COMPONENT]
         }
       ],
       usage: [
@@ -438,7 +462,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'CustomDirective',
       kind: 'class',
-      signature: 'abstract class CustomDirective<T extends Element = Element> {\n  get element(): T;\n  onInit?(): void;\n  afterRender?(): void;\n  effect(fn: () => void, options?: EffectOptions): () => void;\n  createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component>;\n  dispatchEvent(event: CustomEvent): boolean;\n  onDestroy?(): void;\n}',
+      signature: 'abstract class CustomDirective<T extends Element = Element> {\n  get element(): T;\n  onInit?(): void;\n  afterRender?(): void;\n  effect(fn: () => void, options?: EffectOptions): () => void;\n  dispatchEvent(event: CustomEvent): boolean;\n  onDestroy?(): void;\n  onDisconnect?(): void;\n  onConnect?(): void;\n}',
       members: [
         {
           name: 'element',
@@ -462,15 +486,19 @@ export const CORE_API: ApiPackage = {
           signature: 'onDestroy?(): void'
         },
         {
+          name: 'onDisconnect',
+          group: 'methods',
+          signature: 'onDisconnect?(): void'
+        },
+        {
+          name: 'onConnect',
+          group: 'methods',
+          signature: 'onConnect?(): void'
+        },
+        {
           name: 'effect',
           group: 'methods',
           signature: 'effect(fn: () => void, options?: EffectOptions): () => void'
-        },
-        {
-          name: 'createComponent',
-          group: 'methods',
-          signature: 'createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component>',
-          snippets: [DIRECTIVE_CREATE_COMPONENT]
         },
         {
           name: 'dispatchEvent',
@@ -613,7 +641,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'ShadowRootOptions',
       kind: 'type',
-      signature: 'type ShadowRootOptions = Pick<ShadowRootInit, \'clonable\' | \'delegatesFocus\' | \'serializable\' | \'slotAssignment\'>;',
+      signature: 'type ShadowRootOptions = Pick<ShadowRootInit, \'delegatesFocus\' | \'serializable\' | \'slotAssignment\'>;',
       members: [
         {
           name: 'delegatesFocus',
@@ -631,11 +659,6 @@ export const CORE_API: ApiPackage = {
           name: 'serializable',
           group: 'properties',
           signature: 'serializable?: boolean'
-        },
-        {
-          name: 'clonable',
-          group: 'properties',
-          signature: 'clonable?: boolean'
         }
       ],
       guides: ['components/anatomy']
@@ -720,12 +743,17 @@ export const CORE_API: ApiPackage = {
     {
       name: 'CreateComponentOptions',
       kind: 'type',
-      signature: 'type CreateComponentOptions<Component, Directives extends readonly CustomDirective[] = CustomDirective[]> = {\n  target: Element;\n  properties?: Array<{ [input: string]: () => unknown; condition?: () => boolean }>;\n  events?: Array<{ [event: string]: (event: Event) => unknown; condition?: () => boolean }>;\n  directives?: { [Index in keyof Directives]: Constructor<Directives[Index]> | { directive: Constructor<Directives[Index]>; condition?: () => boolean; properties?: …; events?: … } };\n  scope?: ElementScope;\n  content?: Node[];\n};',
+      signature: 'type CreateComponentOptions<Component, Directives extends readonly CustomDirective[] = CustomDirective[]> = {\n  target?: Element;\n  owner?: CustomElement | CustomDirective;\n  properties?: Array<{ [input: string]: () => unknown; condition?: () => boolean }>;\n  events?: Array<{ [event: string]: (event: Event) => unknown; condition?: () => boolean }>;\n  directives?: { [Index in keyof Directives]: Constructor<Directives[Index]> | { directive: Constructor<Directives[Index]>; condition?: () => boolean; properties?: …; events?: … } };\n  scope?: ElementScope;\n  content?: Node[];\n} & ({ target: Element } | { owner: CustomElement | CustomDirective });',
       members: [
         {
           name: 'target',
           group: 'properties',
-          signature: 'target: Element'
+          signature: 'target?: Element'
+        },
+        {
+          name: 'owner',
+          group: 'properties',
+          signature: 'owner?: CustomElement | CustomDirective'
         },
         {
           name: 'properties',
@@ -765,7 +793,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'CreateComponentOptionsWithOptionalTarget',
       kind: 'type',
-      signature: 'type CreateComponentOptionsWithOptionalTarget<Component, Directives extends readonly CustomDirective[] = CustomDirective[]> = Omit<CreateComponentOptions<Component, Directives>, \'target\'> & { target?: Element };',
+      signature: 'type CreateComponentOptionsWithOptionalTarget<Component, Directives extends readonly CustomDirective[] = CustomDirective[]> = Omit<CreateComponentOptions<Component, Directives>, \'owner\' | \'target\'> & { target?: Element };',
       members: [
         {
           name: 'target',
@@ -888,7 +916,9 @@ export const CORE_API: ApiPackage = {
         }
       ],
       usage: [
-        { key: 'root', snippets: [STANDALONE_CREATE_COMPONENT] }
+        { key: 'root', snippets: [STANDALONE_CREATE_COMPONENT] },
+        { key: 'owned', snippets: [CREATE_COMPONENT] },
+        { key: 'directive', snippets: [DIRECTIVE_CREATE_COMPONENT] }
       ],
       guides: ['components/dynamic-creation']
     },

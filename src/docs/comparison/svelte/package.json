@@ -1,0 +1,18 @@
+{
+  "name": "@xaendar-comparison/svelte",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "vite"
+  },
+  "dependencies": {
+    "svelte": "^5.61.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

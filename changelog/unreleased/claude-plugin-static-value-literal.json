@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "claude-plugin"
+  ],
+  "en": "The examples write the literal inputs as static values (`orientation=\"horizontal\"`), which the compiler now checks as their literal.",
+  "it": "Gli esempi scrivono gli input letterali come valori statici (`orientation=\"horizontal\"`), che il compilatore ora controlla come il loro letterale."
+}

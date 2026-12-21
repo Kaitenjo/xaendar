@@ -8,7 +8,8 @@ export type FormError = {
    */
   readonly name: string;
   /**
-   * The message of the error: the browser shows the one of the first error found.
+   * The message of the error: the browser shows the one of the first error found, the first one that is not empty, or
+   * a default one, since it takes no empty message for an error.
    */
   readonly message: string;
 };

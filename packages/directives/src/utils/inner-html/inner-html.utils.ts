@@ -1,3 +1,4 @@
+import { _leavingBranch } from '@xaendar/core';
 import type { HtmlContent } from '../../types/html-content.type';
 import type { HtmlSanitizeReport } from '../../types/html-sanitize-report.type';
 import type { HtmlSanitizerOptions } from '../../types/html-sanitizer-options.type';
@@ -31,8 +32,9 @@ export const UNSANITIZED_HTML_POLICY = 'xaendar#inner-html-unsafe';
  * @returns What the sanitizer of the directives removed, `undefined` when it removed nothing, or did not run.
  */
 export function renderHtml(element: Element, content: HtmlContent, options: HtmlSanitizerOptions | undefined, sanitizer: HtmlSanitizer | undefined): HtmlSanitizeReport | undefined {
+  // Nothing to sanitize: the policy of the sanitized HTML, the only one a Content-Security-Policy may allow
   if (!content) {
-    writeHtml(element, '', UNSANITIZED_HTML_POLICY);
+    writeHtml(element, '', SANITIZED_HTML_POLICY);
     return undefined;
   }
 
@@ -52,6 +54,20 @@ export function renderHtml(element: Element, content: HtmlContent, options: Html
 }
 
 /**
+ * Empties the element `@@innerHtml` renders into once the directive stops, only when a conditional binding no longer
+ * applies it while the element stays in the DOM: an element removed, or leaving with `onLeave`, keeps its HTML until it
+ * is gone, as do the elements of a component the branch destroyed, and a hydration throwing leaves the DOM as it is.
+ * The custom elements of the HTML are disconnected with it. Emptying uses the policy `xaendar#inner-html`.
+ *
+ * @param element - The element.
+ */
+export function releaseHtml(element: Element): void {
+  if (_leavingBranch() && element.isConnected) {
+    writeHtml(element, '', SANITIZED_HTML_POLICY);
+  }
+}
+
+/**
  * Writes an HTML into the `innerHTML` of an element, as a `TrustedHTML` of a policy where the browser supports Trusted
  * Types and the `Content-Security-Policy` allows the policy, as a string otherwise (see `toTrustedHtml`).
  *
@@ -61,19 +77,4 @@ export function renderHtml(element: Element, content: HtmlContent, options: Html
  */
 function writeHtml(element: Element, html: string, policyName: string): void {
   element.innerHTML = toTrustedHtml(html, policyName);
-}
-
-/**
- * Ensures the template gave no content to an element `@@innerHtml` renders into: the directive starts before its
- * element renders its children, which follow the HTML it wrote, and the next HTML replaces them. Checked in development,
- * once the template rendered the element.
- *
- * @param element - The element.
- * @param written - The number of nodes the HTML the directive wrote first gave the element.
- * @throws When the element holds more nodes than the HTML gave it.
- */
-export function assertNoTemplateContent(element: Element, written: number): void {
-  if (element.childNodes.length > written) {
-    throw new Error(`@@innerHtml is applied to an <${element.localName}> the template gives content: the HTML replaces it, write the element empty, e.g. <${element.localName} @@innerHtml(html="{ html }") />`);
-  }
 }

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@innerHtml` now dispatches `sanitized` outside its own tracking, so the signals read by its listeners no longer make it write the HTML again when they change (replacing the nodes, closing `<details>`, losing the scroll).",
+  "it": "`@@innerHtml` ora emette `sanitized` fuori dal proprio tracking, così i signal letti dai suoi listener non gli fanno più riscrivere l'HTML quando cambiano (sostituendo i nodi, richiudendo i `<details>`, perdendo lo scroll)."
+}

@@ -83,6 +83,13 @@ describe('_renderText', () => {
     expect(parent.firstChild).toBe(node);
   });
 
+  it('renders a symbol as its description, as an attribute writes it', () => {
+    const parent = document.createElement('div');
+    _renderText(parent, createRoot(), { value: () => Symbol('id') }, null);
+
+    expect((parent.firstChild as Text).data).toBe('Symbol(id)');
+  });
+
   it('stops updating and removes the node when the context is destroyed', async () => {
     const parent = document.createElement('div');
     const context = createRoot();

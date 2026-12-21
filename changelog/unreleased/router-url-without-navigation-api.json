@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["router"],
+  "en": "In a browser without the Navigation API, `start()` still throws its `TypeError`, but first reads the URL of the document: no route matches and the outlets keep the page the server rendered, while `href()`, `isActive()`, `path()`, `query()` and `hash()` describe that page, the `<base href>` included, instead of the root of `http://localhost`. Links written with `router.href()` or `@@routerLink` keep the URLs the server gave them once hydrated.",
+  "it": "In un browser senza la Navigation API, `start()` lancia ancora il suo `TypeError`, ma prima legge l'URL del documento: nessuna route corrisponde e gli outlet tengono la pagina resa dal server, mentre `href()`, `isActive()`, `path()`, `query()` e `hash()` descrivono quella pagina, `<base href>` compreso, invece della radice di `http://localhost`. I link scritti con `router.href()` o `@@routerLink` tengono, una volta idratati, gli URL dati dal server."
+}

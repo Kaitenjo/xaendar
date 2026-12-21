@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A template passed to another component (as content or as a `TemplateRef` input) and rendered there with `@render` now updates its bindings when a variable of the scope declaring it changes (`@let`, the item or `$index` of a `@for`), instead of keeping the old values.",
+  "it": "Un template passato a un altro componente (come contenuto o come input `TemplateRef`) e renderizzato lì con `@render` ora aggiorna i suoi binding quando cambia una variabile dello scope che lo dichiara (`@let`, l'item o `$index` di un `@for`), invece di mantenere i valori vecchi."
+}

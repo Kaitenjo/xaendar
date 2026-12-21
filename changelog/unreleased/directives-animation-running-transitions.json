@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@animation` now waits only for the animations and transitions the browser actually runs: a `transition: all 2s` declared on the element no longer keeps it on the page for 2 seconds after a 0.3 s leave animation.",
+  "it": "`@@animation` ora attende solo le animazioni e le transition che il browser esegue davvero: una `transition: all 2s` dichiarata sull'elemento non lo tiene più nella pagina per 2 secondi dopo un'animazione di leave di 0,3 s."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "When a component hydrates, the native elements written as children of a scoped component (`createScope`) in its server-rendered shadow root now get the global `CustomElementRegistry`, instead of the registry of the scope.",
+  "it": "Quando un componente si idrata, gli elementi nativi scritti come figli di un componente di uno scope (`createScope`) nel suo shadow root renderizzato dal server ora ricevono il `CustomElementRegistry` globale, invece del registro dello scope."
+}

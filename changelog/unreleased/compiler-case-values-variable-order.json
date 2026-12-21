@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A `@case` value reading an element ref or a `@let` declared later in the template is now a compile error, instead of compiling and throwing a `ReferenceError` at the first render.",
+  "it": "Un valore di `@case` che legge un element ref o un `@let` dichiarato più avanti nel template ora è un errore di compilazione, invece di compilare e lanciare un `ReferenceError` al primo render."
+}

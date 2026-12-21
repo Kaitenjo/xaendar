@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A regular expression literal in a template expression is now reported with the error saying that regular expression literals are not allowed, also when it holds a quote, a `}` or `//`, instead of a misleading \"Unexpected end of the template\".",
+  "it": "Un letterale di espressione regolare in un'espressione del template ora viene segnalato con l'errore che spiega che i letterali regex non sono ammessi, anche quando contiene un apice, una `}` o `//`, invece di un fuorviante \"Unexpected end of the template\"."
+}

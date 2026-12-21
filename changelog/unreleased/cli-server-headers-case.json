@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "The `server.ts` of a project created with `xd new --ssr` no longer sends `Content-Type` or `Location` twice when a route or a guard writes the same header in another case (`content-type`, as a guard's `response.headers` always does): the server's own one is sent alone. In an existing project, copy the `headersBut` function and its two uses in `sendPage` from a new project.",
+  "it": "Il `server.ts` di un progetto creato con `xd new --ssr` non invia più due volte `Content-Type` o `Location` quando una route o una guard scrive lo stesso header con un’altra grafia (`content-type`, come fa sempre `response.headers` di una guard): viene inviato solo quello del server. In un progetto esistente, copiare la funzione `headersBut` e i suoi due usi in `sendPage` da un progetto nuovo."
+}

@@ -14,7 +14,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { _declare, _read, _scope, STRUCTURAL_LAYOUT, _set, ELEMENT_LAYOUT, clear, containerSlot } = await import('../context/context.util');
+const { _declare, _read, _scope, STRUCTURAL_LAYOUT, _set, ELEMENT_LAYOUT, clear, containerSlot, resumeScope, suspendScope } = await import('../context/context.util');
 const { ClaimNodes } = await import('../claim-nodes/claim-nodes.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _renderElement } = await import('../render-element/render-element.util');
@@ -87,6 +87,15 @@ const part = (tagName: string, events?: RenderElementEvent[]) => vi.fn((parentNo
   _renderElement(parentNode, context, anchor as Comment | null, { tagName, events, slot: HEADER });
   return context;
 });
+
+/**
+ * A part rendering an element, then throwing.
+ */
+const throwingPart = (tagName: string) => (parentNode: HTMLElement, parentContext: Context, anchor: Node | null, nodeStrategy: NodeStrategy): Context => {
+  const context = _scope(parentContext, STRUCTURAL_LAYOUT, nodeStrategy);
+  _renderElement(parentNode, context, anchor as Comment | null, { tagName, slot: HEADER });
+  throw new Error(`<${tagName}> failed`);
+};
 
 /**
  * A part rendering a text alone.
@@ -337,6 +346,49 @@ describe('_defer', () => {
       expect(element.innerHTML).toBe('<b></b><!--defer-->');
     });
 
+    it('shows no @loading for modules already loaded, by a prefetch or by the block rendered before', async () => {
+      const prefetched = parent();
+      const block = { triggers: ['interaction'], load: () => Promise.resolve(), content: part('b'), placeholder: part('button'), loading: part('progress'), loadingMinimum: 500 } as const;
+      _defer(prefetched, createRoot(), null, { ...block, prefetch: ['load'] });
+      await armed();
+      await flush();
+      prefetched.querySelector('button')!.click();
+      expect(prefetched.innerHTML).toBe('<button></button><!--defer-->');
+      await flush();
+      expect(prefetched.innerHTML).toBe('<b></b><!--defer-->');
+
+      // The same block rendered twice, as by an @if showing it again
+      const first = parent();
+      const again = parent();
+      _defer(first, createRoot(), null, block);
+      await armed();
+      first.querySelector('button')!.click();
+      expect(first.innerHTML).toBe('<progress></progress><!--defer-->');
+      _defer(again, createRoot(), null, block);
+      await armed();
+      await flush();
+      again.querySelector('button')!.click();
+
+      expect(again.innerHTML).toBe('<button></button><!--defer-->');
+      await flush();
+      expect(again.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
+    it('loads the content when its @loading throws as it is shown at once, the error thrown to the trigger', async () => {
+      let loaded!: () => void;
+      const load = vi.fn(() => new Promise<void>(resolve => loaded = resolve));
+      const element = parent();
+      _defer(element, createRoot(), null, { triggers: ['interaction'], load, content: part('b'), placeholder: part('button'), loading: throwingPart('progress') });
+      await armed();
+
+      expect(() => element.querySelector('button')!.click()).toThrow('<progress> failed');
+      expect(load).toHaveBeenCalledOnce();
+      expect(element.innerHTML).toBe('<!--defer-->');
+      loaded();
+      await flush();
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
     it('keeps the @placeholder while the modules load without a @loading', async () => {
       const element = parent();
       let loaded!: () => void;
@@ -377,6 +429,16 @@ describe('_defer', () => {
       expect(other.innerHTML).toBe('<!--defer-->');
       expect(reportError).toHaveBeenCalledTimes(2);
       expect(reportError).toHaveBeenCalledWith(failure);
+    });
+
+    it('removes the nodes of a @placeholder throwing halfway, the block holding none of them', () => {
+      const element = parent();
+      const root = createRoot();
+
+      expect(() => _defer(element, root, null, { triggers: ['interaction'], content: part('b'), placeholder: throwingPart('i') })).toThrow('<i> failed');
+      expect(element.innerHTML).toBe('<!--defer-->');
+      clear(root);
+      expect(element.innerHTML).toBe('<!--defer-->');
     });
 
     it('renders the last block of its parent without anchor, each part replacing the previous one at the end of the parent', async () => {
@@ -610,6 +672,61 @@ describe('_defer', () => {
     });
   });
 
+  describe('suspended with the component holding it', () => {
+    afterEach(() => setDeferBlockBehavior('playthrough'));
+
+    it('disarms its triggers while suspended, and arms them again as it resumes', async () => {
+      const element = parent();
+      const root = createRoot();
+      _defer(element, root, null, { triggers: ['visible'], content: part('b'), placeholder: part('i') });
+      await armed();
+      const observer = FakeIntersectionObserver.last;
+      expect(observer.observed).toHaveLength(1);
+
+      suspendScope(root);
+      expect(observer.observed).toHaveLength(0);
+      resumeScope(root);
+      await armed();
+
+      expect(FakeIntersectionObserver.last.observed.map(({ localName }) => localName)).toEqual(['i']);
+      FakeIntersectionObserver.last.intersect(element.querySelector('i')!);
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
+      // Fired, it arms nothing more
+      suspendScope(root);
+      resumeScope(root);
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
+    it('arms its triggers once when it resumes before the microtask arming them', async () => {
+      const element = parent();
+      const root = createRoot();
+      _defer(element, root, null, { triggers: ['visible'], prefetch: ['idle'], content: part('b'), placeholder: part('i') });
+
+      suspendScope(root);
+      resumeScope(root);
+      const observer = FakeIntersectionObserver.last;
+      await armed();
+
+      expect(FakeIntersectionObserver.last).toBe(observer);
+      expect(observer.observed).toHaveLength(1);
+    });
+
+    it('arms nothing as it resumes while the tests render the blocks by hand', async () => {
+      setDeferBlockBehavior('manual');
+      const element = document.body.appendChild(document.createElement('x-host'));
+      const shadowRoot = element.attachShadow({ mode: 'open' });
+      const root = createRoot();
+      const load = vi.fn(() => Promise.resolve());
+      _defer(shadowRoot as unknown as HTMLElement, root, null, { triggers: ['load'], load, content: part('b'), placeholder: part('i') });
+
+      suspendScope(root);
+      resumeScope(root);
+      await flush();
+
+      expect(load).not.toHaveBeenCalled();
+    });
+  });
+
   describe('in the tests', () => {
     afterEach(() => setDeferBlockBehavior('playthrough'));
 
@@ -672,6 +789,62 @@ describe('_defer', () => {
       expect(block.state).toBe('complete');
     });
 
+    it('rejects a part of a block destroyed, and shows nothing once the block is destroyed while its modules load', async () => {
+      setDeferBlockBehavior('manual');
+      let loaded!: () => void;
+      const load = vi.fn(() => new Promise<void>(resolve => loaded = resolve));
+      const element = document.body.appendChild(document.createElement('x-host'));
+      const shadowRoot = element.attachShadow({ mode: 'open' });
+      const root = createRoot();
+      const content = part('b');
+      _defer(shadowRoot as unknown as HTMLElement, root, null, { triggers: ['load'], load, content, placeholder: part('i') });
+      const [block] = getDeferBlocks(element);
+
+      const rendering = block.render('complete');
+      clear(root);
+      loaded();
+      await rendering;
+
+      expect(content).not.toHaveBeenCalled();
+      await expect(block.render('placeholder')).rejects.toThrow('The @defer is destroyed: it can no longer render its @placeholder');
+      await expect(block.render('complete')).rejects.toThrow('The @defer is destroyed: it can no longer render its content');
+    });
+
+    it('removes the nodes of a part throwing halfway, the block holding none of them, then shows the next part', async () => {
+      setDeferBlockBehavior('manual');
+      const element = document.body.appendChild(document.createElement('x-host'));
+      const shadowRoot = element.attachShadow({ mode: 'open' });
+      const root = createRoot();
+      _defer(shadowRoot as unknown as HTMLElement, root, null, { triggers: ['load'], content: throwingPart('b'), placeholder: part('i'), loading: throwingPart('progress'), error: throwingPart('s') });
+      const [block] = getDeferBlocks(element);
+
+      await expect(block.render('loading')).rejects.toThrow('<progress> failed');
+      expect(shadowRoot.innerHTML).toBe('<!--defer-->');
+      await expect(block.render('error')).rejects.toThrow('<s> failed');
+      expect(shadowRoot.innerHTML).toBe('<!--defer-->');
+      await block.render('placeholder');
+      expect(shadowRoot.innerHTML).toBe('<i></i><!--defer-->');
+      await expect(block.render('complete')).rejects.toThrow('<b> failed');
+      expect(shadowRoot.innerHTML).toBe('<!--defer-->');
+      expect(block.state).toBe('complete');
+    });
+
+    it('finds a block by the component whose template declares it, rendered in the root of another, as by @@portal', async () => {
+      setDeferBlockBehavior('manual');
+      const element = document.body.appendChild(document.createElement('x-host'));
+      element.attachShadow({ mode: 'open' });
+      const portal = document.body.appendChild(document.createElement('x-portal'));
+      const overlay = portal.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+      const root = _scope(null, STRUCTURAL_LAYOUT, undefined, element);
+      roots.push(root);
+      _defer(overlay, root, null, { triggers: ['interaction'], content: part('b'), placeholder: part('button') });
+      const [block] = getDeferBlocks(element);
+
+      expect(getDeferBlocks(portal)).toEqual([]);
+      await block.render('complete');
+      expect(overlay.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
     it('lets the blocks play through, finding them in the order they render, until destroyed', async () => {
       setDeferBlockBehavior('playthrough');
       const element = document.body.appendChild(document.createElement('x-host'));
@@ -708,6 +881,13 @@ describe('_defer', () => {
       expect(clicked).toHaveBeenCalledOnce();
       expect(element.innerHTML).toBe('<b></b><!--/xd-d--><p></p>');
       expect(console.warn).not.toHaveBeenCalled();
+    });
+
+    it('leaves the nodes of the server to a @placeholder throwing halfway while it adopts them', () => {
+      const element = parent('<!--xd-d--><i></i><!--/xd-d--><p></p>');
+
+      expect(() => _defer(element, createRoot(new ClaimNodes('x-host')), null, { triggers: ['interaction'], content: part('b'), placeholder: throwingPart('i') })).toThrow('<i> failed');
+      expect(element.innerHTML).toBe('<i></i><!--/xd-d--><p></p>');
     });
 
     it('removes what the server rendered in the block without a @placeholder, with a warning', () => {

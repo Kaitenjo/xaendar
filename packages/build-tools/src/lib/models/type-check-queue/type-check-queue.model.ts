@@ -32,7 +32,8 @@ const MAX_DELAY = 5000;
  */
 export class TypeCheckQueue {
   /**
-   * The type-checks of the templates queued, by the path of their component: a template served again replaces its check.
+   * The type-checks of the templates queued, by the path of their shim, one per component (several in a file declaring
+   * several components): a component served again replaces its check.
    */
   private readonly _templates = new Map<string, TemplateTypeCheck>();
   /**
@@ -59,7 +60,7 @@ export class TypeCheckQueue {
    * @param check - The type-check.
    */
   public queueTemplate(check: TemplateTypeCheck): void {
-    this._templates.set(check.componentPath, check);
+    this._templates.set(check.shimPath, check);
     this._schedule();
   }
 
@@ -135,14 +136,20 @@ export class TypeCheckQueue {
       }
     }
 
+    const program = languageService.getProgram()!;
     for (let i = 0; i < templates.length; i++) {
       const { componentPath, shimPath } = templates[i];
+      // A shim removed since its check was queued (a file deleted): TypeScript would throw, ending the run
+      if (!program.getSourceFile(shimPath)) {
+        continue;
+      }
+
       const templateErrors = reportTemplateDiagnostics(message => logger.warn(`[plugin xaendar] ${message}`), this._state, languageService, templates[i]);
       if (templateErrors?.length) {
         errors.push(...templateErrors);
       }
 
-      const dependencies = collectProjectDependencies(languageService.getProgram()!, shimPath, compilerOptions);
+      const dependencies = collectProjectDependencies(program, shimPath, compilerOptions);
       for (let j = 0; j < dependencies.length; j++) {
         const dependency = dependencies[j];
         if (dependency !== componentPath) {

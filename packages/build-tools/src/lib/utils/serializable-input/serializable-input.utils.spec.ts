@@ -13,6 +13,8 @@ const STUBS = [
   'declare function WebComponent(options: object): any;',
   'class Shape { public area = 1; }',
   'interface Point { x: number; y?: string }',
+  'declare const SAFE_HTML: unique symbol;',
+  'type SafeHtml = { readonly [SAFE_HTML]: string };',
   'interface Tree { value: number; children: Tree[] }',
   'type Row = { id: number, tags: string[], on?: boolean };',
   'enum Size { Small, Large }'
@@ -61,7 +63,7 @@ describe('isSerializableInput', () => {
   it.each([
     'any', 'unknown', 'never', 'symbol', 'object', 'Function', '() => void', '{ onSave(): void }', '{ onSave: () => void }',
     'Shape', 'Shape[]', 'string | Shape', 'Promise<string>', 'typeof Shape', 'Map<string, () => void>', 'Set<Shape>',
-    'Record<string, () => void>', 'HTMLElement', 'RegExp'
+    'Record<string, () => void>', 'HTMLElement', 'RegExp', 'SafeHtml', '{ [Symbol.iterator]: string }'
   ])('rejects %s', async type => {
     expect(await isSerializable(type)).toBe(false);
   }, 30_000);

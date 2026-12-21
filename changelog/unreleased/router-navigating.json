@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "`router.navigating()` tells the navigation `@xaendar/router` handles (`{ url, path, navigationType }`) from its start to its page shown, guards, preloads and lazy routes included, and `null` once it ends, refused, failed or superseded: for a progress bar or `aria-busy`.",
+  "it": "`router.navigating()` indica la navigazione gestita da `@xaendar/router` (`{ url, path, navigationType }`) dal suo inizio fino alla pagina mostrata, guard, preload e route lazy inclusi, e vale `null` quando finisce, rifiutata, fallita o sostituita: per una barra di progresso o `aria-busy`."
+}

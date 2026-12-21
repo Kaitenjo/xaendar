@@ -18,7 +18,7 @@ export type OrderCheck = {
   /**
    * For each template, the element refs and the `@let` declared outside of it that its content, or a template it
    * renders, reads as soon as it is rendered, mapped to their names: whether they exist depends on where the template is
-   * rendered.
+   * rendered. The free reads of the deferred parts of a `@defer` are recorded too, and never too early.
    */
   readonly freeReads: Map<Level, Map<Declaration, string>>;
   /**

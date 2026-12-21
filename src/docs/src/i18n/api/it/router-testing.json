@@ -1,0 +1,146 @@
+{
+  "installFakeNavigation": {
+    "summary": "Installa una <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> come <code>navigation</code> dell’oggetto globale, per il router che un test avvia.",
+    "description": "<p>happy-dom e jsdom non hanno la Navigation API, di cui <a href=\"/it/reference/api/router/Router\"><code>Router</code></a> ha bisogno: <code>provideRouter</code> lo avvia in <code>provideRoot</code>, che senza lancia un <code>TypeError</code>. Va chiamata prima di <code>provideRoot</code>: il router parte allora dalla sua prima voce, l’URL dato o quello del documento. Dichiarata con <code>using</code>, o eliminata dopo ogni test, rimette la <code>navigation</code> che c’era prima (nessuna in happy-dom); una installata dopo resta.</p>",
+    "members": {
+      "url": "<p>L’URL della prima voce, assoluto: il percorso che il router mostra per primo, sotto l’origine del documento. Per impostazione predefinita l’URL del documento.</p>",
+      "state": "<p>Lo stato della prima voce, che <code>router.data()</code> restituisce.</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "Una spec delle route",
+        "body": "<p>Il fake avvia il router su un utente, la spec naviga come farebbe l’applicazione, poi torna indietro come il pulsante del browser, con <code>traverse</code>.</p>"
+      }
+    }
+  },
+  "FakeNavigation": {
+    "summary": "La Navigation API di cui il router ha bisogno, per i test che girano in un DOM che non ce l’ha.",
+    "description": "<p>Una cronologia di voci con le loro chiavi, le cui navigazioni emettono l’evento <code>navigate</code> come il browser: intercettata, la voce viene registrata subito e la navigazione finisce con i suoi handler; prevenuta, la cronologia resta com’è; superata, la navigazione si interrompe. Come Chromium, rifiuta ogni chiave a <code>traverseTo</code> nel task che previene uno spostamento nella cronologia.</p><p>Non cambia né <code>location</code> né l’indirizzo del documento, e non trasforma un click su un link in una navigazione: un test naviga con <code>router.navigate()</code>, o con <code>dispatch</code> come farebbe un link. Vedi <a href=\"/it/reference/api/router/testing/installFakeNavigation\"><code>installFakeNavigation</code></a>.</p>",
+    "members": {
+      "history": "<p>Le voci della cronologia come le tiene il fake (<code>url</code>, <code>state</code>, <code>key</code>), la prima è l’URL con cui è stato creato: una spec le legge e le riempie.</p>",
+      "index": "<p>L’indice della voce corrente in <code>history</code>.</p>",
+      "intercepted": "<p>Le opzioni dell’ultima intercettazione: <code>focusReset</code> e <code>scroll</code>, come le chiede il router.</p>",
+      "scrolls": "<p>Gli URL delle navigazioni il cui <code>event.scroll()</code> è stato eseguito, in ordine: dove il router ha lasciato scorrere il browser.</p>",
+      "currentEntry": "<p>La voce corrente, con <code>url</code>, <code>key</code>, <code>index</code> e <code>getState()</code>.</p>",
+      "canGoBack": "<p>Se una voce precede quella corrente, come lo dice la Navigation API.</p>",
+      "entries": "<p>Le voci della cronologia come le dà la Navigation API, ognuna con <code>url</code>, <code>key</code>, <code>index</code> e <code>getState()</code>.</p>",
+      "back": "<p>Si sposta alla voce precedente, come fa uno script: l’evento si può prevenire. Rifiutato con un <code>InvalidStateError</code> se non ce n’è una.</p>",
+      "navigate": "<p>Naviga verso un URL, come <code>navigation.navigate</code>: <code>history</code>, <code>state</code> e <code>info</code> delle opzioni; lo stesso URL sostituisce la voce a meno che <code>history</code> chieda un push.</p>",
+      "reload": "<p>Ricarica la voce corrente, con lo stato delle opzioni se dato.</p>",
+      "traverse": "<p>Si sposta alla voce di un indice, come fanno i pulsanti indietro e avanti: l’evento non si può prevenire a meno di <code>cancelable</code>, come un pulsante premuto con un’attivazione dell’utente.</p>",
+      "traverseTo": "<p>Si sposta alla voce di una chiave, come fa uno script: l’evento si può prevenire. Rifiutato con un <code>InvalidStateError</code> per una chiave che nessuna voce ha.</p>",
+      "dispatch": "<p>Emette l’evento <code>navigate</code> di una navigazione descritta da <a href=\"/it/reference/api/router/testing/FakeNavigateInit\"><code>FakeNavigateInit</code></a> e la esegue: ciò che avvierebbero un link, un form o un download, per i casi che <code>navigate</code> non crea.</p>"
+    }
+  },
+  "startRouter": {
+    "summary": "Avvia il router di una spec su una tabella di route, come fa un’applicazione, con un outlet che mostra la pagina.",
+    "description": "<p>Ciò che ogni spec di route scrive per prima cosa, in una sola chiamata: una <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> che mostra l’URL (happy-dom e jsdom non hanno la Navigation API), la root del documento con <code>provideRouter(routes, ...features)</code> e i provider indicati, e un <code>&lt;xd-router-outlet&gt;</code> nel <code>body</code>. La promise si risolve quando il primo URL è mostrato: le sue guard, i suoi preload e le sue route lazy sono conclusi, redirect compresi. Una tabella che dichiara una guard, un redirect o un preload richiede <code>withGuards()</code> tra le feature, come nell’applicazione. Dichiarato con <code>using</code>, o rilasciato dopo il test, il <a href=\"/it/reference/api/router/testing/RouterHarness\"><code>RouterHarness</code></a> rimuove il suo outlet, ferma la root (<code>disposeProviders</code>, <code>resetRoot</code>) e rimette la <code>navigation</code> che c’era; anche un router che non riesce ad avviarsi non lascia nulla dietro di sé.</p>",
+    "members": {
+      "routes": "<p>La tabella dell’applicazione, o le route sotto test.</p>",
+      "options": "<p>L’URL mostrato per primo, lo stato della sua voce, le feature del router e gli altri provider della root (vedi <a href=\"/it/reference/api/router/testing/RouterHarnessOptions\"><code>RouterHarnessOptions</code></a>).</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "Una spec di route protette",
+        "body": "<p>Il router parte su una pagina protetta da una guard, con un sostituto del servizio che la guard inietta; la spec poi naviga e torna indietro come farebbe un utente, leggendo la pagina mostrata dall’outlet.</p>"
+      }
+    }
+  },
+  "RouterHarnessOptions": {
+    "summary": "Come <code>startRouter</code> avvia il router di una spec.",
+    "description": "<p>Tutte opzionali: una tabella senza guard parte su <code>/</code> senza altro.</p>",
+    "members": {
+      "url": "<p>L’URL mostrato per primo, dalla radice dell’applicazione: <code>/</code> per default.</p>",
+      "state": "<p>Lo stato della prima voce della cronologia, che dà <code>router.data()</code>.</p>",
+      "features": "<p>Le feature del router, come l’applicazione le dà a <code>provideRouter</code>: <code>withGuards()</code> non appena una route dichiara una guard, un redirect o un preload.</p>",
+      "providers": "<p>Gli altri provider della root: i servizi che le pagine e le guard iniettano, o i loro sostituti di test.</p>"
+    }
+  },
+  "RouterHarness": {
+    "summary": "Il router di una spec, avviato da <code>startRouter</code>: il router, la sua Navigation API, il suo outlet e ciò che una spec ne fa.",
+    "description": "<p>Rilasciabile: <code>using app = await startRouter(routes)</code> lo ferma alla fine del test.</p>",
+    "members": {
+      "router": "<p>Il router.</p>",
+      "navigation": "<p>La Navigation API che segue, per leggere la cronologia o per emettere una navigazione come fa un browser.</p>",
+      "outlet": "<p>L’outlet che mostra le route, nel <code>body</code> del documento.</p>",
+      "page": "<p>L’elemento della pagina mostrata dall’outlet, <code>undefined</code> finché non ne mostra nessuna (nessuna route corrispondente, una navigazione rifiutata al primo URL).</p>",
+      "navigate": "<p>Naviga come <code>router.navigate</code>, poi attende che gli outlet mostrino la pagina: l’esito si risolve prima che si aggiornino. La sua destinazione è controllata rispetto alla tabella registrata come quella del router (<a href=\"/it/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>).</p>",
+      "back": "<p>Torna indietro come il pulsante del browser, poi attende gli outlet.</p>",
+      "settled": "<p>Attende che gli outlet mostrino ciò che il router ha deciso, dopo una navigazione avviata dalla spec stessa (<code>navigation.navigate</code>, <code>router.refresh()</code>).</p>"
+    }
+  },
+  "guardContext": {
+    "summary": "Crea il contesto con cui viene chiamata una guard o un preload, per la spec di uno solo di essi.",
+    "description": "<p>Una guard è una semplice funzione del suo <a href=\"/it/reference/api/router/GuardContext\"><code>GuardContext</code></a>: la sua spec non ha bisogno di un router, solo di quel contesto, che ha tredici campi. Ciò che viene indicato sostituisce i default, e <code>path</code> e <code>query</code> sono letti dall’<code>url</code> indicato: <code>/</code> come URL, nessun parametro, nessun dato, <code>/</code> come pagina lasciata, <code>push</code> come tipo di navigazione, una route con quel percorso, sola tra le route corrispondenti, un signal mai interrotto, nessuna request né response. Un preload chiamato da solo riceve <a href=\"/it/reference/api/router/testing/preloadParent\"><code>preloadParent()</code></a> come secondo argomento. <code>inject</code> legge per default la root del documento (<code>provideRoot</code> nella spec); per farne a meno basta una funzione che restituisca i sostituti.</p>",
+    "members": {
+      "context": "<p>Ciò che la guard legge, ogni campo opzionale.</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "La spec di una guard",
+        "body": "<p>La guard è chiamata come la chiama il router, con l’URL e una sessione di test.</p>"
+      }
+    }
+  },
+  "preloadParent": {
+    "summary": "Crea il secondo argomento con cui viene chiamato un preload, per la spec di uno solo.",
+    "description": "<p>Un preload viene chiamato con il suo <a href=\"/it/reference/api/router/GuardContext\"><code>GuardContext</code></a> e con una funzione che restituisce ciò che hanno precaricato le route superiori. La sua spec lo chiama come fa il router: <code>await posts(guardContext({ url: '/users/42/posts' }), preloadParent({ user }))</code>. Senza argomento le route superiori non hanno precaricato nulla.</p>",
+    "members": {
+      "values": "<p>I valori delle route superiori, per chiave: nessuno per default.</p>"
+    }
+  },
+  "checkRoutes": {
+    "summary": "Controlla una tabella di route alla ricerca degli errori che il router non può segnalare: una route che nessun percorso raggiunge, un <code>**</code> seguito da segmenti, un <code>redirectTo</code> che legge un parametro che il suo percorso non dà.",
+    "description": "<p>Le route sono provate nell’ordine della tabella, e ciascuno di questi errori è una tabella che funziona, con una pagina che nessuno raggiunge:</p><ul><li><code>duplicate</code>: il percorso di una route che la precede, quali che siano i nomi dei parametri;</li><li><code>unreachable</code>: una route precedente corrisponde a ogni percorso a cui corrisponderebbe, un <code>:name</code> dove essa ha un segmento statico (<code>users/:id</code> prima di <code>users/new</code>) o un <code>**</code>;</li><li><code>wildcard</code>: un <code>**</code> seguito da segmenti, che prende anch’essi;</li><li><code>redirect</code>: un <code>redirectTo</code> che legge un <code>:name</code>, o un <code>**</code>, che né il suo percorso né le route in cui è annidata danno.</li></ul><p>Una route con una guard <code>canMatch</code> può rifiutare un percorso, quindi non nasconde mai le successive; le route annidate in una route irraggiungibile sono segnalate una volta sola, da essa. Serve per una spec della tabella, o per un avviso in sviluppo: importata da <code>@xaendar/router/testing</code>, non finisce nel bundle dell’applicazione.</p>",
+    "members": {
+      "routes": "<p>La tabella, come data a <code>provideRouter</code>.</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "Una spec della tabella",
+        "body": "<p>Un solo test tiene la tabella libera da route irraggiungibili mentre cresce; i messaggi nominano la route e quella che la nasconde.</p>"
+      }
+    }
+  },
+  "RouteProblem": {
+    "summary": "Un errore di una tabella di route trovato da <code>checkRoutes</code>.",
+    "description": "<p>Ogni problema nomina la route con il suo percorso intero e contiene la route stessa, così una spec può filtrare per <code>kind</code> o stampare il <code>message</code>.</p>",
+    "members": {
+      "kind": "<p>Cosa non va: <code>duplicate</code>, <code>unreachable</code>, <code>wildcard</code> o <code>redirect</code> (vedi <a href=\"/it/reference/api/router/testing/checkRoutes\"><code>checkRoutes</code></a>).</p>",
+      "path": "<p>Il percorso della route dalla radice della tabella, con i percorsi delle route in cui è annidata.</p>",
+      "route": "<p>La route.</p>",
+      "by": "<p>La route precedente che prende i suoi percorsi, per <code>duplicate</code> e <code>unreachable</code>.</p>",
+      "message": "<p>Il problema, in una frase che nomina la route (in inglese).</p>"
+    }
+  },
+  "checkLinks": {
+    "summary": "Verifica che i target dei link di un’applicazione portino a una pagina della sua tabella di route.",
+    "description": "<p>Un path scritto male, o il link a una pagina nel frattempo rimossa, è un link che funziona: verso nulla, o verso la pagina non trovata. Riceve la tabella e i target a cui l’applicazione collega (le voci di un menu, di una sitemap, i link dei suoi testi), come li accettano <code>navigate</code>, <code>href</code> e <code>@@routerLink</code>: risponde quelli che non portano a nessuna pagina, nel loro ordine, un array vuoto quando ogni link ha la sua pagina.</p><p>La tabella viene letta come la confronta il router, senza chiamare alcuna guard (una route con <code>canMatch</code> corrisponde), e i suoi <code>redirectTo</code> vengono seguiti. La query e il frammento di un target sono ignorati; un target relativo alla pagina mostrata (<code>?…</code>, <code>#…</code>, <code>./…</code>, <code>../…</code>) e un URL di un altro sito non indicano una pagina propria e vengono saltati. Per una spec: <code>expect(checkLinks(routes, MENU.map(item =&gt; item.to))).toEqual([])</code>. Importata da <code>@xaendar/router/testing</code>, nulla di essa finisce nel bundle dell’applicazione.</p>",
+    "members": {
+      "routes": "<p>La tabella, come data a <code>provideRouter</code>.</p>",
+      "targets": "<p>I target dei link, dalla root dell’applicazione.</p>"
+    }
+  },
+  "DeadLink": {
+    "summary": "Un link che <code>checkLinks</code> ha trovato senza una pagina a cui portare.",
+    "description": "<p>Ognuno contiene il target come indicato e il path a cui porta, così che una spec filtri per <code>kind</code> o stampi il <code>message</code>.</p>",
+    "members": {
+      "kind": "<p>Cosa non va: <code>unmatched</code>, nessuna route corrisponde al path; <code>not-found</code>, gli corrisponde solo la route <code>**</code> alla radice della tabella, la pagina non trovata (un <code>**</code> annidato in una route è una pagina come le altre); <code>redirect</code>, i suoi redirect non finiscono mai.</p>",
+      "target": "<p>Il target, come indicato.</p>",
+      "path": "<p>Il path cercato, dalla root dell’applicazione: quello a cui portano i redirect della tabella.</p>",
+      "message": "<p>Il problema, in una frase che nomina il target.</p>"
+    }
+  },
+  "FakeHistoryEntry": {
+    "summary": "Una voce della cronologia di una <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
+    "description": "<p>Il suo <code>url</code> assoluto, il suo <code>state</code> e la sua <code>key</code>, unica nella cronologia. Un test può cambiarli, per simulare una voce rimossa dal browser per esempio.</p><p>Il suo <code>id</code>, la sua key se assente, è dato da <code>currentEntry</code>, <code>entries()</code> e dalla <code>destination</code> di un <code>traverse</code>: un <code>push</code> e un <code>replace</code> creano una voce con un nuovo id, un <code>traverse</code> e un <code>reload</code> lo tengono, come fa il browser. <a href=\"/it/reference/api/router/withPreloadCache\"><code>withPreloadCache()</code></a> tiene i suoi valori in base a esso.</p>"
+  },
+  "FakeNavigateInit": {
+    "summary": "La navigazione che esegue <code>dispatch</code> di <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
+    "description": "<p>Il suo <code>navigationType</code>, lo <code>state</code> e l’<code>info</code> che porta il suo evento, <code>canIntercept</code> (<code>true</code> per impostazione predefinita), <code>downloadRequest</code> e <code>formData</code> (<code>null</code> per impostazione predefinita), <code>cancelable</code> (ogni tipo tranne <code>traverse</code> per impostazione predefinita) e, per un <code>traverse</code>, l’<code>index</code> della voce verso cui va.</p>"
+  },
+  "FakeInterceptOptions": {
+    "summary": "Le opzioni di un’intercettazione, che <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> tiene come <code>intercepted</code>.",
+    "description": "<p>L’<code>handler</code> che mostra la pagina, e il <code>focusReset</code> e lo <code>scroll</code> richiesti: un test li legge per verificare come il router ha intercettato una navigazione.</p>"
+  }
+}

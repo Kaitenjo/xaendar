@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "With `ssr.staticComponents`, the file of a static component that runs code when it is evaluated (a directive or another decorated class it declares, a static block, a static field computed by code) now stays in the browser bundle, instead of being left out with that code.",
+  "it": "Con `ssr.staticComponents`, il file di un componente statico che esegue codice quando viene valutato (una direttiva o un'altra classe decorata che dichiara, un blocco statico, un campo statico calcolato da codice) ora resta nel bundle del browser, invece di esserne escluso insieme a quel codice."
+}

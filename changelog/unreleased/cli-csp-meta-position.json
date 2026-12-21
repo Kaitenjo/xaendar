@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd prerender` now writes the Content Security Policy `<meta>` after the doctype, the `<html>` element and the `<meta charset>` of the page: before, a `<head>` inside a comment received it (leaving the page without policy), a page without `<head>` got it before its `<!DOCTYPE>`, and many hashes could push the charset out of the first 1024 bytes.",
+  "it": "`xd prerender` ora scrive il `<meta>` della Content Security Policy dopo il doctype, l'elemento `<html>` e il `<meta charset>` della pagina: prima finiva in un `<head>` dentro un commento (lasciando la pagina senza policy), prima del `<!DOCTYPE>` in una pagina senza `<head>`, e molti hash potevano spingere il charset fuori dai primi 1024 byte."
+}

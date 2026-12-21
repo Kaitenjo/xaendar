@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "The HTML sanitizer never keeps the framework's `data-xd-*` attributes (`data-xd-inputs`, `data-xd-client`, `data-xd-hydrate`…), even with `allowAttributes: ['data-*']`, so injected HTML can no longer set the inputs of a component or make it wait for a hydration.",
+  "it": "Il sanitizer HTML non conserva mai gli attributi `data-xd-*` del framework (`data-xd-inputs`, `data-xd-client`, `data-xd-hydrate`…), nemmeno con `allowAttributes: ['data-*']`, quindi un HTML iniettato non può più impostare gli input di un componente né metterlo in attesa di un'idratazione."
+}

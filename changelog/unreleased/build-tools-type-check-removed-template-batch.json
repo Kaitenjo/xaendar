@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "A template whose component was removed while its type-check was waiting is now skipped, and the other templates waiting with it are still checked, instead of their errors not being reported.",
+  "it": "Un template il cui componente è stato rimosso mentre il suo type-check era in attesa ora viene saltato, e gli altri template in attesa con esso vengono comunque controllati, invece di non segnalarne gli errori."
+}

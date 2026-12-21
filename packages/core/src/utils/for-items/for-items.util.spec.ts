@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { _forItems } from './for-items.util';
+
+// `DEV_MODE` read through a getter, so that a spec checks the short message of a build for production
+const devMode = vi.hoisted(() => ({ value: true }));
+vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
+  return devMode.value;
+} }));
 
 describe('_forItems', () => {
   it('reads an array as it is', () => {
@@ -29,5 +35,14 @@ describe('_forItems', () => {
     ['a boolean', true, 'a boolean']
   ])('throws for %s', (_description, value, described) => {
     expect(() => _forItems(value)).toThrow(new TypeError(`@for iterates an array, a number or an iterable (a Map, a Set…), not ${described}`));
+  });
+
+  it('throws a short message in a build for production', () => {
+    devMode.value = false;
+    try {
+      expect(() => _forItems(null)).toThrow(new TypeError('@for: not iterable'));
+    } finally {
+      devMode.value = true;
+    }
   });
 });

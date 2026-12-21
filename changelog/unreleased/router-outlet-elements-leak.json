@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["router"],
+  "en": "An outlet removed no longer leaves its element held by the router: the outlets nested in a page kept that page, with everything it rendered, alive after every navigation leaving it. An outlet inserted again shows its element to the `canDeactivate` guards as before, and one removed after a connection that found no router no longer throws.",
+  "it": "Un outlet rimosso non lascia più il suo elemento trattenuto dal router: gli outlet annidati in una pagina tenevano in vita quella pagina, con tutto ciò che aveva reso, dopo ogni navigazione che la lasciava. Un outlet reinserito mostra il suo elemento alle guard `canDeactivate` come prima, e uno rimosso dopo una connessione che non ha trovato il router non lancia più."
+}

@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["core", "compiler", "ssr-compiler", "ssr", "language-core", "vscode-client", "build-tools"],
+  "en": "New `@await (a, b) { … } @loading { … } @error (error) { … }` block: it shows the data of one or more `resource()`s, its content once every one holds a value, each read without `undefined` in the editor, `@loading` while one loads, `@error` with the error of the first one failing. The server renders the branch the resources select, and the browser adopts it when their values are transferred with a `key`.",
+  "it": "Nuovo blocco `@await (a, b) { … } @loading { … } @error (error) { … }`: mostra i dati di una o più `resource()`, il contenuto quando ognuna ha un valore, letto senza `undefined` nell'editor, `@loading` mentre una carica, `@error` con l'errore della prima che fallisce. Il server renderizza il ramo che le resource selezionano, e il browser lo adotta quando i loro valori sono trasferiti con una `key`."
+}

@@ -46,7 +46,9 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   public readonly disabled: ReadonlySignal<boolean>;
   /**
    * The errors the validators of the component find, the ones of `setValidators`: its own constraints, as the
-   * `required` of a native field. The errors of the code using the component join them through `setCustomErrors`.
+   * `required` of a native field. None while the component is {@link disabled}, which the browser leaves out of the
+   * validation, as the `validationMessage` of a disabled native field. The errors of the code using the component join
+   * them through `setCustomErrors`.
    */
   public readonly errors: ReadonlySignal<readonly FormError[]>;
   /**
@@ -78,14 +80,20 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    */
   private _internals?: ElementInternals | null;
   /**
-   * The signal whose value goes to the form, `null` until `setValue` is called, and again once the element is
-   * disconnected, its effect disposed.
+   * The signal whose value goes to the form, `null` until `setValue` is called, and again once the component is
+   * destroyed (`onDestroy`). A signal itself, so that what reads the value before the component gives it
+   * (`FormFieldDirective` starting first, a component hydrated later) follows it once given.
    */
-  private _source: FormValueSource<unknown> | null = null;
+  private readonly _source = signal<FormValueSource<unknown> | null>(null);
   /**
-   * The value of the signal when `setValue` was called, which the reset of the form writes back.
+   * The value of the signal when `setValue` was first given it, which the reset of the form writes back.
    */
   private _initial: unknown = undefined;
+  /**
+   * The signal whose first value `_initial` holds: given again at a connection after a removal, as `onInit` does, it
+   * keeps that value, as a native field moved keeps its default value.
+   */
+  private _initialSource: FormValueSource<unknown> | null = null;
   /**
    * Whether the value is converted for the form: the restoration of the browser is then left to the component.
    */
@@ -112,11 +120,12 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
 
   /**
    * The signal whose value goes to the form, the one given to {@link setValue}: `FormFieldDirective` checks its value.
+   * Read in an effect or a computed signal, it is followed: they run again once the component gives it.
    *
    * @returns The signal, `null` before `setValue`.
    */
   public get source(): FormValueSource<unknown> | null {
-    return this._source;
+    return this._source();
   }
 
   /**
@@ -132,25 +141,32 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * Starts giving the form the value and the validity, once the component has given its value and its validators in its
    * `onInit`: one effect, writing the value of the signal, then the errors of the validators for it and the validity of
    * the form, the own errors and the custom ones together. The value is written first, so that the form never holds the
-   * previous value with the validity of the new one. Disposed with the element, it forgets the signal of `setValue`, so
-   * that the component gives it again when connected again.
+   * previous value with the validity of the new one. Disposed with the element.
    *
    * N.B. Deliberate: one effect for the value and the validity, instead of one for each, saving its computed signal and
    * its watcher; it reads no signal after writing it (`errors` is passed on, not read back), which a computed signal
    * cannot do. Do not split it, nor read `_errors` in it.
    */
   public afterRender(): void {
-    this.effect(() => this._update(), { onCleanup: () => this._source = null });
+    this.effect(() => this._update());
+  }
+
+  /**
+   * Forgets the signal of `setValue` once the component is destroyed, so that it gives it again when connected again:
+   * here rather than with the effect, which a first render throwing never starts.
+   */
+  public onDestroy(): void {
+    this._source.set(null);
   }
 
   /**
    * Gives the form the value of a signal, a `signal` or a model, followed by the effect `afterRender` starts
    * (`ElementInternals.setFormValue`): the form sends it under the `name` of the element, and `FormData` holds it. The
-   * value the signal has now is the initial one, which the reset of the form writes back; the restoration of the browser
-   * writes the value it gives back.
+   * value the signal has now is the initial one, which the reset of the form writes back, kept when the same signal is
+   * given again at a later connection; the restoration of the browser writes the value it gives back.
    *
    * A field has one value: call it once, in `onInit` of the component, before the effect starts, as a two-way binding
-   * names its field once. Connected again, the component calls it again, the effect having forgotten it.
+   * names its field once. Connected again, the component calls it again, the directive having forgotten it.
    *
    * @param source - The signal whose value goes to the form.
    * @param transform - Converts the value for the form, required when it is not a text, a `File`, a `FormData` or
@@ -160,12 +176,16 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   public setValue<Value extends FormValue>(source: FormValueSource<Value>): void;
   public setValue<Value>(source: FormValueSource<Value>, transform: (value: Value) => FormValue): void;
   public setValue<Value>(source: FormValueSource<Value>, transform?: (value: Value) => FormValue): void {
-    if (this._source) {
+    if (untracked(this._source)) {
       throw new Error('FormAssociatedDirective.setValue() was already called: a field gives its form the value of one signal, set once');
     }
 
-    this._source = source as FormValueSource<unknown>;
-    this._initial = untracked(source);
+    this._source.set(source as FormValueSource<unknown>);
+    if (source !== this._initialSource) {
+      this._initialSource = source as FormValueSource<unknown>;
+      this._initial = untracked(source);
+    }
+
     this._converts = !!transform;
     this._transform = transform as ((value: never) => FormValue) | undefined;
   }
@@ -215,7 +235,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * value it had then. A component declaring its own `formResetCallback` calls this one.
    */
   public formResetCallback(): void {
-    this._source?.set(this._initial);
+    untracked(this._source)?.set(this._initial);
   }
 
   /**
@@ -228,19 +248,21 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * @param _mode - Why the browser gives it back.
    */
   public formStateRestoreCallback(state: FormValue, _mode: 'autocomplete' | 'restore'): void {
-    if (this._source && !this._converts) {
-      this._source.set(state);
+    const source = untracked(this._source);
+    if (source && !this._converts) {
+      source.set(state);
     }
   }
 
   /**
-   * Gives the form the value of the signal, then the errors of the validators for it and the validity: the run of the
-   * effect `afterRender` starts.
+   * Gives the form the value of the signal, then the errors of the validators for it and the validity, none while the
+   * component is disabled: the run of the effect `afterRender` starts.
    */
   private _update(): void {
-    const value = this._source?.();
-    this._writeValue(value);
-    const errors = findFormErrors(this._validators(), value);
+    const source = this._source();
+    const value = source?.();
+    this._writeValue(source, value);
+    const errors = this._disabled() ? NO_FORM_ERRORS : findFormErrors(this._validators(), value);
     this._errors.set(errors);
     this._writeValidity(errors, this._anchor?.());
   }
@@ -248,10 +270,11 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   /**
    * Gives the form the value, converted when asked, where the DOM has `ElementInternals` and `setValue` gave a signal.
    *
+   * @param source - The signal of `setValue`, `null` before it is called.
    * @param value - The value of the signal.
    */
-  private _writeValue(value: unknown): void {
-    if (this._source) {
+  private _writeValue(source: FormValueSource<unknown> | null, value: unknown): void {
+    if (source) {
       this.internals?.setFormValue(this._transform ? this._transform(value as never) : value as FormValue);
     }
   }

@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Formatting a template no longer removes a space the template renders: elements or interpolations separated by a space on one line (`<b>Hello</b> <i>World</i>`, `<button>OK</button> <button>Cancel</button>`) now stay on one line, instead of being split on two lines and shown as `HelloWorld`.",
+  "it": "La formattazione di un template non toglie più uno spazio che il template renderizza: elementi o interpolazioni separati da uno spazio sulla stessa riga (`<b>Hello</b> <i>World</i>`, `<button>OK</button> <button>Cancel</button>`) ora restano su una riga, invece di essere divisi su due righe e mostrati come `HelloWorld`."
+}

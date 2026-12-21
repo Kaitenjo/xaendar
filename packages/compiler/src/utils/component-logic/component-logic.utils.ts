@@ -4,7 +4,7 @@ import { isBrowserOnlyGlobal } from '../../generator/utils/generator/generator.u
 import type { ComponentDeclaration } from '../../types/component-declaration.type';
 import type { ResolvedClass } from '../../types/resolved-class.type';
 import { isModuleSignal, readsModuleSignal } from '../extract-component-members/extract-component-members.utils';
-import { DEFAULT_COMPILER_OPTIONS, getCoreImport, resolveBaseClassOf } from '../resolve-declaration/resolve-declaration.utils';
+import { DEFAULT_COMPILER_OPTIONS, getCoreImport, readDecoratorPath, resolveBaseClassOf } from '../resolve-declaration/resolve-declaration.utils';
 
 /**
  * The hooks of a component running in the browser: `onInit` runs there too, and its code cannot be told from one that
@@ -20,7 +20,13 @@ const SERVER_DECORATORS: ReadonlySet<string> = new Set(['Property', 'HostAttribu
 /**
  * The members of a component creating what lives in the browser.
  */
-const BROWSER_MEMBERS: ReadonlySet<string> = new Set(['effect', 'createComponent']);
+const BROWSER_MEMBERS: ReadonlySet<string> = new Set(['effect']);
+
+/**
+ * The functions of `@xaendar/core` creating what lives in the browser: a resource loads there whenever its params
+ * change.
+ */
+const BROWSER_FUNCTIONS: ReadonlySet<string> = new Set(['effect', 'createComponent', 'resource']);
 
 /**
  * The functions of `@xaendar/core` a field can be initialized with, which read a value and start nothing.
@@ -93,12 +99,61 @@ export function findModuleLogic(sourceFile: SourceFile, compilerOptions: Compile
       const { declarations } = statement.declarationList;
       for (let j = 0; j < declarations.length; j++) {
         const { initializer } = declarations[j];
-        if (initializer && !isValue(initializer, sourceFile, declared, compilerOptions)) {
+        // A global only the browser has holds there another value than the server's (`window.innerWidth`)
+        if (initializer && (findNodeLogic(initializer, initializer, sourceFile, declared) || !isValue(initializer, sourceFile, declared, compilerOptions))) {
           return `runs ${declarations[j].name.getText(sourceFile)} when its module is evaluated`;
         }
       }
+    } else if (isExportAssignment(statement)) {
+      // `export default` of an expression evaluates it
+      if (findNodeLogic(statement.expression, statement.expression, sourceFile, declared) || !isValue(statement.expression, sourceFile, declared, compilerOptions)) {
+        return 'runs its default export when its module is evaluated';
+      }
+    } else if (isClassDeclaration(statement)) {
+      const logic = findDeclaredClassLogic(statement, sourceFile, declared, compilerOptions);
+      if (logic) {
+        return logic;
+      }
     } else if (!isDeclaration(statement)) {
       return 'runs code when its module is evaluated';
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Finds what a class of a module runs when the module is evaluated, unless it is a component, whose class is read with
+ * it (see `findClassLogic`): its decorators (`@Directive` defines the directive, which the templates rendering it need
+ * in the browser), its static blocks and the initializers of its static fields.
+ *
+ * @param declaration - The class.
+ * @param sourceFile - The module.
+ * @param declared - The names the module declares.
+ * @param compilerOptions - Project compiler options.
+ * @returns What it runs, `undefined` when it only declares or is a component.
+ */
+function findDeclaredClassLogic(declaration: ClassLikeDeclaration, sourceFile: SourceFile, declared: ReadonlySet<string>, compilerOptions: CompilerOptions): string | undefined {
+  const decorators = getDecorators(declaration) ?? [];
+  const callees = decorators.map(({ expression }) => isCallExpression(expression) ? expression.expression : expression);
+  if (callees.some(callee => readDecoratorPath(callee, sourceFile)?.at(-1) === 'WebComponent')) {
+    return undefined;
+  }
+
+  const name = declaration.name?.text ?? 'its default export';
+  if (callees.length) {
+    return `declares ${name} with @${callees[0].getText(sourceFile)}`;
+  }
+
+  for (let i = 0; i < declaration.members.length; i++) {
+    const member = declaration.members[i];
+    if (isClassStaticBlockDeclaration(member)) {
+      return `runs a static block of ${name} when its module is evaluated`;
+    }
+
+    const isStatic = isPropertyDeclaration(member) && member.modifiers?.some(({ kind }) => kind === SyntaxKind.StaticKeyword);
+    if (isStatic && member.initializer && (findNodeLogic(member.initializer, member.initializer, sourceFile, declared) || !isValue(member.initializer, sourceFile, declared, compilerOptions))) {
+      return `runs ${name}.${member.name.getText(sourceFile)} when its module is evaluated`;
     }
   }
 
@@ -112,13 +167,11 @@ export function findModuleLogic(sourceFile: SourceFile, compilerOptions: Compile
  * @returns `true` for a declaration.
  */
 function isDeclaration(statement: Node): boolean {
-  return isClassDeclaration(statement)
-    || isFunctionDeclaration(statement)
+  return isFunctionDeclaration(statement)
     || isInterfaceDeclaration(statement)
     || isTypeAliasDeclaration(statement)
     || isEnumDeclaration(statement)
-    || isExportDeclaration(statement)
-    || isExportAssignment(statement);
+    || isExportDeclaration(statement);
 }
 
 /**
@@ -131,7 +184,17 @@ function isDeclaration(statement: Node): boolean {
 function findOptionsLogic(properties: readonly ObjectLiteralElementLike[]): string | undefined {
   for (let i = 0; i < properties.length; i++) {
     const property = properties[i];
-    const name = property.name?.getText();
+    // An option the build cannot name may be any of them
+    if (isSpreadAssignment(property)) {
+      return 'declares its options through a spread';
+    }
+
+    const { name: key } = property;
+    const name = isIdentifier(key) || isStringLiteral(key) || isNoSubstitutionTemplateLiteral(key) || isNumericLiteral(key) ? key.text : undefined;
+    if (name === undefined) {
+      return 'declares an option by a computed name';
+    }
+
     if (name === 'hostDirectives') {
       return 'declares host directives';
     }
@@ -167,6 +230,16 @@ function extendsCustomElement(extended: Expression, sourceFile: SourceFile): boo
  * @returns What it does, `undefined` when it does nothing.
  */
 function findClassLogic(declaration: ClassLikeDeclaration, sourceFile: SourceFile, compilerOptions: CompilerOptions): string | undefined {
+  // A decorator of the class other than `@WebComponent`, as `@Provide`, runs in the browser
+  const decorators = getDecorators(declaration);
+  for (let i = 0; decorators && i < decorators.length; i++) {
+    const { expression } = decorators[i];
+    const callee = isCallExpression(expression) ? expression.expression : expression;
+    if (readDecoratorPath(callee, sourceFile)?.at(-1) !== 'WebComponent') {
+      return `declares @${(isPropertyAccessExpression(callee) ? callee.expression : callee).getText(sourceFile)}`;
+    }
+  }
+
   const declared = collectDeclaredNames(sourceFile);
   for (let i = 0; i < declaration.members.length; i++) {
     const logic = findMemberLogic(declaration.members[i], sourceFile, declared, compilerOptions);
@@ -229,7 +302,9 @@ function findBrowserDecorator(member: ClassElement, sourceFile: SourceFile): str
       const { expression } = decorators[i];
       const callee = isCallExpression(expression) ? expression.expression : expression;
       const root = isPropertyAccessExpression(callee) ? callee.expression : callee;
-      if (!SERVER_DECORATORS.has(root.getText(sourceFile))) {
+      // Imported under another name or through a namespace too
+      const [name] = readDecoratorPath(callee, sourceFile) ?? [];
+      if (!name || !SERVER_DECORATORS.has(name)) {
         return `@${root.getText(sourceFile)}`;
       }
     }
@@ -252,6 +327,12 @@ function findBrowserDecorator(member: ClassElement, sourceFile: SourceFile): str
 function findInitializerLogic(name: string, initializer: Expression, sourceFile: SourceFile, declared: ReadonlySet<string>, compilerOptions: CompilerOptions): string | undefined {
   if (isCallExpression(initializer) && isIdentifier(initializer.expression) && getCoreImport(initializer.expression, sourceFile) === 'signal') {
     return `creates the signal ${name}`;
+  }
+
+  // A global only the browser has holds there another value than the server's (`location.pathname`)
+  const reads = findNodeLogic(initializer, initializer, sourceFile, declared);
+  if (reads) {
+    return reads;
   }
 
   return isValue(initializer, sourceFile, declared, compilerOptions) ? undefined : `runs code to initialize ${name}`;
@@ -421,8 +502,11 @@ function findNodeLogic(node: Node, parent: Node, sourceFile: SourceFile, declare
     return `calls ${node.name.text}`;
   }
 
-  if (isCallExpression(node) && isIdentifier(node.expression) && getCoreImport(node.expression, sourceFile) === 'effect') {
-    return 'calls effect';
+  if (isCallExpression(node) && isIdentifier(node.expression)) {
+    const name = getCoreImport(node.expression, sourceFile);
+    if (name && BROWSER_FUNCTIONS.has(name)) {
+      return `calls ${name}`;
+    }
   }
 
   if (isIdentifier(node) && isBrowserOnlyGlobal(node.text) && !declared.has(node.text) && !isMemberName(node, parent)) {

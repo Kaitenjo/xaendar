@@ -1,14 +1,12 @@
 import { isSameSource } from '@xaendar/internals';
-import type { ClassDecorator, Constructor, DecoratorMetadataContext } from '@xaendar/types';
-import { INTERNAL_EXTENDS, INTERNAL_HOST_DIRECTIVES, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
+import type { ClassDecorator, Constructor, DecoratorMetadataContext, NoArgsVoidFunction } from '@xaendar/types';
+import { INSTALL_HOST_DIRECTIVES, INTERNAL_APPLY_ATTRIBUTE_INPUTS, INTERNAL_EXTENDS, INTERNAL_HOST_DIRECTIVES, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { WebComponentOptions } from '../../types/web-component/web-component-options.type';
-import { _applyAttributeInputs } from '../../utils/attribute-inputs/attribute-inputs.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
-import { _applyHostCallbacks } from '../../utils/host-callbacks/host-callbacks.util';
-import { _resolveHostDirectives } from '../../utils/host-directives/host-directives.util';
-import { _getRender } from '../../utils/render-registry/render-registry.util';
+import { applyHostCallbacks, describeInvalidHostDirective, hostDirectivesInstalled } from '../../utils/host-directive-hooks/host-directive-hooks.util';
+import { _hasTemplate } from '../../utils/render-registry/render-registry.util';
 
 /**
  * Decorator that registers a class as a custom web component.
@@ -39,15 +37,16 @@ import { _getRender } from '../../utils/render-registry/render-registry.util';
  * @param options - Configuration object containing at least a `selector`
  *   (the custom element tag name) and a `templateUrl`.
  * @returns A class decorator applied to the web component class.
- * The inputs declaring `attribute` (see `@Property`) are written by the attributes of the element: the decorator adds
+ * The inputs declaring `@Attribute` are written by the attributes of the element: the decorator adds
  * their names to the static `observedAttributes` of the class and gives it an `attributeChangedCallback` writing them,
  * which calls the one the class declares, if any.
  *
  * `shadowRoot` holds the options of the shadow root the template renders into, the ones of `attachShadow` but `mode`,
- * always `open`: `delegatesFocus`, `slotAssignment`, `serializable` and `clonable`. The server writes them on the
- * declarative shadow root of the component.
+ * always `open`: `delegatesFocus`, `slotAssignment` and `serializable`. The server writes them on the declarative shadow
+ * root of the component. A clone of the element renders its template into a shadow root of its own: `clonable` is not
+ * an option.
  *
- * @throws When the class is registered: a host directive cannot be applied, or a customized built-in element is
+ * @throws When `shadowRoot` declares `clonable`. When the class is registered: a host directive cannot be applied, or a customized built-in element is
  *   form-associated, or declares `shadowRoot` without a template.
  *
  * @example
@@ -83,24 +82,27 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
     const metadata = context.metadata;
     
     metadata[INTERNAL_SELECTOR] = options.selector;
-    if (options.extends) {
-      metadata[INTERNAL_EXTENDS] = options.extends;
-    }
+    /*
+      The metadata of a subclass inherits the one of its parent: the options deciding how the class itself is defined and
+      rendered on the server are always written, so a subclass reads its own, as the compiler does, never its parent's
+      (`ssr: { render: true }` undoing a `render: false`)
+    */
+    metadata[INTERNAL_EXTENDS] = options.extends;
+    metadata[INTERNAL_HYDRATE] = options.ssr?.hydrate;
+    metadata[INTERNAL_RENDER] = options.ssr?.render === false ? false : undefined;
 
     if (options.shadowRoot) {
+      // The checks of the options run in development only: a mistake of the code, which the first run shows
+      if (DEV_MODE && 'clonable' in options.shadowRoot) {
+        throw new Error(`${options.selector} declares shadowRoot.clonable: a clone would hold a copy of the rendered shadow root, which the component could not tell from the one of the server. Remove it: a clone renders its template into a shadow root of its own`);
+      }
+
       metadata[INTERNAL_SHADOW_ROOT] = options.shadowRoot;
     }
 
     if (options.hostDirectives?.length) {
       metadata[INTERNAL_HOST_DIRECTIVES] = options.hostDirectives;
-    }
-
-    if (options.ssr?.hydrate) {
-      metadata[INTERNAL_HYDRATE] = options.ssr.hydrate;
-    }
-
-    if (options.ssr?.render === false) {
-      metadata[INTERNAL_RENDER] = false;
+      installHostDirectives(klass.name, options.hostDirectives);
     }
 
     /*
@@ -110,23 +112,23 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
     */
     context.addInitializer(() => {
       // Before the definition: the browser reads the static formAssociated and the callbacks then
-      const hostFormAssociated = _applyHostCallbacks(klass, _resolveHostDirectives(klass));
+      const hostFormAssociated = applyHostCallbacks(klass);
       if (hostFormAssociated) {
         Object.defineProperty(klass, 'formAssociated', { configurable: true, value: true });
       }
 
       // A native control takes part in the forms by itself, and the browser gives a customized built-in no ElementInternals
-      if (options.extends && (klass as { formAssociated?: unknown }).formAssociated === true) {
+      if (DEV_MODE && options.extends && (klass as { formAssociated?: unknown }).formAssociated === true) {
         throw new Error(`${klass.name} extends <${options.extends}> and is form-associated (a host directive declaring a form callback, or a static formAssociated): a customized built-in element cannot be, since attachInternals() throws for it. A native control (<input>, <select>, <textarea>, <button>) already takes part in the forms: use its value and setCustomValidity(), or make the component autonomous`);
       }
 
-      // The static block of the compiled template, which registers the render, has run by now
-      if (options.extends && options.shadowRoot && !_getRender(klass)) {
+      // The static block of the compiled template, which registers the render (in the browser or on the server), has run by now
+      if (DEV_MODE && options.extends && options.shadowRoot && !_hasTemplate(klass)) {
         throw new Error(`${klass.name} extends <${options.extends}> without a template and declares shadowRoot: the element has no shadow root, which only a templateUrl gives it`);
       }
 
       // The browser reads observedAttributes when the class is defined
-      _applyAttributeInputs(klass);
+      metadata[INTERNAL_APPLY_ATTRIBUTE_INPUTS]?.(klass);
 
       /*
         A class of another file holding the selector keeps it: two libraries, or two versions of one, declare it, and the
@@ -146,4 +148,26 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
       options.extends ? customElements.define(options.selector, klass, { extends: options.extends }) : customElements.define(options.selector, klass);
     });
   };
+}
+
+/**
+ * Installs what applies the host directives from the classes a component declares, each a `CustomDirective` holding the
+ * static method installing it: an application declaring none never bundles that code.
+ *
+ * @param className - The name of the component class.
+ * @param declarations - The host directives the component declares.
+ * @throws When none is a custom directive and no component installed it before: the resolution of the host directives,
+ *   which says it of the first one that is not, would not run.
+ */
+function installHostDirectives(className: string, declarations: NonNullable<WebComponentOptions['hostDirectives']>): void {
+  for (let i = 0; i < declarations.length; i++) {
+    const declaration = declarations[i];
+    const Directive = (typeof declaration === 'function' ? declaration : declaration.directive) as unknown as Partial<Record<typeof INSTALL_HOST_DIRECTIVES, NoArgsVoidFunction>>;
+    Directive[INSTALL_HOST_DIRECTIVES]?.();
+  }
+
+  if (!hostDirectivesInstalled()) {
+    const first = declarations[0];
+    throw new Error(describeInvalidHostDirective(className, (typeof first === 'function' ? first : first.directive).name));
+  }
 }

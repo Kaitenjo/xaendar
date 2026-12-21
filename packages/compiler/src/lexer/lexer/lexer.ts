@@ -1,6 +1,6 @@
 import { slice } from '@xaendar/common';
 import { Dictionary } from '@xaendar/types';
-import { CR, LF, SPACE } from '../../costants/chars.constant';
+import { BYTE_ORDER_MARK, CR, LF, SPACE } from '../../costants/chars.constant';
 import { TemplateError } from '../../models/template-error/template-error.model';
 import { Span } from '../../types/span.type';
 import { lexAttributeValue } from '../states/lex-attribute-value/lex-attribute-value.state';
@@ -38,9 +38,20 @@ import { LexerTransitionFunction } from '../types/transition-function/transition
 
 /**
  * The states reading a construct that emit its first token only once it is read whole: the input ending while one of
- * them reads would drop the construct with no token telling the parser of it (see {@link Lexer.tokenize}).
+ * them reads would drop the construct with no token telling the parser of it (see {@link Lexer.tokenize}). So does the
+ * cast closing an interpolation or a parameter of an event: the token of the expression it casts is emitted, which
+ * reads as a whole interpolation, and nothing tells the parser the cast, and the `}` after it, were never read. And so
+ * does the path of an `@import`: the tokens of its names are emitted, which the parser reads as a statement followed
+ * by its path.
  */
-const UNANNOUNCED_STATES: ReadonlySet<LexerState> = new Set([LexerState.TAG_OPEN_NAME, LexerState.TAG_CLOSE, LexerState.INTERPOLATION]);
+const UNANNOUNCED_STATES: ReadonlySet<LexerState> = new Set([
+  LexerState.TAG_OPEN_NAME,
+  LexerState.TAG_CLOSE,
+  LexerState.INTERPOLATION,
+  LexerState.CAST,
+  LexerState.IMPORT,
+  LexerState.IMPORT_PATH
+]);
 
 /**
  * Utility class that emulates a cursor navigating through a template string.
@@ -128,10 +139,18 @@ export class Lexer {
   /**
    * Creates a new Lexer instance for the given template content.
    *
-   * @param _input - The full template text to tokenise.
+   * @param _input - The full template text to tokenise. A byte order mark starting it is passed over: it tells the
+   *   encoding of the file, which whoever read the file left there, and is no content of the template.
    */
   constructor(private readonly _input: string) {
     this._cursor = new LexerCursor(this._input);
+    /*
+      N.B. Do not leave it to the text: U+FEFF is no whitespace laying out a template (see `isAsciiWhitespace`), so a
+      template saved with a byte order mark would render it, and could not start with an @import
+    */
+    if (this._input.charCodeAt(0) === BYTE_ORDER_MARK) {
+      this._cursor.advance();
+    }
   }
 
   /**
@@ -150,7 +169,7 @@ export class Lexer {
 
     // The input ends inside a construct (`<div`, `{ a`, `a < b`): what was read of it would be dropped with no token
     if (this._unclosedStart !== undefined) {
-      const detail = 'Unexpected end of the template: a tag or an interpolation is not closed';
+      const detail = 'Unexpected end of the template: a tag, an interpolation or an @import is not closed';
       throw new TemplateError(`[Lexer] ${this._cursor.getPositionFromCharacterIndex(this._unclosedStart)} - ${detail}`, { start: this._unclosedStart, end: this._input.length }, detail);
     }
 
@@ -220,9 +239,9 @@ export class Lexer {
         if (isError && err.cause === endOfFile) {
           eof = true;
           /*
-            A tag name, a closing tag or an interpolation the input ends inside of has emitted no token yet: the parser
-            would never know of it. The other constructs have emitted their opening token, and the parser reports
-            what they miss
+            A tag name, a closing tag, an interpolation, a cast or an @import the input ends inside of has emitted no
+            token telling it is cut: the parser would never know of it. The other constructs have emitted their opening
+            token, and the parser reports what they miss
           */
           if (UNANNOUNCED_STATES.has(this._state)) {
             this._unclosedStart = stateStartIndex;
@@ -257,8 +276,10 @@ export class Lexer {
 
             If state throw when reading the first character currentIndex and stateStartIndex are equal
             Just in this case we need to add an extra 1 (and we obtain + 2)
+
+            Never past the end of the input: a state failing on its last character (`text @`) has none after it
           */
-          const stateEndIndex = currentIndex <= stateStartIndex ? currentIndex + 2 : currentIndex + 1;
+          const stateEndIndex = Math.min(currentIndex <= stateStartIndex ? currentIndex + 2 : currentIndex + 1, this._input.length);
           // The end of the input when no line break or space comes first
           let endInterval = this._input.length;
           i = stateEndIndex;

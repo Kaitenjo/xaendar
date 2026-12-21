@@ -7,7 +7,7 @@ await vi.hoisted(async () => {
 });
 
 const core = await import('@xaendar/core');
-const { _writeEventContract, eventContract } = await import('./event-contract.util');
+const { _eventContractOf, _writeEventContract, eventContract } = await import('./event-contract.util');
 
 /**
  * Runs the contract on a root.
@@ -76,6 +76,18 @@ describe('eventContract', () => {
     button.click();
 
     expect(contract.events.map(({ target }) => target)).toEqual([button, link]);
+  });
+
+  it('leaves out the events outside the root, which the listeners of the other scripts of the page already handled', () => {
+    const { root, nested } = createRoot();
+    const contract = run(root);
+    const outside = document.body.appendChild(document.createElement('button'));
+
+    outside.click();
+    root.click();
+    nested.querySelector('button')!.click();
+
+    expect(contract.events.map(({ target }) => target)).toEqual([root, nested.querySelector('button')]);
   });
 
   it('records only the events it is given', () => {
@@ -167,5 +179,17 @@ describe('_writeEventContract', () => {
 
   it('cannot be closed by the name of an event', () => {
     expect(_writeEventContract(new Set(['</script>'])).match(/<\/script>/g)).toHaveLength(1);
+  });
+});
+
+describe('_eventContractOf', () => {
+  it('finds the script of the event contract by its exact text, with its nonce and its arguments', () => {
+    const script = _writeEventContract(new Set(['</script>']), 'n');
+
+    expect(_eventContractOf(`<x-page><template shadowrootmode="open"><script>(1)</script></template></x-page>${script}<script type="application/json" data-xd-state>{}</script>`)).toBe(script);
+  });
+
+  it('finds none in HTML without the contract', () => {
+    expect(_eventContractOf('<x-page></x-page><script>(function eventContract() {})()</script>')).toBeUndefined();
   });
 });

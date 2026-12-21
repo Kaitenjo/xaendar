@@ -1,6 +1,6 @@
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
-import { _EVENT_CONTRACT_KEY, _HYDRATE_ATTRIBUTE, _RECORDED_EVENTS, COMPONENT, WAITS_FOR_HYDRATION } from '../../costants';
+import { _EVENT_CONTRACT_KEY, _HYDRATE_ATTRIBUTE, _RECORDED_EVENTS, _REPLAYED_KEY, _SUBMIT_ATTRIBUTE, COMPONENT, WAITS_FOR_HYDRATION } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { _ContractEvent } from '../../types/event-contract.type';
 import type { HydrateTrigger } from '../../types/hydrate-trigger.type';
@@ -12,6 +12,7 @@ import type { TriggerList } from '../../types/triggers/trigger-list.type';
 import type { Trigger } from '../../types/triggers/trigger.type';
 import type { VisibleTriggerHandle } from '../../types/triggers/visible-trigger-handle.type';
 import type { VisibleWatch } from '../../types/triggers/visible-watch.type';
+import { reportError } from '../report-error/report-error.util';
 
 /**
  * The events firing the `hover` trigger: the pointer moving over an element, and the focus entering it, for the users
@@ -24,6 +25,20 @@ const HOVER_EVENTS: readonly string[] = ['mouseover', 'focusin'];
  * once they are hydrated (see {@link deferElementHydration}).
  */
 const elementEvents = new WeakMap<Element, RecordedEvents>();
+
+/**
+ * The triggers armed for the elements of components waiting for the trigger their `@WebComponent` declares, disarmed
+ * when the element leaves the page before it fires (see {@link cancelElementHydration}): a `visible` one would keep the
+ * element observed, and the element held, for good.
+ */
+const elementTriggers = new WeakMap<Element, ArmedTriggers<NoArgsVoidFunction>>();
+
+/**
+ * The top elements of the content of the `@hydrate (never)` blocks, which stays plain HTML: the components it holds
+ * wait to hydrate for good, and an event going through them is replayed to the listeners outside (see
+ * {@link keepInert}).
+ */
+const inertElements = new WeakSet<EventTarget>();
 
 /**
  * The events the contract recorded before the runtime was there, in the order they happened, that nothing replayed yet.
@@ -53,7 +68,7 @@ let idleRequest: number | undefined;
  * What disarms a trigger waiting for the browser to be idle: the list leaves the ones waiting. Shared by every list,
  * since it holds nothing of its own.
  */
-const IDLE_HANDLE: TriggerHandle = Object.freeze({ disarm: disarmIdle });
+const IDLE_HANDLE: TriggerHandle = /* @__PURE__ */ Object.freeze({ disarm: disarmIdle });
 
 /**
  * The observer shared by the `visible` triggers declaring no options, `undefined` while none of them watches.
@@ -145,19 +160,31 @@ export function toIdle(trigger: Trigger): Trigger {
 
 /**
  * Records the events on content rendered on the server that waits for its hydration: each one is stopped, so that the
- * content, inert, handles none, and a `submit` is prevented, which would leave the page. Once the content is hydrated,
- * they are replayed on their targets (see {@link replayEvents}).
+ * content, inert, handles none, and a `submit` a template listens to, whose form the server marks with
+ * `_SUBMIT_ATTRIBUTE` as the event contract reads it, is prevented, which would leave the page. A `submit` of a plain
+ * form is left alone: it submits, as it does without the runtime. Once the content is hydrated, the events are replayed
+ * on their targets (see {@link replayEvents}).
+ *
+ * The events are recorded on the shadow roots of the components the content holds too, at any depth, as the event
+ * contract does: `change` and `submit` are not `composed`, so inside a shadow root they stop there and never reach the
+ * elements of the content.
  *
  * The ones the event contract recorded on the targets before the runtime was there come first, in their order: nothing
  * can fire a trigger before the runtime is there, so the caller finds them in the events it gets, and fires `interaction`
  * for them. `onEvent` runs only for the events that follow.
  *
- * @param targets - The nodes holding the content: its elements, and the shadow root of a component.
+ * @param elements - The elements of the content, or the element of a component.
  * @param onEvent - Runs at each event recorded.
  * @returns The events recorded, and the function stopping the recording.
  */
-export function recordEvents(targets: readonly EventTarget[], onEvent: NoArgsVoidFunction): RecordedEvents {
+export function recordEvents(elements: readonly Element[], onEvent: NoArgsVoidFunction): RecordedEvents {
   const events: RecordedEvents['events'] = [];
+  const targets = new Array<EventTarget>();
+  for (let i = 0; i < elements.length; i++) {
+    targets.push(elements[i]);
+    addShadowRoots(elements[i], targets);
+  }
+
   const taken = takeContractEvents(targets);
   if (taken?.length) {
     for (let i = 0; i < taken.length; i++) {
@@ -166,12 +193,18 @@ export function recordEvents(targets: readonly EventTarget[], onEvent: NoArgsVoi
   }
 
   const stop = listen(targets, event => {
+    const path = event.composedPath();
+    const submit = event.type === 'submit';
+    if (submit && !path.some(isSubmitListened)) {
+      return;
+    }
+
     event.stopImmediatePropagation();
-    if (event.type === 'submit') {
+    if (submit) {
       event.preventDefault();
     }
 
-    events.push({ event, target: event.composedPath()[0] });
+    events.push({ event, target: path[0] });
     onEvent();
   });
 
@@ -179,9 +212,38 @@ export function recordEvents(targets: readonly EventTarget[], onEvent: NoArgsVoi
 }
 
 /**
+ * Adds the shadow roots of an element and of the elements it holds, at any depth, those of their shadow roots included.
+ *
+ * @param parent - The element, or a shadow root.
+ * @param roots - The shadow roots found.
+ */
+function addShadowRoots(parent: Element | ShadowRoot, roots: EventTarget[]): void {
+  const { shadowRoot } = parent as Partial<Element>;
+  if (shadowRoot) {
+    roots.push(shadowRoot);
+    addShadowRoots(shadowRoot, roots);
+  }
+
+  const { children } = parent;
+  for (let i = 0; i < children.length; i++) {
+    addShadowRoots(children[i], roots);
+  }
+}
+
+/**
+ * Tells whether a node of the path of a `submit` is the form a template listens to, as the server marks it.
+ *
+ * @param node - The node.
+ * @returns `true` when it holds `_SUBMIT_ATTRIBUTE`.
+ */
+function isSubmitListened(node: EventTarget): boolean {
+  return !!(node as Partial<Element>).hasAttribute?.(_SUBMIT_ATTRIBUTE);
+}
+
+/**
  * Stops recording events and replays the ones recorded, in order, on their targets still in the document: each one is
  * dispatched again as a new event of the same kind, its default action prevented, since the browser already performed
- * the one of the event recorded.
+ * the one of the event recorded, and marked with `_REPLAYED_KEY`.
  *
  * @param recorded - The events recorded.
  */
@@ -230,13 +292,15 @@ export function deferElementHydration(element: Element, start: NoArgsVoidFunctio
     return !!trigger;
   }
 
-  // The events are recorded on the shadow root too, where the ones that are not composed stop
-  const targets = element.shadowRoot ? [element, element.shadowRoot] : [element];
   const interaction = trigger === 'interaction';
   // Armed before the events are recorded, so that `hover` sees the focus entering the element before it is stopped
   const armed: ArmedTriggers<NoArgsVoidFunction> | undefined = interaction ? undefined : armTriggers([trigger], [element], call, () => hydrateElement(element, start, armed));
-  const recorded = recordEvents(targets, () => interaction && hydrateElement(element, start, armed));
+  const recorded = recordEvents([element], () => interaction && hydrateElement(element, start, armed));
   elementEvents.set(element, recorded);
+  if (armed) {
+    elementTriggers.set(element, armed);
+  }
+
   // Fired once the element has done connecting: what the contract recorded was an interaction too
   if (interaction && recorded.events.length) {
     queueMicrotask(() => hydrateElement(element, start, armed));
@@ -256,8 +320,27 @@ export function deferElementHydration(element: Element, start: NoArgsVoidFunctio
 function hydrateElement(element: Element, start: NoArgsVoidFunction, armed: ArmedTriggers<NoArgsVoidFunction> | undefined): void {
   if (element.hasAttribute(_HYDRATE_ATTRIBUTE)) {
     armed?.disarm();
+    elementTriggers.delete(element);
     element.removeAttribute(_HYDRATE_ATTRIBUTE);
     start();
+  }
+}
+
+/**
+ * Stops waiting for the trigger of an element its component left before it fired (see {@link deferElementHydration}):
+ * its triggers are disarmed and its events no longer recorded, the ones recorded dropped. Inserted again, the element
+ * waits for its trigger again. Once the trigger fired, nothing changes: the events recorded wait to be replayed.
+ *
+ * @param element - The element.
+ */
+export function cancelElementHydration(element: Element): void {
+  const recorded = elementEvents.get(element);
+  // Once its trigger fired, the events recorded wait for its hydration to replay them
+  if (recorded && element.hasAttribute(_HYDRATE_ATTRIBUTE)) {
+    elementTriggers.get(element)?.disarm();
+    elementTriggers.delete(element);
+    elementEvents.delete(element);
+    recorded.stop();
   }
 }
 
@@ -298,15 +381,33 @@ export function waitedForTrigger(element: Element): boolean {
 
 /**
  * Replays an event on its target, if it still exists, as a new event of the same kind, its default action prevented,
- * since the browser already performed the one of the event recorded.
+ * since the browser already performed the one of the event recorded, and marked with `_REPLAYED_KEY`, so that a
+ * listener tells this prevention from another listener's.
  *
  * @param recorded - The event and its target.
  */
 function replayEvent({ event, target }: RecordedEvents['events'][number]): void {
   if ((target as Node).isConnected) {
-    const replayed = new (event.constructor as typeof Event)(event.type, event);
+    const replayed = recreateEvent(event);
+    Object.defineProperty(replayed, _REPLAYED_KEY, { value: true });
     target.addEventListener(event.type, preventDefault, { capture: true, once: true });
     target.dispatchEvent(replayed);
+  }
+}
+
+/**
+ * Creates an event of the same kind as one recorded, with its fields: an event whose class the runtime cannot construct
+ * so (no constructor, as `TouchEvent` in WebKit, or one taking other arguments, as a class of an application may) is
+ * replayed as an `Event` of its type, with the fields an `Event` takes, rather than stopping the replay of the others.
+ *
+ * @param event - The event recorded.
+ * @returns The event to dispatch.
+ */
+function recreateEvent(event: Event): Event {
+  try {
+    return new (event.constructor as typeof Event)(event.type, event);
+  } catch {
+    return new Event(event.type, event);
   }
 }
 
@@ -315,16 +416,67 @@ function replayEvent({ event, target }: RecordedEvents['events'][number]): void 
  */
 function replayReadyEvents(): void {
   replayScheduled = false;
+  // Taken out before the replay: a replayed event hydrating a component makes it replay what is left, the events kept
+  // so far, which the element taking its own may have filtered meanwhile
   const events = contractEvents!;
-  const waiting = new Array<_ContractEvent>();
+  contractEvents = undefined;
   for (let i = 0; i < events.length; i++) {
-    events[i].path.some(waitsForHydration)
-      ? waiting.push(events[i])
+    waitsAround(events[i].path)
+      ? (contractEvents ??= []).push(events[i])
       : replayEvent(events[i]);
   }
 
   // Nothing left to replay: the events and the nodes of their paths are released
-  contractEvents = waiting.length ? waiting : undefined;
+  if (!contractEvents?.length) {
+    contractEvents = undefined;
+  }
+}
+
+/**
+ * Tells whether an element the path of an event goes through, or holding the shadow root the path of an event that is
+ * not `composed` stops at, still waits to hydrate: the components holding that shadow root are not on the path.
+ *
+ * @param path - The path of the event.
+ * @returns `true` when one waits.
+ */
+function waitsAround(path: readonly EventTarget[]): boolean {
+  let waits = false;
+  for (let i = 0; i < path.length; i++) {
+    waits = waitsOutside(path[i], waits);
+  }
+
+  for (let node = (path.at(-1) as Partial<ShadowRoot>).host as Node | undefined; node; node = node.parentNode ?? (node as Partial<ShadowRoot>).host) {
+    waits = waitsOutside(node, waits);
+  }
+
+  return waits;
+}
+
+/**
+ * Tells, walking up the nodes around an event from its target, whether one of them waits to hydrate: an element that
+ * stays plain HTML for good (the content of a `@hydrate (never)` block, an element declaring `never`) forgets the ones
+ * inside it, which wait for good too, while the listeners outside it are hydrated or will be.
+ *
+ * @param node - The node reached.
+ * @param waits - Whether one of the nodes inside it waits.
+ * @returns `true` when one waits, up to this node.
+ */
+function waitsOutside(node: EventTarget, waits: boolean): boolean {
+  return !inertElements.has(node) && (node as Partial<Element>).getAttribute?.(_HYDRATE_ATTRIBUTE) !== 'never'
+    && (waits || waitsForHydration(node));
+}
+
+/**
+ * Keeps the elements of the content of a `@hydrate (never)` block as plain HTML for good: the events of the contract
+ * going through the components they hold, which never hydrate, are replayed to the listeners outside them, as the same
+ * events would reach them once the page is hydrated.
+ *
+ * @param elements - The top elements of the content.
+ */
+export function keepInert(elements: readonly Element[]): void {
+  for (let i = 0; i < elements.length; i++) {
+    inertElements.add(elements[i]);
+  }
 }
 
 /**
@@ -412,7 +564,7 @@ function armTrigger(trigger: Trigger, elements: readonly Element[], armed: Trigg
       break;
 
     case 'visible':
-      armed.add(whenVisible(elements, armed, options));
+      armed.add(whenVisible(boxesOf(elements), armed, options));
       break;
 
     // In the bubbling phase, so that the listeners of the elements handle the event first
@@ -549,6 +701,40 @@ function whenVisible(elements: readonly Element[], armed: TriggerList, options?:
 }
 
 /**
+ * Returns the elements to observe for some elements to enter the viewport: an element generating no box
+ * (`display: contents`, a host whose `:host` declares it, a `<slot>`) never intersects it, so the elements rendered in
+ * its place are observed instead, its shadow root's, the ones assigned to a slot, else its children.
+ *
+ * @param elements - The elements.
+ * @returns The elements to observe: the same array when each of them has a box, or none of them stands for one.
+ */
+function boxesOf(elements: readonly Element[]): readonly Element[] {
+  let boxes: Element[] | undefined;
+  for (let i = 0; i < elements.length; i++) {
+    if (getComputedStyle(elements[i]).display === 'contents') {
+      addBoxes(elements[i], boxes ??= elements.slice(0, i));
+    } else {
+      boxes?.push(elements[i]);
+    }
+  }
+
+  return boxes?.length ? boxes : elements;
+}
+
+/**
+ * Adds the elements rendered in place of an element generating no box, looking into the ones generating none either.
+ *
+ * @param element - The element.
+ * @param boxes - The elements to observe.
+ */
+function addBoxes(element: Element, boxes: Element[]): void {
+  const children = element instanceof HTMLSlotElement ? element.assignedElements({ flatten: true }) : (element.shadowRoot ?? element).children;
+  for (let i = 0; i < children.length; i++) {
+    getComputedStyle(children[i]).display === 'contents' ? addBoxes(children[i], boxes) : boxes.push(children[i]);
+  }
+}
+
+/**
  * Returns the observer shared by the `visible` triggers observing with some options, creating it for the first one.
  *
  * @param options - The options, `undefined` for the triggers declaring none.
@@ -567,6 +753,7 @@ function watchOf(options: IntersectionObserverInit | undefined): VisibleWatch {
 
 /**
  * Fires the lists of triggers watching the elements that entered the viewport: the callback of the shared observers.
+ * An error one of them throws is reported, the others firing all the same (see {@link fireReporting}).
  *
  * @param entries - The elements whose intersection with the viewport changed.
  * @param observer - The observer telling of them.
@@ -579,11 +766,26 @@ function fireVisible(entries: IntersectionObserverEntry[], observer: Intersectio
       // Firing a list takes it out of the ones of its elements: they are read from a copy
       const firing = lists.slice();
       for (let j = 0; j < firing.length; j++) {
-        firing[j].fire();
+        fireReporting(firing[j]);
       }
-    } else {
-      lists?.fire();
+    } else if (lists) {
+      fireReporting(lists);
     }
+  }
+}
+
+/**
+ * Fires a list of triggers among others the browser reports at once, reporting what its content throws: the elements
+ * in the viewport when the page loads come in one callback, whose other lists would never fire, the observer telling
+ * of them only once their intersection changes again.
+ *
+ * @param armed - The list.
+ */
+function fireReporting(armed: TriggerList): void {
+  try {
+    armed.fire();
+  } catch (error) {
+    reportError(error);
   }
 }
 

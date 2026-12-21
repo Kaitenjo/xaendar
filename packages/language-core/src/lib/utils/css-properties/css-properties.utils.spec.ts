@@ -21,10 +21,11 @@ describe('getCssProperties', () => {
       '}',
       'interface CSSStyleProperties extends CSSStyleDeclarationBase {',
       '    backgroundColor: string;',
+      '    webkitLineClamp: string;',
       '    length: number;',
       '}'
     ].join('\n');
-    expect(getCssProperties(() => source)).toEqual(['background-color', 'float', 'z-index']);
+    expect(getCssProperties(() => source)).toEqual(['-webkit-line-clamp', 'background-color', 'float', 'z-index']);
   });
 
   it('gives float alone when the file cannot be read', () => {

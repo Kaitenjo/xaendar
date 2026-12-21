@@ -32,6 +32,14 @@ describe('getTextSeparators()', () => {
     expect(getTextSeparators(xmp.children, 'xmp', 'html')).toEqual([false]);
   });
 
+  it('reads the name of the element in any case, as the parser of the browser reads it', () => {
+    const [textarea] = parseTemplate('<textarea>a{ b }c</textarea>') as ElementNode[];
+    const [title] = parseTemplate('<title>a{ b }</title>') as ElementNode[];
+
+    expect(getTextSeparators(textarea.children, 'TEXTAREA', 'html')).toEqual([false, false, false]);
+    expect(getTextSeparators(title.children, 'Title', 'html')).toEqual([false, false]);
+  });
+
   it('separates the texts of an element of another namespace named like one reading its content as text', () => {
     const [svg] = parseTemplate('<svg><title>{ b }</title></svg>') as ElementNode[];
     const title = svg.children[0] as ElementNode;

@@ -1,26 +1,31 @@
 import type { SourceFile } from '../../../core/sources/source-files.utils';
 
 /**
- * The snippet `comments.spec.ts`, shown by the API reference of core-testing and the page templates/defer.
+ * The snippet `post.xd.component.spec.ts`, shown by the API reference of core-testing and the pages templates/defer and
+ * tools/testing.
  */
 export const DEFER_TESTING: SourceFile = {
-  name: 'comments.spec.ts',
+  name: 'post.xd.component.spec.ts',
   lang: 'ts',
-  code: `import { getDeferBlocks, setDeferBlockBehavior } from '@xaendar/core/testing';
+  code: `import { createFixture, destroyFixtures, getDeferBlocks, setDeferBlockBehavior } from '@xaendar/core/testing';
 import { afterEach, expect, it } from 'vitest';
+import { PostComponent } from './post.xd.component';
 
-afterEach(() => setDeferBlockBehavior('playthrough'));
+afterEach(() => {
+  destroyFixtures();
+  setDeferBlockBehavior('playthrough');
+});
 
 it('shows the comments once loaded', async () => {
-  // Before rendering: the triggers of the blocks never fire
+  // Before mounting: the triggers of the blocks never fire
   setDeferBlockBehavior('manual');
-  const post = document.body.appendChild(document.createElement('app-post'));
-  const [comments] = getDeferBlocks(post);
+  const fixture = createFixture(PostComponent);
+  const [comments] = getDeferBlocks(fixture.element);
   expect(comments.state).toBe('placeholder');
 
   await comments.render('loading');
   // Waits for the modules of the content
   await comments.render('complete');
-  expect(post.shadowRoot!.querySelector('app-comments')).not.toBeNull();
+  expect(fixture.query('app-comments')).not.toBeNull();
 });`
 };

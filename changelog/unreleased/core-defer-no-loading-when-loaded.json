@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `@defer` whose modules are already loaded (prefetched, or loaded by an earlier run) now shows its content at once, without showing `@loading` for its `minimum` time.",
+  "it": "Un `@defer` i cui moduli sono già caricati (con il prefetch, o da un'esecuzione precedente) ora mostra subito il contenuto, senza mostrare `@loading` per il suo `minimum`."
+}

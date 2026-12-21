@@ -22,7 +22,7 @@ export const legacy = createScope('legacy', {
 export const SCOPED_ELEMENTS_CREATE_COMPONENT: SourceFile = {
   name: 'toolbar.xd.component.ts',
   lang: 'ts',
-  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+  code: `import { createComponent, CustomElement, WebComponent } from '@xaendar/core';
 import { AcmeButton } from '@acme/ui-v1';
 import { legacy } from '../scopes';
 
@@ -33,7 +33,7 @@ import { legacy } from '../scopes';
 export class ToolbarComponent extends CustomElement {
   public addLegacyButton(): void {
     // Created in the scope, under the name the scope gives it
-    this.createComponent(AcmeButton, { scope: legacy });
+    createComponent(AcmeButton, { owner: this, scope: legacy });
   }
 }`
 };

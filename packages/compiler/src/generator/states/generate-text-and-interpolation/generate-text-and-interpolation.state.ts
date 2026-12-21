@@ -32,6 +32,21 @@ export async function generateTextAndInterpolation(node: TextNode | Interpolatio
     return { code: [`_renderLiteralText(${appendOptionalArguments([parentNode, 'context', toStringLiteral(node.value), `${anchor}`], separated, slot).join(', ')});`] };
   }
 
+  const binding = declareTextBinding(node, parentNode, index, generatorContext);
+  return { code: [`_renderText(${appendOptionalArguments([parentNode, 'context', binding, `${anchor}`], separated, slot).join(', ')});`] };
+}
+
+/**
+ * Declares the binding of an interpolation (see {@link generateTextAndInterpolation}), also for the one an element holds
+ * alone, written into the constant of the element (see `generateElement`).
+ *
+ * @param node - The interpolation.
+ * @param parentNode - Variable name of the parent DOM node, which the binding is named after.
+ * @param index - The index of the node among its siblings.
+ * @param generatorContext - Current render scope context.
+ * @returns The name of the binding.
+ */
+export function declareTextBinding(node: InterpolationNode, parentNode: string, index: string, generatorContext: GeneratorContext): string {
   const { expression, variables } = resolveExpression(node.expression, generatorContext);
   const reads = generatorContext.getReads(variables);
   const name = `${parentNode}$text${index}`;
@@ -41,8 +56,7 @@ export async function generateTextAndInterpolation(node: TextNode | Interpolatio
   }
 
   // A text rendered in a scope the runtime creates gets no slot: its binding is a constant all the same
-  const binding = generatorContext.declareBinding(`${name}$binding`, members, '_updateText', !!reads) ?? generatorContext.declareConstant(`${name}$binding`, toObjectLiteral(members));
-  return { code: [`_renderText(${appendOptionalArguments([parentNode, 'context', binding, `${anchor}`], separated, slot).join(', ')});`] };
+  return generatorContext.declareBinding(`${name}$binding`, members, '_updateText', !!reads) ?? generatorContext.declareConstant(`${name}$binding`, toObjectLiteral(members));
 }
 
 /**

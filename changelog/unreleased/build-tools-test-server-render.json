@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "build-tools",
+    "cli"
+  ],
+  "en": "In a project rendering on the server, `xd test` can now test the HTML of the server: a spec file declaring `// @vitest-environment node` runs with the server DOM installed before `@xaendar/core` and the templates compiled for the server, so `renderToString` and `renderPage` work on the real server elements. Under Vitest the specs of the browser (happy-dom, browser mode) now also give each class of a component rendering on the server its render of the server, so a spec can render a component into HTML and hydrate it in the same run; builds and the dev server are unchanged.",
+  "it": "In un progetto con rendering sul server, `xd test` ora permette di testare l'HTML del server: un file di spec che dichiara `// @vitest-environment node` gira con il DOM del server installato prima di `@xaendar/core` e i template compilati per il server, così `renderToString` e `renderPage` funzionano sugli elementi reali del server. Sotto Vitest le spec del browser (happy-dom, browser mode) ora danno anche a ogni classe di un componente renderizzato sul server il suo render del server, così una spec può renderizzare un componente in HTML e idratarlo nella stessa esecuzione; build e dev server restano invariati."
+}

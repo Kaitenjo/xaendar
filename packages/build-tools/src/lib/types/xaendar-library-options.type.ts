@@ -18,6 +18,13 @@ export type XaendarLibraryOptions = {
    */
   readonly entry?: string;
   /**
+   * The secondary entries of the package, by the path of its `exports` they take, starting with `./` (`./testing`),
+   * mapped to their module, absolute or relative to the folder of the library, under the folder of the entry
+   * (`src/testing/index.ts`): an application imports them by that path (`@acme/ui/testing`), apart from the entry.
+   * Defaults to none.
+   */
+  readonly entries?: Readonly<Record<string, string>>;
+  /**
    * Whether the library renders on the server. Without it, `@hydrate`, `@client` and the `ssr` option of
    * `@WebComponent` are errors in its templates and components, and the server renders its components as the ones
    * declaring `ssr: { render: false }`, as an application rendering on the server does with the build of the library.

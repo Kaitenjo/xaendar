@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core",
+    "compiler"
+  ],
+  "en": "Compiled templates changed shape again: an element whose only child is a static text (`<button>Apply</button>`) now holds the text in its description instead of a function rendering it, a little less code per element. Templates compiled by an earlier version, libraries included, must be compiled again with this one.",
+  "it": "I template compilati cambiano di nuovo forma: un elemento il cui unico figlio è un testo statico (`<button>Apply</button>`) ora tiene il testo nella sua descrizione invece di una funzione che lo rende, un po' di codice in meno per elemento. I template compilati con una versione precedente, librerie comprese, vanno ricompilati con questa."
+}

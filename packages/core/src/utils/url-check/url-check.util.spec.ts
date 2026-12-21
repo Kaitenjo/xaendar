@@ -55,6 +55,16 @@ describe('_checkUrl', () => {
     expect(warn).toHaveBeenCalledWith('Xaendar: the URL bound to href runs code (javascript:alert(1)): it is written as it is. Bind a URL of the application, or mark it with trustUrl() when the application trusts it, or set "security": { "urls": "remove" } in xaendar.json to leave it out.');
   });
 
+  it('still checks the origin of a resource running code with a warning, as "warn" of urls asks', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { _checkUrl: check } = await loadWith({ ...REMOVING, urls: 'warn' });
+
+    expect(check('src', 'javascript:alert(1)', true)).toBeNull();
+    expect(check('src', 'data:text/html,<p>', true)).toBeNull();
+    expect(warn).toHaveBeenCalledWith('Xaendar: the URL bound to src runs code (javascript:alert(1)): it is written as it is. Bind a URL of the application, or mark it with trustUrl() when the application trusts it, or set "security": { "urls": "remove" } in xaendar.json to leave it out.');
+    expect(warn).toHaveBeenLastCalledWith('Xaendar: the URL bound to src loads a resource from an origin the application does not trust (data:text/html,<p>): src is left out, as "security": { "resourceUrls": "remove" } in xaendar.json asks.');
+  });
+
   it('checks every image of a srcset and every URL of a ping', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { _checkUrl: check } = await loadWith(REMOVING);

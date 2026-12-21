@@ -18,11 +18,15 @@ import { _getComponentRuntime } from '../component-runtime/component-runtime.uti
  *   and the queries stop finding the element at once: only its node waits;
  * - the block goes on as if the element were gone: a branch selected meanwhile is inserted at its place, the rows of a
  *   `@for` are placed and inserted ignoring it, and a key coming back gets a new row. Several copies of a branch may leave
- *   at once.
+ *   at once;
+ * - the function belongs to the directive registering it: a directive stopping while its element stays, as one a
+ *   conditional binding no longer applies, takes it away, and the element then leaves at once, unless a directive
+ *   registers one again. A block removing the element calls the function before stopping its directives.
  *
  * A function returning no promise lets the element go at once. One throwing, or returning a promise that rejects, lets
- * it go too, its error reported as the one of an effect. One never settling keeps the element at most `LEAVE_TIMEOUT`
- * milliseconds (5 seconds). On the server it does nothing, and the hydration is not affected.
+ * it go too, its error reported as the one of an effect. One wrapping the element where it is lets it leave through the
+ * wrapper, removed in its place; one moving it elsewhere (into a layer above the page) takes charge of it: the block no
+ * longer removes it. One never settling keeps the element at most `LEAVE_TIMEOUT` milliseconds (5 seconds). On the server it does nothing, and the hydration is not affected.
  *
  * @example
  * ```ts

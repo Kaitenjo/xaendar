@@ -1,0 +1,253 @@
+// @vitest-environment happy-dom
+import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
+import { loadSignals } from '@xaendar/signals';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { FakeNavigation } from '../../testing';
+import type { Route } from '../../types/route.type';
+import { withGuards } from '../../features/guards/guards.feature';
+import { withAnnouncer } from '../../features/announcer/announcer.feature';
+import type { RouterFeature } from '../../types/router-feature.type';
+import { provideRouter } from '../../utils/provide-router/provide-router.utils';
+import { Router } from './router.model';
+
+const ORIGIN = location.origin;
+
+class HomePage extends HTMLElement {}
+class UserPage extends HTMLElement {}
+
+const ROUTES: readonly Route[] = [
+  { path: '', component: HomePage },
+  { path: 'users/:id', component: UserPage },
+  { path: 'private', component: UserPage, canActivate: [() => false] },
+  { path: 'old', redirectTo: '/users/1' },
+  // a page setting the title of the document itself, once loaded
+  { path: 'titled', load: async () => (document.title = 'Titled by the page', UserPage) },
+  { path: 'flaky', component: UserPage, errorComponent: HomePage, preload: { value: () => {
+    if (flaky) {
+      throw new Error('down');
+    }
+
+    return 1;
+  } } }
+];
+
+/**
+ * Whether the preload of the route `flaky` throws.
+ */
+let flaky = false;
+
+let navigation: FakeNavigation;
+
+/**
+ * Starts a router on a fake Navigation API showing an URL.
+ *
+ * @param path - The path, query and fragment shown.
+ * @param options - The options of the router.
+ * @param routes - The routes.
+ * @returns The router.
+ */
+async function start(path = '/', features: readonly RouterFeature[] = [withAnnouncer()], routes = ROUTES): Promise<Router> {
+  navigation = new FakeNavigation(ORIGIN + path);
+  (globalThis as { navigation?: unknown }).navigation = navigation;
+  await provideRoot(provideRouter(routes, withGuards(), ...features));
+  return inject(document, Router);
+}
+
+/**
+ * Waits for the promises and the tasks queued to run.
+ *
+ * @returns A promise fulfilled once they ran.
+ */
+function flush(): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+/**
+ * The live region announcing the pages.
+ *
+ * @returns It, `null` for none.
+ */
+function announcer(): HTMLElement | null {
+  return document.body.querySelector('[aria-live]');
+}
+
+/**
+ * Appends an element holding another in its open shadow root, itself holding an element with an `id` in its own.
+ *
+ * @param id - The `id`.
+ * @returns The element with the `id`.
+ */
+function deepTarget(id: string): HTMLElement {
+  const outer = document.createElement('div');
+  const inner = document.createElement('div');
+  outer.attachShadow({ mode: 'open' }).append(document.createElement('span'), inner);
+  const target = document.createElement('p');
+  target.id = id;
+  inner.attachShadow({ mode: 'open' }).append(target);
+  document.body.append(outer);
+  return target;
+}
+
+beforeAll(() => {
+  loadSignals();
+  customElements.define('scroll-home-page', HomePage);
+  customElements.define('scroll-user-page', UserPage);
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  document.title = '';
+  disposeProviders(document);
+  resetRoot();
+  delete (globalThis as { navigation?: unknown }).navigation;
+  vi.restoreAllMocks();
+});
+
+describe('Router scroll and announcements', () => {
+  it('scrolls by hand once the page is shown, the browser going to the top', async () => {
+    const router = await start();
+    await router.navigate('/users/1');
+    expect(navigation.intercepted?.scroll).toBe('manual');
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`]);
+  });
+
+  it('scrolls to the element of a fragment, in the open shadow roots too', async () => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    const router = await start();
+    const deep = deepTarget('bio');
+    const light = document.createElement('h2');
+    light.id = 'top section';
+    document.body.append(light);
+    await router.navigate('#bio');
+    expect(scrollIntoView.mock.contexts).toEqual([deep]);
+    await router.navigate('/users/1#top%20section');
+    expect(scrollIntoView.mock.contexts).toEqual([deep, light]);
+    expect(navigation.scrolls).toEqual([]);
+  });
+
+  it('keeps the scroll position with scroll: preserve, guarded or not, a fragment included', async () => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    const router = await start();
+    deepTarget('bio');
+    expect(await router.navigate('/users/1#bio', { scroll: 'preserve' })).toBe('done');
+    expect(await router.navigate('/old', { scroll: 'preserve' })).toBe('redirected');
+    expect(router.path()).toBe('/users/1');
+    expect(await router.navigate('/users/2', { scroll: 'auto' })).toBe('done');
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/2`]);
+  });
+
+  it('leaves to the browser a fragment no element has, or written with an invalid encoding', async () => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    const router = await start();
+    const odd = document.createElement('p');
+    odd.id = '%E0';
+    document.body.append(odd);
+    await router.navigate('#missing');
+    await router.navigate('#%E0');
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/#missing`]);
+    expect(scrollIntoView.mock.contexts).toEqual([odd]);
+  });
+
+  it('restores the scroll of the browser on a move in the history and a reload, whatever the fragment', async () => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    deepTarget('bio');
+    await start('/#bio');
+    await navigation.navigate(`${ORIGIN}/users/1`).finished;
+    await navigation.traverse(0).finished;
+    await navigation.reload().finished;
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`, `${ORIGIN}/#bio`, `${ORIGIN}/#bio`]);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('scrolls the navigation issued again once guarded, never one showing nothing new', async () => {
+    const router = await start();
+    expect(await router.navigate('/old')).toBe('redirected');
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`]);
+    expect(await router.navigate('/private')).toBe('blocked');
+    // a move in the history refused is taken back, superseded
+    navigation.history.push({ url: `${ORIGIN}/private`, state: undefined, key: 'private' });
+    navigation.traverse(2).finished!.catch(() => undefined);
+    await flush();
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`]);
+    expect(router.path()).toBe('/users/1');
+  });
+
+  it('never scrolls a navigation another one supersedes', async () => {
+    let release!: () => void;
+    const routes: Route[] = [
+      { path: '', component: HomePage },
+      { path: 'lazy', load: () => new Promise(resolve => release = () => resolve(UserPage)) },
+      { path: 'users/:id', component: UserPage }
+    ];
+    const router = await start('/', undefined, routes);
+    const lazy = router.navigate('/lazy');
+    await router.navigate('/users/2');
+    release();
+    expect(await lazy).toBe('cancelled');
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/2`]);
+  });
+
+  it('announces the page when the path changes, by the title the page set, else the path', async () => {
+    const router = await start();
+    expect(announcer()).toBeNull();
+    await router.navigate('/users/1');
+    const region = announcer()!;
+    expect(region.getAttribute('aria-live')).toBe('polite');
+    expect(region.getAttribute('aria-atomic')).toBe('true');
+    expect(region.style.position).toBe('absolute');
+    expect(region.textContent).toBe('/users/1');
+    await router.navigate('/titled');
+    expect(region.textContent).toBe('Titled by the page');
+    // the title of the page left is never announced
+    await router.navigate('/users/2');
+    expect(region.textContent).toBe('/users/2');
+    document.title = 'Changed';
+    await router.navigate('?tab=posts');
+    await router.navigate('#bio');
+    await router.navigate('/users/2#bio', { force: true });
+    expect(region.textContent).toBe('/users/2');
+    expect(document.body.querySelectorAll('[aria-live]').length).toBe(1);
+    router[Symbol.dispose]();
+    expect(announcer()).toBeNull();
+  });
+
+  it('announces an error page shown or left at the same path', async () => {
+    const router = await start();
+    await router.navigate('/flaky');
+    flaky = true;
+    try {
+      expect(await router.navigate('/flaky', { force: true })).toBe('error');
+      expect(announcer()!.textContent).toBe('/flaky');
+      announcer()!.textContent = '';
+      expect(await router.navigate('/flaky', { force: true })).toBe('error');
+      expect(announcer()!.textContent).toBe('');
+      flaky = false;
+      await router.navigate('/flaky', { force: true });
+      expect(announcer()!.textContent).toBe('/flaky');
+    } finally {
+      flaky = false;
+    }
+  });
+
+  it('relies on a fake refusing a scroll once the handlers settled, as the browser does', async () => {
+    const fake = new FakeNavigation(`${ORIGIN}/`);
+    let event!: NavigateEvent;
+    fake.addEventListener('navigate', given => {
+      event = given as NavigateEvent;
+      event.intercept({ handler: () => Promise.resolve() });
+    });
+    await fake.navigate(`${ORIGIN}/a`).finished;
+    expect(() => event.scroll()).toThrow(expect.objectContaining({ name: 'InvalidStateError' }));
+  });
+
+  it('announces nothing for the first URL, redirected or not, nor without withAnnouncer()', async () => {
+    await start('/old');
+    expect(announcer()).toBeNull();
+    disposeProviders(document);
+    resetRoot();
+    const router = await start('/', []);
+    await router.navigate('/users/1');
+    expect(announcer()).toBeNull();
+  });
+});

@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler"
+  ],
+  "en": "`class`, `style`, `part` and `attr.` written with upper-case letters (`Style=\"…\"`, `CLASS=\"a\"`, `ATTR.title`) are now compile errors, as are two attributes of an element differing only by their case, which the browser reads as one: on the server `Style` bypassed the rule keeping inline styles out of the page and `CLASS` beside `class.b` wrote two `class` attributes.",
+  "it": "`class`, `style`, `part` e `attr.` scritti con lettere maiuscole (`Style=\"…\"`, `CLASS=\"a\"`, `ATTR.title`) ora sono errori di compilazione, come due attributi di un elemento che differiscono solo per le maiuscole, che il browser legge come uno solo: sul server `Style` aggirava la regola che tiene gli stili inline fuori dalla pagina e `CLASS` accanto a `class.b` scriveva due attributi `class`."
+}

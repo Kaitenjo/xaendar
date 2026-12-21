@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { DeployStep } from './types/deploy-step.type.js';
 
@@ -23,21 +24,74 @@ const REPOSITORY_ROOT = resolve(SCHEMATICS_DIR, '..');
 const BUMPS = ['patch', 'minor', 'major', 'none'];
 
 /**
- * Reads the part of the version to increase from `--bump=patch|minor|major|none` (`npm run deploy -- --bump=minor`),
- * `patch` by default as the release always did. `none` releases the version already in the `package.json` files, to
- * finish a release stopped halfway: the steps skip what is already done (published packages, extension, commit, tag).
- *
- * @returns The value of `--bump` for `update-version`.
+ * The flag leaving out the checks the job `checks` of `release.yml` runs before the release, with a token that only
+ * reads.
  */
-function readBump(): string {
-  const arg = process.argv.find(argument => argument.startsWith('--bump='));
-  const bump = arg ? arg.slice('--bump='.length) : 'patch';
+const SKIP_CHECKS = '--skip-checks';
+
+/**
+ * The arguments of the release.
+ */
+type DeployArguments = {
+  /**
+   * The part of the version to increase, or `none`.
+   */
+  bump: string;
+
+  /**
+   * Whether the checks already run on the same commit by the job `checks` of `release.yml` are left out.
+   */
+  skipChecks: boolean;
+};
+
+/**
+ * Reads the arguments of the release: the part of the version to increase from `--bump=patch|minor|major|none`
+ * (`npm run deploy -- --bump=minor`), `patch` by default as the release always did, and `--skip-checks`. `none` releases
+ * the version already in the `package.json` files, to finish a release stopped halfway: the steps skip what is already
+ * done (published packages, extension, commit, tag). `--skip-checks` leaves out the checks `release.yml` runs before,
+ * in a job of its own (see `listSteps`).
+ *
+ * Any other argument, or one given twice, stops the release, since a mistyped one would release a patch: `--bump none`,
+ * `--bumb=none`, or `npm run deploy --bump=none`, whose `--bump` npm keeps for itself (`npm_config_bump`) without the
+ * `--`, as it does with `--skip-checks` (`npm_config_skip_checks`).
+ *
+ * @returns The arguments.
+ */
+function readArguments(): DeployArguments {
+  for (const [name, variable] of [['--bump', 'npm_config_bump'], [SKIP_CHECKS, 'npm_config_skip_checks']]) {
+    if (process.env[variable] !== undefined) {
+      console.error(`❌ npm took ${name} for itself: pass it after --, as in npm run deploy -- --bump=none ${SKIP_CHECKS}`);
+      process.exit(1);
+    }
+  }
+
+  const args = process.argv.slice(2);
+  const bumps = args.filter(argument => argument.startsWith('--bump='));
+  const skips = args.filter(argument => argument === SKIP_CHECKS);
+  if (bumps.length > 1 || skips.length > 1 || bumps.length + skips.length !== args.length) {
+    console.error(`❌ Invalid arguments: ${args.join(' ')}\n   The release takes at most --bump=<value>, with one of ${BUMPS.join(', ')}, and ${SKIP_CHECKS}, each once`);
+    process.exit(1);
+  }
+
+  const bump = bumps.length ? bumps[0].slice('--bump='.length) : 'patch';
   if (!BUMPS.includes(bump)) {
     console.error(`❌ Invalid bump value: '${bump}'\n   Accepted values: ${BUMPS.join(', ')}`);
     process.exit(1);
   }
 
-  return bump;
+  return { bump, skipChecks: skips.length > 0 };
+}
+
+/**
+ * Tells whether the lockfile does not carry the version of the root `package.json` yet: a release stopped before the
+ * install updating it, finished with `none`.
+ *
+ * @returns `true` when the lockfile lags behind the root `package.json`.
+ */
+function lockfileLags(): boolean {
+  const { version } = JSON.parse(readFileSync(resolve(REPOSITORY_ROOT, 'package.json'), { encoding: 'utf-8' })) as { version?: string };
+  const lockfile = JSON.parse(readFileSync(resolve(REPOSITORY_ROOT, 'package-lock.json'), { encoding: 'utf-8' })) as { version?: string, packages?: Record<string, { version?: string }> };
+  return lockfile.version !== version || lockfile.packages?.['']?.version !== version;
 }
 
 /**
@@ -59,20 +113,38 @@ function schematic(label: string, script: string, args: string[] = []): DeploySt
  * names the commit holding its version. The packages and the extension are published last: a version on npm always has
  * its commit and its tag, and a publication failing is finished with `none`, which skips the commit and the tag made.
  *
- * With `none` the version is not updated and the published versions are not installed again: the release finishes one
- * stopped halfway, whose commit is already made, and the later steps skip what is already done.
+ * The changelog is written once the version is: the changes of `changelog/unreleased` go under it, into the files the
+ * commit of the release holds (see `release-changelog`).
+ *
+ * With `none` the version is not updated: the release finishes one stopped halfway, and the later steps skip what is
+ * already done. The lockfile is updated only when it lags behind the version, the release having stopped before its
+ * install: once the commit is made it carries the version, and an install could still change it.
+ *
+ * With `skipChecks` the checks the job `checks` of `release.yml` runs on the same commit, with a token that only reads,
+ * are left out: the server of the Claude plugin, the type-checks and the tests, the ones running the code of the
+ * repository and every tool it tests with. The checks of where the release starts from and of the token of the
+ * extension read the state of the release, and the fixes of `check-dependencies` go into its commit: they stay.
  *
  * @param bump - The part of the version to increase, or `none`.
+ * @param skipChecks - Whether the checks of the job `checks` are left out.
  * @returns The steps.
  */
-function listSteps(bump: string): DeployStep[] {
+function listSteps(bump: string, skipChecks: boolean): DeployStep[] {
   const checks: DeployStep[] = [
+    schematic('Check where the release starts from', 'check-release', [`--bump=${bump}`]),
     schematic('Check the token of the VS Code extension', 'publish-extension', ['--check']),
     schematic('Check the dependencies of the packages', 'check-dependencies'),
-    schematic('Type-check the specs', 'typecheck-specs'),
-    { label: 'Run the tests', command: 'node', args: [resolve(REPOSITORY_ROOT, 'node_modules/vitest/vitest.mjs'), 'run'], cwd: REPOSITORY_ROOT },
-    schematic('Type-check the packages', 'typecheck-projects')
+    schematic('Check the changes to write into the changelog', 'release-changelog', ['--check'])
   ];
+  if (!skipChecks) {
+    checks.push(
+      schematic('Check the language server of the Claude plugin', 'check-claude-plugin'),
+      schematic('Type-check the specs', 'typecheck-specs'),
+      { label: 'Run the tests', command: 'node', args: [resolve(REPOSITORY_ROOT, 'node_modules/vitest/vitest.mjs'), 'run'], cwd: REPOSITORY_ROOT },
+      schematic('Type-check the packages', 'typecheck-projects')
+    );
+  }
+
   const release: DeployStep[] = [
     schematic('Build the packages', 'build-projects'),
     schematic('Pack the packages', 'pack-projects'),
@@ -82,14 +154,16 @@ function listSteps(bump: string): DeployStep[] {
     schematic('Publish the VS Code extension', 'publish-extension')
   ];
 
-  return bump === 'none'
-    ? checks.concat(release)
-    : checks.concat(
-      schematic('Update the version', 'update-version', [`--bump=${bump}`]),
-      // The root depends on no package of the repository: the install only writes the new version into the lockfile
-      { label: 'Update the lockfile', command: 'npm', args: ['i'], cwd: REPOSITORY_ROOT },
-      release
-    );
+  // The root depends on no package of the repository: the install only writes the new version into the lockfile.
+  // Without the scripts of the dependencies, as every install of the repository and of its workflows
+  const lockfile: DeployStep = { label: 'Update the lockfile', command: 'npm', args: ['i', '--ignore-scripts'], cwd: REPOSITORY_ROOT };
+  // After the version it is written under; with `none` too, for a release stopped before it: it writes nothing once done
+  const changelog = schematic('Write the changelog', 'release-changelog');
+  if (bump === 'none') {
+    return checks.concat(changelog, lockfileLags() ? lockfile : [], release);
+  }
+
+  return checks.concat(schematic('Update the version', 'update-version', [`--bump=${bump}`]), changelog, lockfile, release);
 }
 
 /**
@@ -116,7 +190,8 @@ function runStep(step: DeployStep, index: number, count: number): void {
  * schematics are compiled first by the `deploy` script of the root `package.json`, which runs this one.
  */
 function deploy(): void {
-  const steps = listSteps(readBump());
+  const { bump, skipChecks } = readArguments();
+  const steps = listSteps(bump, skipChecks);
   for (let i = 0; i < steps.length; i++) {
     runStep(steps[i], i, steps.length);
   }

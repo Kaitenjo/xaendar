@@ -1,0 +1,146 @@
+{
+  "installFakeNavigation": {
+    "summary": "Installs a <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> as the <code>navigation</code> of the global object, for the router a test starts.",
+    "description": "<p>happy-dom and jsdom have no Navigation API, which <a href=\"/en/reference/api/router/Router\"><code>Router</code></a> needs: <code>provideRouter</code> starts it in <code>provideRoot</code>, which throws a <code>TypeError</code> without one. Call it before <code>provideRoot</code>: the router then starts on its first entry, the URL given or the one of the document. Declared with <code>using</code>, or disposed of after each test, it puts back the <code>navigation</code> there was before (none in happy-dom); one installed after it is left alone.</p>",
+    "members": {
+      "url": "<p>The URL of the first entry, absolute: the path the router shows first, below the origin of the document. The URL of the document by default.</p>",
+      "state": "<p>The state of the first entry, which <code>router.data()</code> gives.</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "A spec of routes",
+        "body": "<p>The fake starts the router on a user, the spec navigates as the application would, then goes back as the button of the browser does, with <code>traverse</code>.</p>"
+      }
+    }
+  },
+  "FakeNavigation": {
+    "summary": "The Navigation API the router needs, for the tests running in a DOM that lacks it.",
+    "description": "<p>A history of entries with their keys, whose navigations dispatch the <code>navigate</code> event as the browser does: intercepted, the entry is committed at once and the navigation ends with its handlers; prevented, the history stays as it is; superseded, the navigation aborts. As Chromium, it refuses every key to <code>traverseTo</code> in the task preventing a move in the history.</p><p>It changes neither <code>location</code> nor the address of the document, and turns no click on a link into a navigation: a test navigates with <code>router.navigate()</code>, or with <code>dispatch</code> as a link would. See <a href=\"/en/reference/api/router/testing/installFakeNavigation\"><code>installFakeNavigation</code></a>.</p>",
+    "members": {
+      "history": "<p>The entries of the history as the fake keeps them (<code>url</code>, <code>state</code>, <code>key</code>), the first one being the URL it was created with: a spec reads and fills them.</p>",
+      "index": "<p>The index of the current entry in <code>history</code>.</p>",
+      "intercepted": "<p>The options of the last interception: <code>focusReset</code> and <code>scroll</code>, as the router asks for them.</p>",
+      "scrolls": "<p>The URLs of the navigations whose <code>event.scroll()</code> ran, in order: where the router let the browser scroll.</p>",
+      "currentEntry": "<p>The current entry, with its <code>url</code>, <code>key</code>, <code>index</code> and <code>getState()</code>.</p>",
+      "canGoBack": "<p>Whether an entry precedes the current one, as the Navigation API tells it.</p>",
+      "entries": "<p>The entries of the history as the Navigation API gives them, each with its <code>url</code>, <code>key</code>, <code>index</code> and <code>getState()</code>.</p>",
+      "back": "<p>Moves to the previous entry, as a script does: the event can be prevented. Rejected with an <code>InvalidStateError</code> without one.</p>",
+      "navigate": "<p>Navigates to an URL, as <code>navigation.navigate</code>: <code>history</code>, <code>state</code> and <code>info</code> of the options; the same URL replaces the entry unless <code>history</code> asks for a push.</p>",
+      "reload": "<p>Reloads the current entry, with the state of the options if given.</p>",
+      "traverse": "<p>Moves to the entry of an index, as the back and forward buttons do: the event cannot be prevented unless <code>cancelable</code>, as a button pressed with a user activation.</p>",
+      "traverseTo": "<p>Moves to the entry of a key, as a script does: the event can be prevented. Rejected with an <code>InvalidStateError</code> for a key no entry has.</p>",
+      "dispatch": "<p>Dispatches the <code>navigate</code> event of a navigation described by <a href=\"/en/reference/api/router/testing/FakeNavigateInit\"><code>FakeNavigateInit</code></a> and runs it: what a link, a form or a download would start, for the cases <code>navigate</code> does not make.</p>"
+    }
+  },
+  "startRouter": {
+    "summary": "Starts the router of a spec on a table of routes, as an application does, with an outlet showing the page.",
+    "description": "<p>What every spec of routes writes first, in one call: a <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> showing the URL (happy-dom and jsdom have no Navigation API), the root of the document with <code>provideRouter(routes, ...features)</code> and the providers given, and an <code>&lt;xd-router-outlet&gt;</code> in the <code>body</code>. The promise resolves once the first URL is shown: its guards, its preloads and its lazy routes are over, redirects included. A table declaring a guard, a redirect or a preload needs <code>withGuards()</code> among the features, as in the application. Declared with <code>using</code>, or disposed of after the test, the <a href=\"/en/reference/api/router/testing/RouterHarness\"><code>RouterHarness</code></a> removes its outlet, stops the root (<code>disposeProviders</code>, <code>resetRoot</code>) and puts back the <code>navigation</code> there was; a router failing to start leaves nothing behind either.</p>",
+    "members": {
+      "routes": "<p>The table of the application, or the routes under test.</p>",
+      "options": "<p>The URL shown first, the state of its entry, the features of the router and the other providers of the root (see <a href=\"/en/reference/api/router/testing/RouterHarnessOptions\"><code>RouterHarnessOptions</code></a>).</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "A spec of guarded routes",
+        "body": "<p>The router starts on a page a guard protects, with a double of the service the guard injects; the spec then navigates and goes back as a user would, reading the page the outlet shows.</p>"
+      }
+    }
+  },
+  "RouterHarnessOptions": {
+    "summary": "How <code>startRouter</code> starts the router of a spec.",
+    "description": "<p>All optional: a table without guards starts on <code>/</code> with nothing else.</p>",
+    "members": {
+      "url": "<p>The URL shown first, from the root of the application: <code>/</code> by default.</p>",
+      "state": "<p>The state of the first entry of the history, which <code>router.data()</code> gives.</p>",
+      "features": "<p>The features of the router, as the application gives them to <code>provideRouter</code>: <code>withGuards()</code> as soon as a route declares a guard, a redirect or a preload.</p>",
+      "providers": "<p>The other providers of the root: the services the pages and the guards inject, or their test doubles.</p>"
+    }
+  },
+  "RouterHarness": {
+    "summary": "The router of a spec, started by <code>startRouter</code>: the router, its Navigation API, its outlet, and what a spec does with them.",
+    "description": "<p>Disposable: <code>using app = await startRouter(routes)</code> stops it at the end of the test.</p>",
+    "members": {
+      "router": "<p>The router.</p>",
+      "navigation": "<p>The Navigation API it follows, to read the history or to dispatch a navigation as a browser does.</p>",
+      "outlet": "<p>The outlet showing the routes, in the <code>body</code> of the document.</p>",
+      "page": "<p>The element of the page the outlet shows, <code>undefined</code> while it shows none (no route matched, a navigation refused at the first URL).</p>",
+      "navigate": "<p>Navigates as <code>router.navigate</code> does, then waits for the outlets to show the page: the outcome resolves before they update. Its target is checked against the registered table as the router's is (<a href=\"/en/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>).</p>",
+      "back": "<p>Goes back as the button of the browser does, then waits for the outlets.</p>",
+      "settled": "<p>Waits for the outlets to show what the router decided, after a navigation the spec started itself (<code>navigation.navigate</code>, <code>router.refresh()</code>).</p>"
+    }
+  },
+  "guardContext": {
+    "summary": "Makes the context a guard or a preload is called with, for the spec of one of them alone.",
+    "description": "<p>A guard is a plain function of its <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a>: its spec needs no router, only that context, which has thirteen fields. What is given replaces the defaults, and the <code>path</code> and the <code>query</code> are read from the <code>url</code> given: <code>/</code> as URL, no parameter, no data, <code>/</code> as the page left, <code>push</code> as navigation type, a route of that path, alone among the routes matched, a signal never aborted, no request nor response. A preload called alone takes <a href=\"/en/reference/api/router/testing/preloadParent\"><code>preloadParent()</code></a> as its second argument. <code>inject</code> reads the root of the document by default (<code>provideRoot</code> in the spec); give a function answering the doubles to do without a root.</p>",
+    "members": {
+      "context": "<p>What the guard reads, each field optional.</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "The spec of a guard",
+        "body": "<p>The guard is called as the router calls it, with the URL and a session of the test.</p>"
+      }
+    }
+  },
+  "preloadParent": {
+    "summary": "Makes the second argument a preload is called with, for the spec of one alone.",
+    "description": "<p>A preload is called with its <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> and a function answering what the routes above it preloaded. Its spec calls it as the router does: <code>await posts(guardContext({ url: '/users/42/posts' }), preloadParent({ user }))</code>. Without argument the routes above preloaded nothing.</p>",
+    "members": {
+      "values": "<p>The values of the routes above, by key: none by default.</p>"
+    }
+  },
+  "checkRoutes": {
+    "summary": "Checks a table of routes for the mistakes the router cannot tell: a route no path reaches, a <code>**</code> followed by segments, a <code>redirectTo</code> reading a parameter its path does not give.",
+    "description": "<p>The routes are tried in the order of the table, and each of these mistakes is a table that works, with a page nobody reaches:</p><ul><li><code>duplicate</code>: the path of a route before it, parameters whatever their names;</li><li><code>unreachable</code>: a route before it matches every path it would, a <code>:name</code> where it has a static segment (<code>users/:id</code> before <code>users/new</code>) or a <code>**</code>;</li><li><code>wildcard</code>: a <code>**</code> followed by segments, which it takes too;</li><li><code>redirect</code>: a <code>redirectTo</code> reading a <code>:name</code>, or a <code>**</code>, that neither its path nor the routes it is nested in give.</li></ul><p>A route with a <code>canMatch</code> guard may refuse a path, so it never hides the next ones; the routes nested in a route out of reach are told once, by it. It is for a spec of the table, or a warning while developing: imported from <code>@xaendar/router/testing</code>, nothing of it is in the bundle of the application.</p>",
+    "members": {
+      "routes": "<p>The table, as given to <code>provideRouter</code>.</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "A spec of the table",
+        "body": "<p>One test keeps the table free of routes out of reach as it grows; the messages name the route and the one hiding it.</p>"
+      }
+    }
+  },
+  "RouteProblem": {
+    "summary": "A mistake of a table of routes that <code>checkRoutes</code> finds.",
+    "description": "<p>Each problem names the route by its whole path and holds the route itself, so that a spec filters by <code>kind</code> or prints the <code>message</code>.</p>",
+    "members": {
+      "kind": "<p>What is wrong: <code>duplicate</code>, <code>unreachable</code>, <code>wildcard</code> or <code>redirect</code> (see <a href=\"/en/reference/api/router/testing/checkRoutes\"><code>checkRoutes</code></a>).</p>",
+      "path": "<p>The path of the route from the root of the table, with the paths of the routes it is nested in.</p>",
+      "route": "<p>The route.</p>",
+      "by": "<p>The route before it that takes its paths, for <code>duplicate</code> and <code>unreachable</code>.</p>",
+      "message": "<p>The problem, in a sentence naming the route.</p>"
+    }
+  },
+  "checkLinks": {
+    "summary": "Checks that the targets of the links of an application lead to a page of its table of routes.",
+    "description": "<p>A path mistyped, or the link to a page since removed, is a link that works: to nothing, or to the page not found. Give it the table and the targets the application links to (the entries of a menu, of a sitemap, the links of its texts), as <code>navigate</code>, <code>href</code> and <code>@@routerLink</code> take them: it answers the ones leading to no page, in their order, an empty array when every link has its page.</p><p>The table is read as the router matches it, without calling a guard (a route with <code>canMatch</code> matches), and its <code>redirectTo</code> are followed. The query and the fragment of a target are ignored; a target relative to the page shown (<code>?…</code>, <code>#…</code>, <code>./…</code>, <code>../…</code>) and an URL of another site name no page of their own and are skipped. For a spec: <code>expect(checkLinks(routes, MENU.map(item =&gt; item.to))).toEqual([])</code>. Imported from <code>@xaendar/router/testing</code>, nothing of it is in the bundle of the application.</p>",
+    "members": {
+      "routes": "<p>The table, as given to <code>provideRouter</code>.</p>",
+      "targets": "<p>The targets of the links, from the root of the application.</p>"
+    }
+  },
+  "DeadLink": {
+    "summary": "A link <code>checkLinks</code> found leading to no page.",
+    "description": "<p>Each one holds the target as given and the path it leads to, so that a spec filters by <code>kind</code> or prints the <code>message</code>.</p>",
+    "members": {
+      "kind": "<p>What is wrong: <code>unmatched</code>, no route matches the path; <code>not-found</code>, only the <code>**</code> route of the root of the table does, the page not found (a <code>**</code> nested in a route is a page as any other); <code>redirect</code>, its redirects never end.</p>",
+      "target": "<p>The target, as given.</p>",
+      "path": "<p>The path looked for, from the root of the application: the one the redirects of the table lead to.</p>",
+      "message": "<p>The problem, in a sentence naming the target.</p>"
+    }
+  },
+  "FakeHistoryEntry": {
+    "summary": "An entry of the history of a <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
+    "description": "<p>Its absolute <code>url</code>, its <code>state</code> and its <code>key</code>, unique in the history. A test may change them, to stand for an entry removed by the browser for instance.</p><p>Its <code>id</code>, its key when absent, is given by <code>currentEntry</code>, <code>entries()</code> and the <code>destination</code> of a <code>traverse</code>: a <code>push</code> and a <code>replace</code> make an entry with a new one, a <code>traverse</code> and a <code>reload</code> keep it, as the browser does. <a href=\"/en/reference/api/router/withPreloadCache\"><code>withPreloadCache()</code></a> keeps its values by it.</p>"
+  },
+  "FakeNavigateInit": {
+    "summary": "The navigation <code>dispatch</code> of <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> runs.",
+    "description": "<p>Its <code>navigationType</code>, the <code>state</code> and <code>info</code> its event carries, <code>canIntercept</code> (<code>true</code> by default), <code>downloadRequest</code> and <code>formData</code> (<code>null</code> by default), <code>cancelable</code> (every type but <code>traverse</code> by default) and, for a <code>traverse</code>, the <code>index</code> of the entry it goes to.</p>"
+  },
+  "FakeInterceptOptions": {
+    "summary": "The options of an interception, which <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> keeps as <code>intercepted</code>.",
+    "description": "<p>The <code>handler</code> showing the page, and the <code>focusReset</code> and <code>scroll</code> asked for: a test reads them to check how the router intercepted a navigation.</p>"
+  }
+}

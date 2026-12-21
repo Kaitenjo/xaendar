@@ -86,6 +86,18 @@ function collectSelectors(nodes: readonly ASTNode[], selectors: Set<string>): bo
         client = collectSelectors(node.catch.children, selectors) || client;
         break;
 
+      // Each branch may render on the server
+      case ASTNodeType.Await:
+        client = collectSelectors(node.children, selectors) || client;
+        if (node.loading) {
+          client = collectSelectors(node.loading.children, selectors) || client;
+        }
+
+        if (node.error) {
+          client = collectSelectors(node.error.children, selectors) || client;
+        }
+        break;
+
       // The server renders only the @placeholder of these blocks
       case ASTNodeType.Client:
       case ASTNodeType.Defer:

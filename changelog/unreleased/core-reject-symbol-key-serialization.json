@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core",
+    "build-tools"
+  ],
+  "en": "An input or transfer state value holding an object with a symbol key, such as a `trustHtml()` value, now makes `renderToString` throw (and the build reject it as the input of a static component), instead of being written as `{}` and read back empty in the browser: pass the data as a string and build the trusted value in the component.",
+  "it": "Un input o un valore del transfer state che contiene un oggetto con una chiave simbolo, come un valore di `trustHtml()`, ora fa lanciare `renderToString` (e la build lo rifiuta come input di un componente statico), invece di essere scritto come `{}` e riletto vuoto nel browser: passa i dati come stringa e costruisci il valore fidato nel componente."
+}

@@ -23,4 +23,42 @@ describe('SharedHostListenerRun', () => {
 
     expect(shared.remove).toHaveBeenCalledExactlyOnceWith(run);
   });
+
+  it('leaves the shared listener while its owner is suspended, and joins it again as it resumes', () => {
+    const shared = {
+      remove: vi.fn((run: SharedHostListenerRun) => { run.index = -1; }),
+      add: vi.fn((run: SharedHostListenerRun) => { run.index = 0; })
+    };
+    const run = new SharedHostListenerRun({} as EventHost, {} as HostListenerBinding, shared as unknown as SharedHostListener);
+    run.index = 3;
+
+    run.suspend();
+    expect(shared.remove).toHaveBeenCalledExactlyOnceWith(run);
+    expect(run.index).toBe(-2);
+    run.suspend();
+    expect(shared.remove).toHaveBeenCalledOnce();
+
+    run.resume();
+    expect(shared.add).toHaveBeenCalledExactlyOnceWith(run);
+    expect(run.index).toBe(0);
+    run.resume();
+    expect(shared.add).toHaveBeenCalledOnce();
+  });
+
+  it('stays out of the shared listener when it left it already, or when it is disposed while suspended', () => {
+    const shared = { remove: vi.fn(), add: vi.fn() };
+    const run = new SharedHostListenerRun({} as EventHost, {} as HostListenerBinding, shared as unknown as SharedHostListener);
+
+    run.suspend();
+    run.resume();
+    expect(shared.remove).not.toHaveBeenCalled();
+    expect(shared.add).not.toHaveBeenCalled();
+
+    run.index = -2;
+    run.dispose();
+    expect(run.index).toBe(-1);
+    expect(shared.remove).not.toHaveBeenCalled();
+    run.resume();
+    expect(shared.add).not.toHaveBeenCalled();
+  });
 });

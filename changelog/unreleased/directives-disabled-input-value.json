@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@rovingFocus` and `@@focusTrap` now read the `disabled` input of a Xaendar component as its value: before, they read the signal, always truthy, so a component with a `disabled` input was never an item of `@@rovingFocus` nor an element `@@focusTrap` reaches, whatever its value.",
+  "it": "`@@rovingFocus` e `@@focusTrap` ora leggono l'input `disabled` di un componente Xaendar come valore: prima leggevano il signal, sempre truthy, quindi un componente con un input `disabled` non era mai un item di `@@rovingFocus` né un elemento raggiunto da `@@focusTrap`, qualunque fosse il suo valore."
+}

@@ -1,0 +1,2 @@
+# .gitignore, written by xd new: the screenshots of the specs that failed, written by xd test
+.vitest/

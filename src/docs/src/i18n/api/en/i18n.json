@@ -1,0 +1,121 @@
+{
+  "locale": {
+    "summary": "The locale of the application, a BCP 47 tag, as a read-only signal.",
+    "description": "<p>A tag in its canonical case (<code>'it'</code>, <code>'en-GB'</code>). Until <a href=\"/en/reference/api/i18n/setLocale\"><code>setLocale()</code></a> gives one it is the <code>lang</code> of the document, else the language of the browser, else <code>'en'</code>, read when the signal is first used, never when the module is loaded. The formatters read it unless they are given a <code>locale</code>, so a binding calling one formats again when it changes.</p>",
+    "usage": {
+      "switching": {
+        "title": "Switching the language",
+        "body": "<p>An <code>effect</code> or a binding reading <code>locale()</code> runs again when <code>setLocale()</code> changes it.</p>"
+      }
+    }
+  },
+  "setLocale": {
+    "summary": "Changes the locale of the application.",
+    "description": "<p>The bindings reading <a href=\"/en/reference/api/i18n/locale\"><code>locale</code></a>, and the formatters without a <code>locale</code> of their own, follow it. It changes the signal only: it does not write the <code>lang</code> of the document. It throws a <code>RangeError</code> for a tag that is no language tag, leaving the locale as it was.</p>",
+    "members": {
+      "tag": "<p>A BCP 47 language tag (<code>'it'</code>, <code>'en-gb'</code>, written in any case), or <code>undefined</code> to go back to the locale of the environment.</p>"
+    },
+    "usage": {
+      "switching": {
+        "title": "Switching the language",
+        "body": "<p>The tag is kept in its canonical case; <code>undefined</code> goes back to the <code>lang</code> of the document.</p>"
+      }
+    }
+  },
+  "formatNumber": {
+    "summary": "Formats a number for the locale of the application.",
+    "description": "<p>Over <code>Intl.NumberFormat</code>, whose instance is created once for each locale and options. It formats with the <code>locale</code> of its options, else the <a href=\"/en/reference/api/i18n/locale\"><code>locale</code></a> signal, which an effect or a binding calling it reads: it formats again when the locale changes. Write the options of a template as they are: the same options, in any order, share one formatter.</p>",
+    "members": {
+      "value": "<p>The number. <code>null</code> and <code>undefined</code>, as a resource not loaded yet, give an empty string.</p>",
+      "options": "<p>The <code>Intl.NumberFormat</code> options (<code>maximumFractionDigits</code>, <code>notation</code>, <code>style: 'unit'</code>…) and a <code>locale</code>.</p>"
+    },
+    "usage": {
+      "template": {
+        "title": "In a template",
+        "body": "<p>The functions are imported with <code>@import</code> and called in any expression of the template.</p>"
+      }
+    }
+  },
+  "formatCurrency": {
+    "summary": "Formats an amount of money for the locale of the application.",
+    "description": "<p><a href=\"/en/reference/api/i18n/formatNumber\"><code>formatNumber()</code></a> with the style <code>currency</code>. It throws a <code>RangeError</code> for a currency that is no ISO 4217 code.</p>",
+    "members": {
+      "value": "<p>The amount. <code>null</code> and <code>undefined</code> give an empty string.</p>",
+      "currency": "<p>The ISO 4217 code of the currency: <code>'EUR'</code>, <code>'USD'</code>.</p>",
+      "options": "<p>The <code>Intl.NumberFormat</code> options (<code>currencyDisplay</code>, <code>minimumFractionDigits</code>…) and a <code>locale</code>.</p>"
+    },
+    "usage": {
+      "template": {
+        "title": "In a template",
+        "body": "<p>The amount of each line, in the currency of the order.</p>"
+      }
+    }
+  },
+  "formatPercent": {
+    "summary": "Formats a ratio as a percentage for the locale of the application.",
+    "description": "<p><a href=\"/en/reference/api/i18n/formatNumber\"><code>formatNumber()</code></a> with the style <code>percent</code>: <code>0.25</code> is 25%.</p>",
+    "members": {
+      "value": "<p>The ratio. <code>null</code> and <code>undefined</code> give an empty string.</p>",
+      "options": "<p>The <code>Intl.NumberFormat</code> options (<code>maximumFractionDigits</code>…) and a <code>locale</code>.</p>"
+    }
+  },
+  "formatDate": {
+    "summary": "Formats a date, a time or both for the locale of the application.",
+    "description": "<p>Over <code>Intl.DateTimeFormat</code>, as <a href=\"/en/reference/api/i18n/formatNumber\"><code>formatNumber()</code></a> over <code>Intl.NumberFormat</code>. Without options only the date is written, numerically. It throws a <code>RangeError</code> for an invalid <code>Date</code>.</p>",
+    "members": {
+      "value": "<p>The <code>Date</code>, or its time in milliseconds. <code>null</code> and <code>undefined</code> give an empty string.</p>",
+      "options": "<p>The <code>Intl.DateTimeFormat</code> options (<code>dateStyle</code>, <code>timeStyle</code>, <code>timeZone</code>, <code>month: 'long'</code>…) and a <code>locale</code>.</p>"
+    },
+    "usage": {
+      "template": {
+        "title": "In a template",
+        "body": "<p>The date of the order, written out for the locale.</p>"
+      }
+    }
+  },
+  "formatRelativeTime": {
+    "summary": "Formats a distance in time from now: \"in 3 days\", \"yesterday\".",
+    "description": "<p>Over <code>Intl.RelativeTimeFormat</code>. It writes the distance it is given and never reads the clock: the application computes it, and decides when it is computed again.</p>",
+    "members": {
+      "value": "<p>The distance, negative for the past. <code>null</code> and <code>undefined</code> give an empty string.</p>",
+      "unit": "<p>The unit of the distance: <code>'second'</code>, <code>'minute'</code>, <code>'hour'</code>, <code>'day'</code>, <code>'week'</code>, <code>'month'</code>, <code>'quarter'</code> or <code>'year'</code>.</p>",
+      "options": "<p>The <code>Intl.RelativeTimeFormat</code> options (<code>numeric: 'auto'</code> for \"yesterday\", <code>style</code>) and a <code>locale</code>.</p>"
+    }
+  },
+  "formatList": {
+    "summary": "Joins the items of a list as a sentence does: \"red, green, and blue\".",
+    "description": "<p>Over <code>Intl.ListFormat</code>.</p>",
+    "members": {
+      "items": "<p>The items, any iterable of strings. <code>null</code> and <code>undefined</code> give an empty string.</p>",
+      "options": "<p>The <code>Intl.ListFormat</code> options (<code>type: 'disjunction'</code> for \"or\", <code>style</code>) and a <code>locale</code>.</p>"
+    },
+    "usage": {
+      "template": {
+        "title": "In a template",
+        "body": "<p>The tags of the order, as a sentence.</p>"
+      }
+    }
+  },
+  "pluralCategory": {
+    "summary": "Tells which plural form of the locale a number takes.",
+    "description": "<p>Over <code>Intl.PluralRules</code>: <code>'zero'</code>, <code>'one'</code>, <code>'two'</code>, <code>'few'</code>, <code>'many'</code> or <code>'other'</code>, the ones the locale has. It chooses the text of a plural written by hand: a locale has more forms than English's two.</p>",
+    "members": {
+      "value": "<p>The number.</p>",
+      "options": "<p>The <code>Intl.PluralRules</code> options (<code>type: 'ordinal'</code> for 1st, 2nd, 3rd; the digits) and a <code>locale</code>.</p>"
+    },
+    "usage": {
+      "forms": {
+        "title": "Plural forms",
+        "body": "<p>Cardinal forms by default; <code>type: 'ordinal'</code> gives the ordinal ones.</p>"
+      }
+    }
+  },
+  "FormatOptions": {
+    "summary": "The options of a formatter: the ones of its Intl formatter and a locale.",
+    "description": "<p>Every formatter of <code>@xaendar/i18n</code> takes the options of the <code>Intl</code> formatter it builds, plus a <code>locale</code>.</p>",
+    "members": {
+      "Options": "<p>The options of the <code>Intl</code> formatter: <code>Intl.NumberFormatOptions</code>, <code>Intl.DateTimeFormatOptions</code>…</p>",
+      "locale": "<p>The BCP 47 tag to format with. Without it the formatter reads the <a href=\"/en/reference/api/i18n/locale\"><code>locale</code></a> signal, so the binding calling it formats again when the locale changes.</p>"
+    }
+  }
+}

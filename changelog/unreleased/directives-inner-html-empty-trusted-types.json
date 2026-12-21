@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@innerHtml` empties its element with the `xaendar#inner-html` Trusted Types policy, so an empty or `undefined` value no longer throws under a CSP that allows only that policy.",
+  "it": "`@@innerHtml` svuota il suo elemento con la policy Trusted Types `xaendar#inner-html`, quindi un valore vuoto o `undefined` non lancia più con una CSP che ammette solo quella policy."
+}

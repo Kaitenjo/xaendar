@@ -58,6 +58,18 @@ describe('PortalDirective', () => {
     expect(second.childNodes).toHaveLength(0);
   });
 
+  it('puts its element back in its place when destroyed while its template still renders it, as a conditional binding stops applying it', async () => {
+    const { element, directive } = apply();
+    const after = document.body.appendChild(document.createElement('footer'));
+
+    directive.afterRender();
+    await flush();
+    expect(document.body.lastElementChild!.localName).toBe('xd-portal');
+    directive.onDestroy();
+
+    expect([...document.body.childNodes]).toEqual([element, after]);
+  });
+
   it('moves its element into the body by default', async () => {
     const { element, directive } = apply();
 
@@ -65,5 +77,23 @@ describe('PortalDirective', () => {
     await flush();
 
     expect((element.getRootNode() as ShadowRoot).host.parentNode).toBe(document.body);
+  });
+
+  it('moves its element into the body while the target is null, an element not there yet, then into the element given', async () => {
+    const { element, directive } = apply(null);
+
+    directive.afterRender();
+    await flush();
+    const holder = (element.getRootNode() as ShadowRoot).host;
+    expect(holder.parentNode).toBe(document.body);
+
+    const overlays = document.body.appendChild(document.createElement('section'));
+    _setInput(undefined as never, directive, { name: 'target', value: overlays } as never);
+    await flush();
+    expect(holder.parentNode).toBe(overlays);
+
+    _setInput(undefined as never, directive, { name: 'target', value: null } as never);
+    await flush();
+    expect(holder.parentNode).toBe(document.body);
   });
 });

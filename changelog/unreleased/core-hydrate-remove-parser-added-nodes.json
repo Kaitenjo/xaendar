@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "When the HTML parser changes the markup of an element the server rendered (the `<tbody>` it adds around a `<tr>` written right inside a `<table>`), the hydration now removes, with a warning, the server nodes it did not adopt, instead of leaving them beside the ones it created, duplicated and never updated.",
+  "it": "Quando il parser HTML modifica il markup di un elemento renderizzato dal server (il `<tbody>` che aggiunge attorno a un `<tr>` scritto direttamente in una `<table>`), l'idratazione ora rimuove, con un warning, i nodi del server che non ha adottato, invece di lasciarli accanto a quelli creati, duplicati e mai più aggiornati."
+}

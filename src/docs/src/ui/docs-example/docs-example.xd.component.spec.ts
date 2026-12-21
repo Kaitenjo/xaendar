@@ -1,25 +1,29 @@
-import { createFixture, destroyFixtures } from '@xaendar/core/testing';
-import { provideRoot, resetRoot } from '@xaendar/di';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { I18nService } from '../../core/i18n/i18n.service';
+import { createFixture, destroyFixtures, focus, press } from '@xaendar/core/testing';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { loadExampleFiles } from '../../core/sources/sources';
+import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { DocsExampleComponent } from './docs-example.xd.component';
 
+// the texts are loaded by the guards of the routes, and reading them before that throws: the root starts the router
+let root: DocsRoot;
 beforeAll(async () => {
-  const i18n = new I18nService();
-  await i18n.load('en');
-  provideRoot([{ token: I18nService, value: i18n }]);
+  root = await startDocs();
 });
 
-afterAll(() => resetRoot());
+afterAll(() => stopDocs(root));
 
 /**
  * Mounts an example and waits for its source files.
  */
 async function mount() {
-  const fixture = createFixture(DocsExampleComponent, { inputs: { name: 'signals/overview/counter' } });
+  const name = 'signals/overview/counter';
+  const fixture = createFixture(DocsExampleComponent, { inputs: { name } });
   const root = fixture.element.shadowRoot!;
-  // the sources are imported through the server of Vite, slower than the default second when every spec runs
-  await vi.waitFor(() => expect(root.querySelector('.tab')).not.toBeNull(), { timeout: 10_000 });
+  // the sources are modules the server of Vite transforms, slow when every spec runs: the test imports the same ones,
+  // whose promises the import of the component shares, then waits for the component to show them
+  await loadExampleFiles(name);
+  await fixture.whenStable();
+  expect(root.querySelector('.tab')).not.toBeNull();
   const list = root.querySelector<HTMLElement>('.tabs')!;
   const separator = root.querySelector<HTMLElement>('.splitter')!;
   // happy-dom lays nothing out
@@ -90,8 +94,42 @@ describe('DocsExampleComponent', { timeout: 15_000 }, () => {
 
   it('resizes the file list with the arrows', async () => {
     const { fixture, list, separator } = await mount();
-    separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    press('arrowright', separator);
     await fixture.whenStable();
     expect(list.style.width).toBe('216px');
+  });
+
+  it('is a list of tabs the arrows move through, each selecting its file in the panel it names', async () => {
+    const { fixture, root } = await mount();
+    const tabs = [...root.querySelectorAll<HTMLElement>('[role="tab"]')];
+    const panel = root.querySelector('[role="tabpanel"]')!;
+    await fixture.whenStable();
+
+    expect(tabs.length).toBeGreaterThan(1);
+    expect(tabs.map(tab => tab.getAttribute('aria-selected'))).toEqual(tabs.map((_, i) => String(i === 0)));
+    expect(tabs.map(tab => tab.tabIndex)).toEqual(tabs.map((_, i) => i === 0 ? 0 : -1));
+    expect(tabs.every(tab => tab.getAttribute('aria-controls') === panel.id)).toBe(true);
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0]!.id);
+
+    focus(tabs[0]!);
+    press('arrowdown');
+    await fixture.whenStable();
+    expect(root.activeElement).toBe(tabs[1]);
+    expect(tabs.map(tab => tab.getAttribute('aria-selected'))).toEqual(tabs.map((_, i) => String(i === 1)));
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[1]!.id);
+    expect(fixture.element.current().name).toBe(tabs[1]!.title);
+  });
+
+  // Safari and Firefox on macOS do not focus a button clicked: the Tab key would come back to the tab focused before
+  it('focuses a tab clicked, which the Tab key then reaches', async () => {
+    const { fixture, root } = await mount();
+    const tabs = [...root.querySelectorAll<HTMLElement>('[role="tab"]')];
+    await fixture.whenStable();
+
+    tabs[1]!.click();
+    await fixture.whenStable();
+    expect(root.activeElement).toBe(tabs[1]);
+    expect(tabs.map(tab => tab.getAttribute('tabindex'))).toEqual(tabs.map((_, i) => i === 1 ? '0' : '-1'));
+    expect(tabs.map(tab => tab.getAttribute('aria-selected'))).toEqual(tabs.map((_, i) => String(i === 1)));
   });
 });

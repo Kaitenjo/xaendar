@@ -9,6 +9,7 @@ import type { RenderElementNamespace } from './render-element-namespace.type';
 import type { RenderElementStructuralDirectiveConditionalBinding } from './render-element-structural-directive-conditional-binding.type';
 import type { RenderElementStructuralDirective } from './render-element-structural-directive.type';
 import type { _RenderElementTemplate } from './render-element-template.type';
+import type { TextBinding } from './text-binding.type';
 
 /**
  * Describes an element of a template, which `_renderElement` renders: its tag, its bindings, its directives and its
@@ -42,6 +43,14 @@ export type RenderElement = BlockPosition & {
    */
   readonly namespace?: RenderElementNamespace;
   /**
+   * The static attributes of a native element no other source writes, its `class` and its `part` included when no other
+   * source of the template writes them: names and values one after the other (`['type', 'button', 'class', 'page']`),
+   * written before {@link attributes}.
+   *
+   * N.B. Deliberate, for the size of the bundles: two strings per attribute instead of a descriptor naming a setter.
+   */
+  readonly statics?: readonly string[];
+  /**
    * The attributes of the element, and the classes it toggles, which come first so that writing `class` finds them.
    */
   readonly attributes?: readonly _RenderElementBinding[];
@@ -69,6 +78,15 @@ export type RenderElement = BlockPosition & {
    * Renders the children of the element, each time the element is created.
    */
   readonly children?: RenderChildren;
+  /**
+   * The text the element holds alone, written by the compiler in place of `children` for an element whose only child is
+   * a static text (`<button>Apply</button>`), or an interpolation the server separates with `<!---->`
+   * (`<td>{ row.name }</td>`), its binding, applying no structural directive.
+   *
+   * N.B. Deliberate, for the size of the bundles: a string or the binding instead of a function of the module per
+   * element.
+   */
+  readonly text?: string | TextBinding;
   /**
    * The HTML of the static content of a standard `<template>` element, assigned to its `innerHTML` when the element is
    * created: an element adopted from the HTML of the server already holds it, in its `content`. Left out for any other

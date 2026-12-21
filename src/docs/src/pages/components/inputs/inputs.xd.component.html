@@ -36,9 +36,7 @@
 <h2>
   { t(i18n.translations(), 'pages.components.inputs.staticValuesAndExpressions.title') }
 </h2>
-<p>
-  { t(i18n.translations(), 'pages.components.inputs.staticValuesAndExpressions.p1') }
-</p>
+<p @@htmlTranslation(key="pages.components.inputs.staticValuesAndExpressions.p1") />
 <docs-example name="components/inputs/attributes-vs-properties"
   heading="{i18n.translations().pages.components.inputs.staticValuesAndExpressions.example1}">
   <ex-attributes-vs-properties />
@@ -140,7 +138,7 @@
     <tbody>
       <tr>
         <td>
-          <a href="{`#/${router.lang()}/reference/api/core/Property`}">
+          <a href="{router.href('reference/api/core/Property')}">
             <code>{ '@Property(default?, options?)' }</code>
           </a>
         </td>
@@ -148,7 +146,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${router.lang()}/reference/api/core/Property`}">
+          <a href="{router.href('reference/api/core/Property')}">
             <code>{ '@Property.required(options?)' }</code>
           </a>
         </td>
@@ -156,17 +154,15 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${router.lang()}/reference/api/core/Property`}">
+          <a href="{router.href('reference/api/core/Property')}">
             <code>alias</code>
           </a>
         </td>
-        <td>
-          { t(i18n.translations(), 'pages.components.inputs.summary.td3') }
-        </td>
+        <td @@htmlTranslation(key="pages.components.inputs.summary.td3") />
       </tr>
       <tr>
         <td>
-          <a href="{`#/${router.lang()}/reference/api/core/Property`}">
+          <a href="{router.href('reference/api/core/Property')}">
             <code>transform(value)</code>
           </a>
         </td>
@@ -176,7 +172,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${router.lang()}/reference/api/core/Property`}">
+          <a href="{router.href('reference/api/core/Property')}">
             <code>equals(a, b)</code>
           </a>
         </td>
@@ -184,10 +180,10 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${router.lang()}/reference/api/signals/SignalOptions`}">
+          <a href="{router.href('reference/api/signals/SignalOptions')}">
             <code>watched</code>
           </a>,
-          <a href="{`#/${router.lang()}/reference/api/signals/SignalOptions`}">
+          <a href="{router.href('reference/api/signals/SignalOptions')}">
             <code>unwatched</code>
           </a>
         </td>
@@ -195,7 +191,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${router.lang()}/reference/api/core/signals/InputSignal`}">
+          <a href="{router.href('reference/api/core/signals/InputSignal')}">
             <code>{ 'InputSignal<T>' }</code>
           </a>
         </td>

@@ -3,7 +3,8 @@ import type { SourceFile } from 'typescript';
 
 /**
  * Converts a position of a shim into the span of the template it comes from: the exact characters when the
- * narrowest mapping containing the position copies the template one to one, the span of the whole mapping otherwise.
+ * narrowest mapping containing the position, and the characters after it if it can, copies the template one to one,
+ * the span of the whole mapping otherwise (see `findTemplateMapping`).
  *
  * @param typeCheck - The type-check body of the shim, with its mapping table.
  * @param shimFile - The source file of the shim.
@@ -14,7 +15,7 @@ import type { SourceFile } from 'typescript';
  */
 export function toTemplateSpan(typeCheck: TypeCheckResult, shimFile: SourceFile, bodyLineOffset: number, start: number, length: number): Span | undefined {
   const { line, character } = shimFile.getLineAndCharacterOfPosition(start);
-  const mapping = findTemplateMapping(typeCheck.mappingTable, { line: line - bodyLineOffset, character });
+  const mapping = findTemplateMapping(typeCheck.mappingTable, { line: line - bodyLineOffset, character }, length);
   if (!mapping) {
     return undefined;
   }

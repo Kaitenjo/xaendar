@@ -9,12 +9,13 @@ import type { RenderElementAttribute } from '../../types/render-element-attribut
 import type { RenderElementConditionalBinding } from '../../types/render-element-conditional-binding.type';
 import type { RenderElement } from '../../types/render-element.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
-import { _hasAttributeState, _mergeAttributes } from '../attribute-state/attribute-state.util';
+import { _hasAttributeState } from '../attribute-state/attribute-state.util';
 import { _scope, clear, EMPTY_LAYOUT, refresh, update } from '../context/context.util';
 import { _defineDirective } from '../directive-registry/directive-registry.util';
 import { _applyHostAttributes, _bindHost } from '../host-bindings/host-bindings.util';
 import { _removeAttribute, _setExpressionProperty } from '../render-element/render-element.util';
-import { _prepareAttributes, _setAttribute, _setExpressionAttribute, _setReactiveAttribute, removeTemplateAttribute, writeTemplateAttribute } from './attribute-binding.util';
+import { _checkUrl } from '../url-check/url-check.util';
+import { _mergeAttributes, _prepareAttributes, _setAttribute, _setExpressionAttribute, _setReactiveAttribute, removeTemplateAttribute, writeTemplateAttribute } from './attribute-binding.util';
 
 /**
  * The context rendering the elements prepared: its component is in no scope.
@@ -96,6 +97,15 @@ const branchApplying = (selector: string): RenderElementConditionalBinding[] => 
 const prepareAll = (element: Element, shared: string[]) => _prepareAttributes(element, elementOf({ shared, sharedAlways: true, conditionalBindings: branchApplying('not-registered-yet') }), PREPARE_CONTEXT);
 
 describe('attributes written with attr.', () => {
+  it('are written and removed directly while no element of the application merges its attributes', () => {
+    const element = document.createElement('div');
+    const attribute: RenderElementAttribute = { name: 'title', value: 'a', setter: _setAttribute, shared: true };
+    writeTemplateAttribute(element, attribute, 'a');
+    expect(element.getAttribute('title')).toBe('a');
+    removeTemplateAttribute(element, attribute);
+    expect(element.hasAttribute('title')).toBe(false);
+  });
+
   it('write the attribute of a component, never its input of the same name', async () => {
     const element = document.createElement('div') as unknown as Omit<HTMLElement, 'title'> & { title: unknown };
     Object.defineProperty(element, 'title', { value: input<string>('input'), writable: true });
@@ -119,19 +129,19 @@ describe('attributes written with attr.', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const element = document.createElement('a');
     const url = signal('javascript:alert(1)');
-    _setReactiveAttribute(_scope(null, EMPTY_LAYOUT), element, { name: 'href', value: () => url(), setter: _setReactiveAttribute, url: true });
+    _setReactiveAttribute(_scope(null, EMPTY_LAYOUT), element, { name: 'href', value: () => url(), setter: _setReactiveAttribute, url: _checkUrl });
     expect(element.hasAttribute('href')).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);
 
     _setExpressionAttribute(_scope(null, EMPTY_LAYOUT), element, { name: 'ping', value: () => 'javascript:a', setter: _setExpressionAttribute });
-    _setExpressionProperty(_scope(null, EMPTY_LAYOUT), element, { name: 'formaction', value: () => '/safe', setter: _setExpressionProperty, url: true });
+    _setExpressionProperty(_scope(null, EMPTY_LAYOUT), element, { name: 'formaction', value: () => '/safe', setter: _setExpressionProperty, url: _checkUrl });
     expect(element.getAttribute('ping')).toBe('javascript:a');
     expect(element.getAttribute('formaction')).toBe('/safe');
     expect(warn).toHaveBeenCalledTimes(1);
 
     // A resource, its origin not trusted
     const frame = document.createElement('iframe');
-    _setExpressionProperty(_scope(null, EMPTY_LAYOUT), frame, { name: 'src', value: () => 'https://evil.com/frame.html', setter: _setExpressionProperty, url: true, resource: true });
+    _setExpressionProperty(_scope(null, EMPTY_LAYOUT), frame, { name: 'src', value: () => 'https://evil.com/frame.html', setter: _setExpressionProperty, url: _checkUrl, resource: true });
     expect(frame.hasAttribute('src')).toBe(false);
     expect(warn).toHaveBeenCalledTimes(2);
     warn.mockRestore();
@@ -312,6 +322,15 @@ describe('_prepareAttributes', () => {
     _prepareAttributes(element, elementOf({ shared: ['id'] }), PREPARE_CONTEXT);
 
     expect(_hasAttributeState(element, 'id')).toBe(false);
+  });
+
+  it('creates every state on a customized built-in element not defined yet, named by its is', () => {
+    const button = document.createElement('button');
+    button.setAttribute('is', 'x-attributes-not-defined-button');
+
+    _prepareAttributes(button, elementOf({ shared: ['title'] }), PREPARE_CONTEXT);
+
+    expect(_hasAttributeState(button, 'title')).toBe(true);
   });
 
   it('creates every state on a custom element not defined yet, the ones its component writes on a defined one', () => {

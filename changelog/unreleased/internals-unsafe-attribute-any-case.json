@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "internals"
+  ],
+  "en": "On the server, a directive's `@HostAttribute` writing the values of an SVG animation (`to`, `from`, `by`, `values`) or the `content` of a refresh `<meta>` is now rejected even when the template writes `attributeName` or `http-equiv` in another case, as in the browser, instead of letting a `javascript:` URL into the HTML with `<set attributename=\"href\">`.",
+  "it": "Sul server un `@HostAttribute` di direttiva che scrive i valori di un'animazione SVG (`to`, `from`, `by`, `values`) o il `content` di un `<meta>` di refresh ora viene rifiutato anche quando il template scrive `attributeName` o `http-equiv` con altre maiuscole, come nel browser, invece di lasciar passare un URL `javascript:` nell'HTML con `<set attributename=\"href\">`."
+}

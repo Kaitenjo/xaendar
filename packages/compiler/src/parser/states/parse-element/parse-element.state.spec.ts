@@ -22,9 +22,131 @@ describe('parseElement', () => {
     ['a <style>', '<style>p { color: red }</style>', '<style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)'],
     ['a <SCRIPT> in upper case', '<SCRIPT src="a.js"></SCRIPT>', '<SCRIPT> cannot be written in a template'],
     ['a <style> in an <svg>', '<svg><style>{ css }</style></svg>', '<style> cannot be written in a template'],
-    ['a <script> in a standard <template>', '<template><script>run()</script></template>', '<script> cannot be written in a template']
+    ['a <script> in a standard <template>', '<template><script>run()</script></template>', '<script> cannot be written in a template'],
+    ['a <plaintext>', '<plaintext>x</plaintext><p>y</p>', '<plaintext> cannot be written in a template: the parser of the browser never closes it, reading as its text whatever follows it, the rest of the page included. Show a preformatted text with <pre>'],
+    ['a <PLAINTEXT> in an <svg>', '<svg><PLAINTEXT>x</PLAINTEXT></svg>', '<PLAINTEXT> cannot be written in a template: the parser of the browser never closes it']
   ])('throws for %s, wherever it is', (_description, template, message) => {
     expect(() => parse(template)).toThrow(message);
+  });
+
+  it.each([
+    ['a <math> in an <svg>', '<svg><math><mtext><xmp>{ v }</xmp></mtext></math></svg>', '<math> cannot be written inside SVG content: the parser of the browser reads it as an SVG element, not as MathML. Write it inside a <foreignObject>'],
+    ['an <svg> in a <math>', '<math><svg><foreignObject><xmp>{ v }</xmp></foreignObject></svg></math>', '<svg> cannot be written inside MathML content: the parser of the browser reads it as a MathML element, not as SVG. Write it inside an <annotation-xml>'],
+    ['an <svg> below an element of a <math>', '<math><mrow><svg></svg></mrow></math>', '<svg> cannot be written inside MathML content'],
+    ['an <xmp> in an <mglyph>', '<math><mtext><mglyph><xmp>{ v }</xmp></mglyph></mtext></math>', '<xmp> cannot be written inside <mglyph>: the parser of the browser reads its content as markup there, not as text, so a value interpolated in it would be elements of the page. Write it out of the <mglyph>'],
+    ['an <iframe> below an <malignmark>', '<math><mi><malignmark><b><iframe></iframe></b></malignmark></mi></math>', '<iframe> cannot be written inside <malignmark>'],
+    ['an <xmp> in a <select>', '<select><xmp>{ v }</xmp></select>', '<xmp> cannot be written inside <select>'],
+    ['a <noembed> below an <option> of a <select>', '<select><option>@if (a) {<noembed>{ v }</noembed>}</option></select>', '<noembed> cannot be written inside <select>'],
+    ['a <noframes> in a <select>', '<select><noframes></noframes></select>', '<noframes> cannot be written inside <select>'],
+    ['a component in an <svg>', '<svg><x-inner></x-inner></svg>', '<x-inner> cannot be written inside SVG content: the parser of the browser creates no custom element there, and reads what the server writes for it as markup. Write it inside an element whose content is HTML, as a <foreignObject>'],
+    ['a component in a <math>', '<math><mrow><x-inner /></mrow></math>', '<x-inner> cannot be written inside MathML content'],
+    ['a component in an <mglyph>', '<math><mtext><mglyph><x-inner></x-inner></mglyph></mtext></math>', '<x-inner> cannot be written inside <mglyph>'],
+    ['a component in a <select> of an <malignmark>', '<math><mi><malignmark><select><x-inner></x-inner></select></malignmark></mi></math>', '<x-inner> cannot be written inside <malignmark>'],
+    ['a @render in an <mglyph>', '<template t()><p>a</p></template><math><mtext><mglyph>@render t()</mglyph></mtext></math>', '@render cannot be written inside <mglyph>: the parser of the browser reads what it writes there as MathML, not as HTML. Write it out of the <mglyph>'],
+    ['an <xmp> holding an interpolation in a <template>', '<template t()><div><xmp>a { v }</xmp></div></template><select>@render t()</select>', '<xmp> cannot hold an interpolation inside a <template>: a @render may write it where the parser of the browser reads its content as markup, as below a <select>, so its value would be elements of the page. Write the element where it is shown']
+  ])('throws for %s, which the parser of the browser reads otherwise', (_description, template, message) => {
+    expect(() => parse(template)).toThrow(message);
+  });
+
+  it.each([
+    ['an <iframe> in a <foreignObject>', '<svg><foreignObject><iframe>{ v }</iframe></foreignObject></svg>'],
+    ['an <svg> in an <annotation-xml>', '<math><annotation-xml encoding="image/svg+xml"><svg><circle /></svg></annotation-xml></math>'],
+    ['an <svg> in an <mtext>', '<math><mtext><svg></svg></mtext></math>'],
+    ['a <math> in a <foreignObject>', '<svg><foreignObject><math><mi>x</mi></math></foreignObject></svg>'],
+    ['an <xmp> after a <select>', '<div><select><option>a</option></select><xmp>{ v }</xmp></div>'],
+    ['an <xmp> after an <mglyph>', '<math><mtext><mglyph></mglyph><xmp>{ v }</xmp></mtext></math>'],
+    ['an <xmp> below a <select> of SVG', '<svg><select><foreignObject><xmp>{ v }</xmp></foreignObject></select></svg>'],
+    ['a component in a <foreignObject>', '<svg><foreignObject><x-inner></x-inner></foreignObject></svg>'],
+    ['a component in a <select>', '<select><x-inner></x-inner></select>'],
+    ['a @render in a <select>', '<template t()><option>a</option></template><select>@render t()</select>'],
+    ['a static <xmp> in a <template>', '<template t()><xmp>a</xmp></template>@render t()'],
+    ['an <xmp> holding an interpolation after a <template>', '<template t()><p>a</p></template><xmp>{ v }</xmp>'],
+    ['a <font-face> in an <svg>', '<svg><font-face></font-face></svg>']
+  ])('parses %s, which the parser of the browser reads as written', (_description, template) => {
+    expect(() => parse(template)).not.toThrow();
+  });
+
+  it.each([
+    ['a stylesheet holding an at-rule', '<style>@media (max-width: 1px) { a { color: red } }</style>', 'style', 1],
+    ['a stylesheet holding a rule', '<p>x</p><style>a { color: red; } b > c { }</style>', 'style', 9],
+    ['a script holding a comparison and a block', '<script>if (a < b) { run(`${a}`) } // @x</script>', 'script', 1],
+    ['a script holding a tag in a string', '<div><script>document.write("<p>{")</script></div>', 'script', 6],
+    ['a script never closed', '<div><script>if (a) {</div>', 'script', 6],
+    ['a <STYLE> closed in another case', '<STYLE>@x {</style>', 'STYLE', 1],
+    ['a <plaintext> holding what the template would not read', '<plaintext>a @b { <p', 'plaintext', 1]
+  ])('throws for %s at its tag, whatever its content holds', (_description, template, tagName, start) => {
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: expect.stringContaining(`<${tagName}> cannot be written in a template`),
+      span: { start, end: start + tagName.length }
+    }));
+  });
+
+  it.each([
+    ['holding a text', '<br>x</br>', 'br'],
+    ['holding nothing', '<input></input>', 'input']
+  ])('throws for a void element %s, which only closes with />', (_description, template, tagName) => {
+    expect(() => parse(template)).toThrow(`<${tagName}> is a void element, which holds no content: close it with />, as <${tagName} />`);
+  });
+
+  it.each([
+    ['an HTML element in upper case', '<DIV>x</DIV>', 'DIV', 'div'],
+    ['a void element', '<p><IMG /></p>', 'IMG', 'img'],
+    ['an element reading its content as text', '<TEXTAREA>@if (a) { x }</TEXTAREA>', 'TEXTAREA', 'textarea'],
+    ['a custom element', '<My-Card></My-Card>', 'My-Card', 'my-card'],
+    ['a custom element of a scope', '<legacy:Acme-Button></legacy:Acme-Button>', 'Acme-Button', 'acme-button'],
+    ['an <svg>', '<SVG><circle /></SVG>', 'SVG', 'svg'],
+    ['an SVG element', '<svg><TITLE>t</TITLE></svg>', 'TITLE', 'title'],
+    ['an SVG element holding upper-case letters', '<svg><clippath id="c" /></svg>', 'clippath', 'clipPath'],
+    ['a <foreignObject>', '<svg><foreignobject><p>x</p></foreignobject></svg>', 'foreignobject', 'foreignObject'],
+    ['a MathML element', '<math><MI>x</MI></math>', 'MI', 'mi'],
+    ['an element named like an SVG element in HTML', '<clipPath></clipPath>', 'clipPath', 'clippath']
+  ])('throws for %s written otherwise than the parser of the browser names it, as the server writes it', (_description, template, written, name) => {
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: `<${written}> is read by the parser of the browser as <${name}>: write <${name}>`,
+      span: { start: template.indexOf(written), end: template.indexOf(written) + written.length }
+    }));
+  });
+
+  it('parses the children of the elements the parser of the browser reads HTML in as HTML elements', () => {
+    const [svg, math] = parse('<svg><desc><b>x</b></desc></svg><math><mtext><b>y</b></mtext><annotation-xml encoding="text/html"><p>z</p></annotation-xml><annotation-xml><mi>w</mi></annotation-xml></math>') as ElementNode[];
+    const [mtext, html, mathml] = math.children as ElementNode[];
+
+    expect(((svg.children[0] as ElementNode).children[0] as ElementNode).tagName).toBe('b');
+    expect(() => parse('<svg><title><textarea><b>x</b></textarea></title></svg>')).toThrow('<b> cannot be written inside <textarea>');
+    expect((mtext.children[0] as ElementNode).tagName).toBe('b');
+    expect(() => parse('<math><mtext><BR /></mtext></math>')).toThrow('<BR> is read by the parser of the browser as <br>');
+    expect((html.children[0] as ElementNode).tagName).toBe('p');
+    expect(() => parse('<math><annotation-xml encoding="text/html"><input></input></annotation-xml></math>')).toThrow('<input> is a void element');
+    expect((mathml.children[0] as ElementNode).tagName).toBe('mi');
+  });
+
+  it.each([
+    ['bound', '<math><annotation-xml encoding="{ encoding }"></annotation-xml></math>'],
+    ['written by a branch', '<math><annotation-xml @if (html) { encoding="text/html" }></annotation-xml></math>'],
+    ['written by a nested branch, with attr.', '<math><annotation-xml @if (a) { @if (b) { attr.encoding="text/html" } }></annotation-xml></math>']
+  ])('rejects the encoding of an <annotation-xml> %s, which decides how the browser reads its content', (_description, template) => {
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: 'The encoding of an <annotation-xml> decides whether the browser reads its content as HTML or as MathML: write it as a static attribute, e.g. encoding="text/html"',
+      span: expect.objectContaining({ start: template.indexOf('encoding') - (template.includes('attr.encoding') ? 5 : 0) })
+    }));
+  });
+
+  it('accepts a bound encoding on an element of HTML, and a static one on an <annotation-xml> with branches writing other attributes', () => {
+    expect(() => parse('<div encoding="{ encoding }"></div>')).not.toThrow();
+    expect(() => parse('<math><annotation-xml encoding="text/html" @if (a) { @if (b) { title="x" } }></annotation-xml></math>')).not.toThrow();
+  });
+
+  it('parses the elements of an SVG by the names holding upper-case letters', () => {
+    const [svg] = parse('<svg><clipPath id="c"><foreignObject><p>x</p></foreignObject></clipPath><linearGradient /></svg>') as ElementNode[];
+
+    expect(svg.children.map(child => (child as ElementNode).tagName)).toEqual(['clipPath', 'linearGradient']);
+  });
+
+  it('parses an element named as a void one of HTML holding content in an <svg>, and a void element self-closed', () => {
+    const [svg, input] = parse('<svg><track>x</track></svg><input />') as ElementNode[];
+
+    expect((svg.children[0] as ElementNode).children).toHaveLength(1);
+    expect(input.children).toEqual([]);
   });
 
   it('parses the scope a tag names, closed by its tag name or by the tag as written', () => {
@@ -141,6 +263,63 @@ describe('parseElement', () => {
     expect(() => parse(template)).toThrow('Attribute "title" is bound more than once on <div>');
   });
 
+  describe('the case of the names of the attributes', () => {
+    it.each([
+      ['Style="color: red"', 'Style', 'style', 'style'],
+      ['CLASS="a"', 'CLASS', 'class', 'class'],
+      ['Part="a"', 'Part', 'part', 'part'],
+      ['Class="{ a() }"', 'Class', 'class', 'class'],
+      ['Class.active="{ a() }"', 'Class.active', 'class', 'class.active'],
+      ['STYLE.width.px="{ a() }"', 'STYLE.width.px', 'style', 'style.width.px'],
+      ['pArt.Selected="{ a() }"', 'pArt.Selected', 'part', 'part.Selected'],
+      ['ATTR.title="a"', 'ATTR.title', 'attr', 'attr.title'],
+      ['Attr.Title="{ a() }"', 'Attr.Title', 'attr', 'attr.Title']
+    ])('rejects %s, which the parser of the browser reads in lower case, pointing to the name', (written, name, expected, fixed) => {
+      for (const template of [`<p ${written}></p>`, `<my-el ${written}></my-el>`, `<p @if (c()) { ${written} }></p>`, `<p @if (c()) { @switch (m()) { @case (1) { ${written} } } }></p>`]) {
+        expect(() => parse(template)).toThrow(expect.objectContaining({
+          detail: `"${name}" is read by the parser of the browser in lower case, and a template names ${expected} so: write ${fixed}`,
+          span: { start: template.indexOf(name), end: template.indexOf(name) + name.length }
+        }));
+      }
+    });
+
+    it('accepts the names starting like them, the inputs of a directive and the other attributes in any case', () => {
+      const [node] = parse('<p Classes="a" Styled="b" Parts="c" Attr="d" TITLE="e" @@tip(Class="f" Style="{ g() }")></p>') as ElementNode[];
+      expect(node.attributes.map(({ name }) => name)).toEqual(['Classes', 'Styled', 'Parts', 'Attr', 'TITLE']);
+      expect(node.directives[0].attributes.map(({ name }) => name)).toEqual(['Class', 'Style']);
+    });
+
+    it('accepts the inputs of a directive in any case in the branches of its conditional bindings, nested ones included', () => {
+      const [node] = parse('<p @@tip(@if (c()) { Class="{ g() }" @switch (m()) { @case (1) { Style="a" } } } @else { Part="b" ATTR.title="c" })></p>') as ElementNode[];
+      const [binding] = node.directives[0].conditionalBindings;
+
+      expect(binding.branches.map(({ attributes }) => attributes.map(({ name }) => name))).toEqual([['Class'], ['Part', 'ATTR.title']]);
+      expect(binding.branches[0].conditionalBindings[0].branches[0].attributes.map(({ name }) => name)).toEqual(['Style']);
+    });
+
+    it.each([
+      ['two attributes', '<p id="a" ID="b"></p>', 'ID'],
+      ['an attribute and the one attr. writes', '<p Title="a" attr.title="b"></p>', 'title'],
+      ['an attribute of a branch', '<p lang="a" @if (c()) { LANG="b" }></p>', 'LANG'],
+      ['two attributes of an SVG element', '<svg viewBox="0 0 1 1" viewbox="0 0 2 2"></svg>', 'viewbox']
+    ])('rejects %s of a native element differing by their case, of which the browser keeps the first', (_description, template, name) => {
+      expect(() => parse(template)).toThrow(`Attribute "${name}" is bound more than once on <${template.slice(1, template.indexOf(' '))}>`);
+    });
+
+    it.each([
+      ['letters beyond ASCII', '<p data-É="a" data-é="b"></p>', ['data-É', 'data-é']],
+      ['the Kelvin sign and a k', '<p \u212A="a" k="b"></p>', ['\u212A', 'k']]
+    ])('tells apart the attributes of a native element differing by the case of %s, which the parser of the browser keeps apart', (_description, template, names) => {
+      const [node] = parse(template) as ElementNode[];
+      expect(node.attributes.map(({ name }) => name)).toEqual(names);
+    });
+
+    it('tells apart the attributes of a custom element differing by their case, which may be inputs', () => {
+      const [node] = parse('<my-el userName="a" username="b"></my-el>') as ElementNode[];
+      expect(node.attributes.map(({ name }) => name)).toEqual(['userName', 'username']);
+    });
+  });
+
   describe('attributes written with attr.', () => {
     it('keeps the name as written and the attribute it writes, static, bound or bare, in the branches too', () => {
       const [node] = parse('<my-el attr.title="Close" attr.aria-label="{ label() }" attr.hidden @if (cond()) { attr.id="x" }></my-el>') as ElementNode[];
@@ -152,8 +331,9 @@ describe('parseElement', () => {
     it.each([
       ['attr.', 'attr. names no attribute: write attr. followed by the name of the attribute'],
       ['attr.class', 'attr.class cannot be written: class is merged with the directives and the component writing it, bound with class="…" and class.name="{ expression }"'],
-      ['attr.style', 'attr.style cannot be written: style is merged']
-    ])('rejects %s', (name, message) => {
+      ['attr.style', 'attr.style cannot be written: style is merged'],
+      ['attr.Class', 'attr.Class cannot be written: class is merged with the directives and the component writing it, bound with class="…" and class.name="{ expression }"']
+    ])('rejects %s, whose name is read in any case', (name, message) => {
       expect(() => parse(`<div ${name}="x"></div>`)).toThrow(message);
     });
 
@@ -186,6 +366,13 @@ describe('parseElement', () => {
       expect(node.attributes.map(({ name }) => name)).toEqual(['title', 'type']);
     });
 
+    it('reads the name of the is attribute in any case, as the parser of the browser reads it', () => {
+      const [node] = parse('<button IS="copy-button">Copy</button>') as ElementNode[];
+
+      expect(node.is).toBe('copy-button');
+      expect(node.attributes).toEqual([]);
+    });
+
     it('tells x and attr.x apart on a customized built-in element, whose x may be an input', () => {
       expect(() => parse('<button is="copy-button" title="a" attr.title="b"></button>')).not.toThrow();
       expect(() => parse('<button title="a" attr.title="b"></button>')).toThrow('Attribute "title" is bound more than once on <button>');
@@ -199,6 +386,12 @@ describe('parseElement', () => {
       ['in a branch', '<button @if (cond()) { is="copy-button" }></button>', 'The is attribute of <button> cannot be written by a branch: it decides the class of the element when it is created'],
       ['in a nested branch', '<button @if (cond()) { @if (other()) { is="copy-button" } }></button>', 'The is attribute of <button> cannot be written by a branch'],
       ['written with attr.', '<button attr.is="copy-button"></button>', 'attr.is cannot be written: is decides the class of a customized built-in element when it is created'],
+      ['written with attr. in upper case', '<button attr.IS="copy-button"></button>', 'attr.IS cannot be written: is decides the class of a customized built-in element when it is created'],
+      ['written twice', '<button is="copy-button" is="paste-button"></button>', 'Attribute "is" is bound more than once on <button>'],
+      ['written twice, the second one bound', '<button is="copy-button" is="{ name() }"></button>', 'Attribute "is" is bound more than once on <button>'],
+      ['written twice in another case', '<button is="copy-button" IS="paste-button"></button>', 'Attribute "is" is bound more than once on <button>'],
+      ['bound in upper case', '<button IS="{ name() }"></button>', 'The is attribute of <button> must be a static selector'],
+      ['in upper case in a branch', '<button @if (cond()) { IS="copy-button" }></button>', 'The is attribute of <button> cannot be written by a branch'],
       ['on a <template> declaring a template', '<template row() is="copy-button"></template>', 'A <template> declares only its name, its parameters and static attributes']
     ])('rejects an is attribute %s', (_description, template, message) => {
       expect(() => parse(template)).toThrow(message);
@@ -375,6 +568,33 @@ describe('parseElement', () => {
         expect(node.content).toBe('<button is="copy-button" title="Copy">x</button>');
       });
 
+      it('writes an attribute written with attr. in the content by the name of the attribute', () => {
+        const [node] = parse('<template><p attr.title="Hi" attr.hidden></p></template>') as ElementNode[];
+        expect(node.content).toBe('<p title="Hi" hidden=""></p>');
+      });
+
+      it('parses a <template> of an <svg> or of a <math> as an element of that namespace, without content, its children bound as any', () => {
+        const [svg, math] = parse('<svg><template shadowrootmode="open"><g>{ label() }</g></template><foreignObject><template><b></b></template></foreignObject></svg><math><template /></math>') as ElementNode[];
+        const [foreign, object] = svg.children as ElementNode[];
+        expect(foreign).toMatchObject({ tagName: 'template', children: [{ tagName: 'g', children: [{ type: ASTNodeType.Interpolation }] }] });
+        expect(foreign.content).toBeUndefined();
+        expect((object.children[0] as ElementNode).content).toBe('<b></b>');
+        expect((math.children[0] as ElementNode).content).toBeUndefined();
+      });
+
+      it.each([
+        ['<TEMPLATE shadowrootmode="open"><p>{ a }</p></TEMPLATE>', 'TEMPLATE'],
+        ['<p><Template></Template></p>', 'Template']
+      ])('throws for %s, which the browser reads as a <template>', (template, tagName) => {
+        expect(() => parse(template)).toThrow(`<${tagName}> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case`);
+      });
+
+      it('parses a <template> of an <svg> as any element of the namespace', () => {
+        const [svg] = parse('<svg><template><text>{ a }</text></template></svg>') as ElementNode[];
+        expect(svg.children[0]).toMatchObject({ tagName: 'template', children: [{ tagName: 'text' }] });
+        expect((svg.children[0] as ElementNode).content).toBeUndefined();
+      });
+
       it('serializes a nested standard <template>', () => {
         const [node] = parse('<template><template id="inner"><b>x</b></template></template>') as ElementNode[];
         expect(node.content).toBe('<template id="inner"><b>x</b></template>');
@@ -383,7 +603,9 @@ describe('parseElement', () => {
       it.each([
         ['shadowrootmode', '<template shadowrootmode="open"></template>'],
         ['shadowrootclonable', '<template shadowrootclonable></template>'],
-        ['shadowrootslotassignment', '<template shadowrootslotassignment="manual"></template>']
+        ['shadowrootslotassignment', '<template shadowrootslotassignment="manual"></template>'],
+        ['ShadowRootMode', '<template ShadowRootMode="open"></template>'],
+        ['attr.shadowrootmode', '<template attr.shadowrootmode="open"><p>x</p></template>']
       ])('throws for a <template> declaring a shadow root with %s, pointing to it', (name, template) => {
         expect(() => parse(template)).toThrow(`A <template> cannot declare a shadow root with "${name}": the server writes the shadow root of each component`);
         expect(() => parse(template)).toThrow(expect.objectContaining({ span: expect.objectContaining({ start: template.indexOf(name) }) }));
@@ -435,15 +657,49 @@ describe('parseElement', () => {
       expect((parse('<template row()></template>')[0] as TemplateNode).attributes).toBeUndefined();
     });
 
+    it('keeps the static attributes of a template as written, keys of a record no browser parses, before its name too', () => {
+      const node = parse('<template Part="end" column() header="a" Header="b" Class="numeric" STYLE="c"></template>')[0] as TemplateNode;
+
+      expect(node.attributes?.map(({ name }) => name)).toEqual(['Part', 'header', 'Header', 'Class', 'STYLE']);
+      expect(() => parse('<template column() header="a" header="b"></template>')).toThrow('Attribute "header" is bound more than once on <template>');
+    });
+
+    it('names class, style, part and attr. in lower case on a standard <template>, an element whose attributes the browser parses', () => {
+      expect(() => parse('<template id="a" Class="b"></template>')).toThrow(expect.objectContaining({
+        detail: '"Class" is read by the parser of the browser in lower case, and a template names class so: write class',
+        span: { start: 17, end: 22 }
+      }));
+      expect(() => parse('<template id="a" ID="b"></template>')).toThrow('Attribute "ID" is bound more than once on <template>');
+    });
+
     it('throws for invalid parameters', () => {
       expect(() => parse('<template row(item?)></template>')).toThrow('The parameter \'item?\' of template "row" needs a type, e.g. item?: string');
     });
   });
 
-  it('throws on a flow-control keyword not belonging to a conditional binding', () => {
-    expect(() => parse('<div @else { title="x" }></div>')).toThrow('Unexpected token ELSE');
-    expect(() => parse('<div @if (cond()) { title="x" } id="y" @else { title="z" }></div>')).toThrow('Unexpected token ELSE');
-    expect(() => parse('<div hidden @case (1) { title="x" }></div>')).toThrow('Unexpected token CASE');
+  it.each([
+    ['@else', '<div @else { title="x" }></div>', 'must follow the block of an @if or of an @else if'],
+    ['@else', '<div @if (cond()) { title="x" } id="y" @else { title="z" }></div>', 'must follow the block of an @if or of an @else if'],
+    ['@else', '<p @if (a) { title="x" } @else { title="y" } @else { title="z" }></p>', 'must follow the block of an @if or of an @else if'],
+    ['@else if', '<div @else if (b) { title="x" }></div>', 'must follow the block of an @if or of an @else if'],
+    ['@case', '<div hidden @case (1) { title="x" }></div>', 'must be written inside the braces of a @switch'],
+    ['@default', '<div @default { title="x" }></div>', 'must be written inside the braces of a @switch']
+  ])('rejects %s among the attributes, going on with no conditional binding, on the keyword', (keyword, template, reason) => {
+    const start = template.lastIndexOf(keyword);
+
+    expect(() => parse(template)).toThrow(expect.objectContaining({ detail: `${keyword} ${reason}`, span: { start, end: start + keyword.length + 1 } }));
+  });
+
+  it.each([
+    ['p', '@if (a) { <p>a } b</p> }'],
+    ['li', '@for (item of items; track item) { <ul><li>} </li></ul> }']
+  ])('rejects a } closing the block holding <%s> while it is open, on the brace', (name, template) => {
+    const start = template.indexOf('}');
+
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: `'}' closes the block holding <${name}>, which is still open: write </${name}> before it, or the brace as text, &rbrace; or { '}' }`,
+      span: { start, end: start + 1 }
+    }));
   });
 
   it('skips children for which parseNode returns nothing', () => {
@@ -470,6 +726,21 @@ describe('parseElement', () => {
 
   it('throws when the closing tag does not match', () => {
     expect(() => parse('<div></span>')).toThrow('Expected closing tag div, found span');
+  });
+
+  it.each([
+    ['span', '</span>'],
+    ['div', 'a </div> b'],
+    ['p', '<p>{ a }</p></p>'],
+    ['br', '<br/></br>'],
+    ['DIV', '@if (a) { b </DIV> }']
+  ])('rejects an end tag closing no element, on the end tag: </%s>', (name, template) => {
+    const start = template.lastIndexOf(`</${name}>`);
+
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: `</${name}> closes no element: no <${name}> is open where it is written`,
+      span: { start, end: expect.any(Number) }
+    }));
   });
 
   it('locates the tag name in the opening and in the closing tag', () => {

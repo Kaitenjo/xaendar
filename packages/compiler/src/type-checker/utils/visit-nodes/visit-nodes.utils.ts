@@ -37,9 +37,10 @@ function getNestedNodes(node: ASTNode): Array<readonly ASTNode[]> | undefined {
     case ASTNodeType.Try:
       return [node.children, node.catch.children];
 
-    case ASTNodeType.Defer: {
+    case ASTNodeType.Defer:
+    case ASTNodeType.Await: {
       const lists: Array<readonly ASTNode[]> = [node.children];
-      if (node.placeholder) {
+      if (node.type === ASTNodeType.Defer && node.placeholder) {
         lists.push(node.placeholder.children);
       }
 

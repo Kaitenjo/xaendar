@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["cli"],
+  "en": "With `\"prerender\": true`, `xd prerender` writes the `404.html` of every route holding a `**` route answering 404, not only the first level: `it/404.html` for a `**` nested in `:lang`, its parameters filled by `prerenderParams`, with a warning when another route answers in place of the `**` one. Static hosts serving the closest `404.html` then answer a page not found in the language of its path.",
+  "it": "Con `\"prerender\": true`, `xd prerender` scrive il `404.html` di ogni route che contiene una route `**` che risponde 404, non solo al primo livello: `it/404.html` per una `**` annidata in `:lang`, con i parametri riempiti da `prerenderParams`, con un avviso quando un'altra route risponde al posto di quella `**`. Gli host statici che servono il `404.html` più vicino rispondono allora una pagina non trovata nella lingua del suo percorso."
+}

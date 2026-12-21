@@ -19,7 +19,7 @@ import { enterElement, leaveElement } from '../../utils/element-animation/elemen
  * readers skip it. It leaves at once when it runs no animation nor transition, and never waits longer than its CSS
  * times, with a margin, nor than the limit of the runtime (5 seconds). Only the element at the top of the block removed
  * waits: an element inside it leaves with it. The exit is registered when `leave` holds an animation as the directive
- * starts.
+ * starts, and goes with the directive: once a conditional binding no longer applies it, the element leaves at once.
  *
  * With `prefers-reduced-motion: reduce` nothing is animated, unless `ignoreReducedMotion` is bound to `true`.
  *

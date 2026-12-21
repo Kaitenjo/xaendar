@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "Under happy-dom, `withFocus()` no longer reports `Cannot read properties of undefined (reading 'getRootNode')` and leaves the focus on the link followed when a page without the element to focus is shown while the focus is on a component that is itself focusable (a button component with a `tabindex`) rendered inside another component: the focus is taken away from it as in the browser.",
+  "it": "Con happy-dom, `withFocus()` non segnala più `Cannot read properties of undefined (reading 'getRootNode')` lasciando il focus sul link seguito quando viene mostrata una pagina senza l'elemento a cui dare il focus mentre il focus è su un componente a sua volta focusabile (un componente bottone con un `tabindex`) renderizzato dentro un altro componente: il focus gli viene tolto come nel browser."
+}

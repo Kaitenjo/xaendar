@@ -11,9 +11,13 @@ export type ImportStatement = {
    */
   readonly end: number;
   /**
-   * The path of the module, as written.
+   * The path of the module, its escapes read (`./it's` for `'./it\'s'`): what tells one module from another.
    */
   readonly path: string;
+  /**
+   * The path as written between its quotes, with its escapes: what a statement written again holds.
+   */
+  readonly writtenPath: string;
   /**
    * The specifiers between the braces as written (`A`, `A as B`), the empty ones left by a trailing comma excluded.
    */
@@ -34,6 +38,13 @@ export type ImportStatement = {
    * Whether the specifiers are written on several lines.
    */
   readonly multiline: boolean;
+  /**
+   * What a statement holding comments between its keyword and its path (`@import { A, <!-- B, --> C } from './a';`)
+   * is written with, `undefined` when it holds none: its text as written, the specifiers it was read with, joined by
+   * commas, and its comments, each after a space. Such a statement is left as written while what it imports does not
+   * change; written again, it is followed by its comments.
+   */
+  readonly written?: { readonly text: string, readonly specifiers: string, readonly comments: string };
   /**
    * The comments written after the statement, as written with the whitespace before them: the ones up to the next
    * statement, or the ones on the line of the last statement. Empty when there are none.

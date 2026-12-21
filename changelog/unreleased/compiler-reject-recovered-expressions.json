@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "Template expressions that are not valid JavaScript, such as `{ a ? b }`, `{ a. }`, `{ foo(a b) }`, `{ a[] }`, `a ?? b || c` without parentheses or a template literal tagged by an optional chain, are now rejected by the compiler where they are written, also in `@defer` triggers and `@case` values, instead of producing a module the browser cannot run.",
+  "it": "Le espressioni di template che non sono JavaScript valido, come `{ a ? b }`, `{ a. }`, `{ foo(a b) }`, `{ a[] }`, `a ?? b || c` senza parentesi o un template literal taggato da una optional chain, ora vengono rifiutate dal compiler nel punto in cui sono scritte, anche nei trigger di `@defer` e nei valori di `@case`, invece di produrre un modulo che il browser non può eseguire."
+}

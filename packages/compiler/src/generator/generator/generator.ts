@@ -10,6 +10,7 @@ import { catchErrorWithPrefix } from '../../utils/catch-error-generation/catch-e
 import { assertImportableSymbol, getRuntimeAlias, toRuntimeImport } from '../../utils/symbol-imports/symbol-imports.utils.js';
 import { GeneratorContext } from '../context/context.js';
 import { generateClient } from '../states/generate-client/generate-client.state.js';
+import { generateAwait } from '../states/generate-await/generate-await.state.js';
 import { generateDefer } from '../states/generate-defer/generate-defer.state.js';
 import { generateElement } from '../states/generate-element/generate-element.state.js';
 import { generateFor } from '../states/generate-for/generate-for.state.js';
@@ -65,6 +66,7 @@ export class Generator {
     [ASTNodeType.Client]: generateClient,
     [ASTNodeType.Try]: generateTry,
     [ASTNodeType.Defer]: generateDefer,
+    [ASTNodeType.Await]: generateAwait,
     [ASTNodeType.Import]: skipGeneration,
     [ASTNodeType.Template]: skipGeneration,
     [ASTNodeType.Render]: generateRender,

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { DIRECTIVE_ORDER } from '../../costants';
+import { DIRECTIVE_ORDER, INSTALL_HOST_DIRECTIVES } from '../../costants';
 import type { CustomElement as HostElement } from '../../models/custom-element/custom-element';
 import type { EventOptions } from '../../models/event-options/event-options';
 import type { HostDirectiveOptions } from '../../types/web-component/host-directive-options.type';
@@ -12,6 +12,8 @@ await vi.hoisted(async () => {
 });
 
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
+// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
+CustomDirective[INSTALL_HOST_DIRECTIVES]();
 const { CustomElement } = await import('../../models/custom-element/custom-element');
 const { Output } = await import('../../models/output/output');
 const { input } = await import('../../signals/input/input');
@@ -221,12 +223,30 @@ describe('_createHostDirectives', () => {
       expect(() => _resolveHostDirectives(defineClass([{ directive: LabelDirective, events: ['opened'] }], {}, Parent))).toThrow('already has an event named "opened", which LabelDirective cannot expose');
     });
 
+    it('throws when a host directive exposes two of its events under the same name', () => {
+      expect(() => _resolveHostDirectives(defineClass([{ directive: TooltipDirective, events: ['opened', { name: 'closed', alias: 'opened' }] }]))).toThrow('already has an event named "opened", which TooltipDirective cannot expose');
+    });
+
     it('accepts events of the class and of its host directives named apart from the ones an ancestor exposes', () => {
       const Parent = defineClass([{ directive: TooltipDirective, events: ['opened'] }]);
 
       expect(_resolveHostDirectives(defineClass(undefined, { events: new Set(['done']) }, Parent)).directives).toHaveLength(1);
       expect(_resolveHostDirectives(defineClass([{ directive: LabelDirective, events: [{ name: 'opened', alias: 'shown' }] }], {}, Parent)).directives).toHaveLength(2);
     });
+  });
+
+  it('throws at the resolution for a host directive that is not a custom directive', async () => {
+    const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');
+    /**
+     * A structural directive declared as a host directive.
+     */
+    class Repeat extends StructuralDirective {
+      public shouldRender(): boolean {
+        return true;
+      }
+    }
+
+    expect(() => _resolveHostDirectives(defineClass([Repeat as unknown as typeof PlainDirective]))).toThrow(' declares Repeat among its hostDirectives, which is not a custom directive: a host directive extends CustomDirective, never StructuralDirective');
   });
 
   describe('inputs', () => {

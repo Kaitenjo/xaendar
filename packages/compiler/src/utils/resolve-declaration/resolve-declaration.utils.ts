@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
-import { ClassDeclaration, CompilerOptions, Declaration, Expression, FunctionDeclaration, Identifier, ImportDeclaration, isStringLiteral, ModuleKind, ModuleResolutionCache, ModuleResolutionKind, ScriptTarget, SourceFile, SyntaxKind, createModuleResolutionCache, createSourceFile, isClassDeclaration, isExportAssignment, isExportDeclaration, isIdentifier, isImportDeclaration, isNamedExports, isNamedImports, isNamespaceImport, isPropertyAccessExpression, isStringLiteralLike, resolveModuleName, sys } from 'typescript';
+import { ClassDeclaration, ClassElement, CompilerOptions, Declaration, Expression, FunctionDeclaration, Identifier, ImportDeclaration, isConstructorDeclaration, isParameterPropertyDeclaration, isStringLiteral, ParameterPropertyDeclaration, ModuleKind, ModuleResolutionCache, ModuleResolutionKind, ScriptTarget, SourceFile, SyntaxKind, createModuleResolutionCache, createSourceFile, isClassDeclaration, isExportAssignment, isExportDeclaration, isIdentifier, isImportDeclaration, isNamedExports, isNamedImports, isNamespaceImport, isPropertyAccessExpression, isStringLiteralLike, resolveModuleName, sys } from 'typescript';
 import type { CachedSourceFile } from '../../types/cached-source-file.type';
 import type { DeclarationFinder } from '../../types/declaration-finder.type';
 import type { ResolutionContext } from '../../types/resolution-context.type';
@@ -101,6 +101,28 @@ export function resolveBaseClassOf(klass: ResolvedClass, compilerOptions = DEFAU
 }
 
 /**
+ * Finds the files the inheritance chain of a class is read from: the ones declaring its base classes and the modules
+ * re-exporting them on the way, declaration files included. A change to one of them changes what the class inherits,
+ * its inputs and outputs as much as its members.
+ *
+ * @param klass - The class, with the file declaring it.
+ * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
+ * @returns The files, the one of the class left out.
+ */
+export function findInheritanceFiles(klass: ResolvedClass, compilerOptions = DEFAULT_COMPILER_OPTIONS): string[] {
+  const context: ResolutionContext = { compilerOptions, dependencies: new Set(), visitedClasses: new Set() };
+  let current: ResolvedClass | undefined = klass;
+  // A circular inheritance ends at the first class walked again
+  while (current && !context.visitedClasses.has(current.declaration)) {
+    context.visitedClasses.add(current.declaration);
+    current = resolveBaseClass(current, context);
+  }
+
+  context.dependencies.delete(klass.sourceFile.fileName);
+  return [...context.dependencies];
+}
+
+/**
  * Resolves the class an expression of a file refers to, through imports, namespace imports and re-exports,
  * with a resolution state of its own: the directive a `hostDirectives` entry of a component names.
  *
@@ -160,6 +182,17 @@ export function getBaseClassExpression(declaration: ClassDeclaration): Expressio
 }
 
 /**
+ * Lists the members of a class, the parameter properties of a constructor (`constructor(public name = 'x')`) in place of
+ * it: they declare members of the instances as fields do.
+ *
+ * @param declaration - The class declaration to inspect.
+ * @returns The members, in declaration order.
+ */
+export function getClassMembers(declaration: ClassDeclaration): (ClassElement | ParameterPropertyDeclaration)[] {
+  return declaration.members.flatMap<ClassElement | ParameterPropertyDeclaration>(member => isConstructorDeclaration(member) ? member.parameters.filter(parameter => isParameterPropertyDeclaration(parameter, member)) : [member]);
+}
+
+/**
  * Finds the export of `@xaendar/core` an identifier reads, through the named imports of its file (`CustomElement`,
  * `customElementOf`, also when imported under another name).
  *
@@ -180,6 +213,47 @@ export function getCoreImport({ text }: Identifier, sourceFile: SourceFile): str
   }
 
   return undefined;
+}
+
+/**
+ * Reads the names of a decorator of `@xaendar/core` as exported, through the imports of its file: `Prop.required` of
+ * `Property as Prop` reads `['Property', 'required']`, `xd.Query.contentTemplate` of `import * as xd` reads
+ * `['Query', 'contentTemplate']`. A name not imported from `@xaendar/core` is read as written.
+ *
+ * @param expression - The expression called by the decorator.
+ * @param sourceFile - The file of the decorator.
+ * @returns The names, `undefined` for an expression that is neither a name nor a property access on one.
+ */
+export function readDecoratorPath(expression: Expression, sourceFile: SourceFile): string[] | undefined {
+  if (isIdentifier(expression)) {
+    return [getCoreImport(expression, sourceFile) ?? expression.text];
+  }
+
+  if (!isPropertyAccessExpression(expression)) {
+    return undefined;
+  }
+
+  const { expression: object, name } = expression;
+  if (isIdentifier(object) && isCoreNamespace(object, sourceFile)) {
+    return [name.text];
+  }
+
+  const path = readDecoratorPath(object, sourceFile);
+  return path && [...path, name.text];
+}
+
+/**
+ * Tells whether an identifier is a namespace import of `@xaendar/core` (`import * as xd from '@xaendar/core'`).
+ *
+ * @param identifier - The identifier.
+ * @param sourceFile - The file of the identifier.
+ * @returns `true` for such a namespace.
+ */
+function isCoreNamespace({ text }: Identifier, sourceFile: SourceFile): boolean {
+  return sourceFile.statements.some(statement => {
+    const bindings = isImportDeclaration(statement) && isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text.startsWith('@xaendar/core') ? statement.importClause?.namedBindings : undefined;
+    return !!bindings && isNamespaceImport(bindings) && bindings.name.text === text;
+  });
 }
 
 /**

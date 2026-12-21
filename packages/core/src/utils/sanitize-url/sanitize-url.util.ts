@@ -42,6 +42,9 @@ export function sanitizeUrl(url: string | SafeUrl): string | null {
  * A URL marked with `trustResourceUrl` is given back as it is; one marked with `trustUrl` has its origin checked, as in
  * a template.
  *
+ * A URL starting with `//` is read as `https:`, whatever the page, as on the server: an `http:` origin (local
+ * development) is trusted for the URLs writing their scheme (`http://localhost:5000/embed/42`).
+ *
  * @example
  * ```ts
  * sanitizeResourceUrl('/embed/42');                           // '/embed/42'

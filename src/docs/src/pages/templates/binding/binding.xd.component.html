@@ -18,9 +18,7 @@
 <h1>
   { t(i18n.translations(), 'pages.templates.binding.title') }
 </h1>
-<p class="lead">
-  { t(i18n.translations(), 'pages.templates.binding.lead') }
-</p>
+<p class="lead" @@htmlTranslation(key="pages.templates.binding.lead") />
 
 <h2>
   { t(i18n.translations(), 'pages.templates.binding.bindingAttributes.title') }

@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "A preload of a nested route reads what the routes above it preload: its second argument, `parent()`, answers a promise of their values, merged as `router.preloaded()` merges them (`const { user } = await parent()`), while the preloads of every route still start together. In the spec of a preload called alone, `preloadParent(values)` of `@xaendar/router/testing` makes that argument.",
+  "it": "Un preload di una route annidata legge ciò che le route superiori precaricano: il suo secondo argomento, `parent()`, risponde una promise dei loro valori, uniti come li unisce `router.preloaded()` (`const { user } = await parent()`), mentre i preload di tutte le route partono comunque insieme. Nella spec di un preload chiamato da solo, `preloadParent(values)` di `@xaendar/router/testing` crea quell’argomento."
+}

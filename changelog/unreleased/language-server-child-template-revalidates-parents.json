@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core",
+    "language-server"
+  ],
+  "en": "Editing or saving the template of a child component now checks again the open templates that use it, so the warnings on `exportparts` and the part completions follow its parts.",
+  "it": "Modificare o salvare il template di un componente figlio ricontrolla ora i template aperti che lo usano, così gli avvisi su `exportparts` e i completamenti delle part seguono le sue part."
+}

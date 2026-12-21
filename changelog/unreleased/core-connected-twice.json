@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core"],
+  "en": "A component created before its class was defined, or in another document, and then inserted renders (or hydrates) once in happy-dom: the second `connectedCallback` happy-dom calls as it upgrades the element no longer renders it again, nor runs `onInit` twice.",
+  "it": "Un componente creato prima che la sua classe fosse definita, o in un altro documento, e poi inserito viene renderizzato (o idratato) una volta sola in happy-dom: il secondo `connectedCallback` che happy-dom chiama mentre aggiorna l'elemento non lo renderizza più di nuovo, né esegue `onInit` due volte."
+}

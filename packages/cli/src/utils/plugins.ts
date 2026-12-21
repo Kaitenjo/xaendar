@@ -28,14 +28,14 @@ export function createPlugins(staticReport?: boolean): PluginOption[] {
  * the events their elements do not declare (`"strictEvents": false` turns the warning off), what the compiler checks in
  * the bindings that could run code (`security`), the stylesheets of the project (`styles`, resolved against it), the entry of the rendering on
  * the server, resolved against the project, when the project renders its pages there, with whether the build searches
- * the static components (`staticComponents`, `false` unless the file sets it to `true`), and the libraries of the
+ * the static components (`staticComponents`, `false` unless the file sets it to `true`) and the public origin of the site (`origin`), and the libraries of the
  * workspace (`libs`), which the project imports from their sources.
  *
  * @returns The options, without patterns, rendering on the server nor libraries when the file or the fields are missing.
  */
 function readPluginOptions(): XaendarPluginOptions {
   const config = readXaendarConfig();
-  const ssr = config?.ssr && { entry: resolveSsrPaths(config.ssr).entry, staticComponents: config.ssr.staticComponents === true };
+  const ssr = config?.ssr && { entry: resolveSsrPaths(config.ssr).entry, staticComponents: config.ssr.staticComponents === true, origin: config.ssr.origin };
   return {
     customElements: config?.customElements,
     strictEvents: config?.strictEvents,
@@ -48,7 +48,7 @@ function readPluginOptions(): XaendarPluginOptions {
 
 /**
  * Reads the libraries of the workspace for the Xaendar plugin: the name of the package of each one, its folder
- * resolved against the workspace, its entry, and its options.
+ * resolved against the workspace, its entry, its secondary entries, and its options.
  *
  * @param libs - The `libs` of `xaendar.json`.
  * @returns The libraries.
@@ -57,7 +57,7 @@ function readLibraries(libs: NonNullable<XaendarConfig['libs']>): XaendarPluginO
   const names = Object.keys(libs);
   return names.map(name => {
     assertNoLibraryStyles(name, libs[name]);
-    const { root, entry, ssr, customElements, strictEvents } = libs[name];
-    return { name, root: resolve(process.cwd(), root), entry, ssr: ssr === true, customElements, strictEvents };
+    const { root, entry, entries, ssr, customElements, strictEvents } = libs[name];
+    return { name, root: resolve(process.cwd(), root), entry, entries, ssr: ssr === true, customElements, strictEvents };
   });
 }

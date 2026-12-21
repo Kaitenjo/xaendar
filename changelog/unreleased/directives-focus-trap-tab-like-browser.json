@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "In `@@focusTrap`, Tab from a focused element the Tab key does not reach (a `tabindex=\"-1\"` element the user clicked) now moves to its neighbour as the browser does instead of jumping to the first element, and a group of radio buttons counts once, so a group at the end no longer breaks going round.",
+  "it": "In `@@focusTrap`, Tab da un elemento a fuoco che il tasto Tab non raggiunge (un elemento con `tabindex=\"-1\"` cliccato dall'utente) ora passa all'elemento vicino come fa il browser invece di saltare al primo, e un gruppo di radio conta una volta sola, quindi un gruppo in fondo non interrompe più il giro."
+}

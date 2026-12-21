@@ -1,11 +1,16 @@
 import { KEY_MODIFIERS } from '@xaendar/internals';
 
 /**
+ * Matches the side the code of a key ends with, in lowercase (`shiftleft`, `controlright`).
+ */
+const SIDE_RE = /(?:left|right)$/;
+
+/**
  * Tells whether a keyboard event is the one a listener of a key event is filtered by (`(keydown.enter)`,
  * `@HostListener('document:keydown.escape')`, see `parseKeyEvent` of `@xaendar/internals`): the key pressed, read from
  * `event.key`, or from `event.code` for a filter by code, in lowercase, `' '` read as `space` and `'.'` as `dot`, is the
  * key of the filter, and the modifiers pressed are exactly the ones of the filter, but the one that is the key itself
- * (`keydown.shift`). An event without key, such as the `keydown` Chrome dispatches when it autofills a field, matches
+ * (`keydown.shift`, `keydown.code.shiftleft`: the code of a modifier names its side). An event without key, such as the `keydown` Chrome dispatches when it autofills a field, matches
  * no filter.
  *
  * N.B. Deliberate, to save memory: the compiler writes the filter into the handler of the template, a function of the
@@ -25,7 +30,8 @@ export function _isKey(event: KeyboardEvent, key: string, modifiers: number, cod
   }
 
   const read = pressed === ' ' ? 'space' : pressed === '.' ? 'dot' : pressed.toLowerCase();
-  return read === key && pressedModifiers(event, key) === modifiers;
+  // The code of a modifier names its side (`ShiftLeft`), its key the modifier alone
+  return read === key && pressedModifiers(event, code ? key.replace(SIDE_RE, '') : key) === modifiers;
 }
 
 /**

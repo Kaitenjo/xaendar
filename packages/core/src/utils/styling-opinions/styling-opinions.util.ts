@@ -1,29 +1,26 @@
-import { parseStyleDeclarations } from '@xaendar/internals';
+import { splitClasses } from '@xaendar/internals';
 import type { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
 import type { _RenderStyling } from '../../types/styling/render-styling.type';
+import type { StyleParser } from '../../types/styling/style-parser.type';
 import type { StylingAttribute } from '../../types/styling/styling-attribute.type';
 import type { StylingOpinions } from '../../types/styling/styling-opinions.type';
 
 /**
- * The ASCII whitespace separating the tokens of a `class` or a `part` string.
- */
-const CLASS_SEPARATOR = /[\t\n\f\r ]+/;
-
-/**
  * Gives the opinions of the string of an attribute: the classes or the parts it lists, present, or the declarations it
- * holds, as `parseStyleDeclarations` reads them. `null` and `undefined` have no opinion, any other value is converted
- * to a string.
+ * holds, as the parser the binding gives reads them (see `StyleParser`). `null` and `undefined` have no opinion, any
+ * other value is converted to a string.
  *
  * @param attribute - The attribute.
  * @param value - The value of the string.
+ * @param parse - The parser of the declarations, given with a binding of `style`.
  * @returns The opinions, `null` for none.
  */
-export function stringOpinions(attribute: StylingAttribute, value: unknown): StylingOpinions | null {
+export function stringOpinions(attribute: StylingAttribute, value: unknown, parse: StyleParser | undefined): StylingOpinions | null {
   if (value === null || value === undefined) {
     return null;
   }
 
-  return (attribute === 'style' ? parseStyleDeclarations(String(value)) : tokenOpinions(String(value))) ?? null;
+  return (attribute === 'style' ? parse!(String(value)) : tokenOpinions(String(value))) ?? null;
 }
 
 /**
@@ -58,7 +55,7 @@ export function keyOpinion(attribute: StylingAttribute, value: unknown, unit: st
  *   of all of them, the string first; `undefined` before the first run.
  * @returns The opinions, `null` for none.
  */
-export function templateString({ name, statics, string, values: expressions }: _RenderStyling, values: unknown): StylingOpinions | null {
+export function templateString({ name, statics, string, values: expressions, parse }: _RenderStyling, values: unknown): StylingOpinions | null {
   if (statics) {
     return statics;
   }
@@ -67,7 +64,7 @@ export function templateString({ name, statics, string, values: expressions }: _
     return null;
   }
 
-  return stringOpinions(name, expressions ? (values as unknown[] | undefined)?.[0] : values);
+  return stringOpinions(name, expressions ? (values as unknown[] | undefined)?.[0] : values, parse);
 }
 
 /**
@@ -108,7 +105,7 @@ export function hostString({ attribute, bindings }: HostStylingRun, values: unkn
   let opinions: StylingOpinions | null = null;
   for (let i = 0; i < bindings.length; i++) {
     if (!bindings[i].name) {
-      opinions = stringOpinions(attribute, runValue(values, bindings.length, i));
+      opinions = stringOpinions(attribute, runValue(values, bindings.length, i), bindings[i].parse);
     }
   }
 
@@ -156,33 +153,16 @@ export function runValue(values: unknown, count: number, index: number): unknown
  * @returns The opinions, `null` for none.
  */
 function tokenOpinions(text: string): Array<string | boolean> | null {
-  const tokens = text.split(CLASS_SEPARATOR);
-  let opinions: Array<string | boolean> | null = null;
+  const tokens = splitClasses(text);
+  if (!tokens) {
+    return null;
+  }
+
+  const opinions = new Array<string | boolean>(tokens.length * 2);
   for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i];
-    if (token && !hasKey(opinions, token)) {
-      opinions ? opinions.push(token, true) : opinions = [token, true];
-    }
+    opinions[i * 2] = tokens[i];
+    opinions[i * 2 + 1] = true;
   }
 
   return opinions;
-}
-
-/**
- * Tells whether a list of opinions has one on a key.
- *
- * @param opinions - The opinions.
- * @param key - The key.
- * @returns `true` when it has one.
- */
-function hasKey(opinions: StylingOpinions | null, key: string): boolean {
-  if (opinions) {
-    for (let i = 0; i < opinions.length; i += 2) {
-      if (opinions[i] === key) {
-        return true;
-      }
-    }
-  }
-
-  return false;
 }

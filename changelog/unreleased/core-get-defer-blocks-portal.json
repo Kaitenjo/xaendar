@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "`getDeferBlocks(host)` now finds the `@defer` blocks a component renders inside an element moved by `@@portal`, so a test in manual mode can render them.",
+  "it": "`getDeferBlocks(host)` ora trova i blocchi `@defer` che un componente renderizza dentro un elemento spostato da `@@portal`, così un test in modalità manuale può renderizzarli."
+}

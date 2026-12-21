@@ -10,12 +10,11 @@ import type { ElementNode } from '../../../parser/types/nodes/element-node.type'
 import type { ElseIfNode } from '../../../parser/types/nodes/else-if-node.type';
 import type { ElseNode } from '../../../parser/types/nodes/else-node.type';
 import type { ForNode } from '../../../parser/types/nodes/for-node.type';
-import type { HydrateNode } from '../../../parser/types/nodes/hydrate-node.type';
 import type { IfNode } from '../../../parser/types/nodes/if-node.type';
 import type { RenderNode } from '../../../parser/types/nodes/render-node.type';
 import type { TemplateNode } from '../../../parser/types/nodes/template-node.type';
 import type { HydrateTrigger } from '../../../parser/types/triggers/hydrate-trigger.type';
-import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
+import { getTemplateSpan, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { getForVariables } from '../../../parser/utils/for-variables/for-variables.utils';
 import { isStructuralElement, visitScopeDeclarations } from '../../../parser/utils/scope-declarations/scope-declarations.utils';
 import type { Span } from '../../../types/span.type';
@@ -35,7 +34,10 @@ import type { ScopeNames } from '../../types/variable-order/scope-names.type';
  * track expression of a `@for` reads none, since it only reads the item and the implicit variables of the `@for`.
  *
  * The content of a template is rendered where a `@render` calls it: an element ref or a `@let` declared outside of
- * the template, which its content reads, must be created before each `@render` of the template.
+ * the template, which its content reads, must be created before each `@render` of the template. The content, the
+ * `@loading` and the `@error` of a `@defer` are rendered once the template holding it is (its triggers are armed in a
+ * microtask after the render), so they read any variable declared outside of them, like an event handler; the
+ * `@placeholder` is rendered where the block is, and the content of a `@hydrate` where the server rendered it.
  *
  * @example
  * checkVariableOrder(parseTemplate('<p>{ field.value }</p><input #field />'));             // [Error: "field" is read before …]
@@ -65,8 +67,8 @@ function checkScope(nodes: readonly ASTNode[], check: OrderCheck): void {
 }
 
 /**
- * Adds the element refs, the templates and the `@let` a scope declares to its names, the first one of a name
- * declared twice only.
+ * Adds the element refs, the templates and the `@let` a scope declares to its names: the parser rejects a name declared
+ * twice in a scope (`assertUniqueDeclarations`), but for the templates, the first one of a name several share only.
  *
  * @param nodes - The nodes of the scope.
  * @param names - The names of the scope.
@@ -85,7 +87,7 @@ function declareNames(nodes: readonly ASTNode[], names: ScopeNames, level: Level
 }
 
 /**
- * Adds a name to the names of a scope, unless the scope declares it already.
+ * Adds a name to the names of a scope, unless the scope declares it already: a name several templates share.
  *
  * @param names - The names of the scope.
  * @param name - The name.
@@ -233,12 +235,16 @@ function checkNodes(nodes: readonly ASTNode[], check: OrderCheck): void {
       case ASTNodeType.Switch:
         checkReads(node.expression, node.span, check);
         for (let j = 0; j < node.children.length; j++) {
-          checkScope(node.children[j].children, check);
+          const caseNode = node.children[j];
+          checkCaseValues(caseNode.condition, caseNode.conditionSpans, check);
+          checkScope(caseNode.children, check);
         }
         break;
 
       case ASTNodeType.Hydrate:
-        checkHydrate(node, check);
+        checkTriggers(node.triggers, check);
+        checkTriggers(node.prefetch, check);
+        checkScope(node.children, check);
         break;
 
       case ASTNodeType.Client:
@@ -255,6 +261,22 @@ function checkNodes(nodes: readonly ASTNode[], check: OrderCheck): void {
 
       case ASTNodeType.Defer:
         checkDefer(node, check);
+        break;
+
+      case ASTNodeType.Await:
+        // Rendered as an @if: its resources are read where it is, and its parts may render in the first run
+        for (let j = 0; j < node.resources.length; j++) {
+          checkReads(node.resources[j], node.resourceSpans[j], check);
+        }
+
+        checkScope(node.children, check);
+        if (node.loading) {
+          checkScope(node.loading.children, check);
+        }
+
+        if (node.error) {
+          checkErrorScope(node.error, check);
+        }
         break;
 
       case ASTNodeType.Template:
@@ -274,19 +296,6 @@ function checkNodes(nodes: readonly ASTNode[], check: OrderCheck): void {
         break;
     }
   }
-}
-
-/**
- * Checks a `@hydrate` block, or a `@defer` one: its triggers, the ones following `prefetch` too (see
- * {@link checkTriggers}), then its content, a scope of its own.
- *
- * @param node - The block.
- * @param check - The state of the check.
- */
-function checkHydrate(node: HydrateNode | DeferNode, check: OrderCheck): void {
-  checkTriggers(node.triggers, check);
-  checkTriggers(node.prefetch, check);
-  checkScope(node.children, check);
 }
 
 /**
@@ -319,18 +328,26 @@ function checkTriggers(triggers: readonly HydrateTrigger[], check: OrderCheck): 
 }
 
 /**
- * Checks a `@defer` block: its triggers and its content as the ones of a `@hydrate`, then the blocks following it, each
- * one a scope of its own.
+ * Checks a `@defer` block: its triggers, the ones following `prefetch` too (see {@link checkTriggers}), then its
+ * content and each block following it, each one a scope of its own: the `@placeholder` rendered where the block is, the
+ * content, the `@loading` and the `@error` as a part of the template rendered once the template holding the block is
+ * (see {@link Level}), what they read outside of them being created by then.
  *
  * @param node - The defer block.
  * @param check - The state of the check.
  */
 function checkDefer(node: DeferNode, check: OrderCheck): void {
-  checkHydrate(node, check);
+  checkTriggers(node.triggers, check);
+  checkTriggers(node.prefetch, check);
+  const { level } = check;
+  check.level = node;
+  checkScope(node.children, check);
+  check.level = level;
   if (node.placeholder) {
     checkScope(node.placeholder.children, check);
   }
 
+  check.level = node;
   if (node.loading) {
     checkScope(node.loading.children, check);
   }
@@ -338,6 +355,8 @@ function checkDefer(node: DeferNode, check: OrderCheck): void {
   if (node.error) {
     checkErrorScope(node.error, check);
   }
+
+  check.level = level;
 }
 
 /**
@@ -432,7 +451,9 @@ function checkConditionalBinding(node: ConditionalBindingNode, check: OrderCheck
   if (node.type === ASTNodeType.SwitchBinding) {
     checkReads(node.expression, node.span, check);
     for (let i = 0; i < node.branches.length; i++) {
-      checkBindings(node.branches[i], check);
+      const branch = node.branches[i];
+      checkCaseValues(branch.condition, branch.conditionSpans, check);
+      checkBindings(branch, check);
     }
   } else {
     for (let i = 0; i < node.branches.length; i++) {
@@ -453,6 +474,22 @@ function checkConditionalBinding(node: ConditionalBindingNode, check: OrderCheck
  * @param node - The `@if`, `@else if` or `@else` branch.
  * @param check - The state of the check.
  */
+/**
+ * Checks the values a `@case` matches, evaluated with the expression of its `@switch`, before the content of any case
+ * is rendered.
+ *
+ * @param values - The values of the `@case`, `null` for the `@default`.
+ * @param spans - The span of each value in the template.
+ * @param check - The state of the check.
+ */
+function checkCaseValues(values: readonly string[] | null, spans: readonly Span[], check: OrderCheck): void {
+  if (values) {
+    for (let i = 0; i < values.length; i++) {
+      checkReads(validateExpression(values[i], spans[i].start).node, spans[i], check);
+    }
+  }
+}
+
 function checkIf(node: IfNode | ElseIfNode | ElseNode, check: OrderCheck): void {
   if (node.type !== ASTNodeType.Else) {
     checkReads(node.conditionNode, node.span, check);
@@ -539,8 +576,8 @@ function checkReads(expression: Expression, span: Span, check: OrderCheck): void
       addFreeRead(check, check.level, declaration, read.text);
     } else if (readSpan.start < declaration.position) {
       const message = declaration.let
-        ? `"${read.text}" is read before its @let: only an event handler can read a @let declared after it`
-        : `"${read.text}" is read before the element it names is created: only an event handler can read an element ref declared after it`;
+        ? `"${read.text}" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it`
+        : `"${read.text}" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it`;
       report(check, message, readSpan);
     }
   }

@@ -1,7 +1,7 @@
 import type { BlockBranch } from './block-branch.type';
 
 /**
- * The constant of an `@if` or of a `@switch` rendering some branches inline, declared once the layout of the scope
+ * The constant of an `@if`, of a `@switch` or of an `@await` rendering some branches inline, declared once the layout of the scope
  * holding it is (see `GeneratorContext.declareLayout`): the slots of the branches are known only once every function is
  * generated.
  */
@@ -15,7 +15,7 @@ export type PendingBlock = {
    */
   readonly members: readonly string[];
   /**
-   * The branches of the block.
+   * The branches of the block, `null` for one an `@await` leaves out.
    */
-  readonly branches: readonly BlockBranch[];
+  readonly branches: readonly (BlockBranch | null)[];
 };

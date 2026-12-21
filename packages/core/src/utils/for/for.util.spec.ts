@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
-import { CONTAINER_SLOTS, HEADER, LAYOUT, LEAVE_HANDLER } from '../../costants';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { CONTAINER_SLOTS, HEADER, LAYOUT, LEAVE_HANDLER, MAX_BLOCK_RENDERS } from '../../costants';
 import type { _Context } from '../../types/context.type';
+import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { ForConfig } from '../../types/for-config.type';
 import type { IterationVariables } from '../../types/iteration-variables.type';
 import type { LeaveHandler } from '../../types/leave-handler.type';
@@ -12,6 +13,12 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
+// `DEV_MODE` read through a getter, so that a spec checks the short message of a build for production
+const devMode = vi.hoisted(() => ({ value: true }));
+vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
+  return devMode.value;
+} }));
+
 const { _read, _scope, clear, containerSlot, ELEMENT_LAYOUT, EMPTY_LAYOUT, markLeavingScope, mountNode, nodesEnd, refresh, update } = await import('../context/context.util');
 // The namespace of the module, whose members are live bindings, read by the spec of the bounds
 const forModule = await import('./for.util');
@@ -19,6 +26,7 @@ const { _for, _iterationVariables } = forModule;
 const { _if } = await import('../if/if.util');
 const { _bindEffect } = await import('../../signals/effect/effect');
 const { signal } = await import('../../signals');
+const { _assertPortable, _creatingRow } = await import('../portable/portable.util');
 
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
 
@@ -182,6 +190,76 @@ function setup(initial: Iterable<unknown>, { withNodes = true, variables = ALL_V
 
   return { parent, context, forFn, entries, texts, change };
 }
+
+describe('_for with rows writing its items', () => {
+  /**
+   * Renders a @for whose rows call `write` with their item as they render, as the input of a component or the onInit
+   * of a directive would write a signal.
+   */
+  function writingFor(read: () => Iterable<unknown>, write: (item: unknown) => void) {
+    const parent = document.createElement('ul');
+    const forFn = vi.fn((parentNode: HTMLElement, parentContext: Context, list: unknown[], index: number, reference: Node | null) => {
+      const itemContext = itemScope(parentContext);
+      renderItem(parentNode, itemContext, String(list[index]), reference);
+      write(list[index]);
+      return itemContext;
+    });
+    const items = vi.fn(read);
+    _for(parent, createRoot(), null, { items, track: (_context, item) => item as string, block: forFn, slot: HEADER });
+    const texts = () => Array.from(parent.querySelectorAll('li')).map(li => li.textContent);
+    return { forFn, items, texts };
+  }
+
+  it('renders its items again when a row created in a later run writes them', async () => {
+    const list = signal(['a']);
+    const { texts } = writingFor(() => list(), item => item === 'b' && list.set([...list(), 'c']));
+    expect(texts()).toEqual(['a']);
+
+    list.set(['a', 'b']);
+    await flush();
+    expect(texts()).toEqual(['a', 'b', 'c']);
+
+    // Still listening: the next change renders the rows again
+    list.set(['c']);
+    await flush();
+    expect(texts()).toEqual(['c']);
+  });
+
+  it('renders its items again when a row of its first run writes them', () => {
+    const list = signal(['a']);
+    const { texts } = writingFor(() => list(), item => item === 'a' && list.set(['b']));
+    expect(texts()).toEqual(['b']);
+  });
+
+  it('renders nothing again when the items read again are the same ones in another array', async () => {
+    const list = signal(['a']);
+    const other = signal(0);
+    const { forFn, items, texts } = writingFor(() => list().filter(() => true), () => other.set(other() + 1));
+    expect(items).toHaveBeenCalledTimes(2);
+
+    list.set(['a', 'b']);
+    await flush();
+    expect(texts()).toEqual(['a', 'b']);
+    expect(forFn).toHaveBeenCalledTimes(2);
+    expect(items).toHaveBeenCalledTimes(4);
+  });
+
+  it('throws once its rows keep changing its items', () => {
+    const list = signal<number[]>([0]);
+    expect(() => writingFor(() => list(), item => list.set([(item as number) + 1])))
+      .toThrow(`A @for rendered ${MAX_BLOCK_RENDERS} times in a row: its rows keep changing its items`);
+  });
+
+  it('throws a short message in a build for production', () => {
+    const list = signal<number[]>([0]);
+    devMode.value = false;
+    try {
+      expect(() => writingFor(() => list(), item => list.set([(item as number) + 1]))).toThrow(new Error('@for: endless renders'));
+    } finally {
+      devMode.value = true;
+    }
+  });
+});
 
 describe('_for', () => {
   it('renders an item for each entry, in order', () => {
@@ -415,6 +493,22 @@ describe('_for', () => {
     expect(moveBefore).toHaveBeenCalledExactlyOnceWith(a, expect.any(Comment));
     expect(moveBefore.mock.contexts[0]).toBe(parent);
     expect(insertBefore).not.toHaveBeenCalled();
+  });
+
+  it('moves the nodes with insertBefore in a browser without moveBefore, keeping their order', async () => {
+    const { parent, texts, change } = setup(['a', 'b', 'c'], { body: nestedIf(1) });
+    const insertBefore = vi.spyOn(parent, 'insertBefore');
+    moveBefore.mockClear();
+    delete (Element.prototype as Partial<Element>).moveBefore;
+    try {
+      await change(['c', 'a', 'b']);
+    } finally {
+      Object.assign(Element.prototype, { moveBefore });
+    }
+
+    expect(texts()).toEqual(['c', 'a', 'b']);
+    expect(insertBefore).toHaveBeenCalledTimes(2);
+    expect(moveBefore).not.toHaveBeenCalled();
   });
 
   describe('moving as few rows as possible', () => {
@@ -688,9 +782,9 @@ describe('_for', () => {
 
     _for(document.createElement('ul'), context, null, { items, track, block: (_parentNode, parentContext) => itemScope(parentContext) });
 
-    expect(items).toHaveBeenCalledOnce();
-    expect(items.mock.contexts[0]).toBe(component);
-    expect(items.mock.calls[0][0]).toBe(context);
+    // Once to render the rows, once more after rendering them
+    expect(items.mock.contexts).toEqual([component, component]);
+    expect(items.mock.calls).toEqual([[context], [context]]);
     expect(track).toHaveBeenCalledTimes(2);
     expect(track.mock.contexts).toEqual([component, component]);
     expect(track.mock.calls.map(call => call[0] === context)).toEqual([true, true]);
@@ -729,7 +823,7 @@ describe('_for', () => {
     const scopes = new Map([[first, 'first'], [second, 'second']]);
     expect(texts(firstParent)).toEqual(['b', 'a']);
     expect(texts(secondParent)).toEqual(['d', 'c']);
-    expect(items.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'second', 'second', 'first']);
+    expect(items.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'first', 'second', 'second', 'second', 'second', 'first', 'first']);
     expect(track.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'first', 'second', 'second', 'second', 'first', 'first']);
     expect(block.mock.calls.map(call => scopes.get(call[1]))).toEqual(['first', 'first', 'second', 'second']);
   });
@@ -806,6 +900,120 @@ describe('_for with @empty', () => {
 
     clear(context);
     expect(parent.querySelector('p')).toBeNull();
+  });
+
+  it('shows no row when the content of the @empty throws, its nodes removed, and renders the next items as rows', async () => {
+    const failure = new Error('not loaded');
+    let fails = true;
+    const empty = vi.fn((parentNode: HTMLElement, parentContext: Context, reference: Node | null) => {
+      const emptyContext = renderEmpty(parentNode, parentContext, reference);
+      if (fails) {
+        throw failure;
+      }
+
+      return emptyContext;
+    });
+    const { parent, change, texts } = setup(['a', 'b'], { empty });
+    // The error of an effect escapes its microtask: it is collected instead
+    const errors = new Array<unknown>();
+    const native = globalThis.queueMicrotask.bind(globalThis);
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => native(() => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+
+    try {
+      await change([]);
+      expect(errors).toEqual([failure]);
+      expect(nodeTexts(parent)).toEqual(['for']);
+
+      await change(['c', 'd']);
+      expect(texts()).toEqual(['c', 'd']);
+
+      fails = false;
+      await change([]);
+      expect(nodeTexts(parent)).toEqual(['none', 'for']);
+      await change(['e']);
+      expect(nodeTexts(parent)).toEqual(['e', 'for']);
+      expect(errors).toEqual([failure]);
+    } finally {
+      queue.mockRestore();
+    }
+  });
+
+  it('removes the nodes of the content of the @empty of the last node of its parent that throws, keeping the ones before', async () => {
+    const failure = new Error('not loaded');
+    const empty = vi.fn((parentNode: HTMLElement, parentContext: Context, reference: Node | null) => {
+      renderEmpty(parentNode, parentContext, reference);
+      throw failure;
+    });
+    const { parent, change } = setup(['a'], { empty, last: true });
+    const errors = new Array<unknown>();
+    const native = globalThis.queueMicrotask.bind(globalThis);
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => native(() => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+
+    try {
+      await change([]);
+    } finally {
+      queue.mockRestore();
+    }
+
+    expect(errors).toEqual([failure]);
+    expect(nodeTexts(parent)).toEqual(['i']);
+  });
+
+  it('destroys every row when a new row throws in an update, its nodes removed, and renders the items again at the next run', async () => {
+    const failure = new Error('broken row');
+    const body: Body = (parentNode, itemContext, text, reference) => {
+      renderItem(parentNode, itemContext, text, reference);
+      if (text.startsWith('x')) {
+        throw failure;
+      }
+    };
+    const { parent, context, change, texts, forFn } = setup(['a', 'b'], { body });
+    const errors = new Array<unknown>();
+    const native = globalThis.queueMicrotask.bind(globalThis);
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => native(() => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+
+    try {
+      // From the last item: a moved, y created, x throws before z is created and b placed
+      await change(['b', 'z', 'x', 'y', 'a']);
+      expect(errors).toEqual([failure]);
+      expect(nodeTexts(parent)).toEqual(['for']);
+
+      forFn.mockClear();
+      await change(['a', 'b']);
+      expect(texts()).toEqual(['a', 'b']);
+      expect(forFn).toHaveBeenCalledTimes(2);
+
+      // The first node of its parent, and the last one
+      await change(['x1']);
+      expect(nodeTexts(parent)).toEqual(['for']);
+      const last = setup(['a'], { body, last: true });
+      await last.change(['a', 'x2']);
+      expect(nodeTexts(last.parent)).toEqual(['i']);
+      expect(errors).toEqual([failure, failure, failure]);
+    } finally {
+      queue.mockRestore();
+    }
+
+    clear(context);
+    expect(nodeTexts(parent)).toEqual([]);
   });
 
   it('renders nothing without @empty while there are no items', async () => {
@@ -938,5 +1146,236 @@ describe('_for with rows leaving', () => {
     expect(texts()).toEqual(['none', 'a']);
     await exit('none');
     expect(texts()).toEqual(['a']);
+  });
+});
+
+describe('_for with a row throwing in its first run', () => {
+  /**
+   * Renders a @for of the items given into a list, each row rendering its item with an effect counting the runs reading
+   * a signal, the row of the item `failing` names throwing once rendered.
+   */
+  function renderFailing(items: string[], failing: string, state: { runs: number, source: () => number }): { list: HTMLElement, render: () => void } {
+    const list = document.createElement('ul');
+    const block: ForConfig['block'] = (parentNode, parentContext, values, index, reference) => {
+      const row = itemScope(parentContext);
+      renderItem(parentNode, row, String(values[index]), reference);
+      _bindEffect(row, () => {
+        state.source();
+        state.runs++;
+      }, undefined);
+      if (values[index] === failing) {
+        throw new Error(`${failing} failed`);
+      }
+
+      return row;
+    };
+    return { list, render: () => _for(list, createRoot(), null, { items: () => items, track: (_context, item) => item as string, block, slot: HEADER }) };
+  }
+
+  it('clears the rows rendered before the one throwing and the one throwing, their nodes removed', async () => {
+    const state = { runs: 0, source: signal(0) };
+    const { list, render } = renderFailing(['a', 'b', 'c'], 'b', state);
+
+    expect(render).toThrow('b failed');
+
+    expect(list.querySelectorAll('li')).toHaveLength(0);
+    state.source.set(1);
+    await flush();
+    expect(state.runs).toBe(2);
+  });
+
+  it('removes the nodes a new row throwing in an update rendered without tracking them, as a block of the row not held yet', async () => {
+    const list = document.createElement('ul');
+    const items = signal(['a']);
+    _for(list, createRoot(), null, {
+      items: () => items(),
+      track: (_context, item) => item as string,
+      block: (parentNode, parentContext, values, index, reference) => {
+        const row = itemScope(parentContext);
+        renderItem(parentNode, row, String(values[index]), reference);
+        if (values[index] === 'x') {
+          parentNode.insertBefore(document.createElement('em'), reference);
+          throw new Error('x failed');
+        }
+
+        return row;
+      },
+      slot: HEADER
+    });
+    const errors = new Array<unknown>();
+    const queue = queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+
+    // The row comes after a row kept, then first in the list
+    items.set(['a', 'x']);
+    await flush();
+    items.set(['x', 'a']);
+    await flush();
+    vi.restoreAllMocks();
+
+    expect(errors).toEqual([new Error('x failed'), new Error('x failed')]);
+    expect(list.querySelector('em')).toBeNull();
+  });
+
+  it('leaves the rows to the @try whose content renders, which clears them with their nodes', async () => {
+    const { closeTryScope, openTryScope } = await import('../try-scope/try-scope.util');
+    const state = { runs: 0, source: signal(0) };
+    const { list, render } = renderFailing(['a', 'b'], 'b', state);
+    const scope = openTryScope();
+    try {
+      expect(render).toThrow('b failed');
+    } finally {
+      closeTryScope(scope);
+    }
+
+    expect(list.querySelectorAll('li')).toHaveLength(2);
+    state.source.set(1);
+    await flush();
+    expect(state.runs).toBe(4);
+
+    for (const context of scope.contexts) {
+      clear(context);
+    }
+
+    expect(list.querySelectorAll('li')).toHaveLength(0);
+  });
+});
+
+describe('_for with @@portal in its rows', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  /**
+   * A directive connected in a context, applied to an element, as `@@portal` checks it once rendered.
+   */
+  const directiveOf = (element: Element, context: Context) => ({ element, _context: context }) as unknown as CustomDirective;
+
+  /**
+   * Reads the node marked as the one of a @for creating a row, leaving it marked.
+   */
+  function markedNode(creatingRow = _creatingRow): Node | null {
+    const marked = creatingRow(null);
+    creatingRow(marked);
+    return marked;
+  }
+
+  /**
+   * Renders the item into an `<li>` holding a `<span>`, both checked by `_assertPortable` as they render, as a directive
+   * applied to them would be: the messages of the checks of the `<li>` are kept, by item, and the ones of the `<span>`.
+   */
+  function checkingBody(checks: string[]): Body {
+    return (parentNode, itemContext, text, reference) => {
+      renderItemWithChildren(parentNode, itemContext, text, reference);
+      const li = parentNode.querySelector(`li:nth-child(${[...parentNode.children].findIndex(child => child.textContent === text) + 1})`)!;
+      for (const element of [li, li.appendChild(document.createElement('span'))]) {
+        try {
+          _assertPortable(directiveOf(element, element === li ? itemContext : itemContext[containerSlot(itemContext)] as Context));
+          checks.push(`${text}: ${element.localName} accepted`);
+        } catch (error) {
+          checks.push(`${text}: ${(error as Error).message.slice(0, 50)}`);
+        }
+      }
+    };
+  }
+
+  it('rejects an element at the top of a row as the row renders, in its first run and in a later one, the elements inside it accepted', async () => {
+    const checks = new Array<string>();
+    const { change } = setup(['a'], { body: checkingBody(checks) });
+
+    await change(['a', 'b']);
+
+    expect(checks).toEqual([
+      'a: <li> applies @@portal at the top of a row of a @fo',
+      'a: span accepted',
+      'b: <li> applies @@portal at the top of a row of a @fo',
+      'b: span accepted'
+    ]);
+    // Once the rows are created, the node of the @for is no longer marked
+    expect(markedNode()).toBeNull();
+  });
+
+  it('marks the node of the @for creating a row again once a @for of the row created its own', () => {
+    const marks = new Array<Node | null>();
+    const body: Body = (parentNode, itemContext, _text, reference) => {
+      const li = document.createElement('li');
+      mountNode(li, parentNode, itemContext, reference as Comment | null, freeSlot(itemContext));
+      _for(li, itemContext, null, {
+        items: () => ['inner'],
+        track: (_context, item) => item as string,
+        block: (_innerParent, innerContext) => {
+          marks.push(markedNode());
+          return itemScope(innerContext);
+        },
+        last: true
+      });
+      marks.push(markedNode());
+    };
+    const { parent } = setup(['a'], { body, variables: null });
+
+    expect(marks).toEqual([parent.firstElementChild, parent]);
+  });
+
+  it('leaves the node of the @for marked no longer once a row throws', async () => {
+    const failing: Body = (parentNode, itemContext, text, reference) => {
+      renderItem(parentNode, itemContext, text, reference);
+      if (text === 'x') {
+        throw new Error('x');
+      }
+    };
+    expect(() => setup(['x'], { body: failing })).toThrow('x');
+    expect(markedNode()).toBeNull();
+
+    const errors = new Array<unknown>();
+    const queue = queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+    const { change } = setup(['a'], { body: failing });
+    await change(['a', 'x']);
+
+    expect(errors).toEqual([new Error('x')]);
+    expect(markedNode()).toBeNull();
+  });
+
+  it('marks nothing in production', async () => {
+    devMode.value = false;
+    onTestFinished(() => {
+      devMode.value = true;
+    });
+    vi.resetModules();
+    const production = await import('./for.util');
+    const portable = await import('../portable/portable.util');
+    const context = await import('../context/context.util');
+    const signals = await import('../../signals');
+    const parent = document.createElement('ul');
+    const items = signals.signal(['a']);
+    const marks = new Array<Node | null>();
+    const root = context._scope(null, layoutOf(0, 1, 1));
+    production._for(parent, root, null, {
+      items: () => items(),
+      track: (_context, item) => item as string,
+      block: (_parentNode, parentContext) => {
+        marks.push(markedNode(portable._creatingRow));
+        return context._scope(parentContext, layoutOf(0, 2, 1));
+      },
+      slot: HEADER
+    });
+
+    items.set(['a', 'b']);
+    await flush();
+
+    expect(marks).toEqual([null, null]);
   });
 });

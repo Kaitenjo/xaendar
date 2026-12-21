@@ -8,9 +8,14 @@ export const INTERNAL_ALIAS_TO_ATTRIBUTE = 'aliasToAttribute';
 export const INTERNAL_REQUIRED_INPUTS = 'requiredInputs';
 /**
  * Internal metadata key holding the inputs the attributes of the element of a component write, by the name of the
- * attribute (`attribute` of `@Property`).
+ * attribute (`@Attribute`).
  */
 export const INTERNAL_ATTRIBUTE_INPUTS = 'attributeInputs';
+/**
+ * Internal metadata key holding the function giving the class of a component what writes its inputs from its attributes
+ * (`_applyAttributeInputs`), set by `@Attribute`, so that only the applications declaring one bundle it.
+ */
+export const INTERNAL_APPLY_ATTRIBUTE_INPUTS = 'applyAttributeInputs';
 /**
  * Internal metadata key holding the names of the events a class dispatches: the ones of its `@Event`s and the events of
  * change of its `@Model`s.
@@ -76,6 +81,14 @@ export const SVG_NS = 'http://www.w3.org/2000/svg';
  */
 export const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
 /**
+ * Namespace of the XLink attributes of SVG, `xlink:href` among them.
+ */
+export const XLINK_NS = 'http://www.w3.org/1999/xlink';
+/**
+ * Namespace of the `xml:` attributes, `xml:lang` and `xml:space`.
+ */
+export const XML_NS = 'http://www.w3.org/XML/1998/namespace';
+/**
  * Key of the internal setter the template runtime invokes to give a directive the
  * element it is applied to, before starting it (see `CustomDirective`).
  */
@@ -97,21 +110,43 @@ export const DIRECTIVE_ORDER = Symbol('DirectiveOrder');
  */
 export const DIRECTIVE_CONNECT = Symbol('DirectiveConnect');
 /**
+ * Key of the internal method a component invokes on each of its host directives once they are created, moving what
+ * their constructors created into the context of its host directives: a component removed while it waits for its
+ * hydration, never connecting them, disposes it with that context (see `CustomDirective`).
+ */
+export const DIRECTIVE_STAGE = Symbol('DirectiveStage');
+/**
  * Key of the internal method that invokes the `afterRender` hook of a directive, once the element it is applied to has
  * rendered: the component invokes it on its host directives at the end of its render, the template runtime on the
  * directives of a template right after `DIRECTIVE_CONNECT` (see `CustomDirective`).
  */
 export const DIRECTIVE_AFTER_RENDER = Symbol('DirectiveAfterRender');
 /**
- * Key of the internal method the template runtime invokes to disconnect a directive,
- * typically when its host element is removed from the DOM.
+ * Key of the internal method the template runtime invokes to disconnect a directive, when the framework removes its
+ * element, destroying it.
  */
 export const DIRECTIVE_DISCONNECT = Symbol('DirectiveDisconnect');
+/**
+ * Key of the internal method that invokes the `onDisconnect` hook of a directive, as the component holding its element
+ * is suspended, removed from the document with the DOM APIs (see `CustomDirective`).
+ */
+export const DIRECTIVE_SUSPEND = Symbol('DirectiveSuspend');
+/**
+ * Key of the internal method that invokes the `onConnect` hook of a directive, as the component holding its element
+ * resumes, inserted again after its suspension (see `CustomDirective`).
+ */
+export const DIRECTIVE_RESUME = Symbol('DirectiveResume');
 /**
  * Key of the function an element registered with `onLeave` holds, called when the runtime is about to remove the element
  * (see `LeaveHandler`): a single read tells whether the element waits before leaving.
  */
 export const LEAVE_HANDLER = Symbol('LeaveHandler');
+/**
+ * Key of the directive that registered the function an element holds under `LEAVE_HANDLER`, `null` when it was
+ * registered outside a directive starting: the function goes with the directive once the directive stops (see
+ * `forgetLeave`).
+ */
+export const LEAVE_OWNER = Symbol('LeaveOwner');
 /**
  * Key of the method of a `CustomElement` initializing the state of its element, called by its constructor and by the one
  * of the classes `customElementOf` creates on the class of a native element, which share its prototype: it tells the
@@ -129,6 +164,11 @@ export const QUERIES = Symbol('Queries');
  */
 export const IS_RENDERED = Symbol('IsRendered');
 /**
+ * Key of the method of a `CustomElement` telling whether it has not started yet, waiting for its first connection or
+ * its hydration: the effects its host directives create meanwhile, through its constructor, start with them.
+ */
+export const STARTS_LATER = Symbol('StartsLater');
+/**
  * Key of the method of a `CustomElement` rendered on the server starting its hydration, once the component rendering it
  * has adopted its element and set its inputs, as inserting the element connects a component rendered in the browser.
  */
@@ -138,6 +178,16 @@ export const HYDRATE = Symbol('Hydrate');
  * events on it are not replayed yet: an element that never hydrates does not wait.
  */
 export const WAITS_FOR_HYDRATION = Symbol('WaitsForHydration');
+
+/**
+ * Key of the method of a `CustomElement` and of a `CustomDirective` preparing the creation of a component it owns (the
+ * `owner` of `createComponent`): it throws once the owner is destroyed and returns the getter of its current context,
+ * the parent of the context of the component.
+ */
+export const OWN_CREATION = Symbol('OwnCreation');
+
+/** Key of the static method of `CustomDirective` installing what applies the host directives, which `@WebComponent` calls for a component declaring some: an application declaring none bundles none of that code. */
+export const INSTALL_HOST_DIRECTIVES = Symbol('InstallHostDirectives');
 /**
  * The slot of a scope (see `_Context`) holding the scope declaring its block, whose variables it reads.
  *
@@ -207,12 +257,13 @@ export const HEADER = 5;
 export const CONTAINER_SLOTS = 3;
 /**
  * The slot of a container, from its first one, holding what the block shows: the scope of its content, `null`, the
- * rows of a `@for`, the branch of an `@if` or of a `@switch` rendered inline (see `InlineBranch`).
+ * rows of a `@for`, the branch of an `@if`, of a `@switch` or of an `@await` rendered inline (see `InlineBranch`).
  */
 export const CONTENT = 0;
 /**
- * The slot of the container of an `@if` or of a `@switch` holding the index of the branch rendered: `null` when it
- * renders none, `-1` before its first run, which adopts the nodes of the server.
+ * The slot of the container of an `@if`, of a `@switch` or of an `@await` holding the index of the branch rendered:
+ * `null` when it renders none, `-1` before its first run, which adopts the nodes of the server. An `@await` keeps the
+ * index of a branch it does not declare, which renders nothing.
  */
 export const BRANCH = 1;
 /**
@@ -241,6 +292,12 @@ export const _SERVER_INPUTS_ATTRIBUTE = 'data-xd-inputs';
  * (see `_stringifyState`), which `getTransferState` reads in the browser.
  */
 export const _TRANSFER_STATE_ATTRIBUTE = 'data-xd-state';
+
+/**
+ * The key of the transfer state under which the server writes the resources holding a `key` (see `resource`), each
+ * by its key: the browser starts them from the value the server rendered with, without calling their loader.
+ */
+export const _RESOURCE_STATE_KEY = 'xaendar.resource';
 /**
  * The attribute of the element of a component rendered on the server, holding the trigger its `@WebComponent` declares
  * (`idle`, `visible` or `interaction`): the browser hydrates the element once the trigger fires, and `never`, which
@@ -280,6 +337,30 @@ export const _SCOPE_ATTRIBUTE = 'data-xd-scope';
  * text reads nothing outside of it, gets the same symbol from `Symbol.for` and its description.
  */
 export const _EVENT_CONTRACT_KEY: unique symbol = Symbol.for('xaendar.eventContract');
+/**
+ * The key of the property of `globalThis` counting the removals of nodes a library independent of core runs as the
+ * framework does (see `isFrameworkRemoval`): above 0, a component disconnected meanwhile is destroyed instead of
+ * suspended. The library adds 1 before removing the node and takes it back once removed (`@xaendar/router` does, for
+ * the page its outlet replaces), getting the same symbol from `Symbol.for`, without importing core.
+ */
+export const _EXTERNAL_REMOVALS_KEY: unique symbol = Symbol.for('xaendar.removals');
+/**
+ * The key of the method of a component starting the hydration of its element rendered on the server in the light DOM of
+ * an element of a library independent of core, which no template of a component adopts: written without
+ * `data-xd-inputs`, the element waits for that element to call it once it holds it for good (`<xd-router-outlet>` of
+ * `@xaendar/router`, once the router started), as it waits for the component adopting it. The library gets the same
+ * symbol from `Symbol.for`, without importing core.
+ *
+ * N.B. A key of the global symbol registry, which `@xaendar/router` reads: never change it.
+ */
+export const _HYDRATE_KEY: unique symbol = Symbol.for('xaendar.hydrate');
+/**
+ * The key marking an event replayed once the content it was recorded on is hydrated (see `replayEvents`): dispatched
+ * with its default action prevented, since the browser performed the one of the event recorded, it tells a listener
+ * that the prevention is the replay's, not another listener's. `@@routerLink` of `@xaendar/router-directives` reads it,
+ * following the element that is no link a click recorded before its hydration was meant for.
+ */
+export const _REPLAYED_KEY: unique symbol = Symbol.for('xaendar.replayed');
 /**
  * The events recorded on content rendered on the server waiting for its hydration, whether it has a listener for them or
  * not: they are what fires the `interaction` trigger, which a block without listeners needs too.
@@ -338,5 +419,18 @@ export const _SSR_MARKERS = {
    * A `@defer`, holding its `@placeholder`, if any, which the browser adopts and replaces with the content of the block
    * once a trigger fires: `<!--xd-d-->…<!--/xd-d-->`.
    */
-  defer: 'xd-d'
+  defer: 'xd-d',
+  /**
+   * An `@await`, its detail the branch rendered: `0` the content, `1` the `@loading`, `2` the `@error`, written even when
+   * the block declares no such branch and renders nothing, none when no branch is selected:
+   * `<!--xd-a:0-->…<!--/xd-a-->`.
+   */
+  await: 'xd-a'
 } as const;
+
+/**
+ * The most renders of an `@if`, a `@switch`, an `@await` or a `@for` in one run of its effect: past them, what it renders
+ * keeps changing what it reads (its conditions, its resources, its items), and the block throws instead of rendering
+ * forever.
+ */
+export const MAX_BLOCK_RENDERS = 16;

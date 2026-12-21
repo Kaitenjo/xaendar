@@ -5,6 +5,8 @@ import type { UnusedImport } from '../types/unused-import.type';
 /**
  * Finds the symbols a template imports and never uses:
  * - a component that no element of the template is, a directive that no directive or structural directive is;
+ * - a scope that no element and no directive of the template is qualified with (`<legacy:acme-button>`), nor any
+ *   expression reads;
  * - any other symbol that no expression and no type argument reads, i.e. its import declaration in the type-check code
  *   has no reference (see `typeCheckImport`).
  *
@@ -15,18 +17,17 @@ import type { UnusedImport } from '../types/unused-import.type';
 export function findUnusedImports(analysis: Pick<TemplateAnalysis, 'ast' | 'imports' | 'metadatas' | 'symbols' | 'typeCheck' | 'bodyLineOffset' | 'shimPath' | 'languageService'>): UnusedImport[] | undefined {
   const { ast, imports, metadatas, symbols } = analysis;
   const used = new Set<ComponentOrDirectiveMetadata>();
-  walkTemplate(ast, metadatas, {
-    element: (_node, component) => {
-      if (component) {
-        used.add(component);
-      }
-    },
-    directive: (_node, directive) => {
-      if (directive) {
-        used.add(directive);
+  // The local names of the scopes qualifying a tag or a directive, which the type-check code never references
+  const usedScopes = new Set<string>();
+  const use = (metadata: ComponentOrDirectiveMetadata | undefined) => {
+    if (metadata) {
+      used.add(metadata);
+      if (metadata.scope) {
+        usedScopes.add(metadata.scope.local);
       }
     }
-  });
+  };
+  walkTemplate(ast, metadatas, { element: (_node, component) => use(component), directive: (_node, directive) => use(directive) });
 
   let unused: UnusedImport[] | undefined;
   for (let i = 0; i < imports.length; i++) {
@@ -40,7 +41,7 @@ export function findUnusedImports(analysis: Pick<TemplateAnalysis, 'ast' | 'impo
   const importNodes = ast.filter((node): node is ImportNode => node.type === ASTNodeType.Import);
   for (let i = 0; i < symbols.length; i++) {
     const symbol = symbols[i];
-    if (!isSymbolUsed(analysis, symbol)) {
+    if (!(symbol.scope && usedScopes.has(symbol.local)) && !isSymbolUsed(analysis, symbol)) {
       unused ??= new Array<UnusedImport>();
       unused.push(toUnusedImport(importNodes.find(({ specifiers }) => specifiers.some(({ importedSpan }) => importedSpan.start === symbol.importedSpan.start))!.path, symbol));
     }

@@ -1,0 +1,26 @@
+@import { ButtonComponent } from '../../../shared/button/button.xd.component.ts'
+@import { CounterCardComponent } from './counter-card.xd.component.ts'
+@import { log } from './moved-card.log.ts'
+
+<div class="controls">
+  <ex-button disabled="{removed()}" (click)="move()">Move it with append()</ex-button>
+  <ex-button (click)="toggle()">
+    @if (removed()) {
+      Insert it again
+    } @else {
+      Take it out with remove()
+    }
+  </ex-button>
+  <ex-button (click)="clear()">Clear the log</ex-button>
+</div>
+<div class="columns">
+  <div #left class="column">
+    <ex-counter-card />
+  </div>
+  <div #right class="column"></div>
+</div>
+<ol class="log">
+  @for (line of log(); track line.id) {
+    <li>{ line.text }</li>
+  }
+</ol>

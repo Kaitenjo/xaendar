@@ -17,7 +17,7 @@ describe('typeCheckDefer', () => {
     expect(lines.map(({ text }) => text)).toEqual([
       'if (root.ready()) { }',
       '{',
-      '  let field!: (HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : HTMLElement);',
+      '  let field!: (globalThis.HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : globalThis.HTMLElement);',
       '  child;',
       '}',
       '{',

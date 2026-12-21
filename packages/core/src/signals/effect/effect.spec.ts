@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { CLEANUP, HEADER } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
+import { createEffect } from '../../models/effect/effect';
+import type { _ComponentRuntime } from '../../types/component-runtime.type';
+import { getActiveRuntime, setActiveRuntime } from '../../utils/active-runtime/active-runtime.util';
 import { _scope, clear, EMPTY_LAYOUT, refresh, update } from '../../utils/context/context.util';
 import { _bindEffect, effect } from './effect';
 
@@ -51,6 +54,29 @@ describe('effect', () => {
 
       expect(spy).toHaveBeenCalledWith(1);
       expect(spy).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps running after its run writes a State it reads through a computed', async () => {
+      const items = new Signal.State<number[]>([]);
+      const total = new Signal.Computed(() => items.get().length);
+      const seen = new Array<number>();
+      effect(() => {
+        const count = total.get();
+        seen.push(count);
+        if (count > 3) {
+          items.set(Signal.subtle.untrack(() => items.get()).slice(0, 3));
+        }
+      });
+
+      items.set([1, 2, 3, 4, 5]);
+      await flushMicrotasks();
+      items.set([1, 2, 3, 4, 5, 6]);
+      await flushMicrotasks();
+      items.set([1]);
+      await flushMicrotasks();
+
+      expect(seen).toEqual([0, 5, 6, 1]);
+      expect(items.get()).toEqual([1]);
     });
 
     it('batches multiple synchronous updates into a single re-run', async () => {
@@ -381,6 +407,32 @@ describe('effect', () => {
       expect(spy).toHaveBeenCalledTimes(1);
     });
 
+    it('stops re-running after disposal when created in the run of another effect, which it is no dependency of', async () => {
+      const other = new Signal.State(0);
+      const state = new Signal.State(0);
+      const outer = vi.fn();
+      const inner = vi.fn();
+      let disposeInner: () => void = () => undefined;
+      const disposeOuter = effect(() => {
+        outer(other.get());
+        disposeInner = effect(() => { inner(state.get()); });
+      });
+
+      state.set(1);
+      await flushMicrotasks();
+      expect(inner).toHaveBeenCalledTimes(2);
+      expect(outer).toHaveBeenCalledOnce();
+
+      disposeInner();
+      state.set(2);
+      await flushMicrotasks();
+      state.set(3);
+      await flushMicrotasks();
+
+      expect(inner).toHaveBeenCalledTimes(2);
+      disposeOuter();
+    });
+
     it('does nothing when called a second time', () => {
       const onCleanup = vi.fn();
       const dispose = effect(() => {}, { onCleanup });
@@ -388,6 +440,48 @@ describe('effect', () => {
       expect(() => dispose()).not.toThrow();
       expect(onCleanup).toHaveBeenCalledOnce();
     });
+  });
+
+  describe('runtime', () => {
+    /**
+     * Runs the test with the given effect creator as the one of the runtime in use, then puts the previous runtime back.
+     */
+    const withRuntime = (create: _ComponentRuntime['effect'], test: () => Promise<void> | void) => async () => {
+      const previous = getActiveRuntime();
+      setActiveRuntime({ effect: create } as _ComponentRuntime);
+      try {
+        await test();
+      } finally {
+        setActiveRuntime(previous);
+      }
+    };
+
+    const disposer = vi.fn();
+    const create = vi.fn(() => disposer);
+    it('is created through the runtime in use, which on the server creates no effect', withRuntime(create, () => {
+      const spy = vi.fn();
+      const options = { onCleanup: vi.fn() };
+
+      const dispose = effect(spy, options);
+      dispose();
+
+      expect(create).toHaveBeenCalledWith(spy, options);
+      expect(spy).not.toHaveBeenCalled();
+      expect(dispose).toBe(disposer);
+      expect(disposer).toHaveBeenCalledOnce();
+    }));
+
+    it('is disposed by its disposer when the runtime in use returns the effect itself', withRuntime(createEffect, async () => {
+      const state = new Signal.State(0);
+      const spy = vi.fn();
+      const dispose = effect(() => { spy(state.get()); });
+
+      dispose();
+      state.set(1);
+      await flushMicrotasks();
+
+      expect(spy).toHaveBeenCalledOnce();
+    }));
   });
 });
 

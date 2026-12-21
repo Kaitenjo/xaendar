@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives",
+    "internals"
+  ],
+  "en": "`sanitizeHtml` and `@@innerHtml` now sanitize in linear time, nesting at most 512 elements as browsers do, so a large or crafted HTML (tens of thousands of nested elements, a tag with thousands of attributes, a `srcset` full of commas) no longer blocks the browser or the server for seconds.",
+  "it": "`sanitizeHtml` e `@@innerHtml` ora sanificano in tempo lineare, annidando al massimo 512 elementi come fanno i browser, quindi un HTML grande o costruito ad arte (decine di migliaia di elementi annidati, un tag con migliaia di attributi, un `srcset` pieno di virgole) non blocca più il browser o il server per secondi."
+}

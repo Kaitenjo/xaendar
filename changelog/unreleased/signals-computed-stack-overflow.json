@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "A stack overflow inside nested computed signals no longer leaves a computation active for the life of the process, which made every signal read afterwards a dependency of a dead computed.",
+  "it": "Uno stack overflow dentro computed annidati non lascia più una computazione attiva per tutta la vita del processo, che rendeva ogni signal letto in seguito una dipendenza di un computed morto."
+}

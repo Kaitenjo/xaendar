@@ -1,7 +1,7 @@
-import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTriggerContext, type KeywordContext, parseExportParts, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
+import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTriggerContext, type KeywordContext, parseExportParts, parseImportStatements, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
 import { CSS_UNITS, KEY_MODIFIERS, toModelChangeEvent } from '@xaendar/internals';
 import { dirname } from 'node:path';
-import { forEachChild, type Identifier, isClassDeclaration, isImportDeclaration, isNamespaceImport, isVariableStatement, type Node, ScriptElementKind, type SourceFile, type Symbol, SymbolFlags, type TypeChecker } from 'typescript';
+import { type Declaration, forEachChild, type Identifier, isClassDeclaration, isImportDeclaration, isNamespaceImport, isVariableDeclaration, isVariableStatement, type Node, ScriptElementKind, type SourceFile, type Symbol, SymbolFlags, type TypeChecker } from 'typescript';
 import { analyzeCompletionTemplate, resolveExportCandidates, resolveImportCandidates, resolveModuleExports, resolveModuleMetadatas, resolveTemplateImports } from '../template-analysis/template-analysis';
 import type { ShimPosition } from '../types/shim-position.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
@@ -26,10 +26,10 @@ const STYLE_BINDING_RE = /^style\.([^.]*)(?:\.([^.]*))?$/;
 const KEY_EVENT_RE = /^key(?:down|up)\.((?:[^.]*\.)*)([^.]*)$/;
 
 /**
- * Matches the static value of an `exportparts` written up to an offset: the name of the attribute, the quote opening
- * its value, and its text so far, without the quote closing it.
+ * Matches the static value of an `exportparts` written up to an offset, also as `attr.exportparts` and in any case: the
+ * name of the attribute, the quote opening its value, and its text so far, without the quote closing it.
  */
-const EXPORT_PARTS_RE = /(?:^|[\s({])(exportparts)\s*=\s*(["'])([^"'{}]*)$/;
+const EXPORT_PARTS_RE = /(?:^|[\s({])((?:attr\.)?exportparts)\s*=\s*(["'])([^"'{}]*)$/i;
 
 /**
  * The detail of the completion of a content template, by the kind of the query reading it.
@@ -64,6 +64,7 @@ const KEYWORD_SNIPPETS: Readonly<Record<KeywordContext['keywords'][number], stri
   'try': '@try {\n\t$1\n} @catch (${2:error}) {\n\t$0\n}',
   'catch': '@catch (${1:error}) {\n\t$0\n}',
   'defer': '@defer (${1:idle}) {\n\t$0\n}',
+  'await': '@await ($1) {\n\t$0\n}',
   'loading': '@loading {\n\t$0\n}',
   'error': '@error (${1:error}) {\n\t$0\n}',
   'import': '@import { $2 } from \'$1\';',
@@ -93,7 +94,7 @@ const RETRIGGERING_TRIGGERS: ReadonlySet<TriggerContext['names'][number]> = new 
  * The keywords whose snippet starts on an expression or on the path of a module, which have completions of their own:
  * the completions are proposed there again once the snippet is inserted.
  */
-const RETRIGGERING_KEYWORDS: ReadonlySet<KeywordContext['keywords'][number]> = new Set(['if', 'else if', 'for', 'switch', 'import']);
+const RETRIGGERING_KEYWORDS: ReadonlySet<KeywordContext['keywords'][number]> = new Set(['if', 'else if', 'for', 'switch', 'await', 'import']);
 
 /**
  * The keywords of the blocks only a project rendering on the server can write, which the type-check rejects elsewhere,
@@ -452,17 +453,41 @@ export async function getTemplateSelectorCompletions(templatePath: string, sourc
   const candidates = await resolveImportCandidates(templatePath);
   if (candidates) {
     const templateDir = dirname(templatePath);
+    // The names the statements declare: a class named like one of them is imported under another name
+    const locals = new Set(parseImportStatements(source).flatMap(({ specifiers }) => specifiers.map(({ local }) => local)));
     for (let i = 0; i < candidates.length; i++) {
       const { fileName, metadata } = candidates[i];
       const { type, selector, className } = metadata;
       if (type === kind && !importedSelectors.has(selector)) {
         const path = toModulePath(templateDir, fileName);
-        completions.push({ name: toSelectorCompletion(metadata), kind, detail: `${className} - ${path}`, sortText: '1', replacementSpan: span, additionalEdits: [getImportInsertion(source, path, className)] });
+        completions.push({ name: toSelectorCompletion(metadata), kind, detail: `${className} - ${path}`, sortText: '1', replacementSpan: span, additionalEdits: [getImportInsertion(source, path, toImportedName(className, locals))] });
       }
     }
   }
 
   return completions;
+}
+
+/**
+ * Writes how a template imports a class: by its name, or under the first name its name followed by a number gives that
+ * the statements of the template do not declare, when they declare its name already (`Child as Child2`): a template
+ * declares a name once, and a tag finds its class by its selector, whatever its name.
+ *
+ * @param className - The name of the class.
+ * @param locals - The names the `@import` statements of the template declare.
+ * @returns The symbol to import.
+ */
+function toImportedName(className: string, locals: ReadonlySet<string>): string {
+  if (!locals.has(className)) {
+    return className;
+  }
+
+  let index = 2;
+  while (locals.has(`${className}${index}`)) {
+    index++;
+  }
+
+  return `${className} as ${className}${index}`;
 }
 
 /**
@@ -518,7 +543,7 @@ export async function getTemplateExportPartsCompletions(templatePath: string, so
   const value = match[3];
   const nameEnd = match.index + match[0].indexOf(match[1]) + match[1].length;
   const context = getBindingContext(source, nameEnd);
-  if (context?.kind !== 'attribute' || context.directive !== undefined || source.slice(context.span.start, nameEnd) !== 'exportparts') {
+  if (context?.kind !== 'attribute' || context.directive !== undefined || source.slice(context.span.start, nameEnd) !== match[1]) {
     return undefined;
   }
 
@@ -665,7 +690,8 @@ function getTemplateNames({ languageService, bodyLineOffset }: TemplateAnalysis,
 
 /**
  * Tells whether a variable in scope in the shim is a name the template declares: declared by the type-check body, and
- * not internal (named with `$$` or `__` first).
+ * not internal (named with `$$` or `__` first), nor the constant holding the member of the component the beginning of
+ * `$event` may name (`const $e = root.$e;`, see `typeCheckEvent`), which is a member, not a variable.
  *
  * @param symbol - The variable.
  * @param shimFile - The shim.
@@ -673,7 +699,18 @@ function getTemplateNames({ languageService, bodyLineOffset }: TemplateAnalysis,
  * @returns `true` for a name of the template.
  */
 function isTemplateName({ name, valueDeclaration }: Symbol, shimFile: SourceFile, bodyStart: number): boolean {
-  return valueDeclaration?.getSourceFile() === shimFile && valueDeclaration.getStart() >= bodyStart && !/^(\$\$|__)/.test(name);
+  return valueDeclaration?.getSourceFile() === shimFile && valueDeclaration.getStart() >= bodyStart && !/^(\$\$|__)/.test(name) && !isMemberConstant(valueDeclaration, name);
+}
+
+/**
+ * Tells whether a declaration of the shim is the constant holding the member of the component named like it.
+ *
+ * @param declaration - The declaration.
+ * @param name - The name it declares.
+ * @returns `true` for `const name = root.name`.
+ */
+function isMemberConstant(declaration: Declaration, name: string): boolean {
+  return isVariableDeclaration(declaration) && declaration.initializer?.getText() === `root.${name}`;
 }
 
 /**

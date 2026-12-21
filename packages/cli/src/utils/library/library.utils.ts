@@ -1,6 +1,6 @@
 import { isValidCustomElementName } from '@xaendar/internals';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { ResolvedLibrary } from '../../types/resolved-library.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
 import type { XaendarConfig } from '../../types/xaendar-config.type';
@@ -96,6 +96,75 @@ export function addLibraryPaths(text: string, library: WorkspaceLibrary): string
 }
 
 /**
+ * Tells whether a `tsconfig.json` leads the name of a library to its sources already, read as TypeScript reads it,
+ * comments and trailing commas included: the paths of a file {@link addLibraryPaths} cannot rewrite, added by hand.
+ *
+ * @param text - The content of the `tsconfig.json`.
+ * @param library - The library.
+ * @returns Whether its `compilerOptions.paths` maps the name of the library, and the name followed by a path; `false`
+ *   when it cannot be read.
+ */
+export function hasLibraryPaths(text: string, library: WorkspaceLibrary): boolean {
+  let tsconfig: { compilerOptions?: { paths?: object } } | null;
+  try {
+    tsconfig = JSON.parse(toPlainJson(text));
+  } catch {
+    return false;
+  }
+
+  const paths = tsconfig?.compilerOptions?.paths;
+  return !!paths && Object.keys(getLibraryPaths(library)).every(key => Object.hasOwn(paths, key));
+}
+
+/**
+ * Turns the content of a JSON file with comments and trailing commas, as a `tsconfig.json` may be, into plain JSON:
+ * what goes outside its strings is read, a `//` comment up to the end of its line, a `/* *\/` one up to its end, and a
+ * comma followed by nothing but a `}` or a `]`, whitespace and comments aside.
+ *
+ * @param text - The content.
+ * @returns The plain JSON.
+ */
+function toPlainJson(text: string): string {
+  let json = '';
+  // The index of a comma kept out until the next significant character tells whether it ends a list
+  let comma = -1;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (char === '/' && (text[i + 1] === '/' || text[i + 1] === '*')) {
+      const end = text[i + 1] === '/' ? text.indexOf('\n', i) : text.indexOf('*/', i + 2) + 1;
+      i = end <= 0 ? text.length : end;
+      continue;
+    }
+
+    if (/\s/.test(char)) {
+      json += char;
+      continue;
+    }
+
+    if (comma !== -1 && char !== '}' && char !== ']') {
+      json += ',';
+    }
+
+    comma = -1;
+    if (char === ',') {
+      comma = i;
+    } else if (char === '"') {
+      let end = i + 1;
+      while (end < text.length && text[end] !== '"') {
+        end += text[end] === '\\' ? 2 : 1;
+      }
+
+      json += text.slice(i, end + 1);
+      i = end;
+    } else {
+      json += char;
+    }
+  }
+
+  return json;
+}
+
+/**
  * Builds the paths of `tsconfig.json` leading the name of a library to its sources.
  *
  * @param library - The library.
@@ -107,10 +176,11 @@ export function getLibraryPaths({ name, folder }: WorkspaceLibrary): Record<stri
 }
 
 /**
- * Finds a library of the workspace of a project: the one named, by the name of its package or of its folder, or else
- * the one holding a directory.
+ * Finds a library of the workspace of a project: the one named, by the name of its package, or else of its folder (a
+ * folder may be named after the package of another library), or else the one holding a directory.
  *
- * Exits the process with code `1` when no library has the name given.
+ * Exits the process with code `1` when no library has the name given, or when it is not the name of a package but the
+ * one of the folder of several libraries.
  *
  * @param project - The project.
  * @param dir - The directory, looked up when no name is given.
@@ -118,25 +188,35 @@ export function getLibraryPaths({ name, folder }: WorkspaceLibrary): Record<stri
  * @returns The library with its paths resolved, `undefined` when no name is given and the directory belongs to none.
  */
 export function findProjectLibrary(project: XaendarProject, dir: string, name?: string): ResolvedLibrary | undefined {
-  const libs = project.config.libs;
-  if (libs) {
-    const names = Object.keys(libs);
-    for (let i = 0; i < names.length; i++) {
-      const { root, entry = DEFAULT_LIBRARY_ENTRY } = libs[names[i]];
-      const libraryRoot = resolve(project.dir, root);
-      const found = name === undefined ? isInside(dir, libraryRoot) : name === names[i] || name === basename(libraryRoot);
-      if (found) {
-        return { name: names[i], root: libraryRoot, entry: resolve(libraryRoot, entry) };
-      }
-    }
+  const libs = project.config.libs ?? {};
+  const names = Object.keys(libs);
+  if (name === undefined) {
+    const found = names.find(key => isInside(dir, resolve(project.dir, libs[key].root)));
+    return found === undefined ? undefined : resolveLibrary(project, found);
   }
 
-  if (name !== undefined) {
-    console.error(`✖  No library "${name}" in the libs of ${project.configPath}.`);
-    process.exit(1);
+  const found = Object.hasOwn(libs, name) ? [name] : names.filter(key => basename(resolve(project.dir, libs[key].root)) === name);
+  if (found.length === 1) {
+    return resolveLibrary(project, found[0]);
   }
 
-  return undefined;
+  console.error(found.length
+    ? `✖  "${name}" is the folder of several libraries in the libs of ${project.configPath}: name one by its package (${found.join(', ')}).`
+    : `✖  No library "${name}" in the libs of ${project.configPath}.`);
+  process.exit(1);
+}
+
+/**
+ * Resolves the paths of a library of the workspace of a project.
+ *
+ * @param project - The project.
+ * @param name - The name of the package of the library, a key of its `libs`.
+ * @returns The library with its paths resolved.
+ */
+function resolveLibrary(project: XaendarProject, name: string): ResolvedLibrary {
+  const { root, entry = DEFAULT_LIBRARY_ENTRY } = project.config.libs![name];
+  const libraryRoot = resolve(project.dir, root);
+  return { name, root: libraryRoot, entry: resolve(libraryRoot, entry) };
 }
 
 /**
@@ -165,7 +245,8 @@ export function addLibraryExport(entry: string, componentFile: string): void {
  */
 function isInside(dir: string, root: string): boolean {
   const path = relative(root, resolve(dir));
-  return !path.startsWith('..') && !isAbsolute(path);
+  // A folder of the library may start with two dots (..cache)
+  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
 }
 
 /**

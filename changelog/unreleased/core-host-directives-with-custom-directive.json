@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "An application declaring no custom directive no longer bundles the code of the host directives and of their form callbacks, which now comes with `CustomDirective`: about 5 KB less before compression.",
+  "it": "Un'applicazione che non dichiara direttive custom non include più nel bundle il codice delle host directive e delle loro callback dei form, che ora arriva con `CustomDirective`: circa 5 KB in meno prima della compressione."
+}

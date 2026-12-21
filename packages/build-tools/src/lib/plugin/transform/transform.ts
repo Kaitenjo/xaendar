@@ -1,9 +1,9 @@
 import { compile, ComponentMembers, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, TypeCheckResult } from '@xaendar/compiler';
-import { createShim, getLanguageService, registerRealFile } from '@xaendar/language-core';
+import { createShim, findExportName, getLanguageService, registerRealFile } from '@xaendar/language-core';
 import MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { createSourceFile, ScriptKind, ScriptTarget, type SourceFile } from 'typescript';
+import { createSourceFile, isClassDeclaration, isDecorator, ScriptKind, ScriptTarget, SyntaxKind, type SourceFile } from 'typescript';
 import type { HookHandler, Plugin } from 'vite';
 import { COMPONENT_TS_FILE_RE } from '../../costants/component-filename-regex';
 import { TS_FILE_RE } from '../../costants/ts-file-regex';
@@ -12,7 +12,10 @@ import { clearDependenciesForComponent, registerDependency } from '../../registr
 import { clearComponentToImports, registerImport } from '../../registry/import-registry/import-registry';
 import { clearMetadataForFile, registerMetadata } from '../../registry/metadata-registry/metadata-registry';
 import { clearStyleDependenciesForComponent, registerStyleDependency } from '../../registry/style-registry/style-registry';
+import { registerShim, removeShims } from '../../registry/shim-registry/shim-registry';
 import { registerTemplatePath, removeComponentPath } from '../../registry/template-registry/template-registry';
+import { registerTransformedFile } from '../../registry/transform-registry/transform-registry';
+import type { RenderRegistration } from '../../types/render-registration.type';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { resolvePosixPath } from '../../utils/path/path.utils';
@@ -43,6 +46,13 @@ import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifi
  * is type-checked: for the rendering on the server, a component registers its modules compiled for the server via
  * `_defineServerRender`, and nothing is type-checked, since the environment of the browser checks the same files.
  *
+ * Under Vitest, the browser (happy-dom, browser mode) of a project or library rendering on the server registers both on
+ * each class of a component rendering there: `_defineRender` with its modules, then `_defineServerRender` with the
+ * modules compiled for the server (the `server` flag of their ids, see `createTemplateModuleSpecifier`), so that a spec
+ * renders the component into HTML and hydrates that HTML. The registries are distinct (core's and the one of
+ * `@xaendar/ssr`): each side reads its own. Nothing changes outside Vitest, nor in its server environment (a spec file of
+ * the `node` environment), which registers the render of the server alone.
+ *
  * In the build of a project rendering on the server, the module of the static components is checked as any other one,
  * then compiled for the browser to the imports of the components they render: their classes are not defined, and their
  * elements stay the HTML of the server.
@@ -52,6 +62,22 @@ import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifi
  */
 export function createTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
   return async function transform(this, code, componentPath) {
+    // A virtual module of another plugin (`\0virtual:thing.ts`) is no file of the project
+    if (componentPath.startsWith('\0')) {
+      return null;
+    }
+
+    const queryIndex = componentPath.indexOf('?');
+    // The dev server transforms a file for the environment evaluating it, whatever the query of its module
+    if (!state.isBuild) {
+      registerTransformedFile(this.environment.name, queryIndex === -1 ? componentPath : componentPath.slice(0, queryIndex));
+    }
+
+    // A module read with a query (`App.vue?vue&lang.ts`) is not the file: its source cannot be read from the disk
+    if (queryIndex !== -1) {
+      return null;
+    }
+
     const strategy = state.strategies[this.environment.config.consumer];
     // The dev server serves the file at once, its type-check reporting the errors a moment later (see TypeCheckQueue)
     if (!state.isBuild && strategy.typeCheck && TS_FILE_RE.test(componentPath)) {
@@ -122,8 +148,16 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
     clearMetadataForFile(componentPath);
     clearComponentToImports(componentPath);
     clearStyleDependenciesForComponent(componentPath);
-    clearDependenciesForComponent(componentPath);
     removeComponentPath(componentPath);
+    /*
+      The shims of the classes the file no longer declares, and the dependencies of the component: the environment of
+      the server checks no template, so it keeps the ones the check of the browser registered (the files of the types
+      it reads), which it would not register again; the files of the base classes it registers are the same
+    */
+    if (strategy.typeCheck) {
+      clearDependenciesForComponent(componentPath);
+      removeShims(componentPath);
+    }
 
     /*
       Parsed once from the ORIGINAL (pre-injection) text and shared across every
@@ -134,6 +168,13 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
     const magicString = new MagicString(code);
 
     const moduleImports = new Map<string, string>();
+    /*
+      Under Vitest the browser registers the render of the server too, on the same class, imported under another name
+      from the modules compiled for the server: a spec renders the component into HTML, then hydrates that HTML
+    */
+    const serverRegistration: RenderRegistration | undefined = state.specServerRender && ssr && !strategy.server && state.strategies.server.server
+      ? { ...state.strategies.server.registration, renderName: 'serverRender' }
+      : undefined;
     for (const [className, metadata] of metadatas.entries()) {
       const { styleUrls, templateUrl } = metadata;
       // A selector can be defined only once at runtime: it must not be shared with any other component
@@ -256,7 +297,11 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
       }
 
       try {
-        injectTemplate(magicString, jsSourceFile, moduleImports, className, createTemplateModuleSpecifier(templatePath, componentMembers.reactiveMembers, componentMembers.shadowingMembers), strategy.registration, styleModuleSpecifiers.length ? styleModuleSpecifiers : undefined);
+        const { reactiveMembers, shadowingMembers } = componentMembers;
+        injectTemplate(magicString, jsSourceFile, moduleImports, className, createTemplateModuleSpecifier(templatePath, reactiveMembers, shadowingMembers), strategy.registration, styleModuleSpecifiers.length ? styleModuleSpecifiers : undefined);
+        if (serverRegistration) {
+          injectTemplate(magicString, jsSourceFile, moduleImports, className, createTemplateModuleSpecifier(templatePath, reactiveMembers, shadowingMembers, true), serverRegistration, stylePaths.length ? stylePaths.map(path => createStyleModuleSpecifier(path, true)) : undefined);
+        }
       } catch (err) {
         state.logError(err, `Failed to inject template into component - ${componentPath}`);
         return fail();
@@ -269,7 +314,9 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
 
       registerRealFile(componentPath);
 
-      const shim = createShim(new Map([[componentPath, [className]]]), typecheckBody);
+      // A default export, or one renaming the class, is imported by the shim under its name
+      const shim = createShim(new Map([[componentPath, [{ name: className, exportName: findExportName(tsSource, metadata.typescriptNodes.klass) ?? className }]]]), typecheckBody);
+      registerShim(componentPath, shim.path);
       const check: TemplateTypeCheck = { componentPath, templatePath, templateSource, shimPath: shim.path, bodyLineOffset: shim.bodyLineOffset, typeCheck: typecheckBody };
       /*
         N.B. Deliberate, for speed: a build (outside of the watch mode, which watches the files each check reads) leaves
@@ -320,10 +367,10 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
 
     const renderedModules = strategy.server ? undefined : state.staticComponents?.modules.get(componentPath);
     if (renderedModules) {
-      return { code: generateStaticModule(renderedModules), map: { mappings: '' } };
+      return { code: generateStaticModule(renderedModules, metadatas.values()), map: { mappings: '' } };
     }
 
-    fixDecoratorExport(magicString, code);
+    fixDecoratorExport(magicString, jsSourceFile);
 
     return {
       code: magicString.toString(),
@@ -386,22 +433,35 @@ function injectDirectiveDevSources(magicString: MagicString, jsSourceFile: Sourc
 }
 
 /**
- * Reorders a decorator emitted before `export` (`export @Foo class X {}`) to
- * after it (`@Foo\nexport class X {}`). Operates on the shared `MagicString`
- * via `overwrite()`, keyed off offsets found by scanning the ORIGINAL
- * (pre-injection) `code`, so the inserted newline is properly reflected in
- * the final sourcemap instead of silently shifting every following line.
+ * Moves the decorators of a class declared after its `export` (`export @Foo class X {}`, `export default @Foo class`)
+ * before it (`@Foo\nexport class X {}`). Reads the declarations of the module, never its text: a string or a comment
+ * holding such words stays as written. Edits the shared `MagicString` at offsets of the code it wraps, so that the
+ * line inserted is reflected in the source map instead of shifting every following line.
  *
  * @param s - The `MagicString` wrapping the whole component file.
- * @param code - The ORIGINAL (pre-injection) source of the component file.
+ * @param jsSourceFile - The code of the file, transpiled by Babel, which `s` wraps.
  */
-function fixDecoratorExport(s: MagicString, code: string): void {
-  const regex = /^export\s+(@\w+[\s\S]*?)\s+(class\s)/gm;
-  let match: RegExpExecArray | null;
+function fixDecoratorExport(s: MagicString, jsSourceFile: SourceFile): void {
+  const statements = jsSourceFile.statements;
+  for (let i = 0; i < statements.length; i++) {
+    const statement = statements[i];
+    const modifiers = isClassDeclaration(statement) ? statement.modifiers : undefined;
+    if (modifiers?.[0].kind !== SyntaxKind.ExportKeyword) {
+      continue;
+    }
 
-  while ((match = regex.exec(code)) !== null) {
-    const start = match.index;
-    const end = start + match[0].length;
-    s.overwrite(start, end, `${match[1]}\nexport ${match[2]}`);
+    const first = modifiers[1]?.kind === SyntaxKind.DefaultKeyword ? 2 : 1;
+    let last = first;
+    while (last < modifiers.length && isDecorator(modifiers[last])) {
+      last++;
+    }
+
+    if (last > first) {
+      // JavaScript has no other modifier: the `class` keyword follows the decorators
+      const classStart = statement.getChildren(jsSourceFile).find(child => child.kind === SyntaxKind.ClassKeyword)!.getStart(jsSourceFile);
+      s.remove(modifiers[0].getStart(jsSourceFile), modifiers[first].getStart(jsSourceFile));
+      s.remove(modifiers[last - 1].end, classStart);
+      s.prependRight(classStart, first === 2 ? '\nexport default ' : '\nexport ');
+    }
   }
 }

@@ -22,6 +22,20 @@ const text: Token = { type: TokenType.TEXT, parts: ['x'], span: { start: 24, end
 
 describe('parseConditionalBinding', () => {
   describe('@if', () => {
+    it('counts each branch, nested in the one before it in the type-check, so that a chain of thousands stops at the depth', () => {
+      const chain = (count: number): string => `<div @if (a) { title="0" }${' @else if (b) { title="1" }'.repeat(count)} @else { title="2" }></div>`;
+      expect(() => parse(chain(509))).not.toThrow();
+
+      // The element, the binding and the branches before it enclose the 511th @else if
+      const start = '<div @if (a) { title="0" }'.length + 510 * ' @else if (b) { title="1" }'.length + 1;
+      expect(() => parse(chain(3000))).toThrow(expect.objectContaining({
+        detail: 'The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template',
+        span: { start, end: start + '@else if '.length }
+      }));
+      // Once the binding is parsed, its branches no longer count: the elements after it nest as deep as at the start
+      expect(() => parse(`${chain(509)}${'<b>'.repeat(512)}${'</b>'.repeat(512)}`)).not.toThrow();
+    });
+
     it('parses the attributes, events and nested conditional bindings of a branch', () => {
       const [node] = parse('<div @if (cond()) { title="x" (click)="f()" @if (inner()) { id="y" } }></div>');
       const [binding] = node.conditionalBindings as IfBindingNode[];
@@ -190,9 +204,17 @@ describe('parseConditionalBinding', () => {
     expect(() => parseTokens(ifToken, condition, blockOpen)).toThrow('Unexpected EOF in conditional binding');
   });
 
-  it('throws on a misplaced flow-control keyword', () => {
-    expect(() => parse('<div @if (a()) { @else { title="x" } }></div>')).toThrow('Unexpected ELSE in conditional binding');
-    expect(() => parse('<div @if (a()) { @case (1) { title="x" } }></div>')).toThrow('Unexpected CASE in conditional binding');
+  it.each([
+    ['@else', '<div @if (a()) { @else { title="x" } }></div>', 'must follow the block of an @if or of an @else if'],
+    ['@else if', '<div @if (a()) { title="x" @else if (b) { title="y" } }></div>', 'must follow the block of an @if or of an @else if'],
+    ['@else', '<div @switch (a) { @case (1) { @if (b) { x="1" } y="2" @else { x="2" } } }></div>', 'must follow the block of an @if or of an @else if'],
+    ['@case', '<div @if (a()) { @case (1) { title="x" } }></div>', 'must be written inside the braces of a @switch'],
+    ['@default', '<div @switch (a) { @case (1) { @default { title="x" } } }></div>', 'must be written inside the braces of a @switch'],
+    ['@else', '<div @@dir(@if (a) { @else { x="2" } })></div>', 'must follow the block of an @if or of an @else if']
+  ])('rejects %s among the bindings of a branch, going on with no conditional binding, on the keyword', (keyword, template, reason) => {
+    const start = template.lastIndexOf(keyword);
+
+    expect(() => parse(template)).toThrow(expect.objectContaining({ detail: `${keyword} ${reason}`, span: { start, end: start + keyword.length + 1 } }));
   });
 
   it('locates the conditions and the matched values in the template', () => {

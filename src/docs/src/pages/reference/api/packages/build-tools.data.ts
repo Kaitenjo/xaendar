@@ -42,7 +42,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         {
           name: 'ssr',
           group: 'options',
-          signature: 'ssr?: { readonly entry: string; readonly staticComponents?: boolean }',
+          signature: 'ssr?: { readonly entry: string; readonly staticComponents?: boolean; readonly origin?: string }',
           snippets: [SSR_VITE_CONFIG, 'tools/ssr-xaendar.json', 'tools/ssr-static-components.json']
         },
         {
@@ -77,6 +77,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         '  readonly ssr?: {',
         '    readonly entry: string;',
         '    readonly staticComponents?: boolean;',
+        '    readonly origin?: string;',
         '  };',
         '  readonly staticReport?: boolean;',
         '};'
@@ -105,7 +106,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         {
           name: 'ssr',
           group: 'options',
-          signature: 'readonly ssr?: { readonly entry: string; readonly staticComponents?: boolean }'
+          signature: 'readonly ssr?: { readonly entry: string; readonly staticComponents?: boolean; readonly origin?: string }'
         },
         {
           name: 'staticReport',
@@ -123,6 +124,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         '  readonly name: string;',
         '  readonly root: string;',
         '  readonly entry?: string;',
+        '  readonly entries?: Readonly<Record<string, string>>;',
         '  readonly outDir: string;',
         '  readonly ssr?: boolean;',
         '  readonly customElements?: readonly string[];',
@@ -147,6 +149,11 @@ export const BUILD_TOOLS_API: ApiPackage = {
           name: 'entry',
           group: 'options',
           signature: 'readonly entry?: string'
+        },
+        {
+          name: 'entries',
+          group: 'options',
+          signature: 'readonly entries?: Readonly<Record<string, string>>'
         },
         {
           name: 'outDir',
@@ -185,7 +192,8 @@ export const BUILD_TOOLS_API: ApiPackage = {
         }
       ],
       usage: [
-        { key: 'package', snippets: ['api/build-tools/library-package.txt'] }
+        { key: 'package', snippets: ['api/build-tools/library-package.txt'] },
+        { key: 'entries', snippets: ['api/build-tools/library-entries.json'] }
       ],
       guides: ['tools/build', 'tools/cli']
     }

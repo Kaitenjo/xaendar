@@ -67,16 +67,28 @@ export class DocsSearchComponent extends CustomElement {
    */
   public readonly results = computed(() => this._computeResults());
   /**
+   * Whether the list of the results is shown: the field then controls it, and its active option is the one the arrow
+   * keys move to. The text saying that nothing matches is not a list.
+   */
+  public readonly listed = computed(() => this.expanded() && this.query() !== '' && this.results().length > 0);
+  /**
    * The data of the API reference, `undefined` until its module is loaded: it is loaded the first time the field is
    * used, not with the top bar.
    */
   private readonly _apiData = signal<typeof ApiData | undefined>(undefined);
 
   /**
-   * Focuses the search field when `/` is pressed outside of a text field.
+   * Focuses the search field when `/` is pressed outside of a text field. The key is read from `event.key`, whatever
+   * Shift says: on many keyboards (Italian, German…) `/` is typed with it, which a `keydown./` filter would refuse.
+   *
+   * @param event - The `keydown` event of the document.
    */
-  @HostListener('document:keydown.slash')
+  @HostListener('document:keydown')
   public onDocumentKeydown(event: KeyboardEvent): void {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+
     const target = event.composedPath()[0];
     const typing = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
     if (!typing) {
@@ -142,12 +154,28 @@ export class DocsSearchComponent extends CustomElement {
   }
 
   /**
+   * Opens a result clicked with the main button and no modifier key in this tab. The link keeps the others: Ctrl, Cmd or
+   * Shift open it in a new tab or window, the middle button too, and the right button opens its menu. The result does
+   * not navigate on `mousedown`, which every button fires: it only cancels it, so that the field keeps the focus and the
+   * list stays shown until the click or the menu acts on the link.
+   *
+   * @param event - The `click` event of the result.
+   * @param target - The path of the page of the result.
+   */
+  public onResultClick(event: MouseEvent, target: string): void {
+    if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      this.go(target);
+    }
+  }
+
+  /**
    * Displays a page and clears the search.
    *
    * @param target - The path of the page.
    */
   public go(target: string): void {
-    this.router.navigate(target);
+    void this.router.navigate(target);
     this._reset();
   }
 

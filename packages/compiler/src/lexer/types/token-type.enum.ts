@@ -174,6 +174,10 @@ export enum TokenType {
    */
   CAST,
   /**
+   * Opening keyword of an `@await` block, e.g. `@await` in `@await (user) { … }`.
+   */
+  AWAIT,
+  /**
    * Sentinel token emitted when the end of the input is reached.
    */
   EOF

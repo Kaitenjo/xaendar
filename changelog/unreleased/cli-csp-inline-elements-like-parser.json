@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd prerender` now finds the inline `<style>` and `<script>` elements of a page as the HTML parser does, so that a comment, a `>` or `src=` inside an attribute value, or a custom element such as `<style-guide>` no longer leaves a real inline style or script without its hash in the Content Security Policy, blocked by the browser.",
+  "it": "`xd prerender` ora trova gli elementi `<style>` e `<script>` inline di una pagina come fa il parser HTML: un commento, un `>` o un `src=` dentro il valore di un attributo, o un custom element come `<style-guide>`, non lasciano più uno style o uno script inline vero senza il suo hash nella Content Security Policy, bloccato dal browser."
+}

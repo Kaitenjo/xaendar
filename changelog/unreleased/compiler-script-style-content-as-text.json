@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "The content of `<script>` and `<style>` is now read as text, so a template holding one always gets the error saying that the element cannot be written in a template, instead of an unrelated error such as \"Unknown flow-control keyword\" for `<style>@media … { }</style>`.",
+  "it": "Il contenuto di `<script>` e `<style>` ora viene letto come testo, così un template che ne contiene uno riceve sempre l'errore che spiega che l'elemento non si può scrivere in un template, invece di un errore estraneo come \"Unknown flow-control keyword\" per `<style>@media … { }</style>`."
+}

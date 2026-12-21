@@ -24,6 +24,32 @@ describe('ServerElement', () => {
     expect(element.isConnected).toBe(true);
   });
 
+  it('reflects into their attributes the properties a browser reflects, and the camelCase properties of its style', () => {
+    const element = new ServerElement();
+    element.id = 'menu';
+    element.className = 'open wide';
+    element.title = 'Menu';
+    element.lang = 'it';
+    element.dir = 'rtl';
+    element.slot = 'end';
+    element.hidden = true;
+    const style = element.style as unknown as Record<string, string>;
+    style.display = 'none';
+    style.webkitUserSelect = 'none';
+
+    expect(element.getAttributeNames()).toEqual(['id', 'class', 'title', 'lang', 'dir', 'slot', 'hidden', 'style']);
+    expect([element.id, element.className, element.title, element.lang, element.dir, element.slot, element.hidden]).toEqual(['menu', 'open wide', 'Menu', 'it', 'rtl', 'end', true]);
+    expect(element.getAttribute('style')).toBe('display: none; -webkit-user-select: none;');
+    expect(style.display).toBe('none');
+
+    element.hidden = false;
+    style.display = '';
+    expect(element.hasAttribute('hidden')).toBe(false);
+    expect(element.getAttribute('style')).toBe('-webkit-user-select: none;');
+    expect(new ServerElement().id).toBe('');
+    expect(new ServerElement().className + new ServerElement().title + new ServerElement().lang + new ServerElement().dir + new ServerElement().slot).toBe('');
+  });
+
   it('writes the attributes as strings, a new one after the others, an existing one in its place', () => {
     const element = new ServerElement();
     element.setAttribute('title', 'a');
@@ -72,6 +98,50 @@ describe('ServerElement', () => {
     expect(element.toggleAttribute('disabled', true)).toBe(true);
     expect(element.toggleAttribute('disabled')).toBe(false);
     expect(element.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('writes the changes of its style and of its classes when the attribute is read, the attribute keeping the place of the first change', () => {
+    const element = new ServerElement();
+    element.setAttribute('id', 'a');
+    element.style.setProperty('color', 'red');
+    element.classList.add('b');
+    element.setAttribute('title', 't');
+    element.style.setProperty('width', '1px');
+    element.classList.add('c');
+
+    expect(element.getAttributeNames()).toEqual(['id', 'style', 'class', 'title']);
+    expect(element.getAttribute('style')).toBe('color: red; width: 1px;');
+    expect(element.getAttribute('class')).toBe('b c');
+    element.style.setProperty('color', 'blue');
+    expect(element.style.cssText).toBe('color: blue; width: 1px;');
+  });
+
+  it('drops the changes of its style and of its classes not written yet when the attribute is written or removed', () => {
+    const element = new ServerElement();
+    element.style.setProperty('color', 'red');
+    element.setAttribute('style', 'top: 0');
+    element.classList.add('a');
+    element.removeAttribute('class');
+
+    expect(element.getAttribute('style')).toBe('top: 0');
+    expect(element.style.getPropertyValue('top')).toBe('0');
+    expect(element.hasAttribute('class')).toBe(false);
+    expect(element.classList.contains('a')).toBe(false);
+  });
+
+  it('sets the properties of a style of many declarations in a time linear in their number', () => {
+    const element = new ServerElement();
+    element.setAttribute('style', Array.from({ length: 4_000 }, (_, i) => `--v${i}: ${i}px`).join('; '));
+    const started = performance.now();
+    for (let i = 0; i < 4_000; i++) {
+      const { style } = element;
+      if (style.getPropertyValue(`--v${i}`) !== `${i + 1}px` || style.getPropertyPriority(`--v${i}`)) {
+        style.setProperty(`--v${i}`, `${i + 1}px`);
+      }
+    }
+
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(element.getAttribute('style')!.startsWith('--v0: 1px; --v1: 2px;')).toBe(true);
   });
 
   it('listens to no event and dispatches none', () => {

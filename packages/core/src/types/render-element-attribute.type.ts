@@ -33,10 +33,13 @@ export type RenderElementAttribute = BindingSite & {
    */
   readonly shared?: true;
   /**
-   * Set on an attribute holding URLs bound to an expression: the runtime checks its value as the `security` of the
-   * project asks (see `_checkUrl`), the compiler carrying no option of its own. Left out for the others.
+   * Set on an attribute holding URLs bound to an expression: the function checking its value as the `security` of the
+   * project asks (`_checkUrl`), the compiler carrying no option of its own. Left out for the others.
+   *
+   * N.B. Deliberate, for the size of the bundles: the function, never a flag, so that only the templates binding a URL
+   * link the checks into the bundle.
    */
-  readonly url?: true;
+  readonly url?: (name: string, value: unknown, resource?: boolean) => unknown;
   /**
    * Set, with `url`, on an attribute loading a resource into the page (the `src` of an `<iframe>`…) bound to an
    * expression: the runtime checks the origin of the resource too (see `_checkUrl`). Left out for the others.

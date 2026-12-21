@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "core"
+  ],
+  "en": "`whenStable()` of `@xaendar/core/testing`, and `fixture.whenStable()`, now wait for the `resource()`s loading, and for what their values update in turn, so that a spec reads the data a component loads without waiting for it by hand. A run superseded or aborted is not waited for. `whenStable({ resources: false })` waits only for the effects, to read the state a resource shows while it loads.",
+  "it": "`whenStable()` di `@xaendar/core/testing`, e `fixture.whenStable()`, ora aspettano le `resource()` in caricamento, e ciò che i loro valori aggiornano a loro volta, così una spec legge i dati che un componente carica senza aspettarli a mano. Un'esecuzione superata o annullata non viene aspettata. `whenStable({ resources: false })` aspetta solo gli effect, per leggere lo stato che una risorsa mostra mentre carica."
+}

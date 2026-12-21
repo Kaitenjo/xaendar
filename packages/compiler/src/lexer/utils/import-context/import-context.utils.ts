@@ -1,17 +1,22 @@
 import type { ImportContext } from '../../types/import-context.type';
 import { TokenType } from '../../types/token-type.enum';
 import type { ImportToken } from '../../types/tokens/import-token.type';
-import { lexImportHeader } from '../import-header/import-header.utils';
+import { IDENTIFIER_PART } from '../chars/chars.utils';
+import { findOpeningBrace, lexImportHeader } from '../import-header/import-header.utils';
 
 /**
  * What precedes the cursor in the specifier it is in: the name being written, with nothing else before it.
  */
-const SYMBOL_BEFORE = /^\s*([\w$]*)$/;
+const SYMBOL_BEFORE = new RegExp(`^\\s*(${IDENTIFIER_PART}*)$`, 'u');
 
 /**
- * The end of the part of a symbol following the cursor: the first character that cannot be in a name, or the end of the text.
+ * What follows the cursor in the name being written: the characters that can be in a name, up to the first that cannot
+ * or the end of the text, read by code point so that a character outside the basic plane is never split.
+ *
+ * N.B. Matched from the cursor, not searched: V8 tries a pattern matching nothing (`(?!…)`) between the two halves of
+ * such a character too, where it ends the name.
  */
-const SYMBOL_END = /[^\w$]|$/;
+const SYMBOL_AFTER = new RegExp(`^${IDENTIFIER_PART}*`, 'u');
 
 /**
  * Tells whether a symbol is being written between the braces of an `@import` statement at an offset of a template.
@@ -41,8 +46,8 @@ export function getImportContext(source: string, offset: number): ImportContext 
         break;
 
       case TokenType.IMPORT_PATH: {
-        // Nothing but spaces separates the keyword from the opening brace, which the span of the first specifier starts before
-        const braceStart = source.indexOf('{', specifiers[0].span.start);
+        // The span of the first specifier starts before the opening brace, after the keyword
+        const braceStart = findOpeningBrace(source, specifiers[0]);
         if (braceStart < offset && offset <= specifiers[specifiers.length - 1].span.end) {
           return toImportContext(source, offset, braceStart, specifiers, token.parts[0]);
         }
@@ -82,5 +87,5 @@ function toImportContext(source: string, offset: number, braceStart: number, spe
     .filter((_specifier, index) => index !== current)
     .map(({ parts: [specifier] }) => specifier.split(/\s+as\s+/)[0].trim())
     .filter(name => name.length > 0);
-  return { path, span: { start: offset - partial.length, end: offset + source.slice(offset).search(SYMBOL_END) }, imported };
+  return { path, span: { start: offset - partial.length, end: offset + SYMBOL_AFTER.exec(source.slice(offset))![0].length }, imported };
 }

@@ -6,8 +6,25 @@ import { NativeFieldTarget } from '../../models/native-field-target/native-field
 import type { FormError } from '../../types/form-error.type';
 import type { FormFieldTarget } from '../../types/form-field-target.type';
 import type { FormValidator } from '../../types/form-validator.type';
+import type { NativeFormField } from '../../types/native-form-field.type';
 import { findFormErrors, isNativeFormField, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS } from '../../utils/form-field/form-field.utils';
 import { FormAssociatedDirective } from '../form-associated/form-associated.directive';
+
+/**
+ * Finds the `FormAssociatedDirective` among the host directives of a component, a subclass of it included.
+ *
+ * @param element - The component.
+ * @returns The directive, `undefined` when it declares none.
+ */
+function findBridge(element: CustomElement): FormAssociatedDirective | undefined {
+  for (const directive of element.hostDirectives.values()) {
+    if (directive instanceof FormAssociatedDirective) {
+      return directive;
+    }
+  }
+
+  return undefined;
+}
 
 /**
  * Gives a field of a form the states and the validators of Angular's `ngModel` and `formControl`: `untouched`,
@@ -20,12 +37,17 @@ import { FormAssociatedDirective } from '../form-associated/form-associated.dire
  * join the ones the field finds itself, the constraints of a native field (`required`, `minlength`, `type="email"`…,
  * with the message of the browser) or the validators of the component, in `errors`; to the browser they go as the
  * custom error of a native field (`setCustomValidity()`) or as the custom errors of the component, so the form blocks
- * the submission and `:invalid` matches.
+ * the submission and `:invalid` matches. A disabled field, by its own attribute or by a `<fieldset>`, has no errors and
+ * is valid, as the browser leaves it out of the validation.
  *
  * The field is touched when the user leaves it (`focusout`), as Angular's on `blur`, and dirty as soon as the user
  * changes its value, an `input` or `change` event, even to the same value or back to the first one; both are reset with
- * the form. A component also has them as custom states for CSS (`:state(touched)`, `:state(dirty)`); a native field has
- * `:user-invalid` already. On the server there are no effects nor events: it does nothing there.
+ * the form owning the field at the reset: the one holding it, the one its `form` attribute names, rendered after it or
+ * not, or the one it was moved into. A field moved by code into another shadow root no longer hears the resets, unless
+ * moved with the component holding it, removed then inserted with the DOM APIs. A
+ * component also has them as custom states for CSS (`:state(touched)`, `:state(dirty)`), removed when the directive
+ * stops; a native field has `:user-invalid` already. On the server there are no effects nor events: it does nothing
+ * there, past refusing an element that is no field.
  *
  * @example
  * ```html
@@ -61,8 +83,9 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   public readonly valid: ReadonlySignal<boolean>;
   /**
    * Every error of the field: the one of the constraints of a native field or the ones of the validators of a
-   * component first, then the ones of `validators`, each by name with its message; none when the value passes. The
-   * browser shows the message of the first one only.
+   * component first, then the ones of `validators`, each by name with its message; none when the value passes, nor
+   * while the field is disabled, which the browser leaves out of the validation. The browser shows the message of the
+   * first one only.
    */
   public readonly errors: ReadonlySignal<readonly FormError[]>;
   /**
@@ -90,10 +113,23 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
    */
   private _target!: FormFieldTarget;
   /**
-   * Listens to the reset of the form: the form fires `reset` before resetting its fields, so the field is read once the
-   * reset is done.
+   * The document or the shadow root holding the element when the directive started, or when the component holding it
+   * was inserted again, where its form lives: listened to for the resets, since `reset` is not composed.
    */
-  private readonly _onReset = (): void => queueMicrotask(() => this._reset());
+  private _root!: Node;
+  /**
+   * Listens to the resets of the forms of the root, in the capture phase, and takes the one of the form owning the field
+   * now: the form fires `reset` before resetting its fields, so the field is read once the reset is done, in a task: a
+   * reset the user starts runs the microtasks between the listeners and the reset of the fields. Only the reset of the
+   * form itself counts, if no listener cancelled it: a `reset` bubbling from an element of the form, the one of another
+   * form, or one cancelled, resets nothing. The owner is read as the event is dispatched, when it cannot change, so that
+   * the other resets queue no task.
+   */
+  private readonly _onReset = (event: Event): void => {
+    if (event.target === this._target.form) {
+      setTimeout(() => !event.defaultPrevented && this._reset());
+    }
+  };
 
   /**
    * Creates the directive, exposing the state signals without their `set` (see `Signal.asReadonly`): the ones the
@@ -108,23 +144,30 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
-   * Chooses the field the directive works on, starts following its validity and listens to the reset of its form.
+   * Chooses the field the directive works on, starts following its validity and listens to the resets of the forms of
+   * its root.
    *
-   * @throws When the element is neither a native field nor a component declaring `FormAssociatedDirective`.
+   * @throws When the element is neither a native field nor a component declaring `FormAssociatedDirective`, or a
+   *   subclass of it.
    */
   public onInit(): void {
     const element = this.element;
-    const bridge = element instanceof CustomElement ? element.hostDirectives.get(FormAssociatedDirective) : undefined;
-    if (bridge) {
-      this._target = new ComponentFieldTarget(bridge);
-    } else if (isNativeFormField(element)) {
-      this._target = new NativeFieldTarget(element);
-    } else {
+    const bridge = element instanceof CustomElement ? findBridge(element) : undefined;
+    if (!bridge && !isNativeFormField(element)) {
       throw new Error(`FormFieldDirective is applied to <${element.localName}>, which is neither a native field (<input>, <select>, <textarea>) nor a component declaring FormAssociatedDirective among its host directives`);
     }
 
+    // The server, whose DOM has no MutationObserver nor getRootNode, runs no effect nor listener: nothing to follow there
+    if (typeof MutationObserver === 'undefined') {
+      return;
+    }
+
+    this._target = bridge ? new ComponentFieldTarget(bridge) : new NativeFieldTarget(element as NativeFormField);
+
+    // Listened to before the validation runs, so that onDestroy finds the root even when a validator throws
+    this._root = element.getRootNode();
+    this._root.addEventListener('reset', this._onReset, true);
     this.effect(() => this._validate());
-    this._target.form?.addEventListener('reset', this._onReset);
   }
 
   /**
@@ -159,12 +202,14 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
 
   /**
    * Validates the field: its own errors, then the ones of the validators for its value, which it shows the browser
-   * with its own ones.
+   * with its own ones. A field the browser does not validate, disabled by its own attribute or by a `<fieldset>`, has
+   * none, as its `validationMessage` and the errors of Angular's disabled control: it blocks no submission.
    */
   private _validate(): void {
     const target = this._target;
-    const own = target.ownErrors();
-    const found = findFormErrors(this.validators(), target.value());
+    const validated = target.willValidate();
+    const own = validated ? target.ownErrors() : NO_FORM_ERRORS;
+    const found = validated ? findFormErrors(this.validators(), target.value()) : NO_FORM_ERRORS;
     target.setCustomErrors(found);
     const errors = joinFormErrors(own, found);
     this._errors.set(errors);
@@ -192,10 +237,43 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
-   * Stops listening to the form, and removes the errors the directive gave the field.
+   * Stops listening to the resets and following the field as the component holding it is removed with the DOM APIs: the
+   * root, which may stay in the document, would hold the directive. Nothing to stop when `onInit` threw or followed
+   * nothing, on the server.
+   */
+  public onDisconnect(): void {
+    const target = this._target as FormFieldTarget | undefined;
+    if (target) {
+      this._root.removeEventListener('reset', this._onReset, true);
+      target.suspend?.();
+    }
+  }
+
+  /**
+   * Listens again to the resets of the root holding the field, maybe another one, and follows it again, as the component
+   * holding it is inserted again.
+   */
+  public onConnect(): void {
+    const target = this._target as FormFieldTarget | undefined;
+    if (target) {
+      this._root = this.element.getRootNode();
+      this._root.addEventListener('reset', this._onReset, true);
+      target.resume?.();
+    }
+  }
+
+  /**
+   * Stops listening to the resets, and removes the errors and the custom states the directive gave the field. Nothing
+   * to stop when `onInit` threw, the element being no field: the runtime destroys the directive all the same.
    */
   public onDestroy(): void {
-    this._target.form?.removeEventListener('reset', this._onReset);
-    this._target.setCustomErrors(NO_FORM_ERRORS);
+    const target = this._target as FormFieldTarget | undefined;
+    if (!target) {
+      return;
+    }
+
+    this._root.removeEventListener('reset', this._onReset, true);
+    target.setCustomErrors(NO_FORM_ERRORS);
+    target.destroy();
   }
 }

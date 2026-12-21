@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "An error whose message is empty now makes the field invalid for the browser too: it shows the first non-empty message of the errors, or `This value is not valid.` when all are empty; before, a native field with such an error let the form submit anyway, and a component with `FormAssociatedDirective` threw.",
+  "it": "Un errore con il messaggio vuoto ora rende il campo non valido anche per il browser: mostra il primo messaggio non vuoto degli errori, o `This value is not valid.` se sono tutti vuoti; prima un campo nativo con un errore così lasciava inviare comunque il form, e un componente con `FormAssociatedDirective` lanciava un errore."
+}

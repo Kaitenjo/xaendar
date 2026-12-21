@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["router-directives"],
+  "en": "`@@routerLink` on an element that is no link follows it as a link does: `Ctrl`, `Meta` or `Shift` with a click or `Enter`, and the middle button, open the target in a new tab or window, `Alt` does nothing, and a button, a field or a link inside the element keeps its own clicks and keys (an `Enter` on a button in a card no longer navigates nor stops the button).",
+  "it": "`@@routerLink` su un elemento che non è un link lo segue come fa un link: `Ctrl`, `Meta` o `Shift` con un click o con `Invio`, e il tasto centrale, aprono il target in una nuova scheda o finestra, `Alt` non fa nulla, e un pulsante, un campo o un link dentro l'elemento tiene i suoi click e i suoi tasti (un `Invio` su un pulsante in una card non naviga più né blocca il pulsante)."
+}

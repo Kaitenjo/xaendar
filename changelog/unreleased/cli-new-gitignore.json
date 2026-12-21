@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "cli",
+    "claude-plugin"
+  ],
+  "en": "`xd new` writes a `.gitignore` in the project, leaving out of Git the installed packages, the builds in `dist`, the coverage, the screenshots of the specs failing in a browser (`.vitest`), the local `.env` files but `.env.example`, the logs and the files of editors and systems.",
+  "it": "`xd new` scrive un `.gitignore` nel progetto, che lascia fuori da Git i pacchetti installati, le build in `dist`, la coverage, gli screenshot delle spec fallite nel browser (`.vitest`), i file `.env` locali tranne `.env.example`, i log e i file di editor e sistemi."
+}

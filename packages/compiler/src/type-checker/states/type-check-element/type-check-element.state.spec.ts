@@ -57,14 +57,14 @@ describe('typeCheckElement', () => {
       expect(text(lines)).toEqual([
         'root.heading;',
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         '  root.f($event, root.b);',
         '}'
       ]);
       expect(lines[0].mappings![0]).toBeDefined();
       expect(lines[3].mappings![0]).toEqual({ columnStart: 2, columnEnd: 25, original: { start: template.indexOf('(click)'), end: template.indexOf('></div>') } });
       // The declaration of $event is mapped too
-      expect(lines[2].mappings![0]).toEqual({ columnStart: 2, columnEnd: 86, original: { start: template.indexOf('(click)'), end: template.indexOf('></div>') } });
+      expect(lines[2].mappings![0]).toEqual({ columnStart: 2, columnEnd: 108, original: { start: template.indexOf('(click)'), end: template.indexOf('></div>') } });
       expect([lines[1], lines[4]].every(l => !l.mappings)).toBe(true);
     });
 
@@ -94,12 +94,25 @@ describe('typeCheckElement', () => {
     it('declares $event in a separate block for each event, so that every handler gets its own', () => {
       expect(text(run('<div (click)="f($event)" (input)="g($event)"></div>'))).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         '  root.f($event);',
         '}',
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'input\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'input\': infer Event } ? Event : globalThis.Event);',
         '  root.g($event);',
+        '}'
+      ]);
+    });
+
+    it('declares $event for a handler reading it itself, as the generated code does', () => {
+      expect(text(run('<div (click)="$event.preventDefault()" (input)="handlers[$event.type]($event)"></div>'))).toEqual([
+        '{',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
+        '  $event.preventDefault();',
+        '}',
+        '{',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'input\': infer Event } ? Event : globalThis.Event);',
+        '  root.handlers[$event.type]($event);',
         '}'
       ]);
     });
@@ -118,7 +131,7 @@ describe('typeCheckElement', () => {
     ])('declares $event when an argument reads %s', (_description, handler, call) => {
       expect(text(run(`<div (click)="${handler}"></div>`))).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         `  ${call}`,
         '}'
       ]);
@@ -127,8 +140,30 @@ describe('typeCheckElement', () => {
     it.each(['$', '$e', '$ev', '$even'])('declares $event while its beginning %s is being written, so that it is proposed', beginning => {
       expect(text(run(`<div (click)="f(${beginning})"></div>`))).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
+        `  const ${beginning} = root.${beginning};`,
         `  root.f(${beginning});`,
+        '}'
+      ]);
+    });
+
+    it('reads a beginning of $event as the member of the component it may name, mapped onto the argument', () => {
+      const template = '<div (click)="f($e, 1)"></div>';
+      const lines = run(template);
+
+      expect(lines[2].text).toBe('  const $e = root.$e;');
+      expect(lines[2].mappings).toEqual([{ columnStart: 13, columnEnd: 20, original: { start: template.indexOf('$e'), end: template.indexOf('$e') + 2 } }]);
+    });
+
+    it('reads a beginning of $event naming a variable or an import of the template as written, declaring no constant', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addUnresolvableIdentifier('$', 'variable');
+
+      expect(text(typeCheckElement(parse('<div (click)="f($)"></div>'), processNode, context))).toEqual([
+        '{',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
+        '  root.f($);',
         '}'
       ]);
     });
@@ -136,7 +171,8 @@ describe('typeCheckElement', () => {
     it('declares a beginning of $event passed twice once', () => {
       expect(text(run('<div (click)="f($ev, $ev)"></div>'))).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
+        '  const $ev = root.$ev;',
         '  root.f($ev, $ev);',
         '}'
       ]);
@@ -155,6 +191,63 @@ describe('typeCheckElement', () => {
       expect(text(typeCheckElement(parse('<div (click)="item.set(1)" (input)="items.clear()"></div>'), processNode, context))).toEqual(['item.set(1);', 'root.items.clear();']);
     });
 
+    it('calls a handler on a variable or on $event asserted non-null as written, as the generated code does', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addUnresolvableIdentifier('item', 'signal');
+
+      expect(text(typeCheckElement(parse('<div (click)="item!.set(1)" (input)="$event!.preventDefault()"></div>'), processNode, context))).toEqual([
+        'item!.set(1);',
+        '{',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'input\': infer Event } ? Event : globalThis.Event);',
+        '  $event!.preventDefault();',
+        '}'
+      ]);
+    });
+
+    it('calls a handler that does not start with a name as it is written, as the generated code does, never on the component', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addUnresolvableIdentifier('item', 'signal');
+
+      expect(text(typeCheckElement(parse('<div (click)="!save()" (input)="!item.select()" (focus)="-count()" (blur)="\'a\'.at(0)" (keyup)="!alert(1)"></div>'), processNode, context))).toEqual([
+        '!root.save();',
+        '!item.select();',
+        '-root.count();',
+        '\'a\'.at(0);',
+        '!alert(1);'
+      ]);
+    });
+
+    it('reads the head of a handler without the comments around it: a variable stays one, a member is read on the component', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addUnresolvableIdentifier('item', 'signal');
+
+      expect(text(typeCheckElement(parse('<div (click)="item/*row*/.select()" (input)="/*row*/item.select()" (focus)="save/*now*/()" (blur)="/*now*/alert/*it*/(1)" (keyup)="$event/*key*/.preventDefault()"></div>'), processNode, context))).toEqual([
+        'item/*row*/.select();',
+        'item.select();',
+        'root.save();',
+        'root.alert(1);',
+        '{',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'keyup\': infer Event } ? Event : globalThis.Event);',
+        '  $event/*key*/.preventDefault();',
+        '}'
+      ]);
+    });
+
+    it('reads the tag of a tagged template as the head of a handler: a global is read on the component, a variable stays one', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addUnresolvableIdentifier('item', 'signal');
+
+      expect(text(typeCheckElement(parse('<div (click)="alert`a`.at(0)" (input)="item`a`.at(0)" (focus)="format`a`.at(0)"></div>'), processNode, context))).toEqual([
+        'root.alert`a`.at(0);',
+        'item`a`.at(0);',
+        'root.format`a`.at(0);'
+      ]);
+    });
+
     it('type-checks conditional bindings as nested if blocks', () => {
       const lines = run('<div @if (cond()) { title="{heading}" (click)="f($event)" @if (inner) { id="{b}" } }></div>');
 
@@ -162,7 +255,7 @@ describe('typeCheckElement', () => {
         'if (root.cond()) {',
         '  root.heading;',
         '  {',
-        '    let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '    let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         '    root.f($event);',
         '  }',
         '  if (root.inner) {',
@@ -171,6 +264,55 @@ describe('typeCheckElement', () => {
         '}'
       ]);
       expect(lines[0].mappings![0]).toBeDefined();
+    });
+
+    it('reads the signals the conditions of an @if chain call through constants in the whole chain, which narrows them as in an @if block', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addSignalClassField('user');
+      context.addSignalClassField('count');
+      const template = '<a @if (user()) { title="{ user().name }" (click)="f(user())" @if (count()) { id="{ count() + user().id }" } } @else if (count() > 1) { lang="{ count() }" } @else { dir="{ user() }" }></a>';
+
+      expect(text(typeCheckElement(parse(template), processNode, context))).toEqual([
+        'const __if3_user = root.user();',
+        'const __if3_count = root.count();',
+        'if ((root.user(), __if3_user)) {',
+        '  (root.user(), __if3_user).name;',
+        '  root.f((root.user(), __if3_user));',
+        '  if ((root.count(), __if3_count)) {',
+        '    (root.count(), __if3_count) + (root.user(), __if3_user).id;',
+        '  }',
+        '}',
+        'else if ((root.count(), __if3_count) > 1) {',
+        '  (root.count(), __if3_count);',
+        '}',
+        'else {',
+        '  (root.user(), __if3_user);',
+        '}'
+      ]);
+    });
+
+    it('narrows the signals of an @if chain in the bindings of a component and of a directive too', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addSignalClassField('user');
+      context.addImport(metadata({ label: new ComponentPropertyMetadata('label', 'string') }), directiveMetadata({ tip: new ComponentPropertyMetadata('tip', 'string') }));
+      const template = '<my-el @if (user()) { label="{ user().name }" } @@myDirective(@if (user()) { tip="{ user().name }" })></my-el>';
+
+      expect(text(typeCheckElement(parse(template), processNode, context))).toEqual([
+        'const __if7_user = root.user();',
+        'if ((root.user(), __if7_user)) {',
+        '  {',
+        '    ((root.user(), __if7_user).name) satisfies string;',
+        '  }',
+        '}',
+        'const __if62_user = root.user();',
+        'if ((root.user(), __if62_user)) {',
+        '  {',
+        '    ((root.user(), __if62_user).name) satisfies string;',
+        '  }',
+        '}'
+      ]);
     });
 
     it('type-checks an @if chain as an if / else if / else chain, mapping each condition to its branch', () => {
@@ -247,7 +389,10 @@ describe('typeCheckElement', () => {
         ['the attribute an SVG animation writes', '<animate to="{ url }" attributeName="{ name }" />', 'Binding attributeName chooses the attribute the animation writes'],
         ['a value of an SVG animation writing an href', '<set attr.attributename="href" to="{ url }" />', 'Binding to writes into href a value of the application'],
         ['the pragma of a meta', '<meta http-equiv="{ pragma }" />', 'Binding http-equiv chooses the pragma of the <meta>'],
-        ['the page of a refresh', '<meta http-equiv="refresh" content="{ page }" />', 'Binding content writes the page a refresh of the <meta> goes to']
+        ['the page of a refresh', '<meta http-equiv="refresh" content="{ page }" />', 'Binding content writes the page a refresh of the <meta> goes to'],
+        ['a value of an SVG animation whose branch animates an href', '<set @if (on) { attributeName="href" to="{ url }" } />', 'Binding to writes into href a value of the application'],
+        ['a value of an SVG animation a nested branch makes animate an href', '<set to="{ url }" @if (on) { @switch (mode) { @case (1) { attributeName="href" } } } />', 'Binding to writes into href a value of the application'],
+        ['the page of a refresh a branch writes', '<meta content="{ page }" @if (on) { http-equiv="refresh" } />', 'Binding content writes the page a refresh of the <meta> goes to']
       ])('rejects a value bound to %s', (_description, template, message) => {
         expect(() => run(template, metadata({ label: new ComponentPropertyMetadata('label', 'string') }))).toThrow(message);
       });
@@ -256,6 +401,7 @@ describe('typeCheckElement', () => {
         expect(text(run('<iframe onload="init()" srcdoc="<p>a</p>" sandbox="allow-scripts"></iframe>'))).toEqual([]);
         expect(text(run('<animate attributeName="opacity" to="{ level }" />'))).toEqual(['root.level;']);
         expect(text(run('<meta name="theme" content="{ theme }" />'))).toEqual(['root.theme;']);
+        expect(() => run('<set @if (on) { attributeName="opacity" to="{ level }" } @else { attributeName="href" to="#a" } />')).not.toThrow();
         expect(() => run('<my-el onToggle="{ handler }"></my-el>', metadata({ onToggle: new ComponentPropertyMetadata('onToggle', 'string') }))).not.toThrow();
 
         const context = new TypeCheckContext();
@@ -271,12 +417,12 @@ describe('typeCheckElement', () => {
         const context = new TypeCheckContext();
 
         expect(text(typeCheckElement(parse(template), processNode, context))).toEqual([
-          '\'bubbling\' satisfies keyof HTMLElementEventMap;',
+          '\'bubbling\' satisfies keyof globalThis.HTMLElementEventMap;',
           '{',
-          '  let $event!: (HTMLElementEventMap extends { \'bubbling\': infer Event } ? Event : Event);',
+          '  let $event!: (globalThis.HTMLElementEventMap extends { \'bubbling\': infer Event } ? Event : globalThis.Event);',
           '  root.f($event);',
           '}',
-          '\'click\' satisfies keyof HTMLElementEventMap;',
+          '\'click\' satisfies keyof globalThis.HTMLElementEventMap;',
           'root.g();'
         ]);
         expect(context.eventChecks![0]).toEqual({
@@ -313,53 +459,53 @@ describe('typeCheckElement', () => {
         expect(runTree('<template title="{ label() }"><my-el></my-el></template>')).toEqual(runTree('<template title="{ label() }"></template>'));
       });
 
-      it('types the events of an <svg> and of its descendants through SVGElementEventMap', () => {
+      it('types the events of an <svg> and of its descendants through globalThis.SVGElementEventMap', () => {
         expect(runTree('<svg (click)="f($event)"><g><circle @if (cond) { (click)="g($event)" }></circle></g></svg>')).toEqual([
-          '\'click\' satisfies keyof SVGElementEventMap;',
+          '\'click\' satisfies keyof globalThis.SVGElementEventMap;',
           '{',
-          '  let $event!: (SVGElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+          '  let $event!: (globalThis.SVGElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
           '  root.f($event);',
           '}',
           'if (root.cond) {',
-          '  \'click\' satisfies keyof SVGElementEventMap;',
+          '  \'click\' satisfies keyof globalThis.SVGElementEventMap;',
           '  {',
-          '    let $event!: (SVGElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+          '    let $event!: (globalThis.SVGElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
           '    root.g($event);',
           '  }',
           '}'
         ]);
       });
 
-      it('types the events of a <math> and of its descendants through MathMLElementEventMap', () => {
+      it('types the events of a <math> and of its descendants through globalThis.MathMLElementEventMap', () => {
         expect(runTree('<math><mi (click)="f($event)"></mi></math>')).toEqual([
-          '\'click\' satisfies keyof MathMLElementEventMap;',
+          '\'click\' satisfies keyof globalThis.MathMLElementEventMap;',
           '{',
-          '  let $event!: (MathMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+          '  let $event!: (globalThis.MathMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
           '  root.f($event);',
           '}'
         ]);
       });
 
-      it('types the events of a <foreignObject> through SVGElementEventMap, and of its descendants through HTMLElementEventMap', () => {
+      it('types the events of a <foreignObject> through globalThis.SVGElementEventMap, and of its descendants through globalThis.HTMLElementEventMap', () => {
         expect(runTree('<svg><foreignObject (click)="f($event)"><div><button (click)="g($event)"></button></div></foreignObject></svg>')).toEqual([
-          '\'click\' satisfies keyof SVGElementEventMap;',
+          '\'click\' satisfies keyof globalThis.SVGElementEventMap;',
           '{',
-          '  let $event!: (SVGElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+          '  let $event!: (globalThis.SVGElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
           '  root.f($event);',
           '}',
-          '\'click\' satisfies keyof HTMLElementEventMap;',
+          '\'click\' satisfies keyof globalThis.HTMLElementEventMap;',
           '{',
-          '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+          '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
           '  root.g($event);',
           '}'
         ]);
       });
 
-      it('types the events of the siblings of an <svg> through HTMLElementEventMap', () => {
+      it('types the events of the siblings of an <svg> through globalThis.HTMLElementEventMap', () => {
         expect(runTree('<div><svg><svg></svg></svg><span (click)="f($event)"></span></div>')).toEqual([
-          '\'click\' satisfies keyof HTMLElementEventMap;',
+          '\'click\' satisfies keyof globalThis.HTMLElementEventMap;',
           '{',
-          '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+          '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
           '  root.f($event);',
           '}'
         ]);
@@ -380,10 +526,7 @@ describe('typeCheckElement', () => {
         '{',
         '  (root.heading) satisfies string;',
         '}',
-        '{',
-        '  let x!: string;',
-        '  x satisfies string;',
-        '}'
+        '\'x\' satisfies string;'
       ]);
     });
 
@@ -404,13 +547,13 @@ describe('typeCheckElement', () => {
 
       expect(text(lines)).toEqual([
         '{',
-        '  let $event!: CustomEvent<number>;',
+        '  let $event!: globalThis.CustomEvent<number>;',
         '  root.f($event);',
         '}',
         'root.g();',
         'root.h();',
         '{',
-        '  let $event!: CustomEvent<null>;',
+        '  let $event!: globalThis.CustomEvent<null>;',
         '  root.i($event);',
         '}'
       ]);
@@ -434,7 +577,7 @@ describe('typeCheckElement', () => {
     });
 
     it('throws when a property is bound without a value, which is only valid on a native attribute', () => {
-      expect(() => run('<my-el label></my-el>', metadata(properties))).toThrow('Property "label" needs a value: write label="…" or label="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring attribute.');
+      expect(() => run('<my-el label></my-el>', metadata(properties))).toThrow('Property "label" needs a value: write label="…" or label="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring @Attribute.');
       expect(() => run('<my-el title="x" label />', metadata(properties))).toThrow('Property "label" needs a value');
       expect(() => run('<my-el other></my-el>', metadata(properties))).not.toThrow();
       expect(() => run('<my-el label="true"></my-el>', metadata(properties))).not.toThrow();
@@ -452,12 +595,12 @@ describe('typeCheckElement', () => {
 
     it('types the events the component does not declare as native events of its element, checking their name even without $event', () => {
       expect(text(runStrict('<my-el (click)="f($event)" (nope)="g()"></my-el>', metadata({})))).toEqual([
-        '\'click\' satisfies keyof HTMLElementEventMap;',
+        '\'click\' satisfies keyof globalThis.HTMLElementEventMap;',
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         '  root.f($event);',
         '}',
-        '\'nope\' satisfies keyof HTMLElementEventMap;',
+        '\'nope\' satisfies keyof globalThis.HTMLElementEventMap;',
         'root.g();'
       ]);
     });
@@ -465,7 +608,7 @@ describe('typeCheckElement', () => {
     it('types a key event as the native event it names first, even when the component declares an @Event with its name, without checking its name', () => {
       expect(text(runStrict('<my-el (keydown.enter)="f($event)" (keyup.escape)="g()"></my-el>', metadata({}, { 'keydown.enter': 'number' })))).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'keydown\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'keydown\': infer Event } ? Event : globalThis.Event);',
         '  root.f($event);',
         '}',
         'root.g();'
@@ -482,14 +625,11 @@ describe('typeCheckElement', () => {
         '    (root.heading) satisfies string;',
         '  }',
         '  {',
-        '    let $event!: CustomEvent<number>;',
+        '    let $event!: globalThis.CustomEvent<number>;',
         '    root.f($event);',
         '  }',
         '  if (root.inner) {',
-        '    {',
-        '      let x!: string;',
-        '      x satisfies string;',
-        '    }',
+        '    \'x\' satisfies string;',
         '  }',
         '}',
         'else {',
@@ -522,7 +662,7 @@ describe('typeCheckElement', () => {
       expect(text(run('<my-el @if (cond) { (click)="f($event)" }></my-el>', metadata({})))).toEqual([
         'if (root.cond) {',
         '  {',
-        '    let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '    let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         '    root.f($event);',
         '  }',
         '}'
@@ -534,13 +674,15 @@ describe('typeCheckElement', () => {
         title: new ComponentPropertyMetadata('title', 'string', { required: true }),
         label: new ComponentPropertyMetadata('label', 'string')
       }, { done: 'void' });
-      const notAlwaysBound = 'Required property "title" of <my-el> must always be bound: bind it in every branch of its conditional binding, including an @else or @default one, or outside of it.';
+      const notAlwaysBound = 'Required property "title" of <my-el> must always be bound: bind it in every branch of its conditional binding, which an @else, a @default or @default never; closes, or outside of it.';
 
       it.each([
         ['both branches of an @if closed by an @else', '<my-el @if (cond) { title="b" } @else { title="c" }></my-el>'],
         ['every branch of an @if chain closed by an @else', '<my-el @if (a) { title="b" } @else if (b) { title="c" } @else if (c) { title="d" } @else { title="e" }></my-el>'],
         ['every branch of a @switch closed by a @default', '<my-el @switch (mode) { @case (1) @case (2) { title="b" } @case (3) { title="c" } @default { title="d" } }></my-el>'],
         ['the only branch of a @switch, its @default', '<my-el @switch (mode) { @default { title="b" } }></my-el>'],
+        ['every case of a @switch closed by @default never;', '<my-el @switch (mode) { @case (1) @case (2) { title="b" } @case (3) { title="c" } @default never; }></my-el>'],
+        ['every case of a @switch closed by @default never;, nested in a branch', '<my-el @if (a) { @switch (mode) { @case (1) { title="b" } @default never; } } @else { title="c" }></my-el>'],
         ['a conditional binding nested in a branch, which always binds it in turn', '<my-el @if (a) { @if (b) { title="b" } @else { title="c" } } @else { title="d" }></my-el>'],
         ['conditional bindings nested in every branch, which always bind it in turn', '<my-el @if (a) { @switch (mode) { @default { title="b" } } } @else { @if (b) { title="c" } @else { title="d" } }></my-el>'],
         ['every branch, next to other bindings', '<my-el @if (cond) { title="b" label="x" (done)="f()" } @else { title="c" }></my-el>'],
@@ -559,10 +701,7 @@ describe('typeCheckElement', () => {
           '  }',
           '}',
           'else {',
-          '  {',
-          '    let x!: string;',
-          '    x satisfies string;',
-          '  }',
+          '  \'c\' satisfies string;',
           '}'
         ]);
       });
@@ -598,9 +737,24 @@ describe('typeCheckElement', () => {
 
       it.each([
         ['binds another property in every branch', '<my-el @if (cond) { label="x" } @else { label="y" }></my-el>'],
-        ['has no branch', '<my-el @switch (mode) { }></my-el>']
+        ['has no branch', '<my-el @switch (mode) { }></my-el>'],
+        ['holds nothing but @default never;', '<my-el @switch (mode) { @default never; }></my-el>']
       ])('still reports as missing a required property when the only conditional binding %s', (_description, template) => {
         expect(() => run(template, component)).toThrow('my-el is missing the following required properties:\n ● title');
+      });
+
+      it('type-checks a @switch holding nothing but @default never;, which binds nothing, next to a required property bound outside of it', () => {
+        const template = '<my-el title="a" @switch (mode()) { @default never; }></my-el>';
+        const start = template.indexOf('@switch');
+
+        expect(text(run(template, component))).toEqual([
+          '\'a\' satisfies string;',
+          `const __switch${start} = root.mode();`,
+          `switch (__switch${start}) {`,
+          '  default:',
+          `    __switch${start} satisfies never;`,
+          '}'
+        ]);
       });
 
       it('reports as missing only the required properties that are not always bound', () => {
@@ -627,10 +781,38 @@ describe('typeCheckElement', () => {
         '  (root.count()) satisfies number;',
         '}',
         '{',
-        '  let $event!: CustomEvent<number>;',
+        '  let $event!: globalThis.CustomEvent<number>;',
         '  root.count.set($event.detail);',
         '}'
       ]);
+    });
+
+    it('writes into the signal of a variable of the template written on several lines, never read on the component', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addImport(model);
+      context.addUnresolvableIdentifier('item', 'signal');
+
+      expect(text(typeCheckElement(parse('<my-el [(value)]="item\n  .count"></my-el>'), processNode, context))).toEqual([
+        '{',
+        '  (item\n  .count()) satisfies number;',
+        '}',
+        '{',
+        '  let $event!: globalThis.CustomEvent<number>;',
+        '  item\n  .count.set($event.detail);',
+        '}'
+      ]);
+    });
+
+    it('maps the handler writing into the signal onto the signal, never onto the text after it', () => {
+      const template = '<my-el [(value)]="form.count"></my-el>';
+      const signal = { start: template.indexOf('form.count'), end: template.indexOf('"></') };
+      const call = run(template, model)[5];
+
+      expect(call.text).toBe('  root.form.count.set($event.detail);');
+      // The whole call is mapped onto the whole binding, each part of the handler, its `.set` included, onto the signal
+      expect(call.mappings!.slice(1).every(({ original }) => original.start >= signal.start && original.end <= signal.end)).toBe(true);
+      expect(call.mappings).toContainEqual({ columnStart: 2, columnEnd: 21, original: signal });
     });
 
     it.each([
@@ -678,6 +860,22 @@ describe('typeCheckElement', () => {
       expect(() => run('<my-el title="{ 1 }" attr.id="a" @if (cond) { id="b" }></my-el>', component)).toThrow('Attribute "id" is written more than once on <my-el>');
     });
 
+    it('throws when an attribute that is not an input is written twice in another case, which the browser reads as one, naming both as written', () => {
+      expect(() => run('<my-el title="{ 1 }" lang="it" LANG="en"></my-el>', component)).toThrow('Attribute "LANG" is written more than once on <my-el>: the parser of the browser reads the name of an attribute in any case, so lang="…" and LANG="…" write the same attribute of the element');
+      expect(() => run('<my-el title="{ 1 }" Lang="it" attr.lang="en"></my-el>', component)).toThrow('Attribute "lang" is written more than once on <my-el>: the parser of the browser reads the name of an attribute in any case, so Lang="…" and attr.lang="…" write the same attribute of the element');
+      expect(() => run('<my-el title="{ 1 }" attr.lang="it" @if (cond) { attr.LANG="en" }></my-el>', component)).toThrow('Attribute "LANG" is written more than once on <my-el>: the parser of the browser reads the name of an attribute in any case, so attr.lang="…" and attr.LANG="…" write the same attribute of the element');
+      const context = new TypeCheckContext();
+      context.addCustomElementPatterns('sl-*');
+      expect(() => typeCheckElement(parse('<sl-button Title="a" title="b"></sl-button>'), processNode, context)).toThrow('Attribute "title" is written more than once on <sl-button>: the parser of the browser reads the name of an attribute in any case, so Title="…" and title="…" write the same attribute of the element');
+    });
+
+    it('tells apart the attributes differing by the case of letters beyond ASCII, which the parser of the browser keeps apart', () => {
+      expect(() => run('<my-el title="{ 1 }" data-É="a" data-é="b"></my-el>', component)).not.toThrow();
+      const context = new TypeCheckContext();
+      context.addCustomElementPatterns('sl-*');
+      expect(() => typeCheckElement(parse('<sl-button \u212A="a" k="b"></sl-button>'), processNode, context)).not.toThrow();
+    });
+
     it('throws on a custom element of another library, which has no input', () => {
       const context = new TypeCheckContext();
       context.addCustomElementPatterns('sl-*');
@@ -696,10 +894,10 @@ describe('typeCheckElement', () => {
         '  (root.text) satisfies string;',
         '}',
         '{',
-        '  let $event!: CustomEvent<string>;',
+        '  let $event!: globalThis.CustomEvent<string>;',
         '  root.f($event);',
         '}',
-        '\'click\' satisfies keyof HTMLElementEventMap;',
+        '\'click\' satisfies keyof globalThis.HTMLElementEventMap;',
         'root.g();'
       ]);
     });
@@ -734,12 +932,12 @@ describe('typeCheckElement', () => {
       expect(text(lines)).toEqual([
         'root.size;',
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : any);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : any);',
         '  root.f($event);',
         '}',
         'if (root.cond) {',
         '  {',
-        '    let $event!: (HTMLElementEventMap extends { \'sl-focus\': infer Event } ? Event : any);',
+        '    let $event!: (globalThis.HTMLElementEventMap extends { \'sl-focus\': infer Event } ? Event : any);',
         '    root.g($event);',
         '  }',
         '}'
@@ -751,7 +949,7 @@ describe('typeCheckElement', () => {
 
       expect(text(lines)).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'sl-blur\': infer Event } ? Event : any);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'sl-blur\': infer Event } ? Event : any);',
         '  root.f($event);',
         '}'
       ]);
@@ -779,15 +977,12 @@ describe('typeCheckElement directives', () => {
 
     expect(text(lines)).toEqual([
       'root.heading;',
-      '{',
-      '  let x!: string;',
-      '  x satisfies \'block\' | \'none\';',
-      '}',
+      '\'block\' satisfies \'block\' | \'none\';',
       '{',
       '  (root.isVisible()) satisfies boolean;',
       '}',
       '{',
-      '  let $event!: CustomEvent<boolean>;',
+      '  let $event!: globalThis.CustomEvent<boolean>;',
       '  root.f($event);',
       '}',
       'child;'
@@ -830,7 +1025,7 @@ describe('typeCheckElement directives', () => {
     const directive = directiveMetadata({ hint: new ComponentPropertyMetadata('text', 'string', { alias: 'hint' }) });
 
     expect(() => run('<div @@myDirective(text="x")></div>', directive)).toThrow('"text" is the property of an input of MyDirective declaring the alias "hint": bind it as hint="…".');
-    expect(text(run('<div @@myDirective(hint="x")></div>', directive))).toContain('  x satisfies string;');
+    expect(text(run('<div @@myDirective(hint="x")></div>', directive))).toContain('\'x\' satisfies string;');
   });
 
   it('throws for the name of the property of an input of a component declaring an alias, binding the other inputs and the attributes', () => {
@@ -843,7 +1038,7 @@ describe('typeCheckElement directives', () => {
     expect(() => run('<my-el internalValue="x"></my-el>', component)).toThrow('"internalValue" is the property of an input of MyEl declaring the alias "value": bind it as value="…", or write the attribute of the element with attr.internalValue="…".');
     expect(() => run('<my-el @if (cond) { internalValue="x" } @else { value="y" }></my-el>', component)).toThrow('"internalValue" is the property of an input of MyEl declaring the alias "value"');
     // The name of the property of an input is the alias of another one, and the property of an exposed input an attribute
-    expect(text(run('<my-el value="x" text="y" title="z"></my-el>', component))).toContain('  x satisfies string;');
+    expect(text(run('<my-el value="x" text="y" title="z"></my-el>', component))).toContain('\'x\' satisfies string;');
   });
 
   it('throws when a property of a directive is bound without a value', () => {
@@ -860,15 +1055,15 @@ describe('typeCheckElement directives', () => {
 
     expect(text(lines)).toEqual([
       '{',
-      '  let $event!: CustomEvent<boolean>;',
+      '  let $event!: globalThis.CustomEvent<boolean>;',
       '  root.f($event);',
       '}',
-      '\'click\' satisfies keyof HTMLElementEventMap;',
+      '\'click\' satisfies keyof globalThis.HTMLElementEventMap;',
       '{',
-      '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+      '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
       '  root.g($event);',
       '}',
-      '\'nope\' satisfies keyof HTMLElementEventMap;',
+      '\'nope\' satisfies keyof globalThis.HTMLElementEventMap;',
       'root.h();'
     ]);
   });
@@ -876,7 +1071,7 @@ describe('typeCheckElement directives', () => {
   it('types the native events bound in a directive through the event map of its element', () => {
     expect(text(run('<svg @@myDirective((click)="f($event)")></svg>', directiveMetadata({})))).toEqual([
       '{',
-      '  let $event!: (SVGElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+      '  let $event!: (globalThis.SVGElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
       '  root.f($event);',
       '}'
     ]);
@@ -899,10 +1094,7 @@ describe('typeCheckElement directives', () => {
       '  }',
       '}',
       'else {',
-      '  {',
-      '    let x!: string;',
-      '    x satisfies \'block\' | \'none\';',
-      '  }',
+      '  \'none\' satisfies \'block\' | \'none\';',
       '}'
     ]);
   });
@@ -940,7 +1132,7 @@ describe('typeCheckElement directives', () => {
     expect(text(lines)).toEqual([
       'if (root.cond()) {',
       '  {',
-      '    let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+      '    let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
       '    root.f($event);',
       '  }',
       '}'
@@ -948,11 +1140,12 @@ describe('typeCheckElement directives', () => {
   });
 
   describe('required properties bound inside conditional bindings', () => {
-    const notAlwaysBound = 'Required property "visible" of @@myDirective must always be bound: bind it in every branch of its conditional binding, including an @else or @default one, or outside of it.';
+    const notAlwaysBound = 'Required property "visible" of @@myDirective must always be bound: bind it in every branch of its conditional binding, which an @else, a @default or @default never; closes, or outside of it.';
 
     it.each([
       ['both branches of an @if closed by an @else', '<div @@myDirective(@if (cond()) { visible="{isVisible()}" } @else { visible="{isHidden()}" })></div>'],
       ['every branch of a @switch closed by a @default', '<div @@myDirective(@switch (kind) { @case (1) { visible="{isVisible()}" } @default { visible="{isHidden()}" } })></div>'],
+      ['every case of a @switch closed by @default never;', '<div @@myDirective(@switch (kind) { @case (1) { visible="{isVisible()}" } @case (2) { visible="{isHidden()}" } @default never; })></div>'],
       ['a conditional binding nested in a branch, which always binds it in turn', '<div @@myDirective(@if (cond()) { @if (inner) { visible="{a}" } @else { visible="{b}" } } @else { visible="{c}" display="none" })></div>'],
       ['every branch of its own conditional binding, when the directive is applied by a branch of the element', '<div @if (cond()) { @@myDirective(@if (inner) { visible="{a}" } @else { visible="{b}" }) }></div>']
     ])('accepts a required property of a directive bound in %s', (_description, template) => {
@@ -1002,6 +1195,10 @@ describe('typeCheckElement directives', () => {
       const template = '<div @@myDirective(@if (cond()) { display="block" } @else { display="none" })></div>';
       expect(() => run(template, directiveMetadata(properties))).toThrow('@@myDirective on <div> is missing the following required properties:\n ● visible');
     });
+
+    it('still reports as missing a required property of a directive whose only conditional binding holds nothing but @default never;', () => {
+      expect(() => run('<div @@myDirective(@switch (kind) { @default never; })></div>', directiveMetadata(properties))).toThrow('@@myDirective on <div> is missing the following required properties:\n ● visible');
+    });
   });
 
   it('type-checks the directives applied inside a conditional binding of a native element', () => {
@@ -1015,10 +1212,7 @@ describe('typeCheckElement directives', () => {
       '  }',
       '}',
       'else {',
-      '  {',
-      '    let x!: string;',
-      '    x satisfies \'block\' | \'none\';',
-      '  }',
+      '  \'none\' satisfies \'block\' | \'none\';',
       '}'
     ]);
   });
@@ -1057,10 +1251,7 @@ describe('typeCheckElement structural directives', () => {
       '{',
       '  (root.mode) satisfies string;',
       '}',
-      '{',
-      '  let x!: string;',
-      '  x satisfies \'admin\' | \'user\';',
-      '}',
+      '\'admin\' satisfies \'admin\' | \'user\';',
       '{',
       '  (root.count()) satisfies number;',
       '}',
@@ -1084,7 +1275,7 @@ describe('typeCheckElement structural directives', () => {
     it('type-checks the content in a block of its own, declaring the element refs of the content first', () => {
       expect(runTree('<div *myDirective><input #field (input)="save(field.value)" /></div>')).toEqual([
         '{',
-        '  let field!: (HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : HTMLElement);',
+        '  let field!: (globalThis.HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : globalThis.HTMLElement);',
         '  root.save(field.value);',
         '}'
       ]);
@@ -1119,10 +1310,7 @@ describe('typeCheckElement structural directives', () => {
 
     expect(text(lines)).toEqual([
       'if (root.cond()) {',
-      '  {',
-      '    let x!: string;',
-      '    x satisfies \'admin\' | \'user\';',
-      '  }',
+      '  \'admin\' satisfies \'admin\' | \'user\';',
       '}',
       'else {',
       '  if (root.inner) {',
@@ -1146,15 +1334,79 @@ describe('typeCheckElement structural directives', () => {
       expect(call.mappings).toContainEqual({ columnStart: 22, columnEnd: 26, original: at(template, 'item') });
       expect(call.mappings).toContainEqual({ columnStart: 28, columnEnd: 34, original: at(template, '$event') });
       // The event name quoted in the type of $event
-      expect(declaration.mappings).toContainEqual({ columnStart: 47, columnEnd: 52, original: at(template, 'click') });
+      expect(declaration.mappings).toContainEqual({ columnStart: 58, columnEnd: 63, original: at(template, 'click') });
+    });
+
+    it('resolves the keys of a handler as the generated code does, mapping each name read', () => {
+      const template = '<div (click)="handlers[kind]()"></div>';
+      const [call] = run(template);
+
+      expect(call.text).toBe('root.handlers[root.kind]();');
+      expect(call.mappings).toContainEqual({ columnStart: 0, columnEnd: 24, original: at(template, 'handlers[kind]') });
+      expect(call.mappings).toContainEqual({ columnStart: 19, columnEnd: 23, original: at(template, 'kind') });
+    });
+
+    it('reads on root a handler named like a reserved word, resolving its keys, mapping it, its head and each name read, not its receiver', () => {
+      const template = '<div (click)="delete[kind]()"></div>';
+      const [call] = run(template);
+
+      expect(call.text).toBe('root.delete[root.kind]();');
+      expect(call.mappings).toEqual([
+        { columnStart: 0, columnEnd: 25, original: at(template, '(click)="delete[kind]()"') },
+        { columnStart: 5, columnEnd: 22, original: at(template, 'delete[kind]') },
+        { columnStart: 5, columnEnd: 11, original: at(template, 'delete') },
+        { columnStart: 11, columnEnd: 12, original: at(template, '[') },
+        { columnStart: 17, columnEnd: 21, original: at(template, 'kind') },
+        { columnStart: 12, columnEnd: 21, original: at(template, 'kind') },
+        { columnStart: 21, columnEnd: 22, original: at(template, ']') },
+        { columnStart: 5, columnEnd: 22, original: at(template, 'delete[kind]') }
+      ]);
+    });
+
+    it('maps one to one the members before the first key of a handler named like a reserved word', () => {
+      const template = '<div (click)="delete.items[kind]()"></div>';
+      const [call] = run(template);
+
+      expect(call.text).toBe('root.delete.items[root.kind]();');
+      expect(call.mappings).toContainEqual({ columnStart: 5, columnEnd: 17, original: at(template, 'delete.items') });
+    });
+
+    it('reads on root a handler named like a reserved word asserted non-null, mapping its head', () => {
+      const template = '<div (click)="delete!.run()"></div>';
+      const [call] = run(template);
+
+      expect(call.text).toBe('root.delete!.run();');
+      expect(call.mappings).toContainEqual({ columnStart: 5, columnEnd: 16, original: at(template, 'delete!.run') });
+    });
+
+    it('reads on the component a handler named like a global, a member inherited from the element shadowing it or not', () => {
+      const createContext = (...shadowingMembers: string[]) => {
+        const context = new TypeCheckContext();
+        context.strictEvents = false;
+        shadowingMembers.forEach(name => context.addShadowingMember(name));
+        return context;
+      };
+      const context = createContext('focus');
+      const call = (template: string, typeCheckContext = createContext()) => typeCheckElement(parse(template), processNode, typeCheckContext)[0].text;
+
+      expect(call('<div (click)="focus()"></div>', context)).toBe('root.focus();');
+      expect(call('<div (click)="focus()"></div>')).toBe('root.focus();');
+      expect(call('<div (click)="console.log(title)"></div>')).toBe('root.console.log(root.title);');
+    });
+
+    it('maps a handler named like a global onto its name, past the receiver', () => {
+      const template = '<div (click)="alert(1)"></div>';
+      const [call] = run(template);
+
+      expect(call.mappings).toContainEqual({ columnStart: 5, columnEnd: 10, original: at(template, 'alert') });
     });
 
     it('types a key event by its event, mapping the event onto the beginning of its name', () => {
       const template = '<input (keydown.enter)="save($event.key)" />';
       const [, declaration] = run(template);
 
-      expect(declaration.text).toBe('  let $event!: (HTMLElementEventMap extends { \'keydown\': infer Event } ? Event : Event);');
-      expect(declaration.mappings).toContainEqual({ columnStart: 47, columnEnd: 54, original: at(template, 'keydown') });
+      expect(declaration.text).toBe('  let $event!: (globalThis.HTMLElementEventMap extends { \'keydown\': infer Event } ? Event : globalThis.Event);');
+      expect(declaration.mappings).toContainEqual({ columnStart: 58, columnEnd: 65, original: at(template, 'keydown') });
     });
 
     it('casts the arguments of an event, each type written as is and mapped onto the template', () => {
@@ -1182,8 +1434,8 @@ describe('typeCheckElement structural directives', () => {
       const template = '<my-el (clik)="f()"></my-el>';
       const [check] = runStrict(template, metadata({}));
 
-      expect(check.text).toBe('\'clik\' satisfies keyof HTMLElementEventMap;');
-      expect(check.mappings).toContainEqual({ columnStart: 0, columnEnd: 43, original: { start: template.indexOf('(clik)'), end: template.indexOf('></my-el>') } });
+      expect(check.text).toBe('\'clik\' satisfies keyof globalThis.HTMLElementEventMap;');
+      expect(check.mappings).toContainEqual({ columnStart: 0, columnEnd: 54, original: { start: template.indexOf('(clik)'), end: template.indexOf('></my-el>') } });
       expect(check.mappings).toContainEqual({ columnStart: 1, columnEnd: 5, original: at(template, 'clik') });
     });
 
@@ -1226,7 +1478,7 @@ describe('typeCheckElement generic directives', () => {
       '    (root.names) satisfies ReturnType<__Instance[\'items\']>;',
       '  }',
       '  {',
-      '    let $event!: CustomEvent<__Instance[\'picked\']>;',
+      '    let $event!: globalThis.CustomEvent<__Instance[\'picked\']>;',
       '    root.onPick($event);',
       '  }',
       '}'
@@ -1294,12 +1546,12 @@ describe('typeCheckElement generic directives', () => {
   it('instantiates a directive that binds nothing to infer from with the default types, or any, without declaring anything', () => {
     expect(text(run('<div @@myDirective((picked)="onPick($event)")></div>', genericDirective([['T', true], ['U', true]])))).toEqual([
       '{',
-      `  let $event!: CustomEvent<${owner}['picked']>;`,
+      `  let $event!: globalThis.CustomEvent<${owner}['picked']>;`,
       '  root.onPick($event);',
       '}'
     ]);
-    expect(text(run('<div @@myDirective((picked)="onPick($event)")></div>', genericDirective([['T'], ['U', true]])))).toContain(`  let $event!: CustomEvent<${owner}<any>['picked']>;`);
-    expect(text(run('<div @@myDirective((picked)="onPick($event)")></div>', genericDirective()))).toContain(`  let $event!: CustomEvent<${owner}<any, any>['picked']>;`);
+    expect(text(run('<div @@myDirective((picked)="onPick($event)")></div>', genericDirective([['T'], ['U', true]])))).toContain(`  let $event!: globalThis.CustomEvent<${owner}<any>['picked']>;`);
+    expect(text(run('<div @@myDirective((picked)="onPick($event)")></div>', genericDirective()))).toContain(`  let $event!: globalThis.CustomEvent<${owner}<any, any>['picked']>;`);
   });
 
   it('does not infer from a property whose type is not read from its accessor', () => {
@@ -1331,11 +1583,11 @@ describe('typeCheckElement generic components', () => {
    * A component whose property `items` and event `picked` are typed through its class instantiated with its type
    * parameters, as the metadata extraction writes them.
    */
-  const genericComponent = (typeParameters: Array<[name: string, hasDefault?: boolean]> = [['T'], ['U']]) => {
+  const genericComponent = (typeParameters: Array<[name: string, hasDefault?: boolean, isConst?: true]> = [['T'], ['U']]) => {
     const instantiated = `${owner}<${typeParameters.map(([name]) => name).join(', ')}>`;
     return {
       ...metadata({ items: new ComponentPropertyMetadata('items', `ReturnType<${instantiated}['items']>`) }, { picked: `${instantiated}['picked']` }),
-      typeParameters: typeParameters.map(([name, hasDefault = false]) => ({ name, hasDefault })),
+      typeParameters: typeParameters.map(([name, hasDefault = false, isConst]) => isConst ? { name, hasDefault, isConst } : { name, hasDefault }),
       modulePath: '/src/my.xd.component.ts'
     } as unknown as ComponentMetadata;
   };
@@ -1353,11 +1605,50 @@ describe('typeCheckElement generic components', () => {
       '    (root.names) satisfies ReturnType<__Instance[\'items\']>;',
       '  }',
       '  {',
-      '    let $event!: CustomEvent<__Instance[\'picked\']>;',
+      '    let $event!: globalThis.CustomEvent<__Instance[\'picked\']>;',
       '    root.onPick($event);',
       '  }',
       '}'
     ]);
+  });
+
+  it('infers a static value as a string, or as its literal when a type parameter is const', () => {
+    const probe = (component: ComponentMetadata) => text(run('<my-el items="a\'b"></my-el>', component)).slice(0, 5);
+
+    expect(probe(genericComponent())).toEqual([
+      '{',
+      '  // @ts-ignore',
+      `  function __probe<P0, P1>(value0: ${owner}<P0, P1>['items']): [P0, P1] { return null!; }`,
+      '  // @ts-ignore',
+      '  const __probed = __probe((): string => \'\');'
+    ]);
+    expect(probe(genericComponent([['T', false, true], ['U']]))).toEqual([
+      '{',
+      '  // @ts-ignore',
+      `  function __probe<const P0, P1>(value0: ${owner}<P0, P1>['items']): [P0, P1] { return null!; }`,
+      '  // @ts-ignore',
+      '  const __probed = __probe(() => (\'a\\\'b\'));'
+    ]);
+  });
+
+  it('gives the probe no static value bound to an @Attribute input, which the component converts', () => {
+    const component = genericComponent([['T', false, true], ['U']]);
+    const pager = {
+      ...component,
+      properties: new Map([...component.properties, ['page', new ComponentPropertyMetadata('page', `ReturnType<${owner}<T, U>['page']>`, { attribute: 'page' })]])
+    } as ComponentMetadata;
+    const lines = (template: string) => text(run(template, pager));
+
+    expect(lines('<my-el page="3" items="{names}"></my-el>').slice(0, 5)).toEqual([
+      '{',
+      '  // @ts-ignore',
+      `  function __probe<const P0, P1>(value0: ${owner}<P0, P1>['items']): [P0, P1] { return null!; }`,
+      '  // @ts-ignore',
+      '  const __probed = __probe(() => (root.names));'
+    ]);
+    expect(lines('<my-el page="3"></my-el>').some(entry => entry.includes('__probe'))).toBe(false);
+    // A value bound with an expression is no attribute: the component receives it as it is
+    expect(lines('<my-el page="{size}"></my-el>')).toContain('  const __probed = __probe(() => (root.size));');
   });
 
   it('maps the instantiation of the class onto the tag name of the element, where a type that does not satisfy a constraint is reported', () => {
@@ -1370,7 +1661,7 @@ describe('typeCheckElement generic components', () => {
   it('instantiates a component that binds nothing to infer from with the default types, or any, without declaring anything', () => {
     expect(text(run('<my-el (picked)="onPick($event)"></my-el>', genericComponent([['T', true], ['U', true]])))).toEqual([
       '{',
-      `  let $event!: CustomEvent<${owner}['picked']>;`,
+      `  let $event!: globalThis.CustomEvent<${owner}['picked']>;`,
       '  root.onPick($event);',
       '}'
     ]);
@@ -1433,7 +1724,7 @@ describe('typeCheckElement generic components', () => {
       expect(text(run('<my-el #list (picked)="onPick($event)"></my-el>', genericComponent([['T', true], ['U', true]])))).toEqual([
         `type __Instance0 = ${owner};`,
         '{',
-        '  let $event!: CustomEvent<__Instance0[\'picked\']>;',
+        '  let $event!: globalThis.CustomEvent<__Instance0[\'picked\']>;',
         '  root.onPick($event);',
         '}'
       ]);
@@ -1529,6 +1820,12 @@ describe('typeCheckElement content templates', () => {
 
   it('checks nothing of a component of a compiled library whose manifest does not describe its content templates', () => {
     expect(text(check('<my-el><template any()></template></my-el>', Object.assign(metadata({}), { library: {} }) as unknown as ComponentMetadata))).toEqual(['template;']);
+  });
+
+  it('accepts a template under a name the component does not know when it may read templates the compiler cannot name, still checking the others', () => {
+    expect(text(check('<my-el><template any()></template><template row()></template></my-el>', reading({ row: ['optional', 'unknown[]'] }, { unknownContentTemplates: true })))).toEqual(['template;', 'template;']);
+    expect(text(check('<my-el><template any()></template></my-el>', Object.assign(metadata({}), { unknownContentTemplates: true }) as unknown as ComponentMetadata))).toEqual(['template;']);
+    expect(() => check('<my-el></my-el>', reading({ row: ['required'] }, { unknownContentTemplates: true }))).toThrow('<my-el> is missing the content template "row"');
   });
 
   it('throws for a template the component does not read', () => {

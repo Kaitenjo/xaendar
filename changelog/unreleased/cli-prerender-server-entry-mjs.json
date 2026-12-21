@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd prerender` now imports the server entry under the name the build gives it, so it also works in a project whose `package.json` does not declare `\"type\": \"module\"`, where Vite names it `.mjs`.",
+  "it": "`xd prerender` ora importa l'entry del server con il nome che le dà la build, quindi funziona anche in un progetto il cui `package.json` non dichiara `\"type\": \"module\"`, dove Vite la chiama `.mjs`."
+}

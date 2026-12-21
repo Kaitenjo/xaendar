@@ -60,6 +60,13 @@ p {
   line-height: 1.65;
 }
 
+/* The day of a release of the Changelog page, under its version */
+.release-date {
+  margin-top: -0.5rem;
+  color: var(--xd-text-muted);
+  font-size: 0.9rem;
+}
+
 .eyebrow {
   display: inline-block;
   margin-bottom: 0.5rem;
@@ -292,7 +299,7 @@ a.card:hover {
 }
 
 .gradient {
-  background: var(--xd-gradient);
+  background: var(--xd-accent-fill);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -326,8 +333,20 @@ a.card:hover {
 .button--primary,
 .button--primary:hover {
   border-color: transparent;
-  background: var(--xd-gradient);
+  background: var(--xd-accent-fill);
   color: #fff;
+  transition: background-color 0.15s ease-in-out;
+}
+
+.button--primary:hover {
+  background-color: color-mix(in oklab, var(--xd-accent-fill), black 30%);
+}
+
+/* A button styled as the links above, such as the one reloading the site when the texts of a page cannot be loaded */
+button.button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 @media (max-width: 600px) {

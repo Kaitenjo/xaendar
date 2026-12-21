@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "The `headers` of a route no longer take `Content-Type` nor `Location` (`RouteHeaders`): a page rendered on the server is always HTML and its `Location` is the one of a redirect, so either was sent beside the server's own or silently replaced. Written in a route they are now a type error, and from a route or a guard's `response.headers` they are left out of the response.",
+  "it": "Gli `headers` di una route non accettano più `Content-Type` né `Location` (`RouteHeaders`): una pagina renderizzata sul server è sempre HTML e il suo `Location` è quello di un redirect, quindi venivano inviati accanto a quelli del server o sostituiti in silenzio. Scritti in una route ora sono un errore di tipo, e da una route o da `response.headers` di una guard vengono esclusi dalla risposta."
+}

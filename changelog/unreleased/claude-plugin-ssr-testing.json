@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The plugin tests the server rendering of a project with `ssr`: `renderFixture` in a spec of the `node` environment, `hydrateFixture` checking that the browser hydrates what the server rendered, `hydrateHtml` for HTML rendered in Node, and no longer says that `renderToString` rejects under `xd test` there.",
+  "it": "Il plugin verifica il rendering lato server di un progetto con `ssr`: `renderFixture` in una spec dell'ambiente `node`, `hydrateFixture` che controlla che il browser idrati ciò che il server ha renderizzato, `hydrateHtml` per l'HTML renderizzato in Node, e non dice più che lì `renderToString` rifiuta sotto `xd test`."
+}

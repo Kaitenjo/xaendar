@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONTAINER_SLOTS, HEADER, LEAVE_HANDLER } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { BlockConfig } from '../../types/if/block-config.type';
 import type { LeaveHandler } from '../../types/leave-handler.type';
+import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 
 await vi.hoisted(async () => {
@@ -11,11 +12,22 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
+// `DEV_MODE` read through a getter, so that a spec checks the short message of a build for production
+const devMode = vi.hoisted(() => ({ value: true }));
+vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
+  return devMode.value;
+} }));
+
+const { _bindEffect } = await import('../../signals/effect/effect');
 const { _scope, STRUCTURAL_LAYOUT, clear, ELEMENT_LAYOUT, markLeavingScope, mountNode, refresh, update } = await import('../context/context.util');
 const { _if } = await import('./if.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
-const { _SSR_MARKERS } = await import('../../costants');
+const { _SSR_MARKERS, MAX_BLOCK_RENDERS } = await import('../../costants');
 const { signal } = await import('../../signals');
+const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
+const { _defineDirective } = await import('../directive-registry/directive-registry.util');
+const { onLeave } = await import('../on-leave/on-leave.util');
+const { _renderElement } = await import('../render-element/render-element.util');
 
 type Context = _Context;
 
@@ -329,9 +341,9 @@ describe('_if', () => {
     _if(parent, context, null, { branches: [branch('a', condition)] });
 
     expect(text(parent)).toEqual(['a']);
-    expect(condition).toHaveBeenCalledOnce();
-    expect(condition.mock.contexts[0]).toBe(component);
-    expect(condition.mock.calls[0][0]).toBe(context);
+    // Once to select the branch, once more after rendering it
+    expect(condition.mock.contexts).toEqual([component, component]);
+    expect(condition.mock.calls).toEqual([[context], [context]]);
   });
 
   it('follows a variable of the template its conditions read when the scope is refreshed with it', () => {
@@ -364,7 +376,7 @@ describe('_if', () => {
     const scopes = new Map([[first, 'first'], [second, 'second']]);
     expect(text(firstParent)).toEqual(['a']);
     expect(text(secondParent)).toEqual(['b']);
-    expect(condition.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'second']);
+    expect(condition.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'first', 'second', 'second']);
 
     update(second, HEADER, true);
     refresh(second, [0]);
@@ -373,10 +385,224 @@ describe('_if', () => {
 
     expect(text(firstParent)).toEqual(['b']);
     expect(text(secondParent)).toEqual(['a']);
-    expect(condition.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'second', 'second', 'first']);
+    expect(condition.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'first', 'second', 'second', 'second', 'second', 'first', 'first']);
     expect(a.block.mock.calls.map(call => scopes.get(call[1]))).toEqual(['first', 'second']);
     expect(b.block.mock.calls.map(call => scopes.get(call[1]))).toEqual(['second', 'first']);
   });
+});
+
+describe('_if with a branch writing its conditions', () => {
+  /**
+   * A branch writing a signal when it renders, as the input of a component or the onInit of a directive would.
+   */
+  function writing(label: string, condition: ((context: Context) => unknown) | undefined, write: () => void) {
+    const { block } = branch(label);
+    return {
+      condition,
+      block: vi.fn((parent: HTMLElement, parentContext: Context, reference: Node | null) => {
+        const context = block(parent, parentContext, reference);
+        write();
+        return context;
+      })
+    };
+  }
+
+  it('selects its branch again when the branch it renders in a later run writes what the conditions read', async () => {
+    const on = signal(false);
+    const parent = document.createElement('div');
+    _if(parent, createRoot(), null, { branches: [writing('a', () => on(), () => on.set(false)), branch('b')] });
+    expect(text(parent)).toEqual(['b']);
+
+    on.set(true);
+    await flush();
+    expect(text(parent)).toEqual(['b']);
+    expect(on()).toBe(false);
+
+    // Still listening: the next change renders the branch again
+    on.set(true);
+    await flush();
+    expect(text(parent)).toEqual(['b']);
+  });
+
+  it('selects its branch again in its first run', () => {
+    const on = signal(true);
+    const parent = document.createElement('div');
+    _if(parent, createRoot(), null, { branches: [writing('a', () => on(), () => on.set(false)), branch('b')] });
+    expect(text(parent)).toEqual(['b']);
+  });
+
+  it('tracks the conditions it reads only once a branch has written the first one', async () => {
+    const first = signal(false);
+    const second = signal(false);
+    const parent = document.createElement('div');
+    _if(parent, createRoot(), null, { branches: [writing('a', () => first(), () => first.set(false)), branch('b', () => second()), branch('c')] });
+
+    first.set(true);
+    await flush();
+    expect(text(parent)).toEqual(['c']);
+
+    second.set(true);
+    await flush();
+    expect(text(parent)).toEqual(['b']);
+  });
+
+  it('renders nothing again when the branch it renders writes the condition of no other branch', async () => {
+    const on = signal(false);
+    const other = signal(0);
+    const parent = document.createElement('div');
+    const config = { branches: [writing('a', () => on(), () => other.set(1)), branch('b')] };
+    _if(parent, createRoot(), null, config);
+
+    on.set(true);
+    await flush();
+    expect(text(parent)).toEqual(['a']);
+    expect(config.branches[0].block).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws once its branches keep selecting each other', () => {
+    const on = signal(true);
+    const parent = document.createElement('div');
+    expect(() => _if(parent, createRoot(), null, { branches: [writing('a', () => on(), () => on.set(false)), writing('b', undefined, () => on.set(true))] }))
+      .toThrow(`An @if or a @switch rendered ${MAX_BLOCK_RENDERS} times in a row: the content of each branch changes the conditions selecting another one`);
+  });
+
+  it('throws a short message in a build for production', () => {
+    const on = signal(true);
+    devMode.value = false;
+    try {
+      expect(() => _if(document.createElement('div'), createRoot(), null, { branches: [writing('a', () => on(), () => on.set(false)), writing('b', undefined, () => on.set(true))] }))
+        .toThrow(new Error('@if: endless renders'));
+    } finally {
+      devMode.value = true;
+    }
+  });
+});
+
+describe('_if with a branch throwing', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * Captures the errors the effects throw, which escape their microtask.
+   */
+  function captureErrors(): unknown[] {
+    const errors = new Array<unknown>();
+    const queue = queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+    return errors;
+  }
+
+  /**
+   * The layout of a scope holding a branch rendered inline, of one node and its cleanups, and the block of the branch.
+   */
+  const INLINE_LAYOUT: _ScopeLayout = { size: HEADER + 2 + CONTAINER_SLOTS, nodes: HEADER, bindings: HEADER, containers: HEADER + 2 };
+
+  /**
+   * A branch rendering a `<span>` whose text an effect writes from a signal, counting its runs, then throwing while
+   * `failing` says so: in a scope of its own, or inline.
+   */
+  function throwing(label: string, condition: () => boolean, state: { failing: boolean, runs: number, source: () => number }, inline = false) {
+    const render = (parent: HTMLElement, context: Context, reference: Node | null) => {
+      const element = document.createElement('span');
+      element.textContent = label;
+      mountNode(element, parent, context, reference as Comment | null, inline ? 0 : HEADER);
+      _bindEffect(context, () => {
+        state.source();
+        state.runs++;
+      }, undefined);
+      if (state.failing) {
+        throw new Error(`${label} failed`);
+      }
+    };
+
+    return inline ? {
+      condition,
+      base: HEADER,
+      size: 2,
+      nodes: [0],
+      cleanup: 1,
+      block: (parent: HTMLElement, context: Context, reference: Node | null) => {
+        render(parent, context, reference);
+        return undefined;
+      }
+    } : {
+      condition,
+      block: (parent: HTMLElement, parentContext: Context, reference: Node | null) => {
+        const context = _scope(parentContext, ELEMENT_LAYOUT);
+        render(parent, context, reference);
+        return context;
+      }
+    };
+  }
+
+  for (const inline of [false, true]) {
+    it(`clears a branch ${inline ? 'rendered inline' : 'in a scope of its own'} whose render throws in an update, showing none until a run selects it again`, async () => {
+      const errors = captureErrors();
+      const { signal: create } = await import('../../signals');
+      const state = { failing: true, runs: 0, source: create(0) };
+      const selected = signal('b');
+      const parent = document.createElement('div');
+      _if(parent, _scope(null, INLINE_LAYOUT), null, { branches: [throwing('a', () => selected() === 'a', state, inline), branch('b')] });
+
+      selected.set('a');
+      await flush();
+      expect(errors).toEqual([new Error('a failed')]);
+      expect(text(parent)).toEqual([]);
+      // Its effect no longer runs
+      state.source.set(1);
+      await flush();
+      expect(state.runs).toBe(1);
+
+      // Selected again once another branch was shown, it renders again
+      state.failing = false;
+      selected.set('b');
+      await flush();
+      selected.set('a');
+      await flush();
+      expect(text(parent)).toEqual(['a']);
+    });
+
+    it(`renders again a branch ${inline ? 'rendered inline' : 'in a scope of its own'} which threw when the next run selects it again`, async () => {
+      const errors = captureErrors();
+      const state = { failing: true, runs: 0, source: () => 0 };
+      const selected = signal('b');
+      const other = signal(0);
+      const parent = document.createElement('div');
+      _if(parent, _scope(null, INLINE_LAYOUT), null, { branches: [throwing('a', () => selected() === 'a' && other() >= 0, state, inline), branch('b')] });
+
+      selected.set('a');
+      await flush();
+      expect(text(parent)).toEqual([]);
+      state.failing = false;
+      other.set(1);
+      await flush();
+
+      expect(errors).toEqual([new Error('a failed')]);
+      expect(text(parent)).toEqual(['a']);
+    });
+
+    it(`keeps the nodes of a branch ${inline ? 'rendered inline' : 'in a scope of its own'} adopting the ones of the server whose render throws, stopping its effects`, async () => {
+      const { signal: create } = await import('../../signals');
+      const state = { failing: true, runs: 0, source: create(0) };
+      // The strategy of a hydration, which the branch adopts its nodes with
+      const claim: NodeStrategy = Object.assign(Object.create(CREATE_NODES) as NodeStrategy, { adopt: () => claim });
+      const parent = document.createElement('div');
+
+      expect(() => _if(parent, _scope(null, INLINE_LAYOUT, claim), null, { branches: [throwing('a', () => true, state, inline)] })).toThrow('a failed');
+
+      expect(text(parent)).toEqual(['a']);
+      state.source.set(1);
+      await flush();
+      expect(state.runs).toBe(1);
+    });
+  }
 });
 
 describe('_if with branches leaving', () => {
@@ -420,6 +646,40 @@ describe('_if with branches leaving', () => {
     expect(text(parent)).toEqual(['a', 'a', 'b']);
     exits[0]();
     exits[2]();
+    await flush();
+    expect(text(parent)).toEqual(['b']);
+  });
+
+  it('lets an element at the top of a branch leave with the handler a directive of its template registered, the directive stopped at once', async () => {
+    const exits = new Array<() => void>();
+    const destroyed = vi.fn();
+    _defineDirective('leavingBranch', class extends CustomDirective {
+      public onInit(): void {
+        onLeave(this.element, () => new Promise<void>(resolve => exits.push(resolve)));
+      }
+
+      public onDestroy(): void {
+        destroyed();
+      }
+    });
+    const leaving = (label: string, condition: () => boolean) => ({
+      condition,
+      block: (parent: HTMLElement, parentContext: Context, reference: Node | null) => {
+        const context = _scope(parentContext, ELEMENT_LAYOUT);
+        _renderElement(parent, context, reference as Comment | null, { tagName: 'span', slot: HEADER, directives: [{ selector: 'leavingBranch' }], children: element => void element.append(label) });
+        return context;
+      }
+    });
+    const parent = document.createElement('div');
+    const selected = signal('a');
+    _if(parent, createRoot(), null, { branches: [leaving('a', () => selected() === 'a'), leaving('b', () => selected() === 'b')] });
+
+    selected.set('b');
+    await flush();
+
+    expect(destroyed).toHaveBeenCalledOnce();
+    expect(text(parent)).toEqual(['a', 'b']);
+    exits[0]();
     await flush();
     expect(text(parent)).toEqual(['b']);
   });

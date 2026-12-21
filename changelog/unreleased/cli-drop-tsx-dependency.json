@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`@xaendar/cli` no longer installs `tsx`, which only its development launcher used.",
+  "it": "`@xaendar/cli` non installa più `tsx`, usato solo dal suo launcher di sviluppo."
+}

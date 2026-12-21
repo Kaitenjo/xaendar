@@ -6,6 +6,7 @@ import { LexerState } from '../../types/lexer-state.enum';
 import { TokenType } from '../../types/token-type.enum';
 import type { TriggerContext } from '../../types/trigger-context.type';
 import { splitTopLevel } from '../balanced-text/balanced-text.utils';
+import { getFollowingBlocks } from '../keyword-context/keyword-context.utils';
 
 /**
  * The name of a trigger being written at the end of its part, after `prefetch` or not.
@@ -140,7 +141,8 @@ export function isTriggerExpression(text: string): boolean {
  * @param source - The source of the template.
  * @param offset - The offset in the template.
  * @returns The keyword of the block and the parts, the last one as written up to the offset, `undefined` when the offset
- *   is not between the parentheses of a `@defer`, a `@hydrate`, a `@placeholder` or a `@loading`.
+ *   is not between the parentheses of a `@defer`, a `@hydrate`, a `@placeholder` or a `@loading` (but the one of an
+ *   `@await`, which takes no parameters).
  */
 function findWrittenParts(source: string, offset: number): { block: TokenType, parts: string[] } | undefined {
   const before = source.slice(0, offset);
@@ -154,10 +156,15 @@ function findWrittenParts(source: string, offset: number): { block: TokenType, p
   // The keyword of the block is the last token, its parameters start after its `(`
   const lastToken = tokens.findLast(token => token.type !== TokenType.EOF);
   switch (lexer.state === LexerState.FLOW_CONTROL_CONDITION ? lastToken?.type : undefined) {
+    case TokenType.LOADING:
+      // The @loading of an @await takes no parameters
+      if (getFollowingBlocks(tokens.slice(0, tokens.lastIndexOf(lastToken!)))?.keyword === TokenType.AWAIT) {
+        return undefined;
+      }
+    // falls through
     case TokenType.DEFER:
     case TokenType.HYDRATE:
-    case TokenType.PLACEHOLDER:
-    case TokenType.LOADING: {
+    case TokenType.PLACEHOLDER: {
       const start = before.indexOf('(', lastToken!.span.end) + 1;
       const written = splitTopLevel(before.slice(start));
       const parts = written.map(({ text }) => text);

@@ -10,7 +10,7 @@ import { assertPrivateContext } from './input-set.symbol';
  * created once instead of once per input. The `transform` and the initial value of each input are kept by its getter.
  * The prototype of the models extends it (see `model`).
  */
-export const INPUT_PROTOTYPE = Object.create(Function.prototype, {
+export const INPUT_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
   set: {
     /**
      * Sets the value of the underlying {@link Signal.State}, converted by the `transform` of the input if it has one.

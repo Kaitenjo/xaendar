@@ -3,6 +3,7 @@ import type { CompilerOptions } from 'typescript';
 import type { Environment, Logger, ViteDevServer } from 'vite';
 import type { NodeCompilerHost } from '../models/node-compiler-host/node-compiler-host.model';
 import type { TypeCheckQueue } from '../models/type-check-queue/type-check-queue.model';
+import type { LibraryBuild } from './library-build.type';
 import type { XaendarPluginStrategy } from './plugin-strategy.type';
 import type { StaticComponents } from './static-components.type';
 import type { TemplateTypeCheck } from './template-type-check.type';
@@ -57,6 +58,12 @@ export type XaendarPluginState = {
    */
   isBuild: boolean;
   /**
+   * Whether the plugin serves the specs of Vitest: the browser (happy-dom, browser mode) then registers on each class
+   * of a component rendering on the server its render of the server too (see the `transform` hook), so that a spec
+   * renders it into HTML and hydrates that HTML. Set once the Vite config is resolved.
+   */
+  specServerRender?: boolean;
+  /**
    * The type-checks the dev server runs in the background, created by the first file it serves.
    */
   typeCheckQueue?: TypeCheckQueue;
@@ -73,7 +80,13 @@ export type XaendarPluginState = {
    */
   libraries?: readonly WorkspaceLibrary[];
   /**
-   * The compiled libraries the project depends on, found when Vite is configured, `undefined` when it depends on none.
+   * The library `buildLibrary` builds, with the builds of the libraries of the workspace it depends on, `undefined` for
+   * a project.
+   */
+  library?: LibraryBuild;
+  /**
+   * The compiled libraries the project, or the library built, depends on, found when Vite is configured, `undefined`
+   * when it depends on none.
    */
   packageLibraries?: readonly PackageLibrary[];
   /**

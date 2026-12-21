@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "`FormFieldDirective` on a native field now reads its validity again when a binding writes its value or checked state, when a constraint such as `required`, `min` or `pattern` changes, and, for a radio, when another radio of its group is checked; before, `errors()` and `valid()` changed only at an `input` or `change` event of the field itself.",
+  "it": "`FormFieldDirective` su un campo nativo ora rilegge la sua validità quando un binding ne scrive il valore o lo stato checked, quando cambia un vincolo come `required`, `min` o `pattern` e, per un radio, quando viene selezionato un altro radio del suo gruppo; prima `errors()` e `valid()` cambiavano solo a un evento `input` o `change` del campo stesso."
+}

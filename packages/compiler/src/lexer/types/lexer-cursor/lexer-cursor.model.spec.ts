@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { endOfFile, LexerCursor } from './lexer-cursor.model';
 
 describe('LexerCursor', () => {
+  describe('source', () => {
+    it('gives the full input, whatever was consumed of it', () => {
+      const cursor = new LexerCursor('abc');
+      cursor.advance(2);
+
+      expect(cursor.source).toBe('abc');
+    });
+  });
+
   describe('advance', () => {
     it('advances by one character by default', () => {
       const cursor = new LexerCursor('abc');

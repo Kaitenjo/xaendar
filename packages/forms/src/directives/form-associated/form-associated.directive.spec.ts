@@ -92,6 +92,69 @@ describe('FormAssociatedDirective', () => {
     expect(() => document.body.appendChild(element)).not.toThrow();
   });
 
+  it('takes its signal again once connected again after a first render that threw', () => {
+    const { element, internals } = createField(field => field.form.setValue(field.value));
+    const render = { throws: true };
+    _defineRender(element.constructor as never, () => {
+      if (render.throws) {
+        render.throws = false;
+        throw new Error('Not ready');
+      }
+
+      return _scope(null, { size: 5, nodes: 5 } as never);
+    });
+    try {
+      document.body.appendChild(element);
+    } catch {
+      // happy-dom throws the error of a connection to the code inserting the element
+    }
+    element.remove();
+
+    expect(() => document.body.appendChild(element)).not.toThrow();
+    expect(element.form.source).toBe(element.value);
+    expect(internals.setFormValue).toHaveBeenLastCalledWith('a');
+  });
+
+  it('writes back on reset the first value of its signal after a removal, the component giving the same signal again', () => {
+    const { element } = createField(field => field.form.setValue(field.value));
+    document.body.appendChild(element);
+    element.value.set('typed');
+    element.remove();
+    document.body.appendChild(element);
+
+    (element as unknown as { formResetCallback(): void }).formResetCallback();
+    expect(element.value()).toBe('a');
+  });
+
+  it('takes the first value of another signal given at a later connection', () => {
+    const other = signal('other');
+    let given = 0;
+    const { element } = createField(field => field.form.setValue(given++ ? other : field.value));
+    document.body.appendChild(element);
+    // Destroyed by the framework, it connects again from its `onInit`: removed with the DOM APIs, it would resume instead
+    core._removeNode(document.body, element);
+    document.body.appendChild(element);
+    other.set('typed');
+
+    (element as unknown as { formResetCallback(): void }).formResetCallback();
+    expect(other()).toBe('other');
+  });
+
+  it('follows the signal given once the component gives it later, as hydrated after the code reading its value', async () => {
+    const { element, internals } = createField(() => undefined);
+    document.body.appendChild(element);
+    const { computed } = await import('@xaendar/core/signals');
+    const value = computed(() => element.form.source?.());
+    expect(value()).toBeUndefined();
+    expect(internals.setFormValue).not.toHaveBeenCalled();
+
+    element.form.setValue(element.value);
+    await flush();
+
+    expect(value()).toBe('a');
+    expect(internals.setFormValue).toHaveBeenLastCalledWith('a');
+  });
+
   it('converts the value for the form, leaving the restoration to the component, and follows the disabled state', () => {
     const { element, internals } = createField(field => field.form.setValue(field.count, count => String(count * 10)));
     document.body.appendChild(element);
@@ -130,6 +193,27 @@ describe('FormAssociatedDirective', () => {
     await flush();
     expect(element.form.errors()).toEqual([]);
     expect(internals.setValidity).toHaveBeenLastCalledWith({ customError: true }, 'Sunday', undefined);
+  });
+
+  it('has no errors while it is disabled, which the browser leaves out of the validation, and validates again once enabled', async () => {
+    const { element, internals } = createField(field => {
+      field.form.setValue(field.value);
+      field.form.setValidators([value => value ? undefined : { valueMissing: 'Required' }]);
+    });
+    element.value.set('');
+    document.body.appendChild(element);
+    const callbacks = element as unknown as { formDisabledCallback(disabled: boolean): void };
+    expect(element.form.errors()).toEqual([{ name: 'valueMissing', message: 'Required' }]);
+
+    callbacks.formDisabledCallback(true);
+    await flush();
+    expect(element.form.errors()).toEqual([]);
+    expect(internals.setValidity).toHaveBeenLastCalledWith({});
+
+    callbacks.formDisabledCallback(false);
+    await flush();
+    expect(element.form.errors()).toEqual([{ name: 'valueMissing', message: 'Required' }]);
+    expect(internals.setValidity).toHaveBeenLastCalledWith({ valueMissing: true }, 'Required', undefined);
   });
 
   it('writes the value before the validity, in one run, with no warning and no second run for the custom errors', async () => {

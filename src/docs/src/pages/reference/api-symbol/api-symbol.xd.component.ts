@@ -1,16 +1,11 @@
 import { WebComponent } from '@xaendar/core';
-import { computed, signal, untracked } from '@xaendar/core/signals';
+import { computed } from '@xaendar/core/signals';
+import { apiTextsOf } from '../../../core/i18n/api-texts';
 import type { PagePath } from '../../../core/routes/routes';
 import { API_REFERENCE_PATH } from '../../../core/routes/routes';
 import { PageElement } from '../../page-element';
-import type { ApiKind, ApiMember, ApiMemberGroup, ApiPackageTexts, ApiSymbolEntry, ApiSymbolTexts, ApiUsage } from '../api/api.data';
-import { findApiSymbol, packageFile } from '../api/api.data';
-
-/**
- * The texts of every package in every language, loaded on demand: a page loads the ones of the package of its symbol,
- * in the current language.
- */
-const API_TEXTS = import.meta.glob<ApiPackageTexts>('../../../i18n/api/*/*.json', { import: 'default' });
+import type { ApiKind, ApiMember, ApiMemberGroup, ApiSymbolEntry, ApiSymbolTexts, ApiUsage } from '../api/api.data';
+import { findApiSymbol } from '../api/api.data';
 
 /**
  * A group of members of the symbol, under its heading.
@@ -38,6 +33,11 @@ type SymbolView = {
    * Whether a symbol has the path. When no symbol has it, the other members are empty.
    */
   readonly found: boolean;
+  /**
+   * Whether the texts of the symbol found are not loaded: the guard of its route loads them, but the first page of the
+   * browser runs none, reusing what the server decided. The page then offers to reload the site.
+   */
+  readonly textsMissing: boolean;
   /**
    * The name of the package exporting the symbol.
    */
@@ -82,7 +82,8 @@ type SymbolView = {
 
 /**
  * The page of a symbol of the API reference, below `reference/api`: the path names the package and the symbol, as in
- * `reference/api/core/signals/signal`. Its texts are loaded with the page, separately from the messages of the site.
+ * `reference/api/core/signals/signal`, read from the router. Its texts, separate from the messages of the site, are
+ * loaded by the guard of its route before it shows, so that the server renders them too.
  */
 @WebComponent({
   selector: 'page-reference-api-symbol',
@@ -99,45 +100,13 @@ export class ReferenceApiSymbolPage extends PageElement {
    */
   public readonly view = computed(() => this._computeView());
   /**
-   * The texts loaded last, with the key of the file they were loaded from.
-   */
-  private readonly _loaded = signal<{ key: string; texts: ApiPackageTexts } | undefined>(undefined);
-  /**
    * The symbol of the path, with its package.
    */
   private readonly _entry = computed(() => this._computeEntry());
   /**
-   * The key of the file of the texts the page needs: the ones of the package of the symbol, in the current language.
-   */
-  private readonly _textsKey = computed(() => this._computeTextsKey());
-  /**
    * The groups of members, in the order they are listed in.
    */
   private readonly _groups: readonly ApiMemberGroup[] = ['variants', 'parameters', 'options', 'properties', 'methods'];
-
-  /**
-   * Loads the texts the page needs whenever they change: when another package or another language is displayed.
-   */
-  public onInit(): void {
-    this.effect(() => {
-      const key = this._textsKey();
-      if (key) {
-        untracked(() => this._load(key));
-      }
-    });
-  }
-
-  /**
-   * Loads a file of texts and, unless another one was asked for in the meantime, stores it.
-   *
-   * @param key - The key of the file.
-   */
-  private async _load(key: string): Promise<void> {
-    const texts = await API_TEXTS[key]();
-    if (this._textsKey() === key) {
-      this._loaded.set({ key, texts });
-    }
-  }
 
   /**
    * Computes the value of `_entry`.
@@ -158,16 +127,6 @@ export class ReferenceApiSymbolPage extends PageElement {
   }
 
   /**
-   * Computes the value of `_textsKey`.
-   *
-   * @returns The key of the file of the texts, `undefined` when no symbol has the path.
-   */
-  private _computeTextsKey(): string | undefined {
-    const entry = this._entry();
-    return entry && `../../../i18n/api/${this.router.lang()}/${packageFile(entry.apiPackage.name)}.json`;
-  }
-
-  /**
    * Computes the value of `view`.
    *
    * @returns What the page displays. The texts are empty until they are loaded.
@@ -177,6 +136,7 @@ export class ReferenceApiSymbolPage extends PageElement {
     if (!entry) {
       return {
         found: false,
+        textsMissing: false,
         packageName: '',
         name: '',
         kind: 'type',
@@ -190,11 +150,12 @@ export class ReferenceApiSymbolPage extends PageElement {
       };
     }
 
-    const loaded = this._loaded();
-    const texts = loaded && loaded.key === this._textsKey() ? loaded.texts[entry.symbol.name] : undefined;
+    const packageTexts = apiTextsOf(this.router.lang(), entry.apiPackage.name);
+    const texts = packageTexts?.[entry.symbol.name];
     const { symbol } = entry;
     return {
       found: true,
+      textsMissing: !packageTexts,
       packageName: entry.apiPackage.name,
       name: symbol.name,
       kind: symbol.kind,

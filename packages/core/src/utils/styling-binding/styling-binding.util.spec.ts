@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
+import { parseStyleDeclarations } from '@xaendar/internals';
 import { describe, expect, it, vi } from 'vitest';
-import { DIRECTIVE_ORDER, HEADER } from '../../costants';
+import { DIRECTIVE_ORDER, HEADER, INSTALL_HOST_DIRECTIVES } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { _Context } from '../../types/context.type';
@@ -12,7 +13,10 @@ import { _defineDirective } from '../directive-registry/directive-registry.util'
 import { getElementSources } from '../element-sources/element-sources.util';
 import { _bindHost } from '../host-bindings/host-bindings.util';
 import { _hasStylingState, createStylingState } from '../styling-state/styling-state.util';
-import { _internedStylingCount, _prepareStyling, _removeStyling, _setExpressionStyling, _setReactiveStyling, _setStyling, internStyling } from './styling-binding.util';
+import { _createStylingState, _internedStylingCount, _prepareStyling, _removeStyling, _setExpressionStyling, _setReactiveStyling, _setStyling, enableStylingMerge, internStyling } from './styling-binding.util';
+
+// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
+CustomDirective[INSTALL_HOST_DIRECTIVES]();
 
 /**
  * The context rendering the elements prepared: its component is in no scope.
@@ -178,6 +182,34 @@ describe('_setReactiveStyling', () => {
     expect(element.className).toBe('external');
   });
 
+  it('keeps its values in the sources of the element in a scope keeping no slot for them, removing what it no longer writes', async () => {
+    const names = signal<string | null>('one two');
+    const tone = signal<string | null>('red');
+    const classes: _RenderStyling = { name: 'class', string: () => names(), setter: _setReactiveStyling };
+    const styles: _RenderStyling = { name: 'style', keys: ['color'], values: [() => tone()], setter: _setReactiveStyling };
+    // The scope of the children of an element applying structural directives, which the runtime creates, merging the sources
+    enableStylingMerge();
+    const scope = _scope(null, EMPTY_LAYOUT);
+    const element = document.createElement('em');
+    _setReactiveStyling(scope, element, classes);
+    _setReactiveStyling(scope, element, styles);
+    expect(element.className).toBe('one two');
+    expect(styleOf(element).getPropertyValue('color')).toBe('red');
+
+    names.set('two three');
+    tone.set('blue');
+    await flush();
+    expect(element.className).toBe('two three');
+    expect(styleOf(element).getPropertyValue('color')).toBe('blue');
+
+    names.set(null);
+    tone.set(null);
+    await flush();
+    expect(element.className).toBe('');
+    expect(styleOf(element).getPropertyValue('color')).toBe('');
+    clear(scope);
+  });
+
   it('keeps null for a single value undefined, so that the next run compares with it', async () => {
     const width = signal<number | undefined>(undefined);
     const styling = stylingOf({ name: 'style', keys: ['width'], values: [() => width()], units: ['px'] });
@@ -192,7 +224,7 @@ describe('_setReactiveStyling', () => {
   });
 
   it('runs again when a variable it reads changes', () => {
-    const styling = { ...stylingOf({ name: 'style', string: (context: _Context) => `color: ${String(context[HEADER])}` }), reads: [0] };
+    const styling = { ...stylingOf({ name: 'style', parse: parseStyleDeclarations, string: (context: _Context) => `color: ${String(context[HEADER])}` }), reads: [0] };
     const scope = scopeOf(styling);
     scope[HEADER] = 'red';
     const element = document.createElement('div');
@@ -206,7 +238,7 @@ describe('_setReactiveStyling', () => {
 
   it('is a source of the state of the element when it has one, also without slots', () => {
     const element = document.createElement('div');
-    createStylingState(element, 'class');
+    _createStylingState(element, 'class');
     const styling: _RenderStyling = { name: 'class', string: () => 'a', setter: _setReactiveStyling };
     const scope = _scope(null, EMPTY_LAYOUT);
     _setReactiveStyling(scope, element, styling);
@@ -285,6 +317,15 @@ describe('_prepareStyling', () => {
     expect(getElementSources(element)).toBeUndefined();
   });
 
+  it('marks both attributes on a customized built-in element not defined yet, named by its is', () => {
+    const button = document.createElement('button');
+    button.setAttribute('is', 'x-styling-not-defined-button');
+
+    _prepareStyling(button, elementOf({ styling: 24 }), PREPARE_CONTEXT);
+
+    expect(marksOf(button)).toEqual([true, true]);
+  });
+
   it('marks both attributes on a custom element not defined yet, none on a native element', () => {
     const custom = document.createElement('x-not-defined-yet');
     _prepareStyling(custom, elementOf({ styling: 24 }), PREPARE_CONTEXT);
@@ -316,7 +357,7 @@ describe('_prepareStyling', () => {
 describe('merging the template, the directives and the component', () => {
   it('lets the template win over the directives over the component, and gives back the value below when a level has no opinion', async () => {
     const width = signal<number | null>(30);
-    const styling = stylingOf({ name: 'style', string: () => 'gap: 4px', keys: ['width'], values: [() => width()], units: ['px'] });
+    const styling = stylingOf({ name: 'style', parse: parseStyleDeclarations, string: () => 'gap: 4px', keys: ['width'], values: [() => width()], units: ['px'] });
     const scope = scopeOf(styling);
     const element = document.createElement('div');
     createStylingState(element, 'style');
@@ -421,7 +462,7 @@ describe('a state only for the keys two sources share', () => {
   });
 
   it('writes the properties of the template and of a directive directly while they differ, the directive removing only its own', () => {
-    const { element, directive } = renderWith(stylingOf({ name: 'style', string: () => 'gap: 4px' }), directiveOf({ width: 'style.width.px' }, { width: 20 }));
+    const { element, directive } = renderWith(stylingOf({ name: 'style', parse: parseStyleDeclarations, string: () => 'gap: 4px' }), directiveOf({ width: 'style.width.px' }, { width: 20 }));
     expect([styleOf(element).getPropertyValue('gap'), styleOf(element).getPropertyValue('width')]).toEqual(['4px', '20px']);
     expect(_hasStylingState(element, 'style')).toBe(false);
 
@@ -456,7 +497,7 @@ describe('a state only for the keys two sources share', () => {
 
   it('creates the state when a directive gets a property the template has an opinion on, the template winning, the directive coming back without it', async () => {
     const width = signal<string | null>(null);
-    const { element } = renderWith(stylingOf({ name: 'style', string: () => width() }), directiveOf({ width: 'style.width.px' }, { width: 20 }));
+    const { element } = renderWith(stylingOf({ name: 'style', parse: parseStyleDeclarations, string: () => width() }), directiveOf({ width: 'style.width.px' }, { width: 20 }));
     expect(styleOf(element).getPropertyValue('width')).toBe('20px');
 
     width.set('width: 30px');
@@ -511,7 +552,7 @@ describe('a state only for the keys two sources share', () => {
     const width = signal<string | undefined>(undefined);
     const structural = document.createElement('div');
     _prepareStyling(structural, elementOf({ styling: 3, structuralDirectives: [{ selector: 'visible' }] }), PREPARE_CONTEXT);
-    const style: _RenderStyling = { name: 'style', string: () => width(), setter: _setReactiveStyling };
+    const style: _RenderStyling = { name: 'style', parse: parseStyleDeclarations, string: () => width(), setter: _setReactiveStyling };
     _setReactiveStyling(_scope(null, EMPTY_LAYOUT), structural, style);
     expect(getElementSources(structural)!.style).toBe(style);
     width.set('width: 1px');
@@ -553,11 +594,25 @@ describe('the strings the slots keep', () => {
     expect((second[HEADER + 2] as Element).className).toBe('xd-grid-cell xd-grid-align-end');
 
     // The strings of a binding keeping more values, the other values kept as they are
-    const both = stylingOf({ name: 'style', string: () => ['top', '1px'].join(': '), keys: ['width'], values: [() => 2], units: ['px'] });
+    const both = stylingOf({ name: 'style', parse: parseStyleDeclarations, string: () => ['top', '1px'].join(': '), keys: ['width'], values: [() => 2], units: ['px'] });
     const scope = scopeOf(both);
     _setReactiveStyling(scope, document.createElement('div'), both);
     expect(scope[HEADER + 3]).toEqual(['top: 1px', 2]);
     expect(_internedStylingCount()).toBe(before + 2);
+  });
+
+  it('never write into an array the only expression of a binding gives, frozen or not', () => {
+    const frozen = stylingOf({ name: 'class', keys: ['has-error'], values: [() => Object.freeze(['required'])] });
+    const scope = scopeOf(frozen);
+    const element = document.createElement('div');
+    expect(() => _setReactiveStyling(scope, element, frozen)).not.toThrow();
+    expect(element.className).toBe('has-error');
+
+    const set = vi.fn(() => true);
+    const array = new Proxy([['a', 'b'].join('-')], { set });
+    const string = stylingOf({ name: 'class', string: () => array });
+    _setReactiveStyling(scopeOf(string), document.createElement('div'), string);
+    expect(set).not.toHaveBeenCalled();
   });
 
   it('are kept as they are once the cache is full, which keeps the ones it holds', () => {

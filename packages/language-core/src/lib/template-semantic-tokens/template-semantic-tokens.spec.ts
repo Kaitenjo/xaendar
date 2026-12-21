@@ -84,9 +84,19 @@ describe('getTemplateSemanticTokens', () => {
     ]);
   }, TIMEOUT);
 
+  it('colors the error of the @error of an @await where declared and where read', async () => {
+    const source = '@await (user) { } @error (failure) { { failure } } @await (user) { }';
+    const { analysis } = await project.analyze(source);
+
+    expect(getTemplateSemanticTokens(analysis!).filter(({ type }) => type === 'variable').map(({ span, type, modifiers }) => [source.slice(span.start, span.end), type, ...modifiers])).toEqual([
+      ['failure', 'variable', 'readonly'],
+      ['failure', 'variable', 'readonly']
+    ]);
+  }, TIMEOUT);
+
   it('colors the element refs where declared and where read, the head of a handler called on one included', async () => {
     const source = [
-      '<button (click)="dialog.showModal()" (focus)="select(field)">{ field.value }</button>',
+      '<button (click)="dialog.showModal()" (focus)="select(field)" (blur)="dialog!.close()">{ field.value }</button>',
       '<input #field />',
       '<dialog #dialog></dialog>'
     ].join('\n');
@@ -95,9 +105,26 @@ describe('getTemplateSemanticTokens', () => {
     expect(getTemplateSemanticTokens(analysis!).map(({ span, type, modifiers }) => [source.slice(span.start, span.end), type, ...modifiers])).toEqual([
       ['dialog', 'variable', 'readonly'],
       ['field', 'variable', 'readonly'],
+      ['dialog', 'variable', 'readonly'],
       ['field', 'variable', 'readonly'],
       ['field', 'variable', 'readonly'],
       ['dialog', 'variable', 'readonly']
+    ]);
+  }, TIMEOUT);
+
+  it('colors the head of a handler where it is written, the event of the handler included, and none of a handler starting with an operator', async () => {
+    const source = [
+      '<button (click)="$event!.preventDefault()" (focus)="$event.stopPropagation()" (blur)="select($event.timeStamp)" (keyup)="/*open*/dialog.showModal()" (keydown)="!dialog.close()">a</button>',
+      '<dialog #dialog></dialog>'
+    ].join('\n');
+    const { analysis } = await project.analyze(source);
+
+    expect(getTemplateSemanticTokens(analysis!).map(({ span, type, modifiers }) => [span.start, source.slice(span.start, span.end), type, ...modifiers])).toEqual([
+      [source.indexOf('$event!'), '$event', 'variable', 'readonly'],
+      [source.indexOf('$event.stop'), '$event', 'variable', 'readonly'],
+      [source.indexOf('$event.timeStamp'), '$event', 'variable', 'readonly'],
+      [source.indexOf('dialog.showModal'), 'dialog', 'variable', 'readonly'],
+      [source.indexOf('#dialog') + 1, 'dialog', 'variable', 'readonly']
     ]);
   }, TIMEOUT);
 

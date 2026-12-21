@@ -3,6 +3,7 @@ import type { ServerParentNode } from '../../dom/types/server-parent-node.type';
 import type { ServerOutput } from '../../types/server-output.type';
 import type { ServerRuntime } from '../../types/server-runtime.type';
 import type { ServerStructuralConfig } from '../../types/server-structural-config.type';
+import { renderLater } from '../abandon-output/abandon-output.util';
 import { _renderInTree, _runOnServer } from '../server-runtime/server-runtime.util';
 
 /**
@@ -43,7 +44,19 @@ const CLOSE = `<!--/${_SSR_MARKERS.structural}-->`;
 export function _ssrStructural(out: ServerOutput, context: _Context, config: ServerStructuralConfig): void {
   const { render } = config;
   const outcomes = new Array<boolean | Promise<boolean>>();
-  collectOutcomes(context, config.structuralDirectives, config.structuralConditionalBindings, outcomes);
+  try {
+    collectOutcomes(context, config.structuralDirectives, config.structuralConditionalBindings, outcomes);
+  } catch (error) {
+    // A directive throwing after another one answered with a promise: nothing would wait for that promise
+    for (let i = 0; i < outcomes.length; i++) {
+      const outcome = outcomes[i];
+      if (typeof outcome !== 'boolean') {
+        outcome.then(undefined, ignoreOutcome);
+      }
+    }
+
+    throw error;
+  }
 
   let rendered = true;
   const pending = new Array<Promise<boolean>>();
@@ -67,13 +80,16 @@ export function _ssrStructural(out: ServerOutput, context: _Context, config: Ser
     const runtime = _getComponentRuntime();
     const { styles, parent } = runtime as Partial<ServerRuntime>;
     out.push(Promise.all(pending).then(values => {
+      // A page over (failed, aborted) writes nothing: its components are not created after their providers were disposed of
+      if ((runtime as Partial<ServerRuntime>).ended) {
+        return [];
+      }
+
       if (!values.every(value => value)) {
         return [NOT_RENDERED];
       }
 
-      const output: ServerOutput = [RENDERED];
-      _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => render.call(context[_COMPONENT], output, context)));
-      return output;
+      return renderLater([RENDERED], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => render.call(context[_COMPONENT], output, context))));
     }));
   }
 
@@ -81,6 +97,14 @@ export function _ssrStructural(out: ServerOutput, context: _Context, config: Ser
   if (!config.last) {
     out.push(CLOSE);
   }
+}
+
+/**
+ * Ignores the rejection of the outcome of a structural directive whose element is not rendered: another directive of
+ * the element threw, which is the error of the page.
+ */
+function ignoreOutcome(): void {
+  // The element fails with the error thrown: the rejection of an outcome nothing waits for would end Node
 }
 
 /**

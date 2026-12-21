@@ -47,7 +47,7 @@ export class ClockComponent extends CustomElement {
   }
 
   /**
-   * Runs at every connection, before the render.
+   * Runs at every render, before it: at the first connection, and after the framework destroyed the element.
    */
   public onInit(): void {
     this._timer = setInterval(() => this.now.set(new Date()), 1000);
@@ -55,13 +55,28 @@ export class ClockComponent extends CustomElement {
   }
 
   /**
-   * Runs at every connection, after the render: the elements of the template and the view queries are there.
+   * Runs at every render, after it: the elements of the template and the view queries are there.
    */
   public afterRender(): void {}
 
   /**
-   * Runs at every disconnection, before the template is removed. The effects created with this.effect()
-   * are disposed right after, with no code of yours.
+   * Runs when code removes the element with the DOM APIs, which suspends it: its effects stop watching the
+   * signals with no code of yours, the interval is yours to stop.
+   */
+  public onDisconnect(): void {
+    clearInterval(this._timer);
+  }
+
+  /**
+   * Runs when the element is inserted again after its suspension: nothing renders again.
+   */
+  public onConnect(): void {
+    this._timer = setInterval(() => this.now.set(new Date()), 1000);
+  }
+
+  /**
+   * Runs when the framework removes the element, before the template is removed. The effects created with
+   * this.effect() are disposed right after, with no code of yours.
    */
   public onDestroy(): void {
     clearInterval(this._timer);

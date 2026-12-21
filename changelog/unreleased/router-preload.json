@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "The routes of `@xaendar/router` preload the data of their page, with `withGuards()`: `preload: { user: ({ params, inject, signal }) => inject(Api).getUser(params.id, { signal }) }` runs after the guards, the navigation waiting for it while the previous page stays, and the page reads `router.preloaded().user`. All the preloads of a navigation run at once; a route runs its own again when the parameters of its path change, with `force` and on a reload, never for a change of the query or the fragment alone. A preload throwing refuses the navigation as a guard does (`navigate` rejects, a link reports the error).",
+  "it": "Le rotte di `@xaendar/router` precaricano i dati della loro pagina, con `withGuards()`: `preload: { user: ({ params, inject, signal }) => inject(Api).getUser(params.id, { signal }) }` viene eseguito dopo le guard, la navigazione lo attende mentre resta la pagina precedente, e la pagina legge `router.preloaded().user`. Tutti i preload di una navigazione partono insieme; una rotta riesegue i propri quando cambiano i parametri del suo path, con `force` e al ricaricamento, mai per un cambio della sola query o del fragment. Un preload che lancia un errore rifiuta la navigazione come una guard (`navigate` rigetta, un link segnala l'errore)."
+}

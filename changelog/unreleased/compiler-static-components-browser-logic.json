@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "With `ssr.staticComponents`, a component is now kept in the browser build when it has a class decorator such as `@Provide`, options of `@WebComponent` given through a spread, or a field or a module variable reading a global only the browser has (`location`, `navigator`, `window`), instead of being treated as static and left out.",
+  "it": "Con `ssr.staticComponents`, un componente ora resta nella build del browser quando ha un decorator di classe come `@Provide`, opzioni di `@WebComponent` passate con uno spread, o un campo o una variabile di modulo che legge un globale presente solo nel browser (`location`, `navigator`, `window`), invece di essere considerato statico ed escluso."
+}

@@ -1,3 +1,4 @@
+import { _markTemplate } from '@xaendar/core';
 import type { ServerRenderDefinition } from '../../types/server-render-definition.type';
 import type { ServerRenderFunction } from '../../types/server-render-function.type';
 
@@ -18,6 +19,8 @@ const definitions = new WeakMap<object, ServerRenderDefinition>();
 export function _defineServerRender(klass: object, render: ServerRenderFunction, css?: string | ReadonlyArray<string | undefined>): void {
   const text = typeof css === 'string' || css === undefined ? css : css.filter(part => part !== undefined).join('\n');
   definitions.set(klass, text ? { render, css: text } : { render });
+  // A customized built-in element attaches its shadow root only when it has a template, which core would not know of
+  _markTemplate(klass);
 }
 
 /**

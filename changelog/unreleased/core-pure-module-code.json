@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "Applications no longer bundle the parts of `@xaendar/core` they do not use (queries, models, content templates, directives, host directives…): its module-level code is now free of side effects for the bundler, so an application with a few plain components is about 8 KB lighter before compression.",
+  "it": "Le applicazioni non includono più nel bundle le parti di `@xaendar/core` che non usano (query, model, content template, direttive, host directive…): il suo codice a livello di modulo ora è privo di effetti collaterali per il bundler, così un'applicazione con pochi componenti semplici pesa circa 8 KB in meno prima della compressione."
+}

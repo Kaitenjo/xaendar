@@ -61,14 +61,14 @@ describe('buildLibraries()', () => {
   it('builds every library in the order of libs, into dist/<folder> unless it sets its outDir', async () => {
     const project = writeWorkspace({
       '@acme/ui': [{ root: 'libraries/ui', ssr: true, customElements: ['sl-*'] }, { dependencies: { lit: '^3.0.0' } }],
-      charts: [{ root: 'libraries/charts', entry: 'lib/index.ts', outDir: 'out/charts' }, {}]
+      charts: [{ root: 'libraries/charts', entry: 'lib/index.ts', entries: { './testing': 'lib/testing.ts' }, outDir: 'out/charts' }, {}]
     });
 
     await buildLibraries(project);
 
     expect(vi.mocked(buildLibrary).mock.calls).toEqual([
       [{ name: '@acme/ui', root: resolve(dir, 'libraries/ui'), entry: undefined, outDir: resolve(dir, 'dist/ui'), ssr: true, customElements: ['sl-*'], plugins: [{ name: 'babel' }, { name: 'xaendar:cache', fromDir: dir }], xaendarVersion: '1.2.0' }],
-      [{ name: 'charts', root: resolve(dir, 'libraries/charts'), entry: 'lib/index.ts', outDir: resolve(dir, 'out/charts'), ssr: false, customElements: undefined, plugins: [{ name: 'babel' }, { name: 'xaendar:cache', fromDir: dir }], xaendarVersion: '1.2.0' }]
+      [{ name: 'charts', root: resolve(dir, 'libraries/charts'), entry: 'lib/index.ts', entries: { './testing': 'lib/testing.ts' }, outDir: resolve(dir, 'out/charts'), ssr: false, customElements: undefined, plugins: [{ name: 'babel' }, { name: 'xaendar:cache', fromDir: dir }], xaendarVersion: '1.2.0' }]
     ]);
     expect(console.log).toHaveBeenCalledWith(`✔  @acme/ui → ${resolve(dir, 'dist/ui')}`);
     expect(console.log).toHaveBeenCalledWith(`✔  charts → ${resolve(dir, 'out/charts')}`);
@@ -113,6 +113,22 @@ describe('buildLibraries()', () => {
     expect(buildLibrary).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: '@acme/ui', outDir: resolve(dir, 'dist/ui') }));
   });
 
+  it('builds the library named by its package before the one whose folder has the name', async () => {
+    const project = writeWorkspace({
+      '@acme/ui': [{ root: 'libraries/ui' }, {}],
+      ui: [{ root: 'libraries/ui-legacy' }, {}]
+    });
+
+    await buildLibraries(project);
+    await buildLibraries(project, 'ui');
+
+    expect(vi.mocked(buildLibrary).mock.calls.map(([{ name, root }]) => [name, root])).toEqual([
+      ['@acme/ui', resolve(dir, 'libraries/ui')],
+      ['ui', resolve(dir, 'libraries/ui-legacy')],
+      ['ui', resolve(dir, 'libraries/ui-legacy')]
+    ]);
+  });
+
   it('builds a library after the libraries of the workspace it depends on, which it reads from their builds', async () => {
     const project = writeWorkspace({
       dashboard: [{ root: 'libraries/dashboard' }, { dependencies: { charts: '^1.0.0', '@acme/ui': '^1.0.0' } }],
@@ -128,6 +144,22 @@ describe('buildLibraries()', () => {
       ['charts', { '@acme/ui': resolve(dir, 'dist/ui') }],
       ['dashboard', { '@acme/ui': resolve(dir, 'dist/ui'), charts: resolve(dir, 'out/charts') }],
       ['tools', undefined]
+    ]);
+  });
+
+  it('reads a dependency by its own name: a library named like a member of every object is no dependency of the others', async () => {
+    const project = writeWorkspace({
+      '@acme/ui': [{ root: 'libraries/ui' }, { dependencies: { lit: '^3.0.0' }, peerDependencies: {} }],
+      // Cast: TypeScript reads the type of a property named so from `Object`
+      constructor: [{ root: 'libraries/constructor' }, { dependencies: { '@acme/ui': '^1.0.0' } }] as [XaendarLibraryConfig, object]
+    });
+
+    await buildLibraries(project);
+
+    // Read as a member, `constructor` was a dependency of `@acme/ui` too: each one depending on the other
+    expect(vi.mocked(buildLibrary).mock.calls.map(([options]) => [options.name, options.dependencies])).toEqual([
+      ['@acme/ui', undefined],
+      ['constructor', { '@acme/ui': resolve(dir, 'dist/ui') }]
     ]);
   });
 

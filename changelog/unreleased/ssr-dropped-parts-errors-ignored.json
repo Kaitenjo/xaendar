@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "The asynchronous parts a `@try` drops when its content throws, or a page abandons when its rendering fails, no longer raise an unhandled rejection when they fail later.",
+  "it": "Le parti asincrone che un `@try` scarta quando il suo contenuto lancia, o che una pagina abbandona quando il suo render fallisce, non sollevano più un rifiuto non gestito quando falliscono più tardi."
+}

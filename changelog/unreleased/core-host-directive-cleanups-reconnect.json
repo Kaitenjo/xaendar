@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A component with two or more host directives, removed and inserted again, now releases on each removal the listeners, `@HostAttribute` bindings and effects of all its host directives; before, those of the first ones survived the removal and piled up at each reconnection.",
+  "it": "Un componente con due o più host directive, rimosso e reinserito, ora rilascia a ogni rimozione i listener, i binding di `@HostAttribute` e gli effect di tutte le sue host directive; prima quelli delle prime sopravvivevano alla rimozione e si accumulavano a ogni riconnessione."
+}

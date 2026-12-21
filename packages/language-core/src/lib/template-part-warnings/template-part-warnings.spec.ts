@@ -31,6 +31,13 @@ describe('getExportPartsWarnings', () => {
     ]);
   });
 
+  it('reads an exportparts written attr.exportparts or in any case, as the element gets it', () => {
+    expect(warn('<x-tabs attr.exportparts="tab, nope"></x-tabs><x-tabs EXPORTPARTS="gone"></x-tabs>', tabs)).toEqual([
+      ['nope', '\'nope\' is not a part of <x-tabs>, which exposes tab, selected: exportparts forwards only the parts the component exposes.'],
+      ['gone', '\'gone\' is not a part of <x-tabs>, which exposes tab, selected: exportparts forwards only the parts the component exposes.']
+    ]);
+  });
+
   it('says nothing of a component whose parts are open or unknown, of an exportparts computed by an expression, nor of a native element', () => {
     expect(warn('<x-open exportparts="any"></x-open>', component('x-open', '<p part="{kind}"></p>'))).toEqual([]);
     expect(warn('<x-broken exportparts="any"></x-broken>', component('x-broken', '<p part.="{a}"></p>'))).toEqual([]);

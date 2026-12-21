@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "An `@if` or `@switch` branch whose render throws in an update is now cleared, so no orphan nodes stay and the next run selecting it renders it again; in the first render inside a `@try`, the `@try` removes its nodes, server ones included.",
+  "it": "Un ramo di `@if` o `@switch` il cui render lancia in un aggiornamento ora viene ripulito, così non restano nodi orfani e la successiva esecuzione che lo seleziona lo renderizza di nuovo; al primo render dentro un `@try`, è il `@try` a rimuoverne i nodi, compresi quelli del server."
+}

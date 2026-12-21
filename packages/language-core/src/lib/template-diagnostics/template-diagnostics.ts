@@ -1,4 +1,4 @@
-import { type ASTNode, describeExhaustiveSwitch, describeVariableCall, findEventCheck, resolveTemplateSpan, type Span, TemplateError } from '@xaendar/compiler';
+import { type ASTNode, describeExhaustiveSwitch, describeVariableCall, findEventCheck, resolveTemplateSpan, type Span, TemplateError, toTemplateMessage } from '@xaendar/compiler';
 import { type Diagnostic, DiagnosticCategory, flattenDiagnosticMessageText } from 'typescript';
 import { findUnusedImports } from '../template-imports/template-imports';
 import { getExportPartsWarnings } from '../template-part-warnings/template-part-warnings';
@@ -17,7 +17,8 @@ import { getEnclosingElementName, getErrorSpan, toTemplateSpan } from '../utils/
  * the server, by the warnings about what the server cannot read.
  *
  * A TypeScript diagnostic falls on the narrowest part of the template it comes from: the exact characters of an
- * identifier or of a piece of an expression, or the whole binding otherwise. A diagnostic of a line of the shim not
+ * identifier or of a piece of an expression, the member or the part of the expression it covers, or the whole binding
+ * otherwise; its message names the members of the component as the template does, without the `root.` of the shim. A diagnostic of a line of the shim not
  * mapped onto the template falls on the tag name of the element enclosing the closest mapped line before it. The call of
  * a variable of the template whose value is not a function is told as such (see `describeVariableCall`), and the name of
  * an event its element does not declare is a warning on the name (see `findEventCheck`), and the values the cases of a
@@ -51,7 +52,7 @@ export function getTemplateDiagnostics({ analysis, error, ast }: TemplateAnalysi
         const message = flattenDiagnosticMessageText(diagnostic.messageText, '\n');
         return {
           span,
-          message: describeVariableCall(analysis!.typeCheck, span, diagnostic.code) ?? describeExhaustiveSwitch(analysis!.typeCheck, span, diagnostic.code, message) ?? message,
+          message: describeVariableCall(analysis!.typeCheck, span, diagnostic.code) ?? describeExhaustiveSwitch(analysis!.typeCheck, span, diagnostic.code, message) ?? toTemplateMessage(message),
           category: diagnostic.category,
           code: diagnostic.code
         };

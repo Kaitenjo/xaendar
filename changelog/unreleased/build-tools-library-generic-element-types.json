@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The element types a library package writes for a generic component now pass `any` for its type parameters without a default, instead of naming the class without type arguments.",
+  "it": "I tipi degli elementi che il pacchetto di una libreria scrive per un componente generico ora passano `any` per i parametri di tipo senza default, invece di nominare la classe senza argomenti di tipo."
+}

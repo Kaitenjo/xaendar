@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "When `FormFieldDirective` stops while its field component stays, it now removes the custom states `touched` and `dirty` from the component, so `:state(touched)` no longer contradicts a directive applied again.",
+  "it": "Quando `FormFieldDirective` si ferma mentre il suo componente campo resta, ora toglie dal componente gli stati custom `touched` e `dirty`, così `:state(touched)` non contraddice più una direttiva applicata di nuovo."
+}

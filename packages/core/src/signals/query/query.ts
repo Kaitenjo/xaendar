@@ -1,7 +1,7 @@
 import type { SignalOptions } from '@xaendar/signals';
 import type { Constructor } from '@xaendar/types';
-import { IS_RENDERED, QUERIES } from '../../costants';
-import { CustomDirective } from '../../models/custom-directive/custom-directive';
+import { DIRECTIVE_CONNECT, IS_RENDERED, QUERIES } from '../../costants';
+import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import { _getAppliedDirectives } from '../../utils/applied-directives/applied-directives.util';
 import { goesWithLeaving, withoutLeaving } from '../../utils/context/context.util';
@@ -105,7 +105,7 @@ function withRead(matcher: QueryMatcher, read: QueryRead | undefined): QueryMatc
  * @returns `true` if the class extends `CustomDirective`.
  */
 function isDirectiveClass(target: Exclude<QueryTarget, string>): target is Constructor<CustomDirective> {
-  return target.prototype instanceof CustomDirective;
+  return DIRECTIVE_CONNECT in target.prototype;
 }
 
 /**
@@ -136,7 +136,7 @@ function getDirectives(elements: Element[], Directive: Constructor<CustomDirecti
  * the signal each query held in a property of its own did. Do not make it a method reading `this`, nor a property of
  * each query.
  */
-const QUERY_PROTOTYPE = Object.create(Function.prototype, {
+const QUERY_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
   get: {
     /**
      * Gives the function reading the current result of the query: the query itself.
@@ -152,17 +152,17 @@ const QUERY_PROTOTYPE = Object.create(Function.prototype, {
 /**
  * The options a node is observed with for the changes of its children and of their descendants.
  */
-const SUBTREE_OPTIONS: MutationObserverInit = Object.freeze({ childList: true, subtree: true });
+const SUBTREE_OPTIONS: MutationObserverInit = /* @__PURE__ */ Object.freeze({ childList: true, subtree: true });
 
 /**
  * The options a node is observed with for the changes of its children alone.
  */
-const CHILDREN_OPTIONS: MutationObserverInit = Object.freeze({ childList: true, subtree: false });
+const CHILDREN_OPTIONS: MutationObserverInit = /* @__PURE__ */ Object.freeze({ childList: true, subtree: false });
 
 /**
  * The options of the signal of a query holding every value found: it notifies only when the values change.
  */
-const MANY_OPTIONS = Object.freeze({ equals: sameElements });
+const MANY_OPTIONS = /* @__PURE__ */ Object.freeze({ equals: sameElements });
 
 /**
  * The observer of the Shadow DOM of the components holding a query looking into it, created by the first of them.
@@ -390,9 +390,11 @@ function updateRootQueries(records: MutationRecord[]): void {
     // The changes of a node come one after the other, as the rows a `@for` adds to it
     if (target !== last) {
       last = target;
-      // No host for a node removed from its shadow root meanwhile, whose removal is a change of its own
+      // No host for a node removed from its shadow root meanwhile, whose removal is a change of its own. A host without
+      // queries for a node moved meanwhile into another shadow root (`@@portal` moves an element before its children
+      // render, and the browser still tells their changes to the observer of the root it left)
       const { host } = target.getRootNode() as ShadowRoot;
-      if (host) {
+      if (host && (host as CustomElement)[QUERIES]) {
         changed.add(host);
       }
     }

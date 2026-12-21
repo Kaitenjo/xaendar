@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd new` and `xd generate library` now check the target folder before asking the style and again right before creating it, creating the missing parent folders of `--path` instead of failing with a raw `ENOENT`. Every command now prints a failure of the file system (a path through a file, a missing permission, a full disk) as an error of the command with exit code 1, without a stack.",
+  "it": "`xd new` e `xd generate library` ora controllano la cartella di destinazione prima di chiedere lo stile e di nuovo subito prima di crearla, creando le cartelle genitore mancanti di `--path` invece di fallire con un `ENOENT` grezzo. Ogni comando ora stampa un errore del file system (un percorso che passa per un file, un permesso mancante, un disco pieno) come errore del comando con codice di uscita 1, senza stack."
+}

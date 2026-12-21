@@ -3,22 +3,23 @@ import { LexerState } from '../../types/lexer-state.enum.js';
 import { TokenType } from '../../types/token-type.enum.js';
 import { LexerTransitionFunctionContext } from '../../types/transition-function/transition-function-context.type.js';
 import { LexerTransitionFunctionReturnType } from '../../types/transition-function/transition-function-return-type.type.js';
+import { IDENTIFIER_PART } from '../../utils/chars/chars.utils.js';
 
 /**
  * The `never` of `@default never;`, a whole word: matched from the cursor (see `peekMatch`).
  */
-const NEVER_KEYWORD = /never(?![\w$])/y;
+const NEVER_KEYWORD = new RegExp(`never(?!${IDENTIFIER_PART})`, 'uy');
 
 /**
  * The keywords of the blocks, each one followed by whitespace (a space, a tab or a line break), as the other states read
  * it: matched from the cursor (see `peekMatch`), one per keyword.
  */
-const KEYWORDS: ReadonlyMap<string, RegExp> = new Map(['for', 'if', 'empty', 'else', 'switch', 'case', 'default', 'hydrate', 'client', 'placeholder', 'render', 'let', 'import', 'try', 'catch', 'defer', 'loading', 'error'].map(keyword => [keyword, new RegExp(`${keyword}[ \\t\\r\\n]`, 'y')]));
+const KEYWORDS: ReadonlyMap<string, RegExp> = new Map(['for', 'if', 'empty', 'else', 'switch', 'case', 'default', 'hydrate', 'client', 'placeholder', 'render', 'let', 'import', 'try', 'catch', 'defer', 'loading', 'error', 'await'].map(keyword => [keyword, new RegExp(`${keyword}[ \\t\\r\\n]`, 'y')]));
 
 /**
  * Dispatches on a `@keyword` to determine which flow-control directive begins here.
  * Recognises `@if`, `@for`, `@empty`, `@else`, `@switch`, `@case`, `@default`, `@hydrate`, `@client`, `@placeholder`, `@try`,
- * `@catch`, `@defer`, `@loading`, `@error`, `@render`, `@let` and `@import`. The parentheses following `@catch`, `@error`,
+ * `@catch`, `@defer`, `@loading`, `@error`, `@await`, `@render`, `@let` and `@import`. The parentheses following `@catch`, `@error`,
  * `@defer`, `@hydrate`, `@placeholder`, `@loading` and `@empty` are optional (see {@link lexBlockWithParameters}), and
  * `@default never;` is a statement without block (see {@link lexDefault}).
  * Advances the cursor past the keyword and transitions to the appropriate next state.
@@ -136,6 +137,16 @@ export function lexFlowControl(cursor: LexerCursor, context: LexerTransitionFunc
   } else if (matchesKeyword(cursor, 'error')) {
     cursor.advance(6);
     retVal = lexBlockWithParameters(cursor, TokenType.ERROR);
+  } else if (matchesKeyword(cursor, 'await')) {
+    cursor.advance(6);
+    // The resources it waits for, between parentheses, as the condition of an @if
+    retVal = {
+      state: LexerState.FLOW_CONTROL_CONDITION,
+      tokens: [{
+        type: TokenType.AWAIT
+      }],
+      pushState: true
+    };
   } else {
     throw 'Unknown flow-control keyword';
   }

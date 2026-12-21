@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "ssr-compiler"
+  ],
+  "en": "A template literal written on several lines, in a constant `@case` or a `@let` rendered on the server, now keeps its value instead of getting the indentation of the generated code, so the case matches and the server renders the same text as the browser. A tagged template whose strings span several lines is now a compile error (write its line breaks as `\\n`), while its substitutions may still go on several lines.",
+  "it": "Un template literal scritto su più righe, in un `@case` costante o in un `@let` renderizzato sul server, ora mantiene il suo valore invece di ricevere l'indentazione del codice generato, quindi il caso corrisponde e il server renderizza lo stesso testo del browser. Un tagged template le cui stringhe vanno su più righe ora è un errore di compilazione (scrivi i suoi a capo come `\\n`), mentre le sue sostituzioni possono ancora andare su più righe."
+}

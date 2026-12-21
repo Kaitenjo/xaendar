@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`withChunkReload()` loads the document at the destination when a lazy route fails to load, as it does in a page left open across a deployment that removed the files of its build, instead of showing the error page. Never for the first URL nor offline.",
+  "it": "`withChunkReload()` carica il documento alla destinazione quando una route lazy non riesce a caricarsi, come accade in una pagina rimasta aperta durante un deploy che ha rimosso i file della sua build, invece di mostrare la pagina d'errore. Mai per il primo URL né offline."
+}

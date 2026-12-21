@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { _EVENT_CONTRACT_KEY, CLEANUP, HEADER } from '../../costants';
+import { _EVENT_CONTRACT_KEY, CLEANUP, HEADER, WAITS_FOR_HYDRATION } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RenderElementEvent } from '../../types/render-element-event.type';
@@ -13,11 +13,12 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT, clear, getNodeStrategy, setNodeStrategy } = await import('../context/context.util');
+const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT, clear, getNodeStrategy, resumeScope, setNodeStrategy, suspendScope } = await import('../context/context.util');
 const { ClaimNodes } = await import('../claim-nodes/claim-nodes.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _renderElement } = await import('../render-element/render-element.util');
 const { _hydrate } = await import('./hydrate.util');
+const { replayContractEvents } = await import('../hydration-triggers/hydration-triggers.util');
 const { signal } = await import('../../signals');
 
 type Context = _Context;
@@ -144,6 +145,21 @@ describe('_hydrate', () => {
       expect(console.warn).not.toHaveBeenCalled();
     });
 
+    it('keeps the nodes other code appended after the last block of its parent while it waited, removing only what the server rendered and it does not adopt', async () => {
+      const parent = parse('<p></p><!--xd-h--><button>x</button><i>stale</i>');
+      const button = parent.querySelector('button')!;
+      const root = createRoot(new ClaimNodes('x-host'));
+      _renderElement(parent, root, null, { tagName: 'p' });
+
+      _hydrate(parent, root, null, { triggers: ['interaction'], content: block('button'), last: true });
+      const aside = parent.appendChild(document.createElement('aside'));
+      button.click();
+      await flush();
+
+      expect(parent.innerHTML).toBe('<p></p><button>x</button><aside></aside>');
+      expect(parent.lastChild).toBe(aside);
+    });
+
     it('creates the content of the last block of its parent at the end of the parent when the server rendered it empty', async () => {
       const parent = parse('<p></p><!--xd-h-->');
       const root = createRoot(new ClaimNodes('x-host'));
@@ -177,6 +193,25 @@ describe('_hydrate', () => {
       expect(root[CLEANUP]).toBeNull();
     });
 
+    it('reports the error of a content throwing while it adopts the nodes, and stops recording the events, replaying them', async () => {
+      const parent = parse('<!--xd-h--><button>x</button><!--/xd-h-->');
+      const button = parent.querySelector('button')!;
+      const clicks = vi.fn();
+      parent.addEventListener('click', clicks);
+      const root = createRoot(new ClaimNodes('x-host'));
+      const error = new Error('label');
+
+      _hydrate(parent, root, null, { triggers: ['interaction'], content: () => { throw error; } });
+      button.click();
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
+      await flush();
+      expect(clicks).toHaveBeenCalledOnce();
+      button.click();
+
+      expect(clicks).toHaveBeenCalledTimes(2);
+      expect(root[CLEANUP]).toBeNull();
+    });
+
     it('gets the nodes of the content as the component holding it does, once it adopted them', async () => {
       const parent = parse('<!--xd-h--><b></b><!--/xd-h-->');
       const root = createRoot(new ClaimNodes('x-host'));
@@ -195,7 +230,7 @@ describe('_hydrate', () => {
       _hydrate(parent, createRoot(new ClaimNodes('x-host')), null, { triggers: ['interaction'], content: block('b') });
 
       expect(parent.innerHTML).toBe('<b></b><!--hydrate--><i></i>');
-      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <i> where the browser renders <!--xd-h-->, which it creates');
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <i> where the browser renders <!--xd-h-->, which it creates, as what follows it');
     });
 
     it('hydrates at the first interaction, which is replayed with the next ones, loading the modules first', async () => {
@@ -229,6 +264,47 @@ describe('_hydrate', () => {
 
       expect(content).toHaveBeenCalledOnce();
       expect(clicks).toHaveBeenCalledOnce();
+    });
+
+    it('disarms its triggers while the component holding it is suspended, and arms them again as it resumes', async () => {
+      const parent = parse('<!--xd-h--><button>x</button><!--/xd-h-->');
+      const content = block('button');
+      const root = createRoot(new ClaimNodes('x-host'));
+      _hydrate(parent, root, null, { triggers: ['hover'], content });
+
+      suspendScope(root);
+      parent.querySelector('button')!.dispatchEvent(new Event('mouseover', { bubbles: true }));
+      await flush();
+      expect(content).not.toHaveBeenCalled();
+
+      resumeScope(root);
+      parent.querySelector('button')!.dispatchEvent(new Event('mouseover', { bubbles: true }));
+      await flush();
+      expect(content).toHaveBeenCalledOnce();
+
+      // Fired, it arms nothing more
+      suspendScope(root);
+      resumeScope(root);
+      parent.querySelector('button')!.dispatchEvent(new Event('mouseover', { bubbles: true }));
+      await flush();
+      expect(content).toHaveBeenCalledOnce();
+    });
+
+    it('arms no trigger as the component resumes for a block rendered in the browser waiting for its modules', async () => {
+      const parent = parse('');
+      const root = createRoot();
+      let loaded: () => void = () => undefined;
+      const load = vi.fn(() => new Promise<void>(resolve => { loaded = resolve; }));
+      const content = block('b');
+      _hydrate(parent, root, null, { triggers: ['hover'], load, content });
+
+      suspendScope(root);
+      resumeScope(root);
+      loaded();
+      await flush();
+
+      expect(load).toHaveBeenCalledOnce();
+      expect(content).toHaveBeenCalledOnce();
     });
 
     it('hydrates when the pointer moves over the content', async () => {
@@ -343,6 +419,21 @@ describe('_hydrate', () => {
       clear(root);
 
       expect(parent.querySelector('a')).toBeNull();
+    });
+
+    it('replays to the listeners outside it an event of the contract going through a component of the content with never, which never hydrates', async () => {
+      const parent = parse('<!--xd-h--><p><x-inner></x-inner></p><!--/xd-h-->');
+      const inner = parent.querySelector('x-inner')!;
+      Object.assign(inner, { [WAITS_FOR_HYDRATION]: () => true });
+      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new MouseEvent('click', { bubbles: true }), target: inner, path: [inner, inner.parentNode!, parent, document.body, document, window] }], stops: [] };
+      const clicks = vi.fn();
+      parent.addEventListener('click', clicks);
+
+      _hydrate(parent, createRoot(new ClaimNodes('x-host')), null, { triggers: ['never'], content: block('p') });
+      replayContractEvents();
+      await flush();
+
+      expect(clicks).toHaveBeenCalledOnce();
     });
 
     it('renders the content in the browser with never, where the server rendered no block', () => {

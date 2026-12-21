@@ -19,7 +19,8 @@ export type ContentTemplate<Params extends unknown[] = []> = {
    */
   readonly template: TemplateRef<Params>;
   /**
-   * The static attributes written on the `<template>`, by name: an attribute written without value holds `''`.
+   * The static attributes written on the `<template>`, by name as written, in any case: an attribute written without
+   * value holds `''`.
    */
   readonly attributes: Readonly<Record<string, string>>;
 };

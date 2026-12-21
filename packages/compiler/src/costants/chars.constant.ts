@@ -190,3 +190,7 @@ export const DELETE = 127;
  * `NBSP`
  */
 export const NBSP = 160;
+/**
+ * `U+FEFF`, the byte order mark a file may start with
+ */
+export const BYTE_ORDER_MARK = 0xFEFF;

@@ -1,8 +1,8 @@
 # `@xaendar/core/testing`
 
-Helpers for specs: mounting a component (`createFixture`), waiting for its updates (`whenStable`), and driving its `@defer` blocks.
+Helpers for specs: mounting a component (`createFixture`), waiting for its updates (`whenStable`), driving its `@defer` blocks, using it as the user does with the keyboard, the focus and the fields (`press`, `tab`, `focus`, `blur`, `activeElement`, `typeText`, `clearText`, `selectOption`, `setChecked`), reading the directives applied to an element (`getDirective`, `getDirectives`, `fixture.directive`), and fake `ElementInternals` for happy-dom (`installFakeElementInternals`).
 
-Importing it makes the `@defer` blocks rendered from then on findable by the specs.
+Importing it makes the `@defer` blocks rendered from then on findable by the specs, and `whenStable` wait for the resources loading from then on. How to run and write the specs (`xd test`, services, `httpResource` faked with an interceptor, routes) is in the `test` skill.
 
 ### createFixture (function)
 
@@ -33,13 +33,49 @@ class ComponentFixture<Component extends CustomElement> {
   readonly element: Component;
   query<Found extends Element = Element>(selector: string): Found | null;  // tag selectors typed as querySelector
   queryAll<Found extends Element = Element>(selector: string): Found[];
+  directive<D extends CustomDirective>(selector: string, Directive: Constructor<D>): D | undefined;  // getDirective on query(selector)
   setInputs(values: FixtureInputs<Component>): void;  // throws for an input not given to createFixture
-  whenStable(): Promise<void>;
+  whenStable(options?: WhenStableOptions): Promise<void>;
   destroy(): void;                                     // idempotent; also [Symbol.dispose] for `using`
 }
 ```
 
 `query`/`queryAll` search the shadow root (the children when the component has no template), not nested shadow roots.
+
+### installFakeElementInternals (function)
+
+```ts
+installFakeElementInternals(): Disposable
+```
+
+Where `HTMLElement.prototype` has no `attachInternals` (happy-dom), installs one giving each custom element a fake `ElementInternals` behaving as the browser's; does nothing in a real browser (whose internals have no `formValue`/`formState`: read `new FormData(form)` there) or while another installation is in place. Explicit (never installed by the import): install before mounting, dispose after the test (`using` or `[Symbol.dispose]()` in `afterEach`), which restores the prototypes. The fake: `setFormValue(value, state = value)` kept (`formValue`, `formState`); `setValidity(flags, message, anchor)` throws a `TypeError` for a flag without message and a `NotFoundError` for an anchor outside the element's shadow-including tree; `validity` (`valid` derived), `validationMessage` (empty while valid or barred), `willValidate` (`false` with a `disabled` attribute, inside a `<fieldset disabled>` outside its first `<legend>`, or `readonly`); `checkValidity()`/`reportValidity()` dispatch a cancelable, non-bubbling `invalid`; `states` (a `Set`), `form` (closest form, or the one `form="id"` names in its tree), `labels` (an array), `shadowRoot`, `role` and ARIA properties as plain properties. Form members throw `NotSupportedError` on an element without `static formAssociated = true`; `attachInternals()` throws `NotSupportedError` on a non-custom element or the second time. Forms: `reset()` calls `formResetCallback` of the components they own after the native fields unless `reset` is cancelled; `checkValidity()`/`reportValidity()`/`requestSubmit()` include them; `disabled`/`<fieldset disabled>` changes call `formDisabledCallback` in a microtask. Not emulated: `FormData`, `form.elements`, `:state()`.
+
+### FakeElementInternals (type)
+
+```ts
+type FakeElementInternals = ElementInternals & {
+  readonly formValue: File | string | FormData | null;  // what setFormValue gave, null before
+  readonly formState: File | string | FormData | null;  // its state, the value when none was given
+};
+```
+
+Read through `getDirective(host, FormAssociatedDirective)!.internals as FakeElementInternals`.
+
+### getDirective (function)
+
+```ts
+getDirective<D extends CustomDirective>(element: Element, Directive: Constructor<D>): D | undefined
+```
+
+The first directive of the class (subclasses match) applied to the element, as the queries find it: a host directive of the component the element is, else one a template, `createComponent` or `createFixture` applied; `undefined` when none, or once a directive a template applied is destroyed (the host directives of a destroyed component are still returned). Reads a directive's state without a `@Query.ref` in the component: `expect(getDirective(input, FormFieldDirective)!.errors().map(error => error.name)).toEqual(['valueMissing'])`.
+
+### getDirectives (function)
+
+```ts
+getDirectives<D extends CustomDirective>(element: Element, Directive: Constructor<D>): D[]
+```
+
+Every directive of the class applied to the element: host directives in declaration order, then the applied ones in order; empty when none.
 
 ### destroyFixtures (function)
 
@@ -47,15 +83,15 @@ class ComponentFixture<Component extends CustomElement> {
 destroyFixtures(): void
 ```
 
-Destroys every fixture not destroyed yet: call it in `afterEach`.
+Destroys every fixture not destroyed yet: call it in `afterEach`. One throwing does not stop the others; the first error is thrown at the end.
 
 ### whenStable (function)
 
 ```ts
-whenStable(): Promise<void>
+whenStable(options?: { resources?: boolean }): Promise<void>   // WhenStableOptions
 ```
 
-Resolves in a task of its own, once the effects, template updates and queries (all microtasks) ran; works under fake timers. Does not wait for modules loading (`@defer` content): use `vi.waitFor`.
+Resolves in a task of its own, once the effects, template updates and queries (all microtasks) ran, then waits for the `resource()`s loading and what their values update in turn, until none loads (a run superseded or aborted is not waited for; a loader that never settles keeps it waiting, in the next tests of the file too, until its component is destroyed or the resource disposed: a component removed with the DOM APIs keeps loading); fake timers do not stop it, but a loader waiting for a faked timer settles only once the clock moves (`{ resources: false }` with `vi.advanceTimersByTimeAsync()`). `{ resources: false }` waits only for the effects, to read the state a resource shows while it loads. Does not wait for modules loading (`@defer` content): use `vi.waitFor`.
 
 ### getDeferBlocks (function)
 
@@ -63,7 +99,7 @@ Resolves in a task of its own, once the effects, template updates and queries (a
 getDeferBlocks(host: Element): DeferBlockFixture[]
 ```
 
-The `@defer` blocks the component of `host` renders in its shadow root, in render order (nested ones once rendered, destroyed ones left out).
+The `@defer` blocks of the template of the component of `host`, in render order, wherever they render: its shadow root, an element `@@portal` moved, another component rendering one of its templates (nested ones once rendered, destroyed ones left out).
 
 ### setDeferBlockBehavior (function)
 
@@ -79,7 +115,7 @@ For the blocks rendered after the call: `'playthrough'` (default) as in the brow
 DeferBlockFixture = { readonly state: DeferBlockState; render(state: DeferBlockState, error?: unknown): Promise<void> }
 ```
 
-`state` is the part shown. `render` shows a part at once, stopping the triggers and the times: `'complete'` awaits the modules of the content, `'error'` passes the error to the `@error`; it rejects when the block declares no such part.
+`state` is the part shown. `render` shows a part at once, stopping the triggers and the times: `'complete'` awaits the modules of the content, `'error'` passes the error to the `@error`; it rejects when the block declares no such part or is destroyed (its component removed), and shows nothing when the block is destroyed while the modules load.
 
 ### DeferBlockState (type)
 
@@ -92,3 +128,80 @@ DeferBlockState = 'placeholder' | 'loading' | 'complete' | 'error'
 ```ts
 DeferBlockBehavior = 'playthrough' | 'manual'
 ```
+
+## Keyboard, focus and input
+
+The events of a spec are synthetic: the browser runs no default action for them, in happy-dom as in a real browser. These helpers dispatch them as the user's and run the browser's actions themselves, so a spec behaves the same in both and nothing runs twice. All synchronous: `await whenStable()` before reading the DOM.
+
+### press (function)
+
+```ts
+press(keys: string, target?: Element, options?: PressOptions): KeyboardEvent   // PressOptions = { repeat?: boolean }
+```
+
+Keys in the syntax of the key filters (`'enter'`, `'escape'`, `'space'`, `'shift.tab'`, `'arrowright'`, `'control.shift.z'`, `'code.keya'`, `'a'`; `'A'` holds Shift; an unknown word is sent as written). `keydown` then `keyup`, bubbling, composed and cancelable, on `target`, else the focused element (`activeElement()`), else `document.body`; `key`/`code` in the browser's case (`ArrowRight`, `' '`/`Space`, `.`/`Period`, `a`/`KeyA`, `1`/`Digit1`). Returns the `keydown` (`defaultPrevented`). Unprevented and without Control/Alt/Meta: Tab/Shift+Tab move the focus (as `tab`); Enter clicks a `<button>`, `<a href>` or input button, and in a single-line field of a form clicks the default submit button, or calls `requestSubmit()` when the field is the only one of its kind; Space clicks a button, checkbox or radio after an unprevented `keyup`. The `keyup` goes to the element focused after the `keydown` when the focus moved. Not emulated: arrows in radio groups and `<select>`, characters typed (`typeText`), Escape closing `<dialog>`, browser shortcuts. Throws for a text naming no key or an unknown modifier.
+
+### tab (function)
+
+```ts
+tab(options?: TabOptions): Element | null   // TabOptions = { shift?: boolean }
+```
+
+`press('tab' | 'shift.tab')` on the focused element; unprevented, the focus moves to the next (previous) element the Tab key reaches: composed tree (open shadow roots, slots), hidden/inert/disabled skipped, one radio per group. Returns the element focused now, `null` past the end (it blurs, never goes round: a missing focus trap shows). A focus trap preventing Tab at its ends and focusing the other end is exercised through its own listener. Throws when an element it reaches has a positive `tabindex`.
+
+### focus (function)
+
+```ts
+focus(element: Element): boolean
+```
+
+Strict, like a browser (happy-dom's `element.focus()` is not): refuses an element not connected, disabled (own `disabled`, a disabled `<fieldset>`, a component's `disabled` input), in a `hidden`/`inert` element (also across shadow hosts and slots, and a light child assigned to no slot), not rendered or `visibility: hidden`, or not focusable by nature without `tabindex`. A component with `shadowRoot: { delegatesFocus: true }` (read from the root, or from the `@WebComponent` declaration since happy-dom drops the option) gives the focus to its first `autofocus` element, else its first tabbable one, and keeps it when its shadow root already holds it. Returns whether the element holds the focus once the focus listeners ran. In a real browser without document focus (`document.hasFocus()` false), `focus`/`tab` warn once: no focus events fire there.
+
+### blur (function)
+
+```ts
+blur(element?: Element): void
+```
+
+Blurs the focused element (`blur`, `focusout`: a form field turns touched); given an element, only when it, or an element of its shadow roots, holds the focus.
+
+### activeElement (function)
+
+```ts
+activeElement(root?: DocumentOrShadowRoot): Element | null
+```
+
+The innermost focused element through the shadow roots (`document.activeElement` gives the host); `document.body` when none.
+
+### typeText (function)
+
+```ts
+typeText(field: HTMLInputElement | HTMLTextAreaElement, text: string, options?: TypeTextOptions): void
+// TypeTextOptions = { replace?: boolean; change?: boolean }
+```
+
+Focuses the field (throws when it cannot), then per character: `keydown`, cancelable `beforeinput` (`InputEvent`, `insertText`, `data`), the character inserted at the selection (at the end for `email`/`number`; refused past `maxLength`, which applies to a `<textarea>` and the `text`/`search`/`url`/`tel`/`email`/`password` inputs only, or in a `readOnly` field, or when either event was prevented), `input` (bubbling, composed), `keyup`. `'\n'` inserts a line break in a `<textarea>` (`insertLineBreak`) and presses Enter in an `<input>`. Then `change` when the value changed, unless `change: false`. `replace: true` types over the whole value. The value is set as code sets it: a `number` field's sanitization applies.
+
+### clearText (function)
+
+```ts
+clearText(field: HTMLInputElement | HTMLTextAreaElement, options?: ClearTextOptions): void   // ClearTextOptions = { change?: boolean }
+```
+
+Select-all + Backspace: `keydown`, cancelable `beforeinput` (`deleteContentBackward`), value emptied, `input`, `keyup`, then `change` when it held a value.
+
+### selectOption (function)
+
+```ts
+selectOption(select: HTMLSelectElement, ...values: string[]): void
+```
+
+Selects the options of the values, unselects the others (`multiple`), dispatches `input` and `change` when the selection changed (setting `value` dispatches nothing). Throws for a disabled `<select>` (by itself or a `<fieldset disabled>`), other than one value without `multiple`, a value naming no option or a disabled one.
+
+### setChecked (function)
+
+```ts
+setChecked(input: HTMLInputElement, checked?: boolean): void   // checked defaults to true
+```
+
+`click()` only when the state differs (toggles, `input` + `change`; a prevented click restores it). Throws for a non-checkbox/radio, a disabled input (by itself or a `<fieldset disabled>`), or unchecking a radio.

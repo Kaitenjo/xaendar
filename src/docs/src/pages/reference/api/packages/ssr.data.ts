@@ -2,6 +2,7 @@ import { CSP_NONCE } from '../../../tools/ssr/hydration/hydration.snippets';
 import { ENTRY_SERVER, RENDER_INPUTS } from '../../../tools/ssr/overview/overview.snippets';
 import { TRANSFER_STATE_ENTRY } from '../../../tools/ssr/transfer-state/transfer-state.snippets';
 import type { ApiPackage } from '../api.data';
+import { RENDER_PAGE, SERVER_PAGE } from './ssr.snippets';
 
 /**
  * The symbols of `@xaendar/ssr`.
@@ -9,6 +10,32 @@ import type { ApiPackage } from '../api.data';
 export const SSR_API: ApiPackage = {
   name: '@xaendar/ssr',
   symbols: [
+    {
+      name: 'renderPage',
+      kind: 'function',
+      signature: 'function renderPage<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions): Promise<RenderedPage>',
+      members: [
+        {
+          name: 'component',
+          group: 'parameters',
+          signature: 'component: Constructor<Component>'
+        },
+        {
+          name: 'inputs',
+          group: 'parameters',
+          signature: 'inputs?: RenderInputs<Component>'
+        },
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options?: RenderOptions'
+        }
+      ],
+      usage: [
+        { key: 'entry', snippets: [RENDER_PAGE] }
+      ],
+      guides: ['tools/ssr/overview', 'tools/ssr/deployment']
+    },
     {
       name: 'renderToString',
       kind: 'function',
@@ -55,8 +82,19 @@ export const SSR_API: ApiPackage = {
     {
       name: 'RenderOptions',
       kind: 'type',
-      signature: 'type RenderOptions = {\n  readonly state?: Readonly<Record<string, unknown>>;\n  readonly nonce?: string;\n};',
+      signature: 'type RenderOptions = {\n  readonly url?: string;\n  readonly base?: string;\n  readonly state?: Readonly<Record<string, unknown>>;\n  readonly nonce?: string;\n  readonly signal?: AbortSignal;\n  readonly request?: Request;\n};',
       members: [
+        {
+          name: 'url',
+          group: 'properties',
+          signature: 'readonly url?: string',
+          snippets: [RENDER_PAGE]
+        },
+        {
+          name: 'base',
+          group: 'properties',
+          signature: 'readonly base?: string'
+        },
         {
           name: 'state',
           group: 'properties',
@@ -68,9 +106,58 @@ export const SSR_API: ApiPackage = {
           group: 'properties',
           signature: 'readonly nonce?: string',
           snippets: [CSP_NONCE]
+        },
+        {
+          name: 'signal',
+          group: 'properties',
+          signature: 'readonly signal?: AbortSignal',
+          snippets: [ENTRY_SERVER]
+        },
+        {
+          name: 'request',
+          group: 'properties',
+          signature: 'readonly request?: Request'
         }
       ],
       guides: ['tools/ssr/transfer-state', 'tools/ssr/hydration']
+    },
+    {
+      name: 'ServerPage',
+      kind: 'type',
+      signature: `type ServerPage = {
+  readonly url: string | undefined;
+  readonly base: string;
+  readonly signal: AbortSignal | undefined;
+  readonly request?: Request;
+  status?: number;
+  location?: string;
+  headers?: Record<string, string | string[]>;
+  title?: string;
+  lang?: string;
+  dir?: string;
+  links?: readonly PageLink[];
+  meta?: readonly PageMeta[];
+  readonly state: Record<string, unknown>;
+}`,
+      members: [
+        { name: 'url', group: 'properties', signature: 'readonly url: string | undefined' },
+        { name: 'base', group: 'properties', signature: 'readonly base: string' },
+        { name: 'signal', group: 'properties', signature: 'readonly signal: AbortSignal | undefined' },
+        { name: 'request', group: 'properties', signature: 'readonly request?: Request' },
+        { name: 'status', group: 'properties', signature: 'status?: number' },
+        { name: 'location', group: 'properties', signature: 'location?: string' },
+        { name: 'headers', group: 'properties', signature: 'headers?: Record<string, string | string[]>' },
+        { name: 'title', group: 'properties', signature: 'title?: string' },
+        { name: 'lang', group: 'properties', signature: 'lang?: string' },
+        { name: 'dir', group: 'properties', signature: 'dir?: string' },
+        { name: 'links', group: 'properties', signature: 'links?: readonly PageLink[]' },
+        { name: 'meta', group: 'properties', signature: 'meta?: readonly PageMeta[]' },
+        { name: 'state', group: 'properties', signature: 'readonly state: Record<string, unknown>' }
+      ],
+      usage: [
+        { key: 'reading', snippets: [SERVER_PAGE] }
+      ],
+      guides: ['tools/ssr/overview']
     }
   ]
 };

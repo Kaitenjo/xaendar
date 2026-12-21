@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -45,10 +45,28 @@ function build(name) {
   const folder = join(ROOT, name);
   console.log(`\n=== ${name} ===`);
   if (!existsSync(join(folder, 'node_modules'))) {
-    run(`${NPM} install`, folder);
+    // From its lockfile, without install scripts, as the rest of the repository: the deploy of the site runs this in the
+    // job holding the token of Cloudflare
+    run(`${NPM} ci --ignore-scripts`, folder);
   }
 
   run(`${NPM} run build`, folder);
+  if (name !== LIBRARY) {
+    setBase(name);
+  }
+}
+
+/**
+ * Gives the page of a built application the base of its folder in the site (`/demos/<name>/`): Cloudflare serves the
+ * folder at its path without the last slash (`html_handling: "drop-trailing-slash"`, which the pages of the site need),
+ * against which the relative URLs of the build (`./assets/…`) would leave the folder. Replaces the base a build writes.
+ *
+ * @param name - The name of the folder of the application.
+ */
+function setBase(name) {
+  const file = join(OUTPUT, name, 'index.html');
+  const html = readFileSync(file, 'utf8').replace(/<base\b[^>]*>\s*/i, '');
+  writeFileSync(file, html.replace(/<head\b[^>]*>/i, head => `${head}\n    <base href="/demos/${name}/">`));
 }
 
 const argv = process.argv.slice(2);

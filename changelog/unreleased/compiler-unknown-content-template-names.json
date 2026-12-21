@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A component that may read content templates under names the compiler cannot know (a query naming its template with a constant, a mixin among its base classes, a library base class whose manifest describes no template) now accepts a `<template>` under any name, instead of failing the build on a template the runtime renders.",
+  "it": "Un componente che può leggere content template con nomi che il compiler non può conoscere (una query che nomina il template con una costante, un mixin fra le classi base, una classe base di libreria il cui manifest non descrive template) ora accetta un `<template>` con qualunque nome, invece di far fallire la build su un template che il runtime renderizza."
+}

@@ -69,14 +69,16 @@ const component = (className: string, type: string) => ({
 /**
  * What the build reads of the sources of the fixture library, with the given declarations.
  */
-const analysisOf = (declarations: Array<[string, ComponentOrDirectiveMetadata]>, ssr = false): LibraryAnalysis => ({
+const analysisOf = (declarations: Array<[string, ComponentOrDirectiveMetadata]>, ssr = false, entrySideEffects = false): LibraryAnalysis => ({
   base: `${root}/src`,
   entry: 'public-api',
   entries: {},
+  secondaryEntries: {},
   modules: new Map([[`${root}/src/card.ts`, 'card'], [`${root}/src/tile.tsx`, 'tile']]),
   exports: { '.': { Card: 'card#Card' }, './card': { Card: 'card#Card' } },
   declarations: new Map(declarations),
-  selectors: ssr ? ['ui-card'] : ['ui-card', 'ui-tile']
+  selectors: ssr ? ['ui-card'] : ['ui-card', 'ui-tile'],
+  entrySideEffects
 });
 
 /**
@@ -169,18 +171,30 @@ describe('createLibraryManifest()', () => {
 });
 
 describe('createLibraryPackageJson()', () => {
-  it('exports the entry and the exported modules with their declarations and the code of the server, requiring the Xaendar packages', () => {
+  /**
+   * The packages of Xaendar a package imports when it imports only core, which it requires anyway.
+   */
+  const NONE: ReadonlySet<string> = new Set(['@xaendar/core']);
+
+  it('exports the entry and the exported modules with their declarations and the code of the server, requiring the Xaendar packages, leaving out the fields of the development and naming source files', () => {
     const source = {
       name: '@acme/ui',
       version: '1.4.0',
       description: 'Components',
       scripts: { test: 'xd test' },
       devDependencies: { vitest: '^5.0.0' },
+      files: ['dist'],
+      main: 'src/public-api.ts',
+      module: 'src/public-api.ts',
+      browser: 'src/public-api.ts',
+      typings: 'src/public-api.ts',
+      unpkg: 'dist/ui.js',
+      jsdelivr: 'dist/ui.js',
       peerDependencies: { '@xaendar/core': '^1.0.0', lit: '^3.0.0' },
       peerDependenciesMeta: { lit: { optional: true } }
     };
 
-    expect(createLibraryPackageJson(source, analysisOf([]), true, '1.2.0')).toEqual({
+    expect(createLibraryPackageJson(source, analysisOf([]), true, '1.2.0', NONE)).toEqual({
       name: '@acme/ui',
       version: '1.4.0',
       description: 'Components',
@@ -199,8 +213,60 @@ describe('createLibraryPackageJson()', () => {
     });
   });
 
+  it('keeps the peer dependencies on core and ssr a library declares at the exact version compiling it', () => {
+    const source = { name: '@acme/ui', peerDependencies: { '@xaendar/core': '1.2.0', '@xaendar/ssr': '1.2.0' } };
+
+    expect(createLibraryPackageJson(source, analysisOf([]), true, '1.2.0', NONE).peerDependencies).toEqual({ '@xaendar/core': '1.2.0', '@xaendar/ssr': '1.2.0' });
+    expect(createLibraryPackageJson(source, analysisOf([]), true, '1.3.0', NONE).peerDependencies).toEqual({ '@xaendar/core': '^1.3.0', '@xaendar/ssr': '^1.3.0' });
+  });
+
+  it('requires the other packages of Xaendar the package imports, unless the library declares them or is one of them', () => {
+    const imported = new Set(['@xaendar/directives', '@xaendar/core', '@xaendar/types', '@xaendar/forms', '@xaendar/internals', '@xaendar/ssr', '@xaendar/kit', '@xaendar/common']);
+    const source = {
+      name: '@xaendar/kit',
+      dependencies: { '@xaendar/types': '1.0.0' },
+      optionalDependencies: { '@xaendar/forms': '^1.0.0' },
+      peerDependencies: { '@xaendar/internals': '1.0.0' }
+    };
+
+    expect(createLibraryPackageJson(source, analysisOf([]), true, '1.2.0', imported).peerDependencies).toEqual({
+      '@xaendar/common': '^1.2.0',
+      '@xaendar/core': '^1.2.0',
+      '@xaendar/directives': '^1.2.0',
+      '@xaendar/internals': '1.0.0',
+      '@xaendar/ssr': '^1.2.0'
+    });
+    expect(Object.keys(createLibraryPackageJson(source, analysisOf([]), false, '1.2.0', imported).peerDependencies!)).toEqual(['@xaendar/internals', '@xaendar/core', '@xaendar/common', '@xaendar/directives', '@xaendar/ssr']);
+  });
+
+  it('lists the entry among the side effects when it runs code of its own, unless the library declares none', () => {
+    expect(createLibraryPackageJson({ name: '@acme/ui' }, analysisOf([], false, true), true, '1.2.0', NONE).sideEffects).toEqual(['./public-api.js', './server/public-api.js', './card.js', './server/card.js', './tile.js', './server/tile.js', './chunks/*.js', './server/chunks/*.js']);
+    expect(createLibraryPackageJson({ name: '@acme/ui', sideEffects: ['./src/setup.ts'] }, analysisOf([], false, true), false, '1.2.0', NONE).sideEffects).toEqual(['./public-api.js', './card.js', './tile.js', './chunks/*.js']);
+    expect(createLibraryPackageJson({ name: '@acme/ui', sideEffects: false }, analysisOf([], false, true), false, '1.2.0', NONE).sideEffects).toEqual(['./card.js', './tile.js', './chunks/*.js']);
+  });
+
+  it('exports each secondary entry by its path, leading to its module and its declarations, listed among the side effects when it runs code of its own', () => {
+    const analysis: LibraryAnalysis = Object.assign(analysisOf([], false, true), {
+      secondaryEntries: { './testing': { name: 'testing/index', sideEffects: false }, './setup': { name: 'setup/setup', sideEffects: true }, './tile': { name: 'tile', sideEffects: true } },
+      exports: { '.': { Card: 'card#Card' }, './testing': {}, './setup': {}, './tile': {}, './card': { Card: 'card#Card' } }
+    });
+    const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysis, true, '1.2.0', NONE);
+
+    expect(packageJson.exports).toEqual({
+      '.': { types: './public-api.d.ts', 'xaendar-server': './server/public-api.js', default: './public-api.js' },
+      './testing': { types: './testing/index.d.ts', 'xaendar-server': './server/testing/index.js', default: './testing/index.js' },
+      './setup': { types: './setup/setup.d.ts', 'xaendar-server': './server/setup/setup.js', default: './setup/setup.js' },
+      './tile': { types: './tile.d.ts', 'xaendar-server': './server/tile.js', default: './tile.js' },
+      './card': { types: './card.d.ts', 'xaendar-server': './server/card.js', default: './card.js' },
+      './package.json': './package.json',
+      './xaendar-manifest.json': './xaendar-manifest.json'
+    });
+    expect(packageJson.sideEffects).toEqual(['./public-api.js', './server/public-api.js', './setup/setup.js', './server/setup/setup.js', './tile.js', './server/tile.js', './card.js', './server/card.js', './chunks/*.js', './server/chunks/*.js']);
+    expect(createLibraryPackageJson({ name: '@acme/ui', sideEffects: false }, analysis, false, '1.2.0', NONE).sideEffects).toEqual(['./card.js', './tile.js', './chunks/*.js']);
+  });
+
   it('exports the declarations typing its elements in JSX and in Vue when the library defines elements', () => {
-    const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysisOf([['card#Card', component('Card', 'number')]]), false, '1.2.0');
+    const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysisOf([['card#Card', component('Card', 'number')]]), false, '1.2.0', NONE);
 
     expect(packageJson.exports).toMatchObject({
       './jsx': { types: './xaendar-jsx.d.ts' },
@@ -209,7 +275,7 @@ describe('createLibraryPackageJson()', () => {
   });
 
   it('exports only the code of the browser of a library not rendering on the server', () => {
-    const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysisOf([]), false, '1.2.0');
+    const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysisOf([]), false, '1.2.0', NONE);
 
     expect(packageJson.exports).toEqual({
       '.': { types: './public-api.d.ts', default: './public-api.js' },

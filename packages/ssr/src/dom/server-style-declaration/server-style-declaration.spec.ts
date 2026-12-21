@@ -29,6 +29,23 @@ describe('ServerStyleDeclaration', () => {
     expect(style.getPropertyValue('height')).toBe('');
   });
 
+  it('reads and writes the properties by their camelCase names, as a browser, the vendor prefixes and float included', () => {
+    const owner = ownerWith('background-color: red;');
+    const style = new ServerStyleDeclaration(owner) as ServerStyleDeclaration & Record<string, unknown>;
+
+    expect(style.backgroundColor).toBe('red');
+    style.MozAppearance = 'none';
+    style.msTransform = 'none';
+    style.cssFloat = 'left';
+    style.backgroundColor = null;
+    const own = Symbol('own');
+    (style as unknown as Record<symbol, number>)[own] = 1;
+
+    expect(style.cssText).toBe('-moz-appearance: none; -ms-transform: none; float: left;');
+    expect((style as unknown as Record<symbol, number>)[own]).toBe(1);
+    expect(style.length).toBe(3);
+  });
+
   it('declares a property in its place, or at the end, writing the attribute as a browser serializes it', () => {
     const owner = ownerWith('color: red; width: 10px;');
     const style = new ServerStyleDeclaration(owner);
@@ -36,7 +53,7 @@ describe('ServerStyleDeclaration', () => {
     style.setProperty('color', 'blue');
     style.setProperty('--accent', '#fff');
 
-    expect(owner.attributes.get('style')).toBe('color: blue; width: 10px; --accent: #fff;');
+    expect(style.cssText).toBe('color: blue; width: 10px; --accent: #fff;');
   });
 
   it('reads and writes the text of the declarations as the style attribute, as it is', () => {
@@ -46,14 +63,16 @@ describe('ServerStyleDeclaration', () => {
     expect(style.cssText).toBe('');
     style.cssText = 'color: red; width: 1px';
 
-    expect(owner.attributes.get('style')).toBe('color: red; width: 1px');
+    expect(style.cssText).toBe('color: red; width: 1px');
     expect(style.cssText).toBe('color: red; width: 1px');
   });
 
   it('writes the attribute of an element without one', () => {
     const owner = ownerWith();
-    new ServerStyleDeclaration(owner).setProperty('width', '50%');
-    expect(owner.attributes.get('style')).toBe('width: 50%;');
+    const style = new ServerStyleDeclaration(owner);
+    style.setProperty('width', '50%');
+    expect(owner.attributes.get('style')).toBe('');
+    expect(style.cssText).toBe('width: 50%;');
   });
 
   it('removes a property, returning its value, and removes the one an empty value sets', () => {
@@ -64,7 +83,7 @@ describe('ServerStyleDeclaration', () => {
     expect(style.removeProperty('height')).toBe('');
     style.setProperty('width', '');
 
-    expect(owner.attributes.get('style')).toBe('');
+    expect(style.cssText).toBe('');
     expect(style.length).toBe(0);
   });
 
@@ -77,7 +96,7 @@ describe('ServerStyleDeclaration', () => {
     expect(style.getPropertyPriority('left')).toBe('');
 
     style.setProperty('top', '1px', 'important');
-    expect(owner.attributes.get('style')).toBe('color: red !important; top: 1px !important;');
+    expect(style.cssText).toBe('color: red !important; top: 1px !important;');
     expect(style.removeProperty('top')).toBe('1px');
   });
 
@@ -92,7 +111,36 @@ describe('ServerStyleDeclaration', () => {
     style.setProperty('content', '"a');
     style.setProperty('background', 'url("a;b")');
 
-    expect(owner.attributes.get('style')).toBe('color: blue; background: url("a;b");');
+    expect(style.cssText).toBe('color: blue; background: url("a;b");');
+  });
+
+  it('ignores a value leaving open a comment or ending with a backslash, and one holding its priority', () => {
+    const style = new ServerStyleDeclaration(ownerWith('color: blue;'));
+
+    style.setProperty('color', 'red /*');
+    style.setProperty('width', '1px\\');
+    style.setProperty('top', '1px !important');
+    style.setProperty('--x', 'a) b');
+
+    expect(style.cssText).toBe('color: blue;');
+  });
+
+  it('keeps a value as the browser reads it, without its comments, for a name in any case', () => {
+    const style = new ServerStyleDeclaration(ownerWith(''));
+
+    style.setProperty('color', 'red /* note */');
+    style.setProperty('Width', '1px', 'important');
+
+    expect(style.cssText).toBe('color: red; Width: 1px !important;');
+  });
+
+  it('reads each property once, as the browser applies it: the last one with !important, else the last one', () => {
+    const style = new ServerStyleDeclaration(ownerWith('color: red !important; /* note */ color: blue; height: 100vh; height: 100dvh'));
+
+    expect(style.getPropertyValue('color')).toBe('red');
+    expect(style.getPropertyPriority('color')).toBe('important');
+    expect(style.getPropertyValue('height')).toBe('100dvh');
+    expect(style.length).toBe(2);
   });
 
   it('keeps a ; inside parentheses or quotes in its value', () => {

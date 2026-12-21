@@ -74,4 +74,28 @@ describe('FocusTrapDirective', () => {
     directive.onDestroy();
     expect(document.activeElement).toBe(opener);
   });
+
+  it('is deactivated while the component holding it is out of the document, giving the focus back, and activated again once inserted again', async () => {
+    const { opener, directive } = apply('<button id="a">a</button>');
+    directive.onDisconnect();
+    directive.onConnect();
+
+    directive.afterRender();
+    await flush();
+    expect(document.activeElement?.id).toBe('a');
+
+    directive.onDisconnect();
+    expect(document.activeElement).toBe(opener);
+    directive.onConnect();
+    await flush();
+    expect(document.activeElement?.id).toBe('a');
+
+    _setInput(undefined as never, directive, { name: 'active', value: false } as never);
+    await flush();
+    directive.onDisconnect();
+    directive.onConnect();
+    await flush();
+    expect(document.activeElement).toBe(opener);
+    directive.onDestroy();
+  });
 });

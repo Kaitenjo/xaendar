@@ -1,7 +1,9 @@
 import type { ComponentOrDirectiveMetadata, ContextCache } from '@xaendar/compiler';
-import type { Aliased, InputSignal } from '@xaendar/core/signals';
+import type { ComponentRef } from '@xaendar/core';
+import type { Aliased, InputSignal, Resource } from '@xaendar/core/signals';
 import type { ServerCompileOptions } from '@xaendar/ssr-compiler';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ServerPage } from '../types/server-page.type';
 import type { ServerRenderFunction } from '../types/server-render-function.type';
 
 await vi.hoisted(async () => {
@@ -13,10 +15,13 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
-const { signal } = await import('@xaendar/core/signals');
+const { effect: standaloneEffect, resource, signal } = await import('@xaendar/core/signals');
 const { compileServer } = await import('@xaendar/ssr-compiler');
-const { CustomDirective, CustomElement, HostAttribute, Property, StructuralDirective, _defineDirective, _getComponentRuntime, getTransferState } = core;
+const { Attribute, createComponent, CustomDirective, CustomElement, HostAttribute, Property, Reflected, StructuralDirective, _defineDirective, _getComponentRuntime, getTransferState } = core;
 const { _defineServerRender } = ssr;
+// The components of this spec declare their host directives in metadata written by hand: install them as @WebComponent does
+const installHostDirectives = Object.getOwnPropertySymbols(CustomDirective).find(key => key.description === 'InstallHostDirectives')!;
+(CustomDirective as unknown as Record<symbol, () => void>)[installHostDirectives]();
 
 /**
  * Renders a page, leaving out the script of the event contract, which `event-contract.util.spec.ts` covers: the text of
@@ -85,7 +90,11 @@ function accessorStorage(): { get(this: object): unknown, set(this: object, valu
 function declareInput(klass: object, name: string, value: unknown, metadata: DecoratorMetadataObject, reflect?: boolean): void {
   const access = { get: (element: object) => decorated.get.call(element) };
   const context = { kind: 'accessor', name, static: false, metadata, access, addInitializer: () => undefined };
-  const decorated = (Property(value, { reflect }) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown, set(this: object, value: unknown): void })(accessorStorage(), context);
+  const decorated = (Property(value) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown, set(this: object, value: unknown): void })(accessorStorage(), context);
+  if (reflect) {
+    (Reflected() as unknown as (target: unknown, context: unknown) => void)(decorated, context);
+  }
+
   Object.defineProperty((klass as { prototype: object }).prototype, name, {
     get(this: object) { return decorated.get.call(this); },
     set(this: object, newValue: unknown) { decorated.set.call(this, newValue); }
@@ -122,6 +131,7 @@ customElements.define('user-badge', UserBadgeElement);
 _defineServerRender(UserBadgeElement, await compile('<span>{ label() }</span><slot></slot>', ['label']), ':host { display: block }');
 
 const effect = vi.fn();
+const standalone = vi.fn();
 const rootMetadata: DecoratorMetadataObject = {};
 
 /**
@@ -132,11 +142,12 @@ class TeamElement extends CustomElement {
   public users = signal([{ id: 1, name: 'Ada', admin: true }, { id: 2, name: 'Bob <2>', admin: false }]);
   public kind = 'b';
   public name = 'team';
-  public created = this.createComponent(UserBadgeElement, { target: undefined as never });
+  public created: ComponentRef<UserBadgeElement> = createComponent(UserBadgeElement, { owner: this });
 
   constructor() {
     super();
     this.effect(effect);
+    standaloneEffect(standalone);
   }
 }
 declareInput(TeamElement, 'heading', 'Untitled', rootMetadata);
@@ -193,13 +204,322 @@ describe('renderToString', () => {
     ].join(''));
   });
 
+  it('sets once the inputs of a component createComponent creates on the server, and rejects a name that is no input, as in the browser', async () => {
+    class MakerElement extends CustomElement {
+      public summary = '';
+      public extra: Record<string, () => unknown> = {};
+
+      public onInit(): void {
+        const { element } = createComponent(UserBadgeElement, { owner: this, target: undefined as never, properties: [{ ...this.extra }, { condition: () => true, label: () => 'given' }, { condition: () => false, admin: () => true }] as never });
+        this.summary = `${element.label()} ${element.admin()}`;
+      }
+    }
+    customElements.define('maker-element', MakerElement);
+    _defineServerRender(MakerElement, await compile('<p>{ summary }</p>'));
+
+    expect(await renderToString(MakerElement)).toBe('<maker-element><template shadowrootmode="open"><p><!---->given false</p></template></maker-element>');
+
+    class WrongMakerElement extends MakerElement {
+      public override extra = { nope: () => 1 };
+    }
+    customElements.define('wrong-maker-element', WrongMakerElement);
+    _defineServerRender(WrongMakerElement, await compile('<p>{ summary }</p>'));
+
+    await expect(renderToString(WrongMakerElement)).rejects.toThrow('nope');
+  });
+
+  it('writes the pieces of the content of an element not decoded so that no two of them side by side end it', async () => {
+    class CodeElement extends CustomElement {
+      public lt = '<';
+      public rest = '/xmp><img src=x onerror=alert(1)>';
+    }
+    customElements.define('code-sample', CodeElement);
+    _defineServerRender(CodeElement, await compile('<xmp>&lt;{ rest }</xmp><xmp>{ lt }{ rest }</xmp><xmp>{ lt }/{ rest.slice(1) }</xmp>'));
+
+    expect(await renderToString(CodeElement)).toBe([
+      '<code-sample><template shadowrootmode="open">',
+      '<xmp><\\/xmp><img src=x onerror=alert(1)></xmp>',
+      '<xmp><\\/xmp><img src=x onerror=alert(1)></xmp>',
+      '<xmp><\\/xmp><img src=x onerror=alert(1)></xmp>',
+      '</template></code-sample>'
+    ].join(''));
+  });
+
+  it('fails the page with a part rendered later that throws while an earlier part is pending, leaving no rejection unhandled', async () => {
+    const slow = Promise.withResolvers<boolean>();
+    /**
+     * A structural directive waiting for the promise its input names.
+     */
+    class GateDirective extends StructuralDirective {
+      public which = (Property('') as unknown as (target: unknown, context: unknown) => { get(this: object): () => string })(accessorStorage(), { name: 'which', metadata: {} }).get.call(this);
+
+      public shouldRender(): Promise<boolean> {
+        return this.which() === 'slow' ? slow.promise : Promise.resolve(true);
+      }
+    }
+    _defineDirective('gate', GateDirective);
+    class GatedElement extends CustomElement {
+      public load(): string {
+        throw new Error('backend down');
+      }
+    }
+    customElements.define('gated-page', GatedElement);
+    _defineServerRender(GatedElement, await compile('<p *gate(which="{ \'slow\' }")>a</p><b *gate(which="{ \'fast\' }")>{ load() }</b>', [], [], [imported('directive', 'gate', { which: 'which' })]));
+
+    await expect(renderToString(GatedElement)).rejects.toThrow('backend down');
+    slow.resolve(true);
+  });
+
+  it('ignores the failure of the parts rendered later a @try or the page dropped when it threw, leaving no rejection unhandled', async () => {
+    const later = Promise.withResolvers<boolean>();
+    /**
+     * A structural directive waiting for a promise the spec settles.
+     */
+    class LaterDirective extends StructuralDirective {
+      public shouldRender(): Promise<boolean> {
+        return later.promise;
+      }
+    }
+    _defineDirective('later', LaterDirective);
+    class DroppedElement extends CustomElement {
+      public load(): string {
+        throw new Error('late failure');
+      }
+
+      public fail(): string {
+        throw new Error('broken');
+      }
+    }
+    customElements.define('dropped-parts', DroppedElement);
+    _defineServerRender(DroppedElement, await compile('@try {<b *later>{ load() }</b>{ fail() }} @catch {<i>caught</i>}', [], [], [imported('directive', 'later', {})]));
+    class FailingRootElement extends CustomElement {
+      public load(): string {
+        throw new Error('late failure');
+      }
+
+      public fail(): string {
+        throw new Error('root broken');
+      }
+    }
+    customElements.define('failing-root', FailingRootElement);
+    _defineServerRender(FailingRootElement, await compile('<b *later>{ load() }</b>{ fail() }', [], [], [imported('directive', 'later', {})]));
+
+    const page = renderToString(DroppedElement);
+    await expect(renderToString(FailingRootElement)).rejects.toThrow('root broken');
+    expect(await page).toContain('<i>caught</i>');
+    later.resolve(true);
+    // An unhandled rejection would fail the spec
+    await new Promise(resolve => setTimeout(resolve, 10));
+  });
+
+  describe('a part rendered later that throws', () => {
+    /**
+     * Collects the rejections nothing handled while a function runs and a task passes after it.
+     */
+    async function unhandledDuring(run: () => Promise<void>): Promise<unknown[]> {
+      const unhandled: unknown[] = [];
+      const collect = (reason: unknown): void => void unhandled.push(reason);
+      process.on('unhandledRejection', collect);
+      try {
+        await run();
+        await new Promise(resolve => setTimeout(resolve, 10));
+      } finally {
+        process.off('unhandledRejection', collect);
+      }
+
+      return unhandled;
+    }
+
+    /**
+     * A component whose template holds a part rendered later, failing, before a binding failing at once.
+     */
+    class FailingElement extends CustomElement {
+      public name(): never {
+        throw new Error('nested');
+      }
+
+      public email(): never {
+        throw new Error('first');
+      }
+    }
+    const template = '<p *delay(allow="{ true }")>{ name() }</p><b>{ email() }</b>';
+
+    it('leaves the parts an element rendered later started, the page failing with its error', async () => {
+      class LaterElement extends FailingElement { }
+      customElements.define('later-failing-page', LaterElement);
+      _defineServerRender(LaterElement, await compile(`<section *delay(allow="{ true }")>${template}</section>`, [], [], [imported('directive', 'delay', { allow: 'allow' })]));
+
+      expect(await unhandledDuring(async () => {
+        await expect(renderToString(LaterElement)).rejects.toThrow('first');
+      })).toEqual([]);
+    });
+
+    it('leaves the parts a component waiting for its injector started, the page failing with its error', async () => {
+      class WaitingElement extends FailingElement { }
+      customElements.define('waiting-failing-child', WaitingElement);
+      _defineServerRender(WaitingElement, await compile(template, [], [], [imported('directive', 'delay', { allow: 'allow' })]));
+      class WaitingPageElement extends CustomElement { }
+      customElements.define('waiting-failing-page', WaitingPageElement);
+      _defineServerRender(WaitingPageElement, await compile('<waiting-failing-child></waiting-failing-child>', [], [], [imported('component', 'waiting-failing-child', {})]));
+      // What @xaendar/di installs once initializers are given to it, the element waiting for its injector
+      const key = Symbol.for('xaendar.connected');
+      const hooks = globalThis as Record<symbol, unknown>;
+      hooks[key] = (node: { nodeType: number }) => node.nodeType === 1 ? Promise.resolve() : undefined;
+      try {
+        expect(await unhandledDuring(async () => {
+          await expect(renderToString(WaitingPageElement)).rejects.toThrow('first');
+        })).toEqual([]);
+      } finally {
+        delete hooks[key];
+      }
+    });
+  });
+
+  describe('a page over', () => {
+    /**
+     * A structural directive rendering its element after 20 ms.
+     */
+    class SlowDirective extends StructuralDirective {
+      public shouldRender(): Promise<boolean> {
+        return new Promise(resolve => setTimeout(resolve, 20, true));
+      }
+    }
+    _defineDirective('slow', SlowDirective);
+
+    it('renders nothing of the elements still waiting once its signal aborted', async () => {
+      const initialized = vi.fn();
+      class CountedElement extends CustomElement {
+        public override onInit(): void {
+          initialized();
+        }
+      }
+      customElements.define('counted-child', CountedElement);
+      _defineServerRender(CountedElement, await compile('<i>a</i>'));
+      class AbortedLaterElement extends CustomElement { }
+      customElements.define('aborted-later-page', AbortedLaterElement);
+      _defineServerRender(AbortedLaterElement, await compile('<counted-child></counted-child><div *slow><counted-child></counted-child></div>', [], [], [imported('component', 'counted-child', {}), imported('directive', 'slow', {})]));
+
+      await expect(renderToString(AbortedLaterElement, undefined, { signal: AbortSignal.timeout(5) })).rejects.toThrow();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      expect(initialized).toHaveBeenCalledTimes(1);
+      // A page written renders them all
+      expect(await renderToString(AbortedLaterElement)).toContain('<div><counted-child>');
+      expect(initialized).toHaveBeenCalledTimes(3);
+    });
+
+    it('connects no component still waiting for its injector once it failed', async () => {
+      const initialized = vi.fn();
+      class LateElement extends CustomElement {
+        public override onInit(): void {
+          initialized();
+        }
+      }
+      customElements.define('late-child', LateElement);
+      _defineServerRender(LateElement, await compile('<i>a</i>'));
+      class FailedPageElement extends CustomElement {
+        public boom(): never {
+          throw new Error('failed');
+        }
+      }
+      customElements.define('failed-waiting-page', FailedPageElement);
+      _defineServerRender(FailedPageElement, await compile('<late-child></late-child><b>{ boom() }</b>', [], [], [imported('component', 'late-child', {})]));
+      // What @xaendar/di installs once initializers are given to it, the element waiting for its injector
+      const key = Symbol.for('xaendar.connected');
+      const hooks = globalThis as Record<symbol, unknown>;
+      hooks[key] = (node: { nodeType: number }) => node.nodeType === 1 ? new Promise<void>(resolve => setTimeout(resolve, 10)) : undefined;
+      try {
+        await expect(renderToString(FailedPageElement)).rejects.toThrow('failed');
+        await new Promise(resolve => setTimeout(resolve, 30));
+        expect(initialized).not.toHaveBeenCalled();
+      } finally {
+        delete hooks[key];
+      }
+    });
+  });
+
+  describe('signal', () => {
+    it('rejects with the reason of a signal aborted before the call, running no code of the component', async () => {
+      const constructed = vi.fn();
+      class AbortedElement extends CustomElement {
+        constructor() {
+          super();
+          constructed();
+        }
+      }
+      customElements.define('aborted-page', AbortedElement);
+      _defineServerRender(AbortedElement, await compile('<p>a</p>'));
+      const reason = new Error('client gone');
+
+      await expect(renderToString(AbortedElement, undefined, { signal: AbortSignal.abort(reason) })).rejects.toBe(reason);
+      expect(constructed).not.toHaveBeenCalled();
+      // A signal never aborted stops being listened to once the page is written
+      const { signal } = new AbortController();
+      const removed = vi.spyOn(signal, 'removeEventListener');
+      expect(await renderToString(AbortedElement, undefined, { signal })).toContain('<p>a</p>');
+      expect(removed).toHaveBeenCalledWith('abort', expect.any(Function));
+    });
+
+    it('rejects with the reason of the signal once it aborts, while a part of the page never settles', async () => {
+      const never = new Promise<boolean>(() => undefined);
+      /**
+       * A structural directive waiting for a promise that never settles, as a request without a timeout.
+       */
+      class HangDirective extends StructuralDirective {
+        public shouldRender(): Promise<boolean> {
+          return never;
+        }
+      }
+      _defineDirective('hang', HangDirective);
+      class HangingElement extends CustomElement { }
+      customElements.define('hanging-page', HangingElement);
+      _defineServerRender(HangingElement, await compile('<p *hang>a</p>', [], [], [imported('directive', 'hang', {})]));
+      const controller = new AbortController();
+
+      const html = renderToString(HangingElement, undefined, { signal: controller.signal });
+      await new Promise(resolve => setTimeout(resolve));
+      controller.abort(new Error('timed out'));
+
+      await expect(html).rejects.toThrow('timed out');
+    });
+
+    it('rejects with the reason of a signal an initializer of the root aborts, running no code of the component', async () => {
+      const constructed = vi.fn();
+      class RootAbortedElement extends CustomElement {
+        constructor() {
+          super();
+          constructed();
+        }
+      }
+      customElements.define('root-aborted-page', RootAbortedElement);
+      _defineServerRender(RootAbortedElement, await compile('<p>a</p>'));
+      const controller = new AbortController();
+      // What @xaendar/di installs once initializers are given to it, the one of the root aborting the rendering
+      const key = Symbol.for('xaendar.connected');
+      const hooks = globalThis as Record<symbol, unknown>;
+      hooks[key] = (node: { nodeType: number }) => {
+        if (node.nodeType === 9) {
+          controller.abort(new Error('aborted at the root'));
+        }
+      };
+      try {
+        await expect(renderToString(RootAbortedElement, undefined, { signal: controller.signal })).rejects.toThrow('aborted at the root');
+        await new Promise(resolve => setTimeout(resolve));
+        expect(constructed).not.toHaveBeenCalled();
+      } finally {
+        delete hooks[key];
+      }
+    });
+  });
+
   it('writes a static value of an input an attribute writes into the attribute, which the component converts on the server too', async () => {
     const metadata: DecoratorMetadataObject = {};
     class SizeElement extends CustomElement {
       public declare size: () => number;
     }
     const access = { get: (element: object) => decorated.get.call(element) };
-    const decorated = (Property(0, { attribute: 'data-size' }) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown, set(this: object, value: unknown): void })(accessorStorage(), { kind: 'accessor', name: 'size', static: false, metadata, access, addInitializer: () => undefined });
+    const context = { kind: 'accessor', name: 'size', static: false, metadata, access, addInitializer: () => undefined };
+    const decorated = (Property(0) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown, set(this: object, value: unknown): void })(accessorStorage(), context);
+    (Attribute('data-size') as unknown as (target: unknown, context: unknown) => void)(decorated, context);
     Object.defineProperty(SizeElement.prototype, 'size', { get(this: object) { return decorated.get.call(this); } });
     Object.defineProperty(SizeElement, Symbol.for('Symbol.metadata'), { value: metadata });
     const initializers = new Array<() => void>();
@@ -237,11 +557,11 @@ describe('renderToString', () => {
 
   it('writes the options of the shadow root its @WebComponent declares on the declarative shadow root, assigning no slot', async () => {
     class MenuElement extends CustomElement { }
-    Object.defineProperty(MenuElement, Symbol.for('Symbol.metadata'), { value: { selector: 'focus-menu', shadowRoot: { delegatesFocus: true, slotAssignment: 'manual', serializable: true, clonable: true } } });
+    Object.defineProperty(MenuElement, Symbol.for('Symbol.metadata'), { value: { selector: 'focus-menu', shadowRoot: { delegatesFocus: true, slotAssignment: 'manual', serializable: true } } });
     customElements.define('focus-menu', MenuElement);
     _defineServerRender(MenuElement, await compile('<button>open</button><slot></slot>'));
 
-    expect(await renderToString(MenuElement)).toBe('<focus-menu><template shadowrootmode="open" shadowrootdelegatesfocus shadowrootslotassignment="manual" shadowrootserializable shadowrootclonable><button>open</button><slot></slot></template></focus-menu>');
+    expect(await renderToString(MenuElement)).toBe('<focus-menu><template shadowrootmode="open" shadowrootdelegatesfocus shadowrootslotassignment="manual" shadowrootserializable><button>open</button><slot></slot></template></focus-menu>');
   });
 
   it('writes the transfer state after the element, its values read on the server by the components, without writing empty inputs or an empty state', async () => {
@@ -420,7 +740,7 @@ describe('renderToString', () => {
     const page = elements.get('page')!;
     const parentOf = (name: string) => elements.get(name)!.parentNode;
 
-    expect(page.parentNode).toEqual({ nodeType: 9, parentNode: null });
+    expect(page.parentNode).toMatchObject({ nodeType: 9, parentNode: null });
     expect(page.shadowRoot).toMatchObject({ nodeType: 11, parentNode: null });
     expect(page.shadowRoot!.host).toBe(page);
     expect(parentOf('projected')).toBe(elements.get('frame'));
@@ -483,6 +803,146 @@ describe('renderToString', () => {
       expect(labels(await renderToString(ThemedPage))).toEqual(['light 2', 'dark 2', 'dark 2']);
       // As in a browser, a field initializer runs before the component is in the tree
       await expect(renderToString(EagerLabel)).rejects.toThrow('<eager-label> injects DIToken(THEME) before being connected');
+    } finally {
+      resetRoot();
+    }
+  });
+
+  it('runs the initializers following an asynchronous one in the runtime of the page, reading its transfer state', async () => {
+    const { Provide, provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
+    const reads = new Array<[string, unknown]>();
+    const read = (name: string) => () => {
+      reads.push([name, getTransferState('user')]);
+    };
+    const later = (name: string) => () => {
+      read(name)();
+      return Promise.resolve();
+    };
+    class StartedCard extends CustomElement { }
+    Provide([provideInitializer(later('card-first')), provideInitializer(read('card-second'))], { waitForConnection: true })(StartedCard);
+    provideRoot([provideInitializer(later('root-first')), provideInitializer(read('root-second'))]);
+    customElements.define('started-card', StartedCard);
+    _defineServerRender(StartedCard, await compile('<i></i>'));
+
+    try {
+      await renderToString(StartedCard, undefined, { state: { user: 'alice' } });
+      expect(reads).toEqual([['root-first', 'alice'], ['root-second', 'alice'], ['card-first', 'alice'], ['card-second', 'alice']]);
+    } finally {
+      resetRoot();
+    }
+  });
+
+  describe('renderPage', () => {
+    it('gives the page answering 200, without redirection nor title, when its code sets none', async () => {
+      const page = await ssr.renderPage(GreetingElement);
+
+      expect(page).toEqual({ html: expect.stringContaining('<greeting-card><template shadowrootmode="open"><p><!----></p></template></greeting-card>'), status: 200, location: undefined, headers: undefined, title: undefined, lang: undefined, dir: undefined, links: undefined, meta: undefined });
+    });
+
+    it('gives the initializers of the root the request on the document of the page, and answers what they set, joining their transfer state to the one of the options', async () => {
+      const { provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
+      const pages = new Array<unknown>();
+      const signal = new AbortController().signal;
+      provideRoot([provideInitializer(owner => {
+        const page = (owner as unknown as Record<symbol, ServerPage>)[Symbol.for('xaendar.page')];
+        pages.push({ url: page.url, base: page.base, signal: page.signal, request: page.request });
+        page.headers = { 'Cache-Control': 'no-store' };
+        page.status = 302;
+        page.location = '/shop/login';
+        page.title = 'Login';
+        page.lang = 'it';
+        page.dir = 'rtl';
+        page.links = [{ rel: 'canonical', href: 'https://shop.example/login' }];
+        page.meta = [{ name: 'description', content: 'Sign in' }];
+        page.state['xaendar.router'] = '{"v":1}';
+      })]);
+
+      try {
+        const request = new Request('https://shop.example/shop/cart?step=2', { headers: { cookie: 'session=1' } });
+        const page = await ssr.renderPage(GreetingElement, undefined, { url: '/cart?step=2', base: '/shop/', request, signal, state: { greeting: 'Hi' } });
+        expect(pages).toEqual([{ url: '/cart?step=2', base: '/shop/', signal, request }]);
+        expect(page.headers).toEqual({ 'Cache-Control': 'no-store' });
+        expect(page.status).toBe(302);
+        expect(page.location).toBe('/shop/login');
+        expect(page.title).toBe('Login');
+        expect(page.lang).toBe('it');
+        expect(page.dir).toBe('rtl');
+        expect(page.links).toEqual([{ rel: 'canonical', href: 'https://shop.example/login' }]);
+        expect(page.meta).toEqual([{ name: 'description', content: 'Sign in' }]);
+        expect(page.html).toContain('<script type="application/json" data-xd-state>{"greeting":"Hi","xaendar.router":"{\\"v\\":1}"}</script>');
+      } finally {
+        resetRoot();
+      }
+    });
+
+    it('gives no URL and the root as base when the options give none, and writes the transfer state of the code of the page alone', async () => {
+      const { provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
+      const pages = new Array<unknown>();
+      provideRoot([provideInitializer(owner => {
+        const page = (owner as unknown as Record<symbol, ServerPage>)[Symbol.for('xaendar.page')];
+        pages.push([page.url, page.base, page.signal]);
+        page.state.added = 1;
+      })]);
+
+      try {
+        expect((await ssr.renderPage(GreetingElement)).html).toContain('<script type="application/json" data-xd-state>{"added":1}</script>');
+        expect(pages).toEqual([[undefined, '/', undefined]]);
+      } finally {
+        resetRoot();
+      }
+    });
+
+    it('rejects a key of the transfer state set by both the options and the code of the page', async () => {
+      const { provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
+      provideRoot([provideInitializer(owner => {
+        (owner as unknown as Record<symbol, ServerPage>)[Symbol.for('xaendar.page')].state.greeting = 'Hello';
+      })]);
+
+      try {
+        await expect(ssr.renderPage(GreetingElement, undefined, { state: { greeting: 'Hi' } })).rejects.toThrow('The key greeting of the transfer state is set by both the options of the page and its code');
+      } finally {
+        resetRoot();
+      }
+    });
+  });
+
+  it('disposes of what the providers of the components and of the root of a page created once it is written, or failed', async () => {
+    const { Provide, inject, provideRoot, resetRoot } = await import('@xaendar/di');
+    const disposed = new Array<string>();
+    class Clock {
+      public [Symbol.dispose](): void {
+        disposed.push('clock');
+      }
+    }
+    class Local {
+      public [Symbol.dispose](): void {
+        disposed.push('local');
+      }
+    }
+    class TickingCard extends CustomElement {
+      public onInit(): void {
+        inject(this, Clock);
+        inject(this, Local);
+      }
+    }
+    class FailingCard extends TickingCard {
+      public override onInit(): void {
+        super.onInit();
+        throw new Error('render failed');
+      }
+    }
+    Provide([Local])(TickingCard);
+    provideRoot([Clock]);
+    customElements.define('ticking-card', TickingCard);
+    customElements.define('failing-card', FailingCard);
+    _defineServerRender(TickingCard, await compile('<i></i>'));
+    _defineServerRender(FailingCard, await compile('<i></i>'));
+
+    try {
+      await renderToString(TickingCard);
+      expect(disposed).toEqual(['local', 'clock']);
+      await expect(renderToString(FailingCard)).rejects.toThrow('render failed');
+      expect(disposed).toEqual(['local', 'clock', 'local', 'clock']);
     } finally {
       resetRoot();
     }
@@ -704,6 +1164,30 @@ describe('renderToString', () => {
       expect(html.replace(/<script nonce="n&quot;1">\(.*?<\/script>/s, '')).toBe(`<styled-card><template shadowrootmode="open"><style nonce="n&quot;1">:host { display: block }</style>${serverStyle('n&quot;1', 'color: red;', 'width: 4px;')}<p data-xd-style="0">a</p><i data-xd-style="0"></i><b data-xd-style="1"></b><span></span></template></styled-card>`);
     });
 
+    it('moves into the rule the declarations of a static style as the browser reads them, its comments dropped, each property once as the browser writes it', async () => {
+      /**
+       * A component styling an element with a comment and a fallback.
+       */
+      class CommentedElement extends CustomElement { }
+      customElements.define('commented-card', CommentedElement);
+      _defineServerRender(CommentedElement, await compile('<p style="color: red; /* note */ background: blue; height: 100vh; height: 100dvh"></p>'));
+
+      expect(await renderToString(CommentedElement)).toBe(`<commented-card><template shadowrootmode="open">${serverStyle('', 'color: red; background: blue; height: 100dvh;')}<p data-xd-style="0"></p></template></commented-card>`);
+    });
+
+    it('leaves out of the rule a bound value which a browser would read as the end of the rule, as <!-- before url( makes it', async () => {
+      /**
+       * A component binding to a custom property a value which could come from a user.
+       */
+      class InjectedElement extends CustomElement {
+        public value = '<!--url(a")}*{color:red}")';
+      }
+      customElements.define('ending-card', InjectedElement);
+      _defineServerRender(InjectedElement, await compile('<p style.--a="{ value }" style.color="{ \'blue\' }"></p>'));
+
+      expect(await renderToString(InjectedElement)).toBe(`<ending-card><template shadowrootmode="open">${serverStyle('', 'color: blue;')}<p data-xd-style="0"></p></template></ending-card>`);
+    });
+
     it('moves the inline style of the root of a page into a <style> right before it, and the one of a component into the <style> of the shadow root rendering it', async () => {
       const childMetadata: DecoratorMetadataObject = {};
       declareHostAttribute('style.color', 'color', childMetadata);
@@ -731,7 +1215,8 @@ describe('renderToString', () => {
       _defineServerRender(HostedRoot, await compile('<hosted-child style.width.px="{ 2 }"></hosted-child>'));
 
       expect(await renderToString(HostedRoot)).toBe([
-        serverStyle('', 'display: grid;'),
+        // Marked by its rules, matching only the root right after it: another root of the document numbers its rules from 0 too
+        '<style data-xd-style="pbqmljr">style[data-xd-style="pbqmljr"]+:is([data-xd-style="0"],#a#b#c#d#e){display: grid;}</style>',
         '<hosted-root data-xd-style="0"><template shadowrootmode="open">',
         serverStyle('', 'width: 2px; color: red;'),
         `<hosted-child data-xd-style="0"><template shadowrootmode="open">${serverStyle('', 'gap: 1px;')}<i data-xd-style="0"></i></template></hosted-child>`,
@@ -758,9 +1243,9 @@ describe('renderToString', () => {
         public color = 'red} p {color: blue';
       }
       customElements.define('breaking-card', BreakingElement);
-      _defineServerRender(BreakingElement, await compile('<p style.width="{ \'1px\' }" style.color="{ color }"></p><i style.color="{ color }"></i>'));
+      _defineServerRender(BreakingElement, await compile('<p style.width="{ \'1px\' }" style.color="{ color }"></p><i style.color="{ color }"></i><b style="color: {red}"></b>'));
 
-      expect(await renderToString(BreakingElement)).toBe(`<breaking-card><template shadowrootmode="open">${serverStyle('', 'width: 1px;')}<p data-xd-style="0"></p><i></i></template></breaking-card>`);
+      expect(await renderToString(BreakingElement)).toBe(`<breaking-card><template shadowrootmode="open">${serverStyle('', 'width: 1px;')}<p data-xd-style="0"></p><i></i><b></b></template></breaking-card>`);
     });
   });
 
@@ -803,8 +1288,27 @@ describe('renderToString', () => {
       expect(await renderIsland('static-three', '<island-card class.kind="{ true }" @if (true) { first="{ 2 }" }></island-card>')).toContain('data-xd-inputs="{&quot;start&quot;:2}"');
     });
 
-    it('writes a custom element without a class as any other element', async () => {
-      expect(await renderIsland('static-four', '<unknown-card first="a"></unknown-card>')).toContain('<unknown-card first="a"></unknown-card>');
+    it('writes an island without a class rendering on the server with the inputs bound here in data-xd-inputs, which the browser sets once it is defined', async () => {
+      expect(await renderIsland('static-four', '<unknown-card first="a"></unknown-card>')).toContain('<unknown-card first="a" data-xd-inputs="{}"></unknown-card>');
+      const Static = class extends CustomElement { };
+      customElements.define('static-lazy', Static);
+      _defineServerRender(Static, await compileWith('<lazy-card first="{ 7 }" kind="b" class="c"></lazy-card>', { signals: [], islands: new Set(['lazy-card']) }, [imported('component', 'lazy-card', { first: 'start', kind: 'kind' })]));
+
+      expect(await renderToString(Static)).toContain('<lazy-card class="c" data-xd-inputs="{&quot;start&quot;:7,&quot;kind&quot;:&quot;b&quot;}"></lazy-card>');
+    });
+
+    it('reads the expression of an input once, the value rendered being the one written into data-xd-inputs', async () => {
+      class CountingStatic extends CustomElement {
+        public count = 0;
+
+        public next(): number {
+          return ++this.count;
+        }
+      }
+      customElements.define('static-counting', CountingStatic);
+      _defineServerRender(CountingStatic, await compileWith('<island-card first="{ next() }"></island-card>', { signals: [], islands: new Set(['island-card']) }, [imported('component', 'island-card', { first: 'start', kind: 'kind' })]));
+
+      expect(await renderToString(CountingStatic)).toContain('<island-card data-xd-inputs="{&quot;start&quot;:1}"><template shadowrootmode="open"><b><!---->1</b>');
     });
 
     it('throws when a value cannot be written into the HTML', async () => {
@@ -902,12 +1406,13 @@ describe('renderToString', () => {
     expect(await renderToString(ProfileElement, { name: 'Ada' })).toContain('<p><!---->Ada</p>');
   });
 
-  it('runs no effect of the components and renders no component they create, putting the runtime of the browser back', async () => {
+  it('runs no effect of the components, standalone ones included, and renders no component they create, putting the runtime of the browser back', async () => {
     const browser = _getComponentRuntime();
 
     await renderToString(TeamElement);
 
     expect(effect).not.toHaveBeenCalled();
+    expect(standalone).not.toHaveBeenCalled();
     expect(_getComponentRuntime()).toBe(browser);
   });
 
@@ -960,6 +1465,28 @@ describe('renderToString', () => {
     expect(html).not.toContain('"wheel"');
   });
 
+  it('records the events of the @HostListener of the directives and of the host directives, marking the elements listening to submit with data-xd-submit', async () => {
+    class FocusDirective extends CustomDirective { }
+    Object.defineProperty(FocusDirective, Symbol.for('Symbol.metadata'), { value: { hostListeners: [{ name: 'pointerover' }] } });
+    class AjaxDirective extends CustomDirective { }
+    Object.defineProperty(AjaxDirective, Symbol.for('Symbol.metadata'), { value: { hostListeners: [{ name: 'submit' }, { name: 'mouseenter' }, { name: 'wheel', target: 'document' }] } });
+    _defineDirective('ajax-form', AjaxDirective);
+    class LoginForm extends CustomElement { }
+    Object.defineProperty(LoginForm, Symbol.for('Symbol.metadata'), { value: { hostListeners: [{ name: 'submit' }], hostDirectives: [FocusDirective] } });
+    customElements.define('login-form', LoginForm);
+    _defineServerRender(LoginForm, await compile('<input name="password" />'));
+    class FormsPage extends CustomElement { }
+    customElements.define('forms-page', FormsPage);
+    _defineServerRender(FormsPage, await compile('<login-form></login-form><form @@ajax-form></form><p></p>', [], [], [imported('directive', 'ajax-form', {})]));
+
+    const html = await ssr.renderToString(FormsPage);
+
+    expect(html).toContain('<login-form data-xd-submit="">');
+    expect(html).toContain('<form data-xd-submit=""></form><p></p>');
+    expect(html).toMatch(/<\/forms-page><script>\(.*"pointerover","mouseenter".*<\/script>$/s);
+    expect(html).not.toContain('"wheel"');
+  });
+
   it('writes the nonce of the response on the script of the event contract', async () => {
     class Secured extends CustomElement { }
     customElements.define('secured-root', Secured);
@@ -973,6 +1500,99 @@ describe('renderToString', () => {
     customElements.define('client-only-root', ClientOnlyElement);
 
     await expect(renderToString(ClientOnlyElement)).rejects.toThrow('ClientOnlyElement has no template compiled for the server');
+  });
+
+  describe('foreign elements', () => {
+    /**
+     * Compiles a template declaring the custom elements of other libraries `xo-*`.
+     */
+    const compileForeign = (source: string) => compileServer(source, { signals: [], shadowingMembers: [], customElements: ['xo-*'], templateDir: '/', cache: {} as ContextCache }).then(code => {
+      const body = `${code.split('\n').filter(line => !line.startsWith('import ')).join('\n')}\nreturn render;`;
+      const helpers: Record<string, unknown> = Object.assign({}, core, ssr);
+      return new Function(...Object.keys(helpers), body)(...Object.values(helpers)) as ServerRenderFunction;
+    });
+    const SERVER_CONTENT = Symbol.for('xaendar.serverContent');
+    const parents = new Array<unknown>();
+
+    /**
+     * A foreign element rendering the class its `child` property gives.
+     */
+    class HolderElement extends HTMLElement {
+      public static child: unknown;
+      public readonly holder = true;
+
+      public [SERVER_CONTENT](): unknown {
+        parents.push((this as unknown as { parentNode: unknown }).parentNode);
+        return HolderElement.child;
+      }
+    }
+    customElements.define('xo-holder', HolderElement);
+
+    /**
+     * The page the holder renders, keeping its parent.
+     */
+    class HeldElement extends CustomElement {
+      public onInit(): void {
+        parents.push((this as unknown as { parentNode: unknown }).parentNode);
+      }
+    }
+    customElements.define('held-page', HeldElement);
+    beforeAll(async () => {
+      _defineServerRender(HeldElement, await compile('<p>Held</p>'));
+    });
+
+    it('writes a foreign element without content of its own as a native element', async () => {
+      class PlainHostElement extends CustomElement { }
+      customElements.define('plain-host', PlainHostElement);
+      _defineServerRender(PlainHostElement, await compileForeign('<xo-plain title="t"></xo-plain><xo-holder>Given</xo-holder>'));
+      HolderElement.child = HeldElement;
+      parents.length = 0;
+
+      expect(await renderToString(PlainHostElement)).toBe('<plain-host><template shadowrootmode="open"><xo-plain title="t"></xo-plain><xo-holder>Given</xo-holder></template></plain-host>');
+      expect(parents).toEqual([]);
+    });
+
+    it('renders the class the method of a foreign element gives as its child, without inputs, the element its parent', async () => {
+      class HostElement extends CustomElement { }
+      customElements.define('holder-host', HostElement);
+      _defineServerRender(HostElement, await compileForeign('<xo-holder title="{ \'t\' }"></xo-holder>'));
+      HolderElement.child = HeldElement;
+      parents.length = 0;
+
+      const html = await renderToString(HostElement);
+
+      expect(html).toBe('<holder-host><template shadowrootmode="open"><xo-holder title="t"><held-page><template shadowrootmode="open"><p>Held</p></template></held-page></xo-holder></template></holder-host>');
+      expect(parents).toHaveLength(2);
+      expect(parents[0]).toMatchObject({ nodeType: 11 });
+      expect(parents[1]).toBeInstanceOf(HolderElement);
+      expect(parents[1]).toMatchObject({ holder: true, parentNode: parents[0] });
+    });
+
+    it('writes nothing more for no class or a class not defined, the start tag of a custom element without server render, the element of one rendering in the browser', async () => {
+      class EmptyHostElement extends CustomElement { }
+      customElements.define('empty-host', EmptyHostElement);
+      _defineServerRender(EmptyHostElement, await compileForeign('<xo-holder></xo-holder>'));
+      class VanillaElement extends HTMLElement { }
+      customElements.define('vanilla-page', VanillaElement);
+      class BrowserPageElement extends CustomElement { }
+      Object.defineProperty(BrowserPageElement, Symbol.for('Symbol.metadata'), { value: { render: false } });
+      customElements.define('browser-page', BrowserPageElement);
+      class FieldElement extends CustomElement { }
+      Object.defineProperty(FieldElement, Symbol.for('Symbol.metadata'), { value: { selector: 'held-field', extends: 'input' } });
+      customElements.define('held-field', FieldElement, { extends: 'input' });
+      const wrap = (content: string) => `<empty-host><template shadowrootmode="open"><xo-holder>${content}</xo-holder></template></empty-host>`;
+
+      HolderElement.child = undefined;
+      expect(await renderToString(EmptyHostElement)).toBe(wrap(''));
+      HolderElement.child = class extends HTMLElement { };
+      expect(await renderToString(EmptyHostElement)).toBe(wrap(''));
+      HolderElement.child = VanillaElement;
+      expect(await renderToString(EmptyHostElement)).toBe(wrap('<vanilla-page></vanilla-page>'));
+      HolderElement.child = BrowserPageElement;
+      expect(await renderToString(EmptyHostElement)).toBe(wrap('<browser-page data-xd-client=""></browser-page>'));
+      HolderElement.child = FieldElement;
+      expect(await renderToString(EmptyHostElement)).toBe(wrap('<input is="held-field" data-xd-client="">'));
+    });
   });
 
   describe('customized built-in elements', () => {
@@ -1011,6 +1631,24 @@ describe('renderToString', () => {
       expect(html).toContain('<button is="copy-button" type="button" data-xd-client="" aria-label="Copy the code">Copy</button></div>');
     });
 
+    it('gives one with a template the shadow root it attaches, with the options it declares, the components of its template inside', async () => {
+      const connected = vi.fn();
+      class LeafElement extends CustomElement {
+        public onInit(): void {
+          connected(this.isConnected, this.parentNode?.nodeType);
+        }
+      }
+      customElements.define('built-in-leaf', LeafElement);
+      _defineServerRender(LeafElement, await compile('<i></i>'));
+      class FancyElement extends core.customElementOf(HTMLDivElement) { }
+      Object.defineProperty(FancyElement, Symbol.for('Symbol.metadata'), { value: { selector: 'fancy-section', extends: 'section', shadowRoot: { delegatesFocus: true } } });
+      customElements.define('fancy-section', FancyElement, { extends: 'section' });
+      _defineServerRender(FancyElement, await compile('<built-in-leaf></built-in-leaf>', [], [], [imported('component', 'built-in-leaf', {})]));
+
+      expect(await renderToString(FancyElement)).toBe('<section is="fancy-section"><template shadowrootmode="open" shadowrootdelegatesfocus><built-in-leaf><template shadowrootmode="open"><i></i></template></built-in-leaf></template></section>');
+      expect(connected).toHaveBeenCalledExactlyOnceWith(true, 11);
+    });
+
     it('renders the root of a page with the tag it extends and its is, without a shadow root when it has no template', async () => {
       expect(await renderToString(CopyButtonElement, { label: 'Paste' })).toBe('<button is="copy-button" data-xd-client="" aria-label="Paste" data-xd-inputs="{&quot;label&quot;:&quot;Paste&quot;}"></button>');
       expect(await renderToString(PanelElement)).toBe('<div is="x-panel"><template shadowrootmode="open"><h2>Panel</h2><slot></slot></template></div>');
@@ -1028,8 +1666,332 @@ describe('renderToString', () => {
       expect(await renderToString(BrowserButtonElement)).toBe('<button is="browser-button" data-xd-client=""></button>');
     });
 
+    it('checks the origin of the resource a host attribute loads into the native element it extends', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const frameMetadata: DecoratorMetadataObject = { selector: 'embed-frame', extends: 'iframe' };
+      declareHostAttribute('src', 'source', frameMetadata);
+      class EmbedFrameElement extends core.customElementOf(HTMLIFrameElement) {
+        public source = 'https://evil.com/frame.html';
+      }
+      Object.defineProperty(EmbedFrameElement, Symbol.for('Symbol.metadata'), { value: frameMetadata });
+      customElements.define('embed-frame', EmbedFrameElement, { extends: 'iframe' });
+
+      expect(await renderToString(EmbedFrameElement)).toBe('<iframe is="embed-frame" data-xd-client=""></iframe>');
+    });
+
     it('records the events a customized built-in element without a template listens to on its element', async () => {
       expect(await ssr.renderToString(CopyButtonElement)).toMatch(/<\/button><script>\(.*"click".*<\/script>$/s);
+    });
+  });
+
+  describe('resources', () => {
+    /**
+     * The state script of the resources of a page.
+     */
+    const resourceScript = (values: Record<string, unknown[]>) => `<script type="application/json" data-xd-state>${JSON.stringify({ 'xaendar.resource': values })}</script>`;
+
+    it('starts the resources of a component after its inputs and before its onInit, waits for them before writing it, and transfers the ones holding a key', async () => {
+      const log = new Array<string>();
+      const later = Promise.withResolvers<number>();
+      class ResourceCard extends CustomElement {
+        public readonly name = signal('ada');
+        public readonly user = resource(() => this.name(), ({ params }) => {
+          log.push(`load ${params}`);
+          return Promise.resolve(params.toUpperCase());
+        }, { owner: this, key: name => `user:${name}` });
+        public readonly count = resource(() => 1, () => 1, { owner: this, key: 'count' });
+        public declare extra: ReturnType<typeof resource<number, number>>;
+
+        public onInit(): void {
+          log.push(`onInit ${this.user.status()}`);
+          this.extra = resource(() => 1, () => later.promise, { owner: this });
+          // Settled at once: nothing to wait for, transferred all the same
+          resource(() => 1, () => 3, { owner: this, key: 'settled' });
+        }
+      }
+      class ResourcePage extends CustomElement { }
+      customElements.define('resource-card', ResourceCard);
+      customElements.define('resource-page', ResourcePage);
+      _defineServerRender(ResourceCard, await compile('<p>{ user() } { count() } { extra() }</p>'));
+      _defineServerRender(ResourcePage, await compile('<resource-card><b>light</b></resource-card><i>after</i>', [], [], [imported('component', 'resource-card', {})]));
+
+      const html = renderToString(ResourcePage);
+      await Promise.resolve();
+      expect(log).toEqual(['load ada', 'onInit loading']);
+      later.resolve(2);
+      expect(await html).toBe(`<resource-page><template shadowrootmode="open"><resource-card><template shadowrootmode="open"><p><!---->ADA<!----> <!---->1<!----> <!---->2</p></template><b>light</b></resource-card><i>after</i></template></resource-page>${resourceScript({ 'user:ada': ['ADA'], count: [1], settled: [3] })}`);
+    });
+
+    it('renders the branch of an @await its resources select once they settle: the content, the @error with its error, nothing for an idle one', async () => {
+      class AwaitCard extends CustomElement {
+        public readonly user = resource(() => 1, () => Promise.resolve('Ada'), { owner: this, key: 'await-user' });
+        public readonly failing = resource(() => 1, (): Promise<string> => Promise.reject(new Error('down')), { owner: this, key: 'await-failing' });
+        public readonly idle = resource(() => undefined, () => 'never', { owner: this });
+      }
+      customElements.define('await-card', AwaitCard);
+      _defineServerRender(AwaitCard, await compile([
+        '@await (user) {<p>{ user() }</p>} @loading {<i>loading</i>}',
+        '@await (user, failing) {<p>{ user() }</p>} @error (error) {<b>{ error.message }</b>}',
+        '@await (failing) {<p>shown</p>}',
+        '<hr />@await (idle) {<p>{ idle() }</p>} @loading {<i>loading</i>}'
+      ].join('')));
+
+      expect(await renderToString(AwaitCard)).toBe(`<await-card><template shadowrootmode="open"><!--xd-a:0--><p><!---->Ada</p><!--/xd-a--><!--xd-a:2--><b><!---->down</b><!--/xd-a--><!--xd-a:2--><!--/xd-a--><hr><!--xd-a--></template></await-card>${resourceScript({ 'await-user': ['Ada'], 'await-failing': [{ $: 'undefined' }, 'down'] })}`);
+    });
+
+    it('renders a resource in error, transferring the message of its error, and loads nothing for undefined params', async () => {
+      class FailingCard extends CustomElement {
+        public readonly user = resource(() => 1, (): Promise<string> => Promise.reject(new Error('down')), { owner: this, key: 'user', defaultValue: 'nobody' });
+        public readonly plain = resource(() => 1, () => Promise.reject('refused'), { owner: this, key: 'plain' });
+        public readonly idle = resource(() => undefined, () => 'never', { owner: this, key: 'idle' });
+      }
+      customElements.define('failing-resource-card', FailingCard);
+      _defineServerRender(FailingCard, await compile('<p>{ user.status() } { user() } { idle.status() }</p>'));
+      expect(await renderToString(FailingCard)).toBe(`<failing-resource-card><template shadowrootmode="open"><p><!---->error<!----> <!---->nobody<!----> <!---->idle</p></template></failing-resource-card>${resourceScript({ user: ['nobody', 'down'], plain: [{ $: 'undefined' }, 'refused'] })}`);
+    });
+
+    it('leaves out with a warning a key given with other values or with a value the HTML cannot carry, never failing the page', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      class Opaque { }
+      class TransferCard extends CustomElement {
+        public readonly opaque = resource(() => 1, () => new Opaque(), { owner: this, key: 'opaque' });
+        // Its key left out: its component may hold the value not transferred
+        public readonly afterOpaque = resource(() => 1, () => 'plain', { owner: this, key: 'opaque' });
+        public readonly plain = resource(() => 1, () => 'plain', { owner: this, key: 'unreadable' });
+        public readonly unreadable = resource(() => 1, () => new Opaque(), { owner: this, key: 'unreadable' });
+        public readonly first = resource(() => 1, () => 'first', { owner: this, key: 'shared' });
+        public readonly same = resource(() => 1, () => 'first', { owner: this, key: 'shared' });
+        public readonly second = resource(() => 1, () => 'second', { owner: this, key: 'shared' });
+        public readonly third = resource(() => 1, () => 'third', { owner: this, key: 'shared' });
+        public readonly kept = resource(() => 1, () => 'kept', { owner: this, key: 'kept' });
+        public readonly unkeyed = resource(() => 1, () => 'unkeyed', { owner: this });
+      }
+      class ConflictCard extends CustomElement {
+        public readonly first = resource(() => 1, () => 'first', { owner: this, key: 'shared' });
+        public readonly second = resource(() => 1, () => 'second', { owner: this, key: 'shared' });
+      }
+      customElements.define('transfer-card', TransferCard);
+      customElements.define('conflict-card', ConflictCard);
+      _defineServerRender(TransferCard, await compile('<p>{ second() }</p>'));
+      _defineServerRender(ConflictCard, await compile('<p>{ second() }</p>'));
+      try {
+        expect(await renderToString(TransferCard)).toBe(`<transfer-card><template shadowrootmode="open"><p><!---->second</p></template></transfer-card>${resourceScript({ kept: ['kept'] })}`);
+        expect(warn.mock.calls.map(([message]) => String(message).split(':')[1])).toEqual([' the value of the resource opaque is not transferred, the browser loads it again', ' the value of the resource unreadable is not transferred, the browser loads it again', ' two resources of the page give the key shared with other values']);
+        // The message names the resource, not its entry
+        expect(warn.mock.calls[0][0]).toContain('loads it again: the resource opaque is an instance of Opaque, which cannot be written into the HTML');
+        expect(await renderToString(ConflictCard)).toBe('<conflict-card><template shadowrootmode="open"><p><!---->second</p></template></conflict-card>');
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('rejects a page whose transfer state already holds the key of the resources', async () => {
+      class KeyedCard extends CustomElement {
+        public readonly user = resource(() => 1, () => 'Ada', { owner: this, key: 'user' });
+      }
+      customElements.define('keyed-card', KeyedCard);
+      _defineServerRender(KeyedCard, await compile('<p>{ user() }</p>'));
+      await expect(renderToString(KeyedCard, undefined, { state: { 'xaendar.resource': {} } })).rejects.toThrow('The key xaendar.resource of the transfer state holds the values of the resources');
+      expect(await renderToString(KeyedCard, undefined, { state: { other: 1 } })).toContain(resourceScript({ user: ['Ada'] }));
+      // Reserved on every page: the browser reads it whether a resource gives a value or not
+      class UnkeyedCard extends CustomElement { }
+      customElements.define('unkeyed-card', UnkeyedCard);
+      _defineServerRender(UnkeyedCard, await compile('<p>plain</p>'));
+      await expect(renderToString(UnkeyedCard, undefined, { state: { 'xaendar.resource': { user: ['forged'] } } })).rejects.toThrow('The key xaendar.resource of the transfer state holds the values of the resources');
+    });
+
+    it('transfers a value under any key, one from the URL included, and leaves out with a warning the value whose key or error throws', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      class AnyKeyCard extends CustomElement {
+        public readonly slug = signal('__proto__');
+        public readonly post = resource(() => this.slug(), slug => `post ${slug.params}`, { owner: this, key: slug => slug });
+        // A key function throwing what is no Error, written as its text
+        public readonly broken = resource(() => 1, () => 'x', { owner: this, key: (): string => {
+          throw 'no key';
+        } });
+        public readonly opaque = resource(() => 1, (): Promise<string> => Promise.reject(Object.create(null)), { owner: this, key: 'opaque' });
+        // Left out with it: its component may show the error, whose text the page cannot carry
+        public readonly sameKey = resource(() => 1, () => Promise.resolve('fine'), { owner: this, key: 'opaque' });
+      }
+      customElements.define('any-key-card', AnyKeyCard);
+      _defineServerRender(AnyKeyCard, await compile('<p>{ post() }</p>'));
+      try {
+        expect(await renderToString(AnyKeyCard)).toBe(`<any-key-card><template shadowrootmode="open"><p><!---->post __proto__</p></template></any-key-card>${resourceScript({ ['__proto__']: ['post __proto__'] })}`);
+        expect(warn.mock.calls.map(([message]) => String(message))).toEqual(['Xaendar: the value of a resource is not transferred, the browser loads it again: no key', expect.stringMatching(/^Xaendar: the value of the resource opaque is not transferred, the browser loads it again: Cannot convert object to primitive value/)]);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('transfers only the values the HTML shows: not of a resource disposed before its component starts, nor of one started once its component is written, unless it settled at once', async () => {
+      const loads = new Array<string>();
+      class LateCard extends CustomElement {
+        public readonly dropped = resource(() => 1, () => {
+          loads.push('dropped');
+          return 'dropped';
+        }, { owner: this, key: 'dropped' });
+        public declare late: Resource<string | undefined> | undefined;
+        public declare sync: Resource<string | undefined> | undefined;
+
+        public constructor() {
+          super();
+          this.dropped[Symbol.dispose]();
+        }
+
+        public lazy(): string {
+          this.late ??= resource(() => 1, () => Promise.resolve('late'), { owner: this, key: 'late' });
+          this.sync ??= resource(() => 1, () => 'sync', { owner: this, key: 'sync' });
+          return `${this.late.status()} ${this.sync()}`;
+        }
+      }
+      customElements.define('late-card', LateCard);
+      _defineServerRender(LateCard, await compile('<p>{ lazy() }</p>'));
+      expect(await renderToString(LateCard)).toBe(`<late-card><template shadowrootmode="open"><p><!---->loading sync</p></template></late-card>${resourceScript({ sync: ['sync'] })}`);
+      expect(loads).toEqual([]);
+    });
+
+    it('catches in a @try what the template of a component waiting for its resources throws, as a browser does in its first render', async () => {
+      const slow = Promise.withResolvers<string | null>();
+      class WaitingCard extends CustomElement {
+        public readonly user = resource(() => 1, () => Promise.resolve<{ name: string } | null>(null), { owner: this, key: 'waiting' });
+
+        public name(): string {
+          return this.user()!.name;
+        }
+      }
+      class ReadyCard extends CustomElement {
+        public readonly user = resource(() => 1, () => Promise.resolve('Ada'), { owner: this, key: 'ready' });
+      }
+      class SlowCard extends CustomElement {
+        public readonly user = resource(() => 1, () => slow.promise, { owner: this });
+      }
+      class TryingPage extends CustomElement { }
+      class NestedPage extends CustomElement { }
+      class UncaughtPage extends CustomElement { }
+      customElements.define('resource-waiting-card', WaitingCard);
+      customElements.define('ready-card', ReadyCard);
+      customElements.define('slow-card', SlowCard);
+      customElements.define('trying-page', TryingPage);
+      customElements.define('nested-page', NestedPage);
+      customElements.define('uncaught-page', UncaughtPage);
+      _defineServerRender(WaitingCard, await compile('<p>{ name() }</p>'));
+      _defineServerRender(ReadyCard, await compile('<p>{ user() }</p>'));
+      _defineServerRender(SlowCard, await compile('<p>{ user() }</p>'));
+      const cards = [imported('component', 'resource-waiting-card', {}), imported('component', 'ready-card', {}), imported('component', 'slow-card', {})];
+      _defineServerRender(TryingPage, await compile('@try {<ready-card></ready-card>} @catch {<i>never</i>}<hr />@try {<ready-card></ready-card><resource-waiting-card></resource-waiting-card><resource-waiting-card></resource-waiting-card>} @catch (error) {<i>{ error.constructor.name }</i>}', [], [], cards));
+      _defineServerRender(NestedPage, await compile('@try {<b>outer</b>@try {<resource-waiting-card></resource-waiting-card>} @catch (error) {<i>{ error.missing.name }</i>}} @catch (error) {<u>outer caught</u>}', [], [], cards));
+      _defineServerRender(UncaughtPage, await compile('<resource-waiting-card></resource-waiting-card>', [], [], cards));
+
+      const ready = '<ready-card><template shadowrootmode="open"><p><!---->Ada</p></template></ready-card>';
+      // Only the resources of a content written are transferred
+      expect(await renderToString(TryingPage)).toBe(`<trying-page><template shadowrootmode="open"><!--xd-t:0-->${ready}<!--/xd-t--><hr><!--xd-t:1--><i><!---->TypeError</i></template></trying-page>${resourceScript({ ready: ['Ada'] })}`);
+      expect(await renderToString(NestedPage)).toBe('<nested-page><template shadowrootmode="open"><!--xd-t:1--><u>outer caught</u></template></nested-page>');
+      await expect(renderToString(UncaughtPage)).rejects.toThrow(TypeError);
+
+      // A @catch renders outside of its @try: what a component of it waiting for its resources throws reaches the outer one
+      class SyncThrowCard extends CustomElement {
+        public readonly user = resource(() => 1, () => 'thrown', { owner: this, key: 'thrown' });
+
+        public onInit(): void {
+          throw new Error('at once');
+        }
+      }
+      class SyncKeyedCard extends CustomElement {
+        public readonly user = resource(() => 1, () => 'now', { owner: this, key: 'now' });
+      }
+      class HandedPage extends CustomElement { }
+      class DroppedPage extends CustomElement { }
+      class SyncCatchPage extends CustomElement { }
+      class OuterCatchPage extends CustomElement { }
+      customElements.define('sync-throw-card', SyncThrowCard);
+      customElements.define('sync-catch-page', SyncCatchPage);
+      customElements.define('outer-catch-page', OuterCatchPage);
+      customElements.define('sync-keyed-card', SyncKeyedCard);
+      customElements.define('handed-page', HandedPage);
+      customElements.define('dropped-page', DroppedPage);
+      _defineServerRender(SyncThrowCard, await compile('<p>never</p>'));
+      _defineServerRender(SyncKeyedCard, await compile('<p>{ user() }</p>'));
+      const throwing = [...cards, imported('component', 'sync-throw-card', {}), imported('component', 'sync-keyed-card', {})];
+      _defineServerRender(SyncCatchPage, await compile('@try {<sync-throw-card></sync-throw-card>} @catch {<resource-waiting-card></resource-waiting-card>}', [], [], throwing));
+      _defineServerRender(OuterCatchPage, await compile('@try {@try {<sync-throw-card></sync-throw-card>} @catch {<resource-waiting-card></resource-waiting-card>}} @catch {<u>outer</u>}', [], [], throwing));
+      await expect(renderToString(SyncCatchPage)).rejects.toThrow(TypeError);
+      expect(await renderToString(OuterCatchPage)).toBe('<outer-catch-page><template shadowrootmode="open"><!--xd-t:1--><u>outer</u></template></outer-catch-page>');
+      // The resources of an inner block written go with its outer one: transferred once it is written, dropped with it
+      _defineServerRender(HandedPage, await compile('@try {@try {<sync-keyed-card></sync-keyed-card>} @catch {<i>inner</i>}} @catch {<u>outer</u>}', [], [], throwing));
+      _defineServerRender(DroppedPage, await compile('@try {@try {<sync-keyed-card></sync-keyed-card>} @catch {<i>inner</i>}<sync-throw-card></sync-throw-card>} @catch {<u>outer</u>}', [], [], throwing));
+      const keyed = '<sync-keyed-card><template shadowrootmode="open"><p><!---->now</p></template></sync-keyed-card>';
+      expect(await renderToString(HandedPage)).toBe(`<handed-page><template shadowrootmode="open"><!--xd-t:0--><!--xd-t:0-->${keyed}</template></handed-page>${resourceScript({ now: ['now'] })}`);
+      expect(await renderToString(DroppedPage)).toBe('<dropped-page><template shadowrootmode="open"><!--xd-t:1--><u>outer</u></template></dropped-page>');
+      // An inner block settling once its outer one dropped its content: its resources go nowhere
+      class LateDroppedPage extends CustomElement { }
+      customElements.define('late-dropped-page', LateDroppedPage);
+      _defineServerRender(LateDroppedPage, await compile('@try {@try {<ready-card></ready-card>} @catch {<i>inner</i>}<sync-throw-card></sync-throw-card>} @catch {<u>outer</u>}', [], [], throwing));
+      expect(await renderToString(LateDroppedPage)).toBe('<late-dropped-page><template shadowrootmode="open"><!--xd-t:1--><u>outer</u></template></late-dropped-page>');
+      await new Promise(resolve => setTimeout(resolve));
+
+      // The page over while a part of the @try still waits: nothing more is written
+      class AbortedPage extends CustomElement { }
+      customElements.define('resource-aborted-page', AbortedPage);
+      _defineServerRender(AbortedPage, await compile('@try {<resource-waiting-card></resource-waiting-card><slow-card></slow-card>} @catch {<i>caught</i>}', [], [], cards));
+      const controller = new AbortController();
+      const page = renderToString(AbortedPage, undefined, { signal: controller.signal });
+      await new Promise(resolve => setTimeout(resolve));
+      controller.abort(new Error('gone'));
+      await expect(page).rejects.toThrow('gone');
+      slow.resolve('late');
+      await new Promise(resolve => setTimeout(resolve));
+    });
+
+    it('aborts what still loads once the page is over, and loads nothing for a resource without owner, of an owner that never starts, or created once the component is written', async () => {
+      const signals = new Array<AbortSignal>();
+      const loads = new Array<string>();
+      const settled = Promise.withResolvers<string>();
+      const hanging = ({ abortSignal }: { abortSignal: AbortSignal }) => {
+        signals.push(abortSignal);
+        return settled.promise;
+      };
+      class HangingCard extends CustomElement {
+        public readonly user = resource(() => 1, hanging, { owner: this });
+        public readonly standalone = resource(() => 1, () => {
+          loads.push('standalone');
+          return 'x';
+        });
+        public readonly directive = resource(() => 1, () => {
+          loads.push('directive');
+          return 'x';
+        }, { owner: { effect: () => () => undefined } });
+
+        public created(): string {
+          resource(() => 1, () => {
+            loads.push('created');
+            return 'x';
+          }, { owner: this });
+          return 'written';
+        }
+      }
+      customElements.define('hanging-card', HangingCard);
+      _defineServerRender(HangingCard, await compile('<p>{ created() }</p>'));
+      const controller = new AbortController();
+      const page = renderToString(HangingCard, undefined, { signal: controller.signal });
+      await Promise.resolve();
+      controller.abort(new Error('too long'));
+      await expect(page).rejects.toThrow('too long');
+      expect(signals.map(signal => signal.aborted)).toEqual([true]);
+      // Settling once the page is over, its component is not written: its template never runs
+      settled.resolve('late');
+      await new Promise(resolve => setTimeout(resolve));
+      expect(loads).toEqual([]);
+
+      // A subclass would run the field initializers of HangingCard too
+      class CreatingCard extends CustomElement {
+        public readonly user = resource(() => 1, () => 'Ada', { owner: this });
+        public readonly created = HangingCard.prototype.created;
+      }
+      customElements.define('creating-card', CreatingCard);
+      _defineServerRender(CreatingCard, await compile('<p>{ created() } { user() }</p>'));
+      expect(await renderToString(CreatingCard)).toBe('<creating-card><template shadowrootmode="open"><p><!---->written<!----> <!---->Ada</p></template></creating-card>');
+      // The hanging page was never written: only the second one created a resource while it rendered
+      expect(loads).toEqual(['created']);
     });
   });
 });

@@ -87,6 +87,58 @@ describe('parseEvent', () => {
     expect(run('<input (keydown.<)="press()" />').key).toEqual({ event: 'keydown', key: '<', modifiers: 0 });
   });
 
+  it.each([
+    ['a.', 'Identifier expected.', { start: 14, end: 14 }],
+    ['a++', '\'++\' and \'--\' are not allowed', { start: 12, end: 15 }]
+  ])('throws for the handler %s the generators could not write, where it is written', (handler, message, cause) => {
+    expect(() => run(`<a (click)="${handler}(1)">`)).toThrow(expect.objectContaining({ message: expect.stringContaining(message), cause }));
+  });
+
+  it('reads a handler named like a reserved word as a member, throwing where it is written', () => {
+    expect(run('<a (click)="delete(1)">').handler).toBe('delete');
+    expect(run('<a (click)="delete!.run(1)">').handler).toBe('delete!.run');
+    expect(run('<a (click)="delete/*row*/.run(1)">').handler).toBe('delete/*row*/.run');
+    expect(run('<a (click)="/*row*/delete(1)">').handler).toBe('/*row*/delete');
+    expect(() => run('<a (click)="delete.(1)">')).toThrow(expect.objectContaining({ message: expect.stringContaining('Identifier expected.'), cause: { start: 19, end: 19 } }));
+  });
+
+  it.each([
+    ['delete.run++', '\'++\' and \'--\' are not allowed inside template expressions: they assign.', { start: 12, end: 24 }],
+    ['/*row*/delete.run++', '\'++\' and \'--\' are not allowed inside template expressions: they assign.', { start: 12, end: 31 }],
+    ['delete.run<a>', '\'ExpressionWithTypeArguments\' is not allowed inside template expressions.', { start: 12, end: 25 }],
+    ['delete?.run`a`', 'An optional chain cannot tag a template literal, e.g. a?.b`text`.', { start: 12, end: 26 }],
+    ['delete`', '\'delete`\' is not a valid expression: Unterminated template literal.', { start: 19, end: 19 }],
+    ['delete[]', '\'delete[]\' is not a valid expression: An element access expression should take an argument.', { start: 19, end: 19 }],
+    ['delete.run/**/save', '\'delete.run/**/save\' must be a single expression, got \'/**/save\' after \'delete.run\'.', { start: 22, end: 30 }]
+  ])('throws for the handler %s headed by a reserved word inside the handler, quoting it as written: its receiver is not', (handler, message, cause) => {
+    expect(() => run(`<a (click)="${handler}(1)">`)).toThrow(expect.objectContaining({ message, cause }));
+  });
+
+  it.each([
+    ['this', 'this.save', { start: 12, end: 16 }],
+    ['this', 'this', { start: 12, end: 16 }],
+    ['this', 'this[0]', { start: 12, end: 16 }],
+    ['super', 'super.save', { start: 12, end: 17 }],
+    ['super', 'super', { start: 12, end: 17 }],
+    ['super', 'super?.save', { start: 12, end: 17 }],
+    ['super', 'super!.save', { start: 12, end: 17 }],
+    ['super', '/*base*/super.save', { start: 20, end: 25 }],
+    ['super', 'super/*base*/.save', { start: 12, end: 17 }],
+    ['this', 'this/*host*/.save', { start: 12, end: 16 }]
+  ])('rejects %s heading a handler, where it is written: it read a member named so', (keyword, handler, cause) => {
+    expect(() => run(`<a (click)="${handler}(1)">`)).toThrow(expect.objectContaining({
+      message: `'${keyword}' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`,
+      cause
+    }));
+  });
+
+  it('reads a handler that does not start with a name as the expression it is, an operator before a reserved word reading no member', () => {
+    expect(run('<a (click)="!save(1)">').handler).toBe('!save');
+    expect(run('<a (click)="-item.count(1)">').handler).toBe('-item.count');
+    expect(() => run('<a (click)="!delete(1)">')).toThrow('\'!delete\' misses an expression.');
+    expect(() => run('<a (click)="delete/*row*/item.run(1)">')).toThrow('\'DeleteExpression\' is not allowed inside template expressions.');
+  });
+
   it('throws when the event is not followed by a handler', () => {
     expect(() => runTokens([{ type: TokenType.EVENT, parts: ['click'], span: { start: 0, end: 5 } }])).toThrow('Invalid event format for click');
   });

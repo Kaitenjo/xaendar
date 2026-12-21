@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["core"],
+  "en": "`@xaendar/core/testing` reads the directives applied to an element: `getDirective(input, FormFieldDirective)` returns the directive of that class, a host directive of a component or one its template or `createFixture` applied, so that a spec reads its state (`errors()`, `valid()`) without a `@Query.ref` added to the component for the test; `getDirectives()` returns every one of the class, and `fixture.directive('input[name=email]', FormFieldDirective)` finds the element in the shadow root of the component first.",
+  "it": "`@xaendar/core/testing` legge le direttive applicate a un elemento: `getDirective(input, FormFieldDirective)` restituisce la direttiva di quella classe, una host directive di un componente o una che il suo template o `createFixture` ha applicato, così che una spec legga il suo stato (`errors()`, `valid()`) senza una `@Query.ref` aggiunta al componente per il test; `getDirectives()` restituisce tutte quelle della classe, e `fixture.directive('input[name=email]', FormFieldDirective)` trova prima l'elemento nello shadow root del componente."
+}

@@ -26,11 +26,13 @@ const LIBRARY = { name: '@acme/ui', root: '/ws/libraries/ui', entry: '/ws/librar
 
 describe('createConfigHook()', () => {
   it('sets the application type to custom when the plugin renders on the server', () => {
-    expect(run(createConfigHook({ security: {}, ssr: { entry: 'entry-server.ts' } }))).toEqual({ appType: 'custom', define: { __XAENDAR_DEV__: 'true', __XAENDAR_HYDRATION__: 'true', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
+    expect(run(createConfigHook({ security: {}, ssr: { entry: 'entry-server.ts' } }))).toEqual({ appType: 'custom', ssr: { noExternal: [/^@xaendar\//] }, define: { __XAENDAR_DEV__: 'true', __XAENDAR_HYDRATION__: 'true', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
   });
 
   it('turns the hydration of core off when the plugin does not render on the server', () => {
     expect(run(createConfigHook({ security: {} }))).toEqual({ define: { __XAENDAR_DEV__: 'true', __XAENDAR_HYDRATION__: 'false', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
+    // the public origin of the site, when the project declares one
+    expect((run(createConfigHook({ security: {}, ssr: { entry: 'entry-server.ts', origin: 'https://example.com' } })) as { define: Record<string, string> }).define['__XAENDAR_ORIGIN__']).toBe('"https://example.com"');
   });
 
   it('turns the checks of development of core off in the mode production', () => {
@@ -66,10 +68,26 @@ describe('createConfigHook() with compiled libraries', () => {
     expect(config.optimizeDeps).toEqual({ include: ['@acme/ui'], exclude: expect.arrayContaining(['@xaendar/core']) });
   });
 
+  it('reads the compiled libraries of a library built from its own package.json, not from the folder Vite is launched from', () => {
+    vi.mocked(findPackageLibraries).mockClear().mockReturnValue([library]);
+    const state: Parameters<typeof createConfigHook>[0] = { security: {}, libraries: [LIBRARY], library: LIBRARY };
+    run(createConfigHook(state));
+
+    expect(findPackageLibraries).toHaveBeenCalledExactlyOnceWith(LIBRARY.root);
+    expect(state.packageLibraries).toEqual([library]);
+  });
+
   it('keeps the aliases of the libraries of the workspace beside them', () => {
     vi.mocked(findPackageLibraries).mockReturnValue([library]);
     const config = run(createConfigHook({ security: {}, ssr: { entry: 'entry-server.ts' }, libraries: [LIBRARY] })) as UserConfig;
 
     expect(config).toMatchObject({ appType: 'custom', resolve: { alias: expect.any(Array), dedupe: expect.any(Array) } });
+  });
+
+  it('bundles the compiled libraries with the packages of Xaendar into the code of the server, which would import a second copy of core', () => {
+    vi.mocked(findPackageLibraries).mockReturnValue([library]);
+
+    expect((run(createConfigHook({ security: {}, ssr: { entry: 'entry-server.ts' } })) as UserConfig).ssr).toEqual({ noExternal: [/^@xaendar\//, '@acme/ui'] });
+    expect((run(createConfigHook({ security: {} })) as UserConfig).ssr).toBeUndefined();
   });
 });

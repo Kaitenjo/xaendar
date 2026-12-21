@@ -9,9 +9,11 @@ import { toPosixPath } from '../../utils/path/path.utils';
 import { collectLibraryElements, JSX_DECLARATIONS, VUE_DECLARATIONS } from '../library-element-types/library-element-types.utils';
 
 /**
- * The fields of the `package.json` of a library left out of its package: they serve its development only.
+ * The fields of the `package.json` of a library left out of its package: the ones serving its development only, and the
+ * ones naming files of its sources, which the package lays out otherwise (its `exports` and `types` lead to its files):
+ * `files: ["dist"]` kept, `npm publish` of the package packed none of its modules.
  */
-const DEVELOPMENT_FIELDS: ReadonlySet<string> = new Set(['scripts', 'devDependencies']);
+const LEFT_OUT_FIELDS: ReadonlySet<string> = new Set(['scripts', 'devDependencies', 'files', 'main', 'module', 'browser', 'typings', 'unpkg', 'jsdelivr']);
 
 /**
  * The extensions a module referenced by a type of a binding of a library may have, without them in the type: a source
@@ -66,24 +68,41 @@ export function createLibraryManifest(packageJson: LibraryPackageJson, analysis:
 }
 
 /**
+ * Gives the range of the peer dependency of the package of a library on `@xaendar/core` or `@xaendar/ssr`: the version
+ * compiling the library, exact when the library declares that very version (a library pinning core, as the ones of
+ * Xaendar do since core pins `@xaendar/internals` exactly), else from that version on, so that a library declaring an
+ * older range still requires the runtime it was compiled for.
+ *
+ * @param declared - The range the `package.json` of the library declares, if any.
+ * @param xaendarVersion - The version of Xaendar compiling the library.
+ * @returns The range of the peer dependency.
+ */
+function toRuntimePeer(declared: string | undefined, xaendarVersion: string): string {
+  return declared === xaendarVersion ? xaendarVersion : `^${xaendarVersion}`;
+}
+
+/**
  * Writes the `package.json` of the package of a library: the fields of the one of the library but the ones of its
- * development, an ES module whose `exports` lead its entry (`.`) and the module of each exported component and directive
+ * development and the ones naming its source files, an ES module whose `exports` lead its entry (`.`), its secondary
+ * entries and the module of each exported component and directive
  * to their JavaScript, with their declarations (`types`) and, when the library renders on the server, their code for the
  * server (`xaendar-server`); the modules defining a component or a directive, and the chunks they share, as side
  * effects; `@xaendar/core` among the peer dependencies at the version compiling it (and `@xaendar/ssr`, optional, for
- * the server), and its manifest.
+ * the server; see {@link toRuntimePeer}), with every other package of Xaendar the package imports that its
+ * dependencies do not declare (the packages of Xaendar are released together), and its manifest.
  *
  * @param packageJson - The `package.json` of the library.
  * @param analysis - What the build reads of the sources of the library (see `analyzeLibrary`).
  * @param ssr - Whether the library renders on the server.
  * @param xaendarVersion - The version of Xaendar compiling the library.
+ * @param xaendarPackages - The packages of Xaendar the code and the declarations of the package import.
  * @returns The content of the `package.json` of the package.
  */
-export function createLibraryPackageJson(packageJson: LibraryPackageJson, analysis: LibraryAnalysis, ssr: boolean, xaendarVersion: string): LibraryPackageJson {
+export function createLibraryPackageJson(packageJson: LibraryPackageJson, analysis: LibraryAnalysis, ssr: boolean, xaendarVersion: string, xaendarPackages: ReadonlySet<string>): LibraryPackageJson {
   const result: LibraryPackageJson = {};
   const fields = Object.keys(packageJson);
   for (let i = 0; i < fields.length; i++) {
-    if (!DEVELOPMENT_FIELDS.has(fields[i])) {
+    if (!LEFT_OUT_FIELDS.has(fields[i])) {
       result[fields[i]] = packageJson[fields[i]];
     }
   }
@@ -91,11 +110,19 @@ export function createLibraryPackageJson(packageJson: LibraryPackageJson, analys
   result.type = 'module';
   result.types = `./${analysis.entry}.d.ts`;
   result.exports = createExports(analysis, ssr);
-  result.sideEffects = createSideEffects(analysis, ssr);
-  const peerDependencies = Object.assign({}, packageJson.peerDependencies, { '@xaendar/core': `^${xaendarVersion}` });
+  result.sideEffects = createSideEffects(analysis, ssr, packageJson.sideEffects !== false);
+  const peerDependencies = Object.assign({}, packageJson.peerDependencies, { '@xaendar/core': toRuntimePeer(packageJson.peerDependencies?.['@xaendar/core'], xaendarVersion) });
   if (ssr) {
-    peerDependencies['@xaendar/ssr'] = `^${xaendarVersion}`;
+    peerDependencies['@xaendar/ssr'] = toRuntimePeer(packageJson.peerDependencies?.['@xaendar/ssr'], xaendarVersion);
     result.peerDependenciesMeta = Object.assign({}, packageJson.peerDependenciesMeta, { '@xaendar/ssr': { optional: true } });
+  }
+
+  const declared = Object.assign({ [packageJson.name!]: '' }, packageJson.dependencies, packageJson.optionalDependencies, peerDependencies);
+  const imported = Array.from(xaendarPackages).sort();
+  for (let i = 0; i < imported.length; i++) {
+    if (!Object.hasOwn(declared, imported[i])) {
+      peerDependencies[imported[i]] = `^${xaendarVersion}`;
+    }
   }
 
   result.peerDependencies = peerDependencies;
@@ -198,7 +225,9 @@ function toPackageModule(module: string, base: string): string {
 }
 
 /**
- * Writes the `exports` of the package of a library, with `./jsx` and `./vue` when it defines elements.
+ * Writes the `exports` of the package of a library: its entry, its secondary entries, leading to their modules
+ * (`./testing` to `./testing/index.js`), and the module of each exported component and directive, with `./jsx` and
+ * `./vue` when it defines elements.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param ssr - Whether the library renders on the server.
@@ -209,7 +238,7 @@ function createExports(analysis: LibraryAnalysis, ssr: boolean): Record<string, 
   const paths = Object.keys(analysis.exports);
   for (let i = 0; i < paths.length; i++) {
     if (paths[i] !== '.') {
-      exports[paths[i]] = toConditions(paths[i].slice(2), ssr);
+      exports[paths[i]] = toConditions(analysis.secondaryEntries[paths[i]]?.name ?? paths[i].slice(2), ssr);
     }
   }
 
@@ -244,15 +273,37 @@ function toConditions(name: string, ssr: boolean): Record<string, string> {
 
 /**
  * Lists the files of the package of a library that have side effects: the modules defining a component or a directive
- * when they are evaluated, and the chunks they share.
+ * when they are evaluated, the chunks they share, and the entry and each secondary entry when it runs code of its own
+ * (see `LibraryAnalysis.entrySideEffects` and `LibrarySecondaryEntry.sideEffects`), unless the library declares none:
+ * left out, the bundler of an application drops that code, which the sources of a library declaring no `sideEffects`
+ * keep.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param ssr - Whether the library renders on the server.
+ * @param declared - Whether the library may have side effects: `false` when its `sideEffects` is `false`.
  * @returns The files, relative to the root of the package.
  */
-function createSideEffects(analysis: LibraryAnalysis, ssr: boolean): string[] {
-  const files = new Array<string>();
+function createSideEffects(analysis: LibraryAnalysis, ssr: boolean, declared: boolean): string[] {
+  // A secondary entry may be the entry or the module of a component: listed once
+  const names = new Set<string>();
+  if (declared) {
+    if (analysis.entrySideEffects) {
+      names.add(analysis.entry);
+    }
+
+    for (const { name, sideEffects } of Object.values(analysis.secondaryEntries)) {
+      if (sideEffects) {
+        names.add(name);
+      }
+    }
+  }
+
   for (const name of analysis.modules.values()) {
+    names.add(name);
+  }
+
+  const files = new Array<string>();
+  for (const name of names) {
     files.push(`./${name}.js`);
     if (ssr) {
       files.push(`./server/${name}.js`);

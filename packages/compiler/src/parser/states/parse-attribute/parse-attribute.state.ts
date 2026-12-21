@@ -31,6 +31,35 @@ import { parseInterpolation } from '../parse-interpolation/parse-interpolation.s
 const ATTRIBUTE_PREFIX = 'attr.';
 
 /**
+ * The names a template reads in lower case only, at the start of the name of an attribute: `class`, `style`, `part` and
+ * `i18n`, alone or as the prefix of a binding (`class.active`, `i18n.title`), and the prefix `attr.`.
+ */
+const LOWER_CASE_NAME = /^(?:(?:class|style|part|i18n)(?=\.|$)|attr(?=\.))/i;
+
+/**
+ * Rejects an attribute of an element naming `class`, `style`, `part`, `i18n` or the prefix `attr.` with upper-case letters.
+ *
+ * N.B. The parser of the browser reads the name of an attribute in any case, so the HTML of the server holding `Style`
+ * holds a `style` attribute, and `CLASS="a"` beside `class.b` two `class` attributes, of which the browser keeps the
+ * first: the template names them as every stage after the parser compares them, in lower case, as it names its tags
+ * (see `assertTagCase`). The inputs of a directive are properties, named in any case, in its conditional bindings too,
+ * and the static attributes of a `<template>` declaring a template the keys of a record of JavaScript (see
+ * `ContentTemplate`), which no browser parses: this is not called for them.
+ *
+ * @param cursor - Parser cursor, on the ATTRIBUTE token.
+ * @param token - The ATTRIBUTE token.
+ * @throws If the name starts with `class`, `style`, `part`, `i18n` or `attr.` holding upper-case letters.
+ */
+export function assertAttributeCase(cursor: ParserCursor, token: AttributeToken): void {
+  const [name] = token.parts;
+  const written = LOWER_CASE_NAME.exec(name)?.[0];
+  const expected = written?.toLowerCase();
+  if (written !== expected) {
+    throw new Error(`"${name}" is read by the parser of the browser in lower case, and a template names ${expected} so: write ${expected}${name.slice(written!.length)}`, { cause: cursor.findSpan(name, token.span.start) });
+  }
+}
+
+/**
  * Parses an ATTRIBUTE token into an `AttributeNode`.
  * Handles boolean attributes (no `=`), string values, and interpolation values. An attribute written with `attr.`
  * (`attr.title="Close"`) keeps its name as written and gets the name of the attribute it writes (`attribute`), which no
@@ -57,14 +86,16 @@ export function parseAttribute(cursor: ParserCursor, parseNode: NoArgsFunction<A
   }
 
   const attribute = name.slice(ATTRIBUTE_PREFIX.length);
-  switch (attribute) {
+  // An attribute of HTML is named in any case: attr.IS writes the attribute is
+  const key = attribute.toLowerCase();
+  switch (key) {
     case '':
       throw new Error(`${name} names no attribute: write attr. followed by the name of the attribute, e.g. attr.title="…"`, { cause: nameSpan });
 
     case 'class':
     case 'style':
     case 'part':
-      throw new Error(`${name} cannot be written: ${attribute} is merged with the directives and the component writing it, bound with ${attribute}="…" and ${attribute}.name="{ expression }"`, { cause: nameSpan });
+      throw new Error(`${name} cannot be written: ${key} is merged with the directives and the component writing it, bound with ${key}="…" and ${key}.name="{ expression }"`, { cause: nameSpan });
 
     case 'is':
       throw new Error(`${name} cannot be written: is decides the class of a customized built-in element when it is created, written as a static attribute, e.g. <button is="copy-button">`, { cause: nameSpan });

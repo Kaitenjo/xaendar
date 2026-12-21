@@ -38,19 +38,86 @@ describe('Computed', () => {
     });
   });
 
+  describe('active computation', () => {
+    it('puts back the computation it interrupted once evaluated, also when the evaluation throws', () => {
+      const seen = new Array<Computed | null>();
+      const inner = new Computed(() => { seen.push(GLOBAL_STATE.computing); throw new Error('inner'); });
+      const outer = new Computed(() => {
+        expect(() => inner.get()).toThrow('inner');
+        seen.push(GLOBAL_STATE.computing);
+        return 1;
+      });
+
+      expect(outer.get()).toBe(1);
+
+      expect(seen).toEqual([inner, outer]);
+      expect(GLOBAL_STATE.computing).toBeNull();
+    });
+
+    it('is no longer active once a stack overflow in nested computations is over, wherever the overflow lands', () => {
+      // Each level reads a computed signal created for the next one, until the stack overflows
+      const nest = (): Computed<number> => new Computed(() => nest().get() + 1);
+      // Starts the computations from deeper in the stack, so that the overflow lands at another point of an evaluation
+      const startAt = (depth: number): void => {
+        if (depth) {
+          startAt(depth - 1);
+        } else {
+          nest().get();
+        }
+      };
+      const left = new Array<Computed | null>();
+
+      for (let depth = 0; depth < 60; depth++) {
+        expect(() => startAt(depth)).toThrow(RangeError);
+        left.push(GLOBAL_STATE.computing);
+        GLOBAL_STATE.computing = null;
+      }
+
+      expect(left.every(computing => computing === null)).toBe(true);
+    });
+  });
+
   describe('get()', () => {
     it('evaluates the callback and returns the value', () => {
       const computed = new Computed(() => 42);
       expect(computed.get()).toBe(42);
     });
 
-    it('evaluates the callback once and caches the result (no sinks path)', () => {
+    it('evaluates the callback again without sinks only once a State changed since its last evaluation', () => {
       const cb = vi.fn(() => 1);
       const computed = new Computed(cb);
       computed.get();
       computed.get();
-      // without sinks, every get() re-evaluates (unwatched path)
+      expect(cb).toHaveBeenCalledOnce();
+
+      new State(0).set(1);
+      computed.get();
       expect(cb).toHaveBeenCalledTimes(2);
+    });
+
+    it('evaluates a Computed shared by several paths once at the first read of a graph without sinks', () => {
+      const base = vi.fn(() => 1);
+      let below = new Computed(base);
+      for (let i = 0; i < 18; i++) {
+        const previous = below;
+        const left = new Computed(() => previous.get() + 1);
+        const right = new Computed(() => previous.get() + 2);
+        below = new Computed(() => left.get() + right.get());
+      }
+
+      below.get();
+      expect(base).toHaveBeenCalledOnce();
+    });
+
+    it('rethrows without evaluating again the error cached without sinks', () => {
+      const cb = vi.fn(() => {
+        throw new Error('boom');
+      });
+      const computed = new Computed(cb);
+
+      expect(() => computed.get()).toThrow('boom');
+      expect(() => computed.get()).toThrow('boom');
+      expect(cb).toHaveBeenCalledOnce();
     });
 
     it('tracks State sources automatically', () => {
@@ -260,6 +327,37 @@ describe('Computed', () => {
       expect(top.get()).toBe(16); // (2*2) + (2+10)
     });
 
+    it('evaluates a node a source changed before its other stale sources, which a guard may no longer read', () => {
+      const user = new State<{ name: string } | null>({ name: 'Ada' });
+      const hasUser = new Computed(() => user.get() !== null);
+      const nameCb = vi.fn(() => user.get()!.name);
+      const name = new Computed(nameCb);
+      const view = new Computed(() => hasUser.get() ? name.get() : 'anon');
+      const watcher = makeMockWatcher();
+      view.addSink(watcher, PRIVATE);
+      expect(view.get()).toBe('Ada');
+
+      user.set(null);
+
+      expect(view.get()).toBe('anon');
+      expect(nameCb).toHaveBeenCalledOnce();
+      expect(view.getSources(PRIVATE)).toEqual([hasUser]);
+    });
+
+    it('evaluates itself a checked node none of whose sources is stale', () => {
+      const state = new State(1);
+      const callback = vi.fn(() => state.get());
+      const computed = new Computed(callback);
+      computed.addSink(makeMockWatcher(), PRIVATE);
+      computed.get();
+
+      computed.setState('checked', PRIVATE);
+
+      expect(computed.get()).toBe(1);
+      expect(callback).toHaveBeenCalledTimes(2);
+      expect(computed.getState(PRIVATE)).toBe('clean');
+    });
+
     it('skips re-evaluation of checked nodes whose sources did not change', () => {
       // a → b → c
       //       ↘
@@ -364,6 +462,32 @@ describe('Computed', () => {
       computed.setState('clean', PRIVATE)
       expect(spy).toHaveBeenCalledTimes(2);
       expect(spy).toHaveBeenNthCalledWith(1, 'Invalid state transition from dirty to clean in Computed Signal')
+      setDevMode(false);
+    });
+
+    it('passes over silently, in dev mode too, a dirty Signal marked checked and a computing one marked stale', () => {
+      setDevMode(true);
+      const spy = vi.spyOn(console, 'warn');
+      const a = new State(1);
+      const b = new State(1);
+      const inner = new Computed(() => b.get());
+      const outer = new Computed(() => a.get() + inner.get());
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(outer);
+      outer.get();
+
+      a.set(2);
+      b.set(2);
+      expect(outer.get()).toBe(4);
+      const computing = new Computed(() => 1);
+      computing.setState('computing', PRIVATE);
+      computing.setState('dirty', PRIVATE);
+      computing.setState('checked', PRIVATE);
+      computing.setState('checked', PRIVATE);
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(computing.getState(PRIVATE)).toBe('computing');
+      watcher.unwatch(outer);
       setDevMode(false);
     });
 
@@ -784,6 +908,60 @@ describe('Computed', () => {
   });
 
   describe('notification propagation', () => {
+    it('tells every sink of a change though the notify of a Watcher throws, then throws its exception', () => {
+      const state = new State(1);
+      const failing = new Watcher(() => {
+        throw new Error('notify');
+      });
+      failing.watch(state);
+      const doubled = new Computed(() => state.get() * 2);
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(doubled);
+      doubled.get();
+
+      expect(() => state.set(2)).toThrow('notify');
+      expect(state.get()).toBe(2);
+      expect(watcher.getPending()).toEqual([doubled]);
+      expect(doubled.get()).toBe(4);
+    });
+
+    it('tells every sink of a Computed made stale though the notify of a Watcher of another one throws', () => {
+      const state = new State(1);
+      const first = new Computed(() => state.get());
+      const second = new Computed(() => state.get() + 1);
+      const reader = new Computed(() => first.get() + second.get());
+      const failing = new Watcher(() => {
+        throw new Error('notify');
+      });
+      failing.watch(first);
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(reader);
+      reader.get();
+
+      expect(() => state.set(2)).toThrow('notify');
+      expect(watcher.getPending()).toEqual([reader]);
+      expect(reader.get()).toBe(5);
+    });
+
+    it('ends its evaluation though the unwatched callback of a source it no longer reads throws, then throws its exception', () => {
+      const unwatched = vi.fn(() => {
+        throw new Error('unwatched');
+      });
+      const source = new State(1, { unwatched });
+      const flag = new State(true);
+      const computed = new Computed(() => flag.get() ? source.get() : 0);
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(computed);
+      computed.get();
+
+      flag.set(false);
+      expect(() => computed.get()).toThrow('unwatched');
+      expect(computed.get()).toBe(0);
+      expect(source.hasSinks(PRIVATE)).toBe(false);
+      flag.set(true);
+      expect(computed.get()).toBe(1);
+    });
+
     it('notifies Watcher sinks when value changes', () => {
       const state = new State(1);
       const computed = new Computed(() => state.get());
@@ -1025,6 +1203,75 @@ describe('Computed', () => {
       expect(rightCb).toHaveBeenCalledTimes(2);
       expect(topCb).toHaveBeenCalledTimes(2);
       expect(result).toBe(16); // (2*2) + (2+10)
+    });
+
+    it('tells a sink again of the changes of a Computed it made stale by writing, while computing, a State the Computed reads', () => {
+      const items = new State<number[]>([]);
+      const total = new Computed(() => items.get().length);
+      const seen = new Array<number>();
+      const sink = new Computed(() => {
+        const count = total.get();
+        seen.push(count);
+        if (count > 3) {
+          items.set([1, 2, 3]);
+        }
+      });
+      const watcher = makeMockWatcher();
+      sink.addSink(watcher, PRIVATE);
+      sink.get();
+
+      items.set([1, 2, 3, 4, 5]);
+      sink.get();
+      // The write of its own run does not run it again
+      expect(seen).toEqual([0, 5]);
+      expect(sink.getState(PRIVATE)).toBe('clean');
+
+      vi.mocked(watcher.notify).mockClear();
+      items.set([1, 2, 3, 4, 5, 6]);
+      expect(watcher.notify).toHaveBeenCalled();
+      sink.get();
+      vi.mocked(watcher.notify).mockClear();
+      items.set([1]);
+      expect(watcher.notify).toHaveBeenCalled();
+      sink.get();
+      expect(seen).toEqual([0, 5, 6, 1]);
+    });
+
+    it('re-arms once a Computed two sinks computing together made stale, which tells them its next changes', () => {
+      const items = new State<number[]>([]);
+      const tick = new State(0);
+      const total = new Computed(() => items.get().length);
+      // It writes the State the Computed reads: evaluated by the outer sink once read by it, while both compute
+      const inner = new Computed(() => {
+        const count = total.get();
+        if (count > 3) {
+          items.set([1, 2, 3]);
+        }
+
+        return count;
+      });
+      const outer = new Computed(() => {
+        total.get();
+        return tick.get() ? inner.get() : 0;
+      });
+      const watcher = makeMockWatcher();
+      outer.addSink(watcher, PRIVATE);
+      inner.addSink(makeMockWatcher(), PRIVATE);
+      outer.get();
+      inner.get();
+
+      items.set([1, 2, 3, 4, 5]);
+      tick.set(1);
+      outer.get();
+
+      vi.mocked(watcher.notify).mockClear();
+      items.set([1]);
+      expect(watcher.notify).toHaveBeenCalled();
+      expect(outer.get()).toBe(1);
+      vi.mocked(watcher.notify).mockClear();
+      items.set([1, 2]);
+      expect(watcher.notify).toHaveBeenCalled();
+      expect(outer.get()).toBe(2);
     });
 
     it('Watcher attached to an indirect sink is notified when State changes', () => {

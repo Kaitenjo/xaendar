@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES } from './common.snippets';
+import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
 
 /**
  * The symbols of `@xaendar/common`.
@@ -150,6 +150,152 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       signature: 'function toSameOriginPath(url: string): string',
       usage: [{ key: 'serving', snippets: [TO_SAME_ORIGIN_PATH] }],
       guides: ['tools/ssr/overview']
+    },
+    {
+      name: 'RenderedPage',
+      kind: 'type',
+      signature: `type RenderedPage = {
+  readonly html: string;
+  readonly status?: number;
+  readonly location?: string;
+  readonly headers?: Readonly<Record<string, string | string[]>>;
+  readonly title?: string;
+  readonly lang?: string;
+  readonly dir?: string;
+  readonly links?: readonly PageLink[];
+  readonly meta?: readonly PageMeta[];
+  readonly jsonLd?: readonly unknown[];
+}`,
+      guides: ['tools/ssr/deployment']
+    },
+    {
+      name: 'PageLink',
+      kind: 'type',
+      signature: `type PageLink = {
+  readonly rel: string;
+  readonly href: string;
+  readonly hreflang?: string;
+  readonly as?: string;
+  readonly type?: string;
+  readonly media?: string;
+  readonly sizes?: string;
+  readonly crossorigin?: string;
+  readonly fetchpriority?: string;
+  readonly imagesrcset?: string;
+  readonly imagesizes?: string;
+  readonly integrity?: string;
+  readonly referrerpolicy?: string;
+  readonly title?: string;
+}`,
+      members: [
+        { name: 'rel', group: 'properties', signature: 'readonly rel: string' },
+        { name: 'href', group: 'properties', signature: 'readonly href: string' },
+        { name: 'hreflang', group: 'properties', signature: 'readonly hreflang?: string' },
+        { name: 'as', group: 'properties', signature: 'readonly as?: string' },
+        { name: 'type', group: 'properties', signature: 'readonly type?: string' },
+        { name: 'media', group: 'properties', signature: 'readonly media?: string' },
+        { name: 'sizes', group: 'properties', signature: 'readonly sizes?: string' },
+        { name: 'crossorigin', group: 'properties', signature: 'readonly crossorigin?: string' },
+        { name: 'fetchpriority', group: 'properties', signature: 'readonly fetchpriority?: string' },
+        { name: 'imagesrcset', group: 'properties', signature: 'readonly imagesrcset?: string' },
+        { name: 'imagesizes', group: 'properties', signature: 'readonly imagesizes?: string' },
+        { name: 'integrity', group: 'properties', signature: 'readonly integrity?: string' },
+        { name: 'referrerpolicy', group: 'properties', signature: 'readonly referrerpolicy?: string' },
+        { name: 'title', group: 'properties', signature: 'readonly title?: string' }
+      ]
+    },
+    {
+      name: 'PageMeta',
+      kind: 'type',
+      signature: `type PageMeta = {
+  readonly name?: string;
+  readonly property?: string;
+  readonly content: string;
+}`,
+      members: [
+        { name: 'name', group: 'properties', signature: 'readonly name?: string' },
+        { name: 'property', group: 'properties', signature: 'readonly property?: string' },
+        { name: 'content', group: 'properties', signature: 'readonly content: string' }
+      ]
+    },
+    {
+      name: 'toRenderedPage',
+      kind: 'function',
+      signature: 'function toRenderedPage(value: string | RenderedPage): RenderedPage'
+    },
+    {
+      name: 'toPageRequest',
+      kind: 'function',
+      signature: 'function toPageRequest(url: string, headers: Readonly<Record<string, string | readonly string[] | undefined>>, secure?: boolean): Request',
+      guides: ['tools/ssr/deployment']
+    },
+    {
+      name: 'isRedirectPage',
+      kind: 'function',
+      signature: 'function isRedirectPage(page: RenderedPage): page is RenderedPage & { readonly location: string }'
+    },
+    {
+      name: 'fillPageTemplate',
+      kind: 'function',
+      signature: 'function fillPageTemplate(template: string, outlet: string, page: RenderedPage): string',
+      usage: [{ key: 'serving', snippets: [FILL_PAGE_TEMPLATE] }],
+      guides: ['tools/ssr/deployment']
+    },
+    {
+      name: 'writeRedirectPage',
+      kind: 'function',
+      signature: 'function writeRedirectPage(location: string): string'
+    },
+    {
+      name: 'scanElements',
+      kind: 'function',
+      signature: 'function scanElements(html: string, options?: ScanOptions): ScannedElement[]',
+      members: [
+        { name: 'html', group: 'parameters', signature: 'html: string' },
+        { name: 'options', group: 'parameters', signature: 'options?: ScanOptions' }
+      ]
+    },
+    {
+      name: 'ScanOptions',
+      kind: 'type',
+      signature: `type ScanOptions = {
+  readonly scripting?: boolean;
+}`,
+      members: [
+        { name: 'scripting', group: 'options', signature: 'readonly scripting?: boolean' }
+      ]
+    },
+    {
+      name: 'ScannedElement',
+      kind: 'type',
+      signature: `type ScannedElement = {
+  readonly name: string;
+  readonly attributes: ReadonlyMap<string, ScannedAttribute>;
+  readonly start: number;
+  readonly end: number;
+  readonly text?: string;
+}`,
+      members: [
+        { name: 'name', group: 'properties', signature: 'readonly name: string' },
+        { name: 'attributes', group: 'properties', signature: 'readonly attributes: ReadonlyMap<string, ScannedAttribute>' },
+        { name: 'start', group: 'properties', signature: 'readonly start: number' },
+        { name: 'end', group: 'properties', signature: 'readonly end: number' },
+        { name: 'text', group: 'properties', signature: 'readonly text?: string' }
+      ]
+    },
+    {
+      name: 'ScannedAttribute',
+      kind: 'type',
+      signature: `type ScannedAttribute = {
+  readonly value: string;
+  readonly start: number;
+  readonly end: number;
+}`,
+      members: [
+        { name: 'value', group: 'properties', signature: 'readonly value: string' },
+        { name: 'start', group: 'properties', signature: 'readonly start: number' },
+        { name: 'end', group: 'properties', signature: 'readonly end: number' }
+      ]
     }
   ]
 };

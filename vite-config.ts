@@ -22,6 +22,11 @@ export type ViteConfigOptions = {
    * so that the sources type-check, and the `declare global` blocks they bring are removed from the declaration files.
    */
   typeCheckFiles?: string[],
+  /**
+   * Whether the declarations tagged `@internal` are left out of the declaration files: the members of a class its own
+   * package extends in other modules, `protected` rather than `private`, which are no part of its API.
+   */
+  stripInternal?: boolean,
 }
 
 /**
@@ -43,6 +48,9 @@ export default function getViteConfig(name: string, dirName: string, options?: V
   }
 
   const typeCheckFiles = (options?.typeCheckFiles ?? []).map(path => resolve(dirName, path).replace(/\\/g, '/'));
+  // The `Signal` global of @xaendar/signals is included to type-check every package (ssr reaches the sources of core),
+  // but published only by signals: two packages declaring it would make TypeScript report duplicate identifiers
+  const removedGlobalFiles = fileName === 'xaendar-signals' ? typeCheckFiles : [...typeCheckFiles, resolve(dirName, '../signals/src/globals.d.ts').replace(/\\/g, '/')];
   const plugins: PluginOption[] = [
     createGeneratePackageJsonPlugin(dirName, fileName, outDir, secondaryEntryPoints),
     createCopyReadmePlugin(dirName, outDir),
@@ -54,6 +62,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
         ...typeCheckFiles
       ],
       bundleTypes: true,
+      compilerOptions: options?.stripInternal ? { stripInternal: true } : undefined,
       outDirs: distDir,
       root: resolve(dirName, 'src'),
       afterDiagnostic(diagnostics) {
@@ -64,11 +73,16 @@ export default function getViteConfig(name: string, dirName: string, options?: V
         }
       },
       afterBuild() {
-        const pkgImportRegex = /from (['"])(?:\.\.\/)*([^/'"]+)\/src\/public-api\1/g;
+        const entryPoints = readEntryPoints(resolve(dirName, '../../tsconfig.json'));
+        const sourceImportRegex = /from (['"])(?:\.\.\/)*([^'"]+\/src\/[^'"]+)\1/g;
         const dts = readdirSync(distDir, { recursive: true, encoding: 'utf-8' }).filter(entry => entry.endsWith('.d.ts')).map((entry) => join(distDir, entry));
         for (const filePath of dts) {
           const content = readFileSync(filePath, 'utf-8');
-          const result = content.replace(pkgImportRegex, (_match, quote, pkg) => `from ${quote}@xaendar/${pkg}${quote}`);
+          // An import of another package's sources becomes one of its entry point: `@xaendar/core`, `@xaendar/core/signals`
+          const result = content.replace(sourceImportRegex, (match, quote, path) => {
+            const specifier = entryPoints.get(path);
+            return specifier ? `from ${quote}${specifier}${quote}` : match;
+          });
 
           console.log(result === content, filePath);
           if (result !== content) {
@@ -76,18 +90,31 @@ export default function getViteConfig(name: string, dirName: string, options?: V
           }
         }
 
-        for (const entryPoint of Object.keys(secondaryEntryPoints)) {
-          importFromSecondaryEntryPoint(join(distDir, `${fileName}.d.ts`), join(distDir, `${entryPoint}.d.ts`), `${name}/${entryPoint}`);
+        const mainPath = join(distDir, `${fileName}.d.ts`);
+        const secondaryFiles = Object.keys(secondaryEntryPoints).map(entryPoint => ({ path: join(distDir, `${entryPoint}.d.ts`), specifier: `${name}/${entryPoint}` }));
+        for (const { path, specifier } of secondaryFiles) {
+          importFromEntryPoint(mainPath, path, specifier);
+        }
+
+        // Then each secondary entry point imports what it copies of the main one and of the others: a component typed
+        // with the CustomElement of @xaendar/core must match the one createFixture of @xaendar/core/testing expects
+        for (const { path } of secondaryFiles) {
+          importFromEntryPoint(path, mainPath, name);
+          for (const other of secondaryFiles) {
+            if (other.path !== path) {
+              importFromEntryPoint(path, other.path, other.specifier);
+            }
+          }
         }
 
         if (options?.removeGlobalDeclarations) {
           for (const filePath of dts) {
             removeGlobalDeclarations(filePath);
           }
-        } else if (typeCheckFiles.length) {
+        } else if (removedGlobalFiles.length) {
           const blocks = new Set<string>();
-          for (let i = 0; i < typeCheckFiles.length; i++) {
-            const path = typeCheckFiles[i];
+          for (let i = 0; i < removedGlobalFiles.length; i++) {
+            const path = removedGlobalFiles[i];
             const source = ts.createSourceFile(path, readFileSync(path, 'utf-8'), ts.ScriptTarget.Latest, true);
             const globalBlocks = getGlobalBlocks(source);
             for (let j = 0; j < globalBlocks.length; j++) {
@@ -124,6 +151,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
           '@xaendar/core',
           '@xaendar/core/signals',
           '@xaendar/core/testing',
+          '@xaendar/di',
           '@xaendar/internals',
           '@xaendar/signals',
           '@xaendar/types',
@@ -245,31 +273,65 @@ type Declaration = {
 };
 
 /**
- * Replaces, in the declaration file of the main entry point, the copies of the declarations exported by the declaration file
- * of a secondary entry point with an import from the secondary entry point.
+ * Reads the entry points of the packages from the aliases of the root `tsconfig.json`: the specifier of each one by the
+ * path of its source under `packages/`, without extension (`core/src/signals/index` gives `@xaendar/core/signals`), as
+ * the declarations of another package import it once bundled.
+ *
+ * @param tsconfigPath Path of the root `tsconfig.json`.
+ * @returns The specifiers by path.
+ */
+function readEntryPoints(tsconfigPath: string): Map<string, string> {
+  const paths: Record<string, readonly string[]> = JSON.parse(readFileSync(tsconfigPath, 'utf-8')).compilerOptions.paths;
+  const entryPoints = new Map<string, string>();
+  for (const [specifier, [path]] of Object.entries(paths)) {
+    entryPoints.set(path.replace(/^\.\/packages\//, ''), specifier);
+  }
+
+  return entryPoints;
+}
+
+/**
+ * Replaces, in the declaration file of an entry point, the copies of the declarations exported by the declaration file of
+ * another entry point with an import from that entry point.
  *
  * The declaration files are bundled one per entry point, and each one inlines its own copy of the declarations it uses: a copy
- * of a nominal type, such as one keyed by a `unique symbol`, is a type of its own, so a value typed through the secondary entry
- * point would not match the same type used by the main one. Only the declarations the main file does not export and whose text is
- * identical to the one exported by the secondary file are replaced.
+ * of a nominal type, such as one keyed by a `unique symbol`, is a type of its own, so a value typed through one entry point
+ * would not match the same type used by another (`createFixture(MyComponent)` of `@xaendar/core/testing` rejected a component
+ * extending the `CustomElement` of `@xaendar/core`). Only the declarations the file does not export and whose text is identical
+ * to the one exported by the other file are replaced; the ones they alone used are removed.
  *
- * @param mainPath Path of the declaration file of the main entry point.
- * @param secondaryPath Path of the declaration file of the secondary entry point.
- * @param specifier The module specifier of the secondary entry point (for example, `@xaendar/core/signals`).
+ * @param mainPath Path of the declaration file importing.
+ * @param secondaryPath Path of the declaration file of the entry point imported.
+ * @param specifier The module specifier of the entry point imported (for example, `@xaendar/core/signals`).
  */
-function importFromSecondaryEntryPoint(mainPath: string, secondaryPath: string, specifier: string): void {
+function importFromEntryPoint(mainPath: string, secondaryPath: string, specifier: string): void {
   const content = readFileSync(mainPath, 'utf-8');
   const main = readDeclarations(mainPath, content);
-  const secondary = new Map<string, Declaration>();
+  // The texts of the declarations exported, by name: a name can declare several, merged (a class and an interface)
+  const secondary = new Map<string, Set<string>>();
   const secondaryDeclarations = readDeclarations(secondaryPath, readFileSync(secondaryPath, 'utf-8'));
   for (let i = 0; i < secondaryDeclarations.length; i++) {
     const declaration = secondaryDeclarations[i];
     if (declaration.exported) {
-      secondary.set(declaration.name, declaration);
+      let texts = secondary.get(declaration.name);
+      if (!texts) {
+        secondary.set(declaration.name, texts = new Set());
+      }
+
+      texts.add(normalizeNames(declaration.text));
     }
   }
 
-  const copies = main.filter(declaration => !declaration.exported && secondary.get(declaration.name)?.text === declaration.text);
+  // A name is imported only when each of its declarations is a copy, or one left would clash with the import
+  const kept = new Set<string>();
+  for (let i = 0; i < main.length; i++) {
+    const { name, exported, text } = main[i];
+    if (exported || !secondary.get(name)?.has(normalizeNames(text))) {
+      kept.add(name);
+    }
+  }
+
+  const copies = main.filter(declaration => !kept.has(declaration.name));
   if (!copies.length) {
     return;
   }
@@ -281,13 +343,25 @@ function importFromSecondaryEntryPoint(mainPath: string, secondaryPath: string, 
     result = result.slice(0, statement.getFullStart()) + result.slice(statement.getEnd());
   }
 
-  const names = copies.map(declaration => declaration.name).join(', ');
+  const names = Array.from(new Set(copies.map(declaration => declaration.name))).join(', ');
   writeFileSync(mainPath, removeUnreferencedDeclarations(mainPath, `import { ${names} } from '${specifier}';\n${result}`));
 }
 
 /**
+ * Writes the identifiers of a declaration as the bundler of the declarations writes the source they come from, to compare
+ * the copies of a declaration in two files: it renames a name declared twice in a file with a suffix (`NoArgsVoidFunction_2`),
+ * and an entry point exports some internal declarations under a name starting with `_` (`_DIRECTIVE_ORDER`).
+ *
+ * @param text The text of the declaration.
+ * @returns The text, each identifier without leading `_` nor numeric suffix.
+ */
+function normalizeNames(text: string): string {
+  return text.replace(/\b_*([A-Za-z$][\w$]*?)(?:_\d+)?\b/g, '$1');
+}
+
+/**
  * Removes the declarations a declaration file does not export and does not reference any more, such as the ones only the copies
- * replaced by `importFromSecondaryEntryPoint` used: the bundler writes only the declarations an entry point reaches, so one left
+ * replaced by `importFromEntryPoint` used: the bundler writes only the declarations an entry point reaches, so one left
  * without references belonged to a removed copy. Repeated until none is left, since removing one can leave another without references.
  *
  * @param path Path of the declaration file.

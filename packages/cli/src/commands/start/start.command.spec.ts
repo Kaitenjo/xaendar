@@ -25,15 +25,21 @@ describe('startCommand()', () => {
     expect(command.aliases()).toContain('s');
   });
 
-  it('creates and starts a vite dev server with the shared plugins', async () => {
-    const listen = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(createServer).mockResolvedValue({ listen } as unknown as Awaited<ReturnType<typeof createServer>>);
+  it('creates and starts a vite dev server with the shared plugins, printing its addresses once it listens', async () => {
+    const calls: string[] = [];
+    const listen = vi.fn(async () => {
+      calls.push('listen');
+    });
+    const printUrls = vi.fn(() => {
+      calls.push('printUrls');
+    });
+    vi.mocked(createServer).mockResolvedValue({ listen, printUrls } as unknown as Awaited<ReturnType<typeof createServer>>);
     const command = startCommand();
 
     await command.parseAsync([], { from: 'user' });
 
     expect(createServer).toHaveBeenCalledTimes(1);
     expect(createServer).toHaveBeenCalledWith({ plugins: PLUGINS });
-    expect(listen).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual(['listen', 'printUrls']);
   });
 });

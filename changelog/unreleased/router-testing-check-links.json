@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`checkLinks(routes, targets)` of `@xaendar/router/testing` checks that the links of an application lead to a page of its table: it answers the targets no route matches, the ones only the `**` route of the page not found takes, and the ones whose redirects never end, for one spec over the entries of a menu or of a sitemap.",
+  "it": "`checkLinks(routes, targets)` di `@xaendar/router/testing` verifica che i link di un'applicazione portino a una pagina della sua tabella: risponde i target a cui nessuna route corrisponde, quelli presi solo dalla route `**` della pagina non trovata e quelli i cui redirect non finiscono mai, per una spec sulle voci di un menu o di una sitemap."
+}

@@ -1,6 +1,6 @@
 # Patterns
 
-Idiomatic ways to cover what Xaendar does not ship: there is no router, forms module or HTTP client (dependency injection is the separate `@xaendar/di`, see api/di.md), and two-way binding (`[(x)]`) covers only the models of components and directives, not native fields.
+Idiomatic ways to cover what Xaendar does not ship: there is no HTTP client (dependency injection is the separate `@xaendar/di`, see api/di.md; the router `@xaendar/router`, see api/router.md; forms `@xaendar/forms`, see api/forms.md), and two-way binding (`[(x)]`) covers only the models of components and directives, not native fields.
 
 ## Shared state (a store)
 
@@ -31,48 +31,78 @@ export function add(product: string): void {
 
 Module state outlives the components: reset it explicitly when needed (between specs, at logout).
 
-State belonging to a part of the page (a cart per shop, a level per tree node) is given by an element to the elements below it with `@xaendar/di` (api/di.md): the service holds signals, `@Provide` on the giving component creates one per element, `@Inject` accessors read it once connected, `disposeProviders(this)` in `onDestroy` releases what it opened. On the server each page has its own root, so root services never leak between requests.
+State belonging to a part of the page (a cart per shop, a level per tree node) is given by an element to the elements below it with `@xaendar/di` (api/di.md): the service holds signals, `@Provide` on the giving component creates one per element, `@Inject` accessors read it once connected, `disposeProviders(this)` in `onDestroy` releases what it opened. On the server each page has its own root, so root services never leak between requests, and what a page's providers created is disposed of once it is written.
 
 ## Async data
 
-Signals hold values, not promises: keep the state of the request in signals and render it with `@switch`.
+Signals hold values, not promises: load with `resource()` of `@xaendar/core/signals` (or `httpResource()` of `@xaendar/http` for a plain HTTP request, below) and render it with `@await` (or its status with `@switch` when each state needs its own markup).
 
 ```ts
-public readonly status = signal<'idle' | 'loading' | 'error' | 'ready'>('idle');
-public readonly user = signal<User | null>(null);
-private _controller: AbortController | null = null;
+public readonly userId = signal<number | undefined>(undefined);
+public readonly user = resource(
+  () => this.userId(),
+  ({ params, abortSignal }) => fetchUser(params, abortSignal),
+  { owner: this }
+);
+public readonly failure = computed(() => (this.user.error() as Error | undefined)?.message);
+```
 
-public async load(id: number): Promise<void> {
-  this._controller?.abort();
-  const controller = new AbortController();
-  this._controller = controller;
-  this.status.set('loading');
-  try {
-    this.user.set(await fetchUser(id, controller.signal));
-    this.status.set('ready');
-  } catch (error) {
-    // An aborted request was replaced by a newer one, which owns the state
-    if (!controller.signal.aborted) {
-      this.status.set('error');
-    }
-  }
+```html
+@await (user) {
+  <p class="{user.isLoading() ? 'stale' : ''}">{ user().name }</p>   <!-- user() narrowed: no ?. -->
+} @loading {
+  <p>Loading…</p>
+} @error (error) {
+  <p>{ error instanceof Error ? error.message : 'Not available' }</p> <button (click)="user.reload()">Retry</button>
 }
+@if (user.status() === 'idle') { <p>Pick a user</p> }
+```
 
-public onDestroy(): void {
-  this._controller?.abort();
+The same with `@switch`, when each state needs its own markup:
+
+```html
+@switch (user.status()) {
+  @case ('idle') { <p>Pick a user</p> }
+  @case ('loading') { <p>Loading…</p> }
+  @case ('error') { <p>{ failure() }</p> <button (click)="user.reload()">Retry</button> }
+  @default { <p class="{user.isLoading() ? 'stale' : ''}">{ user()?.name }</p> }
 }
 ```
 
-- A newer request aborts the previous one (or a request counter discards stale answers), and `onDestroy` aborts the pending one.
-- To reload when an input changes, read the input in an effect and start the request untracked, so that what it reads is not a dependency:
+- `params` is the only tracked part: an input, a route parameter or a signal read there loads again when it changes, the previous request aborted (pass `abortSignal` to `fetch`), a stale answer dropped. `undefined` params load nothing (`'idle'`). The loader runs untracked: the signals it reads never reload it.
+- `{ owner: this }` in a field initializer: it starts once the component is connected, inputs set, before `onInit`, and is aborted when the component is destroyed. Without an owner it lives until `user[Symbol.dispose]()`.
+- `reload()` loads the same params again, the value kept (`'reloading'`); `set`/`update` write a local value (`'local'`, an optimistic update) and abort the run; `'error'` keeps the last value and is retried only by `reload()` or other params; `defaultValue` removes `undefined` from the type; `equals` for params built as a new object each time.
+- Server rendering: the server starts the resources of a component with it (before `onInit`, those `onInit` creates too) and writes the component once their first loads settled. Give a resource the template renders a `key` naming its data (`` { owner: this, key: id => `user:${id}` } ``): the server writes the value (an error as its message) into the page and the browser's first run takes it without calling the loader while the component hydrates, so it hydrates on the same branch (a component created in the browser, as by a navigation, loads its own). Without `key` the browser loads again, showing `loading` over the server's HTML (a hydration mismatch). A resource without owner or owned by a directive stays `idle` on the server; the requests still running when the page is written are aborted.
+- A plain HTTP request: `httpResource()` of `@xaendar/http` ([api/http.md](api/http.md)), a `resource()` whose params are the request, its JSON the value, a failed status an `HttpError`, its interceptors given by `provideHttp(withInterceptors([...]))`. On the server it needs `ssr.origin` (or `withServerOrigin()`) for relative URLs, and transfers the value of a `GET` by itself, no `key` to write (not for a request carrying the user's cookies, unless `transfer: true`):
   ```ts
-  public onInit(): void {
-    this.effect(() => {
-      const id = this.userId();
-      untracked(() => this.load(id));
-    });
+  public readonly page = signal(1);
+  public readonly products = httpResource<Product[]>(() => ({ url: 'api/products', params: { page: this.page() } }), { owner: this, defaultValue: [] });
+  ```
+  ```html
+  @import { HttpError } from '@xaendar/http'
+
+  @await (products) {
+    @for (product of products(); track product.id) { <li>{ product.name }</li> }
+  } @loading { <p>Loading…</p> } @error (error) { <p>{ error instanceof HttpError && error.status === 404 ? 'None' : 'Not available' }</p> }
+  ```
+  A write (POST, PUT, DELETE) is a method of a `@ProvideIn('root')` service holding the client from a field initializer (`private readonly _http = inject(HttpClient)`, then `this._http.json(…)`: `inject(token)` throws anywhere but while a provider creates a value, so never in a method or a store function), reached by the component with `@Inject`, then `products.reload()` or `products.update(…)`.
+- Without `resource()` (a request started by a click), keep the state in signals and abort the previous request yourself:
+  ```ts
+  public async save(): Promise<void> {
+    this._controller?.abort();
+    const controller = this._controller = new AbortController();
+    this.status.set('loading');
+    try {
+      this.saved.set(await saveUser(this.form(), controller.signal));
+      this.status.set('resolved');
+    } catch {
+      if (!controller.signal.aborted) {
+        this.status.set('error');
+      }
+    }
   }
   ```
+- The same for whatever an effect does besides reading: creating or destroying a component, writing `innerHTML`, dispatching an event. Custom elements run their constructor and callbacks at once, and listeners run inside `dispatch`: every signal they read would rerun the effect. Read the signals first, then do the work in `untracked`.
 - Only the signals read before the first `await` are tracked, in effects and in async `shouldRender` alike: read them at the top.
 
 ## Forms
@@ -118,38 +148,78 @@ A field without bound value is emptied by `form.reset()`; `new FormData(form)` r
 
 ## Routing
 
-A router is a module: a signal with the path, a `computed` matching it against the routes, and an `@switch` rendering the page.
+Use `@xaendar/router` (api/router.md): routes as data, `provideRouter(routes, ...features)` spread into `provideRoot` (`withAnnouncer()` in every application; `withGuards()` as soon as a route declares a guard, a `redirectTo` or a `preload`, or the router throws a `TypeError` when it starts), `<xd-router-outlet>` (declared in the `customElements` of `xaendar.json`, defined with `defineRouterOutlet()`), and the routed components reading `router.params()`, `router.query()`, `router.data()` from an `@Inject(Router)` accessor.
 
 ```ts
-// router.ts
-export const path = signal(location.hash.slice(1) || '/');
-globalThis.addEventListener('hashchange', () => path.set(location.hash.slice(1) || '/'));
+export const routes = defineRoutes([
+  { path: '', component: HomePage },
+  { path: 'about', component: AboutPage },
+  { path: 'users/:id', load: () => import('./user-page.xd.component').then(module => module.UserPageComponent) },
+  { path: '**', component: NotFoundPage }
+]);
 
-// match: your own function, comparing the path with patterns such as /users/:id and returning { name, params }
-export const route = computed(() => match(path()));
-
-export function navigate(target: string): void {
-  location.hash = target;
+// the targets of navigate, href, isActive, prefetch, back and @@routerLink checked against the table
+declare module '@xaendar/router' {
+  interface Register { readonly routes: typeof routes }
 }
 ```
 
 ```html
-@import { route } from './router.ts'
-@import { UserPageComponent } from './user-page.xd.component.ts'
+@import { RouterLinkDirective } from '@xaendar/router-directives'
 
-@switch (route().name) {
-  @case ('user') {
-    <app-user-page user="{route().params['id'] ?? ''}" />
-  }
-  @default {
-    <app-not-found />
-  }
-}
+<nav>
+  <a @@routerLink(to="/" exact="{true}" activeClass="active")>Home</a>
+  <a href="{router.href('/about')}" class.active="{router.isActive('/about')}">About</a>
+</nav>
+<xd-router-outlet></xd-router-outlet>
 ```
 
-- Links keep their `href`; a click listener calls `preventDefault()` and navigates. Mark the active one with a conditional `aria-current="page"`.
-- Route parameters reach the page as inputs. The `@switch` destroys the page it leaves: state that must survive goes in a module.
-- Pages loaded on demand: `@import lazy`, and render the case only after the module is loaded (see Lazy loading).
+- Links are plain `<a href>` (`router.href()` adds the base): the Navigation API intercepts them, no click listener. `@@routerLink` of `@xaendar/router-directives` writes the `href`, the active class and `aria-current` for you, and carries `data`/`replace`/`force`/`scroll="preserve"` (api/router-directives.md). Code navigates with `router.navigate(target, { data, force, replace, query, queryHandling })`.
+- Typed routes (types only): register the table as above (`xd new --routing` does) and a target matching no route is a compile error (`No route matches "/user/42"`), in templates too (`<a @@routerLink(to="/user/42")>`); a `string` computed at runtime, `?…`, `#…` and dot segments are never checked, nor are `redirectTo` targets (`checkLinks` of `@xaendar/router/testing` in a spec). Type a guard, a preload or a `title` declared apart with the path of its route from the root, kept in a constant the route uses too: `const USER = 'users/:id'`, `Preload<User, typeof USER>`, `CanActivate<typeof USER>`, `RouteTitle<typeof USER>` read `params.id` by name. An inline guard of the table returning a call to the router gets an annotated return (`(): GuardResult => …`), or the table collapses to `any`.
+- The page stays while only its query, fragment, parameters or data change: read them from the router's signals, never once in `onInit`. Another route, or `force: true`, destroys it and creates a new one: state that must survive goes in a service.
+- Data that must not appear in the URL goes in `data` (structured-cloneable; kept by back, forward and reloads; absent for a link followed or an URL typed).
+- Guards are plain functions in arrays on the routes (no classes, no DI decorators): `canMatch` (`false` tries the next route: two pages on one path, feature flags), `canActivate` (login, roles), `canDeactivate(element, context)` (unsaved changes, with the page shown). They answer `true`, `false`, a target string or `{ path, options }`, at once or as a promise, and reach the services of the root with `context.inject(Token)`, after an `await` too (never `inject()` of `@xaendar/di`, never the providers of an element). A route moved: `{ path: 'people/:id', redirectTo: '/users/:id' }`.
+- Prefer a redirect (`'/login'`, with the URL refused in the query) to `false` for a page the user may open directly: the first URL refused shows no route. A refused navigation leaves the URL and the history as they were; `navigate` then resolves `'blocked'` (or `'redirected'`), and the code of a lazy route refused is never loaded.
+- Data the page cannot show without: a `preload` on its route (`preload: { user: ({ params, inject, signal }) => … }`), read in `router.preloaded()`; the navigation waits for it, the previous page staying. Catch the failures there, or the navigation is refused (and the application does not start on that URL). Data that may arrive after the page shows: loaded by the page itself.
+- Services of a section (the store of `/admin`, the state of a wizard): `providers: [AdminStore]` on its route, often one without component holding the pages, with `provideRouter(routes, …, withRouteProviders())` (without it the router throws a `TypeError`): the pages, their nested routes and the route's guards and preloads (`context.inject`) share one instance while the route stays matched, disposed of once a page out of it is shown, never a root service living the whole session. Mutable state in a class or a `factory`, never a `{ token, value }` of the table (a module constant shared by every navigation and every request); data the server-rendered page needs in a `preload` (a route service's resource is neither awaited nor transferred); never read in the initializers of a page class (they run before the outlet adopts the server's element).
+- Failures: an `errorComponent` on the route (or `withErrorComponent(ErrorPage)`) shows an error page at the URL instead of refusing the navigation; it reads `router.error()` and retries with `router.navigate(router.url(), { force: true })`; throw `notFound()` from a preload when the resource is missing.
+- Progress and titles: `router.navigating()` for a bar or `aria-busy`; `title` on the routes (`({ preloaded }) => …`) with `withTitle(title => …)` instead of setting `document.title` in each page; `withViewTransitions()` and `:active-view-transition-type(xd-back)` for animations. Scroll restoration, fragments in shadow roots and the announcement of pages to screen readers are built in.
+- Unsaved changes: a `canDeactivate` for the navigations of the router, plus a `beforeunload` listener for leaving the document (an URL typed, another site, closing the tab), which no guard sees.
+
+```ts
+const signedIn: CanActivate = async ({ inject, url }) =>
+  (await inject(AuthService).check()) || { path: '/login', options: { query: { returnUrl: url } } };
+const keepEdits: CanDeactivate<EditorPage> = editor => !editor?.dirty() || confirm('Discard the changes?');
+
+export const routes = defineRoutes([
+  { path: 'login', component: LoginPage },
+  { path: '', component: ShellLayout, canActivate: [signedIn], children: [
+    { path: 'editor/:id', component: EditorPage, canDeactivate: [keepEdits] }
+  ] }
+]);
+```
+
+- A language in the path (`/en/about`, `/it/about`): one `:lang` route holding the pages written once, its `canMatch` refusing what is no language (and loading its texts); the URL without prefix redirects from a `canActivate` reading `context.request?.headers.get('accept-language')` on the server, `navigator.languages` in the browser; `withHead` gives `lang`, the canonical and one `alternate` per language; links read `router.params().lang`; `prerenderParams` fills every `/:lang/...` pattern once per language, and the `**` nested in `:lang` gives each its `404.html`:
+
+```ts
+const LANGS = ['en', 'it'] as const;
+const isLang = (value: string | undefined): value is typeof LANGS[number] => LANGS.includes(value as never);
+const preferred = ({ request }: GuardContext) =>
+  (request?.headers.get('accept-language')?.split(',') ?? (import.meta.env.SSR ? [] : navigator.languages))
+    .map(tag => tag.trim().slice(0, 2).toLowerCase()).find(isLang) ?? 'en';
+
+export const routes = defineRoutes([
+  { path: '', canActivate: [context => `/${preferred(context)}`] },
+  { path: ':lang', canMatch: [({ params }) => isLang(params.lang)], children: pages }, // pages ends with its own '**'
+  { path: '**', component: NotFoundPage, status: 404 }
+]);
+const langs = () => LANGS.map(lang => ({ lang }));
+export const prerenderParams = { '/:lang': langs, '/:lang/about': langs };
+```
+
+- Head and scroll: `withHead(context => …)` gives each page its `lang`, its links (canonical, alternates) and its metas from a `HeadContext`, written into `document.head` and, on the server, into the page; `navigate(target, { scroll: 'preserve' })` keeps the reader where they are (a switch of language).
+- On the server the outlet renders the page of the URL, with its status, title and head (ssr.md); `xd prerender` with `"prerender": true` writes every route, `prerenderParams` filling the `:name` segments. A guard loading data for the page (texts, a module) does not run again in the browser for the first URL, which reuses what the server decided: load what the first page reads before `provideRoot`. A page reading `window`, `document` or the layout in `onInit` goes in a `@client` block.
+- Specs: `using app = await startRouter(routes, { url, features: [withGuards()], providers })` of `@xaendar/router/testing` starts the routes as the application does (a fake Navigation API, the root, an outlet in `body`), then `await app.navigate(…)`, `app.page()`; a guard or a preload alone takes `guardContext(…)`; `checkRoutes(routes)` finds the routes no URL reaches. By hand, `installFakeNavigation(url)` gives happy-dom the Navigation API, then `provideRoot([...provideRouter(routes, withGuards()), …])` and `router.navigate(…)` (see the `test` skill).
 
 ## Rendering HTML
 
@@ -192,7 +262,7 @@ The inserted markup is not a template: no bindings, listeners or directives, and
 - Reach elements with a query (`@Query`, `@Query.ref`), and work on them in `afterRender` or in an effect reading the query: it runs again when the element appears or disappears (focus a field as soon as an `@if` renders it).
 - Draw (canvas, charts) in `this.effect` created in `afterRender`: it reruns when the signals it reads change.
 - `ResizeObserver`, `IntersectionObserver`, `MutationObserver`: connect in `afterRender`, disconnect in `onDestroy`; their callbacks write signals.
-- Listeners on `window` or `document`: add in `onInit`, remove in `onDestroy` with the same arrow-function field. Listeners in the template need no cleanup.
+- Listeners on `window` or `document`: prefer `@HostListener('window:…')`, which leaves by itself while the component is suspended. By hand: add in `onInit`, remove in `onDestroy` and in `onDisconnect`, add again in `onConnect`, with the same arrow-function field (a component removed with the DOM APIs is suspended, and runs `onDestroy` only if the framework destroys it). Listeners in the template need no cleanup.
 - Elements of other libraries that need object properties: create them in `afterRender` (`new VanillaGauge()`, so the import is kept and the element defined), append them to an element of the template, and set the properties in an effect.
 - Do not change bound attributes imperatively (`classList.add` on a bound `class` is lost at the next update): change the state instead.
 
@@ -211,7 +281,7 @@ The inserted markup is not a template: no bindings, listeners or directives, and
 
 ## Keyboard focus
 
-- Tabs, menus, listboxes, toolbars, radio groups: give the items their ARIA role and put `@@rovingFocus` of `@xaendar/directives` on the container (`orientation="{ 'horizontal' }"` for a row): one Tab stop, arrows, `Home`/`End`, the selected item reached first. Select on `(focus)` for tabs that follow the focus, on `(click)`/`Enter` otherwise.
+- Tabs, menus, listboxes, toolbars, radio groups: give the items their ARIA role and put `@@rovingFocus` of `@xaendar/directives` on the container (`orientation="horizontal"` for a row): one Tab stop, arrows, `Home`/`End`, the selected item reached first. Select on `(focus)` for tabs that follow the focus, on `(click)`/`Enter` otherwise.
 - A panel above the page that is not a `<dialog>` (a drawer, a popup, an overlay moved by `@@portal`): `@@focusTrap(active="{ open() }")`, plus `(keydown.escape)` to close it. The focus goes back to the opener when it closes. A modal is a `<dialog>` with `showModal()`.
 
 ## Conflicting selectors
@@ -221,7 +291,7 @@ The inserted markup is not a template: no bindings, listeners or directives, and
 
 ## Components created in code
 
-Notifications, dialogs and panels whose number or place is known only at runtime: `this.createComponent` (see api/core.md).
+Notifications, dialogs and panels whose number or place is known only at runtime: `createComponent` of `@xaendar/core` with `owner: this` (see api/core.md).
 
 ```ts
 public notify(text: string): void {
@@ -230,7 +300,8 @@ public notify(text: string): void {
     return;
   }
 
-  const notification = this.createComponent(NotificationComponent, {
+  const notification = createComponent(NotificationComponent, {
+    owner: this,
     target: stack,
     properties: [{ condition: () => this.urgent(), level: () => 'urgent' }],
     // A body in braces: returning the call would make the type of notification depend on itself
@@ -279,7 +350,7 @@ An element rendered before the module defines it shows nothing until then: the b
 
 A library of components and directives is developed in a workspace:
 
-- `xd generate library @acme/ui` (`xd g l`, `--ssr`, `-s`, `-p`) creates the folder `ui` holding the project testing it (the usual layout) and the library in `libraries/ui` (`package.json`, `src/public-api.ts`, an example component), declared in `"libs": { "@acme/ui": { "root": "libraries/ui" } }` of the single `xaendar.json`. Options of a library: `entry` (default `src/public-api.ts`), `ssr` (default `false`: without it `@hydrate`, `@client` and the `ssr` option of `@WebComponent` are errors in the library, and a server renders its components as `ssr: { render: false }`), its own `customElements`. `xd add library <name> [--ssr]` adds another one.
+- `xd generate library @acme/ui` (`xd g l`, `--ssr`, `-s`, `-p`) creates the folder `ui` holding the project testing it (the usual layout) and the library in `libraries/ui` (`package.json`, `src/public-api.ts`, an example component), declared in `"libs": { "@acme/ui": { "root": "libraries/ui" } }` of the single `xaendar.json`. Options of a library: `entry` (default `src/public-api.ts`), `entries` (secondary entries of its package, `{ "./testing": "src/testing/index.ts" }`, imported as `@acme/ui/testing`), `ssr` (default `false`: without it `@hydrate`, `@client` and the `ssr` option of `@WebComponent` are errors in the library, and a server renders its components as `ssr: { render: false }`), its own `customElements`. `xd add library <name> [--ssr]` adds another one.
 - The project imports a library from its sources by its package name (`@import { CardComponent } from '@acme/ui'`, through the `paths` of `tsconfig.json`), as an application installing it does. `xd g c <name> --library @acme/ui` (or run inside `libraries/ui`) creates the component in the library and exports it from its entry. `xd test` runs the libraries' specs too.
 - Outside Xaendar: an application declares the tags of its own components in `HTMLElementTagNameMap` (`declare global { interface HTMLElementTagNameMap { 'ui-card': CardComponent } }` in a `.d.ts`), so `querySelector`/`createElement` give the class; events are already typed by the class (`ElementEventMap`). A built library does it itself, and its users opt into JSX and Vue types with `import type {} from '@acme/ui/jsx'` / `'@acme/ui/vue'`. Vue cannot listen to camelCase events (`@valueChange` becomes `value-change`), the model change events included; Angular checks nothing under `CUSTOM_ELEMENTS_SCHEMA`.
-- `xd build` builds every library in the order of `libs` (`xd build ui` only one) into a package ready for `npm publish dist/ui` (`outDir`, default `dist/<folder>`): components compiled ahead of time, one module per component and directive, their declarations and `xaendar-manifest.json`, plus the server code in `server/` with `ssr: true`. A library is built after the workspace libraries it depends on, which it reads from their builds. It checks the libraries, not the project testing them (`xd start` checks that).
+- `xd build` builds every library in the order of `libs` (`xd build ui` only one) into a package ready for `npm publish dist/ui` (`outDir`, default `dist/<folder>`): components compiled ahead of time, one module per component and directive, their declarations and `xaendar-manifest.json`, plus the server code in `server/` with `ssr: true`. A library is built after the workspace libraries it depends on, which it reads from their builds. It checks the libraries, not the project testing them (`xd start` checks that). A `libs` declaring no library, the last one removed, makes the folder a project again: `xd build` builds it.

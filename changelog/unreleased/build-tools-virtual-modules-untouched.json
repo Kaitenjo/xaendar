@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The Vite plugin no longer throws on the virtual modules of other plugins or on modules read with a query (`App.vue?vue&lang.ts`) whose code mentions `WebComponent`: it leaves them untouched.",
+  "it": "Il plugin Vite non lancia più errori sui moduli virtuali di altri plugin o sui moduli letti con una query (`App.vue?vue&lang.ts`) il cui codice nomina `WebComponent`: li lascia invariati."
+}

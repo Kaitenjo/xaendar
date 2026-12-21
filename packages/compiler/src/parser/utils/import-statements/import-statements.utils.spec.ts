@@ -22,6 +22,16 @@ describe('parseImportStatements', () => {
     ]);
   });
 
+  it('gives the spans of the specifiers written with several spaces, on several lines or after the lazy modifier', () => {
+    const source = '@import lazy {\n  a  as\n    lazy,\n  port\n} from \'./a\';';
+    const [{ specifiers }] = parseImportStatements(source);
+
+    expect(specifiers.map(({ importedSpan, localSpan }) => [source.slice(importedSpan.start, importedSpan.end), importedSpan.start, source.slice(localSpan.start, localSpan.end), localSpan.start])).toEqual([
+      ['a', 17, 'lazy', 27],
+      ['port', 35, 'port', 35]
+    ]);
+  });
+
   it('leaves out the empty and the invalid specifiers, and the statements without path', () => {
     expect(statementsOf('@import { A, , B-, C, } from \'./a\';')).toEqual(['./a: A as A, C as C']);
     expect(statementsOf('@import { A } from \'./a\';\n@import { B }')).toEqual(['./a: A as A']);

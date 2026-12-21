@@ -63,7 +63,8 @@ export type TemplateAnalysis = {
   readonly languageService: LanguageService;
   /**
    * The paths of the files whose change may change the analysis: the files of the components using the template,
-   * of the components and directives it imports, and of their base classes.
+   * of the components and directives it imports, and of their base classes, and the templates of the components of the
+   * project it uses, whose parts its `exportparts` read.
    */
   readonly dependencies: ReadonlySet<string>;
 };

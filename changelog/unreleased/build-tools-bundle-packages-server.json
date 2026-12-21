@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The server build and dev server now bundle the `@xaendar/*` packages, so the project's `security` options (`trustedOrigins`, `rejectUnsafeBindings`…) and the production mode apply on the server too, instead of the defaults with development warnings at every request.",
+  "it": "La build e il dev server del server ora includono nel bundle i pacchetti `@xaendar/*`, quindi le opzioni `security` del progetto (`trustedOrigins`, `rejectUnsafeBindings`…) e la modalità di produzione valgono anche sul server, invece dei default con gli avvisi di sviluppo a ogni richiesta."
+}

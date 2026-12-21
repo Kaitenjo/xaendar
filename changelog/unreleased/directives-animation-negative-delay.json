@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@animation` now takes a negative `animation-delay` into account: with `animation: fadeOut 1s -0.6s` the element is removed when the animation ends, after 400 ms, instead of after the whole duration.",
+  "it": "`@@animation` ora tiene conto di un `animation-delay` negativo: con `animation: fadeOut 1s -0.6s` l'elemento viene rimosso quando l'animazione finisce, dopo 400 ms, invece che dopo l'intera durata."
+}

@@ -1,0 +1,199 @@
+import { describe, expect, it } from 'vitest';
+import { fillPageTemplate, isRedirectPage, toPageRequest, toRenderedPage, writeRedirectPage } from './rendered-page.util';
+
+const OUTLET = '<!--xd-ssr-->';
+
+describe('toRenderedPage()', () => {
+  it('gives the page of the HTML alone', () => {
+    expect(toRenderedPage('<p>Hi</p>')).toEqual({ html: '<p>Hi</p>' });
+  });
+
+  it('keeps a page as it is', () => {
+    const page = { html: '', status: 302, location: '/login' };
+    expect(toRenderedPage(page)).toBe(page);
+  });
+});
+
+describe('toPageRequest()', () => {
+  it('makes the request of an URL on the host the client names, with its headers and each value of a repeated one', () => {
+    const request = toPageRequest('/account?tab=a', { host: 'shop.example.com:8080', cookie: 'session=1', 'x-forwarded-for': ['a', 'b'], ':path': '/account', missing: undefined });
+    expect(request.url).toBe('http://shop.example.com:8080/account?tab=a');
+    expect(request.method).toBe('GET');
+    expect(request.headers.get('cookie')).toBe('session=1');
+    expect(request.headers.get('x-forwarded-for')).toBe('a, b');
+    expect([...request.headers.keys()]).toEqual(['cookie', 'host', 'x-forwarded-for']);
+  });
+
+  it('reads a host as a host only, localhost for none or one that is none', () => {
+    expect(toPageRequest('/a', {}).url).toBe('http://localhost/a');
+    expect(toPageRequest('/a', { host: 'evil.example/path?x' }).url).toBe('http://evil.example/a');
+    expect(toPageRequest('/a', { host: 'not a host' }).url).toBe('http://localhost/a');
+  });
+
+  it('reads the host and the scheme of a request of HTTP/2 from its pseudo-headers', () => {
+    const request = toPageRequest('/a', { ':authority': 'localhost:5173', ':scheme': 'https', ':path': '/a', cookie: 's=1' });
+    expect(request.url).toBe('https://localhost:5173/a');
+    expect([...request.headers.keys()]).toEqual(['cookie']);
+    expect(toPageRequest('/a', { ':authority': 'localhost:5173', host: 'shop.example', ':scheme': 'http' }).url).toBe('http://shop.example/a');
+    expect(toPageRequest('/a', { ':authority': ['a', 'b'], ':scheme': 'https' }).url).toBe('https://localhost/a');
+  });
+
+  it('makes the URL of a request over TLS on https', () => {
+    expect(toPageRequest('/a', { host: 'localhost:5173' }, true).url).toBe('https://localhost:5173/a');
+  });
+});
+
+describe('isRedirectPage()', () => {
+  it('tells a status from 300 to 399 with a location', () => {
+    expect(isRedirectPage({ html: '', status: 302, location: '/login' })).toBe(true);
+    expect(isRedirectPage({ html: '', status: 300, location: '/a' })).toBe(true);
+    expect(isRedirectPage({ html: '', status: 399, location: '/a' })).toBe(true);
+  });
+
+  it('tells no redirection without location, without status or out of the 3xx statuses', () => {
+    expect(isRedirectPage({ html: '', status: 302 })).toBe(false);
+    expect(isRedirectPage({ html: '', location: '/a' })).toBe(false);
+    expect(isRedirectPage({ html: '', status: 299, location: '/a' })).toBe(false);
+    expect(isRedirectPage({ html: '', status: 400, location: '/a' })).toBe(false);
+  });
+});
+
+describe('fillPageTemplate()', () => {
+  const template = `<html><head><title>App</title></head><body>${OUTLET}</body></html>`;
+
+  it('writes the HTML in place of the outlet, its $ patterns as they are', () => {
+    expect(fillPageTemplate(template, OUTLET, { html: '<p>$& $1</p>' })).toBe(`<html><head><title>App</title></head><body><p>$& $1</p></body></html>`);
+  });
+
+  it('writes the title, escaped, in place of the first title of the template', () => {
+    expect(fillPageTemplate('<html><head><title lang="en">\nApp\n</title ></head><body><!--xd-ssr--></body></html>', OUTLET, { html: '', title: 'A & <b> $&' }))
+      .toBe('<html><head><title>A &amp; &lt;b&gt; $&amp;</title></head><body></body></html>');
+  });
+
+  it('never takes the title of the page for the one of the template', () => {
+    const html = '<svg><title>Icon</title></svg>';
+    expect(fillPageTemplate(template, OUTLET, { html, title: 'Shop' })).toBe(`<html><head><title>Shop</title></head><body>${html}</body></html>`);
+  });
+
+  it('writes the title before the end of the head when the template has none, nowhere without a head', () => {
+    expect(fillPageTemplate(`<html><head></HEAD ><body>${OUTLET}</body></html>`, OUTLET, { html: '', title: 'Shop' })).toBe('<html><head><title>Shop</title></HEAD ><body></body></html>');
+    expect(fillPageTemplate(OUTLET, OUTLET, { html: 'x', title: 'Shop' })).toBe('x');
+  });
+});
+
+describe('fillPageTemplate() head', () => {
+  const head = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>App</title>'
+    + '<link rel="canonical" href="/old"><link rel="icon" href="/favicon.ico">'
+    + '<link rel="alternate" hreflang="en" href="/en/old"><link rel=Alternate hreflang=IT href="/it/old">'
+    + '<meta name="Description" content="Old"><meta property="og:title" content="Old"><meta name="description" content="Twice">'
+    + `</head><body>${OUTLET}</body></html>`;
+
+  it('sets the lang of the html element, replacing the one written', () => {
+    expect(fillPageTemplate(`<html><head></head><body>${OUTLET}</body></html>`, OUTLET, { html: '', lang: 'it"' }))
+      .toBe(`<html lang="it&quot;"><head></head><body></body></html>`);
+    expect(fillPageTemplate(`<HTML data-x="lang=en" LANG='en' class=a><head></head><body>${OUTLET}</body></HTML>`, OUTLET, { html: '', lang: 'it' }))
+      .toBe(`<HTML data-x="lang=en" lang="it" class=a><head></head><body></body></HTML>`);
+    expect(fillPageTemplate(`<html lang><head></head><body>${OUTLET}</body></html>`, OUTLET, { html: '', lang: 'en' }))
+      .toBe(`<html lang="en"><head></head><body></body></html>`);
+    expect(fillPageTemplate(`<html lang="en" dir=ltr><head></head><body>${OUTLET}</body></html>`, OUTLET, { html: '', lang: 'ar', dir: 'rtl' }))
+      .toBe(`<html lang="ar" dir="rtl"><head></head><body></body></html>`);
+    expect(fillPageTemplate(`<html class="a"><head></head><body>${OUTLET}</body></html>`, OUTLET, { html: '', dir: 'rtl' }))
+      .toBe(`<html dir="rtl" class="a"><head></head><body></body></html>`);
+  });
+
+  it('leaves a template without html element as it is', () => {
+    expect(fillPageTemplate(`<p>${OUTLET}</p>`, OUTLET, { html: 'x', lang: 'it', links: [{ rel: 'canonical', href: '/a' }] })).toBe('<p>x</p>');
+  });
+
+  it('replaces the links and metas with the same keys, removes the others with them and adds the rest before the end of the head', () => {
+    const page = fillPageTemplate(head, OUTLET, {
+      html: '<link rel="canonical" href="/page"><meta name="description" content="Page">',
+      links: [
+        { rel: 'canonical', href: '/a?b=1&c="2"' },
+        { rel: 'alternate', hreflang: 'it', href: '/it/a' },
+        { rel: 'alternate', hreflang: 'x-default', href: '/a' },
+        { rel: 'canonical', href: '/twice' }
+      ],
+      meta: [
+        { name: 'description', content: 'A <b>' },
+        { property: 'og:title', content: 'A' },
+        { property: 'og:url', content: '/a' },
+        { content: 'None' }
+      ]
+    });
+    expect(page).toBe('<!DOCTYPE html><html><head><meta charset="utf-8"><title>App</title>'
+      + '<link rel="canonical" href="/a?b=1&amp;c=&quot;2&quot;"><link rel="icon" href="/favicon.ico">'
+      + '<link rel="alternate" hreflang="en" href="/en/old"><link rel="alternate" href="/it/a" hreflang="it">'
+      + '<meta name="description" content="A &lt;b&gt;"><meta property="og:title" content="A">'
+      + '<link rel="alternate" href="/a" hreflang="x-default"><link rel="canonical" href="/twice">'
+      + '<meta property="og:url" content="/a"><meta property="" content="None">'
+      + '</head><body><link rel="canonical" href="/page"><meta name="description" content="Page"></body></html>');
+  });
+
+  it('writes every attribute of a link, several links of a relation told apart by their URL', () => {
+    const template = `<html><head><link rel="Preload" href="/a.woff2" as="font"><link rel="preload" href="/c.png" as="image"></head><body>${OUTLET}</body></html>`;
+    expect(fillPageTemplate(template, OUTLET, { html: '', links: [
+      { rel: 'preload', href: '/b.woff2', as: 'font', type: 'font/woff2', crossorigin: 'anonymous' },
+      { rel: 'preload', href: '/a.woff2', as: 'font', fetchpriority: 'high', media: '(min-width: 600px)', sizes: 'any', imagesrcset: 'a 1x', imagesizes: '100vw', integrity: 'sha384-x', referrerpolicy: 'no-referrer', title: 'T "x"' }
+    ] })).toBe('<html><head><link rel="preload" href="/a.woff2" as="font" media="(min-width: 600px)" sizes="any" fetchpriority="high" imagesrcset="a 1x" imagesizes="100vw" integrity="sha384-x" referrerpolicy="no-referrer" title="T &quot;x&quot;">'
+      + '<link rel="preload" href="/c.png" as="image"><link rel="preload" href="/b.woff2" as="font" type="font/woff2" crossorigin="anonymous"></head><body></body></html>');
+  });
+
+  it('writes the structured data as JSON-LD scripts in place of the ones of the head, never ended by what they hold', () => {
+    const template = `<html><head><script type="module" src="/app.js"></script><script type=" Application/LD+JSON ">{"old":1}</script><title>T</title><script type="application/ld+json">{"open":`;
+    expect(fillPageTemplate(`${template}2}</script></head><body><script type="application/ld+json">{"body":1}</script>${OUTLET}</body></html>`, OUTLET, { html: '', jsonLd: [{ name: '</script><!--' }, 7] }))
+      .toBe('<html><head><script type="module" src="/app.js"></script><title>T</title>'
+        + '<script type="application/ld+json">{"name":"\\u003c/script>\\u003c!--"}</script><script type="application/ld+json">7</script></head><body><script type="application/ld+json">{"body":1}</script></body></html>');
+    // none given leaves the ones of the template, an empty list removes them, one never ended runs to the end
+    expect(fillPageTemplate(`${template}2}</script></head>`, OUTLET, { html: '', lang: 'it' })).toContain('{"old":1}');
+    expect(fillPageTemplate(`${template}2}</script></head>`, OUTLET, { html: '', jsonLd: [] })).toBe('<html><head><script type="module" src="/app.js"></script><title>T</title></head>');
+    // what JSON cannot write is left out
+    expect(fillPageTemplate('<head></head>', OUTLET, { html: '', jsonLd: [undefined, { id: 1 }, () => 1] })).toBe('<head><script type="application/ld+json">{"id":1}</script></head>');
+    expect(fillPageTemplate(template, OUTLET, { html: '', jsonLd: [] })).toBe('<html><head><script type="module" src="/app.js"></script><title>T</title>');
+  });
+
+  it('reads the head only, before the body, and never what a comment or a script holds', () => {
+    const template = `<html><head><!-- <link rel="canonical" href="/c"> --><script>"<meta name=description content=s>"</script></head>`
+      + `<body><link rel="canonical" href="/b">${OUTLET}</body></html>`;
+    expect(fillPageTemplate(template, OUTLET, { html: '', links: [{ rel: 'canonical', href: '/a' }], meta: [{ name: 'description', content: 'd' }] }))
+      .toBe(`<html><head><!-- <link rel="canonical" href="/c"> --><script>"<meta name=description content=s>"</script>`
+        + `<link rel="canonical" href="/a"><meta name="description" content="d"></head><body><link rel="canonical" href="/b"></body></html>`);
+  });
+
+  it('writes the links and metas left nowhere without a head, and ignores a link without rel', () => {
+    expect(fillPageTemplate(`<link href="/x">${OUTLET}`, OUTLET, { html: '', links: [{ rel: 'canonical', href: '/a' }], meta: [] }))
+      .toBe('<link href="/x">');
+  });
+
+  it('writes into the real end of the head, never into a script, a comment or a noscript', () => {
+    const head = '<html><head><script>var s = "</head>";</script><!-- </head> --><noscript><link rel="canonical" href="/n"></noscript><title>A</title>';
+    expect(fillPageTemplate(`${head}</head><body>${OUTLET}</body></html>`, OUTLET, { html: '', title: 'B', links: [{ rel: 'canonical', href: '/a' }] }))
+      .toBe('<html><head><script>var s = "</head>";</script><!-- </head> --><noscript><link rel="canonical" href="/n"></noscript><title>B</title>'
+        + '<link rel="canonical" href="/a"></head><body></body></html>');
+    expect(fillPageTemplate(`<html><head><script>"</head>"</script></head><body>${OUTLET}</body></html>`, OUTLET, { html: '', title: 'B' }))
+      .toBe('<html><head><script>"</head>"</script><title>B</title></head><body></body></html>');
+  });
+
+  it('writes nothing past a comment left open, and a title without end tag up to the end', () => {
+    expect(fillPageTemplate('<html><head><meta charset="utf-8"><!-- open', OUTLET, { html: 'x', title: 'B', links: [{ rel: 'canonical', href: '/a' }] }))
+      .toBe('<html><head><meta charset="utf-8"><!-- open');
+    expect(fillPageTemplate('<html><head><title>A', OUTLET, { html: '', title: 'B' })).toBe('<html><head><title>B</title>');
+    expect(fillPageTemplate(`<html><head><meta name="description" content="Old"><body><meta name="description" content="Body">${OUTLET}`, OUTLET, { html: '', meta: [{ name: 'description', content: 'New' }, { name: 'author', content: 'A' }] }))
+      .toBe('<html><head><meta name="description" content="New"><body><meta name="description" content="Body">');
+  });
+
+  it('writes nothing for empty links and metas', () => {
+    expect(fillPageTemplate(head, OUTLET, { html: '', links: [], meta: [] })).toBe(head.replace(OUTLET, ''));
+  });
+});
+
+describe('writeRedirectPage()', () => {
+  it('goes to the URL by a refresh, a canonical link and a link, escaped', () => {
+    const page = writeRedirectPage('/a?b=1&c="<x>"');
+    const url = '/a?b=1&amp;c=&quot;&lt;x&gt;&quot;';
+    expect(page).toContain(`<meta http-equiv="refresh" content="0; url=${url}">`);
+    expect(page).toContain(`<link rel="canonical" href="${url}">`);
+    expect(page).toContain(`<a href="${url}">/a?b=1&amp;c="&lt;x&gt;"</a>`);
+    expect(page).not.toContain('<script');
+  });
+});

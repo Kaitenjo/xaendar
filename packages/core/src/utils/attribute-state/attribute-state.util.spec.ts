@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HostAttributeRun } from '../../models/host-attribute-run/host-attribute-run';
 import { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
 import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
 import { addHostRun, getElementSources } from '../element-sources/element-sources.util';
 import { toRank } from '../source-rank/source-rank.util';
-import { _hasAttributeState, _mergeAttributes, createAttributeState, ensureAttributeState, getAttributeState, hostWritesAttribute, indexOfAttribute, isAttributeWritten, keepTemplateValue, mergesAllAttributes, removeAttributeOpinion, setAttributeOpinion } from './attribute-state.util';
+import { _hasAttributeState, createAttributeState, ensureAttributeState, getAttributeState, hostWritesAttribute, indexOfAttribute, isAttributeWritten, keepTemplateValue, mergeAllAttributes, removeAttributeOpinion, setAttributeOpinion } from './attribute-state.util';
 
 const FIRST = toRank(1, 0);
 const SECOND = toRank(1, 1);
@@ -21,7 +21,7 @@ const attributeOf = (name: string): RenderElementAttribute => ({ name, value: ''
  */
 function runOf(element: Element, rank: number, values: Record<string, unknown>): HostAttributeRun {
   const names = Object.keys(values);
-  const run = new HostAttributeRun({} as never, element, names.map(name => ({ name, kind: 'attribute' as const, read: () => values[name] })), rank);
+  const run = new HostAttributeRun({} as never, element, names.map(name => ({ name, kind: 'attribute' as const, member: name, read: () => values[name] })), rank);
   run.values = names.length === 1 ? values[names[0]] : names.map(name => values[name]);
   return run;
 }
@@ -58,8 +58,6 @@ function permutations<Item>(items: readonly Item[]): Item[][] {
 
 describe('attribute state', () => {
   it('exists only once created, per attribute, the states of an element kept together', () => {
-    // The browser merges no element by itself
-    expect(mergesAllAttributes()).toBe(false);
     const element = document.createElement('div');
     expect(getAttributeState(element, 'id')).toBeUndefined();
     expect(_hasAttributeState(element, 'id')).toBe(false);
@@ -119,6 +117,15 @@ describe('attribute state', () => {
     expect(element.getAttribute('draggable')).toBe('false');
   });
 
+  it('writes an xlink: attribute of an element of an <svg> in its namespace', () => {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    const setAttributeNS = vi.spyOn(element, 'setAttributeNS');
+    createAttributeState(element, 'xlink:href');
+    opine(element, 'xlink:href', runOf(element, COMPONENT, { 'xlink:href': undefined }), '#icon');
+
+    expect(setAttributeNS).toHaveBeenCalledExactlyOnceWith('http://www.w3.org/1999/xlink', 'xlink:href', '#icon');
+  });
+
   it('removes the attribute no source has an opinion on only when the sources gave it a text', () => {
     const element = document.createElement('div');
     element.setAttribute('title', 'external');
@@ -169,7 +176,7 @@ describe('attribute state', () => {
     const component = runOf(element, COMPONENT, { id: 'c', role: null });
     const directive = runOf(element, FIRST, { title: 't' });
     addHostRun(component);
-    addHostRun(new HostStylingRun({} as never, element, 'class', [{ name: 'id', kind: 'class', read: () => true }], FIRST));
+    addHostRun(new HostStylingRun({} as never, element, 'class', [{ name: 'id', kind: 'class', member: 'id', read: () => true }], FIRST));
     addHostRun(directive);
     expect([hostWritesAttribute(element, 'id'), hostWritesAttribute(element, 'title'), hostWritesAttribute(element, 'lang')]).toEqual([true, true, false]);
 
@@ -194,9 +201,8 @@ describe('attribute state', () => {
 describe('an element merging all its attributes', () => {
   it('keeps the values of the template, which the state created later takes', () => {
     const element = document.createElement('div');
-    _mergeAttributes(element);
-    _mergeAttributes(element);
-    expect(mergesAllAttributes()).toBe(true);
+    mergeAllAttributes(element);
+    mergeAllAttributes(element);
     const record = getElementSources(element)!;
     expect(record.template).toEqual([]);
 

@@ -5,8 +5,9 @@ import type { SymbolImport } from '../../types/symbol-import.type.js';
 import { catchErrorWithPrefix, formatErrorWithPrefix } from '../../utils/catch-error-generation/catch-error-generation.utils.js';
 import { TypeCheckContext } from '../models/context/context.js';
 import { typeCheckClient } from '../states/type-check-client/type-check-client.state.js';
+import { typeCheckAwait } from '../states/type-check-await/type-check-await.state.js';
 import { typeCheckDefer } from '../states/type-check-defer/type-check-defer.state.js';
-import { typeCheckElement } from '../states/type-check-element/type-check-element.state.js';
+import { declareFailedContentTemplates, typeCheckElement, typeCheckElementContent } from '../states/type-check-element/type-check-element.state.js';
 import { typeCheckFor } from '../states/type-check-for/type-check-for.state.js';
 import { typeCheckHydrate } from '../states/type-check-hydrate/type-check-hydrate.state.js';
 import { typeCheckIf } from '../states/type-check-if/type-check-if.state.js';
@@ -78,6 +79,7 @@ export class TypeChecker {
     [ASTNodeType.Client]: typeCheckClient,
     [ASTNodeType.Try]: typeCheckTry,
     [ASTNodeType.Defer]: typeCheckDefer,
+    [ASTNodeType.Await]: typeCheckAwait,
     [ASTNodeType.Import]: typeCheckImport,
     [ASTNodeType.Template]: typeCheckTemplate,
     [ASTNodeType.Render]: typeCheckRender,
@@ -232,18 +234,33 @@ export class TypeChecker {
   }
 
   /**
-   * Builds a mapping table that correlates each generated line to its original source span.
+   * Builds a mapping table that correlates each line of the shim, as TypeScript counts them, to its original source span.
+   *
+   * A generated line holds a line break when it copies an expression or a type written on several lines of the template
+   * (or of the component, a `transform` parameter), or a character TypeScript reads as one (`U+2028` in a string): it is
+   * several lines of the shim, each one getting the mappings of its part (see {@link splitMappings}), and the lines after
+   * it are counted from the last one, so that a diagnostic is reported at the span it comes from.
+   *
    * @param lines - Array of lines generated for the type-checking shim.
-   * @returns A mapping table correlating generated lines to their original source spans.
+   * @returns A mapping table correlating the lines of the shim to their original source spans.
    */
   private buildMappingTable(lines: Line[]): TypeCheckResult['mappingTable'] {
     const table = new Map<number, readonly LineMapping[]>();
+    let line = 0;
     for (let i = 0; i < lines.length; i++) {
-      const { mappings } = lines[i];
+      const { text, mappings } = lines[i];
+      const starts = findLineStarts(text);
       if (mappings) {
-        table.set(i, mappings)
-      };
+        if (starts.length === 1) {
+          table.set(line, mappings);
+        } else {
+          splitMappings(table, line, mappings, starts, text.length);
+        }
+      }
+
+      line += starts.length;
     }
+
     return table;
   }
 
@@ -253,8 +270,9 @@ export class TypeChecker {
    * own children inline.
    *
    * While the errors are being collected, a node failing is recorded and generates no lines, but for the
-   * children of an element, which are checked on their own, and for the function of a template, declared taking any
-   * arguments: its scope declares the template at its start from the function (see `declareTemplate`).
+   * content of an element, checked as it would be had the element passed (see `typeCheckElementContent`; the parameters
+   * expected of the templates it passes to its component taken as `any[]`), and for the function of a template, declared
+   * taking any arguments: its scope declares the template at its start from the function (see `declareTemplate`).
    */
   private _processNode = (node: ASTNode, context: TypeCheckContext): Line[] => {
     const state = this._states[node.type];
@@ -271,10 +289,10 @@ export class TypeChecker {
       return state(node as never, this._processNode, context);
     } catch (err) {
       this._errors.push(formatErrorWithPrefix('TypeChecker', this._input, err));
-      // The state of an element fails on its own bindings before it reaches the children, which have not been checked
+      // The state of an element fails on its own bindings before it reaches its content, which has not been checked
       switch (node.type) {
         case ASTNodeType.Element:
-          return node.children.flatMap(child => this._processNode(child, context));
+          return [...declareFailedContentTemplates(node, context), ...typeCheckElementContent(node, this._processNode, context)];
 
         case ASTNodeType.Template:
           return [plain(`const ${getContentFunction(node)} = (..._params: any[]): void => {};`)];
@@ -284,4 +302,65 @@ export class TypeChecker {
       }
     }
   };
+}
+
+/**
+ * Finds where the lines of a generated line start, as TypeScript breaks lines: at a line feed, a carriage return (one
+ * break with a line feed after it), `U+2028` and `U+2029`.
+ *
+ * @param text - The text of the generated line.
+ * @returns The offsets the lines start at, `[0]` for a text without line break.
+ */
+function findLineStarts(text: string): number[] {
+  const starts = [0];
+  for (let i = 0; i < text.length; i++) {
+    switch (text.charCodeAt(i)) {
+      case 0x0D:
+        if (text.charCodeAt(i + 1) === 0x0A) {
+          i++;
+        }
+
+        starts.push(i + 1);
+        break;
+
+      case 0x0A:
+      case 0x2028:
+      case 0x2029:
+        starts.push(i + 1);
+    }
+  }
+
+  return starts;
+}
+
+/**
+ * Maps each line of a generated line holding line breaks: a mapping is given to the lines it covers, its columns made
+ * relative to each of them, and, when it copies the template one to one, its span narrowed to the part on that line. A
+ * line no mapping covers gets no entry.
+ *
+ * @param table - The mapping table.
+ * @param first - The index of the first line in the shim.
+ * @param mappings - The mappings of the generated line.
+ * @param starts - The offsets its lines start at.
+ * @param length - The length of its text.
+ */
+function splitMappings(table: Map<number, readonly LineMapping[]>, first: number, mappings: readonly LineMapping[], starts: readonly number[], length: number): void {
+  for (let k = 0; k < mappings.length; k++) {
+    const { columnStart, columnEnd, original } = mappings[k];
+    const verbatim = columnEnd - columnStart === original.end - original.start;
+    for (let j = 0; j < starts.length; j++) {
+      const start = starts[j];
+      const from = Math.max(columnStart, start);
+      const to = Math.min(columnEnd, j + 1 < starts.length ? starts[j + 1] : length);
+      if (from < to) {
+        const part: LineMapping = {
+          columnStart: from - start,
+          columnEnd: to - start,
+          original: verbatim ? { start: original.start + from - columnStart, end: original.start + to - columnStart } : original
+        };
+        const parts = table.get(first + j) as LineMapping[] | undefined;
+        parts ? parts.push(part) : table.set(first + j, [part]);
+      }
+    }
+  }
 }

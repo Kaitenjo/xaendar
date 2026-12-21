@@ -10,9 +10,14 @@ export type LayoutElement = {
    */
   readonly kind: 'element';
   /**
-   * The tag name.
+   * The tag name, as the opening tag writes it: with the scope it names, `legacy:acme-button`.
    */
   readonly name: string;
+  /**
+   * The name the closing tag writes when it is not `name`: the one of an element naming a scope may leave the scope
+   * out, `</acme-button>`. `undefined` otherwise.
+   */
+  readonly closingName?: string;
   /**
    * The type arguments written between the parentheses after the tag name, `undefined` if the element declares none.
    */

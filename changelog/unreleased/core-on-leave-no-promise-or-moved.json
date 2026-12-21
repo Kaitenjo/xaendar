@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "An `onLeave` handler returning no promise (such as the `Animation` of `el.animate()`) now lets the element go at once, as documented, and a handler that moves or wraps its element no longer makes the block throw and stay on its old branch or rows.",
+  "it": "Un handler `onLeave` che non restituisce una promise (come l'`Animation` di `el.animate()`) ora lascia andare subito l'elemento, come documentato, e un handler che sposta o avvolge il proprio elemento non fa più lanciare il blocco né lo lascia sul ramo o sulle righe vecchie."
+}

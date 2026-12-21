@@ -9,7 +9,7 @@ const plain = (html: string): string => html.replace(/<[^>]*>/g, '').replace(/&l
 /**
  * Lists the highlighted tokens as `class:text` pairs.
  */
-const tokens = (html: string): string[] => [...html.matchAll(/<span class="tok-(\w+)">([^<]*)<\/span>/g)].map(([, cls, text]) => `${cls}:${plain(text ?? '')}`);
+const tokens = (html: string): string[] => [...html.matchAll(/<span class="tok-([\w-]+)">([^<]*)<\/span>/g)].map(([, cls, text]) => `${cls}:${plain(text ?? '')}`);
 
 const SAMPLES: Array<[Parameters<typeof highlight>[1], string]> = [
   ['ts', `import { signal } from '@xaendar/core/signals';\n@WebComponent({ selector: 'x-a' })\nexport class A extends CustomElement {\n  // comment\n  public readonly count = signal(0x1F);\n  /* block */ s = \`t \${1}\`;\n}`],
@@ -131,6 +131,12 @@ describe('highlight', () => {
     expect(tokens(highlight('@hydrate (idle) {\n}', 'html'))).toEqual(['ctl:@hydrate', 'punc:(', 'var:idle', 'punc:)', 'punc:{', 'punc:}']);
   });
 
+  it('highlights an @await and its @loading and @error like the other blocks', () => {
+    expect(tokens(highlight('@await (user) {\n} @loading {\n} @error (e) {\n}', 'html'))).toEqual([
+      'ctl:@await', 'punc:(', 'var:user', 'punc:)', 'punc:{', 'punc:}', 'ctl:@loading', 'punc:{', 'punc:}', 'ctl:@error', 'punc:(', 'var:e', 'punc:)', 'punc:{', 'punc:}'
+    ]);
+  });
+
   it('highlights conditional bindings inside a tag', () => {
     expect(tokens(highlight(`<a @if (linked()) { href="/home" } @else { (click)="edit()" }>`, 'html'))).toEqual([
       'punc:<', 'tag:a', 'ctl:@if', 'punc:(', 'fn:linked', 'br1:(', 'br1:)', 'punc:)', 'punc:{', 'attr:href', 'punc:=', 'str:"/home"', 'punc:}',
@@ -140,7 +146,7 @@ describe('highlight', () => {
 
   it('highlights the type arguments following the name of a tag', () => {
     expect(tokens(highlight(`<ex-picker(Row, number) items="a" /></ex-picker>`, 'html'))).toEqual([
-      'punc:<', 'tag:ex-picker', 'punc:(', 'type:Row', 'prim:number', 'punc:)', 'attr:items', 'punc:=', 'str:"a"', 'punc:/>', 'punc:</', 'tag:ex-picker', 'punc:>'
+      'punc:<', 'tag-cus:ex-picker', 'punc:(', 'type:Row', 'prim:number', 'punc:)', 'attr:items', 'punc:=', 'str:"a"', 'punc:/>', 'punc:</', 'tag-cus:ex-picker', 'punc:>'
     ]);
   });
 

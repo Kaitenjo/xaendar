@@ -1,9 +1,10 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { resource, signal } from '@xaendar/core/signals';
 import { fetchUser } from '../user-loader/api';
 
 /**
- * Two loaders receiving the same requests: one keeps the last answer to arrive, the other the last one asked for.
+ * Two loaders receiving the same requests: one keeps the last answer to arrive, the other, a resource, the last one
+ * asked for.
  */
 @WebComponent({
   selector: 'ex-race',
@@ -12,7 +13,7 @@ import { fetchUser } from '../user-loader/api';
 })
 export class RaceComponent extends CustomElement {
   /**
-   * The user asked for last.
+   * The user asked for last, 0 before the first request.
    */
   public readonly selected = signal(0);
   /**
@@ -20,19 +21,20 @@ export class RaceComponent extends CustomElement {
    */
   public readonly naive = signal('—');
   /**
-   * The user shown by the loader aborting stale requests.
+   * The user shown by the resource, which aborts the request a newer one replaces.
    */
-  public readonly safe = signal('—');
-  /**
-   * Aborts the request in progress of the second loader.
-   */
-  private _controller: AbortController | null = null;
+  public readonly safe = resource(
+    () => this.selected() || undefined,
+    ({ params, abortSignal }) => fetchUser(params, abortSignal),
+    { owner: this }
+  );
 
   /**
-   * Asks for the slow user 1, then for user 2 right away.
+   * Asks for the slow user 1, then for user 2 a moment later.
    */
-  public race(): void {
+  public async race(): Promise<void> {
     this._ask(1);
+    await new Promise(resolve => setTimeout(resolve, 100));
     this._ask(2);
   }
 
@@ -44,9 +46,7 @@ export class RaceComponent extends CustomElement {
   private _ask(id: number): void {
     this.selected.set(id);
     this.naive.set('loading…');
-    this.safe.set('loading…');
     this._loadNaive(id);
-    this._loadSafe(id);
   }
 
   /**
@@ -57,21 +57,5 @@ export class RaceComponent extends CustomElement {
   private async _loadNaive(id: number): Promise<void> {
     const user = await fetchUser(id);
     this.naive.set(user.name);
-  }
-
-  /**
-   * Aborts the previous request before sending a new one.
-   *
-   * @param id - The id of the user.
-   */
-  private async _loadSafe(id: number): Promise<void> {
-    this._controller?.abort();
-    this._controller = new AbortController();
-    try {
-      const user = await fetchUser(id, this._controller.signal);
-      this.safe.set(user.name);
-    } catch {
-      // Aborted: a newer request owns the state
-    }
   }
 }

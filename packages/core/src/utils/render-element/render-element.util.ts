@@ -1,7 +1,7 @@
-import { _SSR_MARKERS, COMPONENT, CONTENT, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_ORDER, HEADER, POSITION, SET_DIRECTIVE_ELEMENT } from '../../costants';
+import { _SSR_MARKERS, COMPONENT, CONTENT, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_ORDER, HEADER, MAX_BLOCK_RENDERS, POSITION, SET_DIRECTIVE_ELEMENT } from '../../costants';
 import { AppliedDirective } from '../../models/applied-directive/applied-directive';
 import { AttributeUnbinding } from '../../models/attribute-unbinding/attribute-unbinding';
-import { CustomDirective } from '../../models/custom-directive/custom-directive';
+import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import { createEffect } from '../../models/effect/effect';
 import { StructuralDirective } from '../../models/structural-directive/structural-directive';
@@ -33,19 +33,28 @@ import type { RenderElement } from '../../types/render-element.type';
 import type { StructuralDirectiveRun } from '../../types/structural-directive-run.type';
 import type { StructuralElement } from '../../types/structural-element.type';
 import type { StructuralEvaluation } from '../../types/structural-evaluation.type';
+import type { TextBinding } from '../../types/text-binding.type';
 import { _addAppliedDirective } from '../applied-directives/applied-directives.util';
 import { _prepareAttributes, removeTemplateAttribute, writeTemplateAttribute } from '../attribute-binding/attribute-binding.util';
 import { _setContentTemplates } from '../content-templates/content-templates.util';
 import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, EMPTY_LAYOUT, getNodeStrategy, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode } from '../context/context.util';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { queueUpdate } from '../effect-queue/effect-queue.util';
 import { _setElementRef } from '../element-refs/element-refs.util';
 import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-directives/host-directives.util';
-import { _resolveDirective } from '../resolve-directive/resolve-directive.util';
+import { _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
+import { _updateText } from '../render-text/render-text.util';
 import { _selectBranch } from '../select-branch/select-branch.util';
-import { _prepareStyling } from '../styling-binding/styling-binding.util';
-import { ensureStylingState } from '../styling-state/styling-state.util';
+import { _prepareBranchStyling, _prepareStyling, enableStylingMerge } from '../styling-binding/styling-binding.util';
 import { TEMPLATE_CONTENT_POLICY, toTrustedHtml } from '../trusted-html/trusted-html.util';
+import { writeAttribute } from '../write-attribute/write-attribute.util';
 import { connectChild } from '../try-scope/try-scope.util';
+
+/**
+ * Whether a conditional binding is clearing the branch it no longer applies, its element staying (see
+ * {@link _leavingBranch}).
+ */
+let leavingBranch = false;
 
 /**
  * Creates a DOM element, applies attributes and event listeners, appends it
@@ -88,12 +97,12 @@ export function _renderElement(parentNode: Element, context: _Context, anchor: C
 /**
  * Renders an element holding only attributes, listeners, styling and children, see {@link _renderElement}: the compiler
  * calls it for an element applying no directive, conditional binding, ref, content template, shared attribute or static
- * content.
+ * content, whose `class`, `style` and `part` no other source may write (see `RenderElement.styling`).
  *
  * N.B. Deliberate, to keep the bundle small: the compiler calls the function rendering what the element holds
  * ({@link _renderPlainElement}, {@link _renderDirectiveElement}, {@link _renderBoundElement},
  * {@link _renderStructuralElement}), so that the code of the directives, the conditional bindings, the refs, the content
- * templates, the shared attributes and the structural directives reaches only the bundle of an application whose
+ * templates, the shared attributes, the styling merged with other sources and the structural directives reaches only the bundle of an application whose
  * templates use them, which one function reading the constant would always keep. {@link _renderElement} stays for the
  * templates compiled before. Do not call {@link _renderElement} from generated code.
  *
@@ -123,8 +132,8 @@ export function _renderDirectiveElement(parentNode: Element, context: _Context, 
 }
 
 /**
- * Renders an element applying no structural directive, holding a ref, content templates, shared attributes or static
- * content, see {@link _renderPlainElement}.
+ * Renders an element applying no structural directive, holding a ref, content templates, shared attributes, static
+ * content or styling another source may write (see `RenderElement.styling`), see {@link _renderPlainElement}.
  *
  * @param parentNode - The parent HTML element to append the new element to.
  * @param context - The current template execution scope.
@@ -152,7 +161,7 @@ export function _renderBoundElement(parentNode: Element, context: _Context, anch
  *   error of the component the element is.
  */
 function renderElement(parentNode: Element, context: _Context, anchor: Comment | null, config: RenderElement, slot: number | undefined, prepare: typeof prepareElement | null, directives: ElementDirectives | null): void {
-  const { attributes, events, children } = config;
+  const { statics, attributes, events, children } = config;
   const nodeStrategy = getNodeStrategy(context);
   const element = nodeStrategy.element(context, parentNode, config.tagName, config.namespace, config.is, config.scope);
   trackNode(element, parentNode, context, slot);
@@ -160,9 +169,11 @@ function renderElement(parentNode: Element, context: _Context, anchor: Comment |
     prepare(element, context, config);
   }
 
-  // The bindings of `class` and `style` a host attribute may write keep themselves in the sources of the element
-  if (config.styling) {
-    _prepareStyling(element, config, context);
+  if (statics) {
+    // Compared first, so an element adopted from the HTML of the server is not written again
+    for (let i = 0; i < statics.length; i += 2) {
+      writeAttribute(element, statics[i], statics[i + 1]);
+    }
   }
 
   if (attributes?.length) {
@@ -191,13 +202,16 @@ function renderElement(parentNode: Element, context: _Context, anchor: Comment |
 
   if (children) {
     renderElementChildren(element, context, nodeStrategy, children);
+  } else if (config.text !== undefined) {
+    renderElementText(element, context, nodeStrategy, config.text);
   }
 }
 
 /**
  * Applies what only some elements hold, before their bindings: the ref naming the element, the static content of a
- * standard `<template>`, the states of the attributes the component or the directives write too and the content
- * templates, passed like the inputs, before the component is connected, since its first render reads them.
+ * standard `<template>`, the states of the attributes the component or the directives write too, the content
+ * templates, passed like the inputs, before the component is connected, since its first render reads them, and the
+ * marks of the `class`, `style` and `part` other sources may write (see `_prepareStyling`).
  *
  * @param element - The element created.
  * @param context - The context the element is rendered in.
@@ -222,6 +236,11 @@ function prepareElement(element: Element, context: _Context, config: RenderEleme
 
   if (config.templates) {
     _setContentTemplates(element, context, config.templates);
+  }
+
+  // The bindings of `class`, `style` and `part` another source may write keep themselves in the sources of the element
+  if (config.styling) {
+    _prepareStyling(element, config, context);
   }
 }
 
@@ -324,10 +343,37 @@ function renderElementChildren(element: Element, context: _Context, nodeStrategy
     }
   }
 
+  // What the server rendered in an element adopted and the browser did not adopt is removed
+  childrenStrategy.finish(element);
   // Only the content of an element structural directives are applied to creates one, held by the scope of the element
   if (ownContext) {
     context[containerSlot(context)] = ownContext;
   }
+}
+
+/**
+ * Renders the text an element holds alone (see `RenderElement.text`), as `_renderLiteralText` or `_renderText` would in
+ * a function rendering its children: adopted from the HTML of the server, a static value written only when it differs,
+ * an interpolation bound to its node.
+ *
+ * @param element - The element.
+ * @param context - The context the element is rendered in.
+ * @param nodeStrategy - The strategy the element was got with.
+ * @param text - The static text, or the binding of the interpolation.
+ */
+function renderElementText(element: Element, context: _Context, nodeStrategy: NodeStrategy, text: string | TextBinding): void {
+  const childrenStrategy = nodeStrategy.children(element);
+  if (typeof text === 'string') {
+    const node = childrenStrategy.text(context, element, null, text, false);
+    if (node.data !== text) {
+      node.data = text;
+    }
+  } else {
+    // The server writes `<!---->` before an interpolation
+    _bindSite(context, text, childrenStrategy.text(context, element, null, '', true), _updateText);
+  }
+
+  childrenStrategy.finish(element);
 }
 
 /**
@@ -403,14 +449,31 @@ function bindConditionalBindings<Target, Bindings extends { readonly conditional
  * the selection is tracked. The conditions read the variables through the context of the branch, which declares none,
  * so they read the ones of the scope.
  *
+ * The branch applied may write what the conditions read (the `onInit` of one of its directives): the effect running is
+ * not notified of a write made during its own run, so they are read again, tracked, after each branch applied, and
+ * another branch applied while they select it, as an `@if` renders again, at most `MAX_BLOCK_RENDERS` times: only after
+ * a branch applied, so that a run keeping its branch evaluates them once.
+ *
  * @template Target - What the branches bind.
  * @template Bindings - The bindings held by each branch.
  * @param _context - The context holding the conditional binding.
  * @param run - The conditional binding.
+ * @throws When the branches applied keep changing the conditions selecting another one.
  */
 export function _runConditionalBinding<Target, Bindings extends { readonly conditionalBindings?: ReadonlyArray<RenderConditionalBinding<Bindings>> }>(_context: _Context, run: ConditionalBindingRun<Target, Bindings>): void {
-  const selected = _selectBranch(run.conditionalBinding, run.scope);
-  untracked(() => applyBranch(run, selected));
+  let selected = _selectBranch(run.conditionalBinding, run.scope);
+  for (let applied = 1; untracked(() => applyBranch(run, selected)); applied++) {
+    const again = _selectBranch(run.conditionalBinding, run.scope);
+    if (again === selected) {
+      return;
+    }
+
+    if (applied === MAX_BLOCK_RENDERS) {
+      throw new Error(`A conditional binding applied ${MAX_BLOCK_RENDERS} branches in a row: each branch changes the conditions selecting another one`);
+    }
+
+    selected = again;
+  }
 }
 
 /**
@@ -420,19 +483,27 @@ export function _runConditionalBinding<Target, Bindings extends { readonly condi
  * @template Bindings - The bindings held by each branch.
  * @param run - The conditional binding.
  * @param selected - The branch selected, `undefined` when no condition holds.
+ * @returns `true` when a branch was applied or unbound.
  */
-function applyBranch<Target, Bindings extends { readonly conditionalBindings?: ReadonlyArray<RenderConditionalBinding<Bindings>> }>(run: ConditionalBindingRun<Target, Bindings>, selected: Bindings | undefined): void {
+function applyBranch<Target, Bindings extends { readonly conditionalBindings?: ReadonlyArray<RenderConditionalBinding<Bindings>> }>(run: ConditionalBindingRun<Target, Bindings>, selected: Bindings | undefined): boolean {
   /*
     In rare cases when the signals registered in the expression changes but the final value
     of the expression is equal to the previous one we do not perform anything
   */
   if (selected === run.current) {
-    return;
+    return false;
   }
 
   const { scope, target, bind } = run;
   run.current = selected;
-  clear(scope);
+  // The directives of the branch stop while their element stays, which they can tell (see `_leavingBranch`)
+  const previous = leavingBranch;
+  leavingBranch = true;
+  try {
+    clear(scope);
+  } finally {
+    leavingBranch = previous;
+  }
 
   /*
     Selected branch could be null if
@@ -445,6 +516,20 @@ function applyBranch<Target, Bindings extends { readonly conditionalBindings?: R
       bindConditionalBindings(scope, selected.conditionalBindings, target, bind);
     }
   }
+
+  return true;
+}
+
+/**
+ * Tells whether a conditional binding is clearing the branch it no longer applies, while its element stays: `true` only
+ * while what the branch held stops (its directives, listeners and bindings). A directive undoing in its `onDestroy` what it wrote into its
+ * element (the HTML of `@@innerHtml`) tells so a branch left from the element removed, or leaving with `onLeave`, which
+ * keeps what it shows until it is gone, and from a hydration throwing, which leaves the DOM as it is.
+ *
+ * @returns `true` while a branch no longer applied is cleared.
+ */
+export function _leavingBranch(): boolean {
+  return leavingBranch;
 }
 
 /**
@@ -461,9 +546,7 @@ function bindElementBranch(binding: ElementBinding, context: _Context, branch: R
   const { attributes, events, directives, styling } = branch;
   // A branch is a source of `class`, `style` and `part` that comes and goes, merged with the others by the state of the element
   if (styling) {
-    styling & 1 && ensureStylingState(element, 'class');
-    styling & 2 && ensureStylingState(element, 'style');
-    styling & 4 && ensureStylingState(element, 'part');
+    _prepareBranchStyling(element, styling);
   }
 
   if (attributes?.length) {
@@ -522,7 +605,7 @@ function bindDirectives(element: Element, context: _Context, directives: readonl
   for (let i = 0; i < directives.length; i++) {
     const descriptor = directives[i];
     const { selector, attributes, events, conditionalBindings, order } = descriptor;
-    const Directive = _resolveDirective(descriptor, CustomDirective, context);
+    const Directive = _resolveDirective(descriptor, CUSTOM_DIRECTIVE_KIND, context);
     if (element instanceof CustomElement && element.hostDirectives?.has(Directive)) {
       throw new Error(`Directive ${typeof selector === 'string' ? `"${selector}"` : Directive.name} is applied more than once on <${element.localName}>: it is already a host directive of the component`);
     }
@@ -583,11 +666,13 @@ function bindDirectives(element: Element, context: _Context, directives: readonl
  */
 export function _renderStructuralElement(parentNode: Element, context: _Context, anchor: Comment | null, config: RenderElement): void {
   const { structuralDirectives, structuralConditionalBindings } = config;
+  // The bindings of the element and of its children keep no slot: they keep their values in the sources of the elements
+  enableStylingMerge();
   const block = getNodeStrategy(context).block(context, parentNode, anchor, 'structural', _SSR_MARKERS.structural, config.last, config.slot);
   const slot = containerSlot(context, config.container);
   context[slot + CONTENT] = _scope(context, STRUCTURAL_LAYOUT);
   context[slot + POSITION] = block.anchor ?? parentNode;
-  const element: StructuralElement = { context, config, rendered: false, state: 'binding', directive: null, effect: null, evaluation: 0, outcome: true, others: null, dispose: disposeStructuralElement };
+  const element: StructuralElement = { context, config, rendered: false, state: 'binding', directive: null, effect: null, evaluation: 0, outcome: true, others: null, dispose: disposeStructuralElement, suspend: suspendStructural, resume: resumeStructural };
   if (structuralDirectives?.length) {
     element.directive = createStructuralDirective(context, structuralDirectives[0]);
     element.outcome = undefined;
@@ -683,6 +768,27 @@ function disposeStructuralElement(this: StructuralElement): void {
 }
 
 /**
+ * Suspends the evaluation of a structural directive, as the component holding the element is suspended (see
+ * `suspendScope`): its effect stops watching, keeping the outcome it gave.
+ *
+ * @param this - The evaluation of the directive: the element for its first directive, or the run of another one.
+ */
+function suspendStructural(this: StructuralEvaluation): void {
+  (this.effect as Effect | null)?.suspend();
+}
+
+/**
+ * Resumes the evaluation of a structural directive, suspended by {@link suspendStructural}: its effect evaluates it
+ * again at once when a signal it read changed meanwhile.
+ *
+ * @param this - The evaluation of the directive.
+ * @throws The error of the evaluation.
+ */
+function resumeStructural(this: StructuralEvaluation): void {
+  (this.effect as Effect | null)?.resume();
+}
+
+/**
  * Applies a branch of a conditional binding applying structural directives: its structural directives, which join the
  * ones of the element.
  *
@@ -755,12 +861,13 @@ function createStructuralDirective(context: _Context, descriptor: RenderElementS
  */
 function bindStructuralDirectives(context: _Context, structuralDirectives: readonly RenderElementStructuralDirective[], element: StructuralElement, from: number): void {
   for (let i = from; i < structuralDirectives.length; i++) {
-    const run: StructuralDirectiveRun = { element, directive: createStructuralDirective(context, structuralDirectives[i]), effect: null, evaluation: 0, outcome: undefined, dispose: disposeStructuralRun };
+    const run: StructuralDirectiveRun = { element, directive: createStructuralDirective(context, structuralDirectives[i]), effect: null, evaluation: 0, outcome: undefined, dispose: disposeStructuralRun, suspend: suspendStructural, resume: resumeStructural };
     element.others = element.others ? element.others.concat(run) : [run];
     // A directive without an outcome yet neither renders nor destroys the element, which is told all the same
     queueStructuralUpdate(element);
-    run.effect = createEffect(evaluateStructural, undefined, run, element);
+    // Registered before its first evaluation, which may throw: clearing the branch takes it off the element all the same
     addCleanup(context, run);
+    run.effect = createEffect(evaluateStructural, undefined, run, element);
   }
 }
 
@@ -807,7 +914,8 @@ function disposeStructuralRun(this: StructuralDirectiveRun): void {
   const { element } = this;
   const others = element.others as readonly StructuralDirectiveRun[];
   this.evaluation++;
-  (this.effect as Effect).dispose();
+  // No effect when its first evaluation threw
+  (this.effect as Effect | null)?.dispose();
   element.others = others.length === 1 ? null : others.filter(other => other !== this);
   queueStructuralUpdate(element);
 }
@@ -941,7 +1049,7 @@ export function _resetProperty(_context: _Context, target: Element | BindingHost
  * @param attribute - The input, by the name it is exposed with, whose value is the literal.
  */
 export function _setExposedInput(_context: _Context, element: Element, attribute: RenderElementAttribute): void {
-  updateExposedInput(element, attribute.name, attribute.value);
+  _updateExposedInput(element, attribute.name, attribute.value);
 }
 
 /**
@@ -953,7 +1061,7 @@ export function _setExposedInput(_context: _Context, element: Element, attribute
  * @param attribute - The input, by the name it is exposed with, whose value is the expression.
  */
 export function _setExpressionExposedInput(context: _Context, element: Element, attribute: RenderElementAttributeTemplateValue): void {
-  updateExposedInput(element, attribute.name, evaluate(attribute, context));
+  _updateExposedInput(element, attribute.name, evaluate(attribute, context));
 }
 
 /**
@@ -991,7 +1099,7 @@ export function _resetExposedInput(_context: _Context, element: Element, attribu
  * @param name - The name the input is exposed with.
  * @param value - The new value.
  */
-function updateExposedInput(element: Element, name: string, value: unknown): void {
+export function _updateExposedInput(element: Element, name: string, value: unknown): void {
   element instanceof CustomElement ? _exposedInputOf(element, name).set(value, INPUT_SIGNAL_SET_SYMBOL) : _keepPendingInput(element, name, value);
 }
 
@@ -1009,8 +1117,10 @@ function evaluate(attribute: RenderElementAttributeTemplateValue, context: _Cont
 
 /**
  * Updates an input of a component or of a directive: when the class of the component is defined the value is set into
- * the input signal, otherwise it is assigned to the property of the element, which `@Property` recovers once the class
- * is defined. The setters of the inputs of the templates and `renderToString` of `@xaendar/ssr` set inputs through it,
+ * the input signal, otherwise it is kept in an own property of the element, which `@Property` recovers once the class
+ * is defined. The property is defined, never assigned: an input named like a property of the native element (`title`,
+ * `hidden`, `id`, the `type` of a customized built-in) would run its setter, which writes the attribute and creates no
+ * own property, so the input kept its default and the attribute stayed. The setters of the inputs of the templates and `renderToString` of `@xaendar/ssr` set inputs through it,
  * so they check the names the same way (see `inputOf`).
  *
  * @param target - The element of the component, or the directive.
@@ -1022,8 +1132,7 @@ export function _updateInput(target: Element | BindingHost, name: string, newVal
   const input = inputOf(target, name, true);
   input
     ? input.set(newValue, INPUT_SIGNAL_SET_SYMBOL)
-    // @ts-ignore
-    : target[name] = newValue;
+    : Object.defineProperty(target, name, { value: newValue, writable: true, enumerable: true, configurable: true });
 }
 
 /**
@@ -1041,7 +1150,8 @@ export function _updateInput(target: Element | BindingHost, name: string, newVal
  */
 function updateProperty(target: Element | BindingHost, attribute: RenderElementAttribute, newValue: unknown): void {
   const { name } = attribute;
-  if (inputOf(target, name, false)) {
+  // The compiler binds the inputs it knows through their setters: checked in development only
+  if (DEV_MODE && inputOf(target, name, false)) {
     throw new Error(`"${name}" is an input of ${target.constructor.name}, bound as an attribute: an input declaring an alias is bound by its alias, and the attribute of the element is written with attr.${name}`);
   }
 
@@ -1056,8 +1166,8 @@ function updateProperty(target: Element | BindingHost, attribute: RenderElementA
  * It is the one check of the names the inputs are set by: the templates, `createComponent` and `renderToString` set
  * them through the setters of the inputs, which ask for an input (`input`), so a name that is not an input of a
  * directive, or of a component already constructed, is rejected the same way by all of them. An element whose class is
- * not a component constructed yet gets the value as a property instead: a custom element not defined yet, whose
- * `@Property` takes it once the class is defined, or one of another library. The attributes ask whether the name is an
+ * not a component constructed yet gets the value as an own property instead: a custom element not defined yet, whose
+ * `@Property` takes it once the class is defined. The attributes ask whether the name is an
  * input of the element, which a component may well not have.
  *
  * @param target - The HTML element or the directive owning the property.
@@ -1073,7 +1183,7 @@ function inputOf(target: Element | BindingHost, name: string, input: boolean): S
     return property;
   }
 
-  if (target instanceof CustomDirective || target instanceof StructuralDirective || (input && target instanceof CustomElement)) {
+  if (DIRECTIVE_CONNECT in target || target instanceof StructuralDirective || (input && target instanceof CustomElement)) {
     throw new Error(`${target.constructor.name} does not declare a property named "${name}"`);
   }
 }

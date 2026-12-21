@@ -1,0 +1,855 @@
+{
+  "Router": {
+    "summary": "The router of a document: it intercepts the navigations inside the application with the Navigation API, matches their path against the routes and exposes the URL as signals read by calling them.",
+    "description": "<p>The root creates it once per document, through <a href=\"/en/reference/api/router/provideRouter\"><code>provideRouter</code></a>; a component injects it with <code>@Inject(Router)</code>, any other node with <code>inject(node, Router)</code>. It depends on <code>@xaendar/di</code> only, never on <code>@xaendar/core</code>: its state is made of the global <code>Signal</code> of the TC39 proposal, which <code>loadSignals()</code> installs, so it works with any web component, and its getters are read as the signals of <code>@xaendar/core/signals</code> are, by calling them: a binding or an effect reading one runs again when it changes, and only then (a change of the query does not notify <code>params()</code>).</p><p>It follows the navigations of the document inside the base of the application, the folder of the <code>&lt;base href&gt;</code> of the page, else the root of its origin: the clicks on links, back and forward, the reloads and <code>navigate()</code>. A link of another origin, or out of the base, a download and the submission of a form are left to the browser. Paths are written from the root of the application, <code>/</code> being the base: with <code>&lt;base href=\"/app/\"&gt;</code>, <code>/users/42</code> is the URL <code>/app/users/42</code>.</p><p>A navigation to the current URL, path, query and fragment, is refused unless <code>force</code> asks for it; back and forward never are. A change of the query, the fragment, the parameters or the data keeps the elements the outlets show, and changes only what reads them; another route, or a forced navigation, creates them again.</p><p>With <a href=\"/en/reference/api/router/withGuards\"><code>withGuards()</code></a> the routes can be guarded: <a href=\"/en/reference/api/router/ViewRoute\"><code>canMatch</code></a>, <a href=\"/en/reference/api/router/ViewRoute\"><code>canActivate</code></a> and <a href=\"/en/reference/api/router/ViewRoute\"><code>canDeactivate</code></a> tell whether a navigation goes on, refuse it or redirect it, synchronously or not, and <a href=\"/en/reference/api/router/RedirectRoute\"><code>redirectTo</code></a> sends a path to another. A navigation refused never changes the URL nor the history (a back or forward the browser does not let prevent is taken back).</p><p>It uses the Navigation API only, with real paths: no History API fallback and no hash URLs. <code>start()</code> throws a <code>TypeError</code> in a browser without it. On the server, the root of a page <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage</code></a> renders starts it on the URL of the request: it renders that route once, guards and preloads included, and gives the page its status, its redirect and its title (see <a href=\"/en/reference/api/router/ViewRoute\"><code>status</code></a>). In the browser, its first navigation reuses what the server decided for the same URL, routes and values preloaded, when they are plain JSON: no guard nor preload runs again.</p><p>A route failing can show an error page in place of the page (<code>errorComponent</code>), with the error in <code>error()</code>; its <code>title</code> is written to <code>document.title</code>; with <a href=\"/en/reference/api/router/withViewTransitions\"><code>withViewTransitions()</code></a>, the navigations are animated. Each of these parts is a feature given to <a href=\"/en/reference/api/router/provideRouter\"><code>provideRouter</code></a>, bundled only when given.</p>",
+    "members": {
+      "url": "<p>The URL shown, from the root of the application: path, query and fragment, as in <code>/users/42?tab=posts#bio</code>. It can be given back to <code>navigate()</code>.</p>",
+      "path": "<p>The path shown, from the root of the application, with its leading <code>/</code>: <code>/users/42</code>, <code>/</code> for the base.</p>",
+      "params": "<p>The parameters of the segments of the routes matched, decoded: <code>{ id: '42' }</code> for <code>users/:id</code>. The parameters of every level are merged, the innermost route winning for a name several declare. Notifies only when a parameter changes.</p>",
+      "query": "<p>The query parameters, the first value of a repeated one: <code>{ tab: 'posts' }</code> for <code>?tab=posts</code>. Notifies only when a parameter changes.</p>",
+      "queryAll": "<p>The query parameters, every value of each, in order: <code>{ tag: ['a', 'b'] }</code> for <code>?tag=a&amp;tag=b</code>.</p>",
+      "hash": "<p>The fragment, without its <code>#</code>, empty for none.</p>",
+      "data": "<p>The data of the navigation, the <code>data</code> option of <code>navigate()</code>: kept in the state of the history entry, so back, forward and reloads give it again. <code>undefined</code> for a navigation without, a link followed, an URL typed or a bookmark. Typed <code>unknown</code>: cast it to the type the page expects, and handle its absence.</p>",
+      "matches": "<p>The routes matched, outermost first, as written in the table: empty when none matches. The routes without <code>component</code> nor <code>load</code> are in the list too.</p>",
+      "preloaded": "<p>The values the routes matched preloaded, by key: the <a href=\"/en/reference/api/router/Preloads\"><code>Preloads</code></a> of every route matched, the outermost first, the innermost winning for a key several give. Kept from the navigation that loaded them while the route stays (see <a href=\"/en/reference/api/router/Preload\"><code>Preload</code></a>); an empty object for routes without <code>preload</code>. Notifies only when a value changes.</p>",
+      "start": "<p>Starts following the navigations of the document from its current URL: <code>provideRouter</code> calls it when the root starts, and the promise of <code>provideRoot</code> waits for the one it returns, fulfilled once the classes of the routes of the current URL are loaded. A first URL out of the base shows no route, running no guard nor preload, as on the server. It throws a <code>TypeError</code> when the routes declare guards, redirects or preloads without <a href=\"/en/reference/api/router/withGuards\"><code>withGuards()</code></a>. The first URL is guarded too, its <code>navigationType</code> being <code>'initial'</code>: refused, the router shows no route; redirected, it replaces the history entry with the target; what a guard throws rejects the promise. Calling it again does nothing and returns <code>undefined</code>, as on the server without a page to render. It throws a <code>TypeError</code> in a browser without the Navigation API, after reading the URL of the document: no route matches and the outlets keep the page rendered by the server, but <code>href()</code>, <code>isActive()</code>, <code>path()</code>, <code>query()</code> and <code>hash()</code> describe the page.</p>",
+      "navigate": "<p>Navigates to a target: a path from the root of the application (<code>/users/42</code>, <code>users/42?tab=posts</code>), a path starting with <code>./</code> or <code>../</code>, resolved from the current path as the <code>href</code> of a link is, its last segment replaced (at <code>/users/42/profile</code>, <code>./posts</code> is <code>/users/42/posts</code> and <code>../43</code> is <code>/users/43</code>: the tabs of a layout link each other without knowing their prefix), or a query (<code>?tab=posts</code>) or a fragment (<code>#bio</code>) of the current path. The query comes from the target, the <code>query</code> option and the <code>queryHandling</code> (see <a href=\"/en/reference/api/router/NavigateOptions\"><code>NavigateOptions</code></a>). The promise is fulfilled with <code>'done'</code> once the target is shown, with <code>'same-url'</code> at once when the target is the current URL without <code>force</code>, with <code>'cancelled'</code> when another navigation started meanwhile, with <code>'blocked'</code> when a guard refused it and with <code>'redirected'</code> when a guard or a <code>redirectTo</code> sent it to another URL, then shown (see <a href=\"/en/reference/api/router/NavigationOutcome\"><code>NavigationOutcome</code></a>); it is rejected with what a guard throws, with the error of the loading of a route, or after ten redirects in a row, the error naming them. It throws a <code>TypeError</code> before the router starts.</p> <p>A target out of the application throws a <code>TypeError</code>: an absolute URL (<code>https://…</code>), another host (<code>\\\\host</code>), a path climbing out of the base (<code>../</code>). So a target taken from outside, as a <code>returnTo</code> of the query, never leaves the application; a redirect of a route or of a guard to such a target shows the error page. To leave the application, use <code>location.assign()</code>. <code>href()</code> throws alike.</p><p>Once the application registers its table (<a href=\"/en/reference/api/router/Register\"><code>Register</code></a>), a target matching no route is an error at compile time: see <a href=\"/en/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>.</p>",
+      "href": "<p>Makes the <code>href</code> of a link to a target, as <code>navigate()</code> makes its URL: the base of the application included, without the origin (<code>/app/users/42?tab=posts</code>). Links need nothing else: the Navigation API intercepts their clicks. A target starting with <code>./</code> or <code>../</code> reads the current path: the binding of such a link runs again when it changes. A target matching no route of the registered table is an error at compile time, as for <code>navigate()</code>.</p>",
+      "isActive": "<p>Tells whether a target is the current path, or holds it, the default: <code>/users</code> is active on <code>/users/42</code>, and <code>/</code> on every path. With <code>{ exact: true }</code>, only the same path is. The query and the fragment of the target are not compared, and the target is written as it reads (<code>/über-uns</code>) or encoded. A plain method reading <code>path()</code>: a binding calling it runs again when the path changes, for the active class or <code>aria-current</code> of a link. Checked against the registered table as an <a href=\"/en/reference/api/router/ActiveTarget\"><code>ActiveTarget</code></a>: the beginning of a route is enough.</p>",
+      "refresh": "<p>Runs the preloads of the routes shown again, keeping their elements and calling no guard: after a mutation, the page reads the new values in <code>preloaded()</code> with its form, its focus and its scroll as they are, where <code>navigate</code> with <code>force</code> creates the elements again. <code>navigating()</code> tells it meanwhile, as a <code>reload</code>. The promise answers <code>'done'</code> once the values are replaced, <code>'cancelled'</code> when a navigation began meanwhile, and rejects with what a preload throws, the page and its values kept. Nothing to load without <code>withGuards()</code>, nor while an error page is shown. With <a href=\"/en/reference/api/router/withPreloadCache\"><code>withPreloadCache()</code></a> it also forgets the values kept for back and forward. It also drops what <a href=\"/en/reference/api/router/prefetch\"><code>prefetch()</code></a> preloaded, even while an error page is shown.</p>",
+      "cancel": "<p>Stops the navigation whose guards or preloads are running, as a navigation superseding it does: it ends <code>'cancelled'</code>, the page shown staying, and a move in the history the browser already made is taken back. For a “Cancel” next to what <code>navigating()</code> shows. Answers whether a navigation was stopped: <code>false</code> when none waits for a guard or a preload, for the first URL, and without <code>withGuards()</code>.</p>",
+      "[Symbol.dispose]": "<p>Stops following the navigations of the document: <code>disposeProviders(document)</code> calls it. The links then load their pages as the browser does.</p>",
+      "navigating": "<p>The navigation the router handles, from its start to its page shown (guards, preloads and lazy routes included): a <a href=\"/en/reference/api/router/PendingNavigation\"><code>PendingNavigation</code></a>, <code>null</code> once it ends, shown, refused, failed or superseded. A navigation issued again once guarded stays the same one, notifying nothing. For a progress bar or <code>aria-busy</code>: the previous page stays meanwhile.</p>",
+      "error": "<p>What a guard, a preload or the loading of a route threw, while the router shows the <a href=\"/en/reference/api/router/ViewRoute\"><code>errorComponent</code></a> in its place; <code>undefined</code> otherwise. The error page reads it, and tells a missing resource with <a href=\"/en/reference/api/router/isNotFound\"><code>isNotFound</code></a>.</p>",
+      "title": "<p>The title of the page shown: the <code>title</code> of the innermost route matched declaring one, a function called with a <a href=\"/en/reference/api/router/TitleContext\"><code>TitleContext</code></a>; <code>undefined</code> when none does, and while an error page is shown. Written to <code>document.title</code> through <a href=\"/en/reference/api/router/withTitle\"><code>withTitle()</code></a>; here as the routes give it, for a breadcrumb.</p>"
+    },
+    "usage": {
+      "reading": {
+        "title": "Reading the URL in a page",
+        "body": "<p>A page injects the router and its template reads the parameters, the query and the data: going from <code>/users/1</code> to <code>/users/2</code>, or changing <code>?tab</code>, keeps the same element and runs again only the bindings reading what changed.</p>"
+      },
+      "links": {
+        "title": "Links and the active one",
+        "body": "<p>Links are plain <code>&lt;a href&gt;</code>: the Navigation API intercepts their clicks, so they keep working as links, opened in a new tab or read by assistive technologies. <code>href()</code> adds the base; <code>isActive()</code> gives the active class and <code>aria-current</code>, the paths below a section active with it unless <code>exact</code>. Declare <code>xd-router-outlet</code> in the <code>customElements</code> of <code>xaendar.json</code> to use it in a template.</p>"
+      },
+      "navigating": {
+        "title": "Navigating from code",
+        "body": "<p><code>queryHandling: 'merge'</code> keeps the current query and changes the parameters given, <code>null</code> removing one; <code>data</code> travels in the history entry, out of the URL; <code>force</code> navigates to the current URL, which is refused otherwise, and creates the pages again, while <code>replace</code> keeps the history from growing.</p>"
+      },
+      "typed": {
+        "title": "Typed targets",
+        "body": "<p>Once the application registers its table in <a href=\"/en/reference/api/router/Register\"><code>Register</code></a> (<code>xd new --routing</code> writes it), <code>navigate</code>, <code>href</code> and <code>isActive</code> refuse at compile time a target matching no route, and so do <code>prefetch</code>, <code>back</code> and the <code>to</code> of <code>@@routerLink</code> and <code>@@prefetch</code> in a template. A <code>string</code> computed at runtime is never checked. See <a href=\"/en/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>.</p>"
+      },
+      "guarding": {
+        "title": "Guarding a route",
+        "body": "<p>A guard is a plain function given in the routes: here a <code>canActivate</code> checks the session, reaches a service of the root with <code>context.inject</code> after an <code>await</code>, and redirects to the login page with the URL guarded in the query. While an asynchronous guard runs, the URL and the history stay as they are (a back or forward the browser does not let prevent shows its URL meanwhile, then is taken back when refused).</p>"
+      },
+      "preloading": {
+        "title": "Preloading the data of a page",
+        "body": "<p>The <code>preload</code> of a route loads what its page needs before it shows: the navigation waits, the previous page and the URL staying meanwhile, and the page reads <code>router.preloaded()</code> at its first render, already filled. See <a href=\"/en/reference/api/router/Preload\"><code>Preload</code></a>.</p>"
+      },
+      "kept": {
+        "title": "What keeps the page, what creates it again",
+        "body": "<p>A navigation changing only the query, the fragment, the parameters of the same routes or the data keeps the elements of the outlets: the page keeps its state and reads the new values from the getters. Another route matched at a depth creates the element of that depth again, and the ones below it. <code>navigate(url, { force: true })</code> and a reload the page asks for, <code>navigation.reload()</code>, create every element again.</p>"
+      },
+      "withoutCore": {
+        "title": "Without @xaendar/core",
+        "body": "<p>The router needs <code>@xaendar/di</code> and the global <code>Signal</code> only: a custom element written without Xaendar injects it from itself once connected.</p>"
+      },
+      "progress": {
+        "title": "Showing the navigation in progress",
+        "body": "<p><code>navigating()</code> is not <code>null</code> while guards, preloads or lazy routes run, the previous page still shown: enough for a progress bar, or <code>aria-busy</code> on the container of the outlet.</p>"
+      },
+      "errors": {
+        "title": "Error pages",
+        "body": "<p>A route given an <code>errorComponent</code> (or <a href=\"/en/reference/api/router/withErrorComponent\"><code>withErrorComponent()</code></a>) shows it when one of its guards, preloads or loadings throws, at the URL of the navigation, which resolves <code>'error'</code>. The error page reads <code>router.error()</code>, tells a missing resource with <a href=\"/en/reference/api/router/isNotFound\"><code>isNotFound</code></a>, and tries again with <code>force</code>.</p>"
+      },
+      "scroll": {
+        "title": "Scroll, focus and announcements",
+        "body": "<p>Once the page is shown, the router scrolls back where back, forward and reloads were, to the element of the fragment otherwise, found in the open shadow roots too (the browser looks in the document only), else to the top. The focus goes back to the document, or to the first <code>autofocus</code> element, as the browser does. With <a href=\"/en/reference/api/router/withAnnouncer\"><code>withAnnouncer()</code></a>, a polite live region tells screen readers the page shown when the path changes, or an error page shows or goes (the title of the page, given by its routes or set by the page, else the path: never the title of the page left).</p>"
+      }
+    }
+  },
+  "provideRouter": {
+    "summary": "Gives the router to the root of the application: the routes, the Router and its start.",
+    "description": "<p>Returns four providers to spread into the ones of <code>provideRoot</code>, called once: the table of the routes under <a href=\"/en/reference/api/router/ROUTES\"><code>ROUTES</code></a>, what the features give, the class <a href=\"/en/reference/api/router/Router\"><code>Router</code></a>, and an initializer calling <code>start()</code>, whose promise <code>provideRoot</code> waits for: once it is fulfilled, the classes of the routes of the current URL are loaded, lazy ones included, and the first render shows the right page.</p><p>The router does only what its features ask for, and an application bundles only the ones it gives: <a href=\"/en/reference/api/router/withGuards\"><code>withGuards()</code></a> for the guards, the redirects and the preloads of the routes (required as soon as a route declares one: the router refuses to start otherwise), <a href=\"/en/reference/api/router/withAnnouncer\"><code>withAnnouncer()</code></a>, <a href=\"/en/reference/api/router/withErrorComponent\"><code>withErrorComponent()</code></a>, <a href=\"/en/reference/api/router/withTitle\"><code>withTitle()</code></a>, <a href=\"/en/reference/api/router/withHead\"><code>withHead()</code></a> and <a href=\"/en/reference/api/router/withViewTransitions\"><code>withViewTransitions()</code></a>. Give <a href=\"/en/reference/api/router/withAnnouncer\"><code>withAnnouncer()</code></a> unless the application announces its pages itself: a navigation without a page load tells the screen readers nothing.</p>",
+    "members": {
+      "routes": "<p>The routes, as <a href=\"/en/reference/api/router/defineRoutes\"><code>defineRoutes</code></a> types them, in the order they are tried.</p>",
+      "features": "<p>The features of the router (<a href=\"/en/reference/api/router/RouterFeature\"><code>RouterFeature</code></a>), in any order; given twice, the last one wins. None by default: the router matches the routes, follows the navigations and scrolls.</p>"
+    },
+    "usage": {
+      "startup": {
+        "title": "Starting the application",
+        "body": "<p>After <code>loadSignals()</code>, the root receives the router and starts it; the outlet is defined before the shell renders one.</p>"
+      },
+      "navigationApi": {
+        "title": "The Navigation API, and the server",
+        "body": "<p>The router uses the Navigation API only, available in every current browser: in a browser without it, the initializer throws a <code>TypeError</code> and <code>provideRoot</code> rejects. On the server, without a document, it does nothing for now: the outlets render nothing there.</p>"
+      },
+      "features": {
+        "title": "Features",
+        "body": "<p>The features come after the routes, each one a function: here the guards, the announcements, the error page of the application and the template of its titles.</p>"
+      }
+    }
+  },
+  "defineRoutes": {
+    "summary": "Types a table of routes, as written.",
+    "description": "<p>Returns the routes unchanged: it only checks them against <a href=\"/en/reference/api/router/Route\"><code>Route</code></a> and keeps their literal types. The routes are compiled once per router, when it is created: nothing is done per navigation beyond the match.</p>",
+    "members": {
+      "routes": "<p>The routes, in the order they are tried.</p>"
+    },
+    "usage": {
+      "table": {
+        "title": "A table of routes",
+        "body": "<p>A home page, a lazy page with a parameter, a layout with nested routes and a not-found route, last.</p>"
+      }
+    }
+  },
+  "Register": {
+    "summary": "The routes of the application, for the types of the router: completed by declaration merging, it makes the targets checked at compile time.",
+    "description": "<p>An empty interface the application completes once, in a <code>declare module '@xaendar/router'</code> block, with <code>readonly routes: typeof routes</code>: the table given to <a href=\"/en/reference/api/router/provideRouter\"><code>provideRouter</code></a>, written with <a href=\"/en/reference/api/router/defineRoutes\"><code>defineRoutes</code></a> so that its paths keep their literal types. <code>xd new --routing</code> writes it in <code>app.routes.ts</code>. Then <code>navigate</code>, <code>href</code> and <code>isActive</code> of the <a href=\"/en/reference/api/router/Router\"><code>Router</code></a>, <a href=\"/en/reference/api/router/prefetch\"><code>prefetch</code></a>, <a href=\"/en/reference/api/router/back\"><code>back</code></a>, the <code>navigate</code> of the harness of <code>@xaendar/router/testing</code> and the <code>to</code> of <a href=\"/en/reference/api/router-directives/RouterLinkDirective\"><code>@@routerLink</code></a> and <a href=\"/en/reference/api/router-directives/PrefetchDirective\"><code>@@prefetch</code></a> refuse at compile time a target matching no route (see <a href=\"/en/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>). Nothing changes at runtime: the router never reads it.</p>",
+    "usage": {
+      "registering": {
+        "title": "Registering the table",
+        "body": "<p>The paths of the routes written once, in constants used by the table and by the types of the callbacks (<a href=\"/en/reference/api/router/RouteParams\"><code>RouteParams</code></a>); every target of the application checked against the table.</p>"
+      },
+      "unchecked": {
+        "title": "When nothing is checked",
+        "body": "<p>Without a registered table, or with a table typed <code>readonly Route[]</code>, holding a path computed at its root or made of catch-alls only (<code>**</code>, <code>:lang/**</code>), every target is accepted, as before. A path computed deeper (nested routes typed <code>readonly Route[]</code>, a <code>string</code>) takes any rest of the path below the routes above it, its nested routes included, the other routes still checked: under an <code>admin</code> route whose children are computed, <code>/admin/users/42</code> passes and <code>/nope</code> does not. An inline guard of the table whose return calls the router (<code>({ inject }) =&gt; inject(Router).isActive('/admin') || '/login'</code>, with an expression or a block body) makes the type of the table depend on itself: TypeScript reports it (<code>TS2502</code>, plus <code>TS7022</code> and <code>TS7024</code> under <code>noImplicitAny</code>, which <code>strict</code> turns on) and types the table <code>any</code>, which checks nothing. Annotate the return of the guard (<code>({ inject }): GuardResult =&gt; …</code>) or declare it with its type (<code>const guard: CanActivate&lt;typeof ADMIN&gt; = …</code>): declared apart without a type, it stays circular.</p>"
+      }
+    }
+  },
+  "RegisteredRoutes": {
+    "summary": "The table of <code>Register</code>, or any table when none is registered.",
+    "description": "<p>The default <code>Routes</code> of <a href=\"/en/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>, <a href=\"/en/reference/api/router/ActiveTarget\"><code>ActiveTarget</code></a> and <a href=\"/en/reference/api/router/RoutePattern\"><code>RoutePattern</code></a>: <code>typeof routes</code> once the application registers it in <a href=\"/en/reference/api/router/Register\"><code>Register</code></a>, else <code>readonly Route[]</code>, against which every target passes.</p>"
+  },
+  "RouteTarget": {
+    "summary": "A target checked against the routes: its own literal type when it matches one, else a type naming it, which the target is not assignable to.",
+    "description": "<p>The type of the target of <code>navigate</code> and <code>href</code> of the <a href=\"/en/reference/api/router/Router\"><code>Router</code></a>, of <a href=\"/en/reference/api/router/prefetch\"><code>prefetch</code></a>, of <a href=\"/en/reference/api/router/back\"><code>back</code></a> and of the <code>to</code> of <code>@@routerLink</code> and <code>@@prefetch</code>, each generic over it (<code>&lt;const Target extends string&gt;</code>): the target is inferred as its literal and compared with the paths of the routes of <a href=\"/en/reference/api/router/RegisteredRoutes\"><code>RegisteredRoutes</code></a>, segment by segment, its slashes, query and fragment set aside. A <code>:name</code> segment takes any segment, a <code>**</code> every segment left; a route with nested routes matches its own path, a route without them and a redirect only their whole path. A target matching none gives the type <code>No route matches \"/user/42\"</code>, which the error of the compiler shows.</p><p>A segment computed with a template literal (<code>`/users/${id}`</code>) fills a parameter. A <code>string</code> is never checked: a target read at runtime, which the router still keeps in the application (a target out of it throws).</p>",
+    "usage": {
+      "checked": {
+        "title": "In the templates",
+        "body": "<p>The compiler type-checks a static attribute value as its literal and infers the <code>const</code> type parameter of a directive from it: <code>&lt;a @@routerLink(to=\"/user/42\")&gt;</code> is an error of the template, as the call would be.</p>"
+      },
+      "limits": {
+        "title": "What is not checked",
+        "body": "<p>Never checked: a <code>string</code>, a query (<code>?…</code>), a fragment (<code>#…</code>), a target starting with a dot segment (<code>./</code>, <code>../</code>, <code>.</code>, <code>..</code>), the empty target, and every target when no table is registered, a path is computed at its root or every route is a catch-all (<code>**</code>, <code>:lang/**</code>). A path computed deeper (nested routes typed <code>readonly Route[]</code>) takes any rest of the path below the routes above it, the other routes still checked. A <code>${string}</code> stands for one segment, though at runtime it may hold a <code>/</code> or nothing; a static segment is compared as written, so <code>/über-uns</code> does not match a route written <code>%C3%BCber-uns</code>, though the router matches both. The targets of redirects (<code>redirectTo</code>, the string or <a href=\"/en/reference/api/router/RedirectCommand\"><code>RedirectCommand</code></a> a guard answers) stay <code>string</code>: <a href=\"/en/reference/api/router/testing/checkLinks\"><code>checkLinks</code></a> checks them in a spec.</p>"
+      }
+    }
+  },
+  "ActiveTarget": {
+    "summary": "The target of <code>isActive</code>, checked as <code>RouteTarget</code> is, the beginning of a route being enough.",
+    "description": "<p>As <a href=\"/en/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>, but a target matching the beginning of a route passes: <code>/docs</code> is accepted for a route <code>docs/:page</code>, as <code>isActive('/docs')</code> is true on its pages unless <code>exact</code>. A target no route begins with gives the type <code>No route matches \"…\"</code>; what is never checked is the same.</p>"
+  },
+  "RoutePattern": {
+    "summary": "The paths of the routes of a table from the root, joined.",
+    "description": "<p>Each route as a path from the root, the paths of the routes above it joined, without their slashes: <code>users/:id</code>, <code>users/:id/edit</code>, <code>:lang/guide/**</code>, the routes holding nested routes and the redirects included. The patterns matching every path (<code>**</code>, <code>:lang/**</code>) are left out: checked against them, every target would pass. A path computed below the root is written <code>${string}</code> (<code>admin/${string}</code>), any rest of the path. <code>string</code> when nothing is checked: no table registered, a path computed at its root, catch-alls only. For a helper of the application mapping the routes; the targets are checked by <a href=\"/en/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>.</p>"
+  },
+  "RouteParams": {
+    "summary": "The parameters of a path, by the names of its segments.",
+    "description": "<p>For a path from the root (<code>:lang/users/:id</code>, the paths of the routes above joined), a record of its <code>:name</code> segments, plus <code>**</code> for the segments a <code>**</code> takes: <code>{ readonly lang: string; readonly id: string }</code>. Any record for <code>string</code>. The type of <code>params</code> in <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> and <a href=\"/en/reference/api/router/TitleContext\"><code>TitleContext</code></a>, so of the guards, the preloads and the titles typed with the path of their route: <code>CanActivate&lt;'users/:id'&gt;</code>, <code>Preload&lt;User, typeof USER&gt;</code>, <a href=\"/en/reference/api/router/RouteTitle\"><code>RouteTitle</code></a>.</p>",
+    "usage": {
+      "callbacks": {
+        "title": "Callbacks typed by their path",
+        "body": "<p>The path is the one from the root: a route <code>users/:id</code> nested under <code>:lang</code> is typed <code>:lang/users/:id</code> to read <code>lang</code>. Keep it in a constant used by the table and by the type: written twice, an explicit <code>Path</code> can drift from the route's (renamed in the table, nested under a new parent), and the callback would read parameters the route no longer gives without any error, since a callback typed for one path is accepted in any route.</p>"
+      }
+    }
+  },
+  "Route": {
+    "summary": "A route of the table: a route showing an element, or a redirect to another path.",
+    "description": "<p>Routes are data: a <a href=\"/en/reference/api/router/ViewRoute\"><code>ViewRoute</code></a> shows an element, holds routes nested in it, or both; a <a href=\"/en/reference/api/router/RedirectRoute\"><code>RedirectRoute</code></a> sends the paths it matches to another one. A path matches the first route, in the order of the table, whose segments match its beginning and whose nested routes match the rest, or which has no segment left: a route with nested routes matches alone too, its outlet then empty. A route without <code>component</code> nor <code>load</code> shows nothing itself: its nested routes are shown by the outlet of its depth, which groups routes under a common prefix.</p><p>Every route takes <a href=\"/en/reference/api/router/CanMatch\"><code>canMatch</code></a> guards, and a route showing an element <a href=\"/en/reference/api/router/CanActivate\"><code>canActivate</code></a> and <a href=\"/en/reference/api/router/CanDeactivate\"><code>canDeactivate</code></a> ones: arrays of plain functions, called in order, the first answer that is not <code>true</code> winning. A change of the query or the fragment alone calls no guard; <code>force</code> and the reloads call every guard again.</p>",
+    "usage": {
+      "matching": {
+        "title": "Matching",
+        "body": "<p><code>/admin</code> matches <code>admin</code> and its nested route <code>''</code>; <code>/admin/logs/error</code> gives <code>{ level: 'error' }</code>; <code>/nope</code> falls through to <code>**</code>.</p>"
+      },
+      "layouts": {
+        "title": "Layouts",
+        "body": "<p>The element of a route with nested routes holds an outlet of its own: it stays while the path stays below its route, and only its outlet changes its page.</p>"
+      },
+      "guards": {
+        "title": "Guards",
+        "body": "<p>A guard answers <code>true</code> to let the navigation go on, <code>false</code> to refuse it, or a redirect: a target, as <code>router.navigate</code> takes it, or a <a href=\"/en/reference/api/router/RedirectCommand\"><code>RedirectCommand</code></a>. It may answer with a promise: the router waits for it.</p>"
+      },
+      "redirects": {
+        "title": "Redirects",
+        "body": "<p>A <code>redirectTo</code> is written from the root of the application, its <code>:name</code> segments filled from the match; it keeps the query, the fragment and the data of the navigation unless the target has its own query or fragment.</p>"
+      }
+    }
+  },
+  "ViewRoute": {
+    "summary": "A route showing an element, or holding routes nested in it, with its guards.",
+    "description": "<p>The routes of the table that are not redirects: a path, the element of the route (<code>component</code>, or <code>load</code> for a lazy one), the routes nested in it and the guards. Its <code>redirectTo</code> is <code>never</code>, which tells it apart from a <a href=\"/en/reference/api/router/RedirectRoute\"><code>RedirectRoute</code></a>.</p>",
+    "members": {
+      "path": "<p>The segments matched, separated by <code>/</code>, relative to the parent route: <code>''</code> for none, <code>:name</code> for a parameter, read decoded in <code>router.params()</code>, <code>**</code> for every segment left, the not-found route, last of its list, which <code>router.params()['**']</code> gives decoded and joined by <code>/</code> (<code>docs/**</code> at <code>/docs/guide/intro</code>: <code>guide/intro</code>). A static segment is written as it reads (<code>über-uns</code>) or as the browser writes it in the URL (<code>%C3%BCber-uns</code>): both match.</p>",
+      "canMatch": "<p>Called in order when a navigation reaches the route, the first answer that is not <code>true</code> stopping them: <code>false</code> makes the router try the routes after this one, as if its path did not match. For two pages on the same path, a feature flag, a route hidden behind the not-found one. Called for every navigation to a new path reaching the route, a change of the parameters of the same route included (see <a href=\"/en/reference/api/router/CanMatch\"><code>CanMatch</code></a>).</p>",
+      "prerender": "<p><code>false</code> leaves the route, and the routes nested in it, out of the pages <code>xd prerender</code> writes when it reads the table (<code>\"prerender\": true</code> in <code>xaendar.json</code>): a page of the signed-in user, which a file written once cannot hold. The router never reads it, and a path listed in <code>xaendar.json</code> is written whatever it says.</p>",
+      "component": "<p>The class of the element the outlet creates for the route, with <code>new</code>: a custom element already defined, written with Xaendar or not.</p>",
+      "load": "<p>Loads the class of the element the first time a navigation matches the route, once, the loading shared by the navigations meanwhile: the navigation ends once it is loaded, so the outlet shows the previous page until then. A rejection rejects the promise of <code>navigate()</code>. It is loaded after the guards: a route refused never downloads its code.</p>",
+      "children": "<p>The routes nested in this one, matched by the segments following its own and shown by an outlet in its element: the outlet of the next depth.</p>",
+      "providers": "<p>The values the route provides, with <a href=\"/en/reference/api/router/withRouteProviders\"><code>withRouteProviders()</code></a>, to its element, to the routes nested in it and to what they render, and to its guards and preloads, written as the providers of a class (see <a href=\"/en/reference/api/di/Provider\"><code>Provider</code></a>): created the first time they are injected, they live while the route stays matched, whatever the parameters, the query or a navigation with <code>force</code>, and are disposed of once the navigation leaving it is shown. A route without element shares them between the routes nested in it. A <code>value</code> is shared by every navigation and every request on the server: give mutable state with a class or a <code>factory</code>.</p>",
+      "canActivate": "<p>Called in order before a navigation enters the route, that is when it was not shown (or with <code>force</code> and the reloads): the first answer that is not <code>true</code> refuses or redirects the navigation. The guards of the routes entered run the outermost first (see <a href=\"/en/reference/api/router/CanActivate\"><code>CanActivate</code></a>).</p>",
+      "canDeactivate": "<p>Called in order before a navigation leaves the route, with the element the outlet shows for it: the first answer that is not <code>true</code> refuses or redirects the navigation. The guards of the routes left run the innermost first, before the <code>canActivate</code> of the routes entered (see <a href=\"/en/reference/api/router/CanDeactivate\"><code>CanDeactivate</code></a>).</p>",
+      "preload": "<p>The values loaded before the page shows, by key: each <a href=\"/en/reference/api/router/Preload\"><code>Preload</code></a> receives the <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> of the navigation and answers the value, at once or with a promise. They run after every guard, all at once, and the page reads them with <code>router.preloaded()</code>.</p>",
+      "preloadOn": "<p>What of the query the preloads of the route depend on: the keys whose values, all of them in their order, make them run again when they change (<code>['page', 'sort']</code>), or <code>true</code> for any change of the query. Only the preloads of this route run again: its element is kept, no guard is called and the other routes keep their values. Never for the fragment.</p>",
+      "preloadKeep": "<p>How long the values the route preloaded are reused by a move back or forward in the history to the entry that showed them, with <a href=\"/en/reference/api/router/withPreloadCache\"><code>withPreloadCache()</code></a>: the milliseconds since they were loaded (<code>5 * 60_000</code>), or <code>true</code> while the entry is in the history. Without it, or past it, a move in the history preloads them again; the guards run in every case.</p>",
+      "errorComponent": "<p>The class of the element shown in place of the route, and of the routes nested in it, when one of their guards, preloads or loadings throws: the navigation goes on to its URL and the element reads <code>router.error()</code>. The innermost route declaring one wins, from the route failing outwards; else the one of <a href=\"/en/reference/api/router/withErrorComponent\"><code>withErrorComponent()</code></a>; else the navigation fails. A route without <code>component</code> shows it in the outlet its nested routes use.</p>",
+      "title": "<p>The title of the page, written to <code>document.title</code> once shown: a string, or a <a href=\"/en/reference/api/router/RouteTitle\"><code>RouteTitle</code></a> function of the <a href=\"/en/reference/api/router/TitleContext\"><code>TitleContext</code></a> (the parameters, the query, the values preloaded). The innermost route declaring one wins. A route without one, and an error page, show the title the document had before the router wrote any, the one of <code>index.html</code>, never the title of the page left; a title the page set itself stays. Where the server wrote the title of the first page into the document (an application rendered on the server), the one of <code>index.html</code> is no longer known and such a route leaves the title empty: give every route a title there.</p>",
+      "status": "<p>The status of the response of the page rendered on the server: <code>404</code> for a <code>**</code> route showing a page not found, <code>410</code> for a page removed. The innermost route matched declaring one wins; <code>200</code> by default. A redirect answers <code>302</code>, a guard refusing <code>403</code>, an error page <code>404</code> for <a href=\"/en/reference/api/router/notFound\"><code>notFound()</code></a> and <code>500</code> for another error. The browser never reads it.</p>",
+      "meta": "<p>Data the route carries for the application, never read by the router: a breadcrumb, roles, a layout. Typed by completing <a href=\"/en/reference/api/router/RouteMeta\"><code>RouteMeta</code></a>, read from <code>router.matches()</code>.</p>",
+      "headers": "<p>The headers of the response of the page rendered on the server, such as <code>Cache-Control</code> or <code>X-Robots-Tag</code>: the ones of every route shown, the innermost winning for a name declared twice, whatever its case (the names are given in lowercase); the ones the server entry sets itself win over them. <code>Vary</code> and <code>Set-Cookie</code> hold a list and add up instead: the fields of <code>Vary</code> the entry, every route shown and the guards give are united (once each, <code>*</code> alone when one gives it), and every cookie is sent. None for an error page, a redirect or a navigation refused. Never <code>Content-Type</code> nor <code>Location</code>, which the server writes itself: see <a href=\"/en/reference/api/router/RouteHeaders\"><code>RouteHeaders</code></a>. The browser never reads them; <code>xd prerender</code> records them, without <code>Set-Cookie</code>, for the server.</p>"
+    },
+    "usage": {
+      "table": {
+        "title": "In a table",
+        "body": "<p>A page, a lazy page, a layout with its nested routes and the not-found route: every route of this table is a <code>ViewRoute</code>.</p>"
+      },
+      "preload": {
+        "title": "Loading the data first",
+        "body": "<p>A route preloading the user of its page: the navigation waits for it, then the page reads it in <code>router.preloaded()</code>. See <a href=\"/en/reference/api/router/Preload\"><code>Preload</code></a>.</p>"
+      },
+      "providers": {
+        "title": "Services of a section",
+        "body": "<p>One <code>AdminStore</code> for the pages below <code>/admin</code>, read by the guard of the route too: it lives while the user moves between them and is disposed of once a page out of the section is shown. See <a href=\"/en/reference/api/router/withRouteProviders\"><code>withRouteProviders()</code></a>.</p>"
+      },
+      "errors": {
+        "title": "An error page",
+        "body": "<p>The preload throws <a href=\"/en/reference/api/router/notFound\"><code>notFound</code></a> for a user that does not exist; any other error (the network) shows the same page, which tells them apart.</p>"
+      },
+      "titles": {
+        "title": "Titles and meta",
+        "body": "<p>A title can read what the route preloaded; the template of <a href=\"/en/reference/api/router/withTitle\"><code>withTitle()</code></a> adds the name of the site. The <code>meta</code> is typed by completing <code>RouteMeta</code>.</p>"
+      }
+    }
+  },
+  "RedirectRoute": {
+    "summary": "A route redirecting the paths it matches, whole, to another one.",
+    "description": "<p>It matches the whole path only, never the beginning of a longer one: <code>{ path: '', redirectTo: '/home' }</code> redirects <code>/</code> alone. It shows nothing, has no nested route and takes no guard but <a href=\"/en/reference/api/router/CanMatch\"><code>canMatch</code></a>. The navigation then goes to the target, guarded as any, and <code>router.navigate</code> resolves <code>'redirected'</code>; past ten redirects in a row, it rejects with an error naming them.</p>",
+    "members": {
+      "path": "<p>The segments matched, as for a <a href=\"/en/reference/api/router/ViewRoute\"><code>ViewRoute</code></a>, all of the path left: <code>:name</code> for a parameter, given to <code>redirectTo</code>.</p>",
+      "canMatch": "<p>Called in order before the redirect: <code>false</code> makes the router try the routes after this one.</p>",
+      "prerender": "<p><code>false</code> leaves the route, and the routes nested in it, out of the pages <code>xd prerender</code> writes when it reads the table (<code>\"prerender\": true</code> in <code>xaendar.json</code>): a page of the signed-in user, which a file written once cannot hold. The router never reads it, and a path listed in <code>xaendar.json</code> is written whatever it says.</p>",
+      "redirectTo": "<p>The path navigated to instead, from the root of the application (one starting with <code>./</code> or <code>../</code> is resolved from the path redirected, as the <code>href</code> of a link: <code>{ path: 'users/:id/me', redirectTo: './profile' }</code>): its <code>:name</code> segments take the parameters matched, encoded (<code>'/users/:id'</code>), and a <code>**</code> segment takes the rest a <code>**</code> of the path matched, as the URL writes it: <code>{ path: 'blog/**', redirectTo: '/news/**' }</code> moves a whole section. It keeps the query, the fragment and the data of the navigation, unless it has its own query or fragment.</p>",
+      "status": "<p>The status of the response redirecting, on the server (see <a href=\"/en/reference/api/router/RedirectStatus\"><code>RedirectStatus</code></a>): <code>301</code> or <code>308</code> for a path moved for good, <code>302</code> by default. Through several redirects in a row the response keeps a status only when all of them ask for the same. The browser never reads it.</p>"
+    },
+    "usage": {
+      "examples": {
+        "title": "Redirecting",
+        "body": "<p>The root to a page, an old path to a new one with its parameter, a path to another with a query of its own.</p>"
+      }
+    }
+  },
+  "CanMatch": {
+    "summary": "A guard telling whether a route matches.",
+    "description": "<p>Called with the <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> of the navigation, whose <code>params</code> hold the parameters of the routes matched so far, the guarded one included. <code>false</code> makes the router try the routes after it, as if its path did not match: two pages on the same path, a feature flag, a route hidden behind the not-found one; a redirect ends the match. It runs for every navigation to a new path reaching the route, a change of the parameters of the same route included, never for a change of the query or the fragment alone. A route it refuses is never loaded.</p><p>Typed with the path of its route from the root, <code>CanMatch&lt;':lang/users/:id'&gt;</code>, it reads its <code>params</code> by name (<a href=\"/en/reference/api/router/RouteParams\"><code>RouteParams</code></a>), and is accepted in the routes all the same: its parameters are bivariant.</p>",
+    "usage": {
+      "samePath": {
+        "title": "Two pages on the same path",
+        "body": "<p>An administrator and a user each get their own dashboard on <code>/dashboard</code>; a feature turned off falls through to the not-found route.</p>"
+      }
+    }
+  },
+  "CanActivate": {
+    "summary": "A guard telling whether a navigation enters a route.",
+    "description": "<p>Called with the <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> of the navigation when the route was not shown, or with <code>force</code> and the reloads: the guards of the routes entered run the outermost first, after the <code>canDeactivate</code> of the routes left. It answers a <a href=\"/en/reference/api/router/GuardResult\"><code>GuardResult</code></a>, at once or with a promise; the first answer that is not <code>true</code> wins.</p><p>Typed with the path of its route from the root, <code>CanActivate&lt;'users/:id'&gt;</code>, it reads its <code>params</code> by name (<a href=\"/en/reference/api/router/RouteParams\"><code>RouteParams</code></a>), and is accepted in the routes all the same: its parameters are bivariant.</p>",
+    "usage": {
+      "signedIn": {
+        "title": "Signed-in users only",
+        "body": "<p>The guard checks the session, then redirects to the login page with the URL guarded in the query, or answers synchronously from a service of the root.</p>"
+      }
+    }
+  },
+  "CanDeactivate": {
+    "summary": "A guard telling whether a navigation leaves a route, called with its element.",
+    "description": "<p>Called with the element the outlet shows for the route, <code>undefined</code> for a route showing none or before its outlet shows it, and the <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> of the navigation. The guards of the routes left run the innermost first, before the <code>canActivate</code> of the routes entered. Typed for the class of its page, <code>CanDeactivate&lt;EditorPageComponent&gt;</code>, it is accepted in the routes all the same: its parameters are bivariant. Its second type parameter, the path of the route from the root (<code>CanDeactivate&lt;EditorPageComponent, 'posts/:id/edit'&gt;</code>), types <code>from.params</code>, the parameters of the route left; <code>params</code> are the destination's.</p><p>Leaving the document, an URL typed or another site, is not guarded: <code>beforeunload</code> is the application's.</p>",
+    "usage": {
+      "unsaved": {
+        "title": "Unsaved changes",
+        "body": "<p>An asynchronous guard asks before leaving an editor with changes: while the dialog is open, the URL and the history do not change (a back the browser does not let prevent shows its URL meanwhile, then is taken back). Confirmed, the router issues the navigation again; refused, nothing happened.</p>"
+      }
+    }
+  },
+  "GuardContext": {
+    "summary": "What a guard is called with: the navigation, the route and the means to reach the services of the root.",
+    "description": "<p>One object per guard called, describing the navigation guarded: its destination, where it comes from, its type and the route the guard is declared on, plus <code>inject</code> and an <code>AbortSignal</code>.</p><p>Its type parameters, the paths from the root of the route guarded and of the route shown when the navigation started (<code>GuardContext&lt;'users/:id'&gt;</code>), name the keys of <code>params</code> and <code>from.params</code> (<a href=\"/en/reference/api/router/RouteParams\"><code>RouteParams</code></a>): any record by default. The guards and the preloads take the first one as their own <code>Path</code>.</p>",
+    "members": {
+      "url": "<p>The URL the navigation goes to, from the root of the application: path, query and fragment.</p>",
+      "path": "<p>Its path, from the root of the application.</p>",
+      "params": "<p>The parameters of its routes, decoded. In a <code>canMatch</code>, only the ones of the routes matched so far, the guarded one included. Named by the <code>Path</code> the context is typed with: <code>params.id</code> for <code>'users/:id'</code>.</p>",
+      "query": "<p>Its query parameters, the first value of a repeated one.</p>",
+      "data": "<p>The data of the navigation, as <code>router.data()</code> will give it.</p>",
+      "from": "<p>The URL shown when the navigation started, its path and its parameters: <code>/</code> and no parameter for the first URL. Its parameters named by <code>FromPath</code>.</p>",
+      "navigationType": "<p>The type of the navigation, as the Navigation API tells it (<code>push</code>, <code>replace</code>, <code>reload</code>, <code>traverse</code>), and <code>'initial'</code> for the URL the page opens on.</p>",
+      "route": "<p>The route the guard is declared on, as written in the table.</p>",
+      "matches": "<p>The routes the destination matches, the outermost first, as <code>router.matches()</code> will give them once shown: one guard on the route of a layout reads there what the pages below ask for, in their <a href=\"/en/reference/api/router/RouteMeta\"><code>meta</code></a> (<code>matches.every(route =&gt; !route.meta?.role || session.has(route.meta.role))</code>). In a <code>canMatch</code>, whose routes below are not matched yet, the routes down to the guarded one; in a <code>canDeactivate</code>, the routes the navigation goes to.</p>",
+      "inject": "<p>Injects a value the root of the document gives (<code>provideRoot</code>), at any time, after an <code>await</code> too (see <a href=\"/en/reference/api/router/GuardInject\"><code>GuardInject</code></a>). Never the providers of an element: a guard is called by the router, not by an element. Never call <code>inject(token)</code> of <code>@xaendar/di</code> in a guard: it works only while a provider creates a value, and throws there.</p>",
+      "signal": "<p>Aborted when a newer navigation supersedes this one before the guard answers: the router then ignores its answer. Give it to a <code>fetch</code> to stop it.</p>",
+      "request": "<p>On the server, the request being rendered, as the entry gives it to <code>renderPage</code> (<code>options.request</code>): its cookies and its headers, to decide for the user asking. <code>undefined</code> in the browser, and on the server when the entry gives none. A value depending on the request is read from here, never from a provider of the root: on a server the root is created once per process.</p>",
+      "response": "<p>On the server, the response of the page being rendered, a <a href=\"/en/reference/api/router/PageResponse\"><code>PageResponse</code></a>: the headers to send with it (<code>Set-Cookie</code>, <code>Vary</code>) and its status. <code>undefined</code> in the browser, where a page has no response.</p>"
+    },
+    "usage": {
+      "injecting": {
+        "title": "Reaching the services",
+        "body": "<p><code>inject</code> and <code>signal</code> destructured from the context: the session request stops when another navigation starts, and the service of the root is injected after the <code>await</code>.</p>"
+      },
+      "responding": {
+        "title": "Answering from a guard or a preload",
+        "body": "<p>A guard renewing the cookie of the session with the page it lets render, and a preload giving the error page of its route another status than the one of <code>notFound()</code>. Both test <code>response</code>, <code>undefined</code> in the browser.</p>"
+      }
+    }
+  },
+  "PageResponse": {
+    "summary": "The response of a page rendered on the server, which its guards and its preloads write: headers and status.",
+    "description": "<p>The type of <code>context.response</code> of a <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a>, one per page rendered, shared by every guard and preload of the navigation, the ones of a redirect followed included. What it holds is sent whatever the page answered: the page of a route, its error page, a redirect or a navigation refused. An error no error page shows rejects the rendering instead: the server answers by itself, and nothing of the response is sent. In the browser there is none.</p>",
+    "members": {
+      "status": "<p>The status of the response, <code>undefined</code> until a guard or a preload sets it. It wins over what the router would answer (the <code>status</code> of a route, 404 or 500 of an error page, 403 of a navigation refused), never over the one the entry set on the page. A redirect keeps its own status, the one of its <code>RedirectCommand</code> or of its <code>redirectTo</code> route (302 by default).</p>",
+      "headers": "<p>The headers to send, a Fetch <code>Headers</code>: <code>set</code>, <code>append</code>, <code>delete</code>. They win over the <code>headers</code> of the routes shown, never over the ones the entry wrote on the page. <code>Vary</code> and <code>Set-Cookie</code> add up instead: <code>append('vary', 'Cookie')</code> on a route varying with <code>Accept-Language</code> answers <code>Accept-Language, Cookie</code>, and a cookie appended is sent beside the ones of the routes and of the entry; <code>content-type</code> and <code>location</code>, which the server writes itself, are never sent from here. Each <code>Set-Cookie</code> appended is sent as a header of its own: the <code>headers</code> of the <a href=\"/en/reference/api/common/RenderedPage\"><code>RenderedPage</code></a> hold them as an array.</p>"
+    },
+    "usage": {
+      "responding": {
+        "title": "Answering from a guard or a preload",
+        "body": "<p>A guard renewing the cookie of the session with the page it lets render, and a preload giving the error page of its route another status than the one of <code>notFound()</code>. Both test <code>response</code>, <code>undefined</code> in the browser.</p>"
+      }
+    }
+  },
+  "GuardInject": {
+    "summary": "Injects into a guard a value the root of the document gives.",
+    "description": "<p>The type of <code>context.inject</code>: it takes a token and the options of <code>inject</code> of <code>@xaendar/di</code>, <code>optional</code> (<code>undefined</code> when no provider gives the token) and <code>merge</code> (the values of an array token, every provider's), and reads the providers of the root only (<code>provideRoot</code>), never the ones of an element. Unlike <code>inject(token)</code> of <code>@xaendar/di</code>, valid only while a provider creates a value, it works at any time, after an <code>await</code> too.</p>"
+  },
+  "GuardResult": {
+    "summary": "What a guard answers: go on, refuse, or redirect.",
+    "description": "<p><code>true</code> lets the navigation go on, to the next guard; <code>false</code> refuses it, and <code>router.navigate</code> resolves <code>'blocked'</code>; a string redirects to a target as <code>router.navigate</code> takes it, a path from the root of the application, or <code>?…</code> and <code>#…</code> relative to the URL guarded, the data of the navigation dropped; a <a href=\"/en/reference/api/router/RedirectCommand\"><code>RedirectCommand</code></a> redirects with options. A guard may answer a promise of it (see <a href=\"/en/reference/api/router/MaybeAsync\"><code>MaybeAsync</code></a>); a redirect is guarded in turn, up to ten in a row.</p>"
+  },
+  "RedirectCommand": {
+    "summary": "A redirect a guard asks for, with the options of the navigation.",
+    "description": "<p>The target and the options <code>query</code>, <code>queryHandling</code>, <code>data</code> and <code>replace</code> of <a href=\"/en/reference/api/router/NavigateOptions\"><code>NavigateOptions</code></a>. A string answer drops the data of the navigation; <code>options.data</code> sets the data of the redirect. The redirect replaces the history entry when <code>replace</code> asks for it, or when the navigation guarded did. A command with <code>url</code> in place of <code>path</code> is an <a href=\"/en/reference/api/router/ExternalRedirect\"><code>ExternalRedirect</code></a>, out of the application.</p>",
+    "members": {
+      "path": "<p>The target: a path from the root of the application, or a query (<code>?…</code>) or a fragment (<code>#…</code>) of the URL guarded.</p>",
+      "options": "<p>The query added and its handling, the data of the redirect, and whether it replaces the current history entry.</p>",
+      "status": "<p>The status of the response redirecting, on the server: <code>302</code> by default (see <a href=\"/en/reference/api/router/RedirectStatus\"><code>RedirectStatus</code></a>).</p>"
+    },
+    "usage": {
+      "login": {
+        "title": "Back after the login",
+        "body": "<p>The URL guarded travels in the query of the login page, which navigates back to it once signed in.</p>"
+      }
+    }
+  },
+  "ExternalRedirect": {
+    "summary": "A redirect out of the application a guard asks for: the page of an identity provider, a path the server answers.",
+    "description": "<p>Only a command a guard writes leaves the application: a string answer and the <code>path</code> of a <code>RedirectCommand</code> stay paths of the application whatever they hold, so a target taken from the URL (<code>returnTo</code>) is never an open redirect. On the server the response redirects there, with its <code>Location</code>; in the browser the document navigates there and <code>router.navigate</code> resolves <code>'redirected'</code>. Nothing else of the navigation runs: no other guard, no preload. A URL that is not absolute, or neither <code>http:</code> nor <code>https:</code>, fails the navigation with a <code>TypeError</code>, as a guard throwing does.</p>",
+    "members": {
+      "url": "<p>The absolute URL, <code>http:</code> or <code>https:</code>: another origin, or a path of this one the server answers, written with its origin.</p>",
+      "status": "<p>The status of the response redirecting, on the server: <code>302</code> by default (see <a href=\"/en/reference/api/router/RedirectStatus\"><code>RedirectStatus</code></a>).</p>"
+    },
+    "usage": {
+      "provider": {
+        "title": "Signing in elsewhere",
+        "body": "<p>The guard reads the session from the request on the server, from the document in the browser, and sends who has none to the identity provider.</p>"
+      }
+    }
+  },
+  "RedirectStatus": {
+    "summary": "The status of a response redirecting, on the server.",
+    "description": "<p><code>301</code> and <code>308</code> for a page moved for good, which browsers and crawlers remember; <code>302</code>, the default, <code>303</code> and <code>307</code> for now. <code>307</code> and <code>308</code> keep the method of the request. Read on the server only: in the browser a redirect is a navigation.</p>"
+  },
+  "Preload": {
+    "summary": "Loads a value a route needs before its page shows: the navigation waits for it.",
+    "description": "<p>A function given in the <code>preload</code> of a route, under the key the page reads in <code>router.preloaded()</code>. Called with the <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> of the navigation (the parameters, the query, the data, <code>inject</code> for the services of the root, the <code>signal</code> aborted when another navigation supersedes this one) once every guard let the navigation go, on the final URL of the redirects only: a route refused or redirected preloads nothing. It answers the value at once, and the navigation stays synchronous, or a promise: the navigation then waits, the previous page and the URL staying as they are. All the preloads of a navigation run at once, those of a route and those of the routes nested in it: one needing what a route above it preloads asks for it with its second argument, <code>parent()</code>.</p><p>It loads before the page, as the <code>resolve</code> of other routers; loading ahead, when a link is hovered, is <a href=\"/en/reference/api/router/prefetch\"><code>prefetch()</code></a>, which may call it earlier.</p><p>Typed with the path of its route from the root, <code>Preload&lt;User, 'users/:id'&gt;</code>, it reads <code>params.id</code> by name (<a href=\"/en/reference/api/router/RouteParams\"><code>RouteParams</code></a>), and is accepted in the routes all the same: its parameters are bivariant. Keep the path in a constant used by the route too, so that the two never drift apart.</p>",
+    "usage": {
+      "loading": {
+        "title": "Loading the user of the page",
+        "body": "<p>The preload injects the service, passes it the <code>signal</code> so that a superseded navigation aborts the request, and handles the failure itself, showing the page with <code>null</code>.</p>"
+      },
+      "parent": {
+        "title": "Reading what a route above preloads",
+        "body": "<p><code>parent()</code>, the second argument, answers a promise of the values of the routes above, merged by key as <code>router.preloaded()</code> merges them, the ones kept from the page shown included: <code>const { user } = await parent()</code>. It rejects with what one of those preloads threw. Call it as late as possible: what the preload starts before the <code>await</code> runs along with the routes above, what comes after waits for them.</p>"
+      },
+      "rerun": {
+        "title": "When it runs again",
+        "body": "<p>A route entered runs its preloads. A route that stays runs them again only when the parameters of its path, or of its parents', change (<code>/users/1</code> to <code>/users/2</code>), with <code>force</code> and on a reload; a change of the query or of the fragment alone keeps the values, as does a route whose own parameters stay while a nested route changes. A value equal to the previous one notifies nobody.</p>"
+      },
+      "errors": {
+        "title": "Errors",
+        "body": "<p>A preload throwing, or whose promise rejects, shows the <code>errorComponent</code> of its route, or of the closest route holding it that declares one, or the one of <a href=\"/en/reference/api/router/withErrorComponent\"><code>withErrorComponent()</code></a>: the navigation goes on to its URL and resolves <code>'error'</code>. Without any, it is refused as a guard throwing is: <code>navigate()</code> rejects with the error, the error of a link is reported (<code>reportError</code>), a move in the history is taken back, and the error of the first URL rejects <code>provideRoot</code>. Throw <a href=\"/en/reference/api/router/notFound\"><code>notFound</code></a> for a resource that does not exist; catch in the preload the failures the page itself can show (an empty state, <code>null</code>).</p>"
+      }
+    }
+  },
+  "Preloads": {
+    "summary": "The preloads of a route, by key.",
+    "description": "<p>The type of the <code>preload</code> of a route: a <a href=\"/en/reference/api/router/Preload\"><code>Preload</code></a> for each key, the key under which <code>router.preloaded()</code> gives its value.</p>"
+  },
+  "MaybeAsync": {
+    "summary": "A value, or a promise of it.",
+    "description": "<p>What a guard returns: its answer at once, or a promise of it. Guards letting the navigation go at once, without redirect, take one <code>navigate</code> event; a promise makes the router prevent the navigation and issue it again once allowed. A preload answers the same way.</p>"
+  },
+  "ROUTES": {
+    "summary": "The token of the table of the routes of the document, given by provideRouter.",
+    "description": "<p>The <code>Router</code> injects it when the root creates it. Inject it to read the table given to <a href=\"/en/reference/api/router/provideRouter\"><code>provideRouter</code></a>, to build a menu or a sitemap; the routes matched by the current path are <code>router.matches()</code>.</p>",
+    "usage": {
+      "reading": {
+        "title": "Reading the table",
+        "body": "<p>A service builds the entries of a menu from the routes of the first level.</p>"
+      }
+    }
+  },
+  "defineRouterOutlet": {
+    "summary": "Defines <xd-router-outlet>, once per registry.",
+    "description": "<p>Call it before an outlet connects, after <code>provideRouter</code>: the module defines nothing when it is evaluated, so an application not rendering an outlet pays for nothing. Calling it again for a registry that has the outlet does nothing.</p>",
+    "members": {
+      "registry": "<p>The registry defining it, the global <code>customElements</code> by default: a scoped registry for an application in a scope of its own.</p>"
+    },
+    "usage": {
+      "defining": {
+        "title": "Defining and declaring the outlet",
+        "body": "<p>Defined once at the start; declared in the <code>customElements</code> of <code>xaendar.json</code>, so that the compiler accepts <code>&lt;xd-router-outlet&gt;</code> in the templates as an element it does not compile.</p>"
+      }
+    }
+  },
+  "RouterOutlet": {
+    "summary": "The element <xd-router-outlet>: shows the element of the route of its depth.",
+    "description": "<p>A plain custom element, independent of <code>@xaendar/core</code>, defined by <a href=\"/en/reference/api/router/defineRouterOutlet\"><code>defineRouterOutlet</code></a>. The outlet of the application, depth <code>0</code>, shows the outermost route matched that has an element; an outlet inside that element the route nested in it, and so on: each outlet finds the one around it through <code>@xaendar/di</code>, across the shadow roots.</p><p>It keeps its element while the route of its depth stays the same, whatever the query, the fragment, the parameters or the data, and creates it again for another route or a forced navigation. The element it replaces is destroyed, as when a template removes a component: its effects stop and its <code>onDestroy</code> runs. An outlet removed with the DOM APIs keeps its element, suspended, and updates it once inserted again.</p><p>Rendered on the server by <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage</code></a> (declared in the <code>customElements</code> of <code>xaendar.json</code>, defined with <code>defineRouterOutlet()</code> once <code>loadServerDom()</code> ran), it holds the element of its route, rendered with it. In the browser it keeps that element until the router shows its first navigation, then adopts it when it is an element of the same route, starting its hydration: nothing is created again. Another element, or several nodes, are replaced.</p>",
+    "members": {
+      "depth": "<p>Its depth among the outlets holding it, <code>0</code> for the outermost: set at its connection.</p>",
+      "connectedCallback": "<p>Finds the router and the outlet above it, takes its depth, then shows the element of its route and follows it.</p>",
+      "disconnectedCallback": "<p>Stops following its route: its element stays.</p>"
+    },
+    "usage": {
+      "nested": {
+        "title": "Nested outlets",
+        "body": "<p>The shell holds the outlet of depth <code>0</code>, the layout of <code>admin</code> the one of depth <code>1</code>.</p>"
+      },
+      "destroyed": {
+        "title": "The page left is destroyed",
+        "body": "<p>The outlet removes the element it replaces as the framework does, so a component of <code>@xaendar/core</code> is destroyed rather than suspended: state that must outlive a page belongs in a service or in the URL. The outlet never imports core: it counts its removals on <code>globalThis[Symbol.for('xaendar.removals')]</code>, which core reads.</p>"
+      }
+    }
+  },
+  "ROUTER_OUTLET_TAG": {
+    "summary": "The tag of the outlet, xd-router-outlet.",
+    "description": "<p>The name <a href=\"/en/reference/api/router/defineRouterOutlet\"><code>defineRouterOutlet</code></a> defines <a href=\"/en/reference/api/router/RouterOutlet\"><code>RouterOutlet</code></a> under, for <code>document.createElement(ROUTER_OUTLET_TAG)</code> or a query.</p>"
+  },
+  "NavigateOptions": {
+    "summary": "The options of router.navigate: the query, the hidden data, the history entry and the force.",
+    "description": "<p>The options of <a href=\"/en/reference/api/router/HrefOptions\"><code>HrefOptions</code></a>, which make the URL, plus the ones of the navigation.</p>",
+    "members": {
+      "query": "<p>Query parameters added to the ones of the target, winning over them: a list for a repeated parameter, <code>null</code> or <code>undefined</code> to remove one (see <a href=\"/en/reference/api/router/QueryInput\"><code>QueryInput</code></a>).</p>",
+      "queryHandling": "<p>How the query is made from the current one: <code>'replace'</code> by default, <code>'merge'</code> or <code>'preserve'</code> (see <a href=\"/en/reference/api/router/QueryHandling\"><code>QueryHandling</code></a>).</p>",
+      "data": "<p>Data the navigation carries out of the URL, read by <code>router.data()</code>: kept in the state of the history entry, so back, forward and reloads give it again. It must be structured-cloneable: plain objects, arrays, dates, maps, no function and no instance of a class of its own.</p>",
+      "replace": "<p>Replaces the current history entry instead of adding one: back then skips it.</p>",
+      "force": "<p>Navigates even to the current URL, which is refused otherwise with <code>'same-url'</code>, and creates the elements of the routes again, as a reload of the page would without loading it.</p>",
+      "viewTransition": "<p>Animates this navigation with a view transition, or not, whatever <a href=\"/en/reference/api/router/withViewTransitions\"><code>withViewTransitions()</code></a> says: the router animates only with that feature. Without effect in a browser without view transitions.</p>",
+      "scroll": "<p>Where the page is scrolled once shown: <code>'auto'</code> by default, to the element of the fragment, else to the top; <code>'preserve'</code> leaves the scroll position as it is, for a navigation changing the page in place: a switch of language, a tab or a filter in the query. Back, forward and reloads always get the position the browser restores.</p>"
+    },
+    "usage": {
+      "navigating": {
+        "title": "Each option at work",
+        "body": "<p>A merge of the query, hidden data, and a forced navigation replacing the current entry.</p>"
+      }
+    }
+  },
+  "HrefOptions": {
+    "summary": "How href and navigate make the URL of a target: the query added and its handling.",
+    "description": "<p>Taken by <code>router.href()</code>, and by <code>router.navigate()</code> as part of <a href=\"/en/reference/api/router/NavigateOptions\"><code>NavigateOptions</code></a>.</p>",
+    "members": {
+      "query": "<p>Query parameters added to the ones of the target, winning over them (see <a href=\"/en/reference/api/router/QueryInput\"><code>QueryInput</code></a>).</p>",
+      "queryHandling": "<p>How the query is made from the current one, <code>'replace'</code> by default (see <a href=\"/en/reference/api/router/QueryHandling\"><code>QueryHandling</code></a>).</p>"
+    }
+  },
+  "NavigationOutcome": {
+    "summary": "How a navigation router.navigate asked for ended.",
+    "description": "<p><code>'done'</code>: the router shows the target. <code>'same-url'</code>: refused at once, the target being the current URL, path, query and fragment, without <code>force</code>. <code>'cancelled'</code>: another navigation started meanwhile, a link clicked or back pressed while a guard runs or a route loads, or the navigation was prevented. <code>'blocked'</code>: a guard answered <code>false</code>; the URL and the history never changed. <code>'redirected'</code>: a guard or a <code>redirectTo</code> sent it to another URL, which the router shows (<code>router.url()</code>). <code>'error'</code>: a guard, a preload or the loading of a route threw, and the router shows the <code>errorComponent</code> in its place, at the URL of the navigation (<code>router.error()</code>). Without an <code>errorComponent</code>, what a guard throws and the error of the loading of a route reject the promise instead, as does the error of a <code>canDeactivate</code> guard always.</p>",
+    "usage": {
+      "handling": {
+        "title": "Every outcome",
+        "body": "<p>A guarded navigation can end in six ways; the errors without an error page reject the promise.</p>"
+      }
+    }
+  },
+  "QueryHandling": {
+    "summary": "How the query of a navigation is made from the current one: replace, merge or preserve.",
+    "description": "<p><code>'replace'</code>, the default: only the query of the target and of the <code>query</code> option, the current one dropped. <code>'merge'</code>: the current query, whose parameters the target and the <code>query</code> option give are replaced, <code>null</code> removing one. <code>'preserve'</code>: the current query as it is, the target's and the <code>query</code> option ignored. A target made of a fragment alone, <code>#bio</code>, keeps the current query in every case.</p>",
+    "usage": {
+      "examples": {
+        "title": "The three handlings",
+        "body": "<p>The URLs <code>href()</code> makes from the same current URL.</p>"
+      }
+    }
+  },
+  "canGoBack": {
+    "summary": "Tells whether the history holds, right before the page shown, another page of the application.",
+    "description": "<p>Whether a “Back” button of the page has somewhere to go without leaving the application: a page opened from a link of another site, a bookmark or a new tab has no page before it, and a page out of the base of the application is none. It reads the URL of the router, so in a template or an effect it runs again at each navigation. A function of the package, bundled only when imported.</p><pre><code>&lt;button (click)=\"{back(router, '/orders')}\"&gt;{canGoBack(router) ? 'Back' : 'All orders'}&lt;/button&gt;</code></pre>",
+    "members": {
+      "router": "<p>The router of the document.</p>"
+    }
+  },
+  "back": {
+    "summary": "Goes back to the page of the application the reader came from, or navigates to a fallback when there is none.",
+    "description": "<p>With a page of the application before the current one, it moves back in the history as the back button does: the scroll position of that page is restored and the guards are asked. Without one, where the back button would leave the application, it navigates to the fallback, replacing the current history entry. It answers <code>true</code> when it moved in the history, <code>false</code> when it navigated to the fallback; what that navigation rejects with is reported, as for a link.</p>",
+    "members": {
+      "router": "<p>The router of the document.</p>",
+      "fallback": "<p>Where to go without a page to go back to, as <code>router.navigate</code> takes it: <code>'/'</code> by default. Checked against the registered table as a <a href=\"/en/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>.</p>"
+    }
+  },
+  "matchedRoutes": {
+    "summary": "Lists the routes of the page shown, each with what its own level gives: its path, its parameters, the values it preloaded and its title.",
+    "description": "<p><code>router.matches()</code> gives the routes alone, and <code>router.title()</code>, <code>router.preloaded()</code> and <code>router.params()</code> what the whole page gives. A breadcrumb, a row of tabs or a menu of sections needs one entry per level instead: the path to link to, the title of that level, the value it loaded. A function, left out of the bundle unless imported.</p><p>It reads the state of the router: a getter or a computed calling it runs again with each navigation, and gets a new list. The list is empty before the first navigation and where no route matches; while an error page is shown it holds the routes down to the one showing it.</p>",
+    "members": {
+      "router": "<p>The router of the document.</p>"
+    },
+    "usage": {
+      "breadcrumb": {
+        "title": "A breadcrumb",
+        "body": "<p>One link per route declaring a <code>title</code>, to the path of its level; the title of a level is made from its own preloaded values, so the entry of a user shows their name.</p>"
+      }
+    }
+  },
+  "MatchedRoute": {
+    "summary": "A route of the page shown, with what its level of the URL gives.",
+    "description": "<p>An entry of <a href=\"/en/reference/api/router/matchedRoutes\"><code>matchedRoutes()</code></a>.</p>",
+    "members": {
+      "route": "<p>The route, as written in the table: its <code>meta</code> is read from it.</p>",
+      "path": "<p>The path down to the route, from the root of the application, as the URL writes it (<code>/teams/a%20b</code>): what a link to that level takes, <code>router.href(path)</code> or the <code>to</code> of <code>@@routerLink</code>. A route without segment has the path of its parent.</p>",
+      "params": "<p>The parameters of the route and of the routes above it, decoded; never the ones of the routes below: when a route below names a parameter alike, the level keeps the value of its own segment, where <code>router.params()</code> holds the innermost one.</p>",
+      "preloaded": "<p>The values the route itself preloaded, by key: an empty record without <code>preload</code>.</p>",
+      "title": "<p>The title the route declares; a function is called with the parameters of the level, the query, and the values preloaded down to it. <code>undefined</code> for a route without <code>title</code> and, while an error page is shown, for a title that is a function (the values it reads were not preloaded), as <code>router.title()</code>; never passed through the template of <code>withTitle()</code>.</p>"
+    }
+  },
+  "prefetch": {
+    "summary": "Loads ahead what a navigation to an URL will ask for: the code of its lazy routes and, when asked, the values they preload.",
+    "description": "<p>Call it when a navigation becomes likely: a link hovered or coming into view (<a href=\"/en/reference/api/router-directives/PrefetchDirective\"><code>@@prefetch</code></a> of <code>@xaendar/router-directives</code> does both), a step of a form completed. The classes of the lazy routes the URL matches are loaded (their <code>load</code>), once; with <code>preloads</code> and <code>withGuards()</code>, their <code>preload</code> functions are called too, as a <code>push</code> navigation from the page shown would call them, the routes shown keeping their values.</p><p>No guard is called: a route with <code>canMatch</code> is taken as matching, and a route redirecting loads nothing. The values wait thirty seconds for a navigation to the same path and query from the same page, which takes them, still loading or not, unless it carries <code>data</code>, is forced or matches other routes; a preload that failed is called again by the navigation, which shows its error. The promise never rejects: a target out of the application, a route failing to load or no route at all load nothing. Nothing is loaded on a server nor before the router starts.</p>",
+    "members": {
+      "router": "<p>The router of the document.</p>",
+      "target": "<p>Where the navigation would go: a target as <code>router.navigate</code> takes it, checked the same way (<a href=\"/en/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>), or an <code>URL</code>, the one of a link with the base of the application (<code>new URL(anchor.href)</code>).</p>",
+      "options": "<p>What else to load: see <a href=\"/en/reference/api/router/PrefetchOptions\"><code>PrefetchOptions</code></a>.</p>"
+    },
+    "usage": {
+      "likely": {
+        "title": "When a navigation becomes likely",
+        "body": "<p>The code of the next step as soon as it can be reached, its values when the reader is about to go there.</p>"
+      }
+    }
+  },
+  "PrefetchOptions": {
+    "summary": "What <code>prefetch()</code> loads beyond the code of the routes.",
+    "description": "<p>The options of <a href=\"/en/reference/api/router/prefetch\"><code>prefetch()</code></a>.</p>",
+    "members": {
+      "preloads": "<p>Whether the routes also preload their values (their <code>preload</code>), which the navigation to the URL then takes instead of calling them again: only with <code>withGuards()</code>, <code>false</code> by default. No guard is called first: never ask for the values of a route whose preload relies on a guard to have let the user in.</p>"
+    }
+  },
+  "queryParam": {
+    "summary": "Makes a parameter of the query a state: read by calling it, written with <code>set</code>.",
+    "description": "<p>The filters, the page number and the sort of a list belong in the URL, so that a link, a reload and the back button give them again. <code>queryParam</code> reads one as the signals of the router are read, parsed and with a default, and writes it by navigating to the same page with that parameter changed:</p><ul><li>the writes of one task, the fields of a form of filters, make one navigation;</li><li>the rest of the query and the fragment are kept;</li><li>a parameter set to its default, <code>null</code> or <code>undefined</code> leaves the URL;</li><li>the current history entry is replaced and the scroll left as it is, unless the options say otherwise.</li></ul><p>The URL stays the only state: the value read changes once the navigation is shown, so a route whose <code>preloadOn</code> names the parameter loads its data first. A function of the package the bundle holds only when imported; it needs no feature.</p><p>The parameter, a <a href=\"/en/reference/api/router/QueryParam\"><code>QueryParam</code></a>.</p>",
+    "members": {
+      "router": "<p>The router of the document.</p>",
+      "name": "<p>The name of the parameter in the query.</p>",
+      "options": "<p>How the value is read and written, its default, the history entry and the scroll (see <a href=\"/en/reference/api/router/QueryParamOptions\"><code>QueryParamOptions</code></a>).</p>"
+    },
+    "usage": {
+      "filters": {
+        "title": "The filters of a list",
+        "body": "<p>The search and the page number live in the URL; a new search goes back to the first page in the same navigation.</p>"
+      }
+    }
+  },
+  "QueryParam": {
+    "summary": "A parameter of the query read as a signal and written as a state.",
+    "description": "<p>What <a href=\"/en/reference/api/router/queryParam\"><code>queryParam()</code></a> gives. Calling it reads the value of the URL shown: in a template or an effect, it runs again only when that value changes, whatever else the query holds.</p>",
+    "members": {
+      "set": "<p>Writes the value into the URL, in one navigation with the other parameters set in the same task; the default, <code>null</code> or <code>undefined</code> removes the parameter. It answers the outcome of that navigation, as <code>router.navigate</code> does: <code>'same-url'</code> when nothing changed.</p>",
+      "update": "<p>Writes the value computed from the current one: the one set earlier in the same task, else the one of the URL.</p>"
+    }
+  },
+  "QueryParamOptions": {
+    "summary": "The options of <code>queryParam</code>: how the value is read and written, its default, the history entry and the scroll.",
+    "description": "<p>Every option has a default: without any, the parameter is the string of the URL, <code>undefined</code> without it.</p>",
+    "members": {
+      "parse": "<p>Reads the value from the parameter as the URL holds it, decoded: <code>Number</code>, a function checking it against a list. What the URL holds is typed by the user: give back the default for a value that is none. By default the string itself.</p>",
+      "serialize": "<p>Writes the value into the URL: <code>String</code> by default.</p>",
+      "default": "<p>The value read while the URL has no such parameter; setting it removes the parameter, so the URL of the page as it opens stays bare. <code>undefined</code> by default.</p>",
+      "history": "<p><code>'replace'</code>, the default, writes over the current history entry, so that a search typed letter by letter is one step of the back button; <code>'push'</code> adds an entry per change, for a page number. One parameter asking for <code>'push'</code> decides for the writes of its task, when its own value changes: a first page set again by each search adds no entry.</p>",
+      "scroll": "<p><code>'preserve'</code>, the default, leaves the scroll position as it is; <code>'auto'</code> scrolls to the top as a navigation does.</p>"
+    }
+  },
+  "QueryInput": {
+    "summary": "Query parameters as navigate and href take them.",
+    "description": "<p>A value per name, written with <code>String</code>; a list for a repeated parameter, its values in order; <code>null</code> or <code>undefined</code> to remove the parameter, from the target and, with <code>'merge'</code>, from the current query.</p>"
+  },
+  "QueryValue": {
+    "summary": "A value of a query parameter as navigate and href take it.",
+    "description": "<p>A string, a number or a boolean, written with <code>String</code>: <code>{ page: 2, all: true }</code> gives <code>?page=2&amp;all=true</code>. The router reads the query back as strings.</p>"
+  },
+  "Getter": {
+    "summary": "Reads a value of the router, as a signal is read.",
+    "description": "<p>The type of the properties of the <a href=\"/en/reference/api/router/Router\"><code>Router</code></a>: a function returning the current value, read in a binding, an effect or a computed signal, which runs again when it changes. It reads a <code>Signal.Computed</code> of the TC39 proposal, so the router needs no signal of <code>@xaendar/core</code>.</p>"
+  },
+  "PendingNavigation": {
+    "summary": "The navigation router.navigating() tells: its URL, its path and how it happens.",
+    "description": "<p>A new object for each navigation the router takes, from its start to its page shown; a navigation issued again once its guards let it keeps telling the same <code>url</code> and <code>navigationType</code>. <code>'initial'</code> for the URL the page opens on.</p>",
+    "members": {
+      "url": "<p>The absolute URL of the destination.</p>",
+      "path": "<p>Its path from the root of the application, as <code>router.path()</code> gives it once shown.</p>",
+      "navigationType": "<p>How it happens: <code>'push'</code>, <code>'replace'</code>, <code>'reload'</code>, <code>'traverse'</code> (back, forward), or <code>'initial'</code> for the first URL.</p>"
+    },
+    "usage": {
+      "progress": {
+        "title": "A busy shell",
+        "body": "<p>The shell marks the outlet busy while a navigation runs.</p>"
+      }
+    }
+  },
+  "RouterFeature": {
+    "summary": "A feature of the router, given to provideRouter after the routes.",
+    "description": "<p>What <a href=\"/en/reference/api/router/withGuards\"><code>withGuards()</code></a>, <a href=\"/en/reference/api/router/withAnnouncer\"><code>withAnnouncer()</code></a>, <a href=\"/en/reference/api/router/withErrorComponent\"><code>withErrorComponent()</code></a>, <a href=\"/en/reference/api/router/withTitle\"><code>withTitle()</code></a>, <a href=\"/en/reference/api/router/withHead\"><code>withHead()</code></a> and <a href=\"/en/reference/api/router/withViewTransitions\"><code>withViewTransitions()</code></a> return: a part of the router an application bundles only by asking for it. Made by those functions only; its fields are not part of the API.</p>"
+  },
+  "withGuards": {
+    "summary": "Makes the router run the guards, the redirects and the preloads of its routes.",
+    "description": "<p>Required as soon as a route declares <code>canMatch</code>, <code>canActivate</code>, <code>canDeactivate</code>, <code>redirectTo</code> or <code>preload</code>: without it the router throws a <code>TypeError</code> when it starts, in the browser and on the server, in a build for production too, since a guard left out would let everything in. An application whose routes declare none leaves it out and bundles none of that code, about a third of the router.</p>",
+    "usage": {
+      "required": {
+        "title": "Routes with guards",
+        "body": "<p>Given once, with the routes; the server entry gives it too, with the same routes.</p>"
+      }
+    }
+  },
+  "withAnnouncer": {
+    "summary": "Announces each page to the screen readers.",
+    "description": "<p>A navigation without a page load tells a screen reader nothing. With this feature a polite live region, visually hidden, appended to <code>body</code> at the first navigation, receives the title of the page shown when the routes give one or the page changed it, else its path, when the path changes or an error page shows or goes: never for the first URL, a change of query or of fragment, and never the title of the page left. Give it unless the application announces its pages itself.</p>"
+  },
+  "withFocus": {
+    "summary": "Gives the focus to an element of the page a navigation shows: its heading by default.",
+    "description": "<p>After a navigation without a page load the browser gives the focus to the <code>body</code> (or to the first element with <code>autofocus</code>): a keyboard starts again from the top of the document, through the header and the menu. With this feature the element named takes the focus once the outlets show the page, without scrolling, so that the keyboard and a screen reader go on from the page itself; an element that cannot take the focus (a heading, a <code>&lt;main&gt;</code>) gets <code>tabindex=\"-1\"</code>.</p><p>Only for a navigation to another page, by a link or <code>navigate</code>, and for a page shown after its error page: a move in the history and a reload, whose focus the browser handles, an URL with a fragment, where the reader goes on from its element, the first URL and a change of the query alone are left as they are. A page without the element gives the focus to its first element with <code>autofocus</code>, else back to the document, as the browser does: it never stays on the link followed. A selector or a function that throws is reported (<code>reportError</code>), the page shown. It goes with <a href=\"/en/reference/api/router/withAnnouncer\"><code>withAnnouncer()</code></a>, which tells the page, not instead of it.</p>",
+    "members": {
+      "target": "<p>The element: a selector, looked for in the document then in the open shadow roots of the elements it holds, at any depth, the first match winning; or a function answering the element. <code>'h1'</code> by default.</p>"
+    }
+  },
+  "withServerPaths": {
+    "summary": "Leaves to the server the paths of the application it answers itself.",
+    "description": "<p>A logout, the callback of an identity provider, an export the server writes, an API: paths under the root of the application that are no page of it. Without this feature a link or <code>router.navigate</code> to one of them shows the page of the route <code>**</code>, since the router takes every path of its base; with it, the browser loads the path as a document, as it does for a link out of the application.</p><pre><code>provideRouter(routes, withServerPaths('logout', 'auth/**', 'reports/:id/export'))</code></pre><p>Bundled only when given. On the server nothing changes: a server routing such a path to the rendering of the application gets the page of its table.</p>",
+    "members": {
+      "paths": "<p>The paths, each written as the <code>path</code> of a route, from the root of the application and matched whole: static segments, <code>:name</code> for any one segment, <code>**</code> for every segment left.</p>"
+    }
+  },
+  "withChunkReload": {
+    "summary": "Loads the document again when a lazy route fails to load, as after a deployment.",
+    "description": "<p>After a deployment the pages left open still name the files of the previous build, which the server no longer has: the first navigation to a lazy route (<code>load</code>) fails, and keeps failing. With this feature the browser then loads the destination as a document, which brings the new build, instead of showing the error page or rejecting <code>router.navigate</code>.</p><p>Never for the first URL of a document, whose file missing right after a load would reload in a loop, nor offline (<code>navigator.onLine</code>), where the document would not load either: those fail as without the feature. What the page holds in memory is lost with the document: a form guarded by <code>canDeactivate</code> has let the navigation go before the route loads.</p>"
+  },
+  "withPreloadCache": {
+    "summary": "Reuses the values a route preloaded when back or forward returns to the entry that showed them.",
+    "description": "<p>Without it, going back to a page runs its preloads again, as any navigation: the user waits for data the tab loaded a moment ago. With this feature the routes declaring <a href=\"/en/reference/api/router/ViewRoute\"><code>preloadKeep</code></a> keep their values by history entry, and a move back or forward to that entry shows them again while they are fresh: for <code>preloadKeep: true</code> while the entry is in the history, for a number of milliseconds as long since they were loaded, the time kept when the page shows them again. It needs <a href=\"/en/reference/api/router/withGuards\"><code>withGuards()</code></a>, which runs the preloads.</p><p>The guards still run on every move. A navigation to a new entry (a link, <code>navigate</code>, a redirect), a reload and <a href=\"/en/reference/api/router/Router\"><code>refresh()</code></a> preload again, and a route below one that preloads again preloads again too. <code>refresh()</code> also forgets the values of every other entry: call it after a login or a logout, so that going back shows no page with the values of the previous user. The first page of the document, whose values may come from the server, is never kept, nor an entry that showed an error page. The values stay in the memory of the tab, for the entries the history still holds.</p>",
+    "usage": {
+      "keep": {
+        "title": "Keeping values for back and forward",
+        "body": "<p>The user of a page reused for five minutes, a page of documentation for as long as its entry is in the history.</p>"
+      }
+    }
+  },
+  "withRouteProviders": {
+    "summary": "Gives the routes their providers: services scoped to a route, disposed of once it is left.",
+    "description": "<p>The services of <code>@xaendar/di</code> belong to the classes of the elements and to the root: a section of the application sharing a store (the pages below <code>/admin</code>) would keep it in the root, alive for the whole session. With this feature a route declares <a href=\"/en/reference/api/router/ViewRoute\"><code>providers</code></a>: the router creates for it an injector out of the DOM (see <a href=\"/en/reference/api/di/createInjector\"><code>createInjector</code></a>), whose parent is the injector of the closest route above declaring providers, else the document, and gives it to the outlet showing the route: its element, the routes nested in it and what they render inject its values, after the providers of their own classes. A route without element shares them between the routes nested in it. Its guards and preloads read them with <code>context.inject</code>, a <code>canMatch</code> guard the ones of the routes above only, its route not being matched yet; an error page reads the ones of the route declaring it, the one of <a href=\"/en/reference/api/router/withErrorComponent\"><code>withErrorComponent()</code></a> none.</p><p>The values are created the first time they are injected and live while the route stays matched: other parameters, another query, <code>refresh()</code> and a navigation with <code>force</code> keep them. They are disposed of (their <code>[Symbol.dispose]()</code> called) once the navigation leaving the route is shown, after the page left is destroyed, which still reads them meanwhile. The ones a navigation refused or superseded created, or <a href=\"/en/reference/api/router/prefetch\"><code>prefetch()</code></a> for the preloads it runs, live until the next page is shown.</p><p>Nothing is transferred from the server: each page rendered there gets its own values, disposed of with it, and the browser creates them again. A resource a service of the route holds is neither awaited nor transferred by the server: data the page needs there is a <code>preload</code>. A <code>{ token, value }</code> of the table is a constant of the module, shared by every navigation and every request: give mutable state with a class or a <code>factory</code>. The initializers of the class of a page (see <a href=\"/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) run before the outlet adopts the element the server rendered, so they never read the values of its route. The classes named in <code>providers</code> are bundled with the table: a lazy page keeps the services only it uses in its own <code>@Provide</code>. A table declaring <code>providers</code> without this feature throws a <code>TypeError</code> when the router starts, in production too.</p>",
+    "usage": {
+      "section": {
+        "title": "Services of a section",
+        "body": "<p>One <code>AdminStore</code> for the pages below <code>/admin</code>: the guard of the route loads it, its pages inject it, and it is disposed of once a page out of the section is shown.</p>"
+      }
+    }
+  },
+  "withErrorComponent": {
+    "summary": "Gives the error page of the routes declaring none.",
+    "description": "<p>Shown when a guard, a preload or the loading of a route throws and neither the route nor its parents declare an <code>errorComponent</code> (see <a href=\"/en/reference/api/router/ViewRoute\"><code>errorComponent</code></a>), and for the routes redirecting in a loop; without it, such a navigation fails.</p>",
+    "members": {
+      "errorComponent": "<p>The class of the error page, which reads <code>router.error()</code>.</p>"
+    }
+  },
+  "withTitle": {
+    "summary": "Makes the title of the document from the title of the route shown.",
+    "description": "<p>A template for <code>document.title</code>, and for the title of the page on the server: <code>title =&gt; `${title} · Shop`</code>. Called only when the routes give a title; <code>router.title()</code> stays the one of the routes.</p>",
+    "members": {
+      "title": "<p>Gives the title of the document from the one of the routes.</p>"
+    }
+  },
+  "withHead": {
+    "summary": "Gives the head of each page: its language, its links, its metas and its structured data.",
+    "description": "<p>Called after each navigation with a <a href=\"/en/reference/api/router/HeadContext\"><code>HeadContext</code></a>, it gives a <a href=\"/en/reference/api/router/PageHead\"><code>PageHead</code></a>, or <code>undefined</code> to leave the head as it is: the <code>lang</code> of the document, its links and its metas, written into <code>document.head</code> in the browser and into the page on the server.</p>",
+    "members": {
+      "head": "<p>Gives the head of the page shown.</p>",
+      "options": "<p><code>origin</code>: the origin of the application (<code>https://example.com</code>), which the context gives back as <code>origin</code> and in <code>url</code>. Without it they are the <code>ssr.origin</code> of <code>xaendar.json</code>, the place to declare it once for the whole project; without either they come from the document in the browser and from the request on the server, whose <code>Host</code> header the client writes and whose scheme is <code>http:</code> in the request the generated servers make, whatever the one of the site: declare one wherever the pages are cached or indexed, and a prerendered page has no other.</p>"
+    },
+    "usage": {
+      "head": {
+        "title": "The head of each page",
+        "body": "<p>The canonical URL and the metas of Open Graph of each page, which the search engines and the previews of the links read: written on the server into the page, then updated in <code>document.head</code> at each navigation.</p>"
+      }
+    }
+  },
+  "withViewTransitions": {
+    "summary": "Animates the navigations with view transitions.",
+    "description": "<p>With <code>document.startViewTransition</code>, where the browser has it, the first URL excepted; <code>navigate()</code> asks or skips it for one navigation with <code>viewTransition</code>. Without this feature the router animates nothing, whatever <code>navigate()</code> asks.</p>",
+    "members": {
+      "options": "<p><code>onDemand: true</code> animates only the navigations asking for it with <code>viewTransition: true</code>.</p>"
+    },
+    "usage": {
+      "transitions": {
+        "title": "View transitions",
+        "body": "<p>The router gives each transition its types: <code>xd-push</code>, <code>xd-replace</code>, <code>xd-reload</code>, <code>xd-traverse</code>, plus <code>xd-back</code> or <code>xd-forward</code> for a move in the history, which the CSS selects with <code>:active-view-transition-type()</code>. A browser without view transitions shows the page at once.</p>"
+      }
+    }
+  },
+  "withGuardTrace": {
+    "summary": "Reports what each guard and each preload answers, as the navigations run.",
+    "description": "<p>Why a page does not open is the answer of one guard among several: which one refused, which one redirected and where, in which order they ran, how long a preload took. With this feature, next to <code>withGuards()</code>, each call of a <code>canMatch</code>, <code>canActivate</code> or <code>canDeactivate</code> guard and of a preload is reported with its route, the URL guarded, what it answered or threw, and its duration. Without a function the trace is one line of the console per call (<code>console.debug</code>, shown with the verbose level); with one, each <a href=\"/en/reference/api/router/GuardTrace\"><code>GuardTrace</code></a> is given to it, to collect them in a spec or to send the slow preloads to a monitoring. The guards and the navigation behave as without it. It is for developing: given only there, the production build does not bundle it.</p>",
+    "members": {
+      "report": "<p>Receives each answer; the console by default.</p>"
+    },
+    "usage": {
+      "trace": {
+        "title": "Tracing while developing",
+        "body": "<p>The feature is given under <code>import.meta.env.DEV</code>, which the production build replaces with <code>false</code>: nothing of it is left in the bundle.</p>"
+      }
+    }
+  },
+  "GuardTrace": {
+    "summary": "What a guard or a preload of a route answered during a navigation, which <code>withGuardTrace()</code> reports.",
+    "description": "<p>One per call, in the order they run: the <code>canMatch</code> guards while the routes are matched, the <code>canDeactivate</code> ones of the page left, the <code>canActivate</code> ones of the routes entered, then the preloads. After a redirect the guards of its target are reported with their own <code>url</code>.</p>",
+    "members": {
+      "kind": "<p>What was called: a guard of the route, or one of its preloads.</p>",
+      "route": "<p>The route declaring it.</p>",
+      "path": "<p>The path of that route from the root of the table, with the paths of the routes it is nested in.</p>",
+      "name": "<p>The key of the preload, <code>undefined</code> for a guard.</p>",
+      "url": "<p>The URL guarded, from the root of the application: path, query and fragment.</p>",
+      "result": "<p>What it answered: <code>true</code>, <code>false</code> or a redirect for a guard, the value loaded for a preload; <code>undefined</code> when it threw.</p>",
+      "error": "<p>What it threw or rejected with, <code>undefined</code> when it answered.</p>",
+      "duration": "<p>How long it took to answer, in milliseconds: <code>0</code> for an answer given at once.</p>"
+    }
+  },
+  "RouteHeaders": {
+    "summary": "The headers a route gives the response of its page: any but the ones the server writes itself.",
+    "description": "<p>The type of the <code>headers</code> of a <a href=\"/en/reference/api/router/ViewRoute\"><code>ViewRoute</code></a>: a record of names and values, without <code>Content-Type</code> nor <code>Location</code>. A page rendered on the server is always HTML, so its type is the server’s, and its <code>Location</code> is the one of a redirect (<code>redirectTo</code>, a <code>RedirectCommand</code>): written in a route, either is a type error in its usual cases, and is left out of the response in any other. What answers something else than a page (a file, JSON) is a handler of the server, its path given to <a href=\"/en/reference/api/router/withServerPaths\"><code>withServerPaths()</code></a>.</p>"
+  },
+  "RouteMeta": {
+    "summary": "The data a route carries for the application (meta): empty, completed by declaration merging.",
+    "description": "<p>The router never reads it: it types the <code>meta</code> of every route, which the application reads from <code>router.matches()</code> (breadcrumbs, roles, layouts). Complete it in a <code>declare module '@xaendar/router'</code> block; a key it does not declare is an error in the table.</p>",
+    "usage": {
+      "merging": {
+        "title": "Completing it",
+        "body": "<p>Declared once, the keys are checked in every route.</p>"
+      }
+    }
+  },
+  "TitleContext": {
+    "summary": "What the title function of a route reads.",
+    "description": "<p>The parameters and the query of the URL shown, and the values its routes preloaded, merged as <code>router.preloaded()</code> gives them: a title reading a preload is ready when the page shows. Typed with the path of the route from the root, <code>TitleContext&lt;'users/:id'&gt;</code>, its <code>params</code> are named (<a href=\"/en/reference/api/router/RouteParams\"><code>RouteParams</code></a>).</p>",
+    "members": {
+      "params": "<p>The parameters of the segments of the routes matched, decoded. Named by the <code>Path</code> the context is typed with.</p>",
+      "query": "<p>The query parameters, the first value of a repeated one.</p>",
+      "preloaded": "<p>The values the routes matched preloaded, by key, the innermost route winning.</p>"
+    },
+    "usage": {
+      "titles": {
+        "title": "A title from a preload",
+        "body": "<p>The title of a user page is the name of the user preloaded.</p>"
+      }
+    }
+  },
+  "RouteTitle": {
+    "summary": "The <code>title</code> function of a route.",
+    "description": "<p>Called with the <a href=\"/en/reference/api/router/TitleContext\"><code>TitleContext</code></a> of the page shown, it answers its title. Typed with the path of its route from the root, <code>RouteTitle&lt;'users/:id'&gt;</code>, it reads <code>params.id</code> by name, and is accepted in the routes all the same: its parameters are bivariant.</p>",
+    "usage": {
+      "typed": {
+        "title": "A title typed by its path",
+        "body": "<p><code>const title: RouteTitle&lt;typeof USER&gt; = ({ params, preloaded }) =&gt; …</code>, given as the <code>title</code> of the route whose path is <code>USER</code>.</p>"
+      }
+    }
+  },
+  "HeadContext": {
+    "summary": "What the function of <code>withHead()</code> reads: the context of a title, with the path, the routes matched and their title.",
+    "description": "<p>The parameters, the query and the values preloaded of the page shown, as for a title (<a href=\"/en/reference/api/router/TitleContext\"><code>TitleContext</code></a>), its path from the root of the application, the routes matched as <code>router.matches()</code> gives them, to read their <code>meta</code>, and the title of the routes as <code>router.title()</code> gives it, before the template of <code>withTitle()</code>.</p>",
+    "members": {
+      "path": "<p>The path shown, from the root of the application.</p>",
+      "matches": "<p>The routes matched, the outermost first.</p>",
+      "title": "<p>The title of the routes, <code>undefined</code> without one and while an error page is shown.</p>",
+      "error": "<p>The error of the error page shown, as <code>router.error()</code> gives it; <code>undefined</code> for any other page. To keep an error page out of the search engines (<code>{ name: 'robots', content: 'noindex' }</code>) or to leave its canonical link out.</p>",
+      "origin": "<p>The origin of the application, for the URLs a head writes whole (<code>og:image</code>, an alternate): the <code>origin</code> given to <code>withHead()</code>, else the <code>ssr.origin</code> of <code>xaendar.json</code>, else the one of the document in the browser and of the request on the server (<code>http://localhost</code> without a request).</p>",
+      "url": "<p>The URL of the page shown, whole: the origin, the base of the application and the path, without query nor fragment. What a canonical link and <code>og:url</code> hold.</p>"
+    }
+  },
+  "PageHead": {
+    "summary": "The head of a page, which the function of <code>withHead()</code> gives: the language of the document, the links, the metas and the structured data of its head.",
+    "description": "<p>In the browser, <code>lang</code> becomes the <code>lang</code> of <code>&lt;html&gt;</code>; each link takes the place of the <code>&lt;link&gt;</code> of <code>document.head</code> with the same <code>rel</code> and <code>hreflang</code>, each meta the place of the <code>&lt;meta&gt;</code> with the same <code>name</code> or <code>property</code>, else is appended, and the ones written for the page left and not given again are removed: the others of the head, the icon, the charset, stay. An element already holding the values is not written, so the head of the server stays as it is. On the server they go into the page, which <a href=\"/en/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a> writes into the template.</p>",
+    "members": {
+      "lang": "<p>The <code>lang</code> of the <code>&lt;html&gt;</code> of the document.</p>",
+      "links": "<p>The links of the head.</p>",
+      "meta": "<p>The metas of the head.</p>",
+      "dir": "<p>The <code>dir</code> of the <code>&lt;html&gt;</code> of the document, the direction of its text: <code>'rtl'</code> for a page in Arabic or Hebrew, next to its <code>lang</code>. Left as it is when not given.</p>",
+      "jsonLd": "<p>The structured data of the page (JSON-LD: what the search engines read of a product, an article, a breadcrumb). Each value is written as a <code>&lt;script type=\"application/ld+json\"&gt;</code> of the head, its <code>&lt;</code> escaped so that nothing it holds ends the script, in place of the ones the document holds; the ones written for a page go with it, as its links and its metas. On the server they are in the HTML of the page.</p>"
+    },
+    "usage": {
+      "head": {
+        "title": "A canonical URL and the metas of Open Graph",
+        "body": "<p>The same function gives the head in the browser and on the server.</p>"
+      }
+    }
+  },
+  "HeadLink": {
+    "summary": "A <code>&lt;link&gt;</code> of the head of a page, in place of the one with the same <code>rel</code> and <code>hreflang</code>.",
+    "description": "<p>A canonical URL, or the same page in another language with <code>rel: 'alternate'</code> and its <code>hreflang</code>. The same shape as <a href=\"/en/reference/api/common/PageLink\"><code>PageLink</code></a> of <code>@xaendar/common</code>. For the relations a head holds several links of (<code>preload</code>, <code>modulepreload</code>, <code>prefetch</code>, <code>preconnect</code>, <code>dns-prefetch</code>, <code>stylesheet</code>) the <code>href</code> tells them apart too: a preload per resource. The element holds the attributes given and no other.</p>",
+    "members": {
+      "rel": "<p>Its relation: <code>canonical</code>, <code>alternate</code>…</p>",
+      "href": "<p>The URL it links to.</p>",
+      "hreflang": "<p>The language of the page it links to, for an <code>alternate</code> link.</p>",
+      "as": "<p>What a <code>preload</code> loads: <code>font</code>, <code>image</code>, <code>style</code>, <code>script</code>, <code>fetch</code>…</p>",
+      "type": "<p>The MIME type of what it links to: <code>font/woff2</code>, <code>image/svg+xml</code>, <code>application/rss+xml</code>.</p>",
+      "media": "<p>The media query it applies to.</p>",
+      "sizes": "<p>The sizes of an icon: <code>32x32</code>, <code>any</code>.</p>",
+      "crossorigin": "<p>How the request is made across origins: <code>anonymous</code> (a font is always loaded so), <code>use-credentials</code>.</p>",
+      "fetchpriority": "<p>The priority of the request: <code>high</code>, <code>low</code>, <code>auto</code>.</p>",
+      "imagesrcset": "<p>The sources of an image preloaded, as the <code>srcset</code> of its <code>&lt;img&gt;</code>.</p>",
+      "imagesizes": "<p>The sizes of an image preloaded, as the <code>sizes</code> of its <code>&lt;img&gt;</code>.</p>",
+      "integrity": "<p>The hash the resource must have.</p>",
+      "referrerpolicy": "<p>The referrer sent with the request.</p>",
+      "title": "<p>The title of an alternate: a feed, a style sheet.</p>"
+    }
+  },
+  "HeadMeta": {
+    "summary": "A <code>&lt;meta&gt;</code> of the head of a page, in place of the one with the same <code>name</code> or <code>property</code>.",
+    "description": "<p><code>name</code> for the metas such as <code>description</code>, <code>property</code> for the ones of Open Graph. The same shape as <a href=\"/en/reference/api/common/PageMeta\"><code>PageMeta</code></a> of <code>@xaendar/common</code>.</p>",
+    "members": {
+      "name": "<p>Its name, such as <code>description</code>.</p>",
+      "property": "<p>Its property, such as <code>og:title</code>, used when it has no <code>name</code>.</p>",
+      "content": "<p>Its value.</p>"
+    }
+  },
+  "notFound": {
+    "summary": "Makes the error to throw from a guard or a preload when what a route shows does not exist.",
+    "description": "<p>A <a href=\"/en/reference/api/router/NotFoundError\"><code>NotFoundError</code></a>, which the router handles as any error: the <code>errorComponent</code> of the route shows, and tells it from the other errors with <a href=\"/en/reference/api/router/isNotFound\"><code>isNotFound</code></a>. A path matching no route is the job of a <code>**</code> route, not of <code>notFound()</code>.</p>",
+    "members": {
+      "message": "<p>What does not exist; <code>'Not found'</code> by default.</p>"
+    },
+    "usage": {
+      "throwing": {
+        "title": "A user that does not exist",
+        "body": "<p>The API answers no user: the preload throws, and the error page of the route shows.</p>"
+      }
+    }
+  },
+  "isNotFound": {
+    "summary": "Tells whether an error is the one of notFound().",
+    "description": "<p>Read in an error page, on <code>router.error()</code>, to show “not found” rather than “something went wrong”.</p>",
+    "members": {
+      "error": "<p>The error, as <code>router.error()</code> gives it.</p>"
+    },
+    "usage": {
+      "telling": {
+        "title": "Telling the errors apart",
+        "body": "<p>The error page shows a missing user differently, and lets the user try again otherwise.</p>"
+      }
+    }
+  },
+  "NotFoundError": {
+    "summary": "The error of notFound(): what a route shows does not exist.",
+    "description": "<p>An <code>Error</code> named <code>'NotFoundError'</code>, made by <a href=\"/en/reference/api/router/notFound\"><code>notFound</code></a> and told by <a href=\"/en/reference/api/router/isNotFound\"><code>isNotFound</code></a>.</p>",
+    "members": {
+      "name": "<p>Always <code>'NotFoundError'</code>.</p>"
+    }
+  }
+}

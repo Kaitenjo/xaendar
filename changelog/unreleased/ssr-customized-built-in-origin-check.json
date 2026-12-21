@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "On the server, a customized built-in element (such as an `iframe` extended by a component) now has the tag it extends as its `localName`, so the origin of the resource its `@HostAttribute('src')` loads is checked as in the browser.",
+  "it": "Sul server un customized built-in (come un `iframe` esteso da un componente) ora ha come `localName` il tag che estende, quindi l'origine della risorsa caricata dal suo `@HostAttribute('src')` viene controllata come nel browser."
+}

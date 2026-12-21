@@ -20,8 +20,9 @@ const SHADOW_ROOT_ATTRIBUTES = new Set(['shadowrootmode', 'shadowrootclonable', 
 export function assertStandardTemplate(element: Pick<ElementNode, 'attributes'>): void {
   const { attributes } = element;
   for (let i = 0; i < attributes.length; i++) {
-    const { name, span } = attributes[i];
-    if (SHADOW_ROOT_ATTRIBUTES.has(name)) {
+    // `attr.shadowrootmode` writes the attribute too, and the parser of the browser reads its name in any case
+    const { name, attribute, span } = attributes[i];
+    if (SHADOW_ROOT_ATTRIBUTES.has((attribute ?? name).toLowerCase())) {
       throw new Error(`A <template> cannot declare a shadow root with "${name}": the server writes the shadow root of each component`, { cause: span });
     }
   }
@@ -90,8 +91,9 @@ function serializeElement(element: ElementNode): string {
   // The `is` of a customized built-in element, taken out of the attributes, first as the server writes it
   let html = element.is === undefined ? `<${tagName}` : `<${tagName} is="${escapeAttribute(element.is)}"`;
   for (let i = 0; i < attributes.length; i++) {
-    const { name, value } = attributes[i];
-    html += ` ${name}="${escapeAttribute(value as string)}"`;
+    // `attr.title` writes the attribute `title`
+    const { name, attribute, value } = attributes[i];
+    html += ` ${attribute ?? name}="${escapeAttribute(value as string)}"`;
   }
 
   html += '>';

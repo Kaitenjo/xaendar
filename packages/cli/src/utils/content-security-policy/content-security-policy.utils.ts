@@ -1,24 +1,22 @@
+import { scanElements, type ScannedElement } from '@xaendar/common';
 import { createHash } from 'node:crypto';
 
 /**
- * The inline `<script>` and `<style>` elements of a page: the name of the element, its attributes and its text.
+ * A line break the HTML parser reads as `\n`.
  */
-const INLINE_ELEMENT = /<(script|style)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi;
+const LINE_BREAK = /\r\n?/g;
 
 /**
- * An attribute `src`, which makes a `<script>` load its code instead of running its text.
+ * The name {@link scanElements} gives the doctype of a page.
  */
-const SOURCE_ATTRIBUTE = /(?:^|\s)src\s*=/i;
-
-/**
- * The `<head>` start tag of a page, the policy going right after it.
- */
-const HEAD_START = /<head\b[^>]*>/i;
+const DOCTYPE = '!doctype';
 
 /**
  * Writes the `Content-Security-Policy` of a project into a prerendered page, as a
- * `<meta http-equiv="Content-Security-Policy">` first in its `<head>` (or first in the page without one), so that it
- * covers every element after it. The policy is the project's, extended by the hashes of the inline elements of the
+ * `<meta http-equiv="Content-Security-Policy">` first in its `<head>`, so that it covers every element after it: after
+ * a `<meta charset>` heading it, which the browser reads in the first 1024 bytes of the page only, and, in a page
+ * without `<head>`, after its `<html>` or its doctype, before which the page would render in quirks mode (see
+ * {@link findPolicyIndex}). The policy is the project's, extended by the hashes of the inline elements of the
  * page: `script-src` with the `'sha256-…'` of each inline `<script>` (the ones without `src`), `style-src` with the one
  * of each `<style>`, shadow roots included, and `script-src-elem` / `style-src-elem` too when the policy declares them,
  * since the browser then checks the elements against them only. A page thus needs no `'unsafe-inline'`, and no nonce, which a static file,
@@ -31,8 +29,34 @@ const HEAD_START = /<head\b[^>]*>/i;
  */
 export function writeContentSecurityPolicy(html: string, policy: string): string {
   const meta = `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(addInlineHashes(policy, html))}">`;
-  const head = HEAD_START.exec(html);
-  return head ? `${html.slice(0, head.index + head[0].length)}${meta}${html.slice(head.index + head[0].length)}` : `${meta}${html}`;
+  const index = findPolicyIndex(scanElements(html));
+  return `${html.slice(0, index)}${meta}${html.slice(index)}`;
+}
+
+/**
+ * Finds where the policy of a page goes: after its `<head>`, else its `<html>`, else its doctype, else first, and after
+ * a `<meta charset>` following it, which the browser reads in the first 1024 bytes of the page only: a policy holding
+ * many hashes before it would leave it out.
+ *
+ * @param elements The elements of the page (see {@link scanElements}).
+ * @returns The index of the page where the policy goes.
+ */
+function findPolicyIndex(elements: readonly ScannedElement[]): number {
+  let anchor = elements.findIndex(element => element.name === 'head');
+  if (anchor === -1) {
+    anchor = elements.findIndex(element => element.name === 'html');
+  }
+
+  if (anchor === -1) {
+    anchor = elements.findIndex(element => element.name === DOCTYPE);
+  }
+
+  const next = elements[anchor + 1];
+  if (next?.name === 'meta' && next.attributes.has('charset')) {
+    return next.end;
+  }
+
+  return anchor === -1 ? 0 : elements[anchor].end;
 }
 
 /**
@@ -46,11 +70,12 @@ export function writeContentSecurityPolicy(html: string, policy: string): string
 export function addInlineHashes(policy: string, html: string): string {
   const scripts = new Set<string>();
   const styles = new Set<string>();
-  for (const [, name, attributes, text] of html.matchAll(INLINE_ELEMENT)) {
-    if (name.toLowerCase() === 'style') {
-      styles.add(hash(text));
-    } else if (!SOURCE_ATTRIBUTE.test(attributes)) {
-      scripts.add(hash(text));
+  for (const { name, attributes, text } of scanElements(html)) {
+    if (name === 'style') {
+      styles.add(hash(text!));
+    } else if (name === 'script' && !attributes.has('src')) {
+      // A src makes the script load its code instead of running its text
+      scripts.add(hash(text!));
     }
   }
 
@@ -101,13 +126,15 @@ function nameOf(directive: string): string {
 }
 
 /**
- * The base64 `sha256` of the text of an element, as a policy names it.
+ * The base64 `sha256` of the text of an element, as a policy names it: the text the browser reads, whose parser turns
+ * each line break (`\r\n`, a lone `\r`) into `\n` before anything else, so that a page written with the line breaks of
+ * Windows gets the hashes the browser computes.
  *
  * @param text The text of the element.
  * @returns Its hash.
  */
 function hash(text: string): string {
-  return createHash('sha256').update(text, 'utf8').digest('base64');
+  return createHash('sha256').update(text.replace(LINE_BREAK, '\n'), 'utf8').digest('base64');
 }
 
 /**

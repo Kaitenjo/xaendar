@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "In development, `@@innerHtml` no longer reports wrongly that the template gives its element content when the HTML changes in the same flush that renders the element.",
+  "it": "In sviluppo, `@@innerHtml` non segnala più a torto che il template dà contenuto al suo elemento quando l'HTML cambia nello stesso flush che renderizza l'elemento."
+}

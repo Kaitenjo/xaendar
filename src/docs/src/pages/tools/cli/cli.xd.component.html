@@ -2,7 +2,7 @@
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
-@import { GENERATED_COMPONENT } from './cli.snippets.ts'
+@import { GENERATED_COMPONENT, GENERATED_GUARD, GENERATED_ROUTE } from './cli.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.tools.cli.eyebrow') }
@@ -23,6 +23,7 @@
 <p @@htmlTranslation(key="pages.tools.cli.xdNew.p3") />
 <docs-code snippet="tools/xaendar-json.json" />
 <p @@htmlTranslation(key="pages.tools.cli.xdNew.p4") />
+<p @@htmlTranslation(key="pages.tools.cli.xdNew.p5") />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.cli.xdStartAndXd.title') }
@@ -34,6 +35,7 @@
   { t(i18n.translations(), 'pages.tools.cli.xdPrerender.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.cli.xdPrerender.p1") />
+<p @@htmlTranslation(key="pages.tools.cli.xdPrerender.p2") />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.cli.xdTest.title') }
@@ -48,6 +50,21 @@
 <docs-code snippet="{GENERATED_COMPONENT}" />
 <p @@htmlTranslation(key="pages.tools.cli.xdComponent.p2") />
 
+<h2>
+  { t(i18n.translations(), 'pages.tools.cli.xdPage.title') }
+</h2>
+<docs-code snippet="tools/page-command.sh" />
+<p @@htmlTranslation(key="pages.tools.cli.xdPage.p1") />
+<docs-code snippet="{GENERATED_ROUTE}" />
+<p @@htmlTranslation(key="pages.tools.cli.xdPage.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.cli.xdGuard.title') }
+</h2>
+<docs-code snippet="tools/guard-command.sh" />
+<p @@htmlTranslation(key="pages.tools.cli.xdGuard.p1") />
+<docs-code snippet="{GENERATED_GUARD}" />
+
 <section class="edge-cases">
   <h2>
     { t(i18n.translations(), 'pages.tools.cli.edgeCases.title') }
@@ -59,6 +76,10 @@
     <docs-code snippet="tools/component-name-errors.txt" />
     <p @@htmlTranslation(key="pages.tools.cli.edgeCases.callout2.p2") />
     <docs-code snippet="tools/project-name-error.txt" />
+  </docs-callout>
+  <docs-callout kind="edge" heading="{i18n.translations().pages.tools.cli.edgeCases.callout3.heading}">
+    <p @@htmlTranslation(key="pages.tools.cli.edgeCases.callout3.p1") />
+    <docs-code snippet="tools/xaendar-json-errors.txt" />
   </docs-callout>
 </section>
 
@@ -86,7 +107,8 @@
         <td>
           <code>-p, --path</code>,
           <code>-s, --style</code>,
-          <code>--ssr</code>
+          <code>--ssr</code>,
+          <code>--routing</code>
         </td>
         <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td2") />
       </tr>
@@ -124,6 +146,17 @@
       </tr>
       <tr>
         <td>
+          <code>xd preview</code>
+        </td>
+        <td>
+          <code>-p, --port</code>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td14') }
+        </td>
+      </tr>
+      <tr>
+        <td>
           <code>xd test</code>,
           <code>xd t</code>
         </td>
@@ -139,6 +172,28 @@
           <code>-f, --force</code>
         </td>
         <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td6") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td10") />
+        <td>
+          <code>-p, --path</code>,
+          <code>-f, --force</code>,
+          <code>-r, --route</code>,
+          <code>--routes</code>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td11') }
+        </td>
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td12") />
+        <td>
+          <code>-p, --path</code>,
+          <code>-f, --force</code>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td13') }
+        </td>
       </tr>
       <tr>
         <td>

@@ -11,7 +11,7 @@ import { ASTNode } from '../../types/ast.type';
 import { ASTNodeType } from '../../types/node.enum';
 import type { CastNode } from '../../types/nodes/cast-node.type';
 import { EventNode } from '../../types/nodes/event-node.type';
-import { validateExpression } from '../../utils/expression-validator/expression-validator';
+import { validateExpression, validateHandler } from '../../utils/expression-validator/expression-validator';
 import { parseCast } from '../parse-cast/parse-cast.state';
 
 /**
@@ -23,7 +23,7 @@ import { parseCast } from '../parse-cast/parse-cast.state';
  * @param _parseNode - Unused parser function (kept for signature consistency).
  * @param token - The EVENT token to parse.
  * @returns The parsed `EventNode`.
- * @throws If the handler is missing, the name is a key event naming no key or a modifier that does not exist, or the name
+ * @throws If the handler is missing or is not a valid expression (`a.`, `a++`), the name is a key event naming no key or a modifier that does not exist, or the name
  *   of another event holds a character no name can hold (`isForbiddenNameChar`): the key of a key event can be any key
  *   (`keydown.\`).
  */
@@ -54,6 +54,10 @@ export function parseEvent(cursor: ParserCursor, _parseNode: NoArgsFunction<ASTN
   }
 
   cursor.advance();
+  const [handler] = handlerToken.parts;
+  const handlerSpan = cursor.findSpan(handler, handlerToken.span.start);
+  // Here, so that a handler the generators could not write (`a.`, `a++`) is reported where it is written
+  validateHandler(handler, handlerSpan.start);
 
   let endOffset = cursor.getCurrentToken().value.span.end;
 
@@ -76,8 +80,8 @@ export function parseEvent(cursor: ParserCursor, _parseNode: NoArgsFunction<ASTN
     type: ASTNodeType.Event,
     name,
     nameSpan,
-    handler: handlerToken.parts[0],
-    handlerSpan: cursor.findSpan(handlerToken.parts[0], handlerToken.span.start),
+    handler,
+    handlerSpan,
     parameters,
     span: {
       start: startOffset,

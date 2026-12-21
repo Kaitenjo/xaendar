@@ -26,7 +26,7 @@ export function parseImportStatements(source: string): Array<Pick<ImportNode, 'p
     const token = tokens[i];
     switch (token.type) {
       case TokenType.IMPORT:
-        specifiers.push(...toSpecifiers(source, token));
+        specifiers.push(...toSpecifiers(token));
         break;
 
       case TokenType.IMPORT_PATH:
@@ -45,14 +45,12 @@ export function parseImportStatements(source: string): Array<Pick<ImportNode, 'p
 /**
  * Parses the specifier of an `@import` token.
  *
- * @param source - The source of the template.
  * @param token - The token of the specifier.
  * @returns The specifier, none if it is empty or not valid.
  */
-function toSpecifiers(source: string, { parts: [raw], span }: ImportToken): ImportSpecifier[] {
-  const trimmed = raw.trim();
+function toSpecifiers({ parts: [raw], specifierSpan }: ImportToken): ImportSpecifier[] {
   try {
-    return trimmed ? [parseSpecifier(trimmed, source.indexOf(trimmed, span.start))] : [];
+    return raw ? [parseSpecifier(raw, specifierSpan)] : [];
   } catch {
     return [];
   }

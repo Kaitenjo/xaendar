@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "A `FormFieldDirective` that starts before its component calls `setValue()` on its `FormAssociatedDirective` (for example a component hydrated later) now follows that value once given; before, its `errors()` stayed `valueMissing` for good.",
+  "it": "Una `FormFieldDirective` che parte prima che il suo componente chiami `setValue()` sulla sua `FormAssociatedDirective` (per esempio un componente idratato più tardi) ora segue quel valore appena viene dato; prima i suoi `errors()` restavano `valueMissing` per sempre."
+}

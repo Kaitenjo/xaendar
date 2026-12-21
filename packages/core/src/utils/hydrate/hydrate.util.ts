@@ -8,14 +8,14 @@ import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import { ClaimNodes } from '../claim-nodes/claim-nodes.util';
 import { _scope, addCleanup, containerSlot, getNodeStrategy, removeCleanup, setNodeStrategy, trackNode } from '../context/context.util';
-import { armTriggers, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
+import { armTriggers, keepInert, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
 import { reportError } from '../report-error/report-error.util';
 import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
 
 /**
  * The nodes of the server of a run holding none: before they are skipped, and once its content adopted them.
  */
-const NO_NODES: readonly Node[] = Object.freeze([]);
+const NO_NODES: readonly Node[] = /* @__PURE__ */ Object.freeze([]);
 
 /**
  * Renders a `@hydrate` block, whose content the server rendered waits for the first of its triggers to hydrate.
@@ -75,22 +75,15 @@ export function _hydrate(parentNode: HTMLElement, parentContext: _Context, refer
     parentContext[slot] = holdServerNodes(parentNode, parentContext, serverNodes);
   }
 
+  const elements = elementsOf(serverNodes);
   // Recording its events would stop them for good: the content stays plain HTML, and its modules are never loaded
   if (block.triggers.includes('never')) {
+    keepInert(elements);
     return;
   }
 
   const run = createRun(parentNode, parentContext, slot, nodeBlock, block, serverNodes);
-  const elements = elementsOf(serverNodes);
-  const triggers = watchedTriggers(block.triggers, elements);
-  const prefetch = block.prefetch && watchedTriggers(block.prefetch, elements);
-  run.interaction = triggers.includes('interaction');
-  run.prefetchInteraction = !!prefetch?.includes('interaction');
-  // An interaction fires through the events recorded
-  run.armed = armTriggers(run.interaction ? triggers.filter(trigger => trigger !== 'interaction') : triggers, elements, fire, run, parentContext);
-  if (prefetch) {
-    run.prefetchArmed = armTriggers(run.prefetchInteraction ? prefetch.filter(trigger => trigger !== 'interaction') : prefetch, elements, prefetchModules, run, parentContext);
-  }
+  const triggers = arm(run, elements);
 
   if (block.prefetchWhen) {
     run.prefetchWhen = bindWhen(parentContext, checkPrefetchWhen, run, block.prefetchWhenReads);
@@ -110,6 +103,28 @@ export function _hydrate(parentNode: HTMLElement, parentContext: _Context, refer
       queueMicrotask(() => run.active && interact(run));
     }
   }
+}
+
+/**
+ * Arms the triggers of a block waiting for them, the ones loading its modules included, on the elements the server
+ * rendered: an interaction fires through the events recorded instead.
+ *
+ * @param run - The block.
+ * @param elements - The elements the server rendered for the block.
+ * @returns The triggers firing the block, the elements they watch resolved.
+ */
+function arm(run: HydrateRun, elements: Element[]): readonly HydrateBlock['triggers'][number][] {
+  const { block, parentContext } = run;
+  const triggers = watchedTriggers(block.triggers, elements);
+  const prefetch = block.prefetch && watchedTriggers(block.prefetch, elements);
+  run.interaction = triggers.includes('interaction');
+  run.prefetchInteraction = !!prefetch?.includes('interaction');
+  run.armed = armTriggers(run.interaction ? triggers.filter(trigger => trigger !== 'interaction') : triggers, elements, fire, run, parentContext);
+  if (prefetch) {
+    run.prefetchArmed = armTriggers(run.prefetchInteraction ? prefetch.filter(trigger => trigger !== 'interaction') : prefetch, elements, prefetchModules, run, parentContext);
+  }
+
+  return triggers;
 }
 
 /**
@@ -142,7 +157,9 @@ function createRun(parentNode: HTMLElement, parentContext: _Context, slot: numbe
     prefetchInteraction: false,
     recorded: undefined,
     loaded: undefined,
-    dispose: disposeRun
+    dispose: disposeRun,
+    suspend: suspendRun,
+    resume: resumeRun
   };
   addCleanup(parentContext, run);
   return run;
@@ -159,6 +176,31 @@ function createRun(parentNode: HTMLElement, parentContext: _Context, slot: numbe
 function disposeRun(this: HydrateRun): void {
   this.active = false;
   disarm(this);
+}
+
+/**
+ * Disarms the triggers of a block waiting for them, as the component holding it is suspended (see `suspendScope`): an
+ * observer of the page watching its elements would hold the component for good.
+ *
+ * N.B. Deliberate, to save memory: a function of the module, as {@link disposeRun}.
+ *
+ * @param this - The block.
+ */
+function suspendRun(this: HydrateRun): void {
+  disarm(this);
+}
+
+/**
+ * Arms again the triggers of a block still waiting for them, as the component holding it resumes: a timer starts over.
+ * A block rendered in the browser, waiting only for its modules, has none.
+ *
+ * @param this - The block.
+ */
+function resumeRun(this: HydrateRun): void {
+  if (!this.fired && this.nodeBlock.marker !== undefined) {
+    disarm(this);
+    arm(this, elementsOf(this.serverNodes));
+  }
 }
 
 /**
@@ -278,19 +320,28 @@ function fire(run: HydrateRun): void {
 }
 
 /**
- * Makes the content of a block adopt the nodes of the server, then replays the events recorded on them.
+ * Makes the content of a block adopt the nodes of the server, then replays the events recorded on them. A content
+ * throwing is reported as an uncaught error (see `reportError`), as the browser reports the one of a listener: the
+ * recording stops all the same, so the events reach their listeners again, the ones recorded replayed.
  *
  * @param run - The block.
  */
 function adopt(run: HydrateRun): void {
   const { parentNode, parentContext, serverNodes, nodeBlock } = run;
   run.hydrated = true;
-  const claim = new ClaimNodes(hostOf(parentNode), true);
-  claim.startAt(parentNode, serverNodes[0] ?? nodeBlock.anchor);
-  const content = show(run, claim);
-  claim.close(parentNode, nodeBlock);
-  // The hydration of the content is over: it gets its nodes as the component holding it does
-  setNodeStrategy(content, getNodeStrategy(parentContext));
+  try {
+    const claim = new ClaimNodes(hostOf(parentNode), true);
+    claim.startAt(parentNode, serverNodes[0] ?? nodeBlock.anchor);
+    // Without anchor, last of its parent: what follows the nodes of the server was appended by other code since
+    const end = nodeBlock.anchor ?? serverNodes.at(-1)?.nextSibling ?? null;
+    const content = show(run, claim);
+    claim.close(parentNode, nodeBlock, end);
+    // The hydration of the content is over: it gets its nodes as the component holding it does
+    setNodeStrategy(content, getNodeStrategy(parentContext));
+  } catch (error) {
+    reportError(error);
+  }
+
   // Hydrated: the block keeps neither the nodes of the server nor the events recorded, and its context no longer holds it
   run.serverNodes = NO_NODES;
   removeCleanup(parentContext, run);

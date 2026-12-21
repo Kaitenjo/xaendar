@@ -1,11 +1,14 @@
-import { toSameOriginPath } from '@xaendar/common';
+import { fillPageTemplate, isRedirectPage, type RenderedPage, toRenderedPage, toSameOriginPath, writeRedirectPage } from '@xaendar/common';
 import { Command } from 'commander';
+import { statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolveConfig } from 'vite';
 import { buildProject } from '../../utils/build-project/build-project.utils';
 import { writeContentSecurityPolicy } from '../../utils/content-security-policy/content-security-policy.utils';
+import { findUnwritableRedirect, type PrerenderedRedirect, REDIRECT_FILES, writeRedirects, writeSitemap } from '../../utils/prerender-manifests/prerender-manifests.utils';
+import { findPrerenderPaths, type PrerenderParams } from '../../utils/prerender-paths/prerender-paths.utils';
 import { enterProject, readXaendarConfig, resolveSsrPaths, SSR_OUTLET } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
@@ -22,9 +25,67 @@ export function prerenderCommand(): Command {
 }
 
 /**
+ * The path `xd prerender` renders to write `404.html`, which no route of a table names but a `**` one.
+ */
+const NOT_FOUND_PATH = '/__xd-not-found__';
+
+/**
+ * A page `xd prerender` wrote that the server of the application answers as it is.
+ */
+type PrerenderedPage = {
+  /**
+   * Its file, relative to the build of the browser, with `/` separators whatever the system.
+   */
+  file: string;
+  /**
+   * The status it answered, only when it is not 200.
+   */
+  status?: number;
+  /**
+   * The headers it answered, but `Set-Cookie`.
+   */
+  headers?: Record<string, string | string[]>;
+};
+
+/**
+ * What `xd prerender` writes into the build of the server, `prerendered.json`, for the server of the application.
+ */
+type PrerenderManifest = {
+  /**
+   * The pages answering a status from 200 to 299, by route, as {@link toSameOriginPath} gives it (its query string
+   * included): the server answers a request for that exact path with the file.
+   */
+  pages: Record<string, PrerenderedPage>;
+  /**
+   * The other files the command wrote, relative to the build of the browser with `/` separators (the redirect pages,
+   * the pages answering 4xx, each `404.html`, the redirects of the host), which the server never serves: it renders
+   * their routes, with the request.
+   */
+  hidden: string[];
+};
+
+/**
+ * What the entry of the server exports for `xd prerender`.
+ */
+type ServerEntry = {
+  /**
+   * Renders a page.
+   */
+  readonly render?: (url: string) => Promise<string | RenderedPage>;
+  /**
+   * The route table of `@xaendar/router`, read with `"prerender": true`.
+   */
+  readonly routes?: unknown;
+  /**
+   * The parameters of its patterns (see `PrerenderParams`).
+   */
+  readonly prerenderParams?: PrerenderParams;
+};
+
+/**
  * Builds the project and renders each route its `xaendar.json` lists (`"ssr": { "prerender": ["/", "/about"] }`, `/`
  * by default) into an HTML file of the build of the browser: its `index.html`, with the HTML `render(route)` of the
- * entry of the server returns in place of `<!--xd-ssr-->`, written as the `index.html` of the folder of the route, so
+ * entry of the server returns in place of `<!--xd-ssr-->` (and the title of a `RenderedPage` in place of its own), written as the `index.html` of the folder of the route, so
  * that a static server serves the pages already rendered. The page of `/` replaces the `index.html` of the build. Each
  * route goes through `toSameOriginPath` of `@xaendar/common`, as the request of a server does: `about` and `//about`
  * are `/about`. Its folder is named by its decoded path without the query string, which is what a static server reads
@@ -32,8 +93,27 @@ export function prerenderCommand(): Command {
  * with the hashes of its inline `<script>` and `<style>` (`writeContentSecurityPolicy`), so that it needs no
  * `'unsafe-inline'`.
  *
- * Exits the process with code `1` when the project does not render on the server, a route leads outside of the build
- * of the browser, or its entry does not export `render`.
+ * With `"prerender": true`, the routes are the paths of the route table the entry exports as `routes`
+ * (`findPrerenderPaths`), the `:name` segments filled by the functions it exports as `prerenderParams`, a pattern without
+ * one left out with a warning; each route holding a `**` route of its own (the table itself for one at the first level)
+ * renders a path below it that no route names into the `404.html` of its folder (`404.html` at the root of the build,
+ * `en/404.html` for a `**` nested in `:lang`), when it answers 404: static hosts serve the closest one. A page redirecting (a `RenderedPage` with a 3xx status and a `location`) is written
+ * as a page sending the browser there (`writeRedirectPage`); a page answering 4xx is written with a warning; a 5xx stops
+ * the command.
+ *
+ * With `redirects` in the `ssr` of `xaendar.json`, the redirects are written for the host instead, in `_redirects` (after
+ * the rules the build holds already) or `redirects.json` (`writeRedirects`), and their pages are not; with `sitemap`,
+ * the URL of the site, `sitemap.xml` lists the pages written but the redirects and the ones answering an error.
+ *
+ * Last, it writes `prerendered.json` into the build of the server (see {@link PrerenderManifest}), so that the server of
+ * the application answers the pages answering 2xx with their files, with their status and their headers but
+ * `Set-Cookie`, left out with a warning since every visitor would get the cookie, and never serves the other files it
+ * wrote. A command stopped before writes none: the server then renders every page.
+ *
+ * Exits the process with code `1`, writing no page, when the project does not render on the server, its `index.html`
+ * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files (`/index.html`,
+ * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx, a redirect
+ * `_redirects` cannot hold is met, or a route names a file the command writes.
  *
  * @returns A promise resolving once every route is written.
  */
@@ -45,19 +125,52 @@ async function prerender(): Promise<void> {
     process.exit(1);
   }
 
-  await buildProject();
+  // The entry of the server, as Vite names it: `.mjs` in a package not declaring "type": "module"
+  const builtEntry = (await buildProject())!;
 
-  const { root, build } = await resolveConfig({}, 'build');
+  // In the mode of the build, whose configuration may name another folder
+  const { root, build } = await resolveConfig({}, 'build', 'production');
   const clientDir = resolve(root, build.outDir);
-  const template = await readFile(resolve(clientDir, 'index.html'), 'utf-8');
-  const render: ((url: string) => Promise<string>) | undefined = (await import(pathToFileURL(resolveSsrPaths(ssr).builtEntry).href)).render;
+  const templatePath = resolve(clientDir, 'index.html');
+  const template = await readFile(templatePath, 'utf-8');
+  if (!template.includes(SSR_OUTLET)) {
+    console.error(`✖  ${templatePath} holds no ${SSR_OUTLET}: write it where the page renders its root component.`);
+    process.exit(1);
+  }
+
+  const entry = await import(pathToFileURL(builtEntry).href) as ServerEntry;
+  const render = entry.render;
   if (!render) {
     console.error(`✖  ${ssr.entry} does not export render(url): export the function rendering a page on the server.`);
     process.exit(1);
   }
 
+  let listed = ssr.prerender ?? ['/'];
+  let notFound: readonly string[] = [];
+  if (listed === true) {
+    if (!Array.isArray(entry.routes)) {
+      console.error(`✖  ${ssr.entry} does not export routes, which "prerender": true reads: export the route table of the application.`);
+      process.exit(1);
+    }
+
+    const { paths, skipped, notFound: prefixes } = await findPrerenderPaths(entry.routes, entry.prerenderParams ?? {});
+    for (const pattern of skipped) {
+      console.warn(`⚠  ${pattern} has no function in the prerenderParams ${ssr.entry} exports: its pages are not prerendered.`);
+    }
+
+    listed = [...paths];
+    notFound = prefixes;
+  }
+
+  // A dot segment (a parameter `..` taken from data) is resolved by the URL below: its page would be the one of another route
+  const climbing = [...listed, ...notFound].find(path => holdsDotSegment(path));
+  if (climbing !== undefined) {
+    console.error(`✖  The route ${climbing} holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.`);
+    process.exit(1);
+  }
+
   // The entry gets the path the servers give it, starting with a single slash
-  const routes = (ssr.prerender ?? ['/']).map(route => toSameOriginPath(route));
+  const routes = listed.map(route => toSameOriginPath(route));
   const files = routes.map(route => resolve(clientDir, `.${toFilePath(route)}`, 'index.html'));
   const escaping = routes.find((_route, index) => !isInside(clientDir, files[index]));
   if (escaping) {
@@ -65,16 +178,173 @@ async function prerender(): Promise<void> {
     process.exit(1);
   }
 
+  // A parameter taken from data (`../`, encoded by `prerenderParams` as `..%2F`) would write its page over another one
+  const misleading = routes.find(route => !namesItsFolder(route));
+  if (misleading) {
+    console.error(`✖  The route ${misleading} holds a segment that is an encoded slash, backslash or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`);
+    process.exit(1);
+  }
+
+  const written = new Map<string, string>();
+  for (let i = 0; i < routes.length; i++) {
+    const other = written.get(files[i]);
+    if (other !== undefined) {
+      console.error(`✖  The routes ${other} and ${routes[i]} are written into the same file, ${files[i]}: list one of them.`);
+      process.exit(1);
+    }
+
+    written.set(files[i], routes[i]);
+  }
+
+  for (let i = 0; i < routes.length; i++) {
+    const taken = findTakenPath(clientDir, files[i]);
+    if (taken) {
+      console.error(`✖  The route ${routes[i]} names ${taken}, which the build of the browser holds: write the path of a page of the application.`);
+      process.exit(1);
+    }
+  }
+
+  // What the command writes besides the pages: no route is a folder named after one of them
+  const manifests = [ssr.sitemap && 'sitemap.xml', ssr.redirects && REDIRECT_FILES[ssr.redirects]].filter(name => !!name).map(name => resolve(clientDir, name as string));
+  const naming = routes.find((_route, index) => manifests.some(manifest => files[index].startsWith(manifest + sep)));
+  if (naming) {
+    console.error(`✖  The route ${naming} names a file xd prerender writes (sitemap.xml, or the redirects of the host): write the path of a page of the application.`);
+    process.exit(1);
+  }
+
+  const listedPages = new Array<string>();
+  const redirects = new Array<PrerenderedRedirect>();
+  const manifest: PrerenderManifest = { pages: {}, hidden: [] };
   for (let i = 0; i < routes.length; i++) {
     const route = routes[i];
     const file = files[i];
-    await mkdir(dirname(file), { recursive: true });
-    const rendered = await render(route);
-    // A function, because a `$` in a replacement string is a pattern: the text of a page would change the page
-    const page = template.replace(SSR_OUTLET, () => rendered);
-    await writeFile(file, ssr.csp ? writeContentSecurityPolicy(page, ssr.csp) : page);
+    const page = toRenderedPage(await render(route));
+    const status = page.status ?? 200;
+    if (status >= 500) {
+      console.error(`✖  The route ${route} answers ${status}: fix the error of its page.`);
+      process.exit(1);
+    }
+
+    if (status >= 400 && !isRedirectPage(page)) {
+      console.warn(`⚠  The route ${route} answers ${status}: its page is written all the same.`);
+    }
+
+    if (isRedirectPage(page)) {
+      if (ssr.redirects) {
+        // The host answers it: no page sending there is written
+        const redirect = { from: new URL(route, 'http://localhost').pathname, to: page.location, status };
+        if (ssr.redirects === '_redirects' && findUnwritableRedirect([redirect])) {
+          console.error(`✖  The redirect of the route ${route} to ${JSON.stringify(page.location)} cannot be a line of _redirects: it holds a space or a line break, or its path reads there as a pattern (*, :name). Encode the URL it redirects to, or leave the route out.`);
+          process.exit(1);
+        }
+
+        redirects.push(redirect);
+        console.log(`✔  ${route} → ${page.location} (${status})`);
+        // The index.html of the build is there already, holding the outlet: its page is written all the same
+        if (file !== templatePath) {
+          continue;
+        }
+      }
+    } else if (status < 400) {
+      listedPages.push(route);
+    }
+
+    await writePage(file, template, page, ssr.csp);
     console.log(`✔  ${route} → ${file}`);
+    if (isRedirectPage(page) || status < 200 || status >= 300) {
+      manifest.hidden.push(toManifestPath(clientDir, file));
+    } else {
+      manifest.pages[route] = toPrerenderedPage(route, toManifestPath(clientDir, file), page);
+    }
   }
+
+  if (redirects.length) {
+    const file = resolve(clientDir, REDIRECT_FILES[ssr.redirects!]);
+    await writeFile(file, writeRedirects(ssr.redirects!, redirects, await readFile(file, 'utf-8').catch(() => '')));
+    manifest.hidden.push(toManifestPath(clientDir, file));
+    console.log(`✔  ${redirects.length} redirect(s) → ${file}`);
+  }
+
+  if (ssr.sitemap) {
+    const file = resolve(clientDir, 'sitemap.xml');
+    await writeFile(file, writeSitemap(ssr.sitemap, listedPages));
+    console.log(`✔  ${listedPages.length} page(s) → ${file}`);
+  }
+
+  // Each folder holds the page of its route too, checked above (the same paths): inside of the build, never one of its
+  // files. Each prefix names a folder of its own: the table gives each once, and none holds a dot segment.
+  for (const prefix of notFound) {
+    const folder = toSameOriginPath(prefix || '/').replace(/\/$/, '');
+    const file = resolve(clientDir, `.${toFilePath(folder || '/')}`, '404.html');
+    const page = toRenderedPage(await render(`${folder}${NOT_FOUND_PATH}`));
+    if (page.status === 404) {
+      await writePage(file, template, page, ssr.csp);
+      manifest.hidden.push(toManifestPath(clientDir, file));
+      console.log(`✔  ${folder}/404 → ${file}`);
+    } else {
+      console.warn(`⚠  ${folder}${NOT_FOUND_PATH} answers ${page.status ?? 200}, not 404: another route than ** matches it, so ${folder || '/'} gets no 404.html.`);
+    }
+  }
+
+  // Written last: a command stopped before leaves none, and the server renders every page
+  const manifestFile = resolve(resolveSsrPaths(ssr).outDir, 'prerendered.json');
+  await writeFile(manifestFile, JSON.stringify(manifest, null, 2));
+  console.log(`✔  ${Object.keys(manifest.pages).length} page(s) → ${manifestFile}`);
+}
+
+/**
+ * Gives what the server of the application answers for a page: its file, its status when it is not 200, and its
+ * headers but `Set-Cookie`, which the server would send to every visitor (a session, a token), left out with a warning.
+ *
+ * @param route - The route of the page.
+ * @param file - Its file, as {@link toManifestPath} gives it.
+ * @param page - The page.
+ * @returns The page of `prerendered.json`.
+ */
+function toPrerenderedPage(route: string, file: string, page: RenderedPage): PrerenderedPage {
+  const prerendered: PrerenderedPage = { file };
+  if (page.status !== undefined && page.status !== 200) {
+    prerendered.status = page.status;
+  }
+
+  const headers = Object.entries(page.headers ?? {});
+  const kept = headers.filter(([name]) => name.toLowerCase() !== 'set-cookie');
+  if (kept.length < headers.length) {
+    console.warn(`⚠  The route ${route} sets a cookie while prerendered: the server would send it to every visitor; it is left out.`);
+  }
+
+  if (kept.length) {
+    prerendered.headers = Object.fromEntries(kept);
+  }
+
+  return prerendered;
+}
+
+/**
+ * Gives the path of a file the command wrote as `prerendered.json` holds it: relative to the build of the browser,
+ * with `/` separators, so that a manifest written on Windows is read on any system.
+ *
+ * @param clientDir - The folder of the build of the browser.
+ * @param file - The file, inside the folder.
+ * @returns Its path.
+ */
+function toManifestPath(clientDir: string, file: string): string {
+  return relative(clientDir, file).split(sep).join('/');
+}
+
+/**
+ * Writes a page into its file: a redirect as a page sending the browser to its location, any other page into the
+ * template, with the policy of the project.
+ *
+ * @param file - The file.
+ * @param template - The `index.html` of the build.
+ * @param page - The page.
+ * @param csp - The `Content-Security-Policy` of the project.
+ */
+async function writePage(file: string, template: string, page: RenderedPage, csp: string | undefined): Promise<void> {
+  const html = isRedirectPage(page) ? writeRedirectPage(page.location) : fillPageTemplate(template, SSR_OUTLET, page);
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, csp ? writeContentSecurityPolicy(html, csp) : html);
 }
 
 /**
@@ -92,6 +362,62 @@ function toFilePath(route: string): string {
   } catch {
     return pathname;
   }
+}
+
+/**
+ * Tells whether the path of a route listed holds a dot segment, written or encoded (`..`, `%2e%2e`, `.%2E`): the URL
+ * the route is read as resolves it, so `/users/..` would be rendered and written as `/`.
+ *
+ * @param path - The path, as it is listed or as `prerenderParams` filled it.
+ * @returns `true` when a segment of its path is `.` or `..`.
+ */
+function holdsDotSegment(path: string): boolean {
+  const end = path.search(/[?#]/);
+  return (end === -1 ? path : path.slice(0, end)).split(/[/\\]/).some(segment => /^(?:\.|%2e){1,2}$/i.test(segment));
+}
+
+/**
+ * Tells whether each segment of the path of a route names a folder of its own once decoded, as {@link toFilePath}
+ * decodes it: a segment holding an encoded slash or backslash, or a NUL, is read as other folders, so the page would be written in place of the one of another route.
+ *
+ * @param route - The route, as {@link toSameOriginPath} gives it.
+ * @returns `false` when a segment leads to another folder.
+ */
+function namesItsFolder(route: string): boolean {
+  const { pathname } = new URL(route, 'http://localhost');
+  return pathname.split('/').every(segment => {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(segment);
+    } catch {
+      // Not decoded by `toFilePath` either: the segment stays as it is written
+      return true;
+    }
+
+    return !/[/\\\0]/.test(decoded);
+  });
+}
+
+/**
+ * Finds what the build holds where the page of a route goes: a file in place of one of its folders (`/index.html`,
+ * `/favicon.ico/`), or a folder in place of its `index.html`.
+ *
+ * @param folder - The folder of the build of the browser.
+ * @param file - The `index.html` of the route, inside the folder.
+ * @returns The path taken, `undefined` when the page can be written.
+ */
+function findTakenPath(folder: string, file: string): string | undefined {
+  if (statSync(file, { throwIfNoEntry: false })?.isDirectory()) {
+    return file;
+  }
+
+  for (let dir = dirname(file); dir !== folder; dir = dirname(dir)) {
+    if (statSync(dir, { throwIfNoEntry: false })?.isFile()) {
+      return dir;
+    }
+  }
+
+  return undefined;
 }
 
 /**

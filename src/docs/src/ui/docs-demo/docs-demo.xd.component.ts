@@ -11,7 +11,8 @@ import { loadDemoFiles } from '../../core/sources/sources';
  *
  * The application is a standalone project in `src/docs/demos`, written in another framework and built with its
  * own toolchain into `public/demos`: the code shown in the tabs is the code of the application that runs above
- * them. The frame is loaded only when the reader scrolls to it, and takes the height of its content.
+ * them. The frame is loaded only when the reader scrolls to it, and takes the height of its content. The files are
+ * tabs, a single stop of the Tab key: the left and right arrows move among them, and the tab focused shows its file.
  *
  * @example
  * <docs-demo name="react" heading="A React application" />
@@ -58,6 +59,10 @@ export class DocsDemoComponent extends CustomElement {
    */
   public readonly current = computed(() => this._computeCurrent());
   /**
+   * The id of the tab of the file being shown, which names the panel showing it: `null` until the files are loaded.
+   */
+  public readonly currentTab = computed(() => this._computeCurrentTab());
+  /**
    * Follows the size of the page in the frame, to keep the frame as tall as its content.
    */
   private _observer?: ResizeObserver;
@@ -92,16 +97,28 @@ export class DocsDemoComponent extends CustomElement {
   }
 
   /**
+   * Shows the file of a tab clicked, and focuses the tab, which Safari and Firefox on macOS do not do for a button
+   * clicked: the tab focused before would keep the Tab key, and reaching it would show its file again.
+   *
+   * @param event - The `click` of the tab.
+   * @param name - The name of the file.
+   */
+  public selectTab(event: MouseEvent, name: string): void {
+    (event.currentTarget as HTMLElement).focus();
+    this.select(name);
+  }
+
+  /**
    * Computes the value of `src`.
    *
    * The file is named: asking for the folder would land on the fallback of the dev server, which answers every
    * request for a page it does not have with the `index.html` of the documentation, and the frame would show
    * the documentation itself.
    *
-   * @returns The page of the application, relative to the documentation site.
+   * @returns The page of the application, from the root of the site: a page at any path finds it.
    */
   private _computeSrc(): string {
-    return `demos/${this.name()}/index.html`;
+    return `/demos/${this.name()}/index.html`;
   }
 
   /**
@@ -112,6 +129,16 @@ export class DocsDemoComponent extends CustomElement {
   private _computeCurrent(): SourceFile {
     const files = this.files();
     return files.find(file => file.name === this.selected()) ?? files[0] ?? { name: '', lang: 'text', code: '' };
+  }
+
+  /**
+   * Computes the value of `currentTab`.
+   *
+   * @returns The id of the tab of the file being shown, `null` until the files are loaded.
+   */
+  private _computeCurrentTab(): string | null {
+    const index = this.files().indexOf(this.current());
+    return index < 0 ? null : `tab-${index}`;
   }
 
   /**

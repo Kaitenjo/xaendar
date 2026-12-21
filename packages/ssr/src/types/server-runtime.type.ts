@@ -1,11 +1,76 @@
-import type { _ComponentRuntime } from '@xaendar/core';
+import type { _ComponentRuntime, _ServerResource } from '@xaendar/core';
 import type { ServerParentNode } from '../dom/types/server-parent-node.type';
 import type { ServerStyles } from './server-styles.type';
+
+/**
+ * A `@try` whose content renders (see `_ssrTry`), told by the components of its content rendered later, once their
+ * resources settle, whether their template threw: in a browser their first render is in the `@try`, which catches it.
+ */
+export type ServerTryBlock = {
+  /**
+   * Whether a part of its content waits for resources, rendered later: the block is written once they settle.
+   */
+  waits: boolean;
+  /**
+   * Whether a part rendered later threw: the block writes its `@catch`.
+   */
+  failed: boolean;
+  /**
+   * What the first part failing threw, given to the `@catch`.
+   */
+  error: unknown;
+  /**
+   * The resources its content was written with (see `ServerRuntime.transferable`), until the block is written: handed to
+   * the outer block, or to the page, when it writes its content, dropped (`null`) when it writes its `@catch`, whose HTML
+   * holds none of them.
+   */
+  transferable: _ServerResource[] | null;
+};
 
 /**
  * The runtime of a page rendered on the server.
  */
 export type ServerRuntime = _ComponentRuntime & {
+  /**
+   * Constructs a component without rendering it, its inputs set once: the server writes HTML once and has no document
+   * to append it to.
+   */
+  readonly createComponent: NonNullable<_ComponentRuntime['createComponent']>;
+  /**
+   * Takes a resource created with an owner (see {@link ServerRuntime.resources}), started at once when its owner is
+   * started, else kept until it is.
+   */
+  readonly resource: NonNullable<_ComponentRuntime['resource']>;
+  /**
+   * The resources of the page, in their order: once it is written, or failed, the runs still in progress are aborted.
+   */
+  readonly resources: _ServerResource[];
+  /**
+   * The resources of the page whose component was written with their value: once the page is rendered, the ones holding
+   * a `key` write their value into its transfer state. A resource started without being waited for (by a component
+   * written already) is among them only when it settled at once: otherwise the browser would start from a value the HTML
+   * does not show. The ones of the content of a `@try` wait in its block until it is written (see
+   * `ServerTryBlock.transferable`), so that a content replaced by the `@catch` transfers nothing; not the ones of a part
+   * rendered later anyway (an asynchronous structural directive, a component waiting for its injector), which finds no
+   * block: no component of the browser hydrates with them.
+   */
+  readonly transferable: _ServerResource[];
+  /**
+   * The resources each owner created before it started, by owner: a component starts them before its `onInit`, as a
+   * browser starts its effects, and the ones of an owner that never starts (a directive) never load.
+   */
+  readonly keptResources: Map<object, _ServerResource[]>;
+  /**
+   * What each component started waits for before writing its shadow root, by element: the runs of its resources still in
+   * progress, collected from its start until its `onInit` returns; `null` from then on, a resource it creates later
+   * loading without being waited for.
+   */
+  readonly resourceWaits: Map<object, Array<PromiseLike<void>> | null>;
+  /**
+   * The innermost `@try` whose content renders, `undefined` outside any: a component waiting for its resources tells it
+   * whether its template threw (see `_renderInTry`).
+   */
+  tryBlock: ServerTryBlock | undefined;
   /**
    * The events the components of the page listen to, collected while they render: the event contract of the page
    * records them.
@@ -26,4 +91,16 @@ export type ServerRuntime = _ComponentRuntime & {
    * page around its root, the shadow root rendering, or the component whose light DOM is being written.
    */
   parent: ServerParentNode;
+  /**
+   * The elements of the components of the page whose injector started, in their order: once the page is written, what
+   * their providers and the ones of its document created is disposed of (see `disposeInjectors`), since the server
+   * destroys no component.
+   */
+  readonly started: object[];
+  /**
+   * Whether the page is over: written, failed or aborted. Its parts still waiting then render nothing once what they
+   * wait for settles: no page would write them, and what their components and providers create after
+   * `disposeInjectors` ran would never be disposed of.
+   */
+  ended: boolean;
 };

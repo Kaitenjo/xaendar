@@ -1,0 +1,6 @@
+{
+  "type": "breaking",
+  "packages": ["router", "router-directives"],
+  "en": "`router.navigate()`, `router.href()` and the redirects of the routes and of the guards refuse a target out of the application with a `TypeError`: an absolute URL (`https://…`), another host (`\\\\host`), a path climbing out of the base (`../`). They were resolved as the browser resolves them, so a target taken from outside (a `returnTo` of the query) was an open redirect, on the server too (`Location`). A redirect to such a target shows the error page; `@@routerLink` writes no `href` for it. To leave the application, call `location.assign()`.",
+  "it": "`router.navigate()`, `router.href()` e i redirect delle route e delle guard rifiutano con un `TypeError` un target fuori dall'applicazione: un URL assoluto (`https://…`), un altro host (`\\\\host`), un path che esce dalla base (`../`). Venivano risolti come li risolve il browser, quindi un target preso dall'esterno (un `returnTo` della query) era un open redirect, anche sul server (`Location`). Un redirect verso un target simile mostra la pagina di errore; `@@routerLink` non scrive un `href` per esso. Per uscire dall'applicazione chiama `location.assign()`."
+}

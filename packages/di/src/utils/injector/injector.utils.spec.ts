@@ -4,7 +4,13 @@ import { DIToken } from '../../models/di-token/di-token.model';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { Provider } from '../../types/provider.type';
-import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, MERGE, OPTIONAL, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
+import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, isForgotten, MERGE, OPTIONAL, INITIALIZED, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
+
+// `DEV_MODE` read through a getter, so that a spec checks what a build for production leaves out
+const devMode = vi.hoisted(() => ({ value: true }));
+vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
+  return devMode.value;
+} }));
 
 let tags = 0;
 
@@ -167,6 +173,111 @@ describe('providers', () => {
     expect(inject(child(section), Store)).toBe(inject(page, CartStore));
   });
 
+  it('gives through an existing token the value its token gives now, never one disposed of', () => {
+    class Store {}
+    class CartStore extends Store {}
+    const page = connect([CartStore]);
+    const section = connect([{ token: Store, existing: CartStore }, { token: new DIToken<number>('other'), value: 1 }], page);
+    const alone = connect([{ token: Store, existing: CartStore }], page);
+    const first = inject(page, CartStore);
+    expect(inject(section, Store)).toBe(first);
+    expect(inject(alone, Store)).toBe(first);
+    disposeProviders(page);
+    const second = inject(page, CartStore);
+    expect(second).not.toBe(first);
+    expect(inject(section, Store)).toBe(second);
+    expect(inject(alone, Store)).toBe(second);
+  });
+
+  it('stops at a document whose form is named parentNode, and reads the parent of a form whose control is', () => {
+    const URL_TOKEN = new DIToken<string>('url');
+    const MISSING = new DIToken<string>('missing');
+    const page = connect([{ token: URL_TOKEN, value: '/api' }]);
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    form.append(input);
+    page.append(form);
+    Object.defineProperty(form, 'parentNode', { value: input, configurable: true });
+    Object.defineProperty(document, 'parentNode', { value: form, configurable: true });
+    try {
+      expect(inject(input, URL_TOKEN)).toBe('/api');
+      expect(inject(input, MISSING, { optional: true })).toBeUndefined();
+    } finally {
+      delete (document as { parentNode?: unknown }).parentNode;
+    }
+  });
+
+  it('reads what a form and a document are when their elements are named localName and nodeType', () => {
+    const URL_TOKEN = new DIToken<string>('url');
+    const MISSING = new DIToken<string>('missing');
+    const page = connect([{ token: URL_TOKEN, value: '/api' }]);
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    const image = document.createElement('img');
+    form.append(input);
+    page.append(form, image);
+    Object.defineProperty(form, 'localName', { value: input, configurable: true });
+    Object.defineProperty(form, 'parentNode', { value: input, configurable: true });
+    Object.defineProperty(document, 'nodeType', { value: image, configurable: true });
+    Object.defineProperty(document, 'parentNode', { value: form, configurable: true });
+    try {
+      expect(inject(input, URL_TOKEN)).toBe('/api');
+      expect(inject(input, MISSING, { optional: true })).toBeUndefined();
+      expect(inject(document, MISSING, { optional: true, self: true })).toBeUndefined();
+      Object.defineProperty(form, 'nodeType', { value: input, configurable: true });
+      delete (form as { localName?: unknown }).localName;
+      delete (form as { parentNode?: unknown }).parentNode;
+      Object.defineProperty(form, 'parentNode', { value: input, configurable: true });
+      expect(inject(input, URL_TOKEN)).toBe('/api');
+    } finally {
+      delete (document as { nodeType?: unknown }).nodeType;
+      delete (document as { parentNode?: unknown }).parentNode;
+    }
+  });
+
+  it('reads the parent of a form that is no node of the DOM as a property', () => {
+    const URL_TOKEN = new DIToken<string>('url');
+    const page = connect([{ token: URL_TOKEN, value: '/api' }]);
+    expect(inject({ localName: 'form', parentNode: page } as unknown as Node, URL_TOKEN)).toBe('/api');
+    expect(inject({ localName: 'form' } as unknown as Node, URL_TOKEN, { optional: true })).toBeUndefined();
+  });
+
+  it('reads the parent of a form as a property where the DOM has no accessor, as the one of the server', () => {
+    const URL_TOKEN = new DIToken<string>('url');
+    const page = connect([{ token: URL_TOKEN, value: '/api' }]);
+    const form = page.appendChild(document.createElement('form'));
+    const descriptor = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode')!;
+    Object.defineProperty(Node.prototype, 'parentNode', { value: null, writable: true, configurable: true });
+    Object.defineProperty(form, 'parentNode', { value: page, configurable: true });
+    try {
+      expect(inject(form, URL_TOKEN)).toBe('/api');
+      vi.stubGlobal('Node', undefined);
+      expect(inject(form, URL_TOKEN)).toBe('/api');
+    } finally {
+      vi.unstubAllGlobals();
+      Object.defineProperty(Node.prototype, 'parentNode', descriptor);
+    }
+  });
+
+  it('reads the kind of a provider by what it holds, an undefined field of another kind written by plain code passed over', () => {
+    class Logger {
+      public [Symbol.dispose] = vi.fn();
+    }
+
+    const page = connect([
+      { token: API_URL, factory: () => 'made', value: undefined } as never,
+      { token: Logger, class: Logger, existing: undefined } as never,
+      { token: Counter, value: undefined, factory: undefined } as never
+    ]);
+    const logger = inject(page, Logger);
+
+    expect(inject(page, API_URL)).toBe('made');
+    expect(logger).toBeInstanceOf(Logger);
+    expect(inject(page, Counter)).toBeUndefined();
+    disposeProviders(page);
+    expect(logger[Symbol.dispose]).toHaveBeenCalledOnce();
+  });
+
   it('lets the provider given last win for the same token', () => {
     const page = connect([{ token: API_URL, value: 'first' }, { token: API_URL, value: 'last' }]);
     expect(inject(page, API_URL)).toBe('last');
@@ -231,10 +342,61 @@ describe('root', () => {
     expect(() => inject(element, new DIToken('NOT_PROVIDED'))).toThrow('No provider of DIToken(NOT_PROVIDED) for <div>');
   });
 
+  it('finds with self the providers of the root a root value asks for, and nothing above it with skipSelf', () => {
+    const A = new DIToken<string>('A');
+    const B = new DIToken<string>('B');
+    const X = new DIToken<string>('X');
+    const PLUGINS = new DIToken<string[], true>('PLUGINS', { multi: true });
+    provideRoot([
+      { token: A, value: 'a' },
+      { token: B, factory: () => `${inject(A, { self: true })}b` },
+      { token: X, factory: () => inject(X, { optional: true, skipSelf: true }) ?? 'created' },
+      { token: PLUGINS, value: 'root', multi: true }
+    ]);
+
+    expect(inject(document, B)).toBe('ab');
+    expect(inject(document, X)).toBe('created');
+    expect(inject(document, PLUGINS, { merge: true, self: true })).toEqual(['root']);
+    expect(inject(document, PLUGINS, { merge: true, skipSelf: true })).toEqual([]);
+    expect(inject(document, PLUGINS, { merge: true })).toEqual(['root']);
+    expect(() => inject(document, A, { skipSelf: true })).toThrow('No provider of DIToken(A)');
+  });
+
+  it('finds nothing with self and skipSelf for a value of a node without parent, as an element the server constructs out of a page', () => {
+    const Element = class extends HTMLElement {};
+    defineClassProviders(Element, [{ token: API_URL, factory: () => inject(API_URL, { self: true, skipSelf: true, optional: true }) ?? 'none' }]);
+    customElements.define(`x-element-${tags++}`, Element);
+    const element = new Element();
+    // The server DOM tells no connection
+    Object.defineProperty(element, 'isConnected', { value: undefined });
+
+    expect(inject(element, API_URL)).toBe('none');
+  });
+
   it('lets a provider of the root win over the factory of a token', () => {
     const THEME = new DIToken('THEME', { factory: () => 'light' });
     provideRoot([{ token: THEME, value: 'dark' }]);
     expect(inject(document, THEME)).toBe('dark');
+  });
+
+  it('rejects providers of a token whose value the document created before, giving none of them', () => {
+    class RootService {}
+    defineRootClass(RootService);
+    const THEME = new DIToken('THEME', { factory: () => 'light' });
+    const other = document.implementation.createHTMLDocument('other');
+    inject(other, THEME);
+    inject(document, API_URL, { optional: true });
+    provideRoot([{ token: THEME, value: 'dark' }]);
+    expect(inject(document, THEME)).toBe('dark');
+    resetRoot();
+    expect(inject(document, THEME)).toBe('light');
+    expect(inject(document, RootService)).toBeInstanceOf(RootService);
+    const service = { token: RootService, value: new RootService() };
+    const message = (name: string) => `${name} has a value at the root of the document already, created before provideRoot() gave its provider: call provideRoot() before anything injects it, as the application starts`;
+    expect(() => provideRoot([{ token: API_URL, value: '/api' }, service, { token: THEME, value: 'dark' }])).toThrow(new TypeError(message('RootService')));
+    expect(() => provideRoot([{ token: THEME, value: 'dark' }])).toThrow(message('DIToken(THEME)'));
+    expect(inject(document, API_URL, { optional: true })).toBeUndefined();
+    expect(inject(document, THEME)).toBe('light');
   });
 
   it('creates the values of the root once per document', () => {
@@ -259,7 +421,11 @@ describe('root', () => {
     class Logger {}
     class ConsoleLogger extends Logger {}
     provideRoot([ConsoleLogger, { token: Logger, existing: ConsoleLogger }]);
+    const first = inject(document, ConsoleLogger);
+    expect(inject(document, Logger)).toBe(first);
+    disposeProviders(document);
     expect(inject(document, Logger)).toBe(inject(document, ConsoleLogger));
+    expect(inject(document, Logger)).not.toBe(first);
   });
 
   it('names the tokens of a circular dependency of the root, and creates again a value whose creation threw', () => {
@@ -343,6 +509,66 @@ describe('disposeProviders', () => {
     expect(resource.disposed).toBe(1);
     expect(received.disposed).toBe(0);
     expect(inject(document, Resource)).not.toBe(resource);
+  });
+
+  it('records the values of a node it forgets after creating them, the arrays of the multiple tokens and their elements included, and only those', () => {
+    const received = new Resource();
+    const callback = () => undefined;
+    const RECEIVED = new DIToken<Resource>('RECEIVED');
+    const FACTORY = new DIToken<Resource>('FACTORY');
+    const CALLBACK = new DIToken<() => undefined>('CALLBACK');
+    const EMPTY = new DIToken<null>('EMPTY');
+    const PLUGINS = new DIToken<readonly Resource[], true>('PLUGINS', { multi: true });
+    const page = connect([Resource, { token: RECEIVED, value: received }, { token: FACTORY, factory: () => new Resource() }, { token: CALLBACK, factory: () => callback }, { token: EMPTY, factory: () => null }, { token: PLUGINS, class: Resource }, { token: PLUGINS, value: received }]);
+    const resource = inject(page, Resource);
+    const fromFactory = inject(page, FACTORY);
+    const plugins = inject(page, PLUGINS);
+    inject(page, RECEIVED);
+    inject(page, CALLBACK);
+    inject(page, EMPTY);
+    const single = connect([Resource]);
+    const lone = inject(single, Resource);
+    expect(isForgotten(resource)).toBe(false);
+
+    disposeProviders(page);
+    disposeProviders(single);
+
+    expect([resource, fromFactory, callback, plugins, plugins[0], lone].map(isForgotten)).toEqual([true, true, true, true, true, true]);
+    expect([received, null, undefined, '/api'].map(isForgotten)).toEqual([false, false, false, false]);
+    expect(isForgotten(inject(page, Resource))).toBe(false);
+  });
+
+  it('records the values of the root it forgets after creating them, the arrays of the multiple tokens and their elements included', () => {
+    const received = new Resource();
+    const RECEIVED = new DIToken<Resource>('RECEIVED');
+    const PLUGINS = new DIToken<readonly Resource[], true>('PLUGINS', { multi: true });
+    const DEFAULTED = new DIToken<readonly string[], true>('DEFAULTED', { multi: true, factory: () => ['default'] });
+    provideRoot([Resource, { token: RECEIVED, value: received }, { token: PLUGINS, class: Resource }, { token: PLUGINS, value: received }]);
+    const resource = inject(document, Resource);
+    const plugins = inject(document, PLUGINS);
+    const defaulted = inject(document, DEFAULTED);
+    inject(document, RECEIVED);
+
+    disposeProviders(document);
+
+    expect([resource, plugins, plugins[0], defaulted].map(isForgotten)).toEqual([true, true, true, true]);
+    expect(isForgotten(received)).toBe(false);
+  });
+
+  it('no longer counts as forgotten an object a provider gives again, as a constant of a module a factory returns', () => {
+    const shared = { url: '/api' };
+    const CONFIG = new DIToken<{ url: string }>('CONFIG');
+    const page = connect([{ token: CONFIG, factory: () => shared }]);
+    inject(page, CONFIG);
+    disposeProviders(page);
+    expect(isForgotten(shared)).toBe(true);
+
+    expect(inject(page, CONFIG)).toBe(shared);
+    expect(isForgotten(shared)).toBe(false);
+
+    disposeProviders(page);
+    expect(inject(connect([{ token: CONFIG, value: shared }]), CONFIG)).toBe(shared);
+    expect(isForgotten(shared)).toBe(false);
   });
 
   it('throws what a disposal throws once every value is disposed of', () => {
@@ -476,6 +702,65 @@ describe('multiple tokens', () => {
     disposeProviders(document);
     expect([fromFactory.disposed, received.disposed]).toEqual([1, 0]);
   });
+
+  it('keeps the elements of the root created before one threw, creating only the next ones at the next injection', () => {
+    class Resource {
+      public disposed = 0;
+
+      public [Symbol.dispose](): void {
+        this.disposed++;
+      }
+    }
+
+    const RESOURCES = new DIToken<readonly Resource[], true>('RESOURCES', { multi: true });
+    const first = vi.fn(() => new Resource());
+    let fails = 2;
+    const second = vi.fn(() => {
+      if (fails-- > 0) {
+        throw new Error('Not yet');
+      }
+
+      return new Resource();
+    });
+    provideRoot([{ token: RESOURCES, factory: first }, { token: RESOURCES, factory: second }]);
+    expect(() => inject(document, RESOURCES)).toThrow('Not yet');
+    expect(() => inject(document, RESOURCES)).toThrow('Not yet');
+    const values = inject(document, RESOURCES);
+    expect([first.mock.calls.length, second.mock.calls.length]).toEqual([1, 3]);
+    expect(values).toEqual([first.mock.results[0].value, second.mock.results[2].value]);
+    expect(Object.isFrozen(values)).toBe(true);
+    expect(inject(document, RESOURCES)).toBe(values);
+  });
+
+  it('disposes of the elements of the root created before one threw', () => {
+    class Resource {
+      public disposed = 0;
+
+      public [Symbol.dispose](): void {
+        this.disposed++;
+      }
+    }
+
+    const RESOURCES = new DIToken<readonly Resource[], true>('RESOURCES', { multi: true });
+    const received = new Resource();
+    const created = new Resource();
+    provideRoot([{ token: RESOURCES, value: received }, { token: API_URL, value: 'url' }, { token: RESOURCES, factory: () => created }, { token: RESOURCES, factory: () => { throw new Error('Unavailable'); } }]);
+    expect(() => inject(document, RESOURCES)).toThrow('Unavailable');
+    disposeProviders(document);
+    expect([received.disposed, created.disposed]).toEqual([0, 1]);
+    expect(() => inject(document, RESOURCES)).toThrow('Unavailable');
+  });
+
+  it('forgets an element of the root whose creation threw first', () => {
+    const fails = vi.fn(() => {
+      throw new Error('Unavailable');
+    });
+    provideRoot([{ token: VALIDATORS, factory: fails }, { token: VALIDATORS, value: 'other' }]);
+    expect(() => inject(document, VALIDATORS)).toThrow('Unavailable');
+    expect(() => inject(document, VALIDATORS)).toThrow('Unavailable');
+    expect(fails).toHaveBeenCalledTimes(2);
+    disposeProviders(document);
+  });
 });
 
 describe('merge', () => {
@@ -552,8 +837,8 @@ describe('provideInitializer', () => {
   /**
    * Starts a node as the DOM of the server does, through the function `@xaendar/di` installs on `globalThis`.
    */
-  function serverConnect(node: object): Promise<void> | undefined {
-    return (globalThis as Record<symbol, (node: object) => Promise<void> | undefined>)[Symbol.for('xaendar.connected')](node);
+  function serverConnect(node: object, run?: <Result>(fn: () => Result) => Result): Promise<void> | undefined {
+    return (globalThis as Record<symbol, (node: object, run?: <Result>(fn: () => Result) => Result) => Promise<void> | undefined>)[Symbol.for('xaendar.connected')](node, run);
   }
 
   it('calls the initializers of an element once, in their order, as it is connected, whether a value is injected or not', () => {
@@ -635,8 +920,25 @@ describe('provideInitializer', () => {
   it('rejects a class holding initializers already defined, whose connectedCallback was read', () => {
     const Element = class extends HTMLElement {};
     customElements.define(`x-element-${tags++}`, Element);
+    expect(() => defineClassProviders(Element, [{ token: API_URL, value: '/api' }, provideInitializer(vi.fn())])).toThrow(`holds initializers or waits for them, and is already defined as <x-element-${tags - 1}>`);
+  });
+
+  it('rejects a second list of providers for a class, which would replace the first one', () => {
+    const Element = class extends HTMLElement {};
     defineClassProviders(Element, [{ token: API_URL, value: '/api' }]);
-    expect(() => defineClassProviders(Element, [provideInitializer(vi.fn())])).toThrow(`holds initializers or waits for them, and is already defined as <x-element-${tags - 1}>`);
+
+    expect(() => defineClassProviders(Element, [provideInitializer(vi.fn())])).toThrow(new TypeError(`${Element.name} already has its providers: @Provide gives them once, in one list, before any element of the class or of its subclasses is looked up`));
+  });
+
+  it('rejects the providers of a class given once an element of a subclass was looked up, which keeps the ones it read', () => {
+    const Parent = class extends HTMLElement {};
+    const Child = class extends Parent {};
+    customElements.define(`x-element-${tags++}`, Child);
+    const child = new Child();
+    document.body.append(child);
+    expect(inject(child, API_URL, { optional: true })).toBeUndefined();
+
+    expect(() => defineClassProviders(Parent, [{ token: API_URL, value: '/api' }])).toThrow(new TypeError(`${Parent.name} already has its providers: @Provide gives them once, in one list, before any element of the class or of its subclasses is looked up`));
   });
 
   it('calls them again at the next connection once the providers are disposed of', () => {
@@ -824,6 +1126,61 @@ describe('provideInitializer', () => {
     expect(last).not.toHaveBeenCalled();
   });
 
+  it('starts the injectors below one ended while pending once it starts again, at once when connected, else at their next connection', async () => {
+    const pending = new Array<PromiseWithResolvers<void>>();
+    const initializer = vi.fn(() => {
+      pending.push(deferred());
+      return pending.at(-1)!.promise;
+    });
+    const below = vi.fn();
+    const page = connect([provideInitializer(initializer)]);
+    const element = connect([provideInitializer(below)], page);
+    page.remove();
+    disposeProviders(page);
+    document.body.append(page);
+    pending[0].resolve();
+    await flush();
+    expect(below).not.toHaveBeenCalled();
+    pending[1].resolve();
+    await flush();
+    expect(below).toHaveBeenCalledTimes(1);
+    expect((element as InjectionNode)[INITIALIZED]).toBe(true);
+    // Removed with the one above, the one below ends too, and starts again with it
+    const removed = connect([provideInitializer(initializer)]);
+    const inner = connect([provideInitializer(below)], removed);
+    removed.remove();
+    disposeProviders(removed);
+    pending[2].resolve();
+    await flush();
+    expect(below).toHaveBeenCalledTimes(1);
+    expect((inner as InjectionNode)[INITIALIZED]).toBeUndefined();
+    document.body.append(removed);
+    pending[3].resolve();
+    await flush();
+    expect(below).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts the root again for an element connected while the root ended pending, not for one ended too', async () => {
+    const pending = new Array<PromiseWithResolvers<void>>();
+    const initializer = vi.fn(() => {
+      pending.push(deferred());
+      return pending.at(-1)!.promise;
+    });
+    const below = vi.fn();
+    void provideRoot([provideInitializer(initializer)]);
+    connect([provideInitializer(below)]);
+    // Ended itself, it starts at its next connection only
+    disposeProviders(connect([provideInitializer(below)]));
+    disposeProviders(document);
+    pending[0].resolve();
+    await flush();
+    expect(initializer).toHaveBeenCalledTimes(2);
+    expect(below).not.toHaveBeenCalled();
+    pending[1].resolve();
+    await flush();
+    expect(below).toHaveBeenCalledTimes(1);
+  });
+
   it('calls the initializers of the root of the document at once, with the document, once', async () => {
     const owners = new Array<Node>();
     const ready = provideRoot([
@@ -910,6 +1267,40 @@ describe('provideInitializer', () => {
     expect(second).toHaveBeenCalledOnce();
   });
 
+  it('calls every initializer of the server through the function it is given, the ones after a promise and after the root too', async () => {
+    const log = new Array<string>();
+    let running = '';
+    const run = <Result>(fn: () => Result): Result => {
+      running = 'page';
+      try {
+        return fn();
+      } finally {
+        running = '';
+      }
+    };
+    // The document of happy-dom, which provideRoot starts at once, is left out
+    const record = (name: string) => (owner: object) => {
+      if (owner !== document) {
+        log.push(`${name} ${running}`);
+      }
+    };
+    const loaded = deferred();
+    const page = { nodeType: 9, parentNode: null };
+    void provideRoot([provideInitializer(owner => owner === page ? loaded.promise : undefined), provideInitializer(record('root'))]);
+    const ServerElement = class {
+      public readonly nodeType = 1;
+      public parentNode: object | null = page;
+    };
+    defineClassProviders(ServerElement as never, [provideInitializer(() => Promise.resolve()), provideInitializer(record('element'))], { waitForConnection: true });
+    const root = serverConnect(page, run);
+    // Started while the root waits, the element calls its initializers once it is over
+    const element = serverConnect(new ServerElement(), run);
+    loaded.resolve();
+    await root;
+    await element;
+    expect(log).toEqual(['root page', 'element page']);
+  });
+
   it('starts the root of a document of the server, then its elements, through the function on globalThis', async () => {
     const order = new Array<string>();
     const loaded = deferred();
@@ -935,6 +1326,23 @@ describe('provideInitializer', () => {
     expect(serverConnect(element)).toBeUndefined();
     expect(serverConnect(new ServerElement())).toBeUndefined();
     expect(order).toEqual(['root 9', 'element', 'root 9', 'element']);
+  });
+
+  it('writes what the initializers of an element of the server not waiting for them reject with, which would end Node unhandled', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const failure = new Error('backend down');
+    const ServerElement = class {
+      public readonly nodeType = 1;
+      public readonly parentNode = { nodeType: 9, parentNode: null };
+    };
+    defineClassProviders(ServerElement as never, [provideInitializer(() => Promise.reject(failure))]);
+    try {
+      expect(serverConnect(new ServerElement())).toBeUndefined();
+      await flush();
+      expect(error).toHaveBeenCalledWith(failure);
+    } finally {
+      error.mockRestore();
+    }
   });
 
   describe('waitForConnection', () => {
@@ -1065,6 +1473,56 @@ describe('provideInitializer', () => {
       expect(log).toEqual(['child init', 'connected']);
     });
 
+    it('holds the callbacks of a subclass declaring its own providers, and rejects one declaring its callbacks without', async () => {
+      const loaded = deferred();
+      const log = new Array<string>();
+      const Parent = defineLogged(log, [provideInitializer(() => loaded.promise)]);
+      const Child = class extends Parent {
+        public connectedCallback(): void {
+          (Parent.prototype as unknown as { connectedCallback(): void }).connectedCallback.call(this);
+          log.push('child connected');
+        }
+
+        public disconnectedCallback(): void {
+          (Parent.prototype as unknown as { disconnectedCallback(): void }).disconnectedCallback.call(this);
+          log.push('child disconnected');
+        }
+      };
+      defineClassProviders(Child, []);
+      customElements.define(`x-element-${tags++}`, Child);
+      const element = new Child();
+      document.body.append(element);
+      element.remove();
+      document.body.append(element);
+      expect(log).toEqual([]);
+      loaded.resolve();
+      await flush();
+      expect(log).toEqual(['connected', 'child connected']);
+      element.remove();
+      expect(log).toEqual(['connected', 'child connected', 'disconnected', 'child disconnected']);
+      // Without callbacks of its own, a subclass needs no providers
+      const Plain = class extends Parent {};
+      customElements.define(`x-element-${tags++}`, Plain);
+      document.body.append(new Plain());
+      await flush();
+      expect(log).toEqual(['connected', 'child connected', 'disconnected', 'child disconnected', 'connected']);
+      const Connecting = class extends Parent {
+        public connectedCallback(): void {
+          log.push('too early');
+        }
+      };
+      customElements.define(`x-element-${tags++}`, Connecting);
+      // The browser calls the callback of the subclass: only the one holding the connection tells it
+      expect(() => Parent.prototype.connectedCallback.call(new Connecting())).toThrow(new TypeError('Connecting declares its own connectedCallback and extends a class waiting for its injectors: apply @Provide to it, @Provide([]) at least, so that its callbacks wait for them too'));
+      const Disconnecting = class extends Plain {
+        public disconnectedCallback(): void {
+          log.push('never connected');
+        }
+      };
+      customElements.define(`x-element-${tags++}`, Disconnecting);
+      expect(() => document.body.append(new Disconnecting())).toThrow('Disconnecting declares its own disconnectedCallback');
+    });
+
     it('never connects an element whose initializers, or the ones above it, failed, reporting the error', async () => {
       const log = new Array<string>();
       const reasons = await unhandled(async () => {
@@ -1080,6 +1538,101 @@ describe('provideInitializer', () => {
       // Connected again, each one reports it again
       const failed = (tag: number) => `The initializers of <x-element-${tag}>, or of the injectors above it, failed: it waits for them to connect, so it is never connected`;
       expect(reasons.map(reason => (reason as Error).message).sort()).toEqual(['rejected', failed(tags - 1), failed(tags - 1), failed(tags - 2)].sort());
+    });
+
+    it('tells it with a short message in a build for production', async () => {
+      devMode.value = false;
+      try {
+        const reasons = await unhandled(async () => {
+          const failing = new (defineLogged([], [provideInitializer(() => Promise.reject(new Error('rejected')))]))();
+          document.body.append(failing);
+          await flush();
+          failing.append(new (defineLogged([], []))());
+        });
+        expect(reasons.map(reason => (reason as Error).message).sort()).toEqual([`<x-element-${tags - 1}>: initializers failed`, 'rejected']);
+      } finally {
+        devMode.value = true;
+      }
+    });
+
+    it('neither connects nor disconnects an element whose initializer throws at once', async () => {
+      const log = new Array<string>();
+      const reasons = await unhandled(async () => {
+        const Throwing = defineLogged(log, [provideInitializer(() => {
+          throw new Error('at once');
+        })]);
+        const throwing = new Throwing();
+        expect(() => document.body.append(throwing)).toThrow('at once');
+        throwing.remove();
+        document.body.append(throwing);
+        throwing.remove();
+        await flush();
+      });
+      expect(log).toEqual([]);
+      expect(reasons.map(reason => (reason as Error).message)).toEqual([`The initializers of <x-element-${tags - 1}>, or of the injectors above it, failed: it waits for them to connect, so it is never connected`]);
+    });
+
+    it('neither connects nor disconnects an element without initializers when the root starting with it throws at once', async () => {
+      const log = new Array<string>();
+      let calls = 0;
+      await provideRoot([provideInitializer(() => {
+        if (calls++) {
+          throw new Error('root at once');
+        }
+      })]);
+      // The root of the document starts again with its next element
+      disposeProviders(document);
+      const Waiting = defineLogged(log, []);
+      const waiting = new Waiting();
+
+      expect(() => document.body.append(waiting)).toThrow('root at once');
+      waiting.remove();
+      expect(log).toEqual([]);
+    });
+
+    it('connects the elements below an injector ended while pending once it is over again, without failing', async () => {
+      const pending = new Array<PromiseWithResolvers<void>>();
+      const initializer = (): Promise<void> => {
+        pending.push(deferred());
+        return pending.at(-1)!.promise;
+      };
+      const log = new Array<string>();
+      const Own = defineLogged(log, [provideInitializer(() => log.push('init'))]);
+      const Plain = defineLogged(log, []);
+      const reasons = await unhandled(async () => {
+        // Started again, it is waited for again (happy-dom connects the children first: the browser, the parent first)
+        const page = connect([provideInitializer(initializer)]);
+        page.append(new Own());
+        page.remove();
+        disposeProviders(page);
+        document.body.append(page);
+        pending[0].resolve();
+        await flush();
+        expect(log).toEqual([]);
+        pending[1].resolve();
+        await flush();
+        expect(log).toEqual(['init', 'connected']);
+        // Ended while connected, it is not waited for anymore
+        const ended = connect([provideInitializer(initializer)]);
+        ended.append(new Own(), new Plain());
+        disposeProviders(ended);
+        pending[2].resolve();
+        await flush();
+        expect(log).toEqual(['init', 'connected', 'init', 'connected', 'connected']);
+        // Removed with it, they connect at their next connection
+        const removed = connect([provideInitializer(initializer)]);
+        removed.append(new Own(), new Plain());
+        removed.remove();
+        disposeProviders(removed);
+        pending[3].resolve();
+        await flush();
+        expect(log).toEqual(['init', 'connected', 'init', 'connected', 'connected']);
+        document.body.append(removed);
+        pending[4].resolve();
+        await flush();
+      });
+      expect(reasons).toEqual([]);
+      expect(log).toEqual(['init', 'connected', 'init', 'connected', 'connected', 'init', 'connected', 'connected']);
     });
 
     it('gives the server the promise an element waiting for its injectors renders after', async () => {
@@ -1102,5 +1655,61 @@ describe('provideInitializer', () => {
       await expect(waiting).resolves.toBeUndefined();
       expect(serverConnect(new Waiting())).toBeUndefined();
     });
+  });
+});
+
+describe('a build for production', () => {
+  afterEach(() => {
+    devMode.value = true;
+    resetRoot();
+    document.body.replaceChildren();
+  });
+
+  it('throws the errors with a short message, naming the token and the node', async () => {
+    devMode.value = false;
+    const TOKEN = new DIToken<number>('TOKEN');
+    expect(() => inject(TOKEN)).toThrow(new Error('inject(DIToken(TOKEN)): no provider creating'));
+    expect(() => injectInto(document.createElement('div'), TOKEN, 0)).toThrow(new Error('<div> injects DIToken(TOKEN): not connected'));
+    expect(() => inject(child(document.body), TOKEN)).toThrow(new Error('No provider of DIToken(TOKEN) for <div>'));
+
+    const Element = class extends HTMLElement {};
+    defineClassProviders(Element, []);
+    expect(() => defineClassProviders(Element, [])).toThrow(new TypeError(`${Element.name}: providers already given`));
+
+    const ROOT = new DIToken<number>('ROOT', { factory: () => 1 });
+    inject(document, ROOT);
+    expect(() => provideRoot([{ token: ROOT, value: 2 }])).toThrow(new TypeError('DIToken(ROOT): root value already created'));
+    resetRoot();
+    await provideRoot([]);
+    expect(() => provideRoot([])).toThrow(new Error('provideRoot(): called twice'));
+  });
+
+  it('does not look for the element not defined yet above a node no provider gives a token to', () => {
+    devMode.value = false;
+    const TOKEN = new DIToken<number>('TOKEN');
+    const pending = document.createElement('x-never-defined');
+    document.body.append(pending);
+    expect(() => inject(child(pending), TOKEN)).toThrow(new Error('No provider of DIToken(TOKEN) for <div>'));
+  });
+
+  it('leaves out the checks of the declarations', () => {
+    devMode.value = false;
+    const MANY = new DIToken<number>('MANY');
+    expect(() => connect([{ token: MANY, value: 1, multi: true }, { token: MANY, value: 2 }])).not.toThrow();
+
+    const Defined = class extends HTMLElement {};
+    customElements.define(`x-element-${tags++}`, Defined);
+    expect(() => defineClassProviders(Defined, [provideInitializer(() => undefined)])).not.toThrow();
+  });
+
+  it('does not check the callbacks of a subclass of a class waiting for its injectors', () => {
+    devMode.value = false;
+    const Waiting = class extends HTMLElement {};
+    defineClassProviders(Waiting, [], { waitForConnection: true });
+    const Sub = class extends Waiting {
+      public connectedCallback(): void {}
+    };
+    customElements.define(`x-element-${tags++}`, Sub);
+    expect(() => document.body.append(new Sub())).not.toThrow();
   });
 });

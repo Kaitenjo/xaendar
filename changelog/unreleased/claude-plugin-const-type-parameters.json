@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "claude-plugin"
+  ],
+  "en": "The template syntax tells that a static value gives a `const` type parameter its literal.",
+  "it": "La sintassi dei template dice che un valore statico dà a un type parameter `const` il suo letterale."
+}

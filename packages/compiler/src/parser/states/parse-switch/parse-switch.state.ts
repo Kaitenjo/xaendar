@@ -1,5 +1,7 @@
 import { NoArgsFunction } from '@xaendar/types';
 import { TokenType } from '../../../lexer/types/token-type.enum';
+import type { CaseToken } from '../../../lexer/types/tokens/case-token.type';
+import type { DefaultToken } from '../../../lexer/types/tokens/default-token.type';
 import { SwitchToken } from '../../../lexer/types/tokens/switch-token.type';
 import type { Span } from '../../../types/span.type';
 import { ParserCursor } from '../../models/parser-cursor/parser-cursor.model';
@@ -142,4 +144,17 @@ export function parseSwitchControlFlow(cursor: ParserCursor, parseNode: NoArgsFu
   }
 
   return node;
+}
+
+/**
+ * Rejects a `@case` or a `@default` written outside of the braces of a `@switch`, which reads its branches.
+ *
+ * @param _cursor - The parser cursor (unused).
+ * @param _parseNode - The child parser (unused).
+ * @param token - The CASE or DEFAULT token.
+ * @throws Always, on the keyword.
+ */
+export function parseOrphanCase(_cursor: ParserCursor, _parseNode: NoArgsFunction<ASTNode | undefined>, token: CaseToken | DefaultToken): never {
+  const keyword = token.type === TokenType.CASE ? '@case' : '@default';
+  throw new Error(`${keyword} must be written inside the braces of a @switch`, { cause: token.span });
 }

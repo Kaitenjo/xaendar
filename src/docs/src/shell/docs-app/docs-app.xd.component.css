@@ -55,11 +55,14 @@
     max-width: 100vw;
     box-shadow: var(--xd-shadow);
     transform: translateX(-105%);
-    transition: transform 0.2s ease;
+    /* Hidden once out of the screen, its links are out of the order of the Tab key */
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s;
   }
 
   .nav--open {
     transform: none;
+    visibility: visible;
   }
 
   .scrim {

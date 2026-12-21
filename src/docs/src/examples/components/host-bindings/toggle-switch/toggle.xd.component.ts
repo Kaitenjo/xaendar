@@ -1,5 +1,5 @@
 import type { Output } from '@xaendar/core';
-import { CustomElement, Event, HostAttribute, HostListener, Property, WebComponent } from '@xaendar/core';
+import { CustomElement, Event, HostAttribute, HostListener, Property, Reflected, WebComponent } from '@xaendar/core';
 import type { InputSignal } from '@xaendar/core/signals';
 import { signal } from '@xaendar/core/signals';
 
@@ -15,9 +15,10 @@ import { signal } from '@xaendar/core/signals';
 export class ToggleComponent extends CustomElement {
   /**
    * Whether the switch ignores clicks and keys. The input is reflected on the host as the `locked` attribute
-   * (`reflect: true`): present, and empty, while it is `true`.
+   * (`@Reflected()`): present, and empty, while it is `true`.
    */
-  @Property<InputSignal<boolean>>(false, { reflect: true })
+  @Reflected()
+  @Property<InputSignal<boolean>>(false)
   public accessor locked!: InputSignal<boolean>;
   /**
    * Tells the parent that the switch was turned on or off, carrying the new state.

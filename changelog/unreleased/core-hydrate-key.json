@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["core"],
+  "en": "A component the server rendered in the light DOM of a custom element of another library, which no template adopts, waits in the browser until that element starts its hydration by calling its method `Symbol.for('xaendar.hydrate')`, as `<xd-router-outlet>` of `@xaendar/router` does with the page of the route once the router started.",
+  "it": "Un componente renderizzato dal server nel light DOM di un custom element di un'altra libreria, che nessun template adotta, nel browser aspetta che quell'elemento ne avvii l'idratazione chiamando il suo metodo `Symbol.for('xaendar.hydrate')`, come fa `<xd-router-outlet>` di `@xaendar/router` con la pagina della route una volta partito il router."
+}

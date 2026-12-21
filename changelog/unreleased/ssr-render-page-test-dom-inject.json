@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["ssr"],
+  "en": "`renderPage` and `renderToString` called in a spec of happy-dom render a component injecting a service with `@Inject` or `inject()` instead of failing because it is not connected, and the component finds the providers of the page rendered, not those of the document of the test.",
+  "it": "`renderPage` e `renderToString` chiamati in una spec di happy-dom renderizzano un componente che inietta un servizio con `@Inject` o `inject()` invece di fallire perché non connesso, e il componente trova i provider della pagina renderizzata, non quelli del documento del test."
+}

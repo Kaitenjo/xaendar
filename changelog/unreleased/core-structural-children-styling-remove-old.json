@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "The `class` and `style` bindings of the children of an element with a structural directive now remove the classes and properties they no longer write, instead of only adding new ones.",
+  "it": "I binding `class` e `style` dei figli di un elemento con una direttiva strutturale ora rimuovono le classi e le proprietà che non scrivono più, invece di aggiungere soltanto quelle nuove."
+}

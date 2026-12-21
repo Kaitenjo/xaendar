@@ -16,7 +16,8 @@ import { ForImplicitVariables } from '../../types/nodes/for-implicit-variables.t
 import { ForNode } from '../../types/nodes/for-node.type';
 import { validateExpression } from '../../utils/expression-validator/expression-validator';
 import { FOR_IMPLICIT_VARIABLES } from '../../utils/for-variables/for-variables.utils';
-import { isValidIdentifier } from '../../utils/identifier/identifier.utils';
+import { findReservedName, isValidIdentifier } from '../../utils/identifier/identifier.utils';
+import { describeDuplicate } from '../../utils/scope-declarations/scope-declarations.utils';
 import { parseBlockChildren } from '../parse-block-children/parse-block-children.state';
 
 /**
@@ -139,6 +140,11 @@ export function parseForExpression(source: string, offset = 0): ForExpression {
     if (!isValidIdentifier(itemAlias)) {
       throw `'${itemAlias}' is not a valid item alias.`;
     }
+
+    const reserved = findReservedName(itemAlias, 'item');
+    if (reserved) {
+      throw reserved;
+    }
   }
 
   // Validate the iterable as a JS expression.
@@ -152,6 +158,8 @@ export function parseForExpression(source: string, offset = 0): ForExpression {
   if (sections.length >= 3 && sections[2] !== undefined) {
     parseImplicitAliases(sections[2], implicitAliases, implicitAliasSpans);
   }
+
+  assertUniqueForVariables(itemAlias, itemAliasSpan, implicitAliases, implicitAliasSpans);
 
   // ---- Section 3 (optional): "track item.id" ----
   // Without it the loop tracks by the value of the item, or of the index when there is no item alias.
@@ -220,11 +228,52 @@ function parseImplicitAliases({ text, offset }: ForSection, out: Map<ForImplicit
       throw `'${alias}' is not a valid alias identifier.`;
     }
 
+    const reserved = findReservedName(alias, `alias of ${implicit}`);
+    if (reserved) {
+      throw reserved;
+    }
+
     if (out.has(implicit)) {
       throw `'${implicit}' is already aliased in this @for expression.`;
     } else {
       out.set(implicit, alias);
       spans.set(implicit, { start: trimmedOffset, end: trimmedOffset + alias.length });
+    }
+  }
+}
+
+/**
+ * Rejects two variables of a `@for` sharing a name, which the body could not tell apart: the item, the aliases and the
+ * implicit variables keeping their own name, which the `@for` declares whether the body reads them or not.
+ *
+ * @param itemAlias - The item alias, if any.
+ * @param itemAliasSpan - The span of the item alias, if any.
+ * @param implicitAliases - The aliases of the implicit variables, in the order they are written.
+ * @param implicitAliasSpans - The spans of the aliases.
+ * @throws When two variables share a name, on the alias, or on the name written for an implicit variable.
+ */
+function assertUniqueForVariables(itemAlias: string | undefined, itemAliasSpan: Span | undefined, implicitAliases: ReadonlyMap<ForImplicitVariables, string>, implicitAliasSpans: ReadonlyMap<ForImplicitVariables, Span>): void {
+  const declared = new Map<string, { role: string, span: Span }>();
+  if (itemAlias) {
+    declared.set(itemAlias, { role: 'the item of the @for', span: itemAliasSpan! });
+  }
+
+  for (const [implicit, alias] of implicitAliases) {
+    const role = `the alias of ${implicit}`;
+    const span = implicitAliasSpans.get(implicit)!;
+    const first = declared.get(alias);
+    if (first) {
+      throw new Error(describeDuplicate(alias, first.role, role), { cause: span });
+    }
+
+    declared.set(alias, { role, span });
+  }
+
+  for (let i = 0; i < FOR_IMPLICIT_VARIABLES.length; i++) {
+    const implicit = FOR_IMPLICIT_VARIABLES[i];
+    const first = implicitAliases.has(implicit) ? undefined : declared.get(implicit);
+    if (first) {
+      throw new Error(describeDuplicate(implicit, first.role, `the implicit variable ${implicit} of the @for`), { cause: first.span });
     }
   }
 }

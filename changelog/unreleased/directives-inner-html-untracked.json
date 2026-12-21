@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@innerHtml` now writes its HTML outside its own tracking, so the signals read by the custom elements it inserts or replaces (constructor, `onInit`, `onDestroy`) no longer make it write the whole HTML again when they change.",
+  "it": "`@@innerHtml` ora scrive il suo HTML fuori dal proprio tracking, così i signal letti dai custom element che inserisce o sostituisce (costruttore, `onInit`, `onDestroy`) non gli fanno più riscrivere tutto l'HTML quando cambiano."
+}

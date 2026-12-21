@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["core"],
+  "en": "The `key` function of a `resource()` may give `undefined`: the server, which calls it once the params are loaded, transfers nothing for them, and the browser loads them again. A loader can so keep out of the page what it must not share, as a response to a request authenticated by cookies.",
+  "it": "La funzione `key` di una `resource()` può dare `undefined`: il server, che la chiama quando i params sono caricati, non trasferisce niente per loro, e il browser li carica di nuovo. Un loader può così tenere fuori dalla pagina ciò che non deve condividere, come una risposta a una richiesta autenticata da cookie."
+}

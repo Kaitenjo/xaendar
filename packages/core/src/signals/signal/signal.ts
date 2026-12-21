@@ -7,7 +7,7 @@ import { untracked } from '../untracked';
  * The prototype shared by every getter returned by {@link signal}: it extends `Function.prototype`, so that the getter
  * stays a function, and holds the `set`, `get` and `update` methods, created once instead of once per signal.
  */
-const SIGNAL_PROTOTYPE = Object.create(Function.prototype, {
+const SIGNAL_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
   set: {
     /**
      * Sets the value of the underlying {@link Signal.State}.

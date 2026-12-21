@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "After an element or block the server did not render, the hydration now creates what follows it in the same parent, with one warning, instead of adopting server elements by tag name alone, which could keep the static attributes of another element.",
+  "it": "Dopo un elemento o un blocco che il server non ha renderizzato, l'idratazione ora crea ciò che segue nello stesso genitore, con un solo warning, invece di adottare gli elementi del server per solo nome di tag, che potevano tenere gli attributi statici di un altro elemento."
+}

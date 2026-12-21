@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A structural directive applied by a conditional binding whose first `shouldRender()` throws is now taken off the element when the branch changes, instead of blocking the element for good.",
+  "it": "Una direttiva strutturale applicata da un conditional binding il cui primo `shouldRender()` lancia ora viene tolta dall'elemento quando il ramo cambia, invece di bloccare l'elemento per sempre."
+}

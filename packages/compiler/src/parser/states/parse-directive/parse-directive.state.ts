@@ -1,8 +1,12 @@
 import type { NoArgsFunction } from '@xaendar/types';
 import { TokenType } from '../../../lexer/types/token-type.enum';
 import type { AttributeToken } from '../../../lexer/types/tokens/attribute-token.type';
+import type { CaseToken } from '../../../lexer/types/tokens/case-token.type';
+import type { DefaultToken } from '../../../lexer/types/tokens/default-token.type';
 import type { DirectiveCloseToken } from '../../../lexer/types/tokens/directive-close-token.type';
 import type { DirectiveToken } from '../../../lexer/types/tokens/directive-token.type';
+import type { ElseIfToken } from '../../../lexer/types/tokens/else-if-token.type';
+import type { ElseToken } from '../../../lexer/types/tokens/else-token.type';
 import type { EventToken } from '../../../lexer/types/tokens/event-token.type';
 import type { IfToken } from '../../../lexer/types/tokens/if-token.type';
 import type { SwitchToken } from '../../../lexer/types/tokens/switch-token.type';
@@ -18,6 +22,8 @@ import { parseAttribute } from '../parse-attribute/parse-attribute.state';
 import { assertNoElementBindings } from '../parse-class-binding/parse-class-binding.state';
 import { parseConditionalBinding } from '../parse-conditional-binding/parse-conditional-binding.state';
 import { parseEvent } from '../parse-event/parse-event.state';
+import { parseOrphanElse } from '../parse-if/parse-if.state';
+import { parseOrphanCase } from '../parse-switch/parse-switch.state';
 import { isTwoWayBinding, parseTwoWayBinding } from '../parse-two-way-binding/parse-two-way-binding.state';
 
 /**
@@ -41,7 +47,7 @@ export function parseDirective(cursor: ParserCursor, parseNode: NoArgsFunction<A
   let read = true;
 
   while (read) {
-    const token = cursor.peek<AttributeToken | EventToken | IfToken | SwitchToken | DirectiveCloseToken>();
+    const token = cursor.peek<AttributeToken | EventToken | IfToken | SwitchToken | DirectiveCloseToken | ElseToken | ElseIfToken | CaseToken | DefaultToken>();
     switch (token.type) {
       case TokenType.ATTRIBUTE:
         if (isTwoWayBinding(token)) {
@@ -59,13 +65,23 @@ export function parseDirective(cursor: ParserCursor, parseNode: NoArgsFunction<A
 
       case TokenType.IF:
       case TokenType.SWITCH:
-        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token));
+        // Its branches bind inputs too, properties named in any case
+        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token, false));
         break;
 
       case TokenType.DIRECTIVE_CLOSE:
         cursor.advance();
         read = false;
         break;
+
+      // A keyword going on with a block, among arguments where no conditional binding goes on with it
+      case TokenType.ELSE:
+      case TokenType.ELSE_IF:
+        return parseOrphanElse(cursor, parseNode, token);
+
+      case TokenType.CASE:
+      case TokenType.DEFAULT:
+        return parseOrphanCase(cursor, parseNode, token);
 
       default:
         throw new Error('Unexpected token in directive');

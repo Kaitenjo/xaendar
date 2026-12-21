@@ -107,8 +107,8 @@ describe('parseDefer', () => {
   });
 
   it.each([
-    ['@loading', '<p>a</p>@loading { b }', '@loading must follow the block of a @defer'],
-    ['@error', '@if (a) { b } @error { c }', '@error must follow the block of a @defer'],
+    ['@loading', '<p>a</p>@loading { b }', '@loading must follow the block of a @defer or of an @await'],
+    ['@error', '@if (a) { b } @error { c }', '@error must follow the block of a @defer or of an @await'],
     ['@placeholder', '@try { a } @catch { b } @placeholder { c }', '@placeholder must follow the block of a @client or a @defer']
   ])('rejects %s not following a @defer', (_keyword, template, message) => {
     expect(failure(template)?.[0]).toBe(message);

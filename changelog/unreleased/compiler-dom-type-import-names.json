@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A template importing a symbol named like a DOM type (`Event`, `CustomEvent`, `Element`, `HTMLElement`…) no longer changes the types the type-check gives to `$event`, refs and triggers; the names `globalThis`, `ReturnType` and `InstanceType` are now reserved and cannot be imported in a template without `as`.",
+  "it": "Un template che importa un simbolo con il nome di un tipo del DOM (`Event`, `CustomEvent`, `Element`, `HTMLElement`…) non cambia più i tipi che il type-check dà a `$event`, ai ref e ai trigger; i nomi `globalThis`, `ReturnType` e `InstanceType` ora sono riservati e non si possono importare in un template senza `as`."
+}

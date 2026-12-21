@@ -1,11 +1,11 @@
 import type { ComponentRef } from '@xaendar/core';
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { createComponent, CustomElement, WebComponent } from '@xaendar/core';
 import { signal } from '@xaendar/core/signals';
 import { NewestDirective } from './newest.directive';
 import { NotificationComponent } from './notification.xd.component';
 
 /**
- * A stack of notifications, each one created in code with this.createComponent.
+ * A stack of notifications, each one created in code with createComponent.
  */
 @WebComponent({
   selector: 'ex-notifications',
@@ -36,7 +36,8 @@ export class NotificationsComponent extends CustomElement {
   public add(): void {
     const id = this._newest() + 1;
     this._newest.set(id);
-    const notification = this.createComponent(NotificationComponent, {
+    const notification = createComponent(NotificationComponent, {
+      owner: this,
       target: this.shadowRoot!.querySelector<HTMLElement>('.stack')!,
       properties: [{ condition: () => this.urgent(), level: () => 'urgent' }],
       // A body in braces: returning the call would make the type of notification depend on itself

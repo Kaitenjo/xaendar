@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "When a `@hydrate` block is the last content of its parent, the nodes other code appended after it while it waited for its trigger are now kept when it hydrates, instead of being removed.",
+  "it": "Quando un blocco `@hydrate` è l'ultimo contenuto del suo genitore, i nodi aggiunti dopo di esso da altro codice mentre attendeva il trigger ora restano al momento dell'idratazione, invece di essere rimossi."
+}

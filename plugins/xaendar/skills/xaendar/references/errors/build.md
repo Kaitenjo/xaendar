@@ -46,8 +46,8 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `Could not find style at <path>`
 
-- **Cause:** A styleUrl pointing to a missing file.
-- **Fix:** Fix the path, relative to the file of the component.
+- **Cause:** A styleUrl pointing to a missing file, or a style file deleted while the dev server runs: its component would lose its styles.
+- **Fix:** Fix the path, relative to the file of the component, or create the file again: its components compile again.
 
 ### `<button> accepts no shadow root: CopyButton, extending it, renders no template and has no stylesheet, its content being the one its tag holds. Remove templateUrl - <path>`
 
@@ -61,12 +61,12 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `The templateUrl option of XCard must be a string literal - <path>`
 
-- **Cause:** A selector, templateUrl or styleUrl given as a constant, a template literal or a computed value, or a required option missing: the plugin reads them from the source code.
+- **Cause:** A selector, templateUrl or styleUrl given as a constant or a computed value, or a required option missing: the plugin reads them from the source code (a template literal without substitutions, as const and satisfies are read).
 - **Fix:** Write the value as a string literal in the decorator.
 
-### `The ssr option of XCard must be an object literal - <path>`
+### `The ssr option of XCard must be an object literal, its options written one by one - <path>`
 
-- **Cause:** The ssr option given as a variable: the plugin has to read it from the source code, to know whether the component renders only in the browser.
+- **Cause:** The ssr option given as a variable, or with a spread: the plugin has to read it from the source code, to know whether the component renders only in the browser.
 - **Fix:** Write ssr as an object literal in the decorator.
 
 ### `The ssr.render option of XCard must be the literal false - <path>`
@@ -83,6 +83,26 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** The options of the decorator passed as a variable, or not passed at all.
 - **Fix:** Write the options as an object literal in the decorator.
+
+### `The options of @WebComponent in XCard must be written one by one: the compiler reads them from the source, never through a spread or a computed name - <path>`
+
+- **Cause:** Options of @WebComponent written with a spread (...shared) or a computed name ([key]): the plugin reads them from the source code, and would leave them out. The same holds for the options of @Property and @Model.
+- **Fix:** Write each option in the decorator.
+
+### `The alias option of @Property of XCard.size must be a string literal - <path>`
+
+- **Cause:** The alias of an input given as a constant or a computed value: the plugin reads it from the source code, and would bind the input by the name of its property.
+- **Fix:** Write the alias as a string literal.
+
+### `XCard has two inputs a template binds as size, label and size: give one of them another alias - <path>`
+
+- **Cause:** Two inputs of the component, its own or inherited, bound by the same name: an input aliased as the property of another one (`@Property('', { alias: 'size' }) accessor label` next to `accessor size`), or two inputs with the same alias. A binding could set either.
+- **Fix:** Give one of them another alias, or remove it.
+
+### `The hostDirectives option of XCard must be an array literal: the compiler reads it from the source - <path>`
+
+- **Cause:** hostDirectives given as a constant or a computed value, or listing a spread, or the exposed properties and events given so: the plugin reads them from the source code, and would expose nothing.
+- **Fix:** Write the host directives as an array literal in the decorator, each exposure as a string literal or { name, alias } with string literals.
 
 ### `XCard must be declared in a file ending with .xd.component.ts - <path>`
 
@@ -124,10 +144,50 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The dev server rendering a page with an entry of the server that does not export render: the export removed or renamed.
 - **Fix:** Export from the entry the function render(url), which returns the HTML of the page of a URL.
 
+### `Error: The library <path>/libraries/ui is named @acme/ui, but its package.json names the package @acme/components: the applications install it by the name of its package.json, which its manifest records. Give the library in libs of xaendar.json and its package.json the same name`
+
+- **Cause:** xd build of a library whose key in `libs` of xaendar.json differs from the `name` of its package.json, or whose package.json has no `name` (`names no package`): the manifest would record one name and the package another, and every application would reject the package.
+- **Fix:** Give the library the same name in `libs` and in its package.json.
+
+### `Error: <path>/src/theme.css is imported by a module of @acme/ui: its package would hold the stylesheet without any module loading it. A library shares its styles through the styleUrl of its components`
+
+- **Cause:** xd build of a library one of whose modules imports a stylesheet (`import './theme.css'`, a CSS module, Sass or Less): the package would hold it as a file no module loads and `exports` does not name, so the applications would never get it. A stylesheet imported with a query (`?inline`, `?url`) is a value of the module and is allowed.
+- **Fix:** Move the styles into the `styleUrl` of the components (shared rules with Sass `@use`), or leave the document styles to the application.
+
+### `Error: The entry <path>/src/public-api of @acme/ui is not a file of the program of its tsconfig.json: write its path with its extension, such as src/public-api.ts, and include it.`
+
+- **Cause:** xd build of a library whose `entry` in `libs` of xaendar.json is written without its extension, or names a file its tsconfig.json leaves out: the package would export nothing.
+- **Fix:** Write the path of the entry with its extension, and include the file in tsconfig.json.
+
 ### `Error: <path>/other/card.xd.component.ts declares a component or a directive outside of <path>/src, the folder of the entry of @acme/ui.`
 
 - **Cause:** xd build of a library whose program holds a component or a directive outside the folder of its entry: the package keeps the paths of the modules relative to that folder.
 - **Fix:** Move the file under the folder of the entry (src/ by default).
+
+### `Error: <path>/src/server/card.xd.component.ts declares a component or a directive in <path>/src/server, the folder of the package holding the build for the server of @acme/ui, which renders on the server: move it to another folder.`
+
+- **Cause:** xd build of a library with `ssr` whose folder `server`, under the folder of its entry, holds a component or a directive: the build for the server goes into the folder `server` of the package, emptied first, which would lose the module of the browser.
+- **Fix:** Move the file to another folder.
+
+### `Error: The secondary entry "testing" of @acme/ui is not a path of the exports of its package: write it as ./<path>, without a last / nor *, such as ./testing.`
+
+- **Cause:** A key of the `entries` of a library in `libs` of xaendar.json (or of `buildLibrary`) that does not start with `./`, ends with `/` or holds a `*`: the paths of the `exports` of a package start with `./`, and patterns are not supported.
+- **Fix:** Write the key as `./testing`.
+
+### `Error: The secondary entry ./jsx of @acme/ui takes the path of the exports its package gives to a file the build writes: choose another path.`
+
+- **Cause:** xd build of a library one of whose `entries` takes `./jsx`, `./vue`, `./package.json` or `./xaendar-manifest.json` (a file the build writes), or the path of the module of a component or of a directive (`./card/card.xd.component`, `the module of a component or of a directive`).
+- **Fix:** Give the secondary entry another path (`./testing`).
+
+### `Error: The module <path>/src/testing/index.ts of the secondary entry ./testing of @acme/ui is missing or is not a file of the program of its tsconfig.json: write its path with its extension, relative to the folder of the library, such as src/testing/index.ts, and include it.`
+
+- **Cause:** xd build of a library whose secondary entry names a file that does not exist (a path without its extension, or relative to the workspace instead of the library) or that its tsconfig.json leaves out.
+- **Fix:** Write the path of the module with its extension, relative to the folder of the library, and include it in tsconfig.json.
+
+### `Error: The module <path>/testing/index.ts of the secondary entry ./testing of @acme/ui is outside of <path>/src, the folder of the entry, which the package keeps the paths of the modules relative to: move it there.`
+
+- **Cause:** xd build of a library whose secondary entry is a module outside the folder of its entry (`src/` by default), or, with `ssr`, in its folder `server` (`is in <path>/src/server, the folder of the package holding the build for the server`), which the build for the server empties.
+- **Fix:** Move the module under the folder of the entry, outside its folder `server`.
 
 ### `Error: The selector "ui-card" of TileComponent is declared twice in @acme/ui.`
 
@@ -156,7 +216,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `Error: The manifest of @acme/ui, <path>/xaendar-manifest.json, is not one Xaendar writes: card/card.xd.component#Card has the input x'+y+'. Build the library again with xd build.`
 
-- **Cause:** A xaendar-manifest.json edited by hand or written by another tool: a class name or an input property that is not a JavaScript name, a selector, input or event holding a character no template name holds, a module or declaration file outside the package, a manifest naming another package, or an export without declaration. The compiled code writes these names as they are, so a manifest holding them could write code into the application.
+- **Cause:** A xaendar-manifest.json edited by hand or written by another tool: a class name or an input property that is not a JavaScript name, a selector, input or event holding a character no template name holds, a module or declaration file outside the package, a manifest naming another package, an export without declaration, or a manifest damaged otherwise: not an object, a field missing or of another type (a list that is not one, a name that is not a string). The compiled code writes these names as they are, so a manifest holding them could write code into the application.
 - **Fix:** Build the library again with xd build; if it comes from a package of someone else, do not use that version.
 
 ### `Error: The manifest of @acme/ui, ../ui/xaendar-manifest.json, is not a file of the package: write xaendar.manifest of its package.json as a path inside it, e.g. ./xaendar-manifest.json`
@@ -166,7 +226,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `Selector "ui-card" of component "CardComponent" - <path> is already used by a component of @acme/ui. Custom element names must be unique.`
 
-- **Cause:** A component of the project declares a selector that a library it depends on defines, also one the library uses without exporting it. A directive gets the same message, ending with Directive selectors must be unique.
+- **Cause:** A component of the project declares a selector that a compiled library it depends on defines, also one the library uses without exporting it. With xd build of a library, the compiled libraries are the ones its package.json depends on and the builds of the libraries of the workspace it depends on. A directive gets the same message, ending with Directive selectors must be unique.
 - **Fix:** Rename the selector, ideally with a prefix of the project.
 
 ## CLI
@@ -191,9 +251,59 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A --style option of xd new that is not one of the formats the plugin compiles.
 - **Fix:** Pass css, scss, sass or less, or leave --style out to choose the format from a list.
 
-### `✖  Invalid style "styl" in <path>: use one of css, scss, sass, less.`
+### `✖  Cannot create project: target directory is not empty: <path>`
 
-- **Cause:** xd generate component found, in the nearest xaendar.json, a generate.components.style that is not one of the formats the plugin compiles.
+- **Cause:** xd new, or xd generate library, would write the project into a folder holding files already.
+- **Fix:** Pick another name or --path, or empty the folder: an empty folder is used as it is.
+
+### `✖  Cannot create project: <path> is not a directory`
+
+- **Cause:** The path of the project, given by --path and its name, leads through a file, or through a link leading to no folder: <path> is the closest of its parts that exists.
+- **Fix:** Fix --path, or rename the file: the missing folders of the path are created with the project.
+
+### `✖  Cannot create project: <path> does not exist`
+
+- **Cause:** No part of the path of the project exists, not even its root: a drive that is not connected.
+- **Fix:** Fix --path, or connect the drive.
+
+### `✖  Cannot create project: EACCES: permission denied, mkdir '<path>'`
+
+- **Cause:** The user running the command may not create <path>, a folder of the project, in the closest part of its path that exists; with scandir in place of mkdir, may not list the folder of the project, which the command reads to tell whether it is empty. Only the file system tells it: when the folder is read, before the style is asked, for scandir; when the folders are created, once the style is chosen, for mkdir.
+- **Fix:** Create the project in a folder of yours, or change the permissions of the folder the message names.
+
+### `✖  Cannot create project: ENOSPC: no space left on device, mkdir '<path>'`
+
+- **Cause:** The file system refused to create a folder of the project, for the reason it gives: no room left, a name too long, a folder taking no new ones.
+- **Fix:** Fix what the message names, or pick another --path.
+
+### `✖  ENOENT: no such file or directory, open '<path>'`
+
+- **Cause:** The file system refused what a command asked for, for the reason it gives, naming what it did and where: a file the command reads that is missing (the tsconfig.json of the project for xd add library), a folder the user may not write in (EACCES), a path leading through a file (ENOTDIR) or through a link leading nowhere (EEXIST), a full disk (ENOSPC, on a write, which names no path), the folder the terminal is in removed since it entered it (uv_cwd).
+- **Fix:** Fix what the message names: create the missing file, change the permissions of the folder, free some room on the disk, go back to a folder that exists, or give the command another path.
+
+### `✖  Cannot read <path>: Expected double-quoted property name in JSON at position 20 (line 3 column 1)`
+
+- **Cause:** A xaendar.json that is not JSON: a comma after its last field, a comment, a name without quotes. The message of JSON.parse tells where it stops being JSON.
+- **Fix:** Fix the file at the line and column the message gives.
+
+### `✖  Invalid ssr.prerender in <path>: expected an array of strings, or true for every route of the table the entry exports.`
+
+- **Cause:** A field of xaendar.json the commands read holds a value of another type: here a route where a list of routes is expected. The message names the field, with its object (ssr.prerender, libs["@acme/ui"].root), and what it holds.
+- **Fix:** Give the field a value of its type: "prerender": ["/about"], or true for the route table of the entry.
+
+### `✖  Invalid libs["@acme/ui"].entries["./testing"] in <path>: expected src/testing.ts or src/testing/index.ts, where the paths of tsconfig.json lead @acme/ui/testing in the projects of the workspace.`
+
+- **Cause:** A secondary entry of a library in libs of xaendar.json whose module is not <path>.ts or <path>/index.ts in the folder of the entry ("./testing": "src/harnesses/index.ts"), nor, for a path ending in .js, the .ts module TypeScript finds in its place (src/testing.ts for ./testing.js): the paths of tsconfig.json lead @acme/ui/* to that folder (to the build for the libraries depending on it), so the type check, the editor and the @import of the templates would not find it, though the dev server would.
+- **Fix:** Move the module to one of the paths the message gives (src/testing/index.ts), or give the entry the path of its module (./harnesses).
+
+### `✖  Missing ssr.entry in <path>: expected the path of a module, without its extension.`
+
+- **Cause:** An object of xaendar.json lacks a field it requires: the entry of ssr, or the root of a library of libs.
+- **Fix:** Add the field: "ssr": { "entry": "src/entry-server" }, or remove ssr from a project rendering in the browser only.
+
+### `✖  Invalid generate.components.style in <path>: expected one of "css", "scss", "sass", "less".`
+
+- **Cause:** A command found, in the xaendar.json of the project, a generate.components.style that is not one of the formats the plugin compiles.
 - **Fix:** Set it to css, scss, sass or less, or remove it to get CSS.
 
 ### `✖  The project does not render on the server: declare "ssr": { "entry": "src/entry-server" } in its xaendar.json.`
@@ -201,15 +311,65 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd prerender in a project whose xaendar.json declares no ssr.
 - **Fix:** Declare the entry of the server in the ssr of xaendar.json, as xd new --ssr does.
 
-### `✖  Invalid ssr entry "src/entry-server.ts" in xaendar.json: write it without extension.`
+### `✖  Invalid ssr.entry in <path>: expected the path of a module, without its extension.`
 
-- **Cause:** xd start, xd build, xd test or xd prerender in a project whose xaendar.json writes the entry of ssr with the extension of its file.
-- **Fix:** Remove the extension: "entry": "src/entry-server".
+- **Cause:** A command in a project whose xaendar.json writes the entry of ssr with the extension of its file, or leaves it empty.
+- **Fix:** Write the path of the module without its extension: "entry": "src/entry-server".
 
 ### `✖  src/entry-server does not export render(url): export the function rendering a page on the server.`
 
 - **Cause:** xd prerender with an entry of the server that does not export render: the export removed or renamed.
 - **Fix:** Export from the entry the function render(url), which returns the HTML of the page of a URL.
+
+### `✖  src/entry-server does not export routes, which "prerender": true reads: export the route table of the application.`
+
+- **Cause:** xd prerender with "prerender": true in the ssr of xaendar.json, whose entry of the server does not export the route table: the export missing, or not an array.
+- **Fix:** Export from the entry the route table of @xaendar/router as routes (export { routes } from './app.routes'), or list the paths to prerender in "prerender".
+
+### `✖  The route /broken answers 503: fix the error of its page.`
+
+- **Cause:** xd prerender rendered a page answering a server error: its route showing an error page for an error that is not notFound(), or the entry setting the status. The pages written before it stay.
+- **Fix:** Fix the error of the page, often a preload failing at build time (an API not reachable), then run xd prerender again.
+
+### `✖  The folder of the build of the server, <path>/dist, holds the one of the browser, <path>/dist/client, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.`
+
+- **Cause:** xd build or xd prerender with an ssr.outDir holding the outDir of the Vite configuration ("outDir": "dist" with the browser in dist/client): the build of the server empties its folder, which would remove the build of the browser. Nothing is built.
+- **Fix:** Give ssr.outDir a folder of its own, dist/server by default.
+
+### `✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.`
+
+- **Cause:** xd prerender with an index.html without the outlet where the server writes the page: every page would be written without its content. No page is written.
+- **Fix:** Write <!--xd-ssr--> in the <body> of index.html, where the root component goes.
+
+### `✖  <path>/index.html is missing: the server reads it as the template of its pages.`
+
+- **Cause:** xd build or xd prerender in a project with ssr whose build of the browser writes no index.html, which xd build copies to ssr.outDir as the template of the pages of the generated server.ts. Both builds have run; the server has no template.
+- **Fix:** Keep index.html as the HTML entry of the Vite build, at the root of its outDir (dist/client by default).
+
+### `✖  The route /../x leads outside of the build of the browser: write the path of a page of the application.`
+
+- **Cause:** A route of ssr.prerender whose decoded path leads outside of the folder of the build of the browser. No page is written.
+- **Fix:** Write the path of a page of the application.
+
+### `✖  The route /users/..%2F holds a segment that is an encoded slash, backslash or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`
+
+- **Cause:** A route of ssr.prerender, or a value prerenderParams gives a parameter (encoded: ../ becomes ..%2F), whose segment is read as other folders once decoded: its page would replace the one of another route, the home page included. No page is written.
+- **Fix:** Leave the values holding a slash or a backslash out of what prerenderParams returns (an id taken from data), or list the path of the page itself.
+
+### `✖  The route /users/.. holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.`
+
+- **Cause:** A route of ssr.prerender, or a value prerenderParams gives a parameter, that is a dot segment, written or encoded (.., %2e%2e): the URL resolves it, so /users/.. would be rendered and written as the page of /. No page is written.
+- **Fix:** Leave the values . and .. out of what prerenderParams returns (an id taken from data).
+
+### `✖  The routes /search?q=tea and /search?q=mate are written into the same file, <path>: list one of them.`
+
+- **Cause:** Two routes to prerender whose page goes into the same index.html: the same path with two query strings, or with and without its last slash. The second one would replace the first. No page is written.
+- **Fix:** List one of them: a static server reads one file per path, whatever the query string.
+
+### `✖  The route /favicon.ico names <path>, which the build of the browser holds: write the path of a page of the application.`
+
+- **Cause:** A route of ssr.prerender naming a file of the build of the browser (/index.html, /favicon.ico), or a folder holding a folder named index.html: its page cannot be written. No page is written.
+- **Fix:** Write the path of a page of the application, or remove the route.
 
 ### `✖  Invalid library name "Acme UI": use the name of an npm package, lowercase, with an optional scope (@acme/ui).`
 
@@ -233,8 +393,8 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `✖  Cannot add the paths of "@acme/ui" to <path>/tsconfig.json, which cannot be read as plain JSON: add them to its compilerOptions.paths by hand, then run the command again.`
 
-- **Cause:** xd add library with a tsconfig.json holding comments or trailing commas: the command writes nothing.
-- **Fix:** Add the paths printed after the message to compilerOptions.paths, then run the command again.
+- **Cause:** xd add library with a tsconfig.json holding comments or trailing commas, which the command cannot rewrite without losing them, and lacking the paths of the library: the command writes nothing.
+- **Fix:** Add the paths printed after the message to compilerOptions.paths, then run the command again: it adds the library, leaving tsconfig.json as it is.
 
 ### `✖  No workspace holds <path>: create one with xd generate library @acme/ui.`
 
@@ -245,6 +405,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** xd generate component --library or xd build with a name that is neither the name of the package nor the folder of a library of the libs.
 - **Fix:** Use the key of the library in libs (@acme/ui) or the name of its folder (ui).
+
+### `✖  "ui" is the folder of several libraries in the libs of <path>/xaendar.json: name one by its package (@acme/ui, @acme/legacy-ui).`
+
+- **Cause:** xd generate component --library or xd build with the name of the folder of several libraries, none of whose packages has that name (a package named like the folder wins over the folders).
+- **Fix:** Use the key of the library in libs (@acme/ui).
 
 ### `✖  No workspace holds <path>: xd build ui builds a library of a workspace.`
 

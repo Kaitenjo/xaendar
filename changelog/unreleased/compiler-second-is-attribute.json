@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A second `is` attribute on an element, static or bound, is now a compile error instead of being kept as a plain attribute, and the name of `is` is read in any case (`IS=\"copy-button\"`), as the browser reads it, also when written with `attr.`.",
+  "it": "Un secondo attributo `is` su un elemento, statico o con binding, ora è un errore di compilazione invece di restare un attributo semplice, e il nome di `is` viene letto con qualunque maiuscola (`IS=\"copy-button\"`), come lo legge il browser, anche quando scritto con `attr.`."
+}

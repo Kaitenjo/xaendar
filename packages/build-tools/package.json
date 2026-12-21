@@ -21,7 +21,7 @@
     "lightningcss": "1.33.0",
     "magic-string": "^1.4.5",
     "typescript": "^6.0.3",
-    "vite": "^8.4.0",
+    "vite": "^8.4.2",
     "@xaendar/types": "1.5.2"
   },
   "peerDependencies": {

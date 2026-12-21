@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RenderedPage } from '@xaendar/common';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 
 vi.mock('@xaendar/language-core', async (importOriginal) => {
@@ -37,6 +38,10 @@ vi.mock('../../registry/template-registry/template-registry', () => ({
   clearTemplateRegistry: vi.fn()
 }));
 
+vi.mock('../../registry/transform-registry/transform-registry', () => ({
+  clearTransformRegistry: vi.fn()
+}));
+
 vi.mock('node:fs/promises', () => ({
   readFile: vi.fn()
 }));
@@ -50,6 +55,7 @@ import { clearImportRegistry } from '../../registry/import-registry/import-regis
 import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata-registry';
 import { clearStyleRegistry } from '../../registry/style-registry/style-registry';
 import { clearTemplateRegistry } from '../../registry/template-registry/template-registry';
+import { clearTransformRegistry } from '../../registry/transform-registry/transform-registry';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { createConfigureServerHook } from './configure-server';
 
@@ -122,10 +128,36 @@ describe('createConfigureServerHook()', () => {
     expect(clearImportRegistry).toHaveBeenCalledTimes(1);
     expect(clearMetadataRegistry).toHaveBeenCalledTimes(1);
     expect(clearDependencyRegistry).toHaveBeenCalledTimes(1);
+    expect(clearTransformRegistry).toHaveBeenCalledTimes(1);
     expect(clearComponentMembersCache).toHaveBeenCalledTimes(1);
     expect(disposeLanguageService).toHaveBeenCalledTimes(1);
     expect(state.setLogger).toHaveBeenLastCalledWith(undefined);
     expect(state.server).toBeUndefined();
+    expect(Symbol.for('xaendar.devServer') in globalThis).toBe(false);
+  });
+
+  it('keeps the logger, the server and the mark of the next server Vite configures before closing the one it restarts', () => {
+    const state = createState();
+    const hook = createConfigureServerHook(state);
+    const closes = new Array<() => void>();
+    const createServer = () => ({ config: { logger: {} }, httpServer: { on: vi.fn((_event: string, close: () => void) => { closes.push(close); }) } }) as unknown as ViteDevServer;
+    const [first, second] = [createServer(), createServer()];
+
+    hook.call({} as unknown as MinimalPluginContextWithoutEnvironment, first);
+    hook.call({} as unknown as MinimalPluginContextWithoutEnvironment, second);
+    (globalThis as Record<symbol, unknown>)[Symbol.for('xaendar.devServer')] = true;
+    closes[0]();
+
+    // What the first server filled is still cleared: the next one starts from a clean state
+    expect(clearTransformRegistry).toHaveBeenCalledTimes(1);
+    expect(disposeLanguageService).toHaveBeenCalledTimes(1);
+    expect(state.server).toBe(second);
+    expect(state.setLogger).toHaveBeenLastCalledWith(second.config.logger);
+    expect(Symbol.for('xaendar.devServer') in globalThis).toBe(true);
+
+    closes[1]();
+    expect(state.server).toBeUndefined();
+    expect(state.setLogger).toHaveBeenLastCalledWith(undefined);
     expect(Symbol.for('xaendar.devServer') in globalThis).toBe(false);
   });
 
@@ -151,7 +183,7 @@ describe('createConfigureServerHook()', () => {
     /**
      * Configures a dev server whose entry renders the page with the given function, returning the middleware the plugin adds.
      */
-    function configure(render: ((url: string) => Promise<string>) | undefined) {
+    function configure(render: ((url: string) => Promise<string | RenderedPage>) | undefined) {
       const middlewares = new Array<(request: unknown, response: unknown, next: unknown) => Promise<void>>();
       const server = {
         config: { logger: {}, root: '/project/src' },
@@ -168,10 +200,10 @@ describe('createConfigureServerHook()', () => {
       /**
        * Sends a request to the middleware, recording its original URL as the server of Vite does unless told otherwise.
        */
-      const request = async (method: string, accept: string | undefined, url = '/about', recordsOriginalUrl = true): Promise<Exchange> => {
+      const request = async (method: string, accept: string | undefined, url = '/about', recordsOriginalUrl = true, encrypted = false): Promise<Exchange> => {
         const response = { statusCode: 0, setHeader: vi.fn(), end: vi.fn() };
         const next = vi.fn();
-        await middlewares[0]({ method, headers: { accept }, originalUrl: recordsOriginalUrl ? url : undefined, url }, response, next);
+        await middlewares[0]({ method, headers: { accept, host: 'localhost:5173' }, originalUrl: recordsOriginalUrl ? url : undefined, url, socket: { encrypted } }, response, next);
         return { response, next };
       };
 
@@ -193,6 +225,51 @@ describe('createConfigureServerHook()', () => {
       expect(response.setHeader).toHaveBeenCalledWith('Content-Type', 'text/html');
       expect(response.end).toHaveBeenCalledWith('<html><head><script type="module" src="/@vite/client"></script></head><body><app-root>/about</app-root></body></html>');
       expect(next).not.toHaveBeenCalled();
+    });
+
+    it('answers the status and the title of the page the entry renders', async () => {
+      vi.mocked(readFile).mockResolvedValue('<html><head><title>App</title></head><body><!--xd-ssr--></body></html>' as never);
+      const { request } = configure(async () => ({ html: '<missing-page></missing-page>', status: 404, title: 'Not found · Shop' }));
+
+      const { response } = await request('GET', 'text/html');
+
+      expect(response.statusCode).toBe(404);
+      expect(response.setHeader).toHaveBeenCalledWith('Content-Type', 'text/html');
+      expect(response.end).toHaveBeenCalledWith('<html><head><script type="module" src="/@vite/client"></script><title>Not found · Shop</title></head><body><missing-page></missing-page></body></html>');
+    });
+
+    it('gives the entry the request and answers the headers of the page', async () => {
+      const render = vi.fn(async (_url: string, _request?: Request) => ({ html: '', headers: { 'Cache-Control': 'no-store' } }));
+      const { request } = configure(render);
+
+      const { response } = await request('GET', 'text/html', '/account?tab=a');
+
+      const given = render.mock.calls[0][1]!;
+      expect(given.url).toBe('http://localhost:5173/account?tab=a');
+      expect(given.headers.get('accept')).toBe('text/html');
+      expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+    });
+
+    it('gives the entry a request on https when the dev server serves over TLS', async () => {
+      const render = vi.fn(async (_url: string, _request?: Request) => '');
+      const { request } = configure(render);
+
+      await request('GET', 'text/html', '/account', true, true);
+
+      expect(render.mock.calls[0][1]!.url).toBe('https://localhost:5173/account');
+    });
+
+    it('answers 200 for a page without status, and a redirect with its location and no body', async () => {
+      const { request } = configure(async url => url === '/old' ? { html: '', status: 302, location: '/new?from=old' } : { html: '<app-root></app-root>' });
+
+      const page = await request('GET', 'text/html');
+      const redirect = await request('GET', 'text/html', '/old');
+
+      expect(page.response.statusCode).toBe(200);
+      expect(redirect.response.statusCode).toBe(302);
+      expect(redirect.response.setHeader).toHaveBeenCalledWith('Location', '/new?from=old');
+      expect(redirect.response.setHeader).not.toHaveBeenCalledWith('Content-Type', 'text/html');
+      expect(redirect.response.end).toHaveBeenCalledWith();
     });
 
     it('marks the dev server on globalThis before evaluating the entry, which provideRoot reads', async () => {

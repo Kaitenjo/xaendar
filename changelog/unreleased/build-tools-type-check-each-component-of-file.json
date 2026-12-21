@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "language-core"
+  ],
+  "en": "When a file declares several components, the template of each one is now type-checked against its own class, in the build and in the editor: before, the errors of the first template were never reported (`xd build` succeeded) and those of the second came out twice, once against the wrong template.",
+  "it": "Quando un file dichiara più componenti, il template di ciascuno ora viene controllato contro la propria classe, sia nella build sia nell'editor: prima gli errori del primo template non venivano mai segnalati (`xd build` terminava con successo) e quelli del secondo comparivano due volte, una contro il template sbagliato."
+}

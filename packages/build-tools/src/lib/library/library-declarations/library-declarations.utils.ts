@@ -4,11 +4,28 @@ import { type Bundle, createPrinter, isExportDeclaration, isImportDeclaration, i
 import type { DeclarationsRewrite } from '../../types/declarations-rewrite.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { formatTypeDiagnostics } from '../../utils/type-check/type-check.utils';
+import { addXaendarPackage } from '../xaendar-packages/xaendar-packages.utils';
 
 /**
  * The declaration files, which a library imports from the packages it depends on, or writes by hand.
  */
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
+
+/**
+ * Checks that TypeScript can emit the declarations of a library: called before anything is written, since the build
+ * empties the folder of the package first, and a failure afterwards would leave half a package in place of the one
+ * built before.
+ *
+ * @param program - The program of the library.
+ * @throws If the options lead TypeScript to files outside of the folder of the entry, or it cannot write the type of
+ *   an export (a name another module does not export, a type of a package the library does not depend on).
+ */
+export function checkLibraryDeclarations(program: Program): void {
+  const diagnostics = program.getOptionsDiagnostics().concat(program.getDeclarationDiagnostics());
+  if (diagnostics.length) {
+    throw new Error(formatTypeDiagnostics(diagnostics));
+  }
+}
 
 /**
  * Emits the declarations of a library into the folder of its build (see `createLibraryProgram`), where they keep the
@@ -17,20 +34,18 @@ const DECLARATION_FILE = /\.d\.[cm]?ts$/;
  * so that neither the aliases of the `paths` of `tsconfig.json`, which an application does not have, nor a path without
  * extension, which `nodenext` does not resolve, reach the application. The declaration files of the library, written by
  * hand, which TypeScript does not emit, are written beside them, their paths rewritten the same way: the declarations
- * and the types of the manifest may read them.
+ * and the types of the manifest may read them. The packages of Xaendar they import are recorded, as a type-only import
+ * (`@xaendar/types`) leaves no import in the code the builds read.
+ *
+ * The library is checked first (see {@link checkLibraryDeclarations}).
  *
  * @param program - The program of the library.
  * @param base - The folder of the entry of the library.
- * @throws If the options lead TypeScript to files outside of the folder of the entry, or it cannot write the type of
- *   an export (a name another module does not export, a type of a package the library does not depend on).
+ * @param xaendarPackages - The packages of Xaendar the library imports, filled.
+ * @throws If TypeScript reports an error emitting them.
  */
-export function emitLibraryDeclarations(program: Program, base: string): void {
-  const diagnostics = program.getOptionsDiagnostics().concat(program.getDeclarationDiagnostics());
-  if (diagnostics.length) {
-    throw new Error(formatTypeDiagnostics(diagnostics));
-  }
-
-  const rewrite: DeclarationsRewrite = { program, base, declarationFiles: new Set() };
+export function emitLibraryDeclarations(program: Program, base: string, xaendarPackages: Set<string>): void {
+  const rewrite: DeclarationsRewrite = { program, base, declarationFiles: new Set(), xaendarPackages };
   const sourceFiles = program.getSourceFiles();
   for (let i = 0; i < sourceFiles.length; i++) {
     const fileName = toPosixPath(sourceFiles[i].fileName);
@@ -118,12 +133,14 @@ function rewriteSpecifiers(node: Node, fileName: string, rewrite: DeclarationsRe
  * @param specifier - The path, as written in the source.
  * @param fileName - The path of the source file the declarations are emitted for.
  * @param rewrite - What the rewriting reads and collects.
- * @returns The path, `undefined` when it leads outside of the library (a package) or is written so already.
+ * @returns The path, `undefined` when it leads outside of the library (a package, recorded when it is one of Xaendar)
+ *   or is written so already.
  */
-function toLibrarySpecifier(specifier: string, fileName: string, { program, base, declarationFiles }: DeclarationsRewrite): string | undefined {
+function toLibrarySpecifier(specifier: string, fileName: string, { program, base, declarationFiles, xaendarPackages }: DeclarationsRewrite): string | undefined {
   const { resolvedModule } = resolveModuleName(specifier, fileName, program.getCompilerOptions(), sys);
   const target = resolvedModule && toPosixPath(resolvedModule.resolvedFileName);
   if (!target?.startsWith(`${base}/`)) {
+    addXaendarPackage(xaendarPackages, specifier);
     return undefined;
   }
 

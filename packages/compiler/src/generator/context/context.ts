@@ -379,8 +379,8 @@ export class GeneratorContext extends CompilerContext {
   }
 
   /**
-   * Declares the constant of an `@if` or of a `@switch`, a binding of this scope (see {@link declareBinding}), its
-   * branches last. A block rendering a branch inline (see `ScopeKind`) is declared with the layout of the scope holding
+   * Declares the constant of an `@if`, of a `@switch` or of an `@await`, a binding of this scope (see
+   * {@link declareBinding}), its branches last, a branch left out written `null`. A block rendering a branch inline (see `ScopeKind`) is declared with the layout of the scope holding
    * it (see {@link declareLayout}), which reserves an area of slots for its branches, as large as the largest one: the
    * slots of a branch are known only once the functions rendering it, and the children of its elements, are generated.
    *
@@ -390,14 +390,14 @@ export class GeneratorContext extends CompilerContext {
    * @param update - The callback of the binding (`_runIf`).
    * @returns The name the constant is declared with.
    */
-  public declareBlock(name: string, members: string[], branches: readonly BlockBranch[], update: string): string {
+  public declareBlock(name: string, members: string[], branches: readonly (BlockBranch | null)[], update: string): string {
     const scope = this._scopeContext();
     members.push(`update: ${update}`, `effect: ${scope._bindingSlots++}`);
     const root = this._rootContext();
     const constant = root._uniqueName(name);
     scope._sites.push(constant);
     const block: PendingBlock = { name: constant, members, branches };
-    if (branches.some(branch => branch.context)) {
+    if (branches.some(branch => branch?.context)) {
       scope._pendingBlocks.push(block);
     } else {
       root._constants.push(`const ${constant} = ${writeBlock(block, 0)};`);
@@ -594,8 +594,8 @@ export class GeneratorContext extends CompilerContext {
 }
 
 /**
- * Writes the constant of an `@if` or of a `@switch` (see `GeneratorContext.declareBlock`): its members, then its
- * branches, each one rendered inline described with its slots.
+ * Writes the constant of an `@if`, of a `@switch` or of an `@await` (see `GeneratorContext.declareBlock`): its members,
+ * then its branches, each one rendered inline described with its slots, a branch left out written `null`.
  *
  * @param block - The block.
  * @param base - The first slot of the area of the branches rendered inline.
@@ -604,8 +604,8 @@ export class GeneratorContext extends CompilerContext {
 function writeBlock({ members, branches }: PendingBlock, base: number): string {
   const described = new Array<string>(branches.length);
   for (let i = 0; i < branches.length; i++) {
-    const { members: branch, context } = branches[i];
-    described[i] = toObjectLiteral(context ? branch.concat(context.describeInline(base)) : branch);
+    const branch = branches[i];
+    described[i] = branch ? toObjectLiteral(branch.context ? branch.members.concat(branch.context.describeInline(base)) : branch.members) : 'null';
   }
 
   return toObjectLiteral(members.concat(`branches: ${toArrayLiteral(described)}`));
@@ -617,10 +617,10 @@ function writeBlock({ members, branches }: PendingBlock, base: number): string {
  * @param branches - The branches.
  * @returns The number of slots.
  */
-function areaSize(branches: readonly BlockBranch[]): number {
+function areaSize(branches: readonly (BlockBranch | null)[]): number {
   let size = 0;
   for (let i = 0; i < branches.length; i++) {
-    size = Math.max(size, branches[i].context?.inlineSlots ?? 0);
+    size = Math.max(size, branches[i]?.context?.inlineSlots ?? 0);
   }
 
   return size;

@@ -1,10 +1,10 @@
 import { Command } from 'commander';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { addLibraryPaths, addLibraryToConfig, getLibraryPaths, LIBRARIES_FOLDER, toWorkspaceLibrary } from '../../utils/library/library.utils';
+import { createDirectory } from '../../utils/directory/directory.utils';
+import { addLibraryPaths, addLibraryToConfig, getLibraryPaths, hasLibraryPaths, LIBRARIES_FOLDER, toWorkspaceLibrary } from '../../utils/library/library.utils';
 import { createFiles } from '../../utils/scaffold/scaffold.utils';
-import { readProjectStyle } from '../../utils/style/style';
-import { readProject } from '../../utils/xaendar-config/xaendar-config.utils';
+import { readProject, readProjectStyle } from '../../utils/xaendar-config/xaendar-config.utils';
 import { buildLibraryStructure } from '../generate/library/library-structure/library-structure';
 import { readCliVersion } from '../new/structure/structure';
 
@@ -34,7 +34,8 @@ export function addCommand(): Command {
  *
  * Exits the process with code `1`, writing nothing, when no `xaendar.json` holds the working directory, when the name is
  * not valid or the workspace has a library of that name or folder already, or when `tsconfig.json` cannot be read as
- * plain JSON.
+ * plain JSON (comments, trailing commas) and lacks the paths of the library: added by hand, they let the command go on,
+ * leaving the file as it is.
  *
  * @param name - The name of the package of the library.
  * @param options - Whether the library renders on the server.
@@ -48,24 +49,34 @@ function addLibrary(name: string, options: { ssr?: boolean }): void {
 
   const library = toWorkspaceLibrary(name, !!options.ssr);
   const root = resolve(project.dir, LIBRARIES_FOLDER, library.folder);
-  if (project.config.libs?.[name] || existsSync(root)) {
+  // By its own name: a library may be named like a member every object inherits (`constructor`)
+  if ((project.config.libs && Object.hasOwn(project.config.libs, name)) || existsSync(root)) {
     console.error(`✖  The workspace has a library "${name}" already, or a folder ${root}.`);
     process.exit(1);
   }
 
   const tsconfigPath = resolve(project.dir, 'tsconfig.json');
-  let tsconfig: string;
+  const tsconfigText = readFileSync(tsconfigPath, 'utf-8');
+  let tsconfig: string | undefined;
   try {
-    tsconfig = addLibraryPaths(readFileSync(tsconfigPath, 'utf-8'), library);
+    tsconfig = addLibraryPaths(tsconfigText, library);
   } catch {
-    console.error(`✖  Cannot add the paths of "${name}" to ${tsconfigPath}, which cannot be read as plain JSON: add them to its compilerOptions.paths by hand, then run the command again.\n${JSON.stringify(getLibraryPaths(library), null, 2)}`);
-    process.exit(1);
+    // Paths added by hand to a file holding comments, which a rewrite would lose: the file stays as it is
+    if (!hasLibraryPaths(tsconfigText, library)) {
+      console.error(`✖  Cannot add the paths of "${name}" to ${tsconfigPath}, which cannot be read as plain JSON: add them to its compilerOptions.paths by hand, then run the command again.\n${JSON.stringify(getLibraryPaths(library), null, 2)}`);
+      process.exit(1);
+    }
   }
 
   const config = addLibraryToConfig(readFileSync(project.configPath, 'utf-8'), library);
-  mkdirSync(root, { recursive: true });
-  createFiles(buildLibraryStructure(library, readCliVersion()), root, readProjectStyle(project.dir));
+  // Read before anything is written: a folder left behind by a command that failed would refuse the next one
+  const style = readProjectStyle(project.dir);
+  createDirectory(root);
+  createFiles(buildLibraryStructure(library, readCliVersion()), root, style);
   writeFileSync(project.configPath, config, 'utf-8');
-  writeFileSync(tsconfigPath, tsconfig, 'utf-8');
+  if (tsconfig !== undefined) {
+    writeFileSync(tsconfigPath, tsconfig, 'utf-8');
+  }
+
   console.log(`✔  Library "${name}" added in ${root}`);
 }

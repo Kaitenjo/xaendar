@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "Several `buildLibrary` calls started together in the same process now run one after the other, instead of the second failing on the selectors of the first.",
+  "it": "Più chiamate a `buildLibrary` avviate insieme nello stesso processo ora vengono eseguite una dopo l'altra, invece di far fallire la seconda sui selettori della prima."
+}

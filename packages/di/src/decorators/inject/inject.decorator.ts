@@ -3,7 +3,7 @@ import type { InjectOptions } from '../../types/inject-options.type';
 import type { MergeInjectOptions } from '../../types/merge-inject-options.type';
 import type { OptionalInjectOptions } from '../../types/optional-inject-options.type';
 import type { Token } from '../../types/token.type';
-import { injectInto, toFlags } from '../../utils/injector/injector.utils';
+import { holdsForgotten, injectInto, isForgotten, MERGE, toFlags } from '../../utils/injector/injector.utils';
 
 /**
  * The value of an accessor `@Inject` has not looked up yet.
@@ -14,8 +14,11 @@ const UNRESOLVED = Symbol('unresolved');
  * Injects the value of a token into an accessor of an element, looked up the first time the accessor is read: from
  * the element, its own providers included, then from its ancestors, through the shadow roots up to their hosts, then
  * from the root of its document. Read it once the element is connected (`connectedCallback`, `onInit`, the template):
- * before, its providers are not above it. The value is kept: assigning the accessor replaces it, as an element moved
- * under other providers does with `inject(this, token)`.
+ * before, its providers are not above it. The value is kept until its provider disposes of it (see
+ * `disposeProviders`), then looked up again at the next read while the element is connected: one disconnected, as in
+ * its `onDestroy`, still reads it. The array merged is merged again once one of the values it holds is disposed
+ * of. Only an object or a function is looked up again: a primitive a factory created stays. Assigning the
+ * accessor replaces it, as an element moved under other providers does with `inject(this, token)`.
  *
  * @template Value - The type of the value.
  * @template Class - The class of the element.
@@ -34,8 +37,10 @@ export function Inject<Value extends readonly unknown[], Class extends Node = No
  * Injects the value of a token into an accessor of an element, looked up the first time the accessor is read: from
  * the element, its own providers included, then from its ancestors, through the shadow roots up to their hosts, then
  * from the root of its document. Read it once the element is connected (`connectedCallback`, `onInit`, the template):
- * before, its providers are not above it. The value is kept: assigning the accessor replaces it, as an element moved
- * under other providers does with `inject(this, token)`.
+ * before, its providers are not above it. The value is kept until its provider disposes of it (see
+ * `disposeProviders`), then looked up again at the next read while the element is connected: one disconnected, as in
+ * its `onDestroy`, still reads it. Only an object or a function is looked up again: a primitive a factory created
+ * stays. Assigning the accessor replaces it, as an element moved under other providers does with `inject(this, token)`.
  *
  * @template Value - The type of the value.
  * @template Class - The class of the element.
@@ -54,11 +59,15 @@ export function Inject<Value, Class extends Node = Node>(token: Token<Value>, op
  * Injects the value of a token into an accessor of an element, looked up the first time the accessor is read: from
  * the element, its own providers included, then from its ancestors, through the shadow roots up to their hosts, then
  * from the root of its document. Read it once the element is connected (`connectedCallback`, `onInit`, the template):
- * before, its providers are not above it. The value is kept: assigning the accessor replaces it, as an element moved
- * under other providers does with `inject(this, token)`.
+ * before, its providers are not above it. The value is kept until its provider disposes of it (see
+ * `disposeProviders`), then looked up again at the next read while the element is connected: one disconnected, as in
+ * its `onDestroy`, still reads it. Only an object or a function is looked up again: a primitive a factory created
+ * stays. Assigning the accessor replaces it, as an element moved under other providers does with `inject(this, token)`.
  *
  * N.B. Deliberate, to save memory: the value lives in the storage of the accessor, the only cost per element, and the
- * `get` and `init` are created once per accessor declared, not per element. Do not keep anything else per element.
+ * `get` and `init` are created once per accessor declared, not per element. A value its provider disposed of is told
+ * by the values the disposals forgot, kept weakly once per value (`isForgotten`), never by a mark per element. Do not
+ * keep anything else per element.
  *
  * @template Value - The type of the value.
  * @template Class - The class of the element.
@@ -82,17 +91,21 @@ export function Inject<Value, Class extends Node = Node>(token: Token<Value>, op
 export function Inject<Value, Class extends Node = Node>(token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): AccessorDecorator<Class, Value>;
 export function Inject<Value, Class extends Node>(token: Token<Value>, options?: InjectOptions): AccessorDecorator<Class, Value> {
   const flags = toFlags(options);
+  // A merged array is made anew by each lookup: the values it holds tell whether one was disposed of
+  const forgotten = (flags & MERGE ? holdsForgotten : isForgotten) as (value: unknown) => boolean;
   return target => ({
     get(this: Class): Value {
       const value = target.get.call(this);
-      return value === UNRESOLVED ? injectAccessor(this, target, token, flags) : value;
+      // A value its provider disposed of is looked up again once the element is connected, under its providers
+      return value === UNRESOLVED || (forgotten(value) && this.isConnected) ? injectAccessor(this, target, token, flags) : value;
     },
     init: unresolved
   });
 }
 
 /**
- * Looks up the value of an accessor read for the first time, and keeps it in its storage.
+ * Looks up the value of an accessor read for the first time, or again once its provider disposed of it, and keeps it in
+ * its storage.
  *
  * @template Value - The type of the value.
  * @param node - The element.

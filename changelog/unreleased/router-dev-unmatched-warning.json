@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "In the dev server the router warns in the console when a navigation goes to a path no route matches (`no route matches \"/abuot\"`), where the outlets silently showed nothing: a mistyped link, or a table without a `**` route. Nothing in a build for production.",
+  "it": "Nel dev server il router avvisa in console quando una navigazione va a un path a cui nessuna route corrisponde (`no route matches \"/abuot\"`), dove gli outlet non mostravano nulla in silenzio: un link scritto male, o una tabella senza una route `**`. Nulla in una build di produzione."
+}

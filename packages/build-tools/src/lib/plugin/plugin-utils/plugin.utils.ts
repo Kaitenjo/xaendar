@@ -1,14 +1,17 @@
 import { slice } from '@xaendar/common';
-import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeExhaustiveSwitch, describeSelectorConflict, describeVariableCall, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findEventCheck, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, TypeCheckResult } from '@xaendar/compiler';
+import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeExhaustiveSwitch, describeSelectorConflict, describeVariableCall, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findEventCheck, findInheritanceFiles, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, toTemplateMessage, TypeCheckResult } from '@xaendar/compiler';
 import { resolveModule, resolveModulePath, type TemplateWarning } from '@xaendar/language-core';
 import type MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
-import { ClassLikeDeclaration, ClassStaticBlockDeclaration, CompilerOptions, createSourceFile, Diagnostic, Expression, forEachChild, isBinaryExpression, isCallExpression, isClassDeclaration, isClassExpression, isClassStaticBlockDeclaration, isExpressionStatement, isIdentifier, isParenthesizedExpression, isPropertyAccessExpression, Node, ScriptTarget, SourceFile, SyntaxKind } from 'typescript';
+import { ClassDeclaration, ClassLikeDeclaration, ClassStaticBlockDeclaration, CompilerOptions, createSourceFile, Diagnostic, Expression, forEachChild, isBinaryExpression, isCallExpression, isClassDeclaration, isClassExpression, isClassStaticBlockDeclaration, isExpressionStatement, isIdentifier, isParenthesizedExpression, isPropertyAccessExpression, Node, ScriptTarget, SourceFile, SyntaxKind } from 'typescript';
 import { LANG_JS_FLAG, RESOLVED_STYLE_MODULE_PREFIX, STYLE_MODULE_PREFIX, STYLE_PATH_PARAM } from '../../costants/style-module-prefix';
+import { SERVER_MODULE_FLAG } from '../../costants/server-module-flag';
 import { RESOLVED_TEMPLATE_MODULE_PREFIX, TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
+import { registerDependency } from '../../registry/dependency-registry/dependency-registry';
 import { getLibrarySelectorOwner, getMetadata, getSelectorKey, getSelectorOwner, registerMetadata, registerSelectors } from '../../registry/metadata-registry/metadata-registry';
 import type { RenderRegistration } from '../../types/render-registration.type';
 import type { SelectorOwner } from '../../types/selector-owner.type';
+import type { StyleModuleRequest } from '../../types/style-module-request.type';
 import type { TemplateModuleRequest } from '../../types/template-module-request.type';
 import type { TemplateModules } from '../../types/template-modules.type';
 import { resolvePosixPath, toPosixPath } from '../../utils/path/path.utils';
@@ -57,17 +60,6 @@ export function extractImportedComponentPaths(templateSource: string, templateDi
 }
 
 /**
- * Strips CSS block comments (`/* ... *\/`) from a stylesheet, used to detect
- * stylesheets that contain no actual rules.
- *
- * @param css - The raw stylesheet content.
- * @returns The stylesheet content without block comments.
- */
-export function stripCssComments(css: string): string {
-  return css.replace(/\/\*[\s\S]*?\*\//g, '');
-}
-
-/**
  * Builds the import specifier of the module exporting the compiled render function of a template.
  *
  * The compiled code depends on the template and on which of the identifiers it references
@@ -75,29 +67,35 @@ export function stripCssComments(css: string): string {
  * sharing the same template and signals import the very same module, which is therefore
  * compiled and bundled only once. Signals are sorted so their declaration order doesn't matter.
  * The class members named like a global identifier change the compiled code as well, so they are
- * encoded too, sorted, only when there are any.
+ * encoded too, sorted, only when there are any. The names are identifiers, written as they are: they hold no
+ * character a query reserves, and the browser percent-encodes the others (`größe`), which the dev server decodes back
+ * into the same id, where it would decode a name written encoded into another one, a second module of the template.
  *
  * The trailing `lang.js` query flag makes the id look like a JavaScript request to the
  * extension-based checks of the dev server (same convention used by Vue SFC sub-modules).
  *
+ * The `server` flag, before it, names the module rendering the template on the server whatever the environment loading
+ * it, which the specs of the browser import besides the module of the browser (see the `transform` hook).
+ *
  * @param templatePath - Absolute path of the template file.
  * @param signals - Signal members of the component class.
  * @param shadowingMembers - Members of the component class named like a global identifier.
+ * @param server - Whether the module renders the template on the server whatever the environment loading it.
  * @returns The import specifier, resolved by the plugin `resolveId` hook.
  */
-export function createTemplateModuleSpecifier(templatePath: string, signals: readonly string[], shadowingMembers: readonly string[] = []): string {
-  const path = toPosixPath(templatePath);
-  const encode = (names: readonly string[]) => [...names].sort().map(encodeURIComponent).join(',');
+export function createTemplateModuleSpecifier(templatePath: string, signals: readonly string[], shadowingMembers: readonly string[] = [], server = false): string {
+  const path = escapeModulePath(toPosixPath(templatePath));
+  const encode = (names: readonly string[]) => [...names].sort().join(',');
   const shadowing = shadowingMembers.length ? `&shadowing=${encode(shadowingMembers)}` : '';
-  return `${TEMPLATE_MODULE_PREFIX}${path}?signals=${encode(signals)}${shadowing}&lang.js`;
+  return `${TEMPLATE_MODULE_PREFIX}${path}?signals=${encode(signals)}${shadowing}${server ? `&${SERVER_MODULE_FLAG}` : ''}&lang.js`;
 }
 
 /**
  * Decodes the resolved id of a template module built from {@link createTemplateModuleSpecifier}.
  *
  * @param id - The resolved module id.
- * @returns The template path, signals and shadowing members encoded in the id, or `undefined` if `id`
- *   doesn't identify a template module.
+ * @returns The template path, signals and shadowing members encoded in the id, with `server` when the module renders on
+ *   the server whatever the environment loading it, or `undefined` if `id` doesn't identify a template module.
  */
 export function parseTemplateModuleId(id: string): TemplateModuleRequest | undefined {
   const queryIndex = id.lastIndexOf('?');
@@ -108,13 +106,14 @@ export function parseTemplateModuleId(id: string): TemplateModuleRequest | undef
   const query = new URLSearchParams(slice(id, queryIndex + 1));
   const signals = query.get('signals');
   const shadowingMembers = query.get('shadowing');
-  return {
-    templatePath: slice(id, RESOLVED_TEMPLATE_MODULE_PREFIX.length, queryIndex),
+  const request: TemplateModuleRequest = {
+    templatePath: unescapeModulePath(slice(id, RESOLVED_TEMPLATE_MODULE_PREFIX.length, queryIndex)),
     // An empty list is encoded as `signals=`, which `split` would turn into `['']`
     signals: signals ? signals.split(',') : [],
     // Omitted from the id when there are none
     shadowingMembers: shadowingMembers ? shadowingMembers.split(',') : []
   };
+  return query.has(SERVER_MODULE_FLAG) ? { ...request, server: true } : request;
 }
 
 /**
@@ -142,7 +141,7 @@ export function generateTemplateModule(compiledFunctions: string, dependencyPath
   }
 
   lines.push(
-    'import { _if, _switch, _for, _hydrate, _client, _try, _defer, _scope, _read, _set, _declare, _iterationVariables, _renderPlainElement, _renderDirectiveElement, _renderBoundElement, _renderStructuralElement, _renderText, _renderLiteralText, _setProperty, _setExpressionProperty, _setReactiveProperty, _setAttribute, _setExpressionAttribute, _setReactiveAttribute, _setInput, _setExpressionInput, _setReactiveInput, _setExposedInput, _setExpressionExposedInput, _setReactiveExposedInput, _setAttributeInput, _removeAttribute, _removeAttributeInput, _resetProperty, _resetExposedInput, _setStyling, _setExpressionStyling, _setReactiveStyling, _removeStyling, _isKey, _renderTemplate, _templateRef, _parameter, _let, _updateText, _runIf, _runFor, _runRender, _runLet, _runConditionalBinding, _checkGlobals } from \'@xaendar/core\';',
+    'import { _if, _switch, _for, _hydrate, _client, _try, _defer, _await, _scope, _read, _set, _declare, _iterationVariables, _renderPlainElement, _renderDirectiveElement, _renderBoundElement, _renderStructuralElement, _renderText, _renderLiteralText, _setProperty, _setExpressionProperty, _setReactiveProperty, _setAttribute, _setExpressionAttribute, _setReactiveAttribute, _setInput, _setExpressionInput, _setReactiveInput, _setExposedInput, _setExpressionExposedInput, _setReactiveExposedInput, _setAttributeInput, _checkUrl, _removeAttribute, _removeAttributeInput, _resetProperty, _resetExposedInput, _setStyling, _setExpressionStyling, _setReactiveStyling, _removeStyling, _parseStyle, _isKey, _renderTemplate, _templateRef, _parameter, _let, _updateText, _runIf, _runAwait, _runFor, _runRender, _runLet, _runConditionalBinding, _checkGlobals } from \'@xaendar/core\';',
     '',
     compiledFunctions,
     '',
@@ -155,13 +154,24 @@ export function generateTemplateModule(compiledFunctions: string, dependencyPath
 
 /**
  * Generates the module of static components for the browser: only the modules of the components they render, so that
- * the interactive ones among them are loaded.
+ * the interactive ones among them are loaded, and each class it declares as `undefined`, under the name it exports it
+ * by: the module of the template of an interactive component rendering one imports its class by name, for the check of
+ * the global elements of development (`_checkGlobals` of core, which finds no element defined for it), and the bundler
+ * rejects the import of a name the module does not export, even where the check is left out.
  *
  * @param renderedModules - The absolute paths of the modules of the components they render.
+ * @param components - The components the module declares.
  * @returns The source code of the module.
  */
-export function generateStaticModule(renderedModules: readonly string[]): string {
-  return `${renderedModules.map(path => `import ${JSON.stringify(path)};`).concat('export {};').join('\n')}\n`;
+export function generateStaticModule(renderedModules: readonly string[], components: Iterable<ComponentOrDirectiveMetadata> = []): string {
+  const lines = renderedModules.map(path => `import ${JSON.stringify(path)};`);
+  for (const metadata of components) {
+    // Imported as the check imports it (see `getGlobalChecks` of the compiler): `default`, else the name of the class
+    const isDefault = 'typescriptNodes' in metadata && metadata.typescriptNodes?.klass.modifiers?.some(({ kind }) => kind === SyntaxKind.DefaultKeyword);
+    lines.push(isDefault ? 'export default undefined;' : `export const ${metadata.className} = undefined;`);
+  }
+
+  return `${lines.concat('export {};').join('\n')}\n`;
 }
 
 /**
@@ -215,30 +225,61 @@ export function generateServerTemplateModule(compiledFunctions: string, dependen
  *
  * The path is not percent-encoded, as in the template module specifier: the dev server decodes the
  * URL requested by the browser before looking its module up, so an encoded character (e.g. `%20`) would
- * resolve to a second module, never invalidated when the style file changes.
+ * resolve to a second module, never invalidated when the style file changes. Only its `%` is escaped (see
+ * {@link escapeModulePath}).
+ *
+ * The `server` flag, before the path, names the module exporting the text of the stylesheet whatever the environment
+ * loading it, which the specs of the browser import besides the module of the browser (see the `transform` hook).
  *
  * @param stylePath - Absolute path of the style file.
+ * @param server - Whether the module exports the text of the stylesheet whatever the environment loading it.
  * @returns The import specifier, resolved by the plugin `resolveId` hook.
  */
-export function createStyleModuleSpecifier(stylePath: string): string {
-  const path = toPosixPath(stylePath);
-  return `${STYLE_MODULE_PREFIX}${STYLE_PATH_PARAM}${path}${LANG_JS_FLAG}`;
+export function createStyleModuleSpecifier(stylePath: string, server = false): string {
+  const path = escapeModulePath(toPosixPath(stylePath));
+  return `${STYLE_MODULE_PREFIX}${server ? `${SERVER_MODULE_FLAG}&` : ''}${STYLE_PATH_PARAM}${path}${LANG_JS_FLAG}`;
 }
 
 /**
  * Decodes the resolved id of a style module built from {@link createStyleModuleSpecifier}.
  *
  * @param id - The resolved module id.
- * @returns The style path encoded in the id, or `undefined` if `id` doesn't identify a style module.
+ * @returns The style path encoded in the id, with `server` when the module exports the text of the stylesheet whatever
+ *   the environment loading it, or `undefined` if `id` doesn't identify a style module.
  */
-export function parseStyleModuleId(id: string): string | undefined {
-  const pathPrefix = `${RESOLVED_STYLE_MODULE_PREFIX}${STYLE_PATH_PARAM}`;
+export function parseStyleModuleId(id: string): StyleModuleRequest | undefined {
+  const server = id.startsWith(`${RESOLVED_STYLE_MODULE_PREFIX}${SERVER_MODULE_FLAG}&`);
+  const pathPrefix = `${RESOLVED_STYLE_MODULE_PREFIX}${server ? `${SERVER_MODULE_FLAG}&` : ''}${STYLE_PATH_PARAM}`;
   if (!id.startsWith(pathPrefix) || !id.endsWith(LANG_JS_FLAG)) {
     return undefined;
   }
 
   // The path is taken as is, since it may contain characters with a meaning in a query (e.g. `&`)
-  return slice(id, pathPrefix.length, -LANG_JS_FLAG.length);
+  const stylePath = unescapeModulePath(slice(id, pathPrefix.length, -LANG_JS_FLAG.length));
+  return server ? { stylePath, server } : { stylePath };
+}
+
+/**
+ * Escapes the path of a file for the id of a virtual module, which holds no `%`: the browser requests the URL of the
+ * module with the `%` as it is, and the dev server decodes it before looking the module up (`%zz` is malformed, `%41`
+ * reads as `A`). `~` escapes it, `~25`, and itself, `~7E`; any other character is written as it is (see
+ * {@link createStyleModuleSpecifier}).
+ *
+ * @param path - The path of the file.
+ * @returns The path escaped.
+ */
+function escapeModulePath(path: string): string {
+  return path.replace(/[%~]/g, char => char === '%' ? '~25' : '~7E');
+}
+
+/**
+ * Reads back a path escaped by {@link escapeModulePath}.
+ *
+ * @param path - The path escaped.
+ * @returns The path of the file.
+ */
+function unescapeModulePath(path: string): string {
+  return path.replace(/~(25|7E)/g, (_, code: string) => code === '25' ? '%' : '~');
 }
 
 /**
@@ -301,17 +342,19 @@ export function generateServerStyleModule(cssText: string | undefined): string {
  * @param sourceFile - The AST of the file's ORIGINAL (pre-injection) source,
  *   shared across every component declared in it.
  * @param moduleImports - The template and style modules already imported in the file, keyed by
- *   module specifier and mapped to the local binding of their export. Must be created once per
- *   file, empty, and shared across every component declared in it: the component finding it
- *   empty is the first one of the file.
+ *   module specifier and mapped to the local binding of their export, and the packages whose registering function the
+ *   file imports, mapped to it. Must be created once per file, empty, and shared across every component declared in it:
+ *   the component finding no package of its registration there is the first one of the file registering through it (a
+ *   component of the specs of the browser registers through `@xaendar/core` and `@xaendar/ssr`).
  * @param className - The name of the target class in this file.
  * @param templateModuleSpecifier - The import specifier of the compiled template module
  *   (see {@link createTemplateModuleSpecifier}).
+ * @param registration - How the class registers them: via `_defineRender` of `@xaendar/core` in the browser, via
+ *   `_defineServerRender` of `@xaendar/ssr` for the server, whose modules export the code rendering the template into
+ *   HTML and the text of the stylesheet. Called once per registration: the specs of the browser register both.
  * @param styleModuleSpecifiers - The import specifiers of the compiled style modules (see
  *   {@link createStyleModuleSpecifier}), in the order the stylesheets are adopted: the styles of the project, then the
  *   ones of the component. Registered as one array, each module imported once per file.
- * @param server - Whether the file is evaluated on the server: its modules then export the code rendering the
- *   template into HTML and the text of the stylesheet, registered via `_defineServerRender` of `@xaendar/ssr`.
  * @throws When no class named `className` is found, or none of them has the static block applying
  *   its decorators — meaning the babel decorators plugin didn't run before xaendarPlugin().
  */
@@ -327,12 +370,14 @@ export function injectTemplate(code: MagicString, sourceFile: SourceFile, module
     throw `Could not find the static block applying the decorators of class "${className}" in the transpiled output. Make sure @rolldown/plugin-babel with @babel/plugin-proposal-decorators runs before xaendarPlugin() in your Vite config.`;
   }
 
-  const { define, module, styleExport } = registration;
-  const first = moduleImports.size === 0;
-  const renderName = insertModuleImport(code, moduleImports, 'render', `__${className}_render`, templateModuleSpecifier);
+  const { define, module, styleExport, renderName = 'render' } = registration;
+  // The first component of the file registering through this package imports its function
+  const first = !moduleImports.has(module);
+  const renderLocal = insertModuleImport(code, moduleImports, 'render', `__${className}_${renderName}`, templateModuleSpecifier);
   const styleNames = styleModuleSpecifiers?.map((specifier, index) => insertModuleImport(code, moduleImports, styleExport, `__${className}_${styleExport}${index ? index : ''}`, specifier));
-  insertRenderRegistration(code, sourceFile, registrationBlock, define, renderName, styleNames);
+  insertRenderRegistration(code, sourceFile, registrationBlock, define, renderLocal, styleNames);
   if (first) {
+    moduleImports.set(module, define);
     insertRequiredImports(code, define, module);
   }
 }
@@ -384,7 +429,7 @@ export function describeDiagnostic(templateSource: string, diagnostic: Diagnosti
     return message;
   }
 
-  message = describeVariableCall(typeCheck, templateSpan, diagnostic.code) ?? describeExhaustiveSwitch(typeCheck, templateSpan, diagnostic.code, message) ?? message;
+  message = describeVariableCall(typeCheck, templateSpan, diagnostic.code) ?? describeExhaustiveSwitch(typeCheck, templateSpan, diagnostic.code, message) ?? toTemplateMessage(message);
   const templatePosition = new Cursor(templateSource).getPositionFromCharacterIndex(templateSpan.start);
   return `${templatePosition} - ${message}\n ---> ${slice(templateSource, templateSpan.start, templateSpan.end)}`;
 }
@@ -423,7 +468,7 @@ function locateDiagnostic(diagnostic: Diagnostic, bodyLineOffset: number, mappin
 
   const shimPosition = diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start);
   const bodyLine = shimPosition.line - bodyLineOffset;
-  return bodyLine < 0 ? undefined : resolveTemplateSpan(mappingTable, { line: bodyLine, character: shimPosition.character });
+  return bodyLine < 0 ? undefined : resolveTemplateSpan(mappingTable, { line: bodyLine, character: shimPosition.character }, diagnostic.length);
 }
 
 /**
@@ -537,14 +582,18 @@ export async function getImportOrExtract(imported: string, local: string, baseDi
  * the other symbols of the packages are left out, as their declarations have no code to import, and so are the files
  * that do not exist.
  *
+ * The files a class of the project inherits from are watched too, and registered as dependencies of its file (see the
+ * dependency registry): its inputs, outputs and models change with them, and so do the bindings of the template.
+ *
  * @param importNodes - The `@import` nodes of the template.
  * @param templateDir - The directory of the template, the paths of the `@import`s are relative to.
  * @param cache - The cache resolving the imports.
  * @param host - Tells whether a file exists.
+ * @param compilerOptions - Project compiler options, driving how the modules of the base classes are resolved.
  * @returns The modules the module of the template imports, and the ones it depends on.
  * @throws If a module can't be resolved, or the metadata of a class it declares can't be extracted.
  */
-export async function resolveTemplateModules(importNodes: readonly ImportNode[], templateDir: string, cache: Pick<ContextCache, 'getImport'>, host: Pick<CompilerHost, 'fileExists'>): Promise<TemplateModules> {
+export async function resolveTemplateModules(importNodes: readonly ImportNode[], templateDir: string, cache: Pick<ContextCache, 'getImport'>, host: Pick<CompilerHost, 'fileExists'>, compilerOptions?: CompilerOptions): Promise<TemplateModules> {
   const imported = new Set<string>();
   const watched = new Set<string>();
   for (let i = 0; i < importNodes.length; i++) {
@@ -559,6 +608,11 @@ export async function resolveTemplateModules(importNodes: readonly ImportNode[],
           watched.add(module);
         }
 
+        // A class of a compiled library has no nodes: its package changes only when it is installed again
+        if (resolved.type !== 'symbol' && 'typescriptNodes' in resolved) {
+          watchInheritance(resolved.typescriptNodes.klass, module, watched, compilerOptions);
+        }
+
         if (!lazy) {
           imported.add(module);
         }
@@ -567,6 +621,25 @@ export async function resolveTemplateModules(importNodes: readonly ImportNode[],
   }
 
   return { imported: [...imported], watched: [...watched] };
+}
+
+/**
+ * Watches the files of the project a class inherits from (see {@link resolveTemplateModules}).
+ *
+ * @param klass - The class.
+ * @param module - The file declaring it.
+ * @param watched - The files the template watches.
+ * @param compilerOptions - Project compiler options.
+ */
+function watchInheritance(klass: ClassDeclaration, module: string, watched: Set<string>, compilerOptions: CompilerOptions | undefined): void {
+  const files = findInheritanceFiles({ sourceFile: klass.getSourceFile(), declaration: klass }, compilerOptions);
+  for (let i = 0; i < files.length; i++) {
+    // A package changes only when it is installed again
+    if (!DECLARATION_FILE.test(files[i])) {
+      watched.add(files[i]);
+      registerDependency(files[i], module);
+    }
+  }
 }
 
 /**

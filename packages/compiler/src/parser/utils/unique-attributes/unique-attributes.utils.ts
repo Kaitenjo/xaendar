@@ -22,21 +22,39 @@ import type { ConditionalBindingNode } from '../../types/nodes/conditional-bindi
  * @param attributes - Attribute nodes to check.
  * @param conditionalBindings - Conditional bindings whose attributes are checked recursively.
  * @param keyOf - Gives what an attribute binds: two attributes with the same key are the same one.
- * @param describeDuplicate - Builds the error message for an attribute bound more than once, given its key.
+ * @param describeDuplicate - Builds the error message for an attribute bound more than once, given its key, the
+ *   attribute binding it again and the one binding it before.
  * @param bound - Keys of the attributes already bound on the owner.
+ * @param visited - The attribute last visited with each key, the branches included: the one an attribute bound again
+ *   binds the same as, since an attribute with its key visited after the one it conflicts with either was bound again
+ *   itself, which throws first, or applies with it too.
  * @throws If an attribute is bound more than once.
  */
-export function assertUniqueAttributes(attributes: AttributeNode[], conditionalBindings: ConditionalBindingNode[], keyOf: Function<[attribute: AttributeNode], string>, describeDuplicate: Function<[key: string], string>, bound = new Set<string>()): void {
+export function assertUniqueAttributes(attributes: AttributeNode[], conditionalBindings: ConditionalBindingNode[], keyOf: Function<[attribute: AttributeNode], string>, describeDuplicate: Function<[key: string, attribute: AttributeNode, previous: AttributeNode], string>, bound = new Set<string>(), visited = new Map<string, AttributeNode>()): void {
   for (let i = 0; i < attributes.length; i++) {
-    const key = keyOf(attributes[i]);
+    const attribute = attributes[i];
+    const key = keyOf(attribute);
     if (bound.has(key)) {
-      throw new Error(describeDuplicate(key), { cause: attributes[i].span });
+      throw new Error(describeDuplicate(key, attribute, visited.get(key)!), { cause: attribute.span });
     }
 
     bound.add(key);
+    visited.set(key, attribute);
   }
 
-  assertUniqueInBranches(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueAttributes(branch.attributes, branch.conditionalBindings, keyOf, describeDuplicate, boundInBranch));
+  assertUniqueInBranches(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueAttributes(branch.attributes, branch.conditionalBindings, keyOf, describeDuplicate, boundInBranch, visited));
+}
+
+/**
+ * Returns the name the parser of the browser gives to an attribute written with a name, as `setAttribute` does on an
+ * HTML element: its ASCII letters in lower case, any other letter as written, so that `data-É` and `data-é`, or `K`
+ * (the Kelvin sign) and `k`, are two attributes, which `toLowerCase` would make one.
+ *
+ * @param name - The name of the attribute, as written.
+ * @returns The name of the attribute.
+ */
+export function readAttributeName(name: string): string {
+  return name.replace(/[A-Z]+/g, letters => letters.toLowerCase());
 }
 
 /**

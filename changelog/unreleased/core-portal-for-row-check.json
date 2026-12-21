@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core"
+  ],
+  "en": "In development, applying `@@portal` to an element at the top of a `@for` row now throws as soon as the row renders, as documented; before, the check almost never fired, so such a template must move `@@portal` to an element inside the row.",
+  "it": "In sviluppo, applicare `@@portal` a un elemento in cima a una riga di `@for` ora lancia appena la riga viene renderizzata, come documentato; prima il controllo non scattava quasi mai, quindi un template del genere deve spostare `@@portal` su un elemento dentro la riga."
+}

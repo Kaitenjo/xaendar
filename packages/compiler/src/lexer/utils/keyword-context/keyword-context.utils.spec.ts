@@ -19,22 +19,22 @@ const contextAt = (template: string) => {
 
 describe('getKeywordContext', () => {
   it.each([
-    ['nothing written yet', '<p>a</p>\n@', 'if,for,switch,hydrate,client,try,defer,render,let@9-10'],
-    ['a partial keyword', '<p>a</p>\n@fo', 'if,for,switch,hydrate,client,try,defer,render,let@9-12'],
-    ['a block nested in another one', '@for (item of items) {\n  @', 'if,for,switch,hydrate,client,try,defer,render,let@25-26'],
-    ['a block after a @for block, or its @empty', '@for (item of items) {\n}\n@', 'if,for,switch,hydrate,client,try,defer,render,let,empty@25-26'],
-    ['a block in a @case block', '@switch (a) {\n  @case (1) {\n    @', 'if,for,switch,hydrate,client,try,defer,render,let@32-33'],
-    ['a block in a @else block', '@if (a) {\n} @else {\n  @', 'if,for,switch,hydrate,client,try,defer,render,let@22-23'],
-    ['a block after a @else block', '@if (a) {\n} @else {\n}\n@', 'if,for,switch,hydrate,client,try,defer,render,let@22-23'],
-    ['a block after a text', 'text\n@', 'if,for,switch,hydrate,client,try,defer,render,let@5-6']
+    ['nothing written yet', '<p>a</p>\n@', 'if,for,switch,hydrate,client,try,defer,await,render,let@9-10'],
+    ['a partial keyword', '<p>a</p>\n@fo', 'if,for,switch,hydrate,client,try,defer,await,render,let@9-12'],
+    ['a block nested in another one', '@for (item of items) {\n  @', 'if,for,switch,hydrate,client,try,defer,await,render,let@25-26'],
+    ['a block after a @for block, or its @empty', '@for (item of items) {\n}\n@', 'if,for,switch,hydrate,client,try,defer,await,render,let,empty@25-26'],
+    ['a block in a @case block', '@switch (a) {\n  @case (1) {\n    @', 'if,for,switch,hydrate,client,try,defer,await,render,let@32-33'],
+    ['a block in a @else block', '@if (a) {\n} @else {\n  @', 'if,for,switch,hydrate,client,try,defer,await,render,let@22-23'],
+    ['a block after a @else block', '@if (a) {\n} @else {\n}\n@', 'if,for,switch,hydrate,client,try,defer,await,render,let@22-23'],
+    ['a block after a text', 'text\n@', 'if,for,switch,hydrate,client,try,defer,await,render,let@5-6']
   ])('proposes the blocks of the template content: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);
   });
 
   it.each([
-    ['right after the block', '@if (a) {\n}\n@el', 'if,for,switch,hydrate,client,try,defer,render,let,else,else if@12-15'],
-    ['on the same line', '@if (a) {\n} @', 'if,for,switch,hydrate,client,try,defer,render,let,else,else if@12-13'],
-    ['after a @else if block', '@if (a) {\n} @else if (b) {\n}\n@', 'if,for,switch,hydrate,client,try,defer,render,let,else,else if@29-30']
+    ['right after the block', '@if (a) {\n}\n@el', 'if,for,switch,hydrate,client,try,defer,await,render,let,else,else if@12-15'],
+    ['on the same line', '@if (a) {\n} @', 'if,for,switch,hydrate,client,try,defer,await,render,let,else,else if@12-13'],
+    ['after a @else if block', '@if (a) {\n} @else if (b) {\n}\n@', 'if,for,switch,hydrate,client,try,defer,await,render,let,else,else if@29-30']
   ])('proposes @else and @else if after a @if block: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);
   });
@@ -64,8 +64,8 @@ describe('getKeywordContext', () => {
   });
 
   it.each([
-    ['right after the block', '@client {\n}\n@pl', 'if,for,switch,hydrate,client,try,defer,render,let,placeholder@12-15'],
-    ['on the same line', '@client {\n} @', 'if,for,switch,hydrate,client,try,defer,render,let,placeholder@12-13']
+    ['right after the block', '@client {\n}\n@pl', 'if,for,switch,hydrate,client,try,defer,await,render,let,placeholder@12-15'],
+    ['on the same line', '@client {\n} @', 'if,for,switch,hydrate,client,try,defer,await,render,let,placeholder@12-13']
   ])('proposes @placeholder after a @client block, as the one of a @client: %s', (_case, source, expected) => {
     const context = getKeywordContext(source, source.length)!;
 
@@ -92,29 +92,49 @@ describe('getKeywordContext', () => {
   ])('proposes the blocks following a @defer not written yet: %s', (_name, template, expected) => {
     const context = getKeywordContext(template, template.length)!;
 
-    expect(context.keywords.slice(9).join(',')).toBe(expected);
+    expect(context.keywords.slice(10).join(',')).toBe(expected);
     expect(context.clientPlaceholder).toBeUndefined();
+  });
+
+  it.each([
+    ['right after the block', '@await (user) {\n}\n@', 'loading,error'],
+    ['after its @loading', '@await (user, posts) {\n} @loading {\n} @', 'error'],
+    ['after its @error with a name', '@await (user) {\n} @error (failure) {\n}\n@', 'loading'],
+    ['after both of them', '@await (user) {\n} @error {\n} @loading {\n} @', ''],
+    ['none after a text following the block', '@await (user) {\n} text\n@', ''],
+    ['none after a @placeholder, which follows no @await', '@await (user) {\n} @placeholder {\n} @', '']
+  ])('proposes the blocks following an @await not written yet: %s', (_name, template, expected) => {
+    expect(getKeywordContext(template, template.length)!.keywords.slice(10).join(',')).toBe(expected);
   });
 
   it.each([
     ['the @placeholder of a @client', '@client {\n} @placeholder {\n} @'],
     ['a @placeholder alone', '<p></p>@placeholder {\n} @'],
-    ['the start of the content of a @loading', '@defer (idle) {\n} @loading {\n  @']
+    ['the start of the content of a @loading', '@defer (idle) {\n} @loading {\n  @'],
+    ['the start of the content of an @await', '@await (user) {\n  @']
   ])('proposes no block of a @defer after %s', (_name, template) => {
-    expect(getKeywordContext(template, template.length)!.keywords).toEqual(['if', 'for', 'switch', 'hydrate', 'client', 'try', 'defer', 'render', 'let']);
+    expect(getKeywordContext(template, template.length)!.keywords).toEqual(['if', 'for', 'switch', 'hydrate', 'client', 'try', 'defer', 'await', 'render', 'let']);
   });
 
   it('proposes the blocks of the template content after a @catch block', () => {
-    expect(contextOf('@try {\n} @catch (error) {\n}\n@')).toBe('if,for,switch,hydrate,client,try,defer,render,let@28-29');
+    expect(contextOf('@try {\n} @catch (error) {\n}\n@')).toBe('if,for,switch,hydrate,client,try,defer,await,render,let@28-29');
   });
 
   it.each([
-    ['nothing written yet', '@', 'if,for,switch,hydrate,client,try,defer,render,let,import@0-1'],
-    ['after blank lines only', '\n\n@', 'if,for,switch,hydrate,client,try,defer,render,let,import@2-3'],
-    ['after other @import statements', '@import { A } from \'./a\';\n@', 'if,for,switch,hydrate,client,try,defer,render,let,import@26-27'],
-    ['after the ; of a statement on a line of its own', '@import { A } from \'./a\'\n;\n@', 'if,for,switch,hydrate,client,try,defer,render,let,import@27-28']
+    ['nothing written yet', '@', 'if,for,switch,hydrate,client,try,defer,await,render,let,import@0-1'],
+    ['after blank lines only', '\n\n@', 'if,for,switch,hydrate,client,try,defer,await,render,let,import@2-3'],
+    ['after other @import statements', '@import { A } from \'./a\';\n@', 'if,for,switch,hydrate,client,try,defer,await,render,let,import@26-27'],
+    ['after the ; of a statement on a line of its own', '@import { A } from \'./a\'\n;\n@', 'if,for,switch,hydrate,client,try,defer,await,render,let,import@27-28']
   ])('proposes @import before anything else: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);
+  });
+
+  it('proposes no @import after a no-break space, which is content', () => {
+    expect(contextOf('@import { A } from \'./a\';\n\u00A0\n@')).toBe('if,for,switch,hydrate,client,try,defer,await,render,let@28-29');
+  });
+
+  it('proposes @import after the byte order mark a template starts with', () => {
+    expect(contextOf('\uFEFF@')).toBe('if,for,switch,hydrate,client,try,defer,await,render,let,import@1-2');
   });
 
   it.each([
@@ -122,6 +142,13 @@ describe('getKeywordContext', () => {
     ['a conditional binding after a @if one', '<b @if (a) { title="x" } @', 'if,switch,else,else if@25-26'],
     ['the bindings of a directive', '<b @@tooltip(text="a" @', 'if,switch@22-23']
   ])('proposes the conditional bindings among %s', (_name, template, expected) => {
+    expect(contextOf(template)).toBe(expected);
+  });
+
+  it.each([
+    ['the @default never; of a tag declaring no @switch', '<div @default never; } @', 'if,switch@23-24'],
+    ['the same after a conditional binding that is closed', '<div @if (a) { title="x" } @default never; } @', 'if,switch@45-46']
+  ])('proposes the conditional bindings after a } closing no block: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);
   });
 

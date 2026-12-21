@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `@render` passing more arguments than the template has parameters (`@render row()(item, $index)` for `<template row(item)>`) no longer corrupts the instance when it updates, which inside a `@for` made removing or reordering items throw and left orphan rows in the DOM.",
+  "it": "Un `@render` che passa più argomenti dei parametri del template (`@render row()(item, $index)` per `<template row(item)>`) non corrompe più l'istanza quando si aggiorna, cosa che dentro un `@for` faceva lanciare la rimozione o il riordino degli elementi e lasciava righe orfane nel DOM."
+}

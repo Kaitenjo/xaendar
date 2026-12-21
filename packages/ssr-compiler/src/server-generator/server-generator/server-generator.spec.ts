@@ -25,8 +25,8 @@ const symbol = (local: string, reactive = false): SymbolImport => ({
 describe('ServerGenerator', () => {
   it('writes the imports of the runtime helpers, then render creating the root context and writing the template', () => {
     expect(generate('<p>{ title() }</p>', ['title'])).toBe([
-      'import { _checkUrl, _declare, _forItems, _iterationVariables, _read, _scope, _set, _setAttribute, _setAttributeInput, _setExpressionAttribute, _setExpressionExposedInput, _setExpressionInput, _setExpressionProperty, _setExpressionStyling, _setExposedInput, _setInput, _setProperty, _setStyling, _templateRef } from \'@xaendar/core\';',
-      'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTry } from \'@xaendar/ssr\';',
+      'import { _checkUrl, _declare, _forItems, _iterationVariables, _parseStyle, _read, _scope, _set, _setAttribute, _setAttributeInput, _setExpressionAttribute, _setExpressionExposedInput, _setExpressionInput, _setExpressionProperty, _setExpressionStyling, _setExposedInput, _setInput, _setProperty, _setStyling, _templateRef } from \'@xaendar/core\';',
+      'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrAwait, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrForeignElement, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTry } from \'@xaendar/ssr\';',
       'const _layout0 = { size: 5, nodes: 5 };',
       'function render(out) {',
       '  const context = _scope(null, _layout0, undefined, this);',
@@ -232,12 +232,12 @@ describe('ServerGenerator', () => {
       `  _ssrRenderTemplate(out, context, ${key}, 2, [_read(context, 0, 5)]);`,
       '}',
       '',
-      'function if2__for1$track(context, user, $index, $first, $last, $even, $odd, $count) {',
+      'function if2__for1$track(context, user) {',
       '  return user;',
       '}'
     ].join('\n'));
     // The functions of the module computing the expressions close it, after the ones rendering the blocks
-    expect(code.endsWith('function if2__for1$track(context, user, $index, $first, $last, $even, $odd, $count) {\n  return user;\n}')).toBe(true);
+    expect(code.endsWith('function if2__for1$track(context, user) {\n  return user;\n}')).toBe(true);
   });
 
   describe('the last block of its parent', () => {
@@ -304,10 +304,11 @@ describe('ServerGenerator', () => {
     expect(code).toContain('function div0$render(out, context) {\n  out.push(\'<div>\');\n  div0Children.call(this, out, context);');
   });
 
-  it('reads the members shadowing a global from the component, and writes the custom elements of other libraries like native ones', () => {
+  it('reads the members shadowing a global from the component, and writes the custom elements of other libraries through _ssrForeignElement', () => {
     const code = generate('<sl-icon name="{ name }"></sl-icon>', [], ['name'], ['sl-*']);
 
-    expect(code).toContain('out.push(\'<sl-icon\' + _ssrAttribute(\'name\', this.name) + \'></sl-icon>\');');
+    expect(code).toContain('function sl_icon0$name(context) {\n  return this.name;\n}');
+    expect(code).toContain('_ssrForeignElement(out, context, sl_icon0$element);');
   });
 
   it('imports the symbols an expression reads, after the runtime helpers, and reads them through their alias', () => {
@@ -338,6 +339,12 @@ describe('ServerGenerator', () => {
     const code = generate('<textarea>a{ x }</textarea><title>{ x }</title><xmp>{ x }</xmp><svg><xmp>{ x }</xmp></svg>');
 
     expect(code).toContain('\'<textarea>\\na\' + _escapeText(this.x) + \'</textarea><title>\' + _escapeText(this.x) + \'</title><xmp>\' + _escapeRawText(this.x, \'xmp\') + \'</xmp><svg><xmp><!---->\' + _escapeText(this.x) + \'</xmp></svg>\'');
+  });
+
+  it('writes the children of a <template> of an <svg> as the ones of any element, which the browser parses so', () => {
+    const code = generate('<svg><template><g>{ x }</g></template></svg>');
+
+    expect(code).toContain('\'<svg><template><g><!---->\' + _escapeText(this.x) + \'</g></template></svg>\'');
   });
 
   it('throws a template error naming the server generator when the code of a node cannot be generated', () => {

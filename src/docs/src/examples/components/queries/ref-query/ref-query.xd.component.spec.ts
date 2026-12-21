@@ -1,32 +1,25 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createFixture, destroyFixtures, installFakeElementInternals, whenStable } from '@xaendar/core/testing';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MarkDirective } from './mark.directive';
 import { RefQueryComponent } from './ref-query.xd.component';
-
-/**
- * Waits for the template and for the queries, updated a microtask after it.
- */
-const flush = () => new Promise<void>(resolve => setTimeout(resolve));
 
 /**
  * Mounts the example in the document.
  */
 function mount(): RefQueryComponent {
-  const element = document.createElement('ex-ref-query');
-  if (!(element instanceof RefQueryComponent)) {
-    throw new Error('ex-ref-query is not defined');
-  }
-
-  document.body.append(element);
-  return element;
+  return createFixture(RefQueryComponent).element;
 }
 
 describe('RefQueryComponent', () => {
   // happy-dom has no ElementInternals, which the buttons of the example set their role and state on
+  let internals: Disposable;
   beforeAll(() => {
-    Object.defineProperty(HTMLElement.prototype, 'attachInternals', { configurable: true, value: () => ({}) });
+    internals = installFakeElementInternals();
   });
 
-  afterEach(() => document.body.replaceChildren());
+  afterAll(() => internals[Symbol.dispose]());
+
+  afterEach(() => destroyFixtures());
 
   it('finds the field by its ref, the rows of the @for by theirs, and the directives applied to the rows', () => {
     const element = mount();
@@ -43,12 +36,12 @@ describe('RefQueryComponent', () => {
     const element = mount();
 
     element.add();
-    await flush();
+    await whenStable();
     expect(element.rows().map(row => row.textContent)).toEqual(['Signals', 'Components', 'Directives']);
     expect(element.marks()).toHaveLength(3);
 
     element.toggleAll();
-    await flush();
+    await whenStable();
     expect(element.marked()).toBe(3);
     expect(element.rows().every(row => row.classList.contains('marked'))).toBe(true);
   });

@@ -72,6 +72,16 @@ describe('addCommand()', () => {
     expect(console.log).toHaveBeenCalledWith(`✔  Library "@acme/ui" added in ${root}`);
   });
 
+  it('adds a library named like a member every object inherits, which the workspace does not have', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    writeFileSync(join(workspace, 'xaendar.json'), JSON.stringify({ name: 'ws', libs: {} }));
+
+    addCommand().parse(['library', 'constructor'], { from: 'user' });
+
+    expect(JSON.parse(readFileSync(join(workspace, 'xaendar.json'), 'utf-8')).libs).toEqual({ constructor: { root: 'libraries/constructor' } });
+    expect(console.log).toHaveBeenCalledWith(`✔  Library "constructor" added in ${join(workspace, 'libraries', 'constructor')}`);
+  });
+
   it('exits outside of a project', () => {
     vi.mocked(process.cwd).mockReturnValue(tmpdir());
     const error = stopOnExit();
@@ -93,6 +103,17 @@ describe('addCommand()', () => {
     expect(createFiles).not.toHaveBeenCalled();
   });
 
+  it('exits, writing nothing, when the workspace declares a style of its components that is no format', () => {
+    const error = stopOnExit();
+    writeFileSync(join(workspace, 'xaendar.json'), JSON.stringify({ name: 'ws', generate: { components: { style: 'stylus' } } }));
+
+    expect(() => addCommand().parse(['library', '@acme/ui'], { from: 'user' })).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Invalid generate.components.style in ${join(workspace, 'xaendar.json')}: expected one of "css", "scss", "sass", "less".`);
+    // No folder left behind, which would refuse the command once the style is fixed
+    expect(existsSync(join(workspace, 'libraries'))).toBe(false);
+    expect(createFiles).not.toHaveBeenCalled();
+  });
+
   it('exits, writing nothing, when tsconfig.json is not plain JSON, telling the paths to add', () => {
     const error = stopOnExit();
     writeFileSync(join(workspace, 'tsconfig.json'), '{ /* options */ }');
@@ -101,5 +122,16 @@ describe('addCommand()', () => {
     expect(error).toHaveBeenCalledWith(expect.stringContaining('"@acme/ui/*": ['));
     expect(existsSync(join(workspace, 'libraries'))).toBe(false);
     expect(JSON.parse(readFileSync(join(workspace, 'xaendar.json'), 'utf-8')).libs).toBeUndefined();
+  });
+
+  it('adds the library to a tsconfig.json holding comments once its paths were added by hand, leaving the file as it is', () => {
+    const tsconfig = '{\n  // Added by hand\n  "compilerOptions": { "paths": { "@acme/ui": ["./libraries/ui/src/public-api.ts"], "@acme/ui/*": ["./libraries/ui/src/*"], } }\n}\n';
+    writeFileSync(join(workspace, 'tsconfig.json'), tsconfig);
+
+    addCommand().parse(['library', '@acme/ui'], { from: 'user' });
+
+    expect(readFileSync(join(workspace, 'tsconfig.json'), 'utf-8')).toBe(tsconfig);
+    expect(JSON.parse(readFileSync(join(workspace, 'xaendar.json'), 'utf-8')).libs).toEqual({ '@acme/ui': { root: 'libraries/ui' } });
+    expect(createFiles).toHaveBeenCalled();
   });
 });

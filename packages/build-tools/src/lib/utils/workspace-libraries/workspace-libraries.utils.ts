@@ -5,7 +5,7 @@ import type { Alias } from 'vite';
 import type { BuildLibraryOptions } from '../../types/build-library-options.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
 import type { XaendarLibraryOptions } from '../../types/xaendar-library-options.type';
-import { resolvePosixPath, toPosixPath } from '../path/path.utils';
+import { resolvePosixPath, toPosixPath, toRealPath } from '../path/path.utils';
 
 /**
  * The module exporting what a library publishes, relative to its folder, when its options name none.
@@ -13,27 +13,63 @@ import { resolvePosixPath, toPosixPath } from '../path/path.utils';
 const DEFAULT_ENTRY = 'src/public-api.ts';
 
 /**
- * Resolves the libraries of the workspace from the options of the plugin: their folders and entries as absolute paths
- * with forward slashes, the defaults of the options they leave out applied.
+ * A path of the `exports` of a package a secondary entry may take: `./` followed by a path not ending with `/`, without
+ * the `*` of the patterns.
+ */
+const SECONDARY_ENTRY_PATH = /^\.\/[^*]*[^*/]$/;
+
+/**
+ * Resolves the libraries of the workspace from the options of the plugin: their folders, entries and the modules of
+ * their secondary entries as real paths with forward slashes (see `toRealPath`), the defaults of the options they leave
+ * out applied. A library reached through a link is named by the folder it leads to, as Vite names the modules it reads,
+ * which `findWorkspaceLibrary` compares with its folder.
  *
  * @param libraries - The libraries, as the options of the plugin declare them.
  * @param cwd - The directory Vite is launched from, the relative folders are resolved against.
  * @returns The libraries, `undefined` when there is none.
+ * @throws If a secondary entry takes a path that does not start with `./`, ends with `/` or holds a `*`.
  */
 export function resolveWorkspaceLibraries(libraries: readonly XaendarLibraryOptions[] | undefined, cwd: string): WorkspaceLibrary[] | undefined {
   if (!libraries?.length) {
     return undefined;
   }
 
-  return libraries.map(({ name, root, entry = DEFAULT_ENTRY, ssr = false, customElements = [], strictEvents }) => {
-    const resolvedRoot = resolvePosixPath(cwd, root);
-    const library: WorkspaceLibrary = { name, root: resolvedRoot, entry: resolvePosixPath(resolvedRoot, entry), ssr, customElements };
+  return libraries.map(({ name, root, entry = DEFAULT_ENTRY, entries, ssr = false, customElements = [], strictEvents }) => {
+    const resolvedRoot = toRealPath(resolvePosixPath(cwd, root));
+    const library: WorkspaceLibrary = { name, root: resolvedRoot, entry: toRealPath(resolvePosixPath(resolvedRoot, entry)), ssr, customElements };
+    if (entries) {
+      Object.assign(library, { entries: resolveSecondaryEntries(name, resolvedRoot, entries) });
+    }
+
     if (strictEvents !== undefined) {
       Object.assign(library, { strictEvents });
     }
 
     return library;
   });
+}
+
+/**
+ * Resolves the modules of the secondary entries of a library against its folder, as real paths with forward slashes.
+ *
+ * @param name - The name of the library.
+ * @param root - The folder of the library, its real path.
+ * @param entries - The secondary entries, by the path of the `exports` of the package they take.
+ * @returns The secondary entries, their modules resolved.
+ * @throws If one takes a path that does not start with `./`, ends with `/` or holds a `*`.
+ */
+function resolveSecondaryEntries(name: string, root: string, entries: Readonly<Record<string, string>>): Record<string, string> {
+  const resolved: Record<string, string> = {};
+  const paths = Object.keys(entries);
+  for (let i = 0; i < paths.length; i++) {
+    if (!SECONDARY_ENTRY_PATH.test(paths[i])) {
+      throw new Error(`The secondary entry "${paths[i]}" of ${name} is not a path of the exports of its package: write it as ./<path>, without a last / nor *, such as ./testing.`);
+    }
+
+    resolved[paths[i]] = toRealPath(resolvePosixPath(root, entries[paths[i]]));
+  }
+
+  return resolved;
 }
 
 /**
@@ -50,27 +86,42 @@ export function findWorkspaceLibrary(libraries: readonly WorkspaceLibrary[] | un
 
 /**
  * Builds the aliases leading the names of the libraries to their sources, as the `paths` of `tsconfig.json` do for
- * TypeScript: the name of a library to its entry, and the name followed by a path to the files beside the entry.
+ * TypeScript: the name of a library to its entry, the name followed by the path of a secondary entry to its module, and
+ * the name followed by any other path to the files beside the entry.
  *
  * @example
  * // @acme/ui → /ws/libraries/ui/src/public-api.ts, @acme/ui/card/card.xd.component → /ws/libraries/ui/src/card/card.xd.component
  * getLibraryAliases([{ name: '@acme/ui', root: '/ws/libraries/ui', entry: '/ws/libraries/ui/src/public-api.ts', … }]);
  *
  * @param libraries - The libraries of the workspace.
- * @returns The aliases, two for each library.
+ * @returns The aliases, two for each library and one for each of its secondary entries.
  */
 export function getLibraryAliases(libraries: readonly WorkspaceLibrary[]): Alias[] {
   const aliases = new Array<Alias>();
   for (let i = 0; i < libraries.length; i++) {
-    const { name, entry } = libraries[i];
-    const pattern = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    aliases.push(
-      { find: new RegExp(`^${pattern}$`), replacement: entry },
-      { find: new RegExp(`^${pattern}/(.*)$`), replacement: `${posix.dirname(entry)}/$1` }
-    );
+    const { name, entry, entries } = libraries[i];
+    aliases.push({ find: new RegExp(`^${escapeRegExp(name)}$`), replacement: entry });
+    if (entries) {
+      const paths = Object.keys(entries);
+      for (let j = 0; j < paths.length; j++) {
+        aliases.push({ find: new RegExp(`^${escapeRegExp(`${name}${paths[j].slice(1)}`)}$`), replacement: entries[paths[j]] });
+      }
+    }
+
+    aliases.push({ find: new RegExp(`^${escapeRegExp(name)}/(.*)$`), replacement: `${posix.dirname(entry)}/$1` });
   }
 
   return aliases;
+}
+
+/**
+ * Escapes the characters of a text that a regular expression reads as operators.
+ *
+ * @param text - The text.
+ * @returns The text, matched as it is by a regular expression.
+ */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**

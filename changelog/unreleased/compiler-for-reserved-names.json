@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler"
+  ],
+  "en": "The item and the aliases of a `@for`, like every name a template declares, can no longer be named `root`, `$event`, a name starting with `__` or `$$`, or a word a strict module cannot declare (`let`, `static`, `package`, `interface`, `eval`, `arguments`…): the first ones were type-checked against the component, the others produced a module that did not parse.",
+  "it": "L'item e gli alias di un `@for`, come ogni nome dichiarato da un template, non possono più chiamarsi `root`, `$event`, un nome che inizia con `__` o `$$`, o una parola che un modulo strict non può dichiarare (`let`, `static`, `package`, `interface`, `eval`, `arguments`…): i primi venivano controllati dal type-check contro il componente, gli altri producevano un modulo non valido."
+}

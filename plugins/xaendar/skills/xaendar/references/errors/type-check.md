@@ -34,10 +34,10 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A required input not bound.
 - **Fix:** Bind it on the tag.
 
-### `[TypeChecker] Required property "name" of <x-card> must always be bound: bind it in every branch of its conditional binding, including an @else or @default one, or outside of it.`
+### `[TypeChecker] Required property "name" of <x-card> must always be bound: bind it in every branch of its conditional binding, which an @else, a @default or @default never; closes, or outside of it.`
 
 - **Cause:** A required input bound only in some branches.
-- **Fix:** Add an @else or @default branch binding it, or bind it outside the condition.
+- **Fix:** Add an @else or @default branch binding it (or close a @switch whose cases cover every value with @default never;), or bind it outside the condition.
 
 ### `[TypeChecker] Binding onclick writes code the browser runs from a value of the application: listen to the click event instead, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`
 
@@ -57,7 +57,7 @@ Messages prefixed `[TypeChecker]`.
 ### `Xaendar: the URL bound to src loads a resource from an origin the application does not trust (https://videos.example.net/embed/42): src is left out, as "security": { "resourceUrls": "remove" } in xaendar.json asks.`
 
 - **Cause:** With `"security": { "resourceUrls": "remove" }` (the default), an absolute URL bound to an attribute loading a resource (<iframe>/<embed>/<frame> src, <object> data/codebase, <link>/<base> href) whose origin is not in trustedOrigins: the attribute is left out, the warning written in development only.
-- **Fix:** Add the origin to "trustedOrigins" (as URL.origin writes it), or mark the URL with trustResourceUrl().
+- **Fix:** Add the origin to "trustedOrigins" (as URL.origin writes it), or mark the URL with trustResourceUrl(). A URL starting with // is read as https: whatever the page: from an http: origin (local development), write the URL with http://.
 
 ### `Xaendar: the URL bound to href runs code (javascript:alert(1)): it is written as it is. Bind a URL of the application, or mark it with trustUrl() when the application trusts it, or set "security": { "urls": "remove" } in xaendar.json to leave it out.`
 
@@ -67,7 +67,7 @@ Messages prefixed `[TypeChecker]`.
 ### `Xaendar: the URL bound to src loads a resource from an origin the application does not trust (https://videos.example.net/embed/42): it is written as it is. Bind a URL of the application, add its origin to "trustedOrigins", or mark it with trustResourceUrl() when the application trusts it, or set "security": { "resourceUrls": "remove" } in xaendar.json to leave it out.`
 
 - **Cause:** With `"security": { "resourceUrls": "warn" }`, an absolute URL bound to an attribute loading a resource (<iframe>/<embed>/<frame> src, <object> data/codebase, <link>/<base> href) whose origin is not in trustedOrigins.
-- **Fix:** Add the origin to "trustedOrigins" (as URL.origin writes it), mark the URL with trustResourceUrl(), or set "resourceUrls": "remove".
+- **Fix:** Add the origin to "trustedOrigins" (as URL.origin writes it), mark the URL with trustResourceUrl(), or set "resourceUrls": "remove". A URL starting with // is read as https: whatever the page: from an http: origin (local development), write the URL with http://.
 
 ### `"trustedOrigins" of the security of xaendar.json lists cdn.example.com, which is not an origin: write its scheme, its host and its port, if any, as https://cdn.example.com`
 
@@ -116,13 +116,13 @@ Messages prefixed `[TypeChecker]`.
 
 ### `[TypeChecker] Attribute "lang" is written more than once on <x-card>: "lang" is not an input of XCard, so lang="…" and attr.lang="…" write the same attribute of the element`
 
-- **Cause:** x and attr.x on the same element (or one in a conditional binding) when x is not an input: both write the attribute. On a custom element of another library it reads "it is not a component imported in the template".
+- **Cause:** x and attr.x on the same element (or one in a conditional binding) when x is not an input: both write the attribute. On a custom element of another library it reads "it is not a component imported in the template". Two names differing only by the case of their ASCII letters (lang and LANG, Lang and attr.lang) write one attribute too, since the parser of the browser reads the name of an attribute in any case: the message then names both as written, `Attribute "LANG" is written more than once on <x-card>: the parser of the browser reads the name of an attribute in any case, so lang="…" and LANG="…" write the same attribute of the element`.
 - **Fix:** Keep one of them.
 
 ### `Type 'string' does not satisfy the expected type 'number'.`
 
-- **Cause:** A static value, always a string, bound to an input of another type.
-- **Fix:** Bind an expression: count="{ 3 }", or let the attribute write the input (`@Property(0, { attribute: true })`), whose static value the component converts.
+- **Cause:** A static value, always a string, bound to an input of another type (a static value is checked as its literal, so a union of literals takes the values it lists).
+- **Fix:** Bind an expression: count="{ 3 }", or let the attribute write the input (`@Attribute() @Property(0)`), whose static value the component converts.
 
 ### `Property 'secret' is private and only accessible within class 'XCard'.`
 
@@ -141,7 +141,7 @@ Messages prefixed `[TypeChecker]`.
 
 ### `Argument of type 'string' is not assignable to parameter of type 'never'.`
 
-- **Cause:** A @for iterating a string, which would render a row per character.
+- **Cause:** A @for iterating a string, which would render a row per character, or a value that may be one, as string | string[] (the message then names that type).
 - **Fix:** Iterate an array of what you need, e.g. [...word] in a computed signal.
 
 ### `[Parser] @empty must follow the block of a @for`
@@ -184,7 +184,7 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** @default never written without its semicolon, or followed by a block.
 - **Fix:** Write @default never; without block, or a @default block without never.
 
-### `'root.prices.coffee' is possibly 'undefined'.`
+### `'prices.coffee' is possibly 'undefined'.`
 
 - **Cause:** The strict options of tsconfig.json, such as noUncheckedIndexedAccess, apply to templates too.
 - **Fix:** Use ?. or ??, or a precise type.
@@ -201,23 +201,18 @@ Messages prefixed `[TypeChecker]`.
 
 ### `[TypeChecker] "root" is reserved in templates: import it under another name (… as name).`
 
-- **Cause:** A symbol imported as root, $event or a name starting with __, which the compiler uses for itself.
+- **Cause:** A symbol imported as root, $event, globalThis, ReturnType, InstanceType or a name starting with __, which the compiler uses for itself.
 - **Fix:** Import it under another name with as.
 
-### `[TypeChecker] "field" is read before the element it names is created: only an event handler can read an element ref declared after it`
+### `[TypeChecker] "field" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it`
 
 - **Cause:** An interpolation, a binding, a condition, the iterable of a @for or an argument of a @render reading an element ref whose element comes after it in its scope.
-- **Fix:** Move the element before the expression, or read the variable from an event handler, which runs once the template is rendered.
+- **Fix:** Move the element before the expression, or read the variable from an event handler or in a @defer, which run once the template is rendered.
 
 ### `[TypeChecker] The track expression of a @for cannot read the element ref "field": it only reads the item of the @for and its implicit variables`
 
 - **Cause:** An element ref read by the track expression of a @for.
 - **Fix:** Track the item, a property of it, or $index.
-
-### `Cannot redeclare block-scoped variable 'field'.`
-
-- **Cause:** Two element refs or templates with the same name in the same scope, or one named like a variable of the enclosing @for.
-- **Fix:** Rename one of them: a nested scope (a block, the row of a @for) can reuse the name.
 
 ### `Argument of type 'string' is not assignable to parameter of type '__Template<unknown[]>'.`
 
@@ -234,10 +229,10 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** The content of a template reads an element ref of an enclosing scope, outside of an event handler, and a @render of the template comes before the element of the ref.
 - **Fix:** Move the @render after the element, or pass the value as an argument.
 
-### `[TypeChecker] "total" is read before its @let: only an event handler can read a @let declared after it`
+### `[TypeChecker] "total" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it`
 
 - **Cause:** An interpolation, a binding, a condition, the iterable of a @for, an argument of a @render or the value of a @let, its own included, reading a @let that comes after it in its scope.
-- **Fix:** Move the @let before the expression, or read it from an event handler, which runs once the template is rendered.
+- **Fix:** Move the @let before the expression, or read it from an event handler or in a @defer, which run once the template is rendered.
 
 ### `[TypeChecker] "total" is read by the template rendered by @render row before its @let: render the template after the @let, or read it from an event handler`
 
@@ -259,25 +254,35 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A @render passing fewer or more arguments than the template declares parameters: reported on the @render, or on the extra arguments.
 - **Fix:** Pass one argument per parameter.
 
-### `[TypeChecker] Property "name" needs a value: write name="…" or name="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring attribute.`
+### `[TypeChecker] Property "name" needs a value: write name="…" or name="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring @Attribute.`
 
 - **Cause:** An input of a component or a directive written like a boolean attribute: <x-card name>.
-- **Fix:** Give it a value: name="text" or name="{expression}". The form without a value is only for the attributes of native elements (<input disabled />), and for an input declaring `attribute` in `@Property` (`@Property(false, { attribute: true })`), whose bare attribute is `''`, `true` for a boolean.
+- **Fix:** Give it a value: name="text" or name="{expression}". The form without a value is only for the attributes of native elements (<input disabled />), and for an input declaring `@Attribute` (`@Attribute() @Property(false)`), whose bare attribute is `''`, `true` for a boolean.
 
-### `@Property on name is written by the attribute "name", whose text cannot be converted from a default value that is not a boolean, a number or a string: give attribute a function converting it, e.g. attribute: value => new Date(value)`
+### `@Attribute on name is written by the attribute "name", whose text cannot be converted from a default value that is not a boolean, a number or a string: give @Attribute a function converting it, e.g. @Attribute(value => new Date(value))`
 
-- **Cause:** `attribute: true` (or a name) on an input whose default is `undefined`, `null`, an object, or a required input: the conversion of the text cannot be deduced. Thrown when the class is defined.
-- **Fix:** Give `attribute` the conversion: `@Property<InputSignal<Date | null>>(null, { attribute: value => new Date(value) })`.
+- **Cause:** `@Attribute()` (or a name) on an input whose default is `undefined`, `null`, an object, or a required input: the conversion of the text cannot be deduced. Thrown when the class is defined.
+- **Fix:** Give `@Attribute` the conversion: `@Attribute(value => new Date(value)) @Property<InputSignal<Date | null>>(null)`.
 
-### `@Property on name is written by the attribute "name" and declares a transform: give attribute a function converting the text of the attribute into the value transform takes`
+### `@Attribute on name is written by the attribute "name" and declares a transform: give @Attribute a function converting the text of the attribute into the value transform takes`
 
-- **Cause:** `attribute: true` with a `transform`: the conversion deduced from the default would not give what `transform` takes.
-- **Fix:** `attribute: value => …` returning the type `transform` takes.
+- **Cause:** `@Attribute()` with a `transform`: the conversion deduced from the default would not give what `transform` takes.
+- **Fix:** `@Attribute(value => …)` returning the type `transform` takes.
 
-### `@Property on name of TintDirective is written by the attribute "name": only a component hears its attributes, while the inputs of a directive are bound by the templates`
+### `@Attribute on name of TintDirective is written by the attribute "name": only a component hears its attributes, while the inputs of a directive are bound by the templates`
 
-- **Cause:** `attribute` on an input of a directive (thrown when the directive is created).
+- **Cause:** `@Attribute` on an input of a directive (thrown when the directive is created).
 - **Fix:** Remove it: the templates bind the inputs of a directive.
+
+### `@Attribute on name decorates no input: write it above the @Property or @Model of the accessor`
+
+- **Cause:** `@Attribute` or `@Reflected` written below the `@Property`/`@Model` of the accessor (applied first, decorators run from the bottom) or on an accessor without one. Reported by the build, thrown when the class is defined.
+- **Fix:** Move it above: `@Attribute() @Property(0) accessor size!: InputSignal<number>;`.
+
+### `@Property of MyEl.size declares the reflect option, which is now a decorator: write @Reflected() above it, giving it the name of the attribute`
+
+- **Cause:** The options `reflect` and `attribute` of `@Property`/`@Model`, replaced by the decorators `@Reflected` and `@Attribute`.
+- **Fix:** `@Property(false, { reflect: true, attribute: true })` becomes `@Attribute() @Reflected() @Property(false)`; a name or a conversion goes to the decorator: `@Attribute(value => new Date(value))`, `@Reflected('data-level')`.
 
 ### `[TypeChecker] @@exList declares type arguments, but ListDirective is not generic.`
 

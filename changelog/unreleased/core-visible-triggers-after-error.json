@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "When the hydration of one `visible` trigger throws, its error is reported and the other `visible` triggers entering the viewport at the same time still hydrate their content, instead of staying server HTML.",
+  "it": "Quando l'idratazione di un trigger `visible` lancia un errore, l'errore viene riportato e gli altri trigger `visible` che entrano nel viewport nello stesso momento idratano comunque il loro contenuto, invece di restare HTML del server."
+}

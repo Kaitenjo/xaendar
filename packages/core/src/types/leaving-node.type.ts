@@ -10,6 +10,11 @@ export type LeavingNode = {
    */
   readonly node: Element;
   /**
+   * The node removed once it left: the node leaving, or the node standing for it where a directive moved it (see
+   * `_placeNode`).
+   */
+  readonly removed: ChildNode;
+  /**
    * The node it is removed from, if it is still there.
    */
   readonly parentNode: Node;
@@ -25,4 +30,8 @@ export type LeavingNode = {
    * Removes the node at once: the scope holding the block is cleared.
    */
   dispose(): void;
+  /**
+   * Removes the node at once, as the component holding it is suspended: a suspended component holds no timer.
+   */
+  suspend(): void;
 };

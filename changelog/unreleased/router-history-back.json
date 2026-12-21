@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`canGoBack(router)` tells whether the page before the one shown is a page of the application, and `back(router, fallback)` goes back to it or, without one (a page opened from another site, a bookmark, a new tab), navigates to the fallback. `FakeNavigation` of `@xaendar/router/testing` gets `entries()`, `canGoBack` and `back()` as the Navigation API has them; its array of entries is now `history`.",
+  "it": "`canGoBack(router)` dice se la pagina prima di quella mostrata è una pagina dell'applicazione, e `back(router, fallback)` vi torna oppure, se non c'è (una pagina aperta da un altro sito, da un segnalibro, in una nuova tab), naviga verso il fallback. `FakeNavigation` di `@xaendar/router/testing` riceve `entries()`, `canGoBack` e `back()` come li ha la Navigation API; il suo array di voci è ora `history`."
+}

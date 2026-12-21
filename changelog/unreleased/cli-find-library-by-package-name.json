@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "The commands naming a library of a workspace (`xd build ui`) now match the package name before the folder of another library, find folders whose name starts with two dots, and accept a library named like an object member such as `constructor`: before, `xd build ui` could build `@acme/ui`, and `xd build` or `xd add library` could fail or take wrong dependencies.",
+  "it": "I comandi che nominano una libreria del workspace (`xd build ui`) ora confrontano il nome del pacchetto prima della cartella di un'altra libreria, trovano le cartelle il cui nome inizia con due punti e accettano una libreria chiamata come un membro di ogni oggetto, ad esempio `constructor`: prima `xd build ui` poteva costruire `@acme/ui`, e `xd build` o `xd add library` potevano fallire o prendere dipendenze sbagliate."
+}

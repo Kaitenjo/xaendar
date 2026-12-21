@@ -1,0 +1,143 @@
+{
+  "httpResource": {
+    "summary": "A <a href=\"/en/reference/api/core/signals/resource\"><code>resource()</code></a> fetching a request: sent again when the signals it reads give another one, its JSON as the value.",
+    "description": "<p><code>npm install @xaendar/http</code>, a package of its own beside <code>@xaendar/core</code> and <code>@xaendar/di</code>, its peers. The function gives the request, read as the params of a resource: a URL (a <code>GET</code>), or an <a href=\"/en/reference/api/http/HttpRequest\"><code>HttpRequest</code></a>; <code>undefined</code> sends nothing (<code>idle</code>). Whenever the signals it reads give another request (another method, URL, query, headers or body) the previous one is aborted and the new one sent; the same request is not sent again (<code>reload()</code> does).</p><p>The value is the JSON of the response (<code>undefined</code> for an empty body), or what <code>parse</code> reads. A status out of 200-299 puts the resource in <code>error</code>, <code>error()</code> being an <a href=\"/en/reference/api/http/HttpError\"><code>HttpError</code></a>; a request that gets no response (the network, an abort) gives the error <code>fetch</code> throws, and a relative URL the server has no origin to resolve against (neither <code>ssr.origin</code> nor <code>withServerOrigin()</code>) an <code>Error</code> of <code>@xaendar/http</code> naming the URL and what to set. The type of the value, <code>httpResource&lt;User&gt;</code>, is what the server is said to answer: nothing checks it but a <code>parse</code> validating the JSON.</p><p>The request goes through the <a href=\"/en/reference/api/http/HttpClient\"><code>HttpClient</code></a> of the document of its owner, with the interceptors <a href=\"/en/reference/api/http/provideHttp\"><code>provideHttp()</code></a> gives. It is read as a signal by the templates, as a <code>resource()</code>: <code>@if (user())</code> narrows it, and <a href=\"/en/templates/await\"><code>@await</code></a> renders its loading, its error and its value.</p>",
+    "members": {
+      "request": "<p>Gives the request, tracked: a URL, an <code>HttpRequest</code>, or <code>undefined</code> to send nothing. Read in it every signal the request depends on; it runs again whenever they change, and a request equal to the one loaded sends nothing.</p>",
+      "owner": "<p>The component or the directive the resource belongs to (<code>this</code> in a field initializer): the request is sent once the owner is connected, its inputs set, aborted when it is destroyed, and the server waits for it before writing the component. Without one the resource loads at once, in the browser only, through the client of <code>document</code>, and lives until <code>[Symbol.dispose]()</code>.</p>",
+      "defaultValue": "<p>The value while the resource has none (<code>idle</code>, <code>loading</code>, <code>error</code> before any value): with one, the value is never <code>undefined</code>.</p>",
+      "parse": "<p>Reads the value from a response whose status is in 200-299: <code>response =&gt; response.text()</code>, a <code>Blob</code>, or the JSON checked by a schema. A status out of 200-299 is an <code>HttpError</code> before it runs.</p>",
+      "transfer": "<p>Whether the value of a <code>GET</code> the server loaded is written into the page for the browser. By default <code>true</code> without <code>parse</code>, <code>false</code> with one, whose value may be what the page cannot carry (a <code>Blob</code>, an instance of a class). Even then nothing is written for a request carrying the credentials of the user (the cookies of the page forwarded, an <code>Authorization</code> header added by an interceptor) or sent by the browser with cookies the server could not give (<code>credentials: 'include'</code>; with a cookie on the page, any request not <code>omit</code> when the server does not know the origin the browser loads the page from: no <code>ssr.origin</code>, <code>withServerOrigin()</code> alone included), unless <code>transfer: true</code>, nor for a request that failed, which the browser sends again. The server sees only the credentials it holds: with a token only the browser has (in its storage), added by an interceptor, the server loads the value of a guest, which the browser adopts; give such a resource <code>transfer: false</code>.</p>"
+    },
+    "usage": {
+      "component": {
+        "title": "In a component",
+        "body": "<p>The request reads the input: a new id sends a new request, aborting the previous one. <code>@await</code> renders the user once it is there, <code>@loading</code> while it is fetched, and <code>@error</code> with the <code>HttpError</code>, whose <code>status</code> tells a missing user from a failure.</p>"
+      },
+      "server": {
+        "title": "On the server",
+        "body": "<p>The server waits for the requests of a component before writing it, resolving a relative URL against <code>ssr.origin</code> of <code>xaendar.json</code> or <a href=\"/en/reference/api/http/withServerOrigin\"><code>withServerOrigin()</code></a>, and forwarding the cookies of the page as the browser would send them: to the site, and with <code>credentials: 'include'</code> to the origins of <code>withForwardedCookies()</code> (see <a href=\"/en/reference/api/http/HttpClient\"><code>HttpClient</code></a>). The value of a <code>GET</code> is written into the page under <code>http:GET &lt;url&gt;</code> (the URL as the request writes it, with its query, then a digest of its credentials and headers when it gives some, which change the response, never their values), and the browser, hydrating the component, starts from it without sending the request: no <code>key</code> to give. Two resources fetching the same URL with other values, or a request carrying the cookies of the user, are not written: the browser sends them again.</p>"
+      }
+    }
+  },
+  "HttpClient": {
+    "summary": "Sends the requests of a document through its interceptors, then <code>fetch</code>.",
+    "description": "<p>One per document, created by the root of <code>@xaendar/di</code> the first time it is injected, without any provider: <code>inject(HttpClient)</code> in a service, <code>inject(this.element, HttpClient)</code> in a directive, an <code>@Inject</code> accessor in a component. <a href=\"/en/reference/api/http/provideHttp\"><code>provideHttp()</code></a> gives it its interceptors. A relative URL is resolved against the base of the page; a plain object, an array, a number or a boolean given as <code>body</code> is sent as JSON.</p><p>On the server, in the document of a page <code>@xaendar/ssr</code> renders, a relative URL is resolved against the origin of the site: <code>withServerOrigin()</code>, else <code>ssr.origin</code> (on the development server the origin of the request). Never the origin the request names anywhere else, which its <code>Host</code> header gives and anyone writes: without an origin of the site, a relative URL throws. The <code>Cookie</code> header of the request of the page is forwarded to the site (that origin, and <code>ssr.origin</code>, the one the browser loads the page from, when <code>withServerOrigin()</code> replaces it) and to the ones of <a href=\"/en/reference/api/http/withForwardedCookies\"><code>withForwardedCookies()</code></a> only, as the browser sends its cookies: to the site unless <code>credentials: 'omit'</code>, to the others with <code>credentials: 'include'</code> alone; no other header. The requests are aborted with the page, and once it is written.</p>",
+    "members": {
+      "fetch": "<p>Sends a request and gives its response, whatever its status; rejected only when no response comes (the network, an abort).</p>",
+      "json": "<p>Sends a request and reads the body of its response as JSON (<code>undefined</code> for an empty body); rejected with an <code>HttpError</code> for a status out of 200-299.</p>",
+      "text": "<p>Sends a request and reads the body of its response as text; rejected with an <code>HttpError</code> for a status out of 200-299.</p>"
+    },
+    "usage": {
+      "service": {
+        "title": "In a service",
+        "body": "<p>What changes data (a <code>POST</code>, a <code>DELETE</code>) is a method calling the client, not a resource: a resource sends its request again whenever its signals change. Its interceptors apply as to <code>httpResource</code>.</p>"
+      },
+      "server": {
+        "title": "Behind a proxy",
+        "body": "<p>Behind a proxy the server reaches its API by another address than the public one: <code>withServerOrigin('http://localhost:3000')</code> sends the requests of the server there, with the cookies of the page, the browser keeping the base of the page.</p>"
+      }
+    }
+  },
+  "HttpError": {
+    "summary": "What a request answered with a status out of 200-299 throws.",
+    "description": "<p>The error of an <code>httpResource</code>, of <code>HttpClient.json()</code> and of <code>HttpClient.text()</code>, its message <code>HTTP 404 Not Found for &lt;url&gt;</code>. <code>error instanceof HttpError</code> tells it from a network error, and its <code>response</code> holds the body the server answered with, not read.</p>",
+    "members": {
+      "status": "<p>The status of the response.</p>",
+      "statusText": "<p>The text of the status, empty in HTTP/2.</p>",
+      "url": "<p>The URL of the response, redirections followed.</p>",
+      "response": "<p>The response, whose body tells more: <code>await error.response.json()</code>.</p>"
+    }
+  },
+  "provideHttp": {
+    "summary": "Gives the root the options of the <code>HttpClient</code>: its interceptors and its origins on the server.",
+    "description": "<p>Spread into <code>provideRoot</code>, with the features in any order: the interceptors of each <code>withInterceptors()</code> in their order, the origin of the last <code>withServerOrigin()</code>, the origins of every <code>withForwardedCookies()</code>. Without it the client works all the same, with no interceptor and the origin of <code>ssr.origin</code>.</p>",
+    "members": {
+      "features": "<p><a href=\"/en/reference/api/http/withInterceptors\"><code>withInterceptors()</code></a>, <a href=\"/en/reference/api/http/withServerOrigin\"><code>withServerOrigin()</code></a>, <a href=\"/en/reference/api/http/withForwardedCookies\"><code>withForwardedCookies()</code></a>.</p>"
+    },
+    "usage": {
+      "startup": {
+        "title": "At the start of the application",
+        "body": "<p>In the entry of the browser and in the one of the server, before the components are imported: the features of the server are ignored in the browser.</p>"
+      }
+    }
+  },
+  "withInterceptors": {
+    "summary": "Adds interceptors every request of the <code>HttpClient</code> goes through.",
+    "description": "<p>The first interceptor is called first and gets the response last. Each receives every request, the ones to other origins too: see <a href=\"/en/reference/api/http/HttpInterceptor\"><code>HttpInterceptor</code></a>.</p>",
+    "members": {
+      "interceptors": "<p>The interceptors, after the ones of the features before.</p>"
+    }
+  },
+  "withServerOrigin": {
+    "summary": "Gives the origin the server sends the relative URLs to, in place of <code>ssr.origin</code>.",
+    "description": "<p>The address the server reaches its API by (<code>http://localhost:3000</code>, a host of the internal network), whichever the public one: relative URLs are resolved against it and the base of the page, and the cookies of the page are forwarded to it. Only the server reads it. A path is ignored: the one of the base of the page applies.</p>",
+    "members": {
+      "origin": "<p>An <code>http:</code> or <code>https:</code> origin; anything else throws a <code>TypeError</code>.</p>"
+    }
+  },
+  "withForwardedCookies": {
+    "summary": "Gives other origins the server forwards the cookies of the page to.",
+    "description": "<p>For an API of the same site on another host (<code>https://api.example.com</code>), whose cookies the browser sends: the server forwards the <code>Cookie</code> header of the request of the page to these origins too, besides the one it resolves relative URLs against, for a request with <code>credentials: 'include'</code> only, as the browser sends its cookies to another origin: without it the server would render for the user what the browser then loads as a guest. The origin is the one of the request leaving the last interceptor, which never sees the cookie: one sending a request elsewhere sends it without. Never an origin of someone else: it would receive the session of the user.</p>",
+    "members": {
+      "origins": "<p><code>http:</code> or <code>https:</code> origins; anything else throws a <code>TypeError</code>.</p>"
+    }
+  },
+  "HttpRequest": {
+    "summary": "A request, described as data so that a resource compares it with the one it loaded.",
+    "description": "<p>What <code>httpResource</code> and the <code>HttpClient</code> take besides a URL. Two requests are the same when their method, URL, query, headers and body are: a body that is not JSON nor text (a <code>FormData</code>, a <code>Blob</code>) is compared by identity.</p>",
+    "members": {
+      "url": "<p>The URL, resolved against the base of the page; on the server against the origin of the site.</p>",
+      "method": "<p>The method, <code>GET</code> by default.</p>",
+      "params": "<p>Parameters added to the query of the URL, encoded: <code>null</code> and <code>undefined</code> are left out, an array repeats the parameter.</p>",
+      "headers": "<p>The headers of the request.</p>",
+      "body": "<p>What the request sends: see <a href=\"/en/reference/api/http/HttpBody\"><code>HttpBody</code></a>.</p>",
+      "credentials": "<p>Whether the browser sends its cookies, as for <code>fetch</code>: <code>same-origin</code> by default. <code>omit</code> also keeps the server from forwarding the cookies of the page, and the origins of <code>withForwardedCookies()</code> receive them with <code>include</code> only.</p>"
+    }
+  },
+  "HttpBody": {
+    "summary": "What a request sends.",
+    "description": "<p>A plain object, an array, a number or a boolean is sent as JSON, with <code>Content-Type: application/json</code> unless the headers give one; anything <code>fetch</code> takes (a string, a <code>FormData</code>, a <code>URLSearchParams</code>, a <code>Blob</code>) is sent as it is.</p>"
+  },
+  "HttpQueryValue": {
+    "summary": "A value of the query of an <code>HttpRequest</code>.",
+    "description": "<p>Written as text; <code>null</code> and <code>undefined</code> leave the parameter out, an array repeats it (<code>?tag=a&amp;tag=b</code>).</p>"
+  },
+  "HttpResourceOptions": {
+    "summary": "The options of <code>httpResource</code>.",
+    "description": "<p><code>owner</code>, <code>defaultValue</code>, <code>parse</code> and <code>transfer</code>: see <a href=\"/en/reference/api/http/httpResource\"><code>httpResource</code></a>.</p>"
+  },
+  "HttpInterceptor": {
+    "summary": "A function every request of the <code>HttpClient</code> goes through.",
+    "description": "<p>It receives the <code>Request</code>, the next step and <code>{ inject }</code>, which injects the values of the root of the document. It gives a response: the one of <code>next(request)</code>, of <code>next</code> called with a new <code>Request</code> built from the one given (a <code>Request</code> cannot be changed), changed, or one of its own. It receives the requests to every origin: one adding a token checks where the request goes.</p>",
+    "usage": {
+      "token": {
+        "title": "Adding a token",
+        "body": "<p>Only to the requests of the API: a token sent to any URL a page fetches leaks.</p>"
+      },
+      "response": {
+        "title": "Reading the response",
+        "body": "<p>An interceptor awaits <code>next</code> to read the response, and may call it again. The body of a request is read once: clone it before sending it, to send it again.</p>"
+      }
+    }
+  },
+  "HttpNext": {
+    "summary": "Sends a request on to the next interceptor, <code>fetch</code> after the last one.",
+    "description": "<p>The second parameter of an <a href=\"/en/reference/api/http/HttpInterceptor\"><code>HttpInterceptor</code></a>.</p>"
+  },
+  "HttpContext": {
+    "summary": "What an interceptor receives besides the request.",
+    "description": "<p>The third parameter of an <a href=\"/en/reference/api/http/HttpInterceptor\"><code>HttpInterceptor</code></a>.</p>",
+    "members": {
+      "inject": "<p>Injects the values of the root of the document (<code>provideRoot</code>, the factories of the tokens, <code>@ProvideIn('root')</code>): an interceptor is called by the client of the document, never by an element.</p>"
+    }
+  },
+  "HttpInject": {
+    "summary": "Injects into an interceptor the value of a token the root of the document gives.",
+    "description": "<p>The <code>inject</code> of an <a href=\"/en/reference/api/http/HttpContext\"><code>HttpContext</code></a>, with the options of <code>inject()</code> of <code>@xaendar/di</code>: <code>optional</code> gives <code>undefined</code> when no provider gives the token, <code>merge</code> the values of every provider of an array token.</p>"
+  },
+  "HttpFeature": {
+    "summary": "What a feature of <code>provideHttp</code> gives.",
+    "description": "<p>Given by <code>withInterceptors()</code>, <code>withServerOrigin()</code> and <code>withForwardedCookies()</code>, merged by <a href=\"/en/reference/api/http/provideHttp\"><code>provideHttp()</code></a>.</p>"
+  }
+}

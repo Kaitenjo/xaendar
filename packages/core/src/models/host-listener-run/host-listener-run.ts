@@ -3,18 +3,28 @@ import type { HostListenerBinding } from '../../types/host/host-listener-binding
 import { _isKey } from '../../utils/key-event/key-event.util';
 
 /**
- * Calls the method a `@HostListener` decorates with an event, the web component or the custom directive declaring it as
- * `this`: a key event calls it only for its key, with exactly its modifiers (see `_isKey`).
+ * Tells whether a `@HostListener` handles an event: a key event only for its key, with exactly its modifiers (see
+ * `_isKey`).
+ *
+ * @param binding - The listener, an entry of the metadata of the class of its owner.
+ * @param event - The event.
+ * @returns `true` when the method it decorates is to be called.
+ */
+export function handlesHostEvent(binding: HostListenerBinding, event: Event): boolean {
+  const { key } = binding;
+  return !key || _isKey(event as KeyboardEvent, key.key, key.modifiers, key.code);
+}
+
+/**
+ * Calls the method a `@HostListener` decorates with an event it handles (see {@link handlesHostEvent}), the web
+ * component or the custom directive declaring it as `this`.
  *
  * @param owner - The web component or the custom directive.
  * @param binding - The listener, an entry of the metadata of the class of the owner.
  * @param event - The event.
  */
 export function callHostListener(owner: EventHost, binding: HostListenerBinding, event: Event): void {
-  const { key } = binding;
-  if (!key || _isKey(event as KeyboardEvent, key.key, key.modifiers, key.code)) {
-    binding.read(owner).call(owner, event);
-  }
+  binding.read(owner).call(owner, event);
 }
 
 /**
@@ -48,7 +58,15 @@ export class HostListenerRun {
    * @param event - The event.
    */
   public handleEvent(event: Event): void {
-    callHostListener(this._owner, this._binding, event);
+    const binding = this._binding;
+    if (handlesHostEvent(binding, event)) {
+      // A key event declaring `once` leaves at the first event of its key, before the method runs, as the browser does
+      if (binding.keyOnce) {
+        this.dispose();
+      }
+
+      callHostListener(this._owner, binding, event);
+    }
   }
 
   /**

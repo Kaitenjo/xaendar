@@ -1,4 +1,5 @@
 @import { AnimationDirective } from '@xaendar/directives'
+@import { RouterLinkDirective } from '@xaendar/router-directives'
 @import { itemTitle, NAV, pageTitle } from '../../core/routes/routes.ts'
 
 @let navPathValue = router.navPath();
@@ -11,7 +12,7 @@
       @for (section of NAV; track section.key) {
         <li>
           <button class="section" type="button" class.section--current="{section === currentSection()}"
-            (click)="select(section)">
+            data-section="{section.key}" (click)="select(section)">
             <span class="section__icon" style="{`--icon: url(/${section.iconUrl})`}" />
             <span class="section__title">{ i18n.translations().nav.sections[section.key] }</span>
           </button>
@@ -32,14 +33,15 @@
         @for (item of selectedValue.items; track item) {
           <li>
             @if (item.page) {
-              <a class="link" href="{`#/${router.lang()}/${item.page.path}`}"
-                class.link--active="{item.page.path === navPathValue}">
+              <a class="link" @@routerLink(to="{router.pathOf(item.page.path)}")
+                class.link--active="{item.page.path === navPathValue}"
+                aria-current="{item.page.path === navPathValue ? 'page' : null}">
                 { itemTitle(item, i18n.translations()) }
               </a>
             } @else {
               <button class="link group" type="button" aria-expanded="{item === openedValue ? 'true' : 'false'}"
                 class.group--open="{item === openedValue}" class.group--current="{item === currentGroup()}"
-                (click)="toggle(item)">
+                data-group="{item.group}" (click)="toggle(item)">
                 <span>{ itemTitle(item, i18n.translations()) }</span>
                 <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                   <path d="M10 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -65,8 +67,9 @@
         <ul class="list">
           @for (page of openedValue.pages; track page.path) {
             <li>
-              <a class="link" href="{`#/${router.lang()}/${page.path}`}"
-                class.link--active="{page.path === navPathValue}">
+              <a class="link" @@routerLink(to="{router.pathOf(page.path)}")
+                class.link--active="{page.path === navPathValue}"
+                aria-current="{page.path === navPathValue ? 'page' : null}">
                 { pageTitle(page, i18n.translations()) }
               </a>
             </li>

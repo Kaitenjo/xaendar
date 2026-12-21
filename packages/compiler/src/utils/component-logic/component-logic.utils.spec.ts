@@ -9,8 +9,9 @@ import type { WebComponentDecorator } from '../../types/typescript-decorator-nod
 import { findComponentLogic, findModuleLogic } from './component-logic.utils';
 
 const IMPORTS = [
-  'import { CustomElement, getTransferState, HostAttribute, Property, WebComponent } from \'@xaendar/core\';',
-  'import { computed, effect, signal } from \'@xaendar/core/signals\';'
+  'import { createComponent, CustomElement, getTransferState, HostAttribute, Property, WebComponent } from \'@xaendar/core\';',
+  'import * as xd from \'@xaendar/core\';',
+  'import { computed, effect, resource, signal } from \'@xaendar/core/signals\';'
 ].join('\n');
 
 let root: string;
@@ -29,7 +30,8 @@ afterAll(() => {
 const declarationOf = (source: string, fileName = '/src/a.xd.component.ts'): ComponentDeclaration => {
   const sourceFile = createSourceFile(fileName, source, ScriptTarget.Latest, true);
   const klass = sourceFile.statements.filter(isClassDeclaration).at(-1) as unknown as ClassDeclarationWithName;
-  return { klass, decorator: getDecorators(klass as never)![0] as unknown as WebComponentDecorator };
+  const decorator = getDecorators(klass as never)!.find(({ expression }) => expression.getText().includes('WebComponent'))!;
+  return { klass, decorator: decorator as unknown as WebComponentDecorator };
 };
 
 /**
@@ -44,6 +46,7 @@ describe('findComponentLogic', () => {
     ['an input', '@Property(\'\') public accessor label!: InputSignal<string>;'],
     ['a required input', '@Property.required() public accessor label!: InputSignal<string>;'],
     ['a host attribute', '@HostAttribute(\'class.on\') public get on(): boolean { return true; }'],
+    ['an input of a namespace of @xaendar/core', '@xd.Property(\'\') public accessor label!: InputSignal<string>;'],
     ['a field without a value', 'public a?: string;'],
     ['a constructor only calling super', 'constructor() { super(); }'],
     ['a constructor without a body', 'constructor();'],
@@ -102,6 +105,7 @@ describe('findComponentLogic', () => {
     ['@Query', '@Query(\'a\') public accessor a!: QuerySignal<Element>;', 'declares @Query'],
     ['@HostListener', '@HostListener(\'click\') public onClick(): void { }', 'declares @HostListener'],
     ['a decorator without arguments', '@Marked public a = 1;', 'declares @Marked'],
+    ['a decorator read from an expression', '@(decorators[0])() public a = 1;', 'declares @(decorators[0])'],
     ['onInit', 'public onInit(): void { }', 'declares onInit'],
     ['afterRender', 'public afterRender(): void { }', 'declares afterRender'],
     ['onDestroy', 'public onDestroy(): void { }', 'declares onDestroy'],
@@ -117,11 +121,14 @@ describe('findComponentLogic', () => {
     ['an assignment', 'public a = LIMIT = 2;', 'runs code to initialize a'],
     ['an increment after the value', 'public a = LIMIT++;', 'runs code to initialize a'],
     ['an object with a method', 'public a = { format() { } };', 'runs code to initialize a'],
-    ['an arrow function reading a global', 'public a = () => window;', 'runs code to initialize a'],
+    ['an arrow function reading a global', 'public a = () => window;', 'reads the global window'],
+    ['a field reading a global only the browser has', 'public path = location.pathname;', 'reads the global location'],
+    ['a field reading a global guarded by typeof', 'public lang = typeof navigator === \'undefined\' ? \'en\' : navigator.language;', 'reads the global navigator'],
     ['a signal of a module', 'public a = count;', 'runs code to initialize a'],
     ['this.effect', 'public start(): void { this.effect(() => undefined); }', 'calls effect'],
-    ['this.createComponent', 'public start(): void { this.createComponent(); }', 'calls createComponent'],
+    ['createComponent', 'public start(): void { createComponent(); }', 'calls createComponent'],
     ['effect', 'public start(): void { effect(() => undefined); }', 'calls effect'],
+    ['a resource', 'public user = resource(() => 1, () => 1, { owner: this });', 'calls resource'],
     ['a global only the browser has', 'public get width(): number { return innerWidth; }', 'reads the global innerWidth'],
     ['a global guarded by typeof', 'public get on(): boolean { return typeof document !== \'undefined\'; }', 'reads the global document'],
     ['a signal of a module in a method', 'public get total(): number { return count(); }', 'reads a signal of a module']
@@ -141,9 +148,24 @@ describe('findComponentLogic', () => {
     ['a trigger', 'ssr: { hydrate: \'idle\' }', 'declares the ssr option'],
     ['the opt-out', 'ssr: { static: false }', 'declares the ssr option'],
     ['an expression', 'ssr: SSR', 'declares the ssr option'],
-    ['a shorthand', 'ssr', 'declares the ssr option']
+    ['a shorthand', 'ssr', 'declares the ssr option'],
+    ['the host directives by a quoted name', '\'hostDirectives\': [Tip]', 'declares host directives'],
+    ['a spread', '...SHARED', 'declares its options through a spread'],
+    ['an option by a computed name', '[KEY]: [Tip]', 'declares an option by a computed name']
   ])('finds %s in the options', (_case, option, logic) => {
     expect(logicOf('', '', `selector: 'x-a', ${option}, templateUrl: './a.html'`)).toBe(logic);
+  });
+
+  it.each([
+    ['@Provide', 'Provide([Cart])', 'declares @Provide'],
+    ['a decorator of a namespace', 'di.Provide([Cart])', 'declares @di'],
+    ['a decorator without arguments', 'Sealed', 'declares @Sealed']
+  ])('finds %s on the class', (_case, decorator, logic) => {
+    expect(findComponentLogic(declarationOf(`${IMPORTS}\n@${decorator}\n@WebComponent({ selector: 'x-a', templateUrl: './a.html' })\nexport class A extends CustomElement { }`))).toBe(logic);
+  });
+
+  it('reads @WebComponent imported through a namespace, which needs nothing from the browser', () => {
+    expect(findComponentLogic(declarationOf(`${IMPORTS}\n@xd.WebComponent({ selector: 'x-a', templateUrl: './a.html' })\nexport class A extends CustomElement { }`))).toBeUndefined();
   });
 
   it('accepts an empty ssr option', () => {
@@ -238,5 +260,25 @@ describe('findModuleLogic', () => {
   it('finds what runs when the module is evaluated', () => {
     expect(logicOfModule('console.log(1);')).toBe('runs code when its module is evaluated');
     expect(logicOfModule('const a = start();')).toBe('runs a when its module is evaluated');
+    expect(logicOfModule('const width = window.innerWidth;')).toBe('runs width when its module is evaluated');
+    expect(logicOfModule('export default start();')).toBe('runs its default export when its module is evaluated');
+    expect(logicOfModule('export default window;')).toBe('runs its default export when its module is evaluated');
+  });
+
+  it('finds what a class other than a component runs when the module is evaluated, a directive defining itself included', () => {
+    expect(logicOfModule('@Directive({ selector: \'@@tip\' }) export class Tip { }')).toBe('declares Tip with @Directive');
+    expect(logicOfModule('@xd.Directive({ selector: \'@@tip\' }) export default class { }')).toBe('declares its default export with @xd.Directive');
+    expect(logicOfModule('@sealed class Registry { }')).toBe('declares Registry with @sealed');
+    expect(logicOfModule('class Registry { static { start(); } }')).toBe('runs a static block of Registry when its module is evaluated');
+    expect(logicOfModule('class Registry { static items = start(); }')).toBe('runs Registry.items when its module is evaluated');
+    expect(logicOfModule('class Registry { static width = window.innerWidth; }')).toBe('runs Registry.width when its module is evaluated');
+  });
+
+  it('leaves a component, whose class is read with it, and the static values and fields of another class', () => {
+    expect(logicOfModule([
+      'import { WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'x-a\' }) export class A { static { start(); } }',
+      'class B { static LIMIT = 1; static later; items = start(); }'
+    ].join('\n'))).toBeUndefined();
   });
 });

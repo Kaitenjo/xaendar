@@ -22,6 +22,12 @@ describe('resolveCaseValues()', () => {
     expect(resolveCaseValues(values, spansOf(values), new GeneratorContext({} as ContextCache))).toEqual({ values: '[1, \'a\', -2]', constant: true, variables: undefined });
   });
 
+  it('drops from the literals their TypeScript and their comments, which written as is would be in the code', () => {
+    const values = ['\'a\'!', '1 // done\n', '/* first */ 2'];
+
+    expect(resolveCaseValues(values, spansOf(values), new GeneratorContext({} as ContextCache))).toEqual({ values: '[\'a\', 1, 2]', constant: true, variables: undefined });
+  });
+
   it('resolves the values reading names as any expression of the scope, with the variables they read', () => {
     const context = new GeneratorContext({} as ContextCache);
     context.addIdentifier('item', 'variable');

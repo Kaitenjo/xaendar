@@ -8,9 +8,31 @@ export type XaendarSsrConfig = {
    */
   entry: string;
   /**
-   * The routes `xd prerender` renders into HTML files. Defaults to `['/']`.
+   * The routes `xd prerender` renders into HTML files, `['/']` by default; `true` for every route of the table the entry
+   * exports as `routes` (the paths of its `:name` segments from the functions it exports as `prerenderParams`, by
+   * pattern), and its `404.html` from a `**` route.
    */
-  prerender?: string[];
+  prerender?: string[] | true;
+  /**
+   * The URL of the site (`https://example.com`, or the folder it is served from): `xd prerender` then writes
+   * `sitemap.xml` into the build of the browser, listing the pages it wrote but the redirects and the ones answering
+   * an error. No sitemap is written without it.
+   */
+  sitemap?: string;
+  /**
+   * The public origin of the site (`https://example.com`: scheme and host, no path): the origin `withHead()` of
+   * `@xaendar/router` gives the head of every page (canonical link, Open Graph), on the server and in the browser, in
+   * place of the one of the request. A server behind a proxy only sees the address the proxy calls it with (`http://`,
+   * often another host), and `xd prerender` has no request at all. Without it, the origin of the request.
+   */
+  origin?: string;
+  /**
+   * The format `xd prerender` writes the redirects of the prerendered routes in, for the host to answer them with
+   * their status instead of a page sending there: `_redirects` (one `from to status` per line, after the rules the
+   * build holds already, as Netlify and Cloudflare Pages read it) or `json` (`redirects.json`, an array of
+   * `{ from, to, status }`). The page of a redirect is then not written. Without it, each is a page sending there.
+   */
+  redirects?: '_redirects' | 'json';
   /**
    * The `Content-Security-Policy` `xd prerender` writes into each page, as a `<meta http-equiv>` first in its `<head>`,
    * adding to `script-src` and `style-src` (and to `script-src-elem` and `style-src-elem` when it declares them) the

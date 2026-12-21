@@ -131,6 +131,17 @@ describe('generateServerElement', () => {
     expect(constants[0]).toContain('{ name: \'style\', keys: [\'--accent\'], values: [div0$style___accent], setter: _setExpressionStyling }');
   });
 
+  it.each(['class', 'part'])('writes a %s bound to an expression alone through _ssrStartTag, the styling setter reading its value as the client does', name => {
+    const { code, constants } = generate(`<p ${name}="{ on() }">t</p>`);
+
+    expect(code).toEqual(['_ssrStartTag(out, context, p0$element);', 'out.push(\'{children of p0}</p>\');']);
+    expect(constants).toEqual([`const p0$element = { tagName: 'p', attributes: [{ name: '${name}', string: p0$${name}, setter: _setExpressionStyling }] };`]);
+  });
+
+  it.each(['class', 'part'])('writes a static %s alone as HTML', name => {
+    expect(generate(`<p ${name}="a b" title="{ on() }">t</p>`).code).toEqual([`out.push('<p ${name}="a b"' + _ssrAttribute('title', this.on()) + '>{children of p0}</p>');`]);
+  });
+
   it('writes the static class of a component through _ssrComponent, with _setStyling, and a class input of the component as an input', () => {
     const context = new GeneratorContext(cache);
     context.addImportedMetadata({ type: 'component', selector: 'x-input', properties: new Map([['class', { name: 'class' }]]) } as never);
@@ -207,11 +218,20 @@ describe('generateServerElement', () => {
     expect(generate('<button is="sl-copy" class.on="{ on() }"></button>', foreign()).constants.at(-1)).toContain('tagName: \'button\',\n  is: \'sl-copy\',');
   });
 
-  it('writes a custom element of another library like a native element', () => {
-    const context = new GeneratorContext(cache);
-    context.addCustomElementPatterns('sl-*');
+  it('writes a custom element of another library through _ssrForeignElement, which may render its content, telling it the children the template gives it', () => {
+    const foreign = () => {
+      const context = new GeneratorContext(cache);
+      context.addCustomElementPatterns('sl-*');
+      return context;
+    };
 
-    expect(generate('<sl-button variant="primary"></sl-button>', context).code).toEqual(['out.push(\'<sl-button variant="primary"></sl-button>\');']);
+    const empty = generate('<sl-button variant="primary"></sl-button>', foreign());
+    expect(empty.code).toEqual(['_ssrForeignElement(out, context, sl_button0$element);', 'out.push(\'</sl-button>\');']);
+    expect(empty.constants).toEqual(['const sl_button0$element = { tagName: \'sl-button\', attributes: [{ name: \'variant\', value: \'primary\', setter: _setProperty }] };']);
+
+    const filled = generate('<sl-button>Go</sl-button>', foreign());
+    expect(filled.code).toEqual(['_ssrForeignElement(out, context, sl_button0$element);', 'out.push(\'{children of sl_button0}</sl-button>\');']);
+    expect(filled.constants.at(-1)).toContain('children: true');
   });
 
   it('writes the start tag of an element toggling classes through _ssrStartTag, the class string and the classes in one descriptor', () => {

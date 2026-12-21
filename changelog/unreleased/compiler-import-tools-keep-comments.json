@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Formatting a template, organizing the imports and adding an import from the editor now keep the HTML comments written inside an `@import` statement, instead of deleting them.",
+  "it": "La formattazione di un template, l'organizzazione degli import e l'aggiunta di un import dall'editor ora conservano i commenti HTML scritti dentro un'istruzione `@import`, invece di eliminarli."
+}

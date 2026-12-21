@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "Templates nesting too deeply, through conditional bindings, long `@else if` chains, expressions, casts or type arguments, now get a compile error located where the limit is passed, instead of crashing the build with `Maximum call stack size exceeded` and no position.",
+  "it": "I template annidati troppo in profondità, con conditional binding, lunghe catene di `@else if`, espressioni, cast o type argument, ora ricevono un errore di compilazione posizionato dove il limite viene superato, invece di far fallire la build con `Maximum call stack size exceeded` senza posizione."
+}

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createSourceFile, ModuleKind, ModuleResolutionKind, ScriptTarget, SourceFile, SyntaxKind } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
-import { describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, getOwnerType } from './metadata.utils';
+import { describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, getOwnerType } from './metadata.utils';
 
 const sourceFileOf = (code: string): SourceFile => createSourceFile('component.ts', code, ScriptTarget.Latest, true);
 const extract = (code: string) => extractComponentsMetadataFromSourceFile(sourceFileOf(code));
@@ -21,6 +21,39 @@ describe('extractComponentsMetadataFromSourceFile', () => {
 
       expect(several?.styleUrls).toEqual(['./base.css', './s.css']);
       expect(unreadable).not.toHaveProperty('styleUrls');
+    });
+
+    it.each([
+      ['a namespace', 'import * as xd from \'@xaendar/core\';', 'xd.WebComponent', 'xd.Property', 'xd.Property.required', 'xd.Model', 'xd.Event', 'xd.Query.contentTemplate'],
+      ['other names', 'import { WebComponent as Component, Property as Prop, Model as M, Event as Ev, Query as Q } from \'@xaendar/core\';', 'Component', 'Prop', 'Prop.required', 'M', 'Ev', 'Q.contentTemplate']
+    ])('extracts the inputs, the events and the content templates of decorators imported through %s', async (_name, imports, webComponent, property, required, model, event, contentTemplate) => {
+      const metadata = (await extract(`${imports}\n${component([
+        `@${property}('') accessor label!: InputSignal<string>;`,
+        `@${required}() accessor size!: InputSignal<number>;`,
+        `@${model}(0) accessor value!: ModelSignal<number>;`,
+        `@${event}() accessor picked!: Output<string>;`,
+        `@${contentTemplate}('row') accessor row!: QuerySignal<TemplateRef<[]> | null>;`
+      ].join('\n'), `@${webComponent}({ selector: 'my-el', templateUrl: './t' })`)}`))?.get('MyEl');
+
+      expect([...metadata!.properties.keys()]).toEqual(['label', 'size', 'value']);
+      expect(metadata!.properties.get('size')!.required).toBe(true);
+      expect([...metadata!.events.keys()]).toEqual(['valueChange', 'picked']);
+      expect([...metadata!.contentTemplates!.keys()]).toEqual(['row']);
+    });
+
+    it('reads no input from a decorator of another namespace, or with another variant than required', async () => {
+      const metadata = (await extract(`import * as other from './other';\n${component([
+        '@other.Property(\'\') accessor label!: InputSignal<string>;',
+        '@Property.optional() accessor size!: InputSignal<number>;',
+        '@Property.required.deep() accessor deep!: InputSignal<number>;',
+        '@Query.contentTemplate.deep(\'row\') accessor row!: QuerySignal<TemplateRef<[]> | null>;',
+        '@other.Event() accessor picked!: Output<string>;',
+        '@(decorators[0])() accessor computed!: InputSignal<string>;'
+      ].join('\n'))}`))?.get('MyEl');
+
+      expect(metadata!.properties.size).toBe(0);
+      expect(metadata!.events.size).toBe(0);
+      expect(metadata!.contentTemplates?.size ?? 0).toBe(0);
     });
 
     it('extracts selector, template and style urls', async () => {
@@ -129,19 +162,23 @@ describe('extractComponentsMetadataFromSourceFile', () => {
 
   describe('properties', () => {
     it('extracts the attribute writing an input, as the runtime names it', async () => {
-      const properties = (await extract(component(`
-        @Property(0, { attribute: true }) accessor showValue!: InputSignal<number>;
-        @Property('', { alias: 'userId', attribute: value => value }) accessor id!: InputSignal<string>;
-        @Property('', { attribute: 'data-label' }) accessor label!: InputSignal<string>;
-        @Property('', { attribute: false }) accessor none!: InputSignal<string>;
-        @Property.required({ attribute(value: string) { return value; } }) accessor level!: InputSignal<string>;
+      const properties = (await extract('import * as xd from \'@xaendar/core\';\n' + component(`
+        @Attribute() @Property(0) accessor showValue!: InputSignal<number>;
+        @Attribute(value => value) @Property('', { alias: 'userId' }) accessor id!: InputSignal<string>;
+        @Attribute('data-label') @Property('') accessor label!: InputSignal<string>;
+        @Attribute(('groupId' as const)) @Reflected() @Property('') accessor group!: InputSignal<string>;
+        @Reflected() @Property('') accessor none!: InputSignal<string>;
+        @xd.Attribute(function (value: string) { return value; }) @Property.required() accessor level!: InputSignal<string>;
+        @Attribute(\`size\`) @Model(0) accessor count!: ModelSignal<number>;
       `)))?.get('MyEl')?.properties;
 
       expect(properties?.get('showValue')?.attribute).toBe('show-value');
       expect(properties?.get('userId')?.attribute).toBe('user-id');
       expect(properties?.get('label')?.attribute).toBe('data-label');
+      expect(properties?.get('group')?.attribute).toBe('groupid');
       expect(properties?.get('none')?.attribute).toBeUndefined();
       expect(properties?.get('level')?.attribute).toBe('level');
+      expect(properties?.get('count')?.attribute).toBe('size');
     });
 
     it('extracts types, requirement and aliases', async () => {
@@ -165,6 +202,18 @@ describe('extractComponentsMetadataFromSourceFile', () => {
       expect(properties?.get('r')).toMatchObject({ name: 'baz', type: propertyType('MyEl', 'baz'), required: true, alias: 'r' });
     });
 
+    it('reads the options of an input as the runtime does: a template literal, a quoted name, as const, satisfies or parentheses around them', async () => {
+      const properties = (await extract(component(`
+        @Property(1, { alias: \`size\` }) accessor a!: InputSignal<number>;
+        @Property(1, ({ 'alias': 'width' as const }) satisfies object) accessor b!: InputSignal<number>;
+        @Property.required(<const>{ transform: (value: string) => Number(value) }) accessor c!: InputSignal<number>;
+      `)))?.get('MyEl')?.properties;
+
+      expect([...properties!.keys()]).toEqual(['size', 'width', 'c']);
+      expect(properties?.get('width')?.name).toBe('b');
+      expect(properties?.get('c')).toMatchObject({ type: 'string' });
+    });
+
     it('references the types through the accessors of the class, from the module declaring it', async () => {
       const sourceFile = createSourceFile('C:\\src\\my-el.xd.component.ts', component('@Property(\'ts\') accessor lang!: InputSignal<CodeLang>;'), ScriptTarget.Latest, true);
       const properties = (await extractComponentsMetadataFromSourceFile(sourceFile))?.get('MyEl')?.properties;
@@ -180,11 +229,21 @@ describe('extractComponentsMetadataFromSourceFile', () => {
         import { Kind } from '@scope/kinds';
         import './side-effect';
         import type { Named } from './named';
-        interface Local {}
+        export { Other as Renamed } from './other';
+        export * from './all';
+        export * as everything from './all';
+        export interface Local {}
         type Alias = string;
-        class Klass {}
+        export class Klass {}
         enum Mode {}
+        type Plain = number;
+        export { Hidden as Shown, Mode as Modes, Plain };
         const value = 1;
+        const { destructured } = {};
+        export const DEFAULTS = {};
+        const limit = 1;
+        export function make() { return 1; }
+        export default interface Shape {}
         ${component(`
           @Property(0, { transform: (value: string) => Number(value) }) accessor annotated!: InputSignal<number>;
           @Property<InputSignal<number, boolean>>(0, { transform: (value: boolean) => Number(value) }) accessor generic!: InputSignal<number, boolean>;
@@ -194,7 +253,12 @@ describe('extractComponentsMetadataFromSourceFile', () => {
           @Property(0, { transform(value: string[]) { return value.length; }, alias: 'tags' }) accessor method!: InputSignal<number>;
           @Property(0, { transform: function (value: Label | Local) { return 1; } }) accessor local!: InputSignal<number>;
           @Property(0, { transform: (value: Def | ns.Item | Array<Unknown>) => 1 }) accessor imports!: InputSignal<number>;
-          @Property(0, { transform: (value: Kind.A | Alias | Klass | Mode | Other) => 1 }) accessor declared!: InputSignal<number>;
+          @Property(0, { transform: (value: Kind.A | Klass | Mode | Shape | Plain | Other) => 1 }) accessor declared!: InputSignal<number>;
+          @Property(0, { transform: (value: Alias) => 1 }) accessor hidden!: InputSignal<number>;
+          @Property(0, { transform: (value: typeof DEFAULTS | typeof ns.Item | ReturnType<typeof make> | typeof window) => 1 }) accessor queried!: InputSignal<number>;
+          @Property(0, { transform: (value: typeof limit) => 1 }) accessor unexported!: InputSignal<number>;
+          @Property(0, { transform: (value: import('./tag.type').Tag | import('@scope/kinds').Kind | import(1).One | import(Two).Three) => 1 }) accessor modules!: InputSignal<number>;
+          @Property(0, { transform: <T>(value: T | string) => 1 }) accessor generic2!: InputSignal<number>;
           @Property(0, { transform: Number }) accessor reference!: InputSignal<number>;
           @Property.required({ transform: (value: string) => Number(value) }) accessor required!: InputSignal<number>;
           @Property(0, { alias: 'size', transform: (value: string) => Number(value) }) accessor width!: Aliased<InputSignal<number, string>, 'size'>;
@@ -233,9 +297,26 @@ describe('extractComponentsMetadataFromSourceFile', () => {
         expect(metadata.properties.get('items')!.type).toBe(incomingType('MyList<T>', 'items', 'C:/src/my-list.xd.component'));
       });
 
+      it('reads the incoming type of a generic component through the accessor when the transform takes a type parameter of the class', async () => {
+        const metadata = (await extractComponentsMetadataFromSourceFile(createSourceFile('C:/src/my-list.xd.component.ts', `
+          @WebComponent({ selector: 'my-list', templateUrl: './t' })
+          export class MyList<T> {
+            @Property([], { transform: (value: T[] | null) => value ?? [] }) accessor items!: InputSignal<T[]>;
+          }
+        `, ScriptTarget.Latest, true)))!.get('MyList')!;
+
+        expect(metadata.properties.get('items')!.type).toBe(incomingType('MyList<T>', 'items', 'C:/src/my-list.xd.component'));
+      });
+
       it('falls back on the type of the signal when no type is declared', async () => {
         expect((await properties())?.get('bare')?.type).toBe(propertyType('MyEl', 'bare', module));
         expect((await properties())?.get('reference')?.type).toBe(propertyType('MyEl', 'reference', module));
+      });
+
+      it('reads the incoming type through the accessor when the annotation names what another file cannot reference: a declaration the file does not export, a type parameter', async () => {
+        expect((await properties())?.get('hidden')?.type).toBe(incomingType('MyEl', 'hidden', module));
+        expect((await properties())?.get('unexported')?.type).toBe(incomingType('MyEl', 'unexported', module));
+        expect((await properties())?.get('generic2')?.type).toBe(incomingType('MyEl', 'generic2', module));
       });
 
       it('supports a transform declared as a method, next to an alias', async () => {
@@ -244,7 +325,9 @@ describe('extractComponentsMetadataFromSourceFile', () => {
 
       it('references the names of the type from the module declaring them', async () => {
         expect((await properties())?.get('local')?.type).toBe(`import('C:/src/tag.type').Tag | import('${module}').Local`);
-        expect((await properties())?.get('declared')?.type).toBe(`import('@scope/kinds').Kind.A | import('${module}').Alias | import('${module}').Klass | import('${module}').Mode | Other`);
+        expect((await properties())?.get('declared')?.type).toBe(`import('@scope/kinds').Kind.A | import('${module}').Klass | import('${module}').Modes | import('${module}').default | import('${module}').Plain | Other`);
+        expect((await properties())?.get('queried')?.type).toBe(`typeof import('${module}').DEFAULTS | typeof import('C:/lib/ns').Item | ReturnType<typeof import('${module}').make> | typeof window`);
+        expect((await properties())?.get('modules')?.type).toBe('import(\'C:/src/tag.type\').Tag | import(\'@scope/kinds\').Kind | import(1).One | import(Two).Three');
         expect((await properties())?.get('imports')?.type).toBe('import(\'C:/src/def\').default | import(\'C:/lib/ns\').Item | Array<Unknown>');
       });
     });
@@ -267,7 +350,7 @@ describe('extractComponentsMetadataFromSourceFile', () => {
       await expect(extract(component(`
         @Property('x', { alias: 'b' }) accessor a!: string;
         @Property() accessor b!: string;
-      `))).rejects.toContain('A property identified by name b was already defined');
+      `))).rejects.toThrow('A property identified by name b was already defined');
     });
   });
 
@@ -314,18 +397,54 @@ describe('extractComponentsMetadataFromSourceFile', () => {
       expect(code.slice(start, end)).toBe('columns');
     });
 
-    it('ignores the other decorators, the queries naming their template otherwise and the accessors without a plain name', async () => {
+    it('ignores the other decorators', async () => {
       const metadata = (await extract(component(`
         @Query accessor bare!: unknown;
         @query() accessor called!: unknown;
         @a.b.contentTemplate('nested') accessor nested!: unknown;
         @Other.contentTemplate('other') accessor other!: unknown;
         @Query.element('.x') accessor element!: unknown;
-        @Query.contentTemplate(name) accessor computed!: unknown;
-        @Query.contentTemplate('key') ['key']!: unknown;
+        @Query.contentTemplate.x('deep') accessor deep!: unknown;
       `)))?.get('MyEl');
 
       expect(metadata?.contentTemplates).toBeUndefined();
+      expect(metadata).not.toHaveProperty('unknownContentTemplates');
+    });
+
+    it('reads a name in parentheses or asserted, and does not type the arguments of an accessor without a plain name', async () => {
+      const metadata = (await extract(component(`
+        @Query.contentTemplate(('row' as const)) accessor row!: QuerySignal<TemplateRef<[]> | null>;
+        @Query.contentTemplateRequired('key') accessor ['key']!: QuerySignal<TemplateRef<[]>>;
+        @Query.contentTemplateAll('cell') accessor #cells!: QuerySignal<readonly ContentTemplate<[]>[]>;
+      `)))?.get('MyEl');
+
+      expect(Object.fromEntries(metadata!.contentTemplates!)).toEqual({
+        row: { type: queried('MyEl', 'row'), kind: 'optional', declaration: expect.any(Object) },
+        key: { type: 'unknown[]', kind: 'required' },
+        cell: { type: 'unknown[]', kind: 'all' }
+      });
+      expect(metadata).not.toHaveProperty('unknownContentTemplates');
+    });
+
+    it('tells that a component may read templates it cannot name: a query naming one otherwise than with a string, a mixin among its base classes', async () => {
+      const unnamed = (await extract(component('@Query.contentTemplate(ROW) accessor row!: QuerySignal<TemplateRef<[]> | null>;\n@Query.contentTemplate() accessor none!: unknown;')))?.get('MyEl');
+      const inherited = (await extract(`class Base { @Query.contentTemplate(names.row) accessor row!: unknown; }\n${component().replace('class MyEl', 'class MyEl extends Base')}`))?.get('MyEl');
+      const mixin = (await extract(component().replace('class MyEl', 'class MyEl extends Sortable(Base)')))?.get('MyEl');
+      const directive = (await extractDirectivesMetadataFromSourceFile(sourceFileOf('@Directive({ selector: \'[x]\' })\nclass X { @Query.contentTemplate(ROW) accessor row!: unknown; }')))?.get('X');
+
+      expect(unnamed).toMatchObject({ unknownContentTemplates: true });
+      expect(unnamed?.contentTemplates).toBeUndefined();
+      expect(inherited).toMatchObject({ unknownContentTemplates: true });
+      expect(mixin).toMatchObject({ unknownContentTemplates: true });
+      expect(directive).not.toHaveProperty('unknownContentTemplates');
+    });
+
+    it('does not take a class extending customElementOf or a name it cannot resolve for a mixin', async () => {
+      for (const heritage of ['extends customElementOf(HTMLButtonElement)', 'extends Missing', '']) {
+        const code = `import { customElementOf } from '@xaendar/core';\n${component().replace('class MyEl', `class MyEl ${heritage}`)}`;
+
+        expect((await extract(code))?.get('MyEl')).not.toHaveProperty('unknownContentTemplates');
+      }
     });
 
     it('inherits the templates of the base classes, a subclass reading a name again overriding them, and leaves them out of a directive', async () => {
@@ -435,7 +554,7 @@ describe('extractComponentsMetadataFromSourceFile', () => {
           @Property() accessor caption!: string;
         }
         ${subclass('extends Base', '@Property(\'a\', { alias: \'caption\' }) accessor label!: string;')}
-      `)).rejects.toMatch(/component\.ts\n\[Ln 3, Col 32\] - A property identified by name caption was already defined/);
+      `)).rejects.toThrow(/component\.ts\n\[Ln 3, Col 32\] - A property identified by name caption was already defined/);
     });
 
     it('stops on circular inheritance and skips the base classes it cannot resolve', async () => {
@@ -477,6 +596,88 @@ describe('extractComponentsMetadataFromSourceFile', () => {
 
         expect((await extractComponentsMetadataFromSourceFile(sourceFile))?.get('MyEl')?.properties.size).toBe(0);
         expect((await extractComponentsMetadataFromSourceFile(sourceFile, compilerOptions))?.get('MyEl')?.properties.has('label')).toBe(true);
+      });
+
+      describe('of a compiled library', () => {
+        beforeAll(() => {
+          const library = `${root}/node_modules/@acme/ui`;
+          mkdirSync(library, { recursive: true });
+          writeFileSync(`${library}/package.json`, JSON.stringify({ name: '@acme/ui', exports: { '.': { types: './public-api.d.ts' } }, xaendar: { manifest: './xaendar-manifest.json' } }));
+          writeFileSync(`${library}/public-api.d.ts`, 'export declare class AcmeButton {}\nexport declare class AcmeList<Item, Key> {}\nexport declare class AcmeBase {}');
+          writeFileSync(`${library}/xaendar-manifest.json`, JSON.stringify({
+            schemaVersion: 1, name: '@acme/ui', version: '1.0.0', xaendar: '1.0.0', ssr: true, selectors: ['acme-button', 'acme-list'],
+            exports: { '.': { AcmeButton: 'button#AcmeButton', AcmeList: 'list#AcmeList' } },
+            declarations: {
+              'button#AcmeButton': {
+                type: 'component', className: 'AcmeButton', selector: 'acme-button', module: './public-api', types: './public-api.d.ts',
+                inputs: [{ name: 'label', type: 'string', required: true }, { name: 'tone', property: 'variant', type: "'a' | 'b'", attribute: 'tone' }, { name: 'hint', type: 'string', exposed: true }, { name: 'value', type: 'number' }],
+                events: [{ name: 'pressed', type: 'void' }, { name: 'valueChange', type: 'number' }],
+                contentTemplates: [{ name: 'icon', type: '[]', kind: 'optional' }]
+              },
+              'list#AcmeList': {
+                type: 'component', className: 'AcmeList', selector: 'acme-list', module: './public-api', types: './public-api.d.ts',
+                typeParameters: [{ name: 'Item', hasDefault: false }, { name: 'Key', hasDefault: true }],
+                inputs: [{ name: 'items', type: "{ Item: Item; key?: Key }[] | Record<'Item', Items>" }],
+                events: [{ name: 'picked', type: "[item: Item, Item: Key] | (Item extends string ? Item : never) | import('./item').Item" }]
+              }
+            }
+          }));
+        });
+
+        it('inherits the inputs, the events and the content templates its manifest describes', async () => {
+          const code = `import { AcmeButton } from '@acme/ui';\n${subclass('extends AcmeButton', '@Property() accessor size!: InputSignal<number>;\n@Event() accessor done!: Output<boolean>;')}`;
+          const metadata = (await extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true)))?.get('MyEl');
+
+          expect([...metadata!.properties.keys()]).toEqual(['label', 'tone', 'hint', 'value', 'size']);
+          expect(metadata?.properties.get('label')).toMatchObject({ name: 'label', type: 'string', required: true, declaration: undefined });
+          expect(metadata?.properties.get('tone')).toMatchObject({ name: 'variant', alias: 'tone', type: "'a' | 'b'", attribute: 'tone' });
+          expect(metadata?.properties.get('hint')).toMatchObject({ exposed: true });
+          expect([...metadata!.events.keys()]).toEqual(['pressed', 'valueChange', 'done']);
+          expect(metadata?.events.get('pressed')).toEqual({ type: 'void' });
+          expect(metadata?.contentTemplates?.get('icon')).toEqual({ type: '[]', kind: 'optional' });
+          expect(metadata).not.toHaveProperty('unknownContentTemplates');
+        });
+
+        it('lets the class override an inherited input, keeping an event of the same name as its event of change', async () => {
+          const code = `import { AcmeButton } from '@acme/ui';\n${subclass('extends AcmeButton', '@Property() accessor value!: InputSignal<string>;')}`;
+          const metadata = (await extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true)))?.get('MyEl');
+
+          expect(metadata?.properties.get('value')?.type).toBe(propertyType('MyEl', 'value', `${root}/my-el`));
+          expect(metadata?.events.has('valueChange')).toBe(true);
+        });
+
+        it('throws, pointing at the property of the class, when it resolves to the name of an inherited input', async () => {
+          const code = `import { AcmeButton } from '@acme/ui';\n${subclass('extends AcmeButton', '@Property(\'a\', { alias: \'label\' }) accessor caption!: string;')}`;
+
+          await expect(extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true))).rejects.toThrow(/my-el\.ts\n\[Ln 4, Col 25\] - A property identified by name label was already defined/);
+        });
+
+        it('gives the types of a generic base class the type arguments the class extends it with, any for the missing ones', async () => {
+          const code = `import { AcmeList } from '@acme/ui';\nimport type { User } from './user';\n${subclass('extends AcmeList<User>')}`;
+          const metadata = (await extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true)))?.get('MyEl');
+          const user = `import('${root}/user').User`;
+
+          expect(metadata?.properties.get('items')?.type).toBe(`{ Item: ${user}; key?: any }[] | Record<'Item', Items>`);
+          expect(metadata?.events.get('picked')?.type).toBe(`[item: ${user}, Item: any] | (${user} extends string ? ${user} : never) | import('${root}/node_modules/@acme/ui/item').Item`);
+          // Its manifest describes no content template: it may read any, as when used itself
+          expect(metadata).toMatchObject({ unknownContentTemplates: true });
+        });
+
+        it('gives any for a type argument another file cannot reference: a declaration the file does not export, a type parameter', async () => {
+          const hidden = `import { AcmeList } from '@acme/ui';\ninterface Hidden {}\n${subclass('extends AcmeList<Hidden>')}`;
+          const generic = `import { AcmeList } from '@acme/ui';\n${subclass('<T> extends AcmeList<T>')}`;
+          const items = async (code: string) => (await extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true)))?.get('MyEl')?.properties.get('items')?.type;
+
+          expect(await items(hidden)).toBe('{ Item: any; key?: any }[] | Record<\'Item\', Items>');
+          expect(await items(generic)).toBe('{ Item: any; key?: any }[] | Record<\'Item\', Items>');
+        });
+
+        it('reads a base class of a declaration file its manifest does not describe as any other one', async () => {
+          const code = `import { AcmeBase } from '@acme/ui';\n${subclass('extends AcmeBase', '@Property() accessor own!: string;')}`;
+          const metadata = (await extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true)))?.get('MyEl');
+
+          expect([...metadata!.properties.keys()]).toEqual(['own']);
+        });
       });
     });
   });
@@ -547,11 +748,14 @@ describe('extractDirectivesMetadataFromSourceFile', () => {
     expect(await extractDirectives(directive('', decorator))).toBeUndefined();
   });
 
-  it('throws when two properties resolve to the same name', async () => {
-    await expect(extractDirectives(directive(`
+  it('throws an error when two properties resolve to the same name', async () => {
+    const extracted = extractDirectives(directive(`
       @Property('x', { alias: 'b' }) accessor a!: string;
       @Property() accessor b!: string;
-    `))).rejects.toContain('Failed to extract metadata from an imported directive in the template');
+    `));
+
+    await expect(extracted).rejects.toBeInstanceOf(Error);
+    await expect(extracted).rejects.toThrow('Failed to extract metadata from an imported directive in the template');
   });
 
   it('inherits the properties and events of its base classes', async () => {
@@ -590,12 +794,12 @@ describe('generics', () => {
   it('extracts the type parameters of a generic component, and references its accessors through the class instantiated with them', async () => {
     const metadata = (await extract(`
       @WebComponent({ selector: 'my-el', templateUrl: './t.xaendar' })
-      class MyEl<Item, Key = string> {
+      class MyEl<Item, const Key extends string = string> {
         @Property([]) accessor items!: InputSignal<Item[]>;
       }
     `))?.get('MyEl');
 
-    expect(metadata?.typeParameters).toEqual([{ name: 'Item', hasDefault: false }, { name: 'Key', hasDefault: true }]);
+    expect(metadata?.typeParameters).toEqual([{ name: 'Item', hasDefault: false }, { name: 'Key', hasDefault: true, isConst: true }]);
     expect(metadata?.properties.get('items')?.type).toBe('ReturnType<import(\'component\').MyEl<Item, Key>[\'items\']>');
   });
 
@@ -617,6 +821,14 @@ describe('findWebComponentErrors', () => {
     const sourceFile = sourceFileOf(component('', decorator));
 
     return findWebComponentErrors(sourceFile, true)?.map(({ span }) => sourceFile.text.slice(span.start, span.end));
+  };
+
+  /**
+   * The message of each error of a component and the text it is reported on.
+   */
+  const reportsOf = (decorator: string, body = '') => {
+    const sourceFile = sourceFileOf(component(body, decorator));
+    return findWebComponentErrors(sourceFile, true).map(({ message, span }) => [message, sourceFile.text.slice(span.start, span.end)]);
   };
 
   it('finds no error in components with literal options, nor in files without components', () => {
@@ -643,7 +855,6 @@ describe('findWebComponentErrors', () => {
 
   it.each([
     ['a constant', '@WebComponent({ selector: \'a-b\', templateUrl: TEMPLATE })', 'templateUrl'],
-    ['a template literal', '@WebComponent({ selector: `a-b`, templateUrl: \'./t\' })', 'selector'],
     ['a shorthand property', '@WebComponent({ selector: \'a-b\', templateUrl })', 'templateUrl']
   ])('reports an option given as %s', (_name, decorator, option) => {
     expect(errorsOf(decorator)).toEqual([`The ${option} option of MyEl must be a string literal`]);
@@ -664,8 +875,9 @@ describe('findWebComponentErrors', () => {
   });
 
   it.each([
-    ['a constant', 'ssr: SSR', 'The ssr option of MyEl must be an object literal'],
-    ['a shorthand property', 'ssr', 'The ssr option of MyEl must be an object literal'],
+    ['a constant', 'ssr: SSR', 'The ssr option of MyEl must be an object literal, its options written one by one'],
+    ['a shorthand property', 'ssr', 'The ssr option of MyEl must be an object literal, its options written one by one'],
+    ['an object with a spread', 'ssr: { ...SSR }', 'The ssr option of MyEl must be an object literal, its options written one by one'],
     ['another value of render', 'ssr: { render: true }', 'The ssr.render option of MyEl must be the literal false'],
     ['a constant as render', 'ssr: { render: RENDER }', 'The ssr.render option of MyEl must be the literal false'],
     ['a shorthand render', 'ssr: { render }', 'The ssr.render option of MyEl must be the literal false'],
@@ -724,10 +936,83 @@ describe('findWebComponentErrors', () => {
     expect(findWebComponentErrors(sourceFileOf(component('', '@WebComponent({ selector: \'a-b\', ssr: { render: false }, templateUrl: \'./t\' })')), true, ssr)).toEqual([]);
   });
 
-  it('reports the required options that are missing, ignoring the properties it does not read', () => {
+  it('reports the required options that are missing, and the spread and the computed names it cannot read', () => {
     expect(errorsOf('@WebComponent({ \'selector\': \'a-b\', ...BASE, [key]: 1, other: 1 })')).toEqual([
-      'The selector option of MyEl must be a string literal',
+      'The options of @WebComponent in MyEl must be written one by one: the compiler reads them from the source, never through a spread or a computed name',
       'The templateUrl option of MyEl must be a string literal'
+    ]);
+  });
+
+  it('reads the options written with a quoted name, a template literal without substitutions, as const, satisfies or parentheses', async () => {
+    const decorator = '@WebComponent(({ \'selector\': `a-b` as const, templateUrl: (\'./t\' satisfies string), styleUrl: [`./a.css`]!, ssr: { \'render\': false as const, hydrate: <const>\'idle\' } }) as WebComponentOptions)';
+    expect(errorsOf(decorator)).toEqual([]);
+    expect((await extract(component('', decorator)))?.get('MyEl')).toMatchObject({ selector: 'a-b', templateUrl: './t', styleUrls: ['./a.css'], clientOnly: { hydrate: 'idle' } });
+  });
+
+  it.each([
+    ['a constant', 'hostDirectives: DIRECTIVES', 'The hostDirectives option of MyEl must be an array literal: the compiler reads it from the source', 'DIRECTIVES'],
+    ['a getter', 'get hostDirectives() { return []; }', 'The hostDirectives option of MyEl must be an array literal: the compiler reads it from the source', 'get hostDirectives() { return []; }'],
+    ['properties in a getter', 'hostDirectives: [{ directive: Tip, get properties() { return []; } }]', 'The hostDirectives option of MyEl must expose properties as an array literal', 'get properties() { return []; }'],
+    ['a spread', 'hostDirectives: [...DIRECTIVES]', 'The hostDirectives option of MyEl must list each host directive: the compiler reads it from the source, never through a spread', '...DIRECTIVES'],
+    ['a directive with a spread', 'hostDirectives: [{ ...TIP }]', 'The hostDirectives option of MyEl must write the options of each host directive one by one, never through a spread or a computed name', '...TIP'],
+    ['a directive without class', 'hostDirectives: [{ properties: [] }]', 'The hostDirectives option of MyEl must name the class of each host directive in its directive option', '{ properties: [] }'],
+    ['properties in a constant', 'hostDirectives: [{ directive: Tip, properties: PROPERTIES }]', 'The hostDirectives option of MyEl must expose properties as an array literal', 'PROPERTIES'],
+    ['events given as a constant name', 'hostDirectives: [{ directive: Tip, events: [NAME] }]', 'The hostDirectives option of MyEl must expose events as string literals, or objects with a string literal name and alias', 'NAME'],
+    ['an event with a constant alias', 'hostDirectives: [{ directive: Tip, events: [{ name: \'a\', alias: ALIAS }] }]', 'The hostDirectives option of MyEl must expose events as string literals, or objects with a string literal name and alias', '{ name: \'a\', alias: ALIAS }'],
+    ['an event without alias', 'hostDirectives: [{ directive: Tip, events: [{ name: \'a\' }] }]', 'The hostDirectives option of MyEl must expose events as string literals, or objects with a string literal name and alias', '{ name: \'a\' }']
+  ])('reports hostDirectives given as %s', (_name, option, message, text) => {
+    expect(reportsOf(`@WebComponent({ selector: 'a-b', templateUrl: './t', ${option} })`)).toEqual([[message, text]]);
+  });
+
+  it('reports nothing for inputs without options, nor for the other members', () => {
+    expect(reportsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\' })', '@Property(1) accessor plain; @Property.required() accessor needed; method() { } #own = 1;')).toEqual([]);
+  });
+
+  it('reports a missing selector', () => {
+    expect(errorsOf('@WebComponent({ templateUrl: \'./t\' })')).toEqual(['The selector option of MyEl must be a string literal']);
+  });
+
+  it('passes over a spread among the host directives once reported, as the host directive errors read them', () => {
+    const sourceFile = sourceFileOf(component('', '@WebComponent({ selector: \'a-b\', templateUrl: \'./t\', hostDirectives: [...DIRECTIVES, Tip] })'));
+    expect(findHostDirectiveErrors(sourceFile)).toEqual([]);
+  });
+
+  it('reads hostDirectives through as const and satisfies', () => {
+    expect(errorsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\', hostDirectives: [Other, { \'directive\': Tip, properties: [`text`, { name: \'a\', alias: `b` }] as const }] satisfies unknown[] })')).toEqual([]);
+  });
+
+  it.each([
+    ['options in a constant', '@Property(1, OPTIONS)', 'The options of @Property of MyEl.size must be an object literal: the compiler reads them from the source', 'OPTIONS'],
+    ['a spread', '@Property.required({ ...OPTIONS })', 'The options of @Property of MyEl.size must be written one by one: the compiler reads them from the source, never through a spread or a computed name', '...OPTIONS'],
+    ['an alias in a constant', '@Model(1, { alias: ALIAS })', 'The alias option of @Model of MyEl.size must be a string literal', 'alias: ALIAS'],
+    ['an alias in a getter', '@Property(1, { get alias() { return \'a\'; } })', 'The alias option of @Property of MyEl.size must be a string literal', 'get alias() { return \'a\'; }'],
+    ['reflect, now a decorator', '@Property(false, { reflect: true })', '@Property of MyEl.size declares the reflect option, which is now a decorator: write @Reflected() above it, giving it the name of the attribute', 'reflect: true'],
+    ['attribute, now a decorator', '@Model(0, { attribute: \'n\' })', '@Model of MyEl.size declares the attribute option, which is now a decorator: write @Attribute() above it, giving it the name of the attribute or the function converting its text', 'attribute: \'n\''],
+    ['@Attribute below the input', '@Property(0) @Attribute()', '@Attribute of MyEl.size decorates no input: write it above the @Property or @Model of the accessor', 'Attribute()'],
+    ['@Reflected without input', '@Reflected(\'size\')', '@Reflected of MyEl.size decorates no input: write it above the @Property or @Model of the accessor', 'Reflected(\'size\')']
+  ])('reports the options of an input given as %s', (_name, decorator, message, text) => {
+    expect(reportsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\' })', `${decorator} accessor size;`)).toEqual([[message, text]]);
+  });
+
+  it('reports nothing for the members holding no decorator', () => {
+    expect(reportsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\' })', 'plain = 1;\n@Attribute() @Property(0) accessor size;')).toEqual([]);
+  });
+
+  it.each([
+    ['an alias and a name', '@Property(\'\', { alias: \'size\' }) accessor a;\n@Property(\'\') accessor size;', 'size, a and size', 'size'],
+    ['two aliases', '@Property(\'\', { alias: \'size\' }) accessor a;\n@Property.required({ alias: \'size\' }) accessor b;', 'size, a and b', '\'size\''],
+    ['a model and an alias', '@Model(\'\') accessor value;\n@Property(\'\', { alias: \'value\' }) accessor other;', 'value, value and other', '\'value\'']
+  ])('reports two inputs a template binds by the same name: %s', (_name, body, names, text) => {
+    expect(reportsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\' })', body)).toEqual([[`MyEl has two inputs a template binds as ${names}: give one of them another alias`, text]]);
+  });
+
+  it('reports an input named like an inherited one where it is declared, and two inherited ones on the name of the class', () => {
+    const base = 'class Base {\n@Property(\'\') accessor size;\n@Property(\'\', { alias: \'label\' }) accessor a;\n@Property(\'\', { alias: \'label\' }) accessor b;\n}';
+    const sourceFile = sourceFileOf(`${base}\n@WebComponent({ selector: 'a-b', templateUrl: './t' })\nclass MyEl extends Base {\n@Property('', { alias: 'size' }) accessor c;\n}`);
+
+    expect(findWebComponentErrors(sourceFile, true).map(({ message, span }) => [message, sourceFile.text.slice(span.start, span.end)])).toEqual([
+      ['MyEl has two inputs a template binds as label, a and b: give one of them another alias', 'MyEl'],
+      ['MyEl has two inputs a template binds as size, size and c: give one of them another alias', '\'size\'']
     ]);
   });
 

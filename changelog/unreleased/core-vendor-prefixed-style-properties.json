@@ -1,0 +1,11 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "compiler",
+    "directives",
+    "internals"
+  ],
+  "en": "Vendor-prefixed style properties now work in the `style.` bindings of templates, in `@HostAttribute('style.…')` and in the objects given to `@@style`, written in kebab-case (`style.-webkit-line-clamp`, before rejected) or in camelCase (`webkitLineClamp`, before written `webkit-line-clamp` without the leading hyphen); `cssFloat` now becomes `float`.",
+  "it": "Le proprietà di stile con prefisso vendor ora funzionano nei binding `style.` dei template, in `@HostAttribute('style.…')` e negli oggetti passati a `@@style`, scritte in kebab-case (`style.-webkit-line-clamp`, prima rifiutata) o in camelCase (`webkitLineClamp`, prima scritta `webkit-line-clamp` senza il trattino iniziale); `cssFloat` ora diventa `float`."
+}

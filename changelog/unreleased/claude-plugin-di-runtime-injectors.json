@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The plugin knows `createInjector` and `provideOn` of `@xaendar/di`, maps Angular's `Injector.create` and the injector of a dialog to them, explains the `TypeError` of an initializer given to `createInjector`, and the reviewer flags an injector never disposed of, one given after its node is connected, and a providers array written at each call.",
+  "it": "Il plugin conosce `createInjector` e `provideOn` di `@xaendar/di`, vi traduce `Injector.create` di Angular e l’injector di un dialog, spiega il `TypeError` di un initializer dato a `createInjector`, e il reviewer segnala un injector mai rilasciato, uno dato dopo che il suo nodo è connesso, e una lista di provider scritta a ogni chiamata."
+}

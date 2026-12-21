@@ -1,0 +1,252 @@
+import type { RouteRecord } from '../../models/route-record/route-record.model';
+import type { GuardResult, MaybeAsync, RedirectCommand } from '../../types/guard.type';
+import type { RouteMatch } from '../../types/route-match.type';
+import { andThen } from '../maybe-async/maybe-async.utils';
+
+/**
+ * A match of no route.
+ */
+export const NO_MATCH: RouteMatch = /* @__PURE__ */ Object.freeze({ records: Object.freeze([]), params: Object.freeze({}) });
+
+/**
+ * What the browser percent-encodes in the path of an URL: a space, a control, a character out of ASCII, `"`, `<`, `>`,
+ * a backtick, `{`, `}`, and `^` and `|`, which a browser encodes and Node does not.
+ */
+const ENCODED_IN_PATH = /[^!-~]+|["<>`{}^|]/g;
+
+/**
+ * Writes a path, or a segment of one, as the browser does in the URL of the page: `über uns` as `%C3%BCber%20uns`, what
+ * is encoded already kept. The path of an URL goes through it too: Node leaves `^` and `|` as written where a browser
+ * encodes them, and the server and the browser match the same routes. A path holding half a surrogate pair, which no
+ * URL holds, is kept as it is.
+ *
+ * @param path - The path as an application writes it.
+ * @returns The path as `router.path()` gives it.
+ */
+export function encodePath(path: string): string {
+  try {
+    return path.replace(ENCODED_IN_PATH, encodeURI);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * A match ending on a redirect: the `redirectTo` of a route, its parameters put in, or what a `canMatch` guard answered.
+ */
+export class Redirection {
+  /**
+   * The target: a path, or what a guard answered.
+   */
+  public readonly target: string | RedirectCommand;
+  /**
+   * Whether it comes from a `redirectTo`, which keeps the query, the fragment and the data of the navigation.
+   */
+  public readonly static: boolean;
+  /**
+   * The status of the response redirecting, on the server: the one of the route or of the command, `undefined` for 302.
+   */
+  public readonly status: number | undefined;
+
+  /**
+   * Creates a redirect.
+   *
+   * @param target - The target.
+   * @param isStatic - Whether it comes from a `redirectTo`.
+   * @param status - The status of the response redirecting.
+   */
+  constructor(target: string | RedirectCommand, isStatic: boolean, status?: number) {
+    this.target = target;
+    this.static = isStatic;
+    this.status = status;
+  }
+}
+
+/**
+ * Tells whether a route the path reaches matches: its `canMatch` guards, called with the parameters matched so far.
+ */
+export type MatchVisitor = (record: RouteRecord, params: Readonly<Record<string, string>>) => MaybeAsync<GuardResult>;
+
+/**
+ * A walk of the routes for one path: the segments, then the records and their parameters, one level each, of the
+ * routes matched so far.
+ */
+type Walk = {
+  readonly segments: readonly string[];
+  readonly chain: RouteRecord[];
+  readonly found: Record<string, string>[];
+  readonly visit: MatchVisitor | undefined;
+};
+
+/**
+ * Matches a path against the records of the routes: the first route, in the order of the table, whose segments match
+ * the beginning of the path and whose nested routes match the rest, or which has no segment left to match. A route
+ * with nested routes matches the end of the path alone too, its outlet then empty. Its guards are not called: a table
+ * with guards or redirects is matched by {@link matchGuarded}.
+ *
+ * @param records - The records of the routes.
+ * @param path - The path, from the root of the application (`/users/42`), decoded or not.
+ * @returns The records matched and their parameters, none when no route matches.
+ */
+export function matchRoutes(records: readonly RouteRecord[], path: string): RouteMatch {
+  // without a visitor nor a redirect route the walk never answers with a promise nor a redirect
+  return matchGuarded(records, path) as RouteMatch;
+}
+
+/**
+ * Matches a path against the records of the routes as {@link matchRoutes} does, calling the `canMatch` guards of each
+ * route the path reaches: `false` makes the walk try the routes after it, a redirect ends it. A route redirecting
+ * matches only the whole path, then ends the walk with its target.
+ *
+ * @param records - The records of the routes.
+ * @param path - The path, from the root of the application.
+ * @param visit - Calls the `canMatch` guards of a route, absent to call none.
+ * @returns The match, or the redirect it ends on: at once while every guard answers at once, else a promise.
+ */
+export function matchGuarded(records: readonly RouteRecord[], path: string, visit?: MatchVisitor): MaybeAsync<RouteMatch | Redirection> {
+  const walk: Walk = { segments: path.split('/').filter(Boolean), chain: [], found: [], visit };
+  return andThen(matchIn(walk, records, 0, 0), result => {
+    if (result === false) {
+      return NO_MATCH;
+    }
+
+    return result === true ? { records: walk.chain, params: paramsOf(walk) } : result;
+  });
+}
+
+/**
+ * Merges the parameters of the routes matched so far, the innermost winning.
+ *
+ * @param walk - The walk.
+ * @returns The parameters.
+ */
+function paramsOf(walk: Walk): Record<string, string> {
+  // no prototype: a parameter named as a member of `Object.prototype` is a value as any other
+  const params = Object.create(null) as Record<string, string>;
+  for (let i = walk.found.length - 1; i >= 0; i--) {
+    const found = walk.found[i];
+    for (const name in found) {
+      params[name] ??= found[name];
+    }
+  }
+
+  return params;
+}
+
+/**
+ * Matches the segments from an index against a list of records, from one of them: the chain and the parameters of the
+ * walk hold the first match once over.
+ *
+ * @param walk - The walk.
+ * @param records - The records tried, in order.
+ * @param start - The index of the first segment left.
+ * @param from - The index of the first record tried.
+ * @returns Whether a record matched, or the redirect the walk ends on, or a promise of either.
+ */
+function matchIn(walk: Walk, records: readonly RouteRecord[], start: number, from: number): MaybeAsync<boolean | Redirection> {
+  const { segments } = walk;
+  for (let i = from; i < records.length; i++) {
+    const record = records[i];
+    const found = Object.create(null) as Record<string, string>;
+    const end = matchSegments(record.segments, segments, start, found);
+    // a redirect and a route without nested routes take the whole path: their guards never run for a longer one
+    if (end === -1 || ((record.redirectTo !== undefined || !record.children.length) && end !== segments.length)) {
+      continue;
+    }
+
+    walk.chain.push(record);
+    walk.found.push(found);
+    const allowed = walk.visit && record.canMatch.length ? walk.visit(record, paramsOf(walk)) : true;
+    const result = andThen(allowed, answer => {
+      if (answer === true) {
+        return enter(walk, record, start, end);
+      }
+
+      return answer === false ? false : new Redirection(answer, false);
+    });
+    return andThen(result, matched => {
+      if (matched !== false) {
+        return matched;
+      }
+
+      walk.chain.pop();
+      walk.found.pop();
+      return matchIn(walk, records, start, i + 1);
+    });
+  }
+
+  return false;
+}
+
+/**
+ * Matches the rest of the path against the routes nested in a record its guards let the walk enter.
+ *
+ * @param walk - The walk.
+ * @param record - The record, the last of the chain.
+ * @param end - The index of the first segment it leaves.
+ * @returns Whether the record matches, or the redirect the walk ends on, or a promise of either.
+ */
+function enter(walk: Walk, record: RouteRecord, start: number, end: number): MaybeAsync<boolean | Redirection> {
+  if (record.redirectTo !== undefined) {
+    const params = paramsOf(walk);
+    // the rest of a `**` as the URL writes it, never decoded: an encoded slash stays one segment of the target
+    const wildcard = record.segments.indexOf('**');
+    const rest = wildcard === -1 ? '' : walk.segments.slice(start + wildcard).join('/');
+    const target = record.redirectTo.replace(/(^|\/)(?::([^/?#]+)|\*\*(?=[/?#]|$))/g, (_, slash: string, name: string | undefined) => slash + (name === undefined ? rest : encodeURIComponent(params[name] ?? '')));
+    return new Redirection(target, true, record.route.status);
+  }
+
+  if (!record.children.length) {
+    return true;
+  }
+
+  return andThen(matchIn(walk, record.children, end, 0), matched => matched === false ? end === walk.segments.length : matched);
+}
+
+/**
+ * Matches the segments of a route against the ones of the path from an index.
+ *
+ * @param routeSegments - The segments of the route.
+ * @param segments - The segments of the path.
+ * @param start - The index of the first segment left.
+ * @param found - Receives the parameters of the route.
+ * @returns The index of the first segment the route leaves, `-1` when it does not match.
+ */
+function matchSegments(routeSegments: readonly string[], segments: readonly string[], start: number, found: Record<string, string>): number {
+  let index = start;
+  for (let i = 0; i < routeSegments.length; i++) {
+    const routeSegment = routeSegments[i];
+    if (routeSegment === '**') {
+      // every segment left, decoded, under the name of the segment
+      found['**'] = segments.slice(index).map(decode).join('/');
+      return segments.length;
+    }
+
+    if (index === segments.length) {
+      return -1;
+    }
+
+    const segment = segments[index++];
+    if (routeSegment.charCodeAt(0) === 58 /* : */) {
+      found[routeSegment.slice(1)] = decode(segment);
+    } else if (routeSegment !== segment) {
+      return -1;
+    }
+  }
+
+  return index;
+}
+
+/**
+ * Decodes a segment of the path, keeping it as it is when it is not valid percent-encoding.
+ *
+ * @param segment - The segment.
+ * @returns The decoded segment.
+ */
+export function decode(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}

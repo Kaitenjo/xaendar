@@ -10,7 +10,7 @@ import { WRITABLE_RUN } from '../writable-run/writable-run.symbol';
  * The prototype shared by every getter returned by {@link computed}: it extends `Function.prototype`, so that the
  * getter stays a function, and holds the `get` method, created once instead of once per computed signal.
  */
-const COMPUTED_PROTOTYPE = Object.create(Function.prototype, {
+const COMPUTED_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
   get: {
     /**
      * Reads the value of the underlying {@link Signal.Computed}, recomputing it if any dependency changed.
@@ -27,7 +27,7 @@ const COMPUTED_PROTOTYPE = Object.create(Function.prototype, {
  * The prototype shared by every getter returned by {@link computed} with `writable`: it extends the one of the computed
  * signals, adding `set`, `update` and `asReadonly`, created once instead of once per signal.
  */
-const WRITABLE_COMPUTED_PROTOTYPE = Object.create(COMPUTED_PROTOTYPE, {
+const WRITABLE_COMPUTED_PROTOTYPE = /* @__PURE__ */ Object.create(COMPUTED_PROTOTYPE, {
   set: {
     /**
      * Sets the value, read until the callback runs again.
@@ -122,7 +122,9 @@ export function computed<Value = unknown>(value: (this: Signal.Computed<Value>, 
 /**
  * Creates a writable computed signal: a {@link Signal.Computed} running the callback (`source`), a {@link Signal.State}
  * set at every write (`written`), and the {@link Signal.Computed} the getter reads, giving the value set while the
- * signals the callback read when it was set hold the same values, else the value the callback derives.
+ * signals the callback read when it was set hold the same values, else the value the callback derives. `source` tells
+ * `node` of every rerun (`equals` never true), since a rerun deriving its cached value may still drop a value set: only
+ * `node`'s `equals` filters what the readers are told of.
  *
  * N.B. Deliberate: three signals for each writable computed, only when `writable` is asked, so that every other
  * computed stays one signal. The polyfill could hold a value set in its `Computed` with no signal more, but with a
@@ -140,9 +142,10 @@ function writableComputed<Value>(callback: (this: Signal.Computed<Value>, previo
   const run: WritableComputedRun<Value> = {
     value: undefined,
     override: undefined,
+    // Never equal: a rerun deriving the value cached before a write must still reach `node`, which drops the value set
     source: new Signal.Computed(function (this: Signal.Computed<Value>) {
       return callback.call(this, run.value);
-    }),
+    }, { equals: NEVER_EQUAL }),
     written: new Signal.State(undefined, { equals: NEVER_EQUAL })
   };
   const node = new Signal.Computed(() => readWritableComputed(run), { equals: options.equals });
@@ -218,10 +221,13 @@ function setWritableComputed<Value>(run: WritableComputedRun<Value>, value: Valu
   }
 
   const sources = Signal.subtle.introspectSources(run.source);
-  const snapshot = new Array<unknown>(sources.length * 2);
+  const snapshot = new Array<unknown>(sources.length * 3);
   for (let i = 0; i < sources.length; i++) {
-    snapshot[i * 2] = sources[i];
-    snapshot[i * 2 + 1] = readSource(sources[i]);
+    const source = sources[i];
+    snapshot[i * 3] = source;
+    // Read first: a Computed without sinks evaluates then, and its sources are the ones of this evaluation
+    snapshot[i * 3 + 1] = readSource(source);
+    snapshot[i * 3 + 2] = source instanceof Signal.Computed ? collectStates(source, [], new Set()) : undefined;
   }
 
   run.override = { value, sources: snapshot };
@@ -229,14 +235,55 @@ function setWritableComputed<Value>(run: WritableComputedRun<Value>, value: Valu
 }
 
 /**
- * Tells whether a signal of a snapshot holds another value than the one it held then.
+ * Collects the `Signal.State`s a Computed depends on, through the Computed it reads, each followed by its value.
  *
- * @param sources - The snapshot, `[signal, value, signal, value…]`.
+ * @param computed - The Computed, evaluated.
+ * @param states - The array collecting them, `[state, value, state, value…]`.
+ * @param seen - The signals already visited, a signal read through several Computed being collected once.
+ * @returns `states`.
+ */
+function collectStates(computed: Signal.Computed<unknown>, states: unknown[], seen: Set<unknown>): unknown[] {
+  const sources = Signal.subtle.introspectSources(computed);
+  for (let i = 0; i < sources.length; i++) {
+    const source = sources[i];
+    if (!seen.has(source)) {
+      seen.add(source);
+      source instanceof Signal.Computed ? collectStates(source, states, seen) : states.push(source, readSource(source));
+    }
+  }
+
+  return states;
+}
+
+/**
+ * Tells whether a signal of a snapshot holds another value than the one it held then. A Computed whose `Signal.State`s
+ * hold the same values counts as unchanged without reading it: without sinks it evaluates at every read, and a value
+ * it creates anew (an array it filters) is never the one it gave then.
+ *
+ * @param sources - The snapshot, `[signal, value, states, signal, value, states…]`, `states` being what
+ *   {@link collectStates} collects for a Computed, `undefined` for a `Signal.State`.
  * @returns `true` when one of the signals changed.
  */
 function haveChanged(sources: readonly unknown[]): boolean {
-  for (let i = 0; i < sources.length; i += 2) {
-    if (!Object.is(readSource(sources[i] as Signal.State<unknown> | Signal.Computed<unknown>), sources[i + 1])) {
+  for (let i = 0; i < sources.length; i += 3) {
+    const states = sources[i + 2] as readonly unknown[] | undefined;
+    if ((states === undefined || statesChanged(states)) && !Object.is(readSource(sources[i] as Signal.State<unknown> | Signal.Computed<unknown>), sources[i + 1])) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Tells whether a `Signal.State` collected by {@link collectStates} holds another value than the one it held then.
+ *
+ * @param states - The states, `[state, value, state, value…]`.
+ * @returns `true` when one of them changed.
+ */
+function statesChanged(states: readonly unknown[]): boolean {
+  for (let i = 0; i < states.length; i += 2) {
+    if (!Object.is(readSource(states[i] as Signal.State<unknown>), states[i + 1])) {
       return true;
     }
   }

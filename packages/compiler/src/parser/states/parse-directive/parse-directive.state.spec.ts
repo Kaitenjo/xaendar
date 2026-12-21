@@ -69,6 +69,18 @@ describe('parseDirective', () => {
     ];
     expect(() => new Parser('', tokens).parse()).toThrow('Unexpected token in directive');
   });
+
+  it.each([
+    ['@else', '<div @@dir(@else { x="2" })></div>', 'must follow the block of an @if or of an @else if'],
+    ['@else if', '<div @@dir(x="1" @else if (b) { x="2" })></div>', 'must follow the block of an @if or of an @else if'],
+    ['@else', '<div @@dir(@if (a) { x="1" } y="2" @else { x="2" })></div>', 'must follow the block of an @if or of an @else if'],
+    ['@case', '<div @@dir(@case (1) { x="2" })></div>', 'must be written inside the braces of a @switch'],
+    ['@default', '<div @@dir(@default { x="2" })></div>', 'must be written inside the braces of a @switch']
+  ])('rejects %s among the arguments, going on with no conditional binding, on the keyword', (keyword, template, reason) => {
+    const start = template.lastIndexOf(keyword);
+
+    expect(() => parse(template)).toThrow(expect.objectContaining({ detail: `${keyword} ${reason}`, span: { start, end: start + keyword.length + 1 } }));
+  });
 });
 
 describe('parseDirective type arguments', () => {

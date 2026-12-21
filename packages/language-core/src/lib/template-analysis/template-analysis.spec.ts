@@ -1,5 +1,7 @@
 import { TemplateError } from '@xaendar/compiler';
+import { readFileSync, rmSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { getTemplateHover } from '../template-hover/template-hover';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import { normalizeFileName } from '../utils/path/path.utils';
@@ -27,14 +29,38 @@ describe('analyzeTemplate', () => {
     expect(analysis!.imports.map(({ specifier, metadata }) => [specifier.local, metadata.className])).toEqual([['Child', 'Child'], ['Tooltip', 'Tooltip'], ['M', 'Media']]);
     expect(analysis!.metadatas.map(({ selector }) => selector)).toEqual(['my-child', 'tooltip', 'media']);
     expect(analysis!.typeCheck.text).toContain('(root.title) satisfies');
-    expect(analysis!.shimPath).toBe(`${project.path('src/app.ts')}.__typecheck__.ts`);
+    expect(analysis!.shimPath).toBe(`${project.path('src/app.ts')}.App.__typecheck__.ts`);
     expect(analysis!.languageService.getProgram()!.getSourceFile(analysis!.shimPath)).toBeDefined();
     expect([...analysis!.dependencies].sort()).toEqual([
       normalizeFileName(project.path('src/app.ts')),
       normalizeFileName(project.path('src/child.ts')),
+      // The base class of Child, whose events it inherits
+      normalizeFileName(project.path('src/child-base.ts')),
+      // The template of Child, whose parts the exportparts of the template read
+      normalizeFileName(project.path('src/child.html')),
       normalizeFileName(project.path('src/directives.ts')),
       normalizeFileName(project.path('stubs/core.ts'))
     ].sort());
+  }, TIMEOUT);
+
+  it('lists no template for a component of a compiled library or one without a template', async () => {
+    project.write('src/plain.ts', 'import { WebComponent } from \'@xaendar/core\';\n@WebComponent({ selector: \'plain-button\', extends: \'button\' })\nexport class PlainButton extends HTMLButtonElement {}\n');
+    project.write('node_modules/@acme/parts/package.json', JSON.stringify({ name: '@acme/parts', exports: { '.': { types: './public-api.d.ts' } }, xaendar: { manifest: './xaendar-manifest.json' } }));
+    project.write('node_modules/@acme/parts/public-api.d.ts', 'export declare class Badge {}\n');
+    project.write('node_modules/@acme/parts/xaendar-manifest.json', JSON.stringify({
+      schemaVersion: 1, name: '@acme/parts', version: '1.0.0', xaendar: '1.0.0', ssr: false, selectors: ['parts-badge'],
+      exports: { '.': { Badge: 'public-api#Badge' } },
+      declarations: { 'public-api#Badge': { type: 'component', className: 'Badge', selector: 'parts-badge', module: '.', types: './public-api.d.ts', inputs: [], events: [] } }
+    }));
+    try {
+      const { analysis } = await project.analyze('@import { PlainButton } from \'./plain\';\n@import { Badge } from \'@acme/parts\';\n<button is="plain-button"></button><parts-badge></parts-badge>');
+
+      expect(analysis!.metadatas.map(({ selector }) => selector)).toEqual(['plain-button', 'parts-badge']);
+      expect([...analysis!.dependencies].filter(path => path.endsWith('.html'))).toEqual([]);
+    } finally {
+      // The other specs list the components of the project
+      rmSync(project.path('src/plain.ts'));
+    }
   }, TIMEOUT);
 
   it('finds the components and the directives of a scope by their qualified selector, reporting a scope that cannot be read', async () => {
@@ -56,6 +82,15 @@ describe('analyzeTemplate', () => {
 
     expect(analysis!.typeCheck.text).toContain('root.history;');
     expect(analysis!.dependencies.has(normalizeFileName(project.path('src/child-base.ts')))).toBe(true);
+  }, TIMEOUT);
+
+  it('imports a component exported as default, or under another name, by the name it is exported as', async () => {
+    project.write('src/defaults.ts', 'export default class Defaulted { title = \'\'; }\nclass Renamed { title = \'\'; }\nexport { Renamed as Other };\n');
+    const { analysis } = await analyzeTemplate(project.path('src/defaults.html'), '{ title }', new Map([[project.path('src/defaults.ts'), ['Defaulted', 'Renamed']]]));
+    const shim = analysis!.languageService.getProgram()!.getSourceFile(analysis!.shimPath)!;
+
+    expect(shim.text).toContain('import { default as Defaulted, Other as Renamed } from \'./defaults\';');
+    expect(analysis!.languageService.getSemanticDiagnostics(analysis!.shimPath)).toEqual([]);
   }, TIMEOUT);
 
   it('types the @let with the value of their expression, the ones reading a signal member of the component or a reactive import too', async () => {
@@ -107,7 +142,7 @@ describe('analyzeTemplate', () => {
     const { analysis } = await analyzeTemplate(path, '<b>{ title }</b>', components);
 
     const completion = await analyzeCompletionTemplate(path, '<b>{ items }</b>', components);
-    expect(completion!.shimPath).toBe(`${project.path('src/app.ts')}.__completion__.ts`);
+    expect(completion!.shimPath).toBe(`${project.path('src/app.ts')}.App.__completion__.ts`);
     expect(completion!.typeCheck.text).toContain('root.items');
     expect(analysis!.languageService.getProgram()!.getSourceFile(analysis!.shimPath)!.text).toContain('root.title');
     expect((await analyzeTemplate(path, '<div>', components)).analysis).toBe(analysis);
@@ -134,7 +169,10 @@ describe('analyzeTemplate', () => {
     project.write('src/shadowing.ts', 'export class Shadowing { history = 1; }\n');
     const components = new Map([[project.path('src/shadowing.ts'), ['Shadowing']]]);
 
-    expect((await analyzeTemplate(project.path('src/ssr/a.html'), 'a', components)).analysis).toMatchObject({ ssr: true, shadowingMembers: ['history'] });
+    const { analysis } = await analyzeTemplate(project.path('src/ssr/a.html'), 'a', components);
+
+    expect(analysis!.ssr).toBe(true);
+    expect(analysis!.shadowingMembers).toEqual(expect.arrayContaining(['history', 'focus']));
     expect((await analyzeTemplate(project.path('src/b.html'), 'a', components)).analysis!.ssr).toBeUndefined();
   });
 
@@ -203,6 +241,61 @@ describe('analyzeTemplate', () => {
     const { analysis } = await project.analyze('@import { default as Child } from \'./child\';');
 
     expect(analysis!.imports.map(({ metadata }) => metadata.className)).toEqual(['Child']);
+  }, TIMEOUT);
+
+  it('keeps the analyses made before a change of the tsconfig.json working once a template is analyzed with the new options', async () => {
+    const original = readFileSync(project.path('tsconfig.json'), 'utf8');
+    try {
+      const { analysis } = await project.analyze('<p>{ title }</p>');
+      const config = JSON.parse(original);
+      config.compilerOptions.noUnusedLocals = true;
+      project.write('tsconfig.json', JSON.stringify(config));
+      const { analysis: next } = await analyzeTemplate(project.path('src/other.html'), '<p>{ title }</p>', new Map([[project.path('src/app.ts'), ['App']]]));
+
+      expect(next!.languageService.getProgram()!.getCompilerOptions().noUnusedLocals).toBe(true);
+      expect(getTemplateHover(analysis!, 6)?.contents).toContain('title');
+    } finally {
+      project.write('tsconfig.json', original);
+    }
+  }, TIMEOUT);
+
+  it('reads again the inputs and the events a component inherits once the file of its base class is invalidated', async () => {
+    const original = readFileSync(project.path('src/child-base.ts'), 'utf8');
+    const events = async () => [...(await project.analyze('@import { Child } from \'./child\';\n<my-child label="a"></my-child>')).analysis!.metadatas[0].events.keys()];
+    try {
+      expect(await events()).not.toContain('bumped');
+      project.write('src/child-base.ts', original.replace('export class ChildBase {', 'export class ChildBase {\n  @Event() accessor bumped!: Output<void>;'));
+      invalidateTemplateMetadata(project.path('src/child-base.ts'));
+
+      expect(await events()).toContain('bumped');
+    } finally {
+      project.write('src/child-base.ts', original);
+      invalidateTemplateMetadata(project.path('src/child-base.ts'));
+    }
+  }, TIMEOUT);
+
+  it('resolves an import of a folder to its index file', async () => {
+    project.write('src/units/index.ts', 'export const UNIT = \'kg\';\n');
+    const { analysis } = await project.analyze('@import { UNIT } from \'./units\';\n<p>{ UNIT }</p>');
+
+    expect(analysis!.errors).toEqual([]);
+    expect(analysis!.symbols).toEqual([expect.objectContaining({ local: 'UNIT', modulePath: normalizeFileName(project.path('src/units/index.ts')) })]);
+  }, TIMEOUT);
+
+  it('resolves the imports with the options of the tsconfig.json once it changes, e.g. a paths alias added', async () => {
+    const original = readFileSync(project.path('tsconfig.json'), 'utf8');
+    project.write('lib2/thing.ts', 'export const THING = 1;\n');
+    const source = '@import { THING } from \'@lib2/thing\';\n<p>{ THING }</p>';
+    try {
+      expect((await project.analyze(source)).analysis!.errors.map(({ message }) => message)).toEqual(['Cannot find module "@lib2/thing"']);
+      const config = JSON.parse(original);
+      config.compilerOptions.paths['@lib2/*'] = ['./lib2/*'];
+      project.write('tsconfig.json', JSON.stringify(config));
+
+      expect((await project.analyze(source)).analysis!.errors).toEqual([]);
+    } finally {
+      project.write('tsconfig.json', original);
+    }
   }, TIMEOUT);
 });
 

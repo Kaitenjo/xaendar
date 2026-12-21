@@ -3,6 +3,7 @@ import { _runBinding, createEffect } from '../../models/effect/effect';
 import type { BindingSite } from '../../types/binding-site.type';
 import type { _Context } from '../../types/context.type';
 import type { EffectCallback } from '../../types/effect-callback.type';
+import { getActiveRuntime } from '../../utils/active-runtime/active-runtime.util';
 import { addCleanup, bindingsBase } from '../../utils/context/context.util';
 import { EffectOptions } from '../types/effect-options.type';
 
@@ -44,6 +45,10 @@ import { EffectOptions } from '../types/effect-options.type';
  * effects running in another one, and the effect keeps re-running when its
  * dependencies change.
  *
+ * On the server, while the code of a component runs (see `_ComponentRuntime`), the runtime of the page creates no
+ * effect, as for `CustomElement.effect`: `fn` never runs and the disposer does nothing, so that nothing watches the
+ * signals of a request once its page is written.
+ *
  * @param fn - The side-effectful function to run. Any Signal read inside it
  *   is tracked as a dependency.
  * @param options - The hooks called around each run and on disposal.
@@ -51,8 +56,8 @@ import { EffectOptions } from '../types/effect-options.type';
  * @throws The exception thrown by `fn` on the initial execution.
  */
 export function effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction {
-  const effect = createEffect(fn, options);
-  return () => effect.dispose();
+  const disposer = (getActiveRuntime()?.effect ?? createEffect)(fn, options);
+  return typeof disposer === 'function' ? disposer : () => disposer.dispose();
 }
 
 /**

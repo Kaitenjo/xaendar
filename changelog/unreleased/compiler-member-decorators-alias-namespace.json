@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "The decorators of `@xaendar/core` imported under another name (`Property as Prop`, `Event as Ev`) or through a namespace (`@xd.Property()`) are now recognized, so the component keeps its inputs, events and content templates instead of having its inputs bound as attributes without any error.",
+  "it": "I decorator di `@xaendar/core` importati con un altro nome (`Property as Prop`, `Event as Ev`) o tramite un namespace (`@xd.Property()`) ora vengono riconosciuti, quindi il componente mantiene input, eventi e content template invece di avere i suoi input collegati come attributi senza alcun errore."
+}

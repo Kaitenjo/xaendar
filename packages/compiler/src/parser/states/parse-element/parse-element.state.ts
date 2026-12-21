@@ -1,6 +1,11 @@
-import { describeInvalidScopeName, isValidCustomElementName } from '@xaendar/internals';
+import { describeInvalidScopeName, isRawTextElement, isValidCustomElementName, isVoidElement } from '@xaendar/internals';
 import type { Function, NoArgsFunction } from '@xaendar/types';
 import { TokenType } from '../../../lexer/types/token-type.enum';
+import type { AttributeToken } from '../../../lexer/types/tokens/attribute-token.type';
+import type { CaseToken } from '../../../lexer/types/tokens/case-token.type';
+import type { DefaultToken } from '../../../lexer/types/tokens/default-token.type';
+import type { ElseIfToken } from '../../../lexer/types/tokens/else-if-token.type';
+import type { ElseToken } from '../../../lexer/types/tokens/else-token.type';
 import type { TagCloseNameToken } from '../../../lexer/types/tokens/tag-close-name-token.type';
 import { TagOpenNameToken } from '../../../lexer/types/tokens/tag-open-name-token.type';
 import { ParserCursor } from '../../models/parser-cursor/parser-cursor.model';
@@ -21,28 +26,32 @@ import type { StyleBindingNode } from '../../types/nodes/style-binding-node.type
 import type { TemplateDeclarationNode } from '../../types/nodes/template-declaration-node.type';
 import type { TemplateNode } from '../../types/nodes/template-node.type';
 import { readsContentAsText } from '../../../generator/utils/text-separators/text-separators.utils';
+import type { ElementNamespace } from '../../../types/element-namespace.type';
 import type { Span } from '../../../types/span.type';
-import { getChildrenNamespace, getElementNamespace } from '../../../utils/element-namespace/element-namespace.utils';
+import { getChildrenNamespace, getElementNamespace, readTagName } from '../../../utils/element-namespace/element-namespace.utils';
 import { splitScopedSelector } from '../../../utils/element-selector/element-selector.utils';
 import { isStructuralElement } from '../../utils/scope-declarations/scope-declarations.utils';
+import { assertI18nMessage, takeI18n } from '../../utils/i18n-marker/i18n-marker.utils';
 import { assertStandardTemplate, serializeTemplateContent } from '../../utils/template-content/template-content.utils';
 import { parseTemplateParameters } from '../../utils/template-parameters/template-parameters.utils';
 import { parseTypeArguments } from '../../utils/type-arguments/type-arguments.utils';
-import { assertUniqueAttributes, assertUniqueInBranches } from '../../utils/unique-attributes/unique-attributes.utils';
-import { parseAttribute } from '../parse-attribute/parse-attribute.state';
+import { assertUniqueAttributes, assertUniqueInBranches, readAttributeName } from '../../utils/unique-attributes/unique-attributes.utils';
+import { assertAttributeCase, parseAttribute } from '../parse-attribute/parse-attribute.state';
 import { isStylingBinding, parseStylingBinding, pushStylingBinding } from '../parse-class-binding/parse-class-binding.state';
 import { parseConditionalBinding } from '../parse-conditional-binding/parse-conditional-binding.state';
 import { parseDirective } from '../parse-directive/parse-directive.state';
 import { parseElementRef } from '../parse-element-ref/parse-element-ref.state';
 import { parseEvent } from '../parse-event/parse-event.state';
+import { parseOrphanElse } from '../parse-if/parse-if.state';
 import { parseStructuralDirective } from '../parse-structural-directive/parse-structural-directive.state';
+import { parseOrphanCase } from '../parse-switch/parse-switch.state';
 import { parseTemplateDeclaration } from '../parse-template-declaration/parse-template-declaration.state';
 import { isTwoWayBinding, parseTwoWayBinding } from '../parse-two-way-binding/parse-two-way-binding.state';
 
 /**
  * The nodes the HTML rendered on the server marks with comments: the blocks and the `@render`s.
  */
-const MARKED_NODES: ReadonlySet<ASTNodeType> = new Set([ASTNodeType.If, ASTNodeType.For, ASTNodeType.Switch, ASTNodeType.Hydrate, ASTNodeType.Client, ASTNodeType.Try, ASTNodeType.Defer, ASTNodeType.Render]);
+const MARKED_NODES: ReadonlySet<ASTNodeType> = new Set([ASTNodeType.If, ASTNodeType.For, ASTNodeType.Switch, ASTNodeType.Hydrate, ASTNodeType.Client, ASTNodeType.Try, ASTNodeType.Defer, ASTNodeType.Await, ASTNodeType.Render]);
 
 /**
  * Parses a TAG_OPEN_NAME token and the subsequent element ref or declaration of a template, attributes, class bindings,
@@ -57,13 +66,17 @@ const MARKED_NODES: ReadonlySet<ASTNodeType> = new Set([ASTNodeType.If, ASTNodeT
  * @param token - The TAG_OPEN_NAME token containing the tag name, and the text of the type arguments if the element declares them.
  * @returns The parsed `ElementNode`, or `TemplateNode` for a `<template>` declaring a template.
  * The `is` attribute of a customized built-in element (`<button is="copy-button">`) is taken out of the attributes into
- * `ElementNode.is` (see {@link takeIs}).
+ * `ElementNode.is` (see {@link takeIs}), and the `i18n` and `i18n.<attribute>` attributes marking a message into
+ * `ElementNode.i18n` and `ElementNode.i18nAttributes` (see `takeI18n`).
  *
- * @throws If the element is a `<script>` or a `<style>` (see {@link assertAllowedTag}), an attribute, a class or a
- *   directive is bound more than once, the element declares more than one element ref
+ * @throws If the element is a `<script>` or a `<style>` (see {@link assertAllowedTag}), an attribute names `class`,
+ *   `style`, `part` or `attr.` with upper-case letters (but on a `<template>` declaring a template, see
+ *   `assertAttributeCase`), an attribute, a class or a directive is bound more than once, the element declares more
+ *   than one element ref
  *   or one it may not render, a `<template>` declaring a template declares anything but its name and its parameters, a
  *   standard `<template>` declares a shadow root or its content binds anything, the `is` attribute is not a static
- *   custom element name on a native element, or the element is not closed correctly.
+ *   custom element name on a native element, an `i18n` marker is invalid (see `takeI18n`) or its content is not a message
+ *   (see `assertI18nMessage`), or the element is not closed correctly.
  */
 export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, token: TagOpenNameToken): MaybeASTNodeWithSpan<ElementNode> | MaybeASTNodeWithSpan<TemplateNode> {
   cursor.advance();
@@ -74,6 +87,9 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const nameSpan = scope === undefined ? writtenSpan : { start: writtenSpan.start + scope.length + 1, end: writtenSpan.end };
   const scopeSpan = scope === undefined ? undefined : { start: writtenSpan.start, end: writtenSpan.start + scope.length };
   assertAllowedTag(tagName, nameSpan);
+  assertParsedAsWritten(tagName, cursor, nameSpan);
+  assertTemplateCase(tagName, cursor.namespace, nameSpan);
+  assertTagCase(tagName, cursor.namespace, nameSpan);
   if (scope !== undefined) {
     assertScopedTag(scope, tagName, scopeSpan!, nameSpan);
   }
@@ -86,6 +102,8 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const conditionalBindings = new Array<ConditionalBindingNode>();
   const directives = new Array<DirectiveNode>();
   const structuralDirectives = new Array<StructuralDirectiveNode>();
+  // The attributes of a `<template>`, which may declare a template after them: their names are checked once it is known
+  const templateAttributes = new Array<AttributeToken>();
   let ref: ElementRefNode | undefined;
   let declaration: TemplateDeclarationNode | undefined;
   // The text of the parameters of a template, declared by a `<template>` after its name
@@ -111,6 +129,12 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
         break;
 
       case TokenType.ATTRIBUTE:
+        if (tagName === 'template') {
+          templateAttributes.push(token);
+        } else {
+          assertAttributeCase(cursor, token);
+        }
+
         if (isTwoWayBinding(token)) {
           const { attribute, event } = parseTwoWayBinding(cursor, parseNode, token);
           attributes.push(attribute);
@@ -128,7 +152,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
       
       case TokenType.IF:
       case TokenType.SWITCH:
-        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token));
+        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token, true));
         break;
 
       case TokenType.DIRECTIVE:
@@ -144,13 +168,29 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
     }
   }
 
+  /*
+    The static attributes of a template, which only a `<template>` declares, are the keys of a record of JavaScript (see
+    `ContentTemplate`), which no browser parses: named in any case, like the ones of a custom element, which may be inputs
+  */
+  if (!declaration) {
+    for (let i = 0; i < templateAttributes.length; i++) {
+      assertAttributeCase(cursor, templateAttributes[i]);
+    }
+  }
+
   const is = takeIs(tagName, attributes, conditionalBindings);
-  assertUniqueAttributes(attributes, conditionalBindings, isValidCustomElementName(is?.value ?? tagName, false) ? writtenAttributeKey : nativeAttributeKey, name => `Attribute "${name}" is bound more than once on <${tagName}>`);
+  const { i18n, i18nAttributes } = takeI18n(tagName, attributes, conditionalBindings);
+  const keyOf = declaration || isValidCustomElementName(is?.value ?? tagName, false) ? writtenAttributeKey : nativeAttributeKey;
+  // Named as written: the key of an attribute of a native element is in lower case
+  assertUniqueAttributes(attributes, conditionalBindings, keyOf, (_key, attribute) => `Attribute "${keyOf === writtenAttributeKey ? attribute.name : attribute.attribute ?? attribute.name}" is bound more than once on <${tagName}>`);
   assertUniqueClassBindings(classBindings, conditionalBindings, tagName);
   assertUniqueStyleBindings(styleBindings, conditionalBindings, tagName);
   assertUniquePartBindings(partBindings, conditionalBindings, tagName);
   assertUniqueDirectives(tagName, directives, conditionalBindings, branch => branch.directives);
   assertUniqueDirectives(tagName, structuralDirectives, conditionalBindings, branch => branch.structuralDirectives);
+  if (tagName === 'annotation-xml' && getElementNamespace(tagName, cursor.namespace) === 'mathml') {
+    assertStaticEncoding(attributes, conditionalBindings);
+  }
 
   // The type arguments follow the tag name, after the `(` opening them
   const typeArguments = token.parts[1] === undefined ? undefined : parseTypeArguments(token.parts[1], nameSpan.end + 1);
@@ -197,12 +237,21 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
       node.scopeSpan = scopeSpan;
     }
 
+    // Markers of messages, taken out of the attributes: no later stage sees them as attributes or inputs
+    if (i18n) {
+      node.i18n = i18n;
+    }
+
+    if (i18nAttributes) {
+      node.i18nAttributes = i18nAttributes;
+    }
+
     if (ref) {
       assertNameableElement(node, ref);
       node.ref = ref;
     }
 
-    if (tagName === 'template') {
+    if (tagName === 'template' && cursor.namespace === 'html') {
       assertStandardTemplate(node);
     }
   }
@@ -211,14 +260,28 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   switch (peekedTokenType) {
     // Consume TAG_OPEN_END if present: <div>
     case TokenType.TAG_OPEN_END:
+      assertNotVoid(tagName, cursor.namespace, nameSpan);
       cursor.advance();
       break;
 
     // Handle self-closing tags: <div />
     case TokenType.TAG_SELF_CLOSE:
       cursor.advance();
-      setTemplateContent(node);
+      setTemplateContent(node, cursor.namespace);
+      if (i18n) {
+        assertI18nMessage(tagName, node.children, i18n);
+      }
+
       return node;
+
+    // A keyword going on with a block, among attributes where no conditional binding goes on with it
+    case TokenType.ELSE:
+    case TokenType.ELSE_IF:
+      return parseOrphanElse(cursor, parseNode, cursor.peek<ElseToken | ElseIfToken>());
+
+    case TokenType.CASE:
+    case TokenType.DEFAULT:
+      return parseOrphanCase(cursor, parseNode, cursor.peek<CaseToken | DefaultToken>());
 
     default:
       throw new Error(`Unexpected token ${TokenType[peekedTokenType]}`);
@@ -228,7 +291,18 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const { children } = node;
   const parentNamespace = cursor.namespace;
   const namespace = getElementNamespace(tagName, parentNamespace);
-  cursor.namespace = getChildrenNamespace(tagName, namespace);
+  const { parentTag, markupAncestor, inDeclaredTemplate } = cursor;
+  cursor.namespace = getChildrenNamespace(tagName, namespace, attributes);
+  cursor.parentTag = tagName;
+  // An <mglyph> stays the ancestor below a <select> written in it: nothing below it is read as HTML
+  if (readsRawTextAsMarkup(tagName, namespace) && (markupAncestor === undefined || markupAncestor === 'select')) {
+    cursor.markupAncestor = tagName;
+  }
+
+  if (node.type === ASTNodeType.Template) {
+    cursor.inDeclaredTemplate = true;
+  }
+
   while (!isTagClose(cursor, tagName, written)) {
     const child = parseNode();
     if (child) {
@@ -237,8 +311,19 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   }
 
   cursor.namespace = parentNamespace;
+  cursor.parentTag = parentTag;
+  cursor.markupAncestor = markupAncestor;
+  cursor.inDeclaredTemplate = inDeclaredTemplate;
   if (namespace === 'html' && readsContentAsText(tagName)) {
     assertTextContent(tagName, children);
+    if (inDeclaredTemplate && isRawTextElement(tagName) && children.some(child => child.type === ASTNodeType.Interpolation)) {
+      // Where a @render writes the template is not known here: below a <select>, the browser reads this text as markup
+      throw new Error(`<${tagName}> cannot hold an interpolation inside a <template>: a @render may write it where the parser of the browser reads its content as markup, as below a <select>, so its value would be elements of the page. Write the element where it is shown`, { cause: nameSpan });
+    }
+  }
+
+  if (i18n) {
+    assertI18nMessage(tagName, children, i18n);
   }
 
   // Consume closing tag </div>
@@ -247,14 +332,30 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const closeSpan = cursor.findSpan(closing.parts[0], closing.span.start);
   // `</legacy:acme-button>` closes the element too: the span is the one of the tag name
   node.closeNameSpan = closing.parts[0] === tagName ? closeSpan : { start: closeSpan.end - tagName.length, end: closeSpan.end };
-  setTemplateContent(node);
+  setTemplateContent(node, cursor.namespace);
 
   return node;
 }
 
+
+/**
+ * Rejects an end tag closing no element: the elements of a template close in the order they are opened, each with
+ * the end tag named like it.
+ *
+ * @param _cursor - The parser cursor (unused).
+ * @param _parseNode - The child parser (unused).
+ * @param token - The TAG_CLOSE_NAME token.
+ * @throws Always, on the end tag.
+ */
+export function parseOrphanEndTag(_cursor: ParserCursor, _parseNode: NoArgsFunction<ASTNode | undefined>, token: TagCloseNameToken): never {
+  const [name] = token.parts;
+  throw new Error(`</${name}> closes no element: no <${name}> is open where it is written`, { cause: token.span });
+}
 /**
  * Ensures an element can be written in a template: a `<script>` or a `<style>` cannot, wherever it is (in an `<svg>`, in
- * the content of a standard `<template>`), with any case, since HTML and SVG run and apply them alike.
+ * the content of a standard `<template>`), with any case, since HTML and SVG run and apply them alike, nor a
+ * `<plaintext>`, which the parser of the browser never closes: whatever follows its start tag in the HTML of the server
+ * would be its text, the rest of the page included.
  *
  * N.B. The code of a component goes in its class and its styles in its stylesheet: a `<script>` in a template runs code
  * the compiler does not check, and its bindings, or the ones of a `<style>`, would write code or styles from the values
@@ -262,7 +363,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
  *
  * @param tagName - The tag name of the element.
  * @param nameSpan - The span of the tag name.
- * @throws If the element is a `<script>` or a `<style>`.
+ * @throws If the element is a `<script>`, a `<style>` or a `<plaintext>`.
  */
 function assertAllowedTag(tagName: string, nameSpan: Span): void {
   switch (tagName.toLowerCase()) {
@@ -271,55 +372,224 @@ function assertAllowedTag(tagName: string, nameSpan: Span): void {
 
     case 'style':
       throw new Error(`<${tagName}> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)`, { cause: nameSpan });
+
+    case 'plaintext':
+      throw new Error(`<${tagName}> cannot be written in a template: the parser of the browser never closes it, reading as its text whatever follows it, the rest of the page included. Show a preformatted text with <pre>`, { cause: nameSpan });
   }
 }
 
 /**
- * Ensures the content of an element the HTML parser reads as text (`<textarea>`, `<title>`, the raw text elements)
- * holds no block, `@render` or element with a structural directive: the comments marking them in the HTML rendered on
- * the server would be text there, shown and submitted, and the browser would find none of them to hydrate.
+ * Tells whether the parser of the browser reads the raw text elements below an element as markup: inside a `<select>`
+ * it ignores their start tag, and below an `<mglyph>` or an `<malignmark>`, which it keeps in MathML where the compiler
+ * creates HTML, they are elements as any other.
+ *
+ * @param tagName - The tag name of the element.
+ * @param namespace - The namespace of the element.
+ * @returns `true` for such an element.
+ */
+function readsRawTextAsMarkup(tagName: string, namespace: ElementNamespace): boolean {
+  const name = tagName.toLowerCase();
+  return name === 'mglyph' || name === 'malignmark' || (name === 'select' && namespace === 'html');
+}
+
+/**
+ * Ensures the parser of the browser reads an element where it is written as the compiler does: the server writes the
+ * text of a raw text element (`<xmp>`, `<iframe>`, `<noembed>`, `<noframes>`) as it is, only its end tag neutralized,
+ * which is safe only where the browser reads that text as text.
+ *
+ * N.B. Deliberate: these are refused rather than rendered. An `<svg>` inside MathML and a `<math>` inside SVG are
+ * elements of the namespace around them for the browser, so the elements the compiler takes for their HTML integration
+ * points hold no HTML, and a raw text element below them, a `<select>`, an `<mglyph>` or an `<malignmark>` is parsed as
+ * markup: a value interpolated in it would be elements of the page. Do not accept them.
+ *
+ * @param tagName - The name of the tag.
+ * @param cursor - The cursor, holding the namespace and the elements the element is written in.
+ * @param nameSpan - The span of the tag name.
+ * @throws If the element is a `<math>` in SVG content, an `<svg>` in MathML content out of an `<annotation-xml>`, a
+ *   custom element in SVG or MathML content or below an `<mglyph>` or an `<malignmark>`, or a raw text element below
+ *   a `<select>`, an `<mglyph>` or an `<malignmark>`.
+ */
+function assertParsedAsWritten(tagName: string, cursor: ParserCursor, nameSpan: Span): void {
+  const { namespace, parentTag, markupAncestor } = cursor;
+  const name = tagName.toLowerCase();
+  if (namespace === 'svg' && name === 'math') {
+    throw new Error(`<${tagName}> cannot be written inside SVG content: the parser of the browser reads it as an SVG element, not as MathML. Write it inside a <foreignObject>`, { cause: nameSpan });
+  }
+
+  if (namespace === 'mathml' && name === 'svg' && parentTag !== 'annotation-xml') {
+    throw new Error(`<${tagName}> cannot be written inside MathML content: the parser of the browser reads it as a MathML element, not as SVG. Write it inside an <annotation-xml>`, { cause: nameSpan });
+  }
+
+  // The server writes the shadow root of a component where its tag stands: there the browser reads it, and the raw
+  // text elements of its template, as elements of SVG or MathML, whose text is markup
+  if ((namespace !== 'html' || (markupAncestor !== undefined && markupAncestor !== 'select')) && isValidCustomElementName(name, false)) {
+    throw new Error(`<${tagName}> cannot be written inside ${namespace === 'html' ? `<${markupAncestor}>` : namespace === 'svg' ? 'SVG content' : 'MathML content'}: the parser of the browser creates no custom element there, and reads what the server writes for it as markup. Write it inside an element whose content is HTML, as a <foreignObject>`, { cause: nameSpan });
+  }
+
+  if (markupAncestor !== undefined && namespace === 'html' && isRawTextElement(name)) {
+    throw new Error(`<${tagName}> cannot be written inside <${markupAncestor}>: the parser of the browser reads its content as markup there, not as text, so a value interpolated in it would be elements of the page. Write it out of the <${markupAncestor}>`, { cause: nameSpan });
+  }
+}
+
+/**
+ * Ensures a `<template>` of HTML is written in lower case: the parser of the browser reads a `<TEMPLATE>` as a
+ * `<template>`, its children as its content, while the browser would create an element holding them, never checked as
+ * the content of a `<template>`.
+ *
+ * @param tagName - The name of the tag.
+ * @param parentNamespace - The namespace of the element holding it.
+ * @param nameSpan - The span of the tag name.
+ * @throws If the tag names a `<template>` in another case.
+ */
+function assertTemplateCase(tagName: string, parentNamespace: ElementNamespace, nameSpan: Span): void {
+  if (tagName !== 'template' && tagName.toLowerCase() === 'template' && getElementNamespace(tagName, parentNamespace) === 'html') {
+    throw new Error(`<${tagName}> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case`, { cause: nameSpan });
+  }
+}
+
+/**
+ * Ensures a tag names an element as the parser of the browser names it: in lower case, but for the SVG elements holding
+ * upper-case letters (`clipPath`, `foreignObject`…), since the browser gives this name to the element the server writes,
+ * while the code rendering the template creates the element as written (a `<DIV>` would be an element no style, query or
+ * hydration finds as a `<div>`, an `<SVG>` an HTML element drawing nothing).
+ *
+ * @param tagName - The name of the tag.
+ * @param parentNamespace - The namespace of the element holding it.
+ * @param nameSpan - The span of the tag name.
+ * @throws If the tag names the element otherwise.
+ */
+function assertTagCase(tagName: string, parentNamespace: ElementNamespace, nameSpan: Span): void {
+  const name = readTagName(tagName, parentNamespace);
+  if (name !== tagName) {
+    throw new Error(`<${tagName}> is read by the parser of the browser as <${name}>: write <${name}>`, { cause: nameSpan });
+  }
+}
+
+/**
+ * Ensures the `encoding` of an `<annotation-xml>` is static: it decides whether the parser of the browser reads its
+ * content as HTML or as MathML (see `getChildrenNamespace`), when it parses the HTML of the server, while the code
+ * rendering the template creates the content in a namespace chosen when the template is compiled.
+ *
+ * @param attributes - The attributes of the element.
+ * @param conditionalBindings - The conditional bindings of the element, whose branches cannot write `encoding`.
+ * @throws If `encoding` is bound, or written by a branch.
+ */
+function assertStaticEncoding(attributes: readonly AttributeNode[], conditionalBindings: readonly ConditionalBindingNode[]): void {
+  const bound = attributes.find(attribute => isEncoding(attribute) && typeof attribute.value !== 'string') ?? findBranchEncoding(conditionalBindings);
+  if (bound) {
+    throw new Error('The encoding of an <annotation-xml> decides whether the browser reads its content as HTML or as MathML: write it as a static attribute, e.g. encoding="text/html"', { cause: bound.span });
+  }
+}
+
+/**
+ * Finds the `encoding` a branch of the conditional bindings of an element writes, nested branches included.
+ *
+ * @param conditionalBindings - The conditional bindings of the element, or of a branch.
+ * @returns The attribute, `undefined` when no branch writes one.
+ */
+function findBranchEncoding(conditionalBindings: readonly ConditionalBindingNode[]): AttributeNode | undefined {
+  for (let i = 0; i < conditionalBindings.length; i++) {
+    const { branches } = conditionalBindings[i];
+    for (let j = 0; j < branches.length; j++) {
+      const encoding = branches[j].attributes.find(isEncoding) ?? findBranchEncoding(branches[j].conditionalBindings);
+      if (encoding) {
+        return encoding;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Tells whether an attribute writes the `encoding` of an element, its name in any case, `attr.` included.
+ *
+ * @param attribute - The attribute.
+ * @returns `true` for `encoding`.
+ */
+function isEncoding({ name, attribute }: AttributeNode): boolean {
+  return (attribute ?? name).toLowerCase() === 'encoding';
+}
+
+/**
+ * Ensures an element holding content is no void element of HTML (`<br>`, `<input>`, `<img>`…), which holds none: the
+ * browser would get the content inside it, never shown, while the server writes no end tag for it, so that the parser
+ * of the page puts the content beside it.
+ *
+ * @param tagName - The name of the tag.
+ * @param parentNamespace - The namespace of the element holding it.
+ * @param nameSpan - The span of the tag name.
+ * @throws If the element is void.
+ */
+function assertNotVoid(tagName: string, parentNamespace: ElementNamespace, nameSpan: Span): void {
+  if (getElementNamespace(tagName, parentNamespace) === 'html' && isVoidElement(tagName)) {
+    throw new Error(`<${tagName}> is a void element, which holds no content: close it with />, as <${tagName} />`, { cause: nameSpan });
+  }
+}
+
+/**
+ * Ensures the content of an element the HTML parser reads as text (`<textarea>`, `<title>`, the raw text elements, a
+ * `<noscript>` in the browser running the scripts) holds only text and interpolations: the comments marking a block, a
+ * `@render` or an element with a structural directive in the HTML rendered on the server would be text there, shown and
+ * submitted, and so would the tags of an element, where the template renders the element, which hydration would find
+ * nowhere.
  *
  * @param tagName - The tag name of the element.
  * @param children - The nodes of its content.
- * @throws If one of the nodes is a block, a `@render` or an element with a structural directive.
+ * @throws If one of the nodes is a block, a `@render` or an element.
  */
 function assertTextContent(tagName: string, children: readonly ASTNode[]): void {
-  const block = children.find(child => MARKED_NODES.has(child.type) || (child.type === ASTNodeType.Element && isStructuralElement(child)));
-  if (block) {
-    throw new Error(`A block, a @render or an element with a structural directive cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`, { cause: block.span });
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (MARKED_NODES.has(child.type) || (child.type === ASTNodeType.Element && isStructuralElement(child))) {
+      throw new Error(`A block, a @render or an element with a structural directive cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`, { cause: child.span });
+    }
+
+    if (child.type === ASTNodeType.Element) {
+      throw new Error(`<${child.tagName}> cannot be written inside <${tagName}>, whose content the HTML parser reads as text: its tags would be text in the HTML of the server. Write text and interpolations only`, { cause: child.nameSpan });
+    }
   }
 }
 
 /**
  * Sets the HTML of the content of a standard `<template>` element, once its children are parsed (see
- * `ElementNode.content`): any other node is left as it is.
+ * `ElementNode.content`): any other node is left as it is. A `<template>` of an `<svg>` or of a `<math>` is an element
+ * of that namespace, which has no content: the browser parses its children as the ones of any element, and so they
+ * render.
  *
  * @param node - The node parsed.
+ * @param namespace - The namespace of the node.
  * @throws If the content of a standard `<template>` binds anything (see `serializeTemplateContent`).
  */
-function setTemplateContent(node: MaybeASTNodeWithSpan<ElementNode> | MaybeASTNodeWithSpan<TemplateNode>): void {
-  if (node.type === ASTNodeType.Element && node.tagName === 'template') {
+function setTemplateContent(node: MaybeASTNodeWithSpan<ElementNode> | MaybeASTNodeWithSpan<TemplateNode>, namespace: ElementNamespace): void {
+  if (node.type === ASTNodeType.Element && node.tagName === 'template' && namespace === 'html') {
     node.content = serializeTemplateContent(node.children);
   }
 }
 
 /**
  * Takes the `is` attribute of a customized built-in element out of the attributes of an element (see `ElementNode.is`):
- * it names the component the element is, and decides its class when it is created, so it is written as a static custom
- * element name, on a native element, never bound nor written by a branch.
+ * it names the component the element is, and decides its class when it is created, so it is written once as a static
+ * custom element name, on a native element, never bound nor written by a branch. Its name is read in any case, as the
+ * parser of the browser reads it.
  *
  * @param tagName - The tag name of the element.
  * @param attributes - The attributes of the element, the `is` attribute removed.
  * @param conditionalBindings - The conditional bindings of the element, whose branches cannot write `is`.
  * @returns The `is` attribute, `undefined` when the element has none.
- * @throws If the attribute is bound, has no value or a value that is not a valid custom element name, is written on a
- *   custom element or by a branch of a conditional binding.
+ * @throws If the attribute is written twice, bound, has no value or a value that is not a valid custom element name, is
+ *   written on a custom element or by a branch of a conditional binding.
  */
 function takeIs(tagName: string, attributes: AttributeNode[], conditionalBindings: ConditionalBindingNode[]): (AttributeNode & { value: string }) | undefined {
   assertNoBranchIs(tagName, conditionalBindings);
-  const index = attributes.findIndex(({ name }) => name === 'is');
+  const index = attributes.findIndex(isIsAttribute);
   if (index === -1) {
     return undefined;
+  }
+
+  const last = attributes.findLast(isIsAttribute)!;
+  if (last !== attributes[index]) {
+    throw new Error(`Attribute "is" is bound more than once on <${tagName}>`, { cause: last.span });
   }
 
   const attribute = attributes[index];
@@ -353,7 +623,7 @@ function assertNoBranchIs(tagName: string, conditionalBindings: ConditionalBindi
     const { branches } = conditionalBindings[i];
     for (let j = 0; j < branches.length; j++) {
       const branch = branches[j];
-      const is = branch.attributes.find(({ name }) => name === 'is');
+      const is = branch.attributes.find(isIsAttribute);
       if (is) {
         throw new Error(`The is attribute of <${tagName}> cannot be written by a branch: it decides the class of the element when it is created, written as a static attribute, e.g. <button is="copy-button">`, { cause: is.span });
       }
@@ -364,14 +634,25 @@ function assertNoBranchIs(tagName: string, conditionalBindings: ConditionalBindi
 }
 
 /**
- * Gives what an attribute of a native element binds: `title` and `attr.title` write the same attribute, which no input
- * takes.
+ * Tells whether an attribute is the `is` attribute, whose name the parser of the browser reads in any case.
  *
  * @param attribute - The attribute.
- * @returns The name of the attribute it writes.
+ * @returns `true` for `is`, `IS`…
+ */
+function isIsAttribute({ name }: AttributeNode): boolean {
+  return name.toLowerCase() === 'is';
+}
+
+/**
+ * Gives what an attribute of a native element binds: `title` and `attr.title` write the same attribute, which no input
+ * takes, and so do `title` and `TITLE`, since the parser of the browser reads the name of an attribute in any case: of
+ * two attributes of the HTML of the server differing by their case it keeps the first.
+ *
+ * @param attribute - The attribute.
+ * @returns The name of the attribute it writes, as the parser of the browser reads it (see `readAttributeName`).
  */
 function nativeAttributeKey({ name, attribute }: AttributeNode): string {
-  return attribute ?? name;
+  return readAttributeName(attribute ?? name);
 }
 
 /**
@@ -580,6 +861,10 @@ function isTagClose(cursor: ParserCursor, tagName: string, written: string): boo
   switch (nextToken.type) {
     case TokenType.EOF:
       throw new Error(`Expected closing tag ${tagName} while file is over`);
+
+    // In a block, a `}` closes it: the elements opened in the block close before it. The token spans the text before it
+    case TokenType.BLOCK_CLOSE:
+      throw new Error(`'}' closes the block holding <${tagName}>, which is still open: write </${tagName}> before it, or the brace as text, &rbrace; or { '}' }`, { cause: { start: nextToken.span.end - 1, end: nextToken.span.end } });
     
     case TokenType.TAG_CLOSE_NAME:
       const tokenTagName = nextToken.parts[0]; 

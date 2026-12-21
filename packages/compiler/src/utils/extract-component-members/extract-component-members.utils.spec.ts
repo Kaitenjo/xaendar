@@ -170,10 +170,29 @@ describe('extractComponentMembers', () => {
           m!: s.ReadonlySignal<number>;
           n!: s.WritableComputed<number>;
           o!: s.ModelSignal<string | null>;
+          p = s.resource(() => 1, () => 1, { owner: this });
+          q!: s.Resource<number>;
+          r!: s.ReadonlyResource<number>;
+          t!: s.ResourceStatus;
         }
       `);
 
-      expect(members).toEqual(['i', 'j', 'k', 'l', 'm', 'n', 'o']);
+      expect(members).toEqual(['i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r']);
+    });
+
+    it('reads the resources of @xaendar/http as signals, not its other exports', () => {
+      const members = setup(`
+        import { httpResource as fetchResource, HttpClient } from '@xaendar/http';
+        import * as http from '@xaendar/http';
+        class Cmp {
+          a = fetchResource(() => 'api/a', { owner: this });
+          b = http.httpResource(() => 'api/b', { owner: this });
+          c = new HttpClient();
+          d = http.provideHttp();
+        }
+      `);
+
+      expect(members).toEqual(['a', 'b']);
     });
 
     it('ignores side-effect and default imports of the signals module', () => {
@@ -380,14 +399,61 @@ describe('extractComponentMembers', () => {
         }
       `, dir => write(join(dir, 'base.d.ts'), 'export declare class Base { name: string; top: number; other: string; }\n'));
 
-      expect(shadowingMembers).toEqual(['name', 'top', 'status', 'length']);
+      expect(shadowingMembers.slice(-4)).toEqual(['name', 'top', 'status', 'length']);
+    });
+
+    it('lists the parameter properties of a constructor, of the class and of its ancestors, which declare members as fields do', () => {
+      const { shadowingMembers } = extract(`
+        import { Base } from './base';
+        class Cmp extends Base {
+          constructor(public name = 'x', private readonly status = 1, other = 2, { top }: any = {}) { super(); }
+        }
+      `, dir => write(join(dir, 'base.ts'), 'export class Base { constructor(protected length = 0) { } }\n'));
+
+      expect(shadowingMembers.slice(-3)).toEqual(['length', 'name', 'status']);
+      expect(shadowingMembers).not.toContain('other');
+      expect(shadowingMembers).not.toContain('top');
+    });
+
+    it('lists first the members inherited from the native class and from Object.prototype named like a global identifier', () => {
+      const { shadowingMembers } = extract('class Cmp extends CustomElement { count = 0; }');
+
+      expect(shadowingMembers).toEqual(expect.arrayContaining(['focus', 'blur', 'scrollTo', 'dispatchEvent', 'onclick', 'toString', 'hasOwnProperty']));
+      expect(shadowingMembers).not.toContain('name');
+      expect(shadowingMembers).not.toContain('count');
+    });
+
+    it('lists the members of the native class a customized built-in element extends', () => {
+      const { shadowingMembers } = extract('import { customElementOf } from \'@xaendar/core\';\nclass Cmp extends customElementOf(HTMLButtonElement) { }');
+
+      expect(shadowingMembers).toEqual(expect.arrayContaining(['name', 'focus', 'toString']));
     });
 
     it('lists the signal members named like a global identifier too, which are reactive members as well', () => {
       const { reactiveMembers, shadowingMembers } = extract(`${SIGNALS_IMPORT}class Cmp { name = signal(''); count = signal(0); }`);
 
       expect(reactiveMembers).toEqual(['name', 'count']);
-      expect(shadowingMembers).toEqual(['name']);
+      expect(shadowingMembers).toContain('name');
+      expect(shadowingMembers).not.toContain('count');
+    });
+  });
+
+  describe('parameter properties', () => {
+    it('reads a parameter property initialised through a signal function or typed as a signal as a signal member', () => {
+      expect(setup(`
+        ${SIGNALS_IMPORT}
+        import { Signal } from '@xaendar/core/signals';
+        class Cmp {
+          constructor(public count = signal(0), readonly label: Signal<string> = createLabel(), plain = signal(1), private other = 1) { }
+        }
+      `)).toEqual(['count', 'label']);
+    });
+
+    it('lets a parameter property override an inherited signal member or reactive method', () => {
+      const prepare = (dir: string) => write(join(dir, 'base.ts'), `${SIGNALS_IMPORT}export class Base { count = signal(0); label() { return this.count(); } }`);
+
+      expect(setup('import { Base } from \'./base\';\nclass Cmp extends Base { constructor(public label = \'\') { super(); } }', prepare)).toEqual(['count']);
+      expect(setup('import { Base } from \'./base\';\nclass Cmp extends Base { constructor(public count = 0) { super(); } }', prepare)).toEqual([]);
     });
   });
 

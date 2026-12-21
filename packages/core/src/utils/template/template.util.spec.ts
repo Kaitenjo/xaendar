@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, HEADER, LAYOUT } from '../../costants';
+import { CLEANUP, CONTAINER_SLOTS, HEADER, LAYOUT, PARENT } from '../../costants';
 import type { _Context } from '../../types/context.type';
+import type { LetBinding } from '../../types/let-binding.type';
 import type { RenderTemplateConfig } from '../../types/render-template-config.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 import type { _Template } from '../../types/template.type';
@@ -14,6 +15,7 @@ await vi.hoisted(async () => {
 const { _read, _scope, forEachChild, clear, mountNode, refresh, update } = await import('../context/context.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _parameter, _renderTemplate, _templateRef } = await import('./template.util');
+const { _runLet } = await import('../let/let.util');
 const { _bindEffect } = await import('../../signals/effect/effect');
 const { effect, signal } = await import('../../signals');
 
@@ -98,14 +100,47 @@ function createTemplate() {
   return { render, instances, template, texts };
 }
 
+/**
+ * Creates the template `titled(label = <default>, count)`, as the generated code writes it: the binding of the default
+ * value of `label`, the first one of its content, then a `<span>` whose text reads both parameters.
+ */
+function createDefaultedTemplate(value: (scope: _Context) => string) {
+  const site: LetBinding = { value: vi.fn(value), variable: HEADER, id: LABEL, update: _runLet, effect: 0 };
+  const layout: _ScopeLayout = { size: HEADER + 4, nodes: HEADER + 2, bindings: HEADER + 3, sites: [site], variables: ['label', 'count'] };
+  const instances = new Array<_Context>();
+  const render = (parentNode: Element, parentContext: _Context, referenceNode: Comment | null, params: readonly unknown[]) => {
+    const context = _scope(parentContext, layout);
+    instances.push(context);
+    _parameter(context, params, site);
+    context[HEADER + 1] = params[1];
+    const span = document.createElement('span');
+    mountNode(span, parentNode, context, referenceNode, HEADER + 2);
+    _bindEffect(context, (scope: _Context) => {
+      span.textContent = `${String(scope[HEADER])} ${String(scope[HEADER + 1])}`;
+    }, context, undefined, undefined, [LABEL, COUNT]);
+    return context;
+  };
+
+  const template: _Template = { render, parameters: [LABEL, COUNT] };
+  return { template, instances, value: site.value };
+}
+
 describe('_parameter', () => {
-  it('writes the value of the argument when the @render passes it, also as undefined, in the slot of the parameter', () => {
+  it('writes the value of the argument when the @render passes it, null included, in the slot of the parameter', () => {
     const context = _scope(null, layoutOf('first', 'second'));
-    _parameter(context, ['a', undefined], { variable: HEADER, id: 0, value: () => 'default' });
-    _parameter(context, ['a', undefined], { variable: HEADER + 1, id: 1, value: () => 'default' });
+    _parameter(context, ['a', null], { variable: HEADER, id: 0, value: () => 'default' });
+    _parameter(context, ['a', null], { variable: HEADER + 1, id: 1, value: () => 'default' });
 
     expect(context[HEADER]).toBe('a');
-    expect(context[HEADER + 1]).toBeUndefined();
+    expect(context[HEADER + 1]).toBeNull();
+  });
+
+  it('declares the default value when the @render passes undefined, as a JavaScript function takes it', () => {
+    const context = _scope(null, layoutOf('item', 'label'));
+    _parameter(context, [undefined, undefined], { variable: HEADER, id: 0, value: () => 'item' });
+    _parameter(context, [undefined, undefined], { variable: HEADER + 1, id: 1, value: () => 'label' });
+
+    expect(context.slice(HEADER)).toEqual(['item', 'label']);
   });
 
   it('declares the default value when the @render leaves the argument out, computed again when a parameter it reads changes', () => {
@@ -174,6 +209,33 @@ describe('_renderTemplate', () => {
     expect(render).toHaveBeenCalledOnce();
     expect(texts).toEqual(['a 1', 'b 1']);
     expect(parent.innerHTML).toBe('<span>b 1</span>');
+  });
+
+  it('leaves out the arguments past the parameters of the template, as the first render does, keeping the nodes of the instance', async () => {
+    const label = signal('a');
+    const index = signal(0);
+    const span = document.createElement('span');
+    const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Comment | null, params: readonly unknown[]) => {
+      const context = _scope(parentContext, { size: HEADER + 2, nodes: HEADER + 1, variables: ['label'] });
+      context[HEADER] = params[0];
+      mountNode(span, parentNode, context, referenceNode, HEADER + 1);
+      _bindEffect(context, (scope: _Context) => {
+        span.textContent = String(scope[HEADER]);
+      }, context, undefined, undefined, [LABEL]);
+      return context;
+    });
+    const holder = _scope(null, HOLDER);
+    const parent = document.createElement('div');
+
+    _renderTemplate(parent, holder, null, { template: { render, parameters: [LABEL] }, args: () => [label(), index()] });
+    label.set('b');
+    index.set(1);
+    await flush();
+
+    expect(parent.innerHTML).toBe('<span>b</span>');
+    expect(childrenOf(holder)[0][HEADER + 1]).toBe(span);
+    clear(holder);
+    expect(parent.innerHTML).toBe('');
   });
 
   it('updates the parameters of the instance when its scope is refreshed with a variable an argument reads', () => {
@@ -302,6 +364,162 @@ describe('_renderTemplate', () => {
   });
 });
 
+describe('_renderTemplate of a template with a default value', () => {
+  it('gives the parameter its default value while the argument is undefined, computed again with the signals it reads, and stops it once the argument gives a value', async () => {
+    const label = signal<string | undefined>('a');
+    const suffix = signal('!');
+    const { template } = createDefaultedTemplate(() => `default${suffix()}`);
+    const parent = document.createElement('div');
+    _renderTemplate(parent, _scope(null, HOLDER), null, { template, args: () => [label(), 1] });
+    expect(parent.textContent).toBe('a 1');
+
+    label.set(undefined);
+    await flush();
+    expect(parent.textContent).toBe('default! 1');
+
+    suffix.set('?');
+    await flush();
+    expect(parent.textContent).toBe('default? 1');
+
+    label.set('b');
+    await flush();
+    suffix.set('.');
+    await flush();
+    expect(parent.textContent).toBe('b 1');
+
+    label.set(undefined);
+    await flush();
+    expect(parent.textContent).toBe('default. 1');
+  });
+
+  it('keeps the default value running while the argument stays undefined, an argument after it changing', async () => {
+    const count = signal(1);
+    const { template, value } = createDefaultedTemplate(() => 'default');
+    const parent = document.createElement('div');
+    _renderTemplate(parent, _scope(null, HOLDER), null, { template, args: () => [undefined, count()] });
+
+    count.set(2);
+    await flush();
+
+    expect(parent.textContent).toBe('default 2');
+    expect(value).toHaveBeenCalledOnce();
+  });
+
+  it('computes again the default value reading a parameter before it while it runs, never once the argument gives a value', () => {
+    const site: LetBinding = { value: scope => `count ${String(scope[HEADER])}`, variable: HEADER + 1, id: LABEL, reads: [COUNT], update: _runLet, effect: 0 };
+    const layout: _ScopeLayout = { size: HEADER + 3, nodes: HEADER + 2, bindings: HEADER + 2, sites: [site], variables: ['count', 'label'] };
+    const render = (_parentNode: Element, parentContext: _Context, _referenceNode: Comment | null, params: readonly unknown[]) => {
+      const context = _scope(parentContext, layout);
+      context[HEADER] = params[0];
+      _parameter(context, params, site);
+      return context;
+    };
+    const rowContext = createRow(_scope(null, HOLDER), { count: 1 });
+    _renderTemplate(document.createElement('div'), rowContext, null, { template: { render, parameters: [COUNT, LABEL] }, depth: 1, args: scope => [(scope[HEADER] as { count: number }).count, (scope[HEADER] as { label?: string }).label], reads: [0] });
+    const instance = childrenOf(rowContext)[0];
+    expect(instance[HEADER + 1]).toBe('count 1');
+
+    update(rowContext, HEADER, { count: 2 });
+    refresh(rowContext, [0]);
+    expect(instance[HEADER + 1]).toBe('count 2');
+
+    update(rowContext, HEADER, { count: 3, label: 'a' });
+    refresh(rowContext, [0]);
+    expect(instance[HEADER + 1]).toBe('a');
+
+    refresh(instance, [COUNT]);
+    expect(instance[HEADER + 1]).toBe('a');
+  });
+
+  it('writes and refreshes the parameters before a default value throwing, then throws its error', () => {
+    const errors = new Array<unknown>();
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    });
+    let broken = false;
+    const site: LetBinding = {
+      value: () => {
+        if (broken) {
+          throw new Error('broken');
+        }
+
+        return 'default';
+      },
+      variable: HEADER + 1,
+      id: LABEL,
+      update: _runLet,
+      effect: 0
+    };
+    const layout: _ScopeLayout = { size: HEADER + 4, nodes: HEADER + 2, bindings: HEADER + 3, sites: [site], variables: ['count', 'label'] };
+    const render = (parentNode: Element, parentContext: _Context, referenceNode: Comment | null, params: readonly unknown[]) => {
+      const context = _scope(parentContext, layout);
+      context[HEADER] = params[0];
+      _parameter(context, params, site);
+      const span = document.createElement('span');
+      mountNode(span, parentNode, context, referenceNode, HEADER + 2);
+      _bindEffect(context, (scope: _Context) => {
+        span.textContent = `${String(scope[HEADER])} ${String(scope[HEADER + 1])}`;
+      }, context, undefined, undefined, [COUNT, LABEL]);
+      return context;
+    };
+    const rowContext = createRow(_scope(null, HOLDER), { count: 1, label: 'a' });
+    const parent = document.createElement('div');
+    _renderTemplate(parent, rowContext, null, { template: { render, parameters: [COUNT, LABEL] }, depth: 1, args: scope => [(scope[HEADER] as { count: number }).count, (scope[HEADER] as { label?: string }).label], reads: [0] });
+
+    broken = true;
+    update(rowContext, HEADER, { count: 2 });
+    refresh(rowContext, [0]);
+    expect(errors).toEqual([new Error('broken')]);
+    expect(parent.textContent).toBe('2 a');
+
+    update(rowContext, HEADER, { count: 2, label: 'b' });
+    refresh(rowContext, [0]);
+    queue.mockRestore();
+    expect(parent.textContent).toBe('2 b');
+  });
+
+  it('keeps the value of the parameter when its default value throws, and computes it at the next undefined argument', () => {
+    const errors = new Array<unknown>();
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    });
+    let broken = true;
+    const declarationContext = _scope(null, HOLDER);
+    const rowContext = createRow(declarationContext, 'a');
+    const { template, instances } = createDefaultedTemplate(() => {
+      if (broken) {
+        throw new Error('broken');
+      }
+
+      return 'default';
+    });
+    const parent = document.createElement('div');
+    _renderTemplate(parent, rowContext, null, { template, depth: 1, args: scope => [scope[HEADER], 1], reads: [0] });
+
+    update(rowContext, HEADER, undefined);
+    refresh(rowContext, [0]);
+    queue.mockRestore();
+    expect(errors).toEqual([new Error('broken')]);
+    expect(instances[0][HEADER]).toBe('a');
+    expect(parent.textContent).toBe('a 1');
+
+    broken = false;
+    update(rowContext, HEADER, 'b');
+    refresh(rowContext, [0]);
+    update(rowContext, HEADER, undefined);
+    refresh(rowContext, [0]);
+    expect(parent.textContent).toBe('default 1');
+  });
+});
+
 describe('_templateRef', () => {
   it('gives the template and the scope declaring it, depth scopes up, the same value each time it is read there', () => {
     const declarationContext = _scope(null, HOLDER);
@@ -359,6 +577,133 @@ describe('_renderTemplate of an expression giving the template', () => {
     expect(parent.innerHTML).toBe('<span>a 1</span>');
     expect(separator).toHaveBeenCalledExactlyOnceWith(parent, true);
     separator.mockRestore();
+  });
+
+  it('clears an instance whose render throws halfway, its nodes and its effects, and renders the next template given', async () => {
+    const errors = new Array<unknown>();
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    });
+    const tick = signal(0);
+    let runs = 0;
+    const broken: _Template = {
+      render: (parentNode: Element, parentContext: _Context, referenceNode: Comment | null) => {
+        const context = _scope(parentContext, { size: HEADER + 1, nodes: HEADER });
+        mountNode(document.createElement('i'), parentNode, context, referenceNode, HEADER);
+        _bindEffect(context, () => {
+          tick();
+          runs++;
+        }, context);
+        throw new Error('broken');
+      },
+      parameters: []
+    };
+    const { template } = createTemplate();
+    const declarationContext = _scope(null, HOLDER);
+    const rowContext = createRow(declarationContext, 'ok');
+    const refs: Record<string, unknown> = { ok: _templateRef(declarationContext, 0, template), broken: _templateRef(declarationContext, 0, broken), none: null };
+    const parent = document.createElement('div');
+    _renderTemplate(parent, rowContext, null, { ref: scope => refs[scope[HEADER] as string] as never, args: () => ['a', 1], reads: [0] });
+
+    update(rowContext, HEADER, 'broken');
+    refresh(rowContext, [0]);
+    queue.mockRestore();
+    expect(errors).toEqual([new Error('broken')]);
+    expect(parent.innerHTML).toBe('');
+    tick.set(1);
+    await flush();
+    expect(runs).toBe(1);
+
+    update(rowContext, HEADER, 'none');
+    refresh(rowContext, [0]);
+    update(rowContext, HEADER, 'ok');
+    refresh(rowContext, [0]);
+    expect(parent.innerHTML).toBe('<span>a 1</span>');
+  });
+
+  it('clears an instance whose first render throws halfway, then throws its error', () => {
+    const render = (parentNode: Element, parentContext: _Context, referenceNode: Comment | null) => {
+      const context = _scope(parentContext, { size: HEADER + 1, nodes: HEADER });
+      mountNode(document.createElement('i'), parentNode, context, referenceNode, HEADER);
+      throw new Error('broken');
+    };
+    const holder = _scope(null, HOLDER);
+    const parent = document.createElement('div');
+
+    expect(() => _renderTemplate(parent, holder, null, { template: { render, parameters: [] } })).toThrow('broken');
+    expect(parent.innerHTML).toBe('');
+    expect(childrenOf(holder)).toEqual([]);
+  });
+
+  it('refreshes an instance another scope renders with the scope declaring the template, until the instance is cleared', () => {
+    // The template reads `item`, a variable of the scope declaring it (identifier 0), as a content template reads the
+    // item of the @for around its declaration
+    const declarationContext = _scope(null, layoutOf('item'));
+    declarationContext[HEADER] = 'a';
+    const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Comment | null) => {
+      const context = _scope(parentContext, { size: HEADER + 1, nodes: HEADER });
+      const span = document.createElement('span');
+      mountNode(span, parentNode, context, referenceNode, HEADER);
+      _bindEffect(context, (scope: _Context) => {
+        span.textContent = String(scope[PARENT]![HEADER]);
+      }, context, undefined, undefined, [0]);
+      return context;
+    });
+    const bound = _templateRef(declarationContext, 0, { render, parameters: [] } as _Template);
+    const firstHolder = _scope(null, HOLDER);
+    const secondHolder = _scope(null, HOLDER);
+    const first = document.createElement('div');
+    const second = document.createElement('div');
+    _renderTemplate(first, firstHolder, null, { ref: () => bound as never });
+    _renderTemplate(second, secondHolder, null, { ref: () => bound as never });
+    // A scope declaring no instance rendered elsewhere is refreshed as before
+    refresh(_scope(null, layoutOf('other')), [0]);
+
+    update(declarationContext, HEADER, 'b');
+    refresh(declarationContext, [0]);
+    expect(first.innerHTML).toBe('<span>b</span>');
+    expect(second.innerHTML).toBe('<span>b</span>');
+
+    clear(firstHolder);
+    update(declarationContext, HEADER, 'c');
+    refresh(declarationContext, [0]);
+    expect(first.innerHTML).toBe('');
+    expect(second.innerHTML).toBe('<span>c</span>');
+
+    clear(secondHolder);
+    update(declarationContext, HEADER, 'd');
+    refresh(declarationContext, [0]);
+    expect(second.innerHTML).toBe('');
+    expect(render).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes once an instance rendered inside the scope declaring the template, which holds it in its containers', () => {
+    const declarationContext = _scope(null, { ...layoutOf('item'), size: HEADER + 1 + CONTAINER_SLOTS, containers: HEADER + 1 });
+    declarationContext[HEADER] = 'a';
+    const texts = new Array<string>();
+    const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Comment | null) => {
+      const context = _scope(parentContext, { size: HEADER + 1, nodes: HEADER });
+      const span = document.createElement('span');
+      mountNode(span, parentNode, context, referenceNode, HEADER);
+      _bindEffect(context, (scope: _Context) => {
+        texts.push(span.textContent = String(scope[PARENT]![HEADER]));
+      }, context, undefined, undefined, [0]);
+      return context;
+    });
+    const bound = _templateRef(declarationContext, 0, { render, parameters: [] } as _Template);
+    const parent = document.createElement('div');
+    _renderTemplate(parent, declarationContext, null, { ref: () => bound as never });
+
+    update(declarationContext, HEADER, 'b');
+    refresh(declarationContext, [0]);
+
+    expect(parent.innerHTML).toBe('<span>b</span>');
+    expect(texts).toEqual(['a', 'b']);
+    clear(declarationContext);
   });
 
   it('replaces the instance when the template changes, removes it when there is none, and updates its parameters while it stays', async () => {

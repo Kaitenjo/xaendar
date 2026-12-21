@@ -25,7 +25,7 @@ describe('generateServerFor', () => {
         '}'
       ].join('\n')
     }]);
-    expect(context.functionDeclarations).toEqual(['function ul0__for1$track(context, user, i, $first, $last, $even, $odd, $count) {\n  return user.id;\n}']);
+    expect(context.functionDeclarations).toEqual(['function ul0__for1$track(context, user) {\n  return user.id;\n}']);
     const { fn, args } = functionsToProcess!.get('ul0__for1')!;
     expect(context.constantDeclarations).toEqual(['const ul0__for1Variables = { used: [\'item\', \'$index\'], ids: [0, 1] };']);
     expect(fn.precode).toBe('_iterationVariables(context, items, index, ul0__for1Variables);');
@@ -93,7 +93,7 @@ describe('generateServerFor', () => {
     const { pieces, functionsToProcess } = generateServerFor(node, { id: 'root' }, '0', context);
 
     expect((pieces[0] as { statement: string }).statement).toContain('out.push(_ssrItemMarker(for0$track.call(this, context, items[index], index,');
-    expect(context.functionDeclarations).toEqual(['function for0$track(context, _, $index, $first, $last, $even, $odd, $count) {\n  return $index;\n}']);
+    expect(context.functionDeclarations).toEqual(['function for0$track(context, _, $index) {\n  return $index;\n}']);
     expect(functionsToProcess!.get('for0')!.fn.precode).toBe('_iterationVariables(context, items, index, for0Variables);');
     expect(context.constantDeclarations).toEqual(['const for0Variables = { used: [\'$index\'], ids: [0] };']);
   });
@@ -107,9 +107,9 @@ describe('generateServerFor', () => {
     generateServerFor(parseTemplate('@for (items(); track _; _ = $index) { x }')[0] as ForNode, { id: 'root' }, '2', context);
 
     expect(context.functionDeclarations).toEqual([
-      'function for0$track(context, __context, $index, $first, $last, $even, $odd, $count) {\n  return _read(context, 0, 5) + __context.id;\n}',
-      'function for1$track(context, item, __context, $first, $last, $even, $odd, $count) {\n  return __context;\n}',
-      'function for2$track(context, __, _, $first, $last, $even, $odd, $count) {\n  return _;\n}'
+      'function for0$track(context, __context) {\n  return _read(context, 0, 5) + __context.id;\n}',
+      'function for1$track(context, item, __context) {\n  return __context;\n}',
+      'function for2$track(context, __, _) {\n  return _;\n}'
     ]);
   });
 });

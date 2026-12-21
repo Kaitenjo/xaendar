@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A member named like the beginning of `$event` (`$`, `$e`, `$ev`…) can now be passed as an argument to an event handler, instead of being reported as `Cannot find name`.",
+  "it": "Un membro chiamato come l'inizio di `$event` (`$`, `$e`, `$ev`…) ora può essere passato come argomento a un handler di evento, invece di essere segnalato come `Cannot find name`."
+}

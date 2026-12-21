@@ -27,4 +27,10 @@ describe('getContentTemplateContext', () => {
     expect(contextAt('<my-list>@foo <template ')).toBeUndefined();
     expect(contextAt('<template ')).toBeUndefined();
   });
+
+  it('reads a name written with letters beyond ASCII whole', () => {
+    expect(contextAt('<my-list><template città')).toEqual({ tagName: 'my-list', is: undefined, written: 'città' });
+    expect(contextAt('<my-list><template è')).toEqual({ tagName: 'my-list', is: undefined, written: 'è' });
+    expect(contextAt('<my-list><template a€')).toBeUndefined();
+  });
 });

@@ -24,7 +24,9 @@ export interface SecurityOptions {
   readonly resourceUrls?: UrlSanitization;
   /**
    * The origins the resources may be loaded from besides the one of the application, as `URL.origin` writes them
-   * (`https://www.youtube-nocookie.com`). Defaults to none.
+   * (`https://www.youtube-nocookie.com`). A URL starting with `//` is read as `https:`, whatever the page, so that the
+   * client and the server keep the same URLs: an `http:` origin (local development) is trusted for the URLs writing
+   * their scheme (`http://localhost:5000/embed`). Defaults to none.
    */
   readonly trustedOrigins?: readonly string[];
   /**

@@ -5,9 +5,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('node:fs', () => ({
-  existsSync: vi.fn()
-}));
+vi.mock('node:fs', () => {
+  const existsSync = vi.fn();
+  // The @import paths are resolved to the files existsSync tells of
+  return { existsSync, statSync: vi.fn((path: string) => (existsSync(path) ? { isFile: () => true } : undefined)) };
+});
 
 vi.mock('node:fs/promises', () => ({
   readFile: vi.fn()
@@ -19,6 +21,7 @@ vi.mock('@xaendar/compiler', async (importOriginal) => {
     ...actual,
     extractComponentsMetadataFromSourceFile: vi.fn(),
     extractDirectivesMetadataFromSourceFile: vi.fn(),
+    findInheritanceFiles: vi.fn(),
     isReactiveExport: vi.fn(),
     readLibraryMetadata: vi.fn(),
     readScopeExport: vi.fn(),
@@ -37,14 +40,15 @@ vi.mock('../../registry/metadata-registry/metadata-registry', async (importOrigi
   registerSelectors: vi.fn()
 }));
 
-import { ASTNodeType, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, type ImportedSymbol, type ImportNode, isReactiveExport, parseTemplate, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan } from '@xaendar/compiler';
+import { ASTNodeType, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findInheritanceFiles, type ImportedSymbol, type ImportNode, isReactiveExport, parseTemplate, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan } from '@xaendar/compiler';
 import MagicString from 'magic-string';
 import { type CompilerOptions, createProgram, createSourceFile, Diagnostic, ModuleKind, ModuleResolutionKind, ScriptKind, ScriptTarget } from 'typescript';
 import { Span } from '../../../../../compiler/src/types/span.type';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
+import { clearDependencyRegistry, findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
 import { getLibrarySelectorOwner, getMetadata, getSelectorOwner, registerMetadata, registerSelectors } from '../../registry/metadata-registry/metadata-registry';
 import { resolvePosixPath, toPosixPath } from '../../utils/path/path.utils';
-import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, describeDiagnostic, describeEventCheckDiagnostic, describeTemplateWarning, extractImportedComponentPaths, generateServerStyleModule, generateServerTemplateModule, generateStaticModule, generateStyleModule, generateTemplateModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules, stripCssComments } from './plugin.utils';
+import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, describeDiagnostic, describeEventCheckDiagnostic, describeTemplateWarning, extractImportedComponentPaths, generateServerStyleModule, generateServerTemplateModule, generateStaticModule, generateStyleModule, generateTemplateModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules } from './plugin.utils';
 
 function createMetadata(selector: string, className = 'Foo', ownerFile = '/src/foo.ts'): ComponentOrDirectiveMetadata {
   return {
@@ -115,16 +119,6 @@ describe('extractImportedComponentPaths()', () => {
   });
 });
 
-describe('stripCssComments()', () => {
-  it('removes block comments from the stylesheet', () => {
-    expect(stripCssComments('/* c */.a{color:red;}/* d */')).toBe('.a{color:red;}');
-  });
-
-  it('returns the input unchanged when there are no comments', () => {
-    expect(stripCssComments('.a{color:red;}')).toBe('.a{color:red;}');
-  });
-});
-
 describe('createTemplateModuleSpecifier()', () => {
   it('encodes the template path and the sorted signals', () => {
     expect(createTemplateModuleSpecifier('/src/foo/foo.xd.component.html', ['b', 'a'])).toBe('virtual:xaendar-template:/src/foo/foo.xd.component.html?signals=a,b&lang.js');
@@ -137,6 +131,29 @@ describe('createTemplateModuleSpecifier()', () => {
   it('encodes the sorted shadowing members only when there are any', () => {
     expect(createTemplateModuleSpecifier('/foo.html', ['count'], ['name', 'Math'])).toBe('virtual:xaendar-template:/foo.html?signals=count&shadowing=Math,name&lang.js');
     expect(createTemplateModuleSpecifier('/foo.html', ['count'], [])).toBe('virtual:xaendar-template:/foo.html?signals=count&lang.js');
+  });
+
+  it('escapes the % of the template path, which the URL decoding of the dev server would change, and ~ escaping it', () => {
+    const specifier = createTemplateModuleSpecifier('/a%zz/b%41~/foo.html', []);
+
+    expect(specifier).toBe('virtual:xaendar-template:/a~25zz/b~2541~7E/foo.html?signals=&lang.js');
+    expect(decodeURI(specifier)).toBe(specifier);
+  });
+
+  it('writes the names as they are, which the URL decoding of the dev server keeps, the ones the browser encodes included', () => {
+    const specifier = createTemplateModuleSpecifier('/foo.html', ['größe', '$count'], ['ñame']);
+
+    expect(specifier).toBe('virtual:xaendar-template:/foo.html?signals=$count,größe&shadowing=ñame&lang.js');
+    // The URL the browser requests, which the dev server decodes
+    const requested = new URL(`/@id/__x00__${specifier}`, 'http://localhost');
+    expect(decodeURI(requested.pathname + requested.search)).toBe(`/@id/__x00__${specifier}`);
+    expect(parseTemplateModuleId(`\0${specifier}`)).toEqual({ templatePath: '/foo.html', signals: ['$count', 'größe'], shadowingMembers: ['ñame'] });
+  });
+
+  it('flags the module rendering on the server whatever the environment loading it, after the members', () => {
+    expect(createTemplateModuleSpecifier('/foo.html', ['count'], ['name'], true)).toBe('virtual:xaendar-template:/foo.html?signals=count&shadowing=name&server&lang.js');
+    expect(createTemplateModuleSpecifier('/foo.html', [], [], true)).toBe('virtual:xaendar-template:/foo.html?signals=&server&lang.js');
+    expect(createTemplateModuleSpecifier('/foo.html', [], [], false)).toBe(createTemplateModuleSpecifier('/foo.html', []));
   });
 
   it('does not mutate the given signals', () => {
@@ -154,12 +171,23 @@ describe('parseTemplateModuleId()', () => {
     expect(parseTemplateModuleId(id)).toEqual({ templatePath: '/src/foo/foo.xd.component.html', signals: ['$count', 'items'], shadowingMembers: [] });
   });
 
+  it('reads back the escaped template path', () => {
+    for (const path of ['/a%zz/b%41~/foo.html', '/a~25/b~7E%25/foo.html']) {
+      expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier(path, ['a'])}`)).toEqual({ templatePath: path, signals: ['a'], shadowingMembers: [] });
+    }
+  });
+
   it('decodes an empty signal list', () => {
     expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/foo.html', [])}`)).toEqual({ templatePath: '/foo.html', signals: [], shadowingMembers: [] });
   });
 
   it('decodes the shadowing members', () => {
     expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/foo.html', [], ['name'])}`)).toEqual({ templatePath: '/foo.html', signals: [], shadowingMembers: ['name'] });
+  });
+
+  it('decodes the flag of the module rendering on the server, missing from the others', () => {
+    expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/a?b/foo.html', ['count'], ['name'], true)}`)).toStrictEqual({ templatePath: '/a?b/foo.html', signals: ['count'], shadowingMembers: ['name'], server: true });
+    expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/foo.html', ['server'])}`)).toStrictEqual({ templatePath: '/foo.html', signals: ['server'], shadowingMembers: [] });
   });
 
   it('returns undefined for ids of other modules', () => {
@@ -215,6 +243,18 @@ describe('generateStaticModule()', () => {
   it('is an empty module for a component rendering no other one', () => {
     expect(generateStaticModule([])).toBe('export {};\n');
   });
+
+  it('exports each class it declares as undefined, by name or as default, which the check of the global elements of a template imports', () => {
+    const named = createSourceFile('/src/a.ts', 'export class Card {}', ScriptTarget.Latest, true).statements[0];
+    const unnamed = createSourceFile('/src/b.ts', 'export default class Badge {}', ScriptTarget.Latest, true).statements[0];
+    const components = [
+      { className: 'Card', typescriptNodes: { klass: named } },
+      { className: 'Badge', typescriptNodes: { klass: unnamed } },
+      { className: 'Tag' }
+    ] as unknown as ComponentOrDirectiveMetadata[];
+
+    expect(generateStaticModule(['/src/c.xd.component.ts'], components)).toBe('import "/src/c.xd.component.ts";\nexport const Card = undefined;\nexport default undefined;\nexport const Tag = undefined;\nexport {};\n');
+  });
 });
 
 describe('createStyleModuleSpecifier()', () => {
@@ -226,19 +266,33 @@ describe('createStyleModuleSpecifier()', () => {
     expect(createStyleModuleSpecifier('C:\\my src\\foo.css')).toBe('virtual:xaendar-style?path=C:/my src/foo.css&lang.js');
   });
 
-  it('keeps the path unchanged by the URL decoding of the dev server', () => {
-    const specifier = createStyleModuleSpecifier('C:/my src/foo.css');
+  it('keeps the path unchanged by the URL decoding of the dev server, its % escaped and ~ escaping it', () => {
+    const specifier = createStyleModuleSpecifier('C:/my src/a%zz/b%41~/foo.css');
+
+    expect(specifier).toBe('virtual:xaendar-style?path=C:/my src/a~25zz/b~2541~7E/foo.css&lang.js');
     expect(decodeURI(specifier)).toBe(specifier);
   });
 
   it('does not end the specifier with the style file extension', () => {
     expect(createStyleModuleSpecifier('/foo.css')).not.toMatch(/\.css(?:$|\?)/);
   });
+
+  it('flags the module exporting the text of the stylesheet whatever the environment loading it, before the path', () => {
+    expect(createStyleModuleSpecifier('/src/foo&server.css', true)).toBe('virtual:xaendar-style?server&path=/src/foo&server.css&lang.js');
+    expect(createStyleModuleSpecifier('/foo.css', false)).toBe(createStyleModuleSpecifier('/foo.css'));
+  });
 });
 
 describe('parseStyleModuleId()', () => {
   it('decodes the style path of a resolved style module id', () => {
-    expect(parseStyleModuleId(`\0${createStyleModuleSpecifier('C:/my src/foo&bar.css')}`)).toBe('C:/my src/foo&bar.css');
+    expect(parseStyleModuleId(`\0${createStyleModuleSpecifier('C:/my src/foo&bar.css')}`)).toStrictEqual({ stylePath: 'C:/my src/foo&bar.css' });
+    expect(parseStyleModuleId(`\0${createStyleModuleSpecifier('/a%zz/b~25~7E%41~/foo.css')}`)).toStrictEqual({ stylePath: '/a%zz/b~25~7E%41~/foo.css' });
+  });
+
+  it('decodes the flag of the module exporting the text of the stylesheet, a path holding it read as a path', () => {
+    expect(parseStyleModuleId(`\0${createStyleModuleSpecifier('/src/foo&server.css', true)}`)).toStrictEqual({ stylePath: '/src/foo&server.css', server: true });
+    expect(parseStyleModuleId(`\0${createStyleModuleSpecifier('/src/foo&server', false)}`)).toStrictEqual({ stylePath: '/src/foo&server' });
+    expect(parseStyleModuleId('\0virtual:xaendar-style?server&lang.js')).toBeUndefined();
   });
 
   it('returns undefined for ids of other modules', () => {
@@ -336,7 +390,7 @@ describe('injectTemplate()', () => {
   function inject(source: string, first: boolean, className: string, ...styleModuleSpecifiers: string[]): string {
     const sourceFile = createSourceFile('component.js', source, ScriptTarget.Latest, true, ScriptKind.JS);
     const s = new MagicString(source);
-    const moduleImports = new Map<string, string>(first ? [] : [['virtual:xaendar-template:/other.html?signals=&lang.js', '__Other_render']]);
+    const moduleImports = new Map<string, string>(first ? [] : [['virtual:xaendar-template:/other.html?signals=&lang.js', '__Other_render'], ['@xaendar/core', '_defineRender']]);
     injectTemplate(s, sourceFile, moduleImports, className, specifier, CLIENT_STRATEGY.registration, styleModuleSpecifiers.length ? styleModuleSpecifiers : undefined);
     return s.toString();
   }
@@ -409,6 +463,51 @@ describe('injectTemplate()', () => {
     ].join('\n'))).toBe(true);
     expect(result).toContain('static { _defineServerRender(this, __Foo_render, [__Foo_css]); }');
     expect(result).not.toContain('_defineRender');
+  });
+
+  it('registers both renders of a component in the specs of the browser, each package imported once per file, the render of the server under its own name', () => {
+    const source = [
+      'class Foo {',
+      '  static { [_Foo, _initClass] = _applyDecs(this, [], []).c; }',
+      '}',
+      'class Bar {',
+      '  static { [_Bar, _initClass2] = _applyDecs(this, [], []).c; }',
+      '}'
+    ].join('\n');
+    const serverSpecifier = 'virtual:xaendar-template:/foo.html?signals=&server&lang.js';
+    const serverStyleSpecifier = 'virtual:xaendar-style?server&path=/foo.css&lang.js';
+    const serverRegistration = { ...SERVER_STRATEGY.registration, renderName: 'serverRender' };
+    const sourceFile = createSourceFile('component.js', source, ScriptTarget.Latest, true, ScriptKind.JS);
+    const s = new MagicString(source);
+    const moduleImports = new Map<string, string>();
+
+    for (const className of ['Foo', 'Bar']) {
+      injectTemplate(s, sourceFile, moduleImports, className, specifier, CLIENT_STRATEGY.registration, [styleSpecifier]);
+      injectTemplate(s, sourceFile, moduleImports, className, serverSpecifier, serverRegistration, [serverStyleSpecifier]);
+    }
+
+    expect(s.toString()).toBe([
+      'import { _defineServerRender } from \'@xaendar/ssr\';',
+      `import { css as __Foo_css } from ${JSON.stringify(serverStyleSpecifier)};`,
+      `import { render as __Foo_serverRender } from ${JSON.stringify(serverSpecifier)};`,
+      'import { _defineRender } from \'@xaendar/core\';',
+      `import { sheet as __Foo_sheet } from ${JSON.stringify(styleSpecifier)};`,
+      `import { render as __Foo_render } from ${JSON.stringify(specifier)};`,
+      'class Foo {',
+      '  static { _defineRender(this, __Foo_render, [__Foo_sheet]); }',
+      '',
+      '  static { _defineServerRender(this, __Foo_serverRender, [__Foo_css]); }',
+      '',
+      '  static { [_Foo, _initClass] = _applyDecs(this, [], []).c; }',
+      '}',
+      'class Bar {',
+      '  static { _defineRender(this, __Foo_render, [__Foo_sheet]); }',
+      '',
+      '  static { _defineServerRender(this, __Foo_serverRender, [__Foo_css]); }',
+      '',
+      '  static { [_Bar, _initClass2] = _applyDecs(this, [], []).c; }',
+      '}'
+    ].join('\n'));
   });
 
   it('registers the render function in a static block before the static initializer block', () => {
@@ -665,6 +764,21 @@ describe('describeDiagnostic()', () => {
     const result = describeDiagnostic(templateSource, diagnostic, 1, typeCheck);
 
     expect(result).toBe('[Ln 1, Col 1] - Something went wrong\n ---> line');
+  });
+
+  it('names the members of the component as the template does, located with the length of the diagnostic', () => {
+    vi.mocked(resolveTemplateSpan).mockReturnValue({ start: 0, end: 4 } as unknown as Span);
+    const diagnostic = {
+      messageText: '\'root.line\' is possibly \'null\'.',
+      file: { getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 3, character: 3 }) },
+      start: 10,
+      length: 9
+    } as unknown as Diagnostic;
+
+    const result = describeDiagnostic(templateSource, diagnostic, 1, typeCheck);
+
+    expect(result).toBe('[Ln 1, Col 1] - \'line\' is possibly \'null\'.\n ---> line');
+    expect(resolveTemplateSpan).toHaveBeenLastCalledWith(typeCheck.mappingTable, { line: 2, character: 3 }, 9);
   });
 
   it('tells that a variable of the template called while its value is not a function is not a signal', () => {
@@ -957,6 +1071,25 @@ describe('resolveTemplateModules()', () => {
     const template = '@import lazy { Card } from \'./ui\'\n@import { format } from \'./format\'';
 
     expect(await resolveTemplateModules(importNodes(template), '/src', cache, host)).toEqual({ imported: ['/src/format.ts'], watched: ['/src/ui/card.xd.component.ts', '/src/format.ts'] });
+  });
+
+  it('watches the files of the project a class inherits from, registered as dependencies of its file', async () => {
+    const sourceFile = createSourceFile('/src/ui/child.xd.component.ts', 'export class Child extends Base {}', ScriptTarget.Latest, true);
+    const klass = sourceFile.statements[0];
+    const child = { ...createMetadata('x-child', 'Child', '/src/ui/child.xd.component.ts'), typescriptNodes: { klass } } as ComponentOrDirectiveMetadata;
+    vi.mocked(findInheritanceFiles).mockReturnValue(['/src/ui/barrel.ts', '/src/ui/base.ts', '/node_modules/@xaendar/core/index.d.ts']);
+    const options: CompilerOptions = { strict: true };
+
+    try {
+      const modules = await resolveTemplateModules(importNodes('@import { Child } from \'./ui\''), '/src', { getImport: async () => child }, host, options);
+
+      expect(modules).toEqual({ imported: ['/src/ui/child.xd.component.ts'], watched: ['/src/ui/child.xd.component.ts', '/src/ui/barrel.ts', '/src/ui/base.ts'] });
+      expect(findInheritanceFiles).toHaveBeenCalledWith({ sourceFile, declaration: klass }, options);
+      expect(findComponentPathsForDependency('/src/ui/base.ts')).toEqual(new Set(['/src/ui/child.xd.component.ts']));
+      expect(findComponentPathsForDependency('/node_modules/@xaendar/core/index.d.ts')).toBeUndefined();
+    } finally {
+      clearDependencyRegistry();
+    }
   });
 });
 

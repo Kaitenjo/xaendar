@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "A leave of `@@animation` starting while the enter animation is still running now plays its animation: before, the cancelled enter animation ended the wait at once and the element (a toast closed quickly) disappeared without its exit animation.",
+  "it": "Un leave di `@@animation` che parte mentre l'animazione di enter è ancora in corso ora esegue la sua animazione: prima l'animazione di enter annullata chiudeva subito l'attesa e l'elemento (un toast chiuso in fretta) spariva senza animazione di uscita."
+}

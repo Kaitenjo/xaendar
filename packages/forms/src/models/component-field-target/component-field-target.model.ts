@@ -11,10 +11,6 @@ import { writeState } from '../../utils/form-field/form-field.utils';
  */
 export class ComponentFieldTarget implements FormFieldTarget {
   /**
-   * The form holding the component when the directive started.
-   */
-  public readonly form: HTMLFormElement | null;
-  /**
    * The bridge of the component with the form.
    */
   private readonly _bridge: FormAssociatedDirective;
@@ -26,7 +22,16 @@ export class ComponentFieldTarget implements FormFieldTarget {
    */
   constructor(bridge: FormAssociatedDirective) {
     this._bridge = bridge;
-    this.form = bridge.internals?.form ?? null;
+  }
+
+  /**
+   * The form owning the component now, as the browser tells its `ElementInternals`: the one holding it, or the one its
+   * `form` attribute names.
+   *
+   * @returns The form, `null` when none owns it or the DOM has no `ElementInternals`.
+   */
+  public get form(): HTMLFormElement | null {
+    return this._bridge.internals?.form ?? null;
   }
 
   /**
@@ -36,6 +41,16 @@ export class ComponentFieldTarget implements FormFieldTarget {
    */
   public value(): unknown {
     return this._bridge.source?.();
+  }
+
+  /**
+   * Tells whether the component is validated: not while a `<fieldset disabled>` holding it or its own `disabled`
+   * attribute disables it, which the browser tells through `formDisabledCallback`.
+   *
+   * @returns `true` when it is validated.
+   */
+  public willValidate(): boolean {
+    return !this._bridge.disabled();
   }
 
   /**
@@ -81,5 +96,14 @@ export class ComponentFieldTarget implements FormFieldTarget {
     if (internals) {
       writeState(internals, state, on);
     }
+  }
+
+  /**
+   * Removes the custom states the directive gave the component, which a directive applied later starts without: the
+   * component follows its value itself, nothing else to stop.
+   */
+  public destroy(): void {
+    this.writeState('touched', false);
+    this.writeState('dirty', false);
   }
 }

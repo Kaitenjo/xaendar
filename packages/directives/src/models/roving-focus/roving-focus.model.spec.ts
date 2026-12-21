@@ -1,7 +1,14 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
-import { ROVING_FOCUS_ITEMS, RovingFocus } from './roving-focus.model';
+
+await vi.hoisted(async () => {
+  const { loadSignals } = await import('@xaendar/signals');
+  loadSignals();
+});
+
+const { ROVING_FOCUS_ITEMS, RovingFocus } = await import('./roving-focus.model');
+type RovingFocus = InstanceType<typeof RovingFocus>;
 
 const OPTIONS: RovingFocusOptions = { items: ROVING_FOCUS_ITEMS, orientation: 'vertical', wrap: true };
 
@@ -49,6 +56,94 @@ describe('RovingFocus', () => {
     expect(roving.active?.id).toBe('a');
   });
 
+  it('writes the attribute tabindex on every item, the ones the browser does not focus by their nature included', () => {
+    const { container } = create('<li role="option"></li><li role="option"></li><div role="option" tabindex="-1"></div>');
+
+    expect([...container.children].map(item => item.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+  });
+
+  it('leaves out the items of a group it holds, which its own group manages, and takes them back once it stops', () => {
+    const { container, roving } = create('<i role="menuitem" id="a"></i><div role="menu" id="menu"><i role="menuitem" id="b"></i><i role="menuitem" id="c"></i></div><i role="menuitem" id="d"></i>');
+    const inner = new RovingFocus(container.querySelector<HTMLElement>('#menu')!, OPTIONS);
+    const item = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+
+    expect(roving.items().map(found => found.id)).toEqual(['a', 'd']);
+    expect(inner.items().map(found => found.id)).toEqual(['b', 'c']);
+    expect(['a', 'b', 'c', 'd'].map(id => item(id).getAttribute('tabindex'))).toEqual(['0', '0', '-1', '-1']);
+    const event = press(roving, item('b'), 'ArrowDown');
+    expect(event.defaultPrevented).toBe(false);
+    expect(roving.active?.id).toBe('a');
+
+    inner.destroy();
+    expect(roving.items().map(found => found.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(['a', 'b', 'c', 'd'].map(id => item(id).getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
+  });
+
+  it('gives an element that is no longer an item the tabindex it had: with another selector, out of the container, or once it stops', async () => {
+    const { roving } = create('<button id="a">a</button><button id="b" tabindex="3">b</button><i role="tab" id="c"></i><i role="tab" id="d"></i><button id="e">e</button>', { items: 'button' });
+    const item = (id: string) => document.querySelector<HTMLElement>(`#${id}`)!;
+    const written = () => ['a', 'b', 'c', 'd', 'e'].map(id => item(id).getAttribute('tabindex'));
+    expect(written()).toEqual(['0', '-1', null, null, '-1']);
+
+    document.body.append(item('e'));
+    await flush();
+    expect(written()).toEqual(['0', '-1', null, null, null]);
+
+    roving.setOptions({ ...OPTIONS, items: '[role="tab"]' });
+    expect(written()).toEqual([null, '3', '0', '-1', null]);
+
+    roving.destroy();
+    roving.destroy();
+    expect(written()).toEqual([null, '3', null, null, null]);
+  });
+
+  it('lets a group starting inside it read the tabindex its items had, whichever group stops first', () => {
+    const html = '<button role="menuitem" id="a">a</button><div id="menu"><button role="menuitem" id="b">b</button><button role="menuitem" id="c" tabindex="5">c</button></div>';
+    const written = (container: HTMLElement) => ['a', 'b', 'c'].map(id => container.querySelector(`#${id}`)!.getAttribute('tabindex'));
+    const first = create(html);
+    const inner = new RovingFocus(first.container.querySelector<HTMLElement>('#menu')!, OPTIONS);
+    expect(written(first.container)).toEqual(['0', '0', '-1']);
+
+    inner.destroy();
+    expect(written(first.container)).toEqual(['0', '-1', '-1']);
+    first.roving.destroy();
+    expect(written(first.container)).toEqual([null, null, '5']);
+
+    const second = create(html);
+    const nested = new RovingFocus(second.container.querySelector<HTMLElement>('#menu')!, OPTIONS);
+    second.roving.destroy();
+    expect(written(second.container)).toEqual([null, '0', '-1']);
+    nested.destroy();
+    expect(written(second.container)).toEqual([null, null, '5']);
+  });
+
+  it('starts nothing with a selector that is not valid, and keeps its items when given one later', async () => {
+    const { container, roving } = create('<div id="menu"><i role="menuitem" id="a"></i></div><i role="menuitem" id="b"></i>');
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+
+    expect(() => new RovingFocus(container.querySelector<HTMLElement>('#menu')!, { ...OPTIONS, items: '[' })).toThrow();
+    expect(() => new RovingFocus(container.querySelector<HTMLElement>('#menu')!, { ...OPTIONS, items: '' })).toThrow();
+    expect(observe).not.toHaveBeenCalled();
+    expect(roving.items().map(item => item.id)).toEqual(['a', 'b']);
+
+    expect(() => roving.setOptions({ ...OPTIONS, items: '[' })).toThrow();
+    container.insertAdjacentHTML('beforeend', '<i role="menuitem" id="c"></i>');
+    await flush();
+    expect(roving.items().map(item => item.id)).toEqual(['a', 'b', 'c']);
+    expect(container.querySelector('#c')!.getAttribute('tabindex')).toBe('-1');
+    observe.mockRestore();
+  });
+
+  it('makes another item active when a group starting inside it holds its active one', () => {
+    const { container, roving } = create('<div id="menu"><i role="menuitem" id="a"></i></div><i role="menuitem" id="b"></i>');
+    expect(roving.active?.id).toBe('a');
+
+    new RovingFocus(container.querySelector<HTMLElement>('#menu')!, OPTIONS);
+
+    expect(roving.active?.id).toBe('b');
+    expect(container.querySelector('#b')!.getAttribute('tabindex')).toBe('0');
+  });
+
   it('makes the selected, checked or current item active at first', () => {
     expect(create('<i role="option"></i><i role="option" aria-selected="true" id="s"></i>').roving.active?.id).toBe('s');
     expect(create('<i role="radio" aria-checked="false"></i><i role="radio" aria-checked="true" id="c"></i>').roving.active?.id).toBe('c');
@@ -60,6 +155,47 @@ describe('RovingFocus', () => {
 
     expect(roving.items().map(item => item.id)).toEqual(['e']);
     expect(container.querySelector<HTMLElement>('#e')!.tabIndex).toBe(0);
+  });
+
+  it('leaves out a component whose input disabled is true, and keeps it when false', () => {
+    const { roving } = create('<x-tab role="tab" id="a"></x-tab><x-tab role="tab" id="b"></x-tab>');
+    Object.defineProperty(document.querySelector('#a'), 'disabled', { value: () => true });
+    Object.defineProperty(document.querySelector('#b'), 'disabled', { value: () => false });
+
+    expect(roving.items().map(item => item.id)).toEqual(['b']);
+  });
+
+  it('leaves out the items not rendered or with visibility: hidden, which the arrows skip', () => {
+    const { container, roving } = create('<i role="tab" id="a" style="visibility: hidden"></i><div style="display: none"><i role="tab" id="b"></i></div><i role="tab" id="c"></i><i role="tab" id="d"></i>');
+
+    expect(roving.items().map(item => item.id)).toEqual(['c', 'd']);
+    expect(roving.active?.id).toBe('c');
+    container.querySelector<HTMLElement>('#d')!.style.visibility = 'hidden';
+    press(roving, container.querySelector<HTMLElement>('#c')!, 'ArrowDown');
+    expect(roving.active?.id).toBe('c');
+  });
+
+  it('leaves out the items assigned to a slot not rendered, or to none, which happy-dom tells shown past the slot', () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    container.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot><div style="display: none"><slot name="boxed"></slot></div>';
+    container.innerHTML = '<i role="tab" id="a"></i><i role="tab" id="b" slot="boxed"></i><i role="tab" id="c" slot="none"></i><x-box><i role="tab" id="d"></i></x-box><x-box><i role="tab" id="e"></i></x-box>';
+    const [shown, hidden] = Array.from(container.querySelectorAll('x-box'));
+    shown.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot>';
+    hidden.attachShadow({ mode: 'open' }).innerHTML = '<slot hidden></slot>';
+    const roving = new RovingFocus(container, OPTIONS);
+
+    expect(roving.items().map(item => item.id)).toEqual(['a', 'd']);
+    press(roving, container.querySelector<HTMLElement>('#a')!, 'ArrowDown');
+    expect(roving.active?.id).toBe('d');
+    press(roving, container.querySelector<HTMLElement>('#d')!, 'ArrowDown');
+    expect(roving.active?.id).toBe('a');
+  });
+
+  it('has no items in a container that is hidden or inert', () => {
+    const { container, roving } = create(THREE);
+
+    container.setAttribute('inert', '');
+    expect(roving.items()).toEqual([]);
   });
 
   it('leaves a single Tab stop, taking an aria-disabled item out of the Tab order, also once the active item becomes one', async () => {
@@ -138,11 +274,50 @@ describe('RovingFocus', () => {
     expect(document.activeElement).toBe(third);
   });
 
+  it('moves from the place of an item disabled while it holds the focus, which keeps it', async () => {
+    const { container, roving } = create('<button role="tab" id="a">a</button><button role="tab" id="b">b</button><button role="tab" id="c">c</button><button role="tab" id="d">d</button>');
+    const item = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+    item('b').focus();
+    item('b').setAttribute('aria-disabled', 'true');
+    await flush();
+
+    expect(press(roving, item('b'), 'ArrowDown').defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('c');
+    press(roving, item('b'), 'ArrowUp');
+    expect(document.activeElement?.id).toBe('a');
+    press(roving, item('b'), 'End');
+    expect(document.activeElement?.id).toBe('d');
+    press(roving, item('b'), 'Home');
+    expect(document.activeElement?.id).toBe('a');
+    expect(roving.active?.id).toBe('a');
+
+    item('a').setAttribute('aria-disabled', 'true');
+    item('d').setAttribute('aria-disabled', 'true');
+    press(roving, item('a'), 'ArrowUp');
+    expect(document.activeElement?.id).toBe('c');
+    press(roving, item('d'), 'ArrowDown');
+    expect(document.activeElement?.id).toBe('c');
+    roving.setOptions({ ...OPTIONS, wrap: false });
+    press(roving, item('a'), 'ArrowUp');
+    expect(document.activeElement?.id).toBe('c');
+    press(roving, item('d'), 'ArrowDown');
+    expect(document.activeElement?.id).toBe('c');
+    press(roving, item('a'), 'ArrowDown');
+    expect(document.activeElement?.id).toBe('c');
+
+    item('c').setAttribute('aria-disabled', 'true');
+    expect(press(roving, item('c'), 'ArrowDown').defaultPrevented).toBe(false);
+  });
+
   it('ignores the events of an element that is not an item', () => {
     const { container, roving } = create(`${THREE}<input id="field" />`);
     const field = container.querySelector<HTMLElement>('#field')!;
 
     expect(press(roving, field, 'ArrowDown').defaultPrevented).toBe(false);
+    expect(roving.active?.id).toBe('a');
+    const event = new FocusEvent('focusin');
+    Object.defineProperty(event, 'target', { value: field });
+    roving.handleEvent(event);
     expect(roving.active?.id).toBe('a');
   });
 
@@ -174,6 +349,33 @@ describe('RovingFocus', () => {
     container.querySelector('#c')!.remove();
     await flush();
     expect(roving.active?.id).toBe('c');
+  });
+
+  it.each([
+    ['the group it enters syncs first', ['done', 'todo']],
+    ['the group it leaves syncs first', ['todo', 'done']]
+  ])('gives an element moved by code to another group the tabindex of that group, and back the one it had once the groups stop: %s', (_description, order) => {
+    const groups = {
+      todo: create('<li role="option" id="t1"></li><li role="option" id="t2"></li><button role="option" id="t3" tabindex="5"></button>'),
+      done: create('<li role="option" id="d1"></li>')
+    };
+    const moved = [...groups.todo.container.querySelectorAll<HTMLElement>('#t2, #t3')];
+    expect(moved.map(element => element.getAttribute('tabindex'))).toEqual(['-1', '-1']);
+
+    // The observers of the two groups are notified in the order the groups started in: either one may sync first
+    groups.done.container.append(...moved);
+    order.forEach(name => groups[name as 'todo' | 'done'].roving.sync());
+    expect(['t1', 'd1', 't2', 't3'].map(id => document.getElementById(id)!.getAttribute('tabindex'))).toEqual(['0', '0', '-1', '-1']);
+
+    // The group it entered makes it active as any of its items
+    document.getElementById('d1')!.remove();
+    groups.done.roving.sync();
+    expect(moved.map(element => element.getAttribute('tabindex'))).toEqual(['0', '-1']);
+
+    groups.done.roving.destroy();
+    groups.todo.roving.destroy();
+    expect(moved.map(element => element.getAttribute('tabindex'))).toEqual([null, '5']);
+    expect(document.getElementById('t1')!.hasAttribute('tabindex')).toBe(false);
   });
 
   it('reads the items with the selector of its options', () => {

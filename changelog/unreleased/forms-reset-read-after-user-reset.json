@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "After a reset the user starts (a `<button type=\"reset\">`), `FormFieldDirective` now reads the field once the form has reset it, so its errors and the custom validity it gives the browser match the reset value instead of the previous one.",
+  "it": "Dopo un reset avviato dall'utente (un `<button type=\"reset\">`), `FormFieldDirective` ora legge il campo dopo che il form lo ha azzerato, quindi i suoi errori e la validità custom che dà al browser corrispondono al valore azzerato invece che al precedente."
+}

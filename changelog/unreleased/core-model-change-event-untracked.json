@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "`set()` and `update()` of a `model` now dispatch its change event outside the tracking of the caller, so an effect of the child no longer depends on the signals the listener of the parent reads.",
+  "it": "`set()` e `update()` di un `model` ora emettono l'evento di change fuori dal tracking del chiamante, così un effect del figlio non dipende più dai signal letti dal listener del genitore."
+}

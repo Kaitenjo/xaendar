@@ -1,6 +1,6 @@
 import type { AccessorDecorator, Function } from '@xaendar/types';
 import { describe, expect, it, vi } from 'vitest';
-import { INITIALIZE, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_ATTRIBUTE_INPUTS, INTERNAL_HOST_ATTRIBUTES, INTERNAL_REQUIRED_INPUTS } from '../../costants';
+import { INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_REQUIRED_INPUTS } from '../../costants';
 import type { Aliased } from '../../signals/types/aliased.type';
 import type { InputSignal } from '../../signals/types/input-signal.type';
 import type { BindingHost } from '../../types/binding-host.type';
@@ -17,7 +17,6 @@ await vi.hoisted(async () => {
 const { Property } = await import('../property/property.decorator');
 const { isInputSignal } = await import('../../signals/input/input-instance.symbol');
 const { INPUT_SIGNAL_SET_SYMBOL } = await import('../../signals/input/input-set.symbol');
-const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');
 
 type Metadata = { [INTERNAL_ALIAS_TO_ATTRIBUTE]?: Record<string, string>, [INTERNAL_REQUIRED_INPUTS]?: Set<string> };
 type Decorated<ActualValue, IncomingValue = ActualValue> = {
@@ -105,19 +104,6 @@ function resetValue<ActualValue>(signal: InputSignal<ActualValue>): void {
   }
 
   signal.reset(INPUT_SIGNAL_SET_SYMBOL);
-}
-
-/**
- * Applies a decorator reflecting its input to the accessor of the given name, as the decorators of a class do: its
- * context has the metadata the host attribute goes into and the initializers run for each instance.
- */
-function reflected(decorator: unknown, name = 'label'): { metadata: WebComponentMetadata, decorated: Decorated<unknown>, initializers: Array<(this: object) => void> } {
-  const metadata = {} as WebComponentMetadata;
-  const initializers = new Array<(this: object) => void>();
-  const access = { get: (object: object) => decorated.get.call(object) };
-  const context = { kind: 'accessor', name, static: false, metadata, access, addInitializer: (initializer: (this: object) => void) => initializers.push(initializer) };
-  const decorated = (decorator as (target: Target, context: unknown) => Decorated<unknown>)(createTarget(), context);
-  return { metadata, decorated, initializers };
 }
 
 describe('Property decorator', () => {
@@ -209,40 +195,70 @@ describe('Property decorator', () => {
   });
 
   describe('value assigned before the upgrade', () => {
+    /**
+     * Gives an element the own properties assigned before its upgrade, its prototype holding the accessors given, the
+     * one of its class first, then the ones of its parents.
+     */
+    function upgraded(own: Record<string, unknown>, ...accessors: Decorated<unknown, unknown>[]): Record<string, unknown> {
+      const prototype = accessors.reduceRight<object>((parent, { get, set }) => Object.create(parent, { label: { get, set, configurable: true } }) as object, {});
+      // Defined, not assigned: an assignment would run the setter of the accessor
+      return Object.create(prototype, Object.getOwnPropertyDescriptors(own)) as Record<string, unknown>;
+    }
+
     it('becomes the initial value of the input, in place of the default', () => {
-      const element = { label: 7 };
-      expect(setup(5).init.call(element, undefined)!()).toBe(7);
+      const decorated = setup(5);
+      expect(decorated.init.call(upgraded({ label: 7 }, decorated), undefined)!()).toBe(7);
     });
 
     it('goes through the transform of the input', () => {
-      const element = { label: '4' };
-      expect(setup<number, string>(0, { transform: Number }).init.call(element, undefined)!()).toBe(4);
+      const decorated = setup<number, string>(0, { transform: Number });
+      expect(decorated.init.call(upgraded({ label: '4' }, decorated as Decorated<unknown, unknown>), undefined)!()).toBe(4);
     });
 
     it('leaves the default as the value a reset goes back to', () => {
-      const signal = setup(5).init.call({ label: 7 }, undefined)!;
+      const decorated = setup(5);
+      const signal = decorated.init.call(upgraded({ label: 7 }, decorated), undefined)!;
       resetValue(signal);
       expect(signal()).toBe(5);
     });
 
     it('is removed from the element, so the accessor is no longer shadowed', () => {
-      const element = { label: 7 };
-      setup(5).init.call(element, undefined);
+      const decorated = setup(5);
+      const element = upgraded({ label: 7 }, decorated);
+      decorated.init.call(element, undefined);
       expect(Object.hasOwn(element, 'label')).toBe(false);
     });
 
     it('is read from the name of the property, not from its alias', () => {
-      const element = { label: 7, 'my-label': 9 };
-      expect(setup(5, { alias: 'my-label' }).init.call(element, undefined)!()).toBe(7);
-      expect(element).toEqual({ 'my-label': 9 });
+      const decorated = setup(5, { alias: 'my-label' });
+      const element = upgraded({ label: 7, 'my-label': 9 }, decorated);
+      expect(decorated.init.call(element, undefined)!()).toBe(7);
+      expect({ ...element }).toEqual({ 'my-label': 9 });
     });
 
     it('leaves the other inputs to their default, created lazily', () => {
-      const element = { other: 7 };
       const decorated = setup(5);
+      const element = upgraded({ other: 7 }, decorated);
       expect(decorated.init.call(element, undefined)).toBeUndefined();
       expect(decorated.get.call(element)()).toBe(5);
-      expect(element).toEqual({ other: 7 });
+      expect({ ...element }).toEqual({ other: 7 });
+    });
+
+    it('is taken by the accessor of a subclass declaring the input again, not by the one of its parent', () => {
+      const parent = setup(5);
+      const child = setup(6);
+      const element = upgraded({ label: 7 }, child, parent);
+
+      expect(parent.init.call(element, undefined)).toBeUndefined();
+      expect(child.init.call(element, undefined)!()).toBe(7);
+      expect(Object.hasOwn(element, 'label')).toBe(false);
+    });
+
+    it('is left to an element reading no accessor of the input', () => {
+      const decorated = setup(5);
+      const element = { label: 7 };
+      expect(decorated.init.call(element, undefined)).toBeUndefined();
+      expect(element).toEqual({ label: 7 });
     });
   });
 
@@ -347,84 +363,5 @@ describe('types of @Property', () => {
     };
 
     expect(check).toBeTypeOf('function');
-  });
-  describe('reflect', () => {
-    it('reflects the input on the attribute of its name in kebab-case, read through the accessor', () => {
-      const { metadata, decorated } = reflected(Property(false, { reflect: true }), 'showValue');
-      const element = {};
-      const [binding] = metadata[INTERNAL_HOST_ATTRIBUTES]!;
-
-      expect(binding).toEqual({ name: 'show-value', kind: 'attribute', read: expect.any(Function) });
-      expect(binding.read(element as never)).toBe(decorated.get.call(element));
-    });
-
-    it('reflects the input on its alias, or on the attribute it names', () => {
-      const aliased = Property<InputSignal<string>, string, string, never>('', { alias: 'userId', reflect: true } as unknown as PropertyDecoratorOptions<string, string, never>);
-      const named = Property(0, { reflect: 'data-size' });
-
-      expect(reflected(aliased).metadata[INTERNAL_HOST_ATTRIBUTES]![0].name).toBe('user-id');
-      expect(reflected(named).metadata[INTERNAL_HOST_ATTRIBUTES]![0].name).toBe('data-size');
-    });
-
-    it('reflects a required input', () => {
-      expect(reflected(Property.required({ reflect: true }), 'level').metadata[INTERNAL_HOST_ATTRIBUTES]![0].name).toBe('level');
-    });
-
-    it('declares no host attribute without reflect', () => {
-      expect(reflected(Property(false, { reflect: false })).metadata[INTERNAL_HOST_ATTRIBUTES]).toBeUndefined();
-    });
-
-    it('rejects the classes and the style, which @HostAttribute binds, and the attributes the browser runs', () => {
-      for (const name of ['class', 'style', 'part', 'class.on', 'style.width.px', 'part.on']) {
-        expect(() => reflected(Property(false, { reflect: name }))).toThrow(`@Property on label reflects the input on "${name}": reflect names an attribute, while the classes, the style and the parts are bound with @HostAttribute`);
-      }
-
-      expect(() => reflected(Property('', { reflect: 'onclick' }))).toThrow('@HostAttribute(\'onclick\') writes code the browser runs');
-    });
-
-    it('rejects a structural directive, which holds no element, once an instance is created', () => {
-      class Gate extends StructuralDirective {
-        public shouldRender(): boolean {
-          return true;
-        }
-      }
-      const { initializers } = reflected(Property(false, { reflect: true }), 'open');
-
-      expect(() => initializers[0].call(new Gate())).toThrow('@Property on open of Gate reflects the input on "open": a structural directive holds no element to write the attribute on');
-      expect(() => initializers[0].call({})).not.toThrow();
-    });
-  });
-  describe('attribute', () => {
-    it('registers the input under the attribute named after it, its alias, or the string given, marking the reflected one', () => {
-      const deduced = reflected(Property(false, { attribute: true, reflect: true }), 'showValue').metadata[INTERNAL_ATTRIBUTE_INPUTS];
-      const aliased = reflected(Property<InputSignal<number>, number, number, never>(0, { alias: 'userSize', attribute: true, reflect: 'other' } as unknown as PropertyDecoratorOptions<number, number, never>), 'size').metadata[INTERNAL_ATTRIBUTE_INPUTS];
-      const named = reflected(Property('', { attribute: 'data-label' })).metadata[INTERNAL_ATTRIBUTE_INPUTS];
-
-      expect(deduced).toEqual({ 'show-value': { property: 'showValue', convert: expect.any(Function), reflects: true } });
-      expect(aliased).toEqual({ 'user-size': { property: 'size', convert: expect.any(Function), reflects: false } });
-      expect(named).toEqual({ 'data-label': { property: 'label', convert: expect.any(Function), reflects: false } });
-    });
-
-    it('takes the conversion of a required input or of an input with a transform from the function given', () => {
-      const convert = (value: string) => value.length;
-      const required = reflected(Property.required({ attribute: convert }), 'level').metadata[INTERNAL_ATTRIBUTE_INPUTS];
-      const transformed = reflected(Property<InputSignal<number, string>>(0, { attribute: (value: string) => value, transform: (value: string) => Number(value) })).metadata[INTERNAL_ATTRIBUTE_INPUTS];
-
-      expect(required!.level!.convert).toBe(convert);
-      expect(transformed!.label!.convert('7')).toBe('7');
-      expect(() => reflected(Property.required({ attribute: true }), 'level')).toThrow('@Property on level is written by the attribute "level", whose text cannot be converted');
-    });
-
-    it('rejects the classes, the style and the parts', () => {
-      expect(() => reflected(Property('', { attribute: 'class' }))).toThrow('@Property on label is written by the attribute "class": the classes, the style and the parts are not the attribute of an input');
-    });
-
-    it('rejects a directive, which hears no attribute, once an instance is created', () => {
-      const { initializers } = reflected(Property(0, { attribute: true }), 'size');
-      class Tint { }
-
-      expect(() => initializers[0].call(new Tint())).toThrow('@Property on size of Tint is written by the attribute "size": only a component hears its attributes, while the inputs of a directive are bound by the templates');
-      expect(() => initializers[0].call({ [INITIALIZE]: () => undefined })).not.toThrow();
-    });
   });
 });

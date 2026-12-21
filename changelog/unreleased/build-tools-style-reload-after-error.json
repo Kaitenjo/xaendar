@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "In the dev server, a stylesheet that failed to compile is loaded again, with its components, as soon as a stylesheet changes, instead of staying broken after the fix until the server restarted.",
+  "it": "Nel dev server, un foglio di stile che non è riuscito a compilare viene ricaricato, insieme ai suoi componenti, appena cambia un foglio di stile, invece di restare rotto anche dopo la correzione fino al riavvio del server."
+}

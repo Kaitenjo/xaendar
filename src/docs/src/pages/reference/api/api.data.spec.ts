@@ -1,6 +1,6 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { LANGS } from '../../../core/router/route-hash.utils';
+import { LANGS } from '../../../core/i18n/lang.utils';
 import { PAGES } from '../../../core/routes/routes';
 import type { ApiMember, ApiPackageName, ApiPackageTexts, ApiSymbol } from './api.data';
 import { API, findApiSymbol, packageFile, searchSymbols, symbolPath } from './api.data';
@@ -14,9 +14,15 @@ const ENTRY_POINTS: Readonly<Record<ApiPackageName, string>> = {
   '@xaendar/core/testing': 'packages/core/src/testing/index.ts',
   '@xaendar/signals': 'packages/signals/src/public-api.ts',
   '@xaendar/di': 'packages/di/src/public-api.ts',
+  '@xaendar/router': 'packages/router/src/public-api.ts',
+  '@xaendar/router/testing': 'packages/router/src/testing/index.ts',
+  '@xaendar/router-directives': 'packages/router-directives/src/public-api.ts',
+  '@xaendar/http': 'packages/http/src/public-api.ts',
+  '@xaendar/i18n': 'packages/i18n/src/public-api.ts',
   '@xaendar/build-tools': 'packages/build-tools/src/public-api.ts',
   '@xaendar/ssr': 'packages/ssr/src/public-api.ts',
   '@xaendar/ssr/dom': 'packages/ssr/src/dom/index.ts',
+  '@xaendar/ssr/testing': 'packages/ssr/src/testing/index.ts',
   '@xaendar/common': 'packages/common/src/public-api.ts',
   '@xaendar/types': 'packages/types/src/public-api.ts'
 };
@@ -179,7 +185,7 @@ describe.each(API.map(apiPackage => [apiPackage.name, apiPackage] as const))('AP
 
   it.each(LANGS)('links only existing pages of the reference from the texts in %s, in that language', lang => {
     const paths = new Set(API.flatMap(other => other.symbols.map(symbol => symbolPath(other.name, symbol.name))));
-    const links = JSON.stringify(textsOf(root, lang, name)).matchAll(/#\/(\w+)\/(reference\/api\/[^"\\]+)/g);
+    const links = JSON.stringify(textsOf(root, lang, name)).matchAll(/href=\\"\/(\w+)\/(reference\/api\/[^"\\#?]+)/g);
     for (const [link, linkLang, path] of links) {
       expect(linkLang, link).toBe(lang);
       expect(paths.has(path), link).toBe(true);
@@ -192,7 +198,8 @@ describe('links to the API reference', () => {
   const paths = new Set(API.flatMap(apiPackage => apiPackage.symbols.map(symbol => symbolPath(apiPackage.name, symbol.name))));
 
   it.each(LANGS)('point from the messages in %s to existing symbols, in that language', lang => {
-    const links = (ts.sys.readFile(`${root}/src/docs/src/i18n/${lang}.json`) ?? '').matchAll(/#\/(\w+)\/(reference\/api\/[^"\\]+)/g);
+    const links = [...(ts.sys.readFile(`${root}/src/docs/src/i18n/${lang}.json`) ?? '').matchAll(/href=\\"\/(\w+)\/(reference\/api\/[^"\\#?]+)/g)];
+    expect(links.length).toBeGreaterThan(0);
     for (const [link, linkLang, path] of links) {
       expect(linkLang, link).toBe(lang);
       expect(paths.has(path), link).toBe(true);
@@ -201,12 +208,15 @@ describe('links to the API reference', () => {
 
   it('point from the templates of the pages to existing symbols', () => {
     const templates = ts.sys.readDirectory(`${root}/src/docs/src/pages`, ['.html']);
+    let count = 0;
     for (let i = 0; i < templates.length; i++) {
-      const links = (ts.sys.readFile(templates[i]) ?? '').matchAll(/\/(reference\/api\/[^`"]+)`/g);
+      const links = (ts.sys.readFile(templates[i]) ?? '').matchAll(/router\.href\('(reference\/api\/[^']+)'\)/g);
       for (const [, path] of links) {
+        count++;
         expect(paths.has(path), `${templates[i]}: ${path}`).toBe(true);
       }
     }
+    expect(count).toBeGreaterThan(0);
   });
 });
 

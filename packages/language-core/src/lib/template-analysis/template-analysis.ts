@@ -7,11 +7,13 @@ import type { ExportCandidate } from '../types/export-candidate.type';
 import type { ImportCandidate } from '../types/import-candidate.type';
 import type { TemplateAnalysisResult } from '../types/template-analysis-result.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
+import type { ShimClass } from '../types/shim-class.type';
 import type { TemplateImport } from '../types/template-import.type';
 import { findTsConfigPath, loadTsConfig } from '../utils/compiler-options/compiler-options.utils';
 import { NOT_IMPORTABLE } from '../utils/module-entries/module-entries.utils';
 import { resolveModulePath } from '../utils/module-path/module-path.utils';
 import { normalizeFileName, toPosixPath } from '../utils/path/path.utils';
+import { findExportName } from '../utils/export-name/export-name.utils';
 import { createShim } from '../utils/shim/shim.utils';
 import { getSymbolKind } from '../utils/symbol-kind/symbol-kind.utils';
 import { readCustomElements, readSecurity, readSsr, readStrictEvents } from '../utils/xaendar-config/xaendar-config.utils';
@@ -22,9 +24,9 @@ import { readCustomElements, readSecurity, readSsr, readStrictEvents } from '../
 const lastAnalyses = new Map<string, TemplateAnalysis>();
 
 /**
- * The metadata cache of each TypeScript project.
+ * The metadata cache of each TypeScript project, with the compiler options it resolves the modules with, serialized.
  */
-const metadataCaches = new Map<ProjectLanguageService, TemplateMetadataCache>();
+const metadataCaches = new Map<ProjectLanguageService, { options: string, cache: TemplateMetadataCache }>();
 
 /**
  * Analyzes a template with a single compilation: parses it, resolves the components and directives it imports,
@@ -83,13 +85,13 @@ async function analyze(templatePath: string, source: string, components: Readonl
 
   try {
     ast = parseTemplate(source);
-    const { shadowingMembers, reactiveMembers, dependencies } = extractMembers(componentFiles, project, options);
+    const { shadowingMembers, reactiveMembers, dependencies, classes } = extractMembers(componentFiles, project, options);
     const { imports, symbols, scoped, errors: importErrors } = await resolveImports(ast, templateDir, cache, options);
     // The components and the directives of the scopes are found by their qualified selector (`legacy:acme-button`)
     const metadatas = imports.map(({ metadata }) => metadata).concat(scoped);
     const ssr = readSsr(templateDir);
     const { errors: typeCheckErrors, ...typeCheck } = await typeCheckTemplateTolerant(source, ast, metadatas, shadowingMembers, readCustomElements(templateDir), symbols, reactiveMembers, ssr, readStrictEvents(templateDir), readSecurity(templateDir)?.rejectUnsafeBindings);
-    const shim = createShim(componentFiles, typeCheck, project, shimName);
+    const shim = createShim(classes, typeCheck, project, shimName);
     
     const analysis: TemplateAnalysis = {
       templatePath,
@@ -105,12 +107,24 @@ async function analyze(templatePath: string, source: string, components: Readonl
       shimPath: shim.path,
       bodyLineOffset: shim.bodyLineOffset,
       languageService,
-      dependencies: new Set([...dependencies, ...metadatas.map(({ modulePath }) => normalizeFileName(modulePath)), ...symbols.map(({ modulePath }) => normalizeFileName(modulePath))])
+      dependencies: new Set([...dependencies, ...metadatas.flatMap(({ modulePath }) => [normalizeFileName(modulePath), ...cache.getDependencies(modulePath)]), ...symbols.map(({ modulePath }) => normalizeFileName(modulePath)), ...findComponentTemplates(metadatas)])
     };
     return { analysis, error: undefined, ast };
   } catch (error) {
-    return { analysis: undefined, error: toError(error), ast };
+    // The compiler throws its errors as `Error`s: the lexer and the parser turn the texts their states throw into a `TemplateError`
+    return { analysis: undefined, error: error as Error, ast };
   }
+}
+
+/**
+ * Finds the templates of the components of the project a template uses, whose parts its `exportparts` read (see
+ * `getComponentParts`): the template of a component of a compiled library is compiled already.
+ *
+ * @param metadatas - The components and directives the template uses.
+ * @returns The normalized paths of their templates.
+ */
+function findComponentTemplates(metadatas: readonly ComponentOrDirectiveMetadata[]): string[] {
+  return metadatas.flatMap(metadata => metadata.type === 'component' && !('library' in metadata) && metadata.templateUrl ? [normalizeFileName(resolve(dirname(metadata.modulePath), metadata.templateUrl))] : []);
 }
 
 /**
@@ -275,13 +289,14 @@ export function removeTemplateAnalysis(templatePath: string): void {
  * @param fileName - The path of the file.
  */
 export function invalidateTemplateMetadata(fileName: string): void {
-  for (const cache of metadataCaches.values()) {
+  for (const { cache } of metadataCaches.values()) {
     cache.invalidate(fileName);
   }
 }
 
 /**
- * Finds the TypeScript project of a template, with the options it is compiled with and the metadata cache of its components.
+ * Finds the TypeScript project of a template, with the options it is compiled with and the metadata cache of its
+ * components, created again when the options change.
  *
  * @param templateDir - The directory of the template.
  * @returns The options and the files of the project, the project itself and its metadata cache.
@@ -289,8 +304,15 @@ export function invalidateTemplateMetadata(fileName: string): void {
 function getProjectContext(templateDir: string): { options: CompilerOptions, fileNames: string[], project: ProjectLanguageService, cache: TemplateMetadataCache } {
   const { options, fileNames } = loadTsConfig(templateDir);
   const project = getProjectLanguageService(findTsConfigPath(templateDir));
-  const cache = metadataCaches.getOrInsertComputed(project, () => new TemplateMetadataCache(options));
-  return { options, fileNames, project, cache };
+  const serialized = JSON.stringify(options);
+  let entry = metadataCaches.get(project);
+  if (entry?.options !== serialized) {
+    // Other options (e.g. a `paths` alias added) resolve the modules differently: what was read under the former ones is dropped
+    entry = { options: serialized, cache: new TemplateMetadataCache(options) };
+    metadataCaches.set(project, entry);
+  }
+
+  return { options, fileNames, project, cache: entry.cache };
 }
 
 /**
@@ -324,10 +346,11 @@ function listExports(program: Program, fileName: string): ExportCandidate[] | un
  * @param components - The files of the components, mapped to the names of their classes.
  * @param project - The language service of the project.
  * @param compilerOptions - The options of the project.
- * @returns The members named like a global identifier, the members that can read a signal, and the files read to resolve
- *   them, components included.
+ * @returns The members named like a global identifier, the members that can read a signal, the files read to resolve
+ *   them, components included, and the classes of each file with the names it exports them as, for the shim.
  */
-function extractMembers(components: ReadonlyMap<string, readonly string[]>, project: ProjectLanguageService, compilerOptions: CompilerOptions): { shadowingMembers: string[], reactiveMembers: string[], dependencies: string[] } {
+function extractMembers(components: ReadonlyMap<string, readonly string[]>, project: ProjectLanguageService, compilerOptions: CompilerOptions): { shadowingMembers: string[], reactiveMembers: string[], dependencies: string[], classes: Map<string, ShimClass[]> } {
+  const classesOfFiles = new Map<string, ShimClass[]>();
   const shadowingMembers = new Set<string>();
   const reactiveMembers = new Set<string>();
   const dependencies = new Set<string>();
@@ -338,6 +361,11 @@ function extractMembers(components: ReadonlyMap<string, readonly string[]>, proj
 
     const sourceFile = createSourceFile(fileName, readDocument(fileName) ?? '', ScriptTarget.Latest, true);
     const classes = sourceFile.statements.filter((statement): statement is ClassDeclarationWithName => isClassDeclaration(statement) && !!statement.name && classNames.includes(statement.name.text));
+    // A class the file no longer declares is imported by its name, which TypeScript reports
+    classesOfFiles.set(fileName, classNames.map(name => {
+      const klass = classes.find(declaration => declaration.name.text === name);
+      return { name, exportName: (klass && findExportName(sourceFile, klass)) ?? name };
+    }));
     for (let i = 0; i < classes.length; i++) {
       const members = extractComponentMembers(sourceFile, classes[i], compilerOptions);
       for (let j = 0; j < members.shadowingMembers.length; j++) {
@@ -354,7 +382,7 @@ function extractMembers(components: ReadonlyMap<string, readonly string[]>, proj
     }
   }
 
-  return { shadowingMembers: [...shadowingMembers], reactiveMembers: [...reactiveMembers], dependencies: [...dependencies] };
+  return { shadowingMembers: [...shadowingMembers], reactiveMembers: [...reactiveMembers], dependencies: [...dependencies], classes: classesOfFiles };
 }
 
 /**
@@ -398,21 +426,11 @@ async function resolveImports(ast: readonly ASTNode[], templateDir: string, cach
           imports.push({ node, specifier, metadata: imported });
         }
       } catch (error) {
-        const { message } = toError(error);
+        const { message } = error as Error;
         errors.push(new TemplateError(message, specifier.importedSpan, message));
       }
     }
   }
 
   return { imports, symbols, scoped, errors };
-}
-
-/**
- * Turns a thrown value into an `Error`: the compiler throws some of its errors as strings.
- *
- * @param error - The thrown value.
- * @returns The value itself if it is an `Error`, an `Error` with its text as message otherwise.
- */
-function toError(error: unknown): Error {
-  return error instanceof Error ? error : new Error(String(error));
 }

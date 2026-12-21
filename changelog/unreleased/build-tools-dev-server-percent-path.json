@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The dev server now loads the templates and stylesheets of a project whose path contains a `%`, which before failed to load.",
+  "it": "Il dev server ora carica i template e i fogli di stile di un progetto il cui percorso contiene un `%`, che prima non si caricavano."
+}

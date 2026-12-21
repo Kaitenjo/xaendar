@@ -20,14 +20,32 @@ describe('TypeChecker', () => {
     expect([...mappingTable.keys()]).toEqual([1]);
   });
 
+  it('maps each line of an expression written on several lines, and the lines after it, as TypeScript counts the lines', async () => {
+    const template = '{ pick(\r\n  name\r) }{ name }';
+    const { text, mappingTable } = await new TypeChecker(template, parse(template)).generate([], ['pick', 'name']);
+    const shimLines = text.split(/\r\n?|\n/);
+
+    expect([...mappingTable.keys()]).toEqual([1, 2, 3, 4]);
+    // Each mapping copying the template is found again on its line, at the columns it gives, the line break it ends with left out
+    for (const [line, mappings] of mappingTable) {
+      for (const { columnStart, columnEnd, original } of mappings) {
+        if (columnEnd - columnStart === original.end - original.start) {
+          expect(shimLines[line].slice(columnStart, columnEnd)).toBe(template.slice(original.start, original.end).replace(/\r?\n?$/, ''));
+        }
+      }
+    }
+
+    expect(mappingTable.get(4)!.some(({ original }) => template.slice(original.start, original.end) === 'name')).toBe(true);
+  });
+
   it('declares the element refs of the template at the start of the function, reading them as written in the whole template', async () => {
     const template = '<button (click)="pick(name)">Go</button><label><input #name /></label>';
     const { text } = await new TypeChecker(template, parse(template)).generate([]);
 
     expect(text).toBe([
       'function typeCheck() {',
-      '  let name!: (HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : HTMLElement);',
-      '  \'click\' satisfies keyof HTMLElementEventMap;',
+      '  let name!: (globalThis.HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : globalThis.HTMLElement);',
+      '  \'click\' satisfies keyof globalThis.HTMLElementEventMap;',
       '  root.pick(name);',
       '}'
     ].join('\n'));
@@ -58,9 +76,10 @@ describe('TypeChecker', () => {
     expect(text).toBe([
       'type __Template<Params extends unknown[]> = { readonly __template: (...params: Params) => void };',
       'type __Arguments<Params extends unknown[], Count extends number> = Params[\'length\'] extends Count ? Params : Params extends [...infer Head, unknown] ? __Arguments<Head, Count> : Params;',
-      'declare function __render<Params extends unknown[], Count extends number>(template: __Template<Params> | null | undefined, count: Count): (...args: Count extends Params[\'length\'] ? __Arguments<Required<Params>, Count> : Params) => void;',
+      'type __Passed<Params extends unknown[], Count extends number> = __Arguments<globalThis.Required<Params>, Count> extends infer Args extends unknown[] ? { [K in keyof Args]: {} extends globalThis.Pick<Params, K & keyof Params> ? Args[K] | undefined : Args[K] } : never;',
+      'declare function __render<Params extends unknown[], Count extends number>(template: __Template<Params> | null | undefined, count: Count): (...args: Count extends Params[\'length\'] ? __Passed<Params, Count> : Params) => void;',
       'function typeCheck() {',
-      `  type __Params${start} = Parameters<typeof __template${start}>;`,
+      `  type __Params${start} = globalThis.Parameters<typeof __template${start}>;`,
       `  let row!: __Template<__Params${start}>;`,
       '  __render(row, 2)(root.title, 1);',
       `  const __template${start} = (label: string, count: number): void => {`,
@@ -69,7 +88,7 @@ describe('TypeChecker', () => {
       '}'
     ].join('\n'));
     // The name of the template, the @render, the parameters and the content are mapped onto the template
-    expect([...mappingTable.keys()]).toEqual([5, 6, 7, 8]);
+    expect([...mappingTable.keys()]).toEqual([6, 7, 8, 9]);
   });
 
   it('writes no template helper for a template declaring no template', async () => {
@@ -102,7 +121,7 @@ describe('TypeChecker', () => {
       `  let doubled!: typeof __let${at('@let doubled')};`,
       `  let counted!: typeof __let${at('@let counted')};`,
       `  let label!: typeof __let${at('@let label')};`,
-      '  \'click\' satisfies keyof HTMLElementEventMap;',
+      '  \'click\' satisfies keyof globalThis.HTMLElementEventMap;',
       '  root.pick(label);',
       `  const __let${at('@let total')} = root.price() * 2;`,
       `  const __let${at('@let doubled')} = total * 2;`,
@@ -118,7 +137,7 @@ describe('TypeChecker', () => {
   });
 
   it.each([
-    ['read before it', '<p>{ total }</p>@let total = 1;', '"total" is read before its @let: only an event handler can read a @let declared after it'],
+    ['read before it', '<p>{ total }</p>@let total = 1;', '"total" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it'],
     ['read by its own value', '@let total = total + 1;', '"total" is read before its @let'],
     ['read by a template rendered before it', '@render row()<template row()>{ total }</template>@let total = 1;', '"total" is read by the template rendered by @render row before its @let: render the template after the @let, or read it from an event handler'],
     ['read by the track expression of a @for', '@for (item of items; track total) { @let total = 1; }', 'The track expression of a @for cannot read the @let "total": it only reads the item of the @for and its implicit variables']
@@ -170,8 +189,8 @@ describe('TypeChecker', () => {
     const { errors, text } = await new TypeChecker(template, parse(template)).generateTolerant([]);
 
     expect(errors.map(error => (error as TemplateError).detail)).toEqual([
-      '"field" is read before the element it names is created: only an event handler can read an element ref declared after it',
-      '"field" is read before the element it names is created: only an event handler can read an element ref declared after it'
+      '"field" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it',
+      '"field" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it'
     ]);
     expect(text).toContain('field.value;');
   });
@@ -225,12 +244,44 @@ describe('TypeChecker', () => {
       expect(text).toContain('root.name;');
     });
 
+    it('checks the content of an element failing as it would be had it passed: in a scope of its own and in the namespace of its children', async () => {
+      const structural = '<a-a *b><span #box></span>{ box.id }</a-a>';
+      const svg = '<svg is="x-y"><circle (click)="name($event)" /></svg>';
+      const { errors, text } = await tolerant(`${structural}${svg}`);
+
+      expect(errors.map(({ message }) => message.split('\n')[0])).toEqual([
+        '[TypeChecker] a-a selector is not associated to any WebComponent imported in the template, nor declared in customElements',
+        expect.stringContaining('[TypeChecker] <svg> is not an HTML element')
+      ]);
+      // The ref of the content is declared by the scope of the content, which reads it
+      expect(text).toContain('  {\n    let box!: (globalThis.HTMLElementTagNameMap extends { \'span\': infer Type } ? Type : globalThis.HTMLElement);\n    box.id;\n  }\n');
+      expect(text).toContain('globalThis.SVGElementEventMap');
+    });
+
+    it('takes the parameters expected of the templates an element failing passes to its component as any[], but on a native element or one of another library', async () => {
+      const component = '<a-a><template row(item)>{ item }</template></a-a>';
+      const { errors, text } = await tolerant(component);
+
+      expect(errors.map(({ message }) => message.split('\n')[0])).toEqual([
+        '[TypeChecker] a-a selector is not associated to any WebComponent imported in the template, nor declared in customElements'
+      ]);
+      expect(text).toContain('type __Expected5 = any[];');
+      expect(text).toContain('__template5 satisfies (...params: __Expected5) => void;');
+
+      for (const [template, customElements] of [['<div @@nope><template row(item)>{ item }</template></div>', []], ['<sl-a @@nope><template row(item)>{ item }</template></sl-a>', ['sl-*']]] as const) {
+        const result = await new TypeChecker(template, parse(template)).generateTolerant([], ['name'], customElements);
+
+        expect(result.errors.map(({ message }) => message.split('\n')[0])).toContainEqual(expect.stringContaining('The parameter \'item\' of template "row" needs a type or a default value'));
+        expect(result.text).not.toContain('any[];');
+      }
+    });
+
     it('declares the function of a template failing as taking any arguments, which the declaration of the template reads', async () => {
       const template = '<template row(item)>{ item }</template>@render row(1)';
       const { errors, text } = await tolerant(template);
 
       expect(errors.map(({ message }) => message.split('\n')[0])).toEqual([expect.stringContaining('The parameter \'item\' of template "row" needs a type or a default value')]);
-      expect(text).toContain('type __Params0 = Parameters<typeof __template0>;');
+      expect(text).toContain('type __Params0 = globalThis.Parameters<typeof __template0>;');
       expect(text).toContain('const __template0 = (..._params: any[]): void => {};');
     });
 

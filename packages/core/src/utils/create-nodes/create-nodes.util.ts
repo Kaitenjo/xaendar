@@ -10,7 +10,7 @@ import { _elementScope } from '../element-scope/element-scope.util';
  * N.B. Deliberate, to save memory: one frozen object shared by every last block created, instead of an object per block
  * holding `null`, the runtime only reading it. Do not create one per block.
  */
-const LAST_BLOCK: NodeBlock = Object.freeze({ anchor: null, marker: undefined });
+const LAST_BLOCK: NodeBlock = /* @__PURE__ */ Object.freeze({ anchor: null, marker: undefined });
 
 /**
  * The strategy creating the nodes of a template, as a component rendered in the browser does: every element, text and
@@ -35,5 +35,6 @@ export const CREATE_NODES: NodeStrategy = {
   skip: () => [],
   replace: () => CREATE_NODES,
   close: () => undefined,
+  finish: () => undefined,
   end: () => undefined
 };

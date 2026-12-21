@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core"
+  ],
+  "en": "A `paths` alias added to `tsconfig.json` while the editor is open now resolves in the `@import` of the templates, without restarting the language server.",
+  "it": "Un alias `paths` aggiunto al `tsconfig.json` con l'editor aperto viene ora risolto negli `@import` dei template, senza riavviare il language server."
+}

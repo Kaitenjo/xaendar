@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The `test` skill of the plugin tests form-associated components in happy-dom with `installFakeElementInternals()` of `@xaendar/core/testing` instead of a hand-written `attachInternals` stub, reading the value given to the form from `formValue`, and its reference of `@xaendar/core/testing` lists what the fake emulates and what it leaves out.",
+  "it": "La skill `test` del plugin testa i componenti associati ai form in happy-dom con `installFakeElementInternals()` di `@xaendar/core/testing` invece di sostituire a mano `attachInternals`, leggendo il valore dato al form da `formValue`, e il suo riferimento di `@xaendar/core/testing` elenca ciò che il finto emula e ciò che tralascia."
+}

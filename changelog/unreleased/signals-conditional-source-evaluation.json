@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "A `Computed` with conditional dependencies now evaluates its changed guard before its other stale sources, as the reference polyfill does, so a source the guard no longer reads is not evaluated in a state the guard rules out.",
+  "it": "Un `Computed` con dipendenze condizionali ora valuta la sua guardia modificata prima delle altre sorgenti non aggiornate, come il polyfill di riferimento, così una sorgente che la guardia non legge più non viene valutata in uno stato che la guardia esclude."
+}

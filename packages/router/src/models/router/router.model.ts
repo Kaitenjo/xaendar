@@ -1,0 +1,1715 @@
+import { inject, type InjectOptions, type Token } from '@xaendar/di';
+import type { ActiveTarget, RouteTarget } from '../../types/route-path.type';
+import { rescue } from '../../utils/maybe-async/maybe-async.utils';
+import { encodePath, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
+import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
+import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
+import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
+import { ROUTES } from '../../tokens/routes.token';
+import { compileRoutes, type RouteRecord } from '../route-record/route-record.model';
+import type { Getter } from '../../types/getter.type';
+import type { GuardInject, MaybeAsync } from '../../types/guard.type';
+import type { GuardTrace } from '../../types/guard-trace.type';
+import type { HrefOptions } from '../../types/href-options.type';
+import type { NavigateOptions } from '../../types/navigate-options.type';
+import type { NavigationOutcome } from '../../types/navigation-outcome.type';
+import type { PendingNavigation } from '../../types/pending-navigation.type';
+import type { Route } from '../../types/route.type';
+import type { RouteMatch } from '../../types/route-match.type';
+import type { PageResponse } from '../../types/page-response.type';
+import type { ServerPage } from '../../types/server-page.type';
+import { SERVER } from '../../utils/build-flags/build-flags.utils';
+import { DEV, warnUnmatched } from '../../utils/dev/dev.utils';
+
+/**
+ * The state of the router after a navigation: one object per navigation, the values the getters read derived from it.
+ */
+export type RouterState = {
+  /**
+   * The absolute URL shown.
+   */
+  readonly href: string;
+  /**
+   * Its path from the root of the application, `/` included.
+   */
+  readonly path: string;
+  /**
+   * Its query, with its `?`, empty for none.
+   */
+  readonly search: string;
+  /**
+   * Its fragment, with its `#`, empty for none.
+   */
+  readonly hash: string;
+  /**
+   * The data of its history entry.
+   */
+  readonly data: unknown;
+  /**
+   * What its path matches.
+   */
+  readonly match: RouteMatch;
+  /**
+   * The values its routes preloaded, by record.
+   */
+  readonly preloads: Preloaded;
+  /**
+   * How many navigations created the elements of the routes again (`force`, reloads).
+   */
+  readonly reloads: number;
+  /**
+   * The key of its history entry, `undefined` before the router starts.
+   */
+  readonly key: string | undefined;
+  /**
+   * The error page shown in place of the routes failing, `undefined` when none failed.
+   */
+  readonly failure: ErrorView | undefined;
+};
+
+/**
+ * The values the routes of a match preloaded, by record: the records without preload have none.
+ */
+export type Preloaded = ReadonlyMap<RouteRecord, Readonly<Record<string, unknown>>>;
+
+/**
+ * What a navigation shows once its guards let it: the match and the values its routes preloaded.
+ */
+export type Decided = {
+  /**
+   * What its path matches.
+   */
+  readonly match: RouteMatch;
+  /**
+   * The values its routes preloaded.
+   */
+  readonly preloads: Preloaded;
+  /**
+   * The error page shown, when a guard, a preload or a loading of a route threw.
+   */
+  readonly failure?: ErrorView | undefined;
+};
+
+/**
+ * The values preloaded by no route.
+ */
+export const NO_PRELOADS: Preloaded = /* @__PURE__ */ new Map();
+
+/**
+ * What a navigation refused shows: no route.
+ */
+export const NOTHING: Decided = /* @__PURE__ */ Object.freeze({ match: NO_MATCH, preloads: NO_PRELOADS });
+
+/**
+ * The most redirects a navigation follows: past it, the routes redirect in a loop.
+ */
+export const MAX_REDIRECTS = 10;
+
+/**
+ * The `info` of a navigation `router.navigate` asks for: whether it is forced, and how it ended once the router guarded
+ * it, which the promise of `navigate` gives instead of the end of the navigation it prevented.
+ */
+export class Ticket {
+  /**
+   * Whether the router prevented the navigation to guard it, the ticket then telling how it ended.
+   */
+  public deferred = false;
+  /**
+   * Fulfilled with how the navigation ended, rejected with what a guard threw.
+   */
+  public readonly promise: Promise<NavigationOutcome>;
+  /**
+   * Whether the navigation creates the elements of the routes again.
+   */
+  public readonly force: boolean;
+  /**
+   * Whether the navigation is animated with a view transition, `undefined` for the option of the router.
+   */
+  public readonly viewTransition: boolean | undefined;
+  /**
+   * Whether the navigation keeps the scroll position of the page (`scroll: 'preserve'`).
+   */
+  public readonly keepScroll: boolean;
+  /**
+   * Fulfils the promise.
+   */
+  private _resolve!: (outcome: NavigationOutcome) => void;
+  /**
+   * Rejects the promise.
+   */
+  private _reject!: (error: unknown) => void;
+
+  /**
+   * Creates the ticket of a navigation.
+   *
+   * @param force - Whether the navigation creates the elements of the routes again.
+   * @param viewTransition - Whether it is animated with a view transition, `undefined` for the option of the router.
+   * @param keepScroll - Whether it keeps the scroll position of the page.
+   */
+  constructor(force: boolean, viewTransition: boolean | undefined, keepScroll: boolean) {
+    this.force = force;
+    this.viewTransition = viewTransition;
+    this.keepScroll = keepScroll;
+    this.promise = new Promise<NavigationOutcome>((resolve, reject) => {
+      this._resolve = resolve;
+      this._reject = reject;
+    });
+  }
+
+  /**
+   * Tells how the navigation ended: the first call wins, as the promise settles once.
+   *
+   * @param outcome - How it ended.
+   */
+  public settle(outcome: NavigationOutcome): void {
+    this._resolve(outcome);
+  }
+
+  /**
+   * Tells the navigation failed, unless it ended already.
+   *
+   * @param error - What a guard threw.
+   */
+  public fail(error: unknown): void {
+    this._reject(error);
+  }
+}
+
+/**
+ * The `info` of a navigation the router issues again once its guards let it: shown at once, with the match the guards
+ * passed, when it goes to the same URL.
+ */
+export class Passed implements Decided {
+  /**
+   * The URL guarded.
+   */
+  public readonly href: string;
+  /**
+   * The match the guards passed.
+   */
+  public readonly match: RouteMatch;
+  /**
+   * The values its routes preloaded.
+   */
+  public readonly preloads: Preloaded;
+  /**
+   * Whether the elements of the routes are created again.
+   */
+  public readonly force: boolean;
+  /**
+   * The error page shown.
+   */
+  public readonly failure: ErrorView | undefined;
+  /**
+   * Whether it is animated with a view transition, `undefined` for the option of the router.
+   */
+  public readonly viewTransition: boolean | undefined;
+  /**
+   * Whether it keeps the scroll position of the page.
+   */
+  public readonly keepScroll: boolean;
+
+  /**
+   * Creates the info of a navigation guarded.
+   *
+   * @param allowed - What its guards let it show.
+   * @param viewTransition - Whether it is animated with a view transition, `undefined` for the option of the router.
+   * @param keepScroll - Whether it keeps the scroll position of the page.
+   */
+  constructor(allowed: Allowed, viewTransition?: boolean, keepScroll = false) {
+    this.viewTransition = viewTransition;
+    this.keepScroll = keepScroll;
+    this.href = allowed.url.href;
+    this.match = allowed.match;
+    this.preloads = allowed.preloads;
+    this.force = allowed.force;
+    this.failure = allowed.failure;
+  }
+}
+
+/**
+ * The error page an outlet shows in place of the routes failing: one object per failure, so that the outlet creates
+ * the element again when the navigation is tried again.
+ */
+export class ErrorView {
+  /**
+   * The record of the route declaring the `errorComponent`, `undefined` for the one of the options of the router.
+   */
+  public readonly record: RouteRecord | undefined;
+  /**
+   * The class of the element shown.
+   */
+  public readonly component: CustomElementConstructor;
+  /**
+   * What the guard, the preload or the loading threw.
+   */
+  public readonly error: unknown;
+
+  /**
+   * Creates the error page of a failure.
+   *
+   * @param record - The record of the route declaring the `errorComponent`, `undefined` for the options'.
+   * @param component - The class of the element shown.
+   * @param error - What was thrown.
+   */
+  constructor(record: RouteRecord | undefined, component: CustomElementConstructor, error: unknown) {
+    this.record = record;
+    this.component = component;
+    this.error = error;
+  }
+}
+
+/**
+ * What a guard, a preload or a loading of a route threw, with the route: the error page shown is the one of the route or
+ * of the closest route holding it that declares one.
+ */
+export class Blamed {
+  /**
+   * The record of the route, `undefined` when no route is to blame (redirects in a loop).
+   */
+  public readonly record: RouteRecord | undefined;
+  /**
+   * What was thrown.
+   */
+  public readonly error: unknown;
+  /**
+   * The parameters matched.
+   */
+  public readonly params: Readonly<Record<string, string>>;
+
+  /**
+   * Blames a route for an error.
+   *
+   * @param record - The record of the route, `undefined` for none.
+   * @param error - What was thrown.
+   * @param params - The parameters matched.
+   */
+  constructor(record: RouteRecord | undefined, error: unknown, params: Readonly<Record<string, string>>) {
+    this.record = record;
+    this.error = error;
+    this.params = params;
+  }
+}
+
+/**
+ * The `info` of the navigations taking the URL back to the one shown, after guards refused a move in the history they
+ * could not prevent: the router shows nothing new.
+ */
+export const REVERT = /* @__PURE__ */ Object.freeze({ revert: true });
+
+/**
+ * Thrown by the guards of a navigation another one superseded: none is called once it is.
+ */
+export const ABORTED = /* @__PURE__ */ Object.freeze({ aborted: true });
+
+/**
+ * Calls a function of a route, blaming the route for what it throws or rejects with (a superseded guarding excepted).
+ *
+ * @param record - The record of the route.
+ * @param params - The parameters matched.
+ * @param call - The function.
+ * @returns What it returns.
+ * @throws {Blamed} What it throws, with the route.
+ */
+export function blame<Value>(record: RouteRecord, params: Readonly<Record<string, string>>, call: () => MaybeAsync<Value>): MaybeAsync<Value> {
+  return rescue(call, error => {
+    throw error === ABORTED ? error : new Blamed(record, error, params);
+  });
+}
+
+/**
+ * What the guards of a navigation answered: refused.
+ */
+export const BLOCKED = 'blocked';
+
+/**
+ * What the guards of a navigation answered: let go, possibly to another URL.
+ */
+export type Allowed = Decided & {
+  /**
+   * The URL shown, the one of the navigation or the one it was redirected to.
+   */
+  readonly url: URL;
+  /**
+   * The data of its history entry.
+   */
+  readonly data: unknown;
+  /**
+   * Whether the elements of the routes are created again.
+   */
+  readonly force: boolean;
+  /**
+   * Whether a guard or a `redirectTo` changed the URL.
+   */
+  readonly redirected: boolean;
+  /**
+   * Whether the navigation redirected replaces the current history entry.
+   */
+  readonly replace: boolean;
+  /**
+   * Whether a guard redirects out of the application (`ExternalRedirect`): the document is loaded at the URL, which
+   * the router never routes, were it a path of its base.
+   */
+  readonly external?: boolean;
+};
+
+/**
+ * The guarding of a navigation: what it started from, and what its redirects carry from one URL to the next.
+ */
+export type Run = {
+  /**
+   * The type of the navigation, `initial` for the URL the page opens on.
+   */
+  readonly type: NavigationType | 'initial';
+  /**
+   * Whether the elements of the routes are created again: every route is left and entered.
+   */
+  readonly force: boolean;
+  /**
+   * Aborted when another navigation supersedes it.
+   */
+  readonly signal: AbortSignal;
+  /**
+   * The state when it started.
+   */
+  readonly from: RouterState;
+  /**
+   * The records whose `canDeactivate` guards let it go, not called again after a redirect.
+   */
+  readonly deactivated: Set<RouteRecord>;
+  /**
+   * The URLs it was redirected from, in order.
+   */
+  readonly hops: string[];
+  /**
+   * The `id` of the history entry a move in the history goes to, `undefined` for any other navigation.
+   */
+  readonly entry: string | undefined;
+  /**
+   * Whether the navigation, once redirected, replaces the current history entry.
+   */
+  replace: boolean;
+  /**
+   * The status of the response redirecting, on the server: the one its redirects all give, `undefined` for 302.
+   */
+  status?: number;
+};
+
+/**
+ * Calls a function, turning what it throws into a rejected promise.
+ *
+ * @param call - The function.
+ * @returns What it returns, or a promise rejected with what it throws.
+ */
+export function attempt<Value>(call: () => MaybeAsync<Value>): MaybeAsync<Value> {
+  try {
+    return call();
+  } catch (error) {
+    return Promise.reject(error);
+  }
+}
+
+/**
+ * Tells whether an error ends a navigation another one superseded, or a move to an entry no longer in the history.
+ *
+ * @param error - The error.
+ * @returns Whether the navigation was cancelled.
+ */
+export function isCancellation(error: unknown): boolean {
+  const name = (error as { name?: unknown } | null)?.name;
+  return name === 'AbortError' || name === 'InvalidStateError';
+}
+
+/**
+ * Does nothing: ignores the rejection of the navigations whose end the router does not wait for.
+ */
+export function ignore(): void {
+  // nothing
+}
+
+/**
+ * Gives the promise of the end of a navigation, its commit's rejection handled: the browser reports a rejected promise
+ * of a navigation nothing reads (a navigation prevented to be guarded, superseded).
+ *
+ * N.B. The lib of TypeScript types the promises as optional, which the Navigation API always gives.
+ *
+ * @param result - The promises of the navigation.
+ * @returns The promise of its end.
+ */
+export function finishedOf(result: NavigationResult): Promise<NavigationHistoryEntry> {
+  result.committed!.catch(ignore);
+  return result.finished!;
+}
+
+/**
+ * The key of the getter of the records of the routes showing an element, outermost first, the one of depth `n` shown
+ * by the outlet of depth `n`: read by `<xd-router-outlet>` only.
+ */
+export const VIEWS: unique symbol = Symbol('views');
+
+/**
+ * The key of the getter of how many navigations created the elements of the routes again: read by
+ * `<xd-router-outlet>` only.
+ */
+export const RELOADS: unique symbol = Symbol('reloads');
+
+/**
+ * The key of the elements the outlets show, by record: written by `<xd-router-outlet>`, read for the `canDeactivate`
+ * guards.
+ */
+export const ELEMENTS: unique symbol = Symbol('elements');
+
+/**
+ * The key of the getter telling whether the router has shown no navigation yet, started or not: read by
+ * `<xd-router-outlet>` only, which keeps the page the server rendered meanwhile.
+ */
+export const PENDING: unique symbol = Symbol('pending');
+
+/**
+ * The key of the method scrolling to the element of the fragment of the first URL once it exists: called by
+ * `<xd-router-outlet>` only, each time it shows an element.
+ */
+export const ANCHOR: unique symbol = Symbol('anchor');
+
+/**
+ * The key of the method starting the router from the document whose root starts it, which `provideRouter` calls: out of
+ * the public API, `start()` starting it from the document of the window.
+ */
+export const START: unique symbol = Symbol('start');
+
+/**
+ * The key of the getter of the state after the last navigation: read by `matchedRoutes()` only.
+ */
+export const SHOWN: unique symbol = Symbol('shown');
+
+/**
+ * The key of the method loading ahead what an URL shows: called by `prefetch()` only.
+ */
+export const PREFETCH: unique symbol = Symbol('prefetch');
+
+/**
+ * The key of the method giving an outlet the injector of the route it shows: defined by `withRouteProviders()` only,
+ * called by `<xd-router-outlet>` each time it shows a route, adopts an element or is inserted again.
+ */
+export const PROVIDE: unique symbol = Symbol('provide');
+
+/**
+ * Whether a route of a table, or one nested in it, declares `providers`.
+ *
+ * @param records - The records of the routes.
+ * @returns `true` when one does.
+ */
+function provides(records: readonly RouteRecord[]): boolean {
+  return records.some(record => record.route.providers !== undefined || provides(record.children));
+}
+
+/**
+ * The key of the page (see `ServerPage`) on the document of a page `@xaendar/ssr` renders.
+ *
+ * N.B. A key of the global symbol registry, the one of `@xaendar/ssr`, read without depending on it: never change it.
+ */
+export const PAGE = Symbol.for('xaendar.page');
+
+/**
+ * Whether two navigations in progress are the same: a navigation issued again once guarded stays the one in progress.
+ *
+ * @param a - A navigation in progress, or none.
+ * @param b - Another one, or none.
+ * @returns Whether they are.
+ */
+function samePending(a: PendingNavigation | null, b: PendingNavigation | null): boolean {
+  return a?.url === b?.url && a?.navigationType === b?.navigationType;
+}
+
+/**
+ * A target starting with a dot segment, `./` or `../`: relative to the path shown.
+ */
+export const DOT_SEGMENT = /^\.\.?(?:[/?#]|$)/;
+
+/**
+ * The state before the router starts, and on the server for now: the root of the application, matching nothing.
+ */
+export const INITIAL_STATE: RouterState = /* @__PURE__ */ Object.freeze({
+  href: 'http://localhost/',
+  path: '/',
+  search: '',
+  hash: '',
+  data: undefined,
+  match: NO_MATCH,
+  preloads: NO_PRELOADS,
+  reloads: 0,
+  key: undefined,
+  failure: undefined
+});
+
+/**
+ * The style hiding the live region announcing the pages, read by screen readers only.
+ */
+export const VISUALLY_HIDDEN = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+
+/**
+ * Finds an element by its `id` in a document or a shadow root, then in the open shadow roots it holds, at any depth: the
+ * browser looks for the fragment of an URL in the document only.
+ *
+ * @param root - The document or the shadow root.
+ * @param id - The `id`.
+ * @returns The element, `null` when none has it.
+ */
+function findById(root: Document | ShadowRoot, id: string): Element | null {
+  const found = root.getElementById(id);
+  if (found) {
+    return found;
+  }
+
+  for (const element of root.querySelectorAll('*')) {
+    const inner = element.shadowRoot && findById(element.shadowRoot, id);
+    if (inner) {
+      return inner;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Decodes the fragment of an URL, as the browser does to find its element.
+ *
+ * @param fragment - The fragment, without its `#`.
+ * @returns It decoded, as written when its encoding is invalid.
+ */
+function decodeFragment(fragment: string): string {
+  try {
+    return decodeURIComponent(fragment);
+  } catch {
+    return fragment;
+  }
+}
+
+/**
+ * Removes the slashes around a path.
+ *
+ * @param path - The path.
+ * @returns The path without its leading and trailing slashes.
+ */
+function trimSlashes(path: string): string {
+  // indexes, not a regular expression: `/^\/+|\/+$/` takes a time growing with the square of a run of slashes
+  let start = 0;
+  let end = path.length;
+  while (start < end && path.charCodeAt(start) === 47 /* / */) {
+    start++;
+  }
+
+  while (end > start && path.charCodeAt(end - 1) === 47 /* / */) {
+    end--;
+  }
+
+  return path.slice(start, end);
+}
+
+/**
+ * The router of a document, on the Navigation API: it intercepts the navigations of the document inside the base of the
+ * application (links, forms excluded, back and forward, `router.navigate`), matches their path against the routes
+ * `provideRouter` gives and exposes the URL as signals read by calling them, as the signals of `@xaendar/core` are.
+ *
+ * A change of the query, the fragment or the parameters of the same routes changes only what reads them: the outlets
+ * keep their elements. A navigation to the current URL is refused, unless `force` asks for it.
+ *
+ * The root creates it once per document, through `provideRouter`; inject it where it is read.
+ *
+ * @example
+ * ```ts
+ * class UserPage extends CustomElement {
+ *   @Inject(Router) public accessor router!: Router;
+ *   // template: {router.params().id} {router.query().tab}
+ * }
+ * ```
+ */
+export class Router {
+  /**
+   * The URL shown, from the root of the application: path, query and fragment (`/users/42?tab=posts#bio`).
+   */
+  public readonly url: Getter<string>;
+  /**
+   * The path shown, from the root of the application (`/users/42`).
+   */
+  public readonly path: Getter<string>;
+  /**
+   * The parameters of the segments of the routes matched, decoded (`{ id: '42' }` for `users/:id`).
+   */
+  public readonly params: Getter<Readonly<Record<string, string>>>;
+  /**
+   * The query parameters, the first value of a repeated one.
+   */
+  public readonly query: Getter<Readonly<Record<string, string>>>;
+  /**
+   * The query parameters, every value of each, in order.
+   */
+  public readonly queryAll: Getter<Readonly<Record<string, readonly string[]>>>;
+  /**
+   * The fragment, without its `#`, empty for none.
+   */
+  public readonly hash: Getter<string>;
+  /**
+   * The data of the navigation, the `data` option of `navigate`, given again by back, forward and reloads: `undefined`
+   * for a navigation without, a link followed, an URL typed.
+   */
+  public readonly data: Getter<unknown>;
+  /**
+   * The routes matched, outermost first, empty when none matches.
+   */
+  public readonly matches: Getter<readonly Route[]>;
+  /**
+   * The state after the last navigation.
+   *
+   * @internal
+   */
+  public readonly [SHOWN]: Getter<RouterState>;
+  /**
+   * The records of the routes showing an element, outermost first: the one of depth `n` is shown by the outlet of
+   * depth `n`.
+   */
+  public readonly [VIEWS]: Getter<readonly (RouteRecord | ErrorView)[]>;
+  /**
+   * How many navigations created the elements of the routes again.
+   */
+  public readonly [RELOADS]: Getter<number>;
+  /**
+   * Gives an outlet the injector of the route it shows: with `withRouteProviders()` only.
+   *
+   * @param outlet - The outlet.
+   * @param view - The record of the route it shows, or the error page shown in its place; `undefined` for none.
+   */
+  public [PROVIDE]?(outlet: Node, view: RouteRecord | ErrorView | undefined): void;
+  /**
+   * Whether no navigation was shown yet: `true` until the first URL is committed, refused included.
+   */
+  public readonly [PENDING]: Getter<boolean>;
+  /**
+   * The values the routes matched preloaded (their `preload`), by key, the innermost route winning for a key several
+   * declare: ready when the page is shown, the navigation waiting for them.
+   */
+  public readonly preloaded: Getter<Readonly<Record<string, unknown>>>;
+  /**
+   * The navigation the router handles, from its start to its page shown (guards, preloads and lazy routes included),
+   * `null` once it ends, refused, failed or superseded: for a progress bar or `aria-busy`.
+   */
+  public readonly navigating: Getter<PendingNavigation | null>;
+  /**
+   * What a guard, a preload or the loading of a route threw, which the `errorComponent` shown in its place reads;
+   * `undefined` while no error page is shown.
+   */
+  public readonly error: Getter<unknown>;
+  /**
+   * The title of the page shown: the `title` of the innermost route matched declaring one, `undefined` when none does
+   * and while an error page is shown (the error page writes its own). The `title` option of `provideRouter` makes the
+   * `document.title` of it.
+   */
+  public readonly title: Getter<string | undefined>;
+  /**
+   * The elements the outlets show, by the record of their route.
+   */
+  public readonly [ELEMENTS] = new Map<RouteRecord, HTMLElement>();
+
+  /**
+   * The records of the routes, created once.
+   *
+   * @internal
+   */
+  protected readonly _records: readonly RouteRecord[] = compileRoutes(inject(ROUTES));
+  /**
+   * Whether a route has a guard or redirects: the navigations of a table without any are never guarded.
+   *
+   * N.B. A table with one needs `withGuards()`, which {@link START} checks: a guard left out would let everything in.
+   *
+   * @internal
+   */
+  protected readonly _guarded = this._records.some(record => record.guarded);
+  /**
+   * Whether the router runs the guards, the redirects and the preloads of its routes: with `withGuards()`.
+   *
+   * @internal
+   */
+  protected readonly _guards: boolean = false;
+  /**
+   * What the features of `provideRouter` give the router.
+   *
+   * @internal
+   */
+  protected readonly _options = inject(ROUTER_OPTIONS);
+  /**
+   * Aborts the guarding running, if any.
+   *
+   * @internal
+   */
+  protected _pending: AbortController | undefined;
+  /**
+   * Whether the router is asking the browser for a document (`_load`): the `navigate` event of that navigation is
+   * left alone.
+   *
+   * @internal
+   */
+  protected _loading = false;
+  /**
+   * Aborts the guarding of a move in the history the router could not prevent, which the address bar shows meanwhile.
+   *
+   * @internal
+   */
+  protected _inPlace: AbortController | undefined;
+  /**
+   * Injects into the guards the values the root of the document gives.
+   *
+   * @internal
+   */
+  protected readonly _inject = ((token: Token<unknown>, options?: InjectOptions) => inject(this._document!, token, options as InjectOptions & { readonly merge?: false })) as GuardInject;
+  /**
+   * The fragment of the first URL, decoded, until its element is found or another navigation starts.
+   *
+   * @internal
+   */
+  protected _anchor: string | undefined;
+  /**
+   * The title the router wrote to the document last, `undefined` once a page without title took it back.
+   *
+   * @internal
+   */
+  protected _written: string | undefined;
+  /**
+   * The title the document had when the router showed its first page, shown again by a page without title.
+   *
+   * @internal
+   */
+  protected _untitled: string | undefined;
+  /**
+   * The document whose root started the router, the one of the window or of a page rendered on the server: the guards
+   * inject from its root.
+   *
+   * @internal
+   */
+  protected _document: Node | undefined;
+  /**
+   * The page rendered on the server, whose response the router writes, `undefined` in the browser.
+   *
+   * @internal
+   */
+  protected _server: ServerPage | undefined;
+  /**
+   * The response of the page rendered on the server, which the guards and the preloads complete, `undefined` in the
+   * browser.
+   *
+   * @internal
+   */
+  protected _response: PageResponse | undefined;
+  /**
+   * The state after the last navigation.
+   *
+   * @internal
+   */
+  protected readonly _state = new Signal.State<RouterState>(INITIAL_STATE);
+  /**
+   * The navigation in progress, a new object for each: ended only by its own end, never by the end of one it superseded.
+   *
+   * @internal
+   */
+  protected readonly _navigating = new Signal.State<PendingNavigation | null>(null);
+  /**
+   * The Navigation API of the document, once started.
+   *
+   * @internal
+   */
+  protected _navigation: Navigation | undefined;
+  /**
+   * The origin of the application, once started.
+   *
+   * @internal
+   */
+  protected _origin = 'http://localhost';
+  /**
+   * The path of the base of the application, ending with `/` (`/` for none).
+   *
+   * @internal
+   */
+  protected _base = '/';
+  /**
+   * Whether the router could not start, in a browser without the Navigation API: its state describes the URL of the
+   * document, matching no route, and the outlets keep waiting, so that the page the server rendered stays.
+   *
+   * @internal
+   */
+  protected _unrouted = false;
+  /**
+   * Handles the `navigate` events of the document.
+   *
+   * @internal
+   */
+  protected readonly _listener = (event: NavigateEvent): void => this._onNavigate(event);
+
+  /**
+   * Creates the router of a document: the root does, through `provideRouter`.
+   */
+  constructor() {
+    const state = this._state;
+    const url = new Signal.Computed(() => {
+      const { pathname, search, hash } = new URL(state.get().href);
+      return `/${pathname.slice(this._base.length)}${search}${hash}`;
+    });
+    const path = new Signal.Computed(() => state.get().path);
+    const search = new Signal.Computed(() => state.get().search);
+    const hash = new Signal.Computed(() => state.get().hash.slice(1));
+    const params = new Signal.Computed(() => state.get().match.params, { equals: sameRecord });
+    const query = new Signal.Computed(() => firstValues(search.get()), { equals: sameRecord });
+    const queryAll = new Signal.Computed(() => allValues(search.get()), { equals: sameListRecord });
+    const data = new Signal.Computed(() => state.get().data);
+    const records = new Signal.Computed(() => state.get().match.records, { equals: sameList });
+    const matches = new Signal.Computed(() => records.get().map(record => record.route), { equals: sameList });
+    const views = new Signal.Computed(() => {
+      const { failure } = state.get();
+      const shown = records.get();
+      if (!failure) {
+        return shown.filter(record => record.renders);
+      }
+
+      // the match ends with the route declaring the error page, which shows it in place of its element
+      const above: (RouteRecord | ErrorView)[] = (failure.record ? shown.slice(0, -1) : []).filter(record => record.renders);
+      above.push(failure);
+      return above;
+    }, { equals: sameList });
+    const error = new Signal.Computed(() => state.get().failure?.error);
+    const reloads = new Signal.Computed(() => state.get().reloads);
+    const preloaded = new Signal.Computed(() => {
+      const { preloads } = state.get();
+      const values: Record<string, unknown> = {};
+      for (const record of records.get()) {
+        Object.assign(values, preloads.get(record));
+      }
+
+      return values;
+    }, { equals: sameRecord });
+    this.url = () => url.get();
+    this.path = () => path.get();
+    this.params = () => params.get();
+    this.query = () => query.get();
+    this.queryAll = () => queryAll.get();
+    this.hash = () => hash.get();
+    this.data = () => data.get();
+    this.matches = () => matches.get();
+    this[SHOWN] = () => state.get();
+    this[VIEWS] = () => views.get();
+    this[RELOADS] = () => reloads.get();
+    const pending = new Signal.Computed(() => state.get() === INITIAL_STATE || this._unrouted);
+    this[PENDING] = () => pending.get();
+    this.preloaded = () => preloaded.get();
+    const navigating = new Signal.Computed(() => this._navigating.get(), { equals: samePending });
+    this.navigating = () => navigating.get();
+    this.error = () => error.get();
+    const title = new Signal.Computed(() => {
+      if (state.get().failure) {
+        return undefined;
+      }
+
+      const shown = records.get();
+      for (let i = shown.length - 1; i >= 0; i--) {
+        const given = shown[i].route.title;
+        if (given !== undefined) {
+          return typeof given === 'string' ? given : given({ params: params.get(), query: query.get(), preloaded: preloaded.get() });
+        }
+      }
+
+      return undefined;
+    });
+    this.title = () => title.get();
+  }
+
+  /**
+   * Starts following the navigations of the document, from its current URL, guarded as any navigation. On the server,
+   * the page `@xaendar/ssr` renders is rendered instead (see {@link START}).
+   *
+   * @returns A promise fulfilled once the routes of the current URL are guarded and loaded (rejected with what a guard
+   *   throws), `undefined` without a page to render on the server and when already started.
+   * @throws {TypeError} In a browser without the Navigation API.
+   */
+  public start(): Promise<void> | undefined {
+    return this[START](globalThis.document);
+  }
+
+  /**
+   * Starts the router from the document whose root starts it, which `provideRouter` gives. A document of a page
+   * `@xaendar/ssr` renders holds the request (see `ServerPage`): the router renders its route once (see
+   * `_startOnServer`), following no navigation. Without a page nor a Navigation API, on the server, it does nothing.
+   *
+   * @param owner - The document, the one of the window in a browser.
+   * @returns As {@link start}.
+   * @throws {TypeError} In a browser without the Navigation API.
+   */
+  public [START](owner: Node | undefined): Promise<void> | undefined {
+    const navigation = (globalThis as { navigation?: Navigation }).navigation;
+    this._checkTable();
+    if (!navigation) {
+      if (typeof document !== 'undefined') {
+        // the getters and `href` still describe the page: its links, written by the server, keep their URLs
+        this._readBase();
+        const url = new URL(location.href);
+        this._unrouted = true;
+        this._state.set({ ...INITIAL_STATE, href: url.href, path: this._pathOf(url) ?? '/', search: url.search, hash: url.hash });
+        throw new TypeError('@xaendar/router needs the Navigation API, missing in this browser');
+      }
+
+      return undefined;
+    }
+
+    if (this._navigation) {
+      return undefined;
+    }
+
+    this._document = owner;
+    this._navigation = navigation;
+    this._readBase();
+    navigation.addEventListener('navigate', this._listener);
+    // only the initial `about:blank` of a frame and a document no longer active have no current entry, nor an URL
+    const entry = navigation.currentEntry!;
+    const url = new URL(entry.url!);
+    const data = entry.getState();
+    const pending = this._begin(url, 'initial');
+    const end = (): void => this._end(pending);
+    // the browser looked for the element of the fragment before the outlets showed its page; a reload and a move in
+    // the history restore their scroll position instead
+    const activation = navigation.activation?.navigationType;
+    if (url.hash.length > 1 && activation !== 'reload' && activation !== 'traverse') {
+      this._anchor = decodeFragment(url.hash.slice(1));
+    }
+
+    // a page out of the base shows no route, as on the server: its links into the base are navigations as any
+    if (this._pathOf(url) === undefined) {
+      return this._commit(url, data, false, undefined, NOTHING).finally(end);
+    }
+
+    return this._first(navigation, url, data).finally(end);
+  }
+
+
+  /**
+   * Scrolls to the element of the fragment of the first URL, once an outlet shows the page holding it: the browser
+   * looked for it when the document loaded, before the application rendered anything. A page the server rendered is
+   * adopted by its outlets, which never call this: the browser found its element. A reader who scrolled meanwhile stays
+   * where they are.
+   */
+  public [ANCHOR](): void {
+    const id = this._anchor;
+    if (id !== undefined) {
+      // once the element shown rendered what it holds
+      queueMicrotask(() => {
+        const target = this._anchor === id ? findById(document, id) : null;
+        if (target) {
+          this._anchor = undefined;
+          if (!scrollY) {
+            target.scrollIntoView();
+          }
+        }
+      });
+    }
+  }
+
+  /**
+   * Checks that the router runs what its routes declare: a table with a guard, a redirect or a preload needs
+   * `withGuards()`.
+   *
+   * N.B. Always checked, in a build for production too: a guard left out lets everything in.
+   *
+   * @throws {TypeError} For such a table without `withGuards()`, and for a table with `providers` without
+   *   `withRouteProviders()`.
+   * @internal
+   */
+  protected _checkTable(): void {
+    if (this._guarded && !this._guards) {
+      throw new TypeError('@xaendar/router: the routes declare guards, redirects or preloads, which need withGuards(): provideRouter(routes, withGuards())');
+    }
+
+    // a class scoped to a route by its providers would be the root's, shared by every route
+    if (!this[PROVIDE] && provides(this._records)) {
+      throw new TypeError('@xaendar/router: the routes declare providers, which need withRouteProviders(): provideRouter(routes, withRouteProviders())');
+    }
+  }
+
+  /**
+   * Shows the first URL of the document: at once, the table of a router without `withGuards()` having no guard.
+   *
+   * @param navigation - The Navigation API of the document.
+   * @param url - The first URL.
+   * @param data - The data of its history entry.
+   * @returns A promise fulfilled once shown.
+   * @internal
+   */
+  protected _first(navigation: Navigation, url: URL, data: unknown): Promise<void> {
+    return this._commit(url, data, false);
+  }
+  /**
+   * Shows the URL of the request of a page on the server: at once, the table of a router without `withGuards()` having
+   * no guard.
+   *
+   * @param page - The page.
+   * @param url - The URL of the request.
+   * @returns Whether a guard refused the URL, `undefined` when the page answers a redirection, rendering no route.
+   * @internal
+   */
+  protected async _serve(page: ServerPage, url: URL): Promise<boolean | undefined> {
+    await this._commit(url, undefined, false);
+    return false;
+  }
+  /**
+   * Tells a navigation is in progress.
+   *
+   * @param url - Its destination.
+   * @param navigationType - How it happens.
+   * @returns The navigation in progress, which `_end` takes.
+   * @internal
+   */
+  protected _begin(url: URL, navigationType: NavigationType | 'initial'): PendingNavigation {
+    const pending: PendingNavigation = { url: url.href, path: this._pathOf(url) ?? '/', navigationType };
+    if (navigationType !== 'initial') {
+      // a navigation scrolls for itself
+      this._anchor = undefined;
+    }
+
+    this._navigating.set(pending);
+    return pending;
+  }
+
+  /**
+   * Tells whether a navigation other than the first URL is in progress: the first URL, still loading its classes, is
+   * then never shown under the URL of that navigation.
+   *
+   * N.B. A navigation over without showing anything (refused by a guard, left to the browser) is not in progress: the
+   * first URL is still shown.
+   *
+   * @returns Whether one is.
+   * @internal
+   */
+  protected _overtaken(): boolean {
+    const pending = this._navigating.get();
+    return pending !== null && pending.navigationType !== 'initial';
+  }
+
+  /**
+   * Tells a navigation is over, unless another one superseded it.
+   *
+   * @param pending - The navigation, as `_begin` gave it.
+   * @internal
+   */
+  protected _end(pending: PendingNavigation): void {
+    if (this._navigating.get() === pending) {
+      this._navigating.set(null);
+    }
+  }
+
+  /**
+   * Navigates to a target: a path from the root of the application (`/users/42`, `users/42?tab=posts`), or a query
+   * (`?tab=posts`) or a fragment (`#bio`) of the current path.
+   *
+   * @param target - The target.
+   * @param options - The query added and its handling, the data of the navigation, whether it replaces the current
+   *   history entry and whether it happens even to the current URL.
+   * @returns A promise fulfilled with how the navigation ended once it did (`error` for an error page shown), rejected
+   *   with what a guard threw, the error of the loading of a route, or after too many redirects, when no
+   *   `errorComponent` shows it.
+   * @throws {TypeError} Before the router starts.
+   */
+  public navigate<const Target extends string>(target: RouteTarget<Target>, options: NavigateOptions = {}): Promise<NavigationOutcome> {
+    const navigation = this._navigation;
+    if (!navigation) {
+      throw new TypeError('The router navigates once started, by provideRouter in provideRoot');
+    }
+
+    const url = this._resolve(target, options, new URL(this._state.get().href));
+    if (!options.force && url.href === this._state.get().href) {
+      return Promise.resolve('same-url');
+    }
+
+    const ticket = new Ticket(!!options.force, options.viewTransition, options.scroll === 'preserve');
+    const finished = finishedOf(navigation.navigate(url.href, {
+      state: options.data,
+      info: ticket,
+      history: options.replace ? 'replace' : 'auto'
+    }));
+    if (ticket.deferred) {
+      return ticket.promise;
+    }
+
+    return finished.then(
+      (): NavigationOutcome => this._state.get().failure ? 'error' : 'done',
+      (error: unknown): NavigationOutcome => {
+        if ((error as { name?: unknown } | null)?.name === 'AbortError') {
+          return 'cancelled';
+        }
+
+        throw error;
+      }
+    );
+  }
+
+  /**
+   * Runs the preloads of the routes shown again, keeping their elements and calling no guard: after a mutation, the
+   * page reads the new values in `preloaded()` with its form, focus and scroll as they are. `navigate` with `force`
+   * creates the elements again instead. Nothing to load without `withGuards()`.
+   *
+   * @returns A promise of `done` once the values are replaced, or of `cancelled` when a navigation began meanwhile,
+   *   rejected with what a preload throws, the page and its values kept.
+   *
+   * @example
+   * ```ts
+   * await api.save(user);
+   * await router.refresh();
+   * ```
+   */
+  public refresh(): Promise<NavigationOutcome> {
+    return Promise.resolve('done');
+  }
+
+  /**
+   * Stops the navigation whose guards or preloads are running, as a navigation superseding it does: it ends
+   * `cancelled`, the page shown staying. For a "Cancel" next to what `navigating()` shows.
+   *
+   * @returns Whether a navigation was stopped: `false` when none waits for a guard or a preload, for the first URL,
+   *   and without `withGuards()`.
+   */
+  public cancel(): boolean {
+    return false;
+  }
+
+  /**
+   * Makes the `href` of a link to a target, as `navigate` makes its URL: the base of the application included, without
+   * the origin.
+   *
+   * @param target - The target, as `navigate` takes it.
+   * @param options - The query added and its handling.
+   * @returns The path, query and fragment of the URL (`/app/users/42?tab=posts`).
+   */
+  public href<const Target extends string>(target: RouteTarget<Target>, options?: HrefOptions): string {
+    // a path whose query owes nothing to the current one reads no signal: the binding of a link to it never runs again
+    const first = target.charCodeAt(0);
+    const relative = first === 63 /* ? */ || first === 35 /* # */ || first === 46 /* . */ || options?.queryHandling === 'merge' || options?.queryHandling === 'preserve';
+    const { pathname, search, hash } = this._resolve(target, options, relative ? new URL(this._state.get().href) : undefined);
+    return pathname + search + hash;
+  }
+
+  /**
+   * Tells whether a target is the current path, or holds it with `exact: false` (the default): for the active class or
+   * `aria-current` of a link, read in a binding, which runs again when the path changes. The query and the fragment of
+   * the target are not compared.
+   *
+   * @param target - A path from the root of the application (`/users`, `users/42`).
+   * @param options - Whether only the same path is active, not the paths below it.
+   * @returns Whether it is active.
+   *
+   * @example
+   * ```html
+   * <a href="{router.href('/users')}" class.active="{router.isActive('/users')}"
+   *    aria-current="{router.isActive('/users', { exact: true }) ? 'page' : null}">Users</a>
+   * ```
+   */
+  public isActive<const Target extends string>(target: ActiveTarget<Target>, options?: { readonly exact?: boolean }): boolean {
+    const current = this.path();
+    const path = trimSlashes(current);
+    // a target starting with a dot segment is resolved from the path shown, as `href` resolves it
+    const targetPath = trimSlashes(encodePath(DOT_SEGMENT.test(target) ? new URL(target, `http://x${current}`).pathname : target.split(/[?#]/, 1)[0]));
+    return path === targetPath || (!options?.exact && (targetPath === '' || path.startsWith(`${targetPath}/`)));
+  }
+
+  /**
+   * Loads the classes of the lazy routes an URL matches, before a navigation asks for them: no guard is called, a
+   * route with `canMatch` matches as if it had none and a route redirecting loads nothing. `withGuards()` adds the
+   * values the routes preload.
+   *
+   * @param target - The URL: a target as `navigate` takes it, or the URL itself (the one of a link).
+   * @param _values - Whether the routes also preload their values, which only `withGuards()` does.
+   * @returns What is loading, nothing for an URL out of the application, before the router starts and on a server.
+   * @throws {TypeError} When the target is a string out of the application.
+   * @internal
+   */
+  public [PREFETCH](target: string | URL, _values: boolean): Promise<unknown> | undefined {
+    if (!this._navigation) {
+      return undefined;
+    }
+
+    const path = this._pathOf(typeof target === 'string' ? new URL(this.href(target), this._origin) : target);
+    // a redirect, which a table only holds with `withGuards()`, is no match
+    const records = path === undefined ? undefined : (matchRoutes(this._records, path) as Partial<RouteMatch>).records;
+    return records && Promise.all(records.map(record => record.load()));
+  }
+
+  /**
+   * Stops following the navigations of the document: `disposeProviders(document)` calls it. A guarding running is
+   * abandoned.
+   */
+  public [Symbol.dispose](): void {
+    this._pending?.abort();
+    this._pending = undefined;
+    this._navigating.set(null);
+    // the elements the outlets gave it go with it; the head stays as the last page left it
+    this[ELEMENTS].clear();
+    this._navigation?.removeEventListener('navigate', this._listener);
+    this._navigation = undefined;
+  }
+
+  /**
+   * Makes the absolute URL of a target.
+   *
+   * @param target - The target, as `navigate` takes it.
+   * @param options - The query added and its handling.
+   * @param current - The URL a query, a fragment or a path starting with a dot segment is relative to, and whose query the handling starts from; none for a
+   *   path whose query owes nothing to it.
+   * @returns The URL.
+   * @throws {TypeError} For a target out of the application: an absolute URL, another origin (`//host`), a path climbing
+   *   out of the base. A target an application takes from outside (a `returnTo` of the query) never leaves it.
+   *
+   * @internal
+   */
+  protected _resolve(target: string, options: HrefOptions | undefined, current: URL | undefined): URL {
+    const first = target.charCodeAt(0);
+    let url: URL;
+    if (first === 63 /* ? */ || first === 35 /* # */) {
+      url = new URL(target, current);
+    } else {
+      // a path from the root is made relative to the base: `./` so that its first segment is never read as a scheme
+      // (`/users:42`), which a target without the slash still is (`https:…`, `javascript:…`); the backslashes an URL
+      // reads as slashes go with them
+      // `./` and `../` start from the path shown, as the `href` of a link written in its page does: `./edit` next to it
+      // (the base shown without its last slash, `/app` for `/app/`, is the base: `./x` never leaves the application)
+      const from = first === 46 /* . */ && current && DOT_SEGMENT.test(target) && `${current.pathname}/` !== this._base ? current.origin + current.pathname : this._origin + this._base;
+      url = new URL(first === 47 /* / */ ? `./${target.replace(/^[/\\]+/, '')}` : target, from);
+      // a path starting with `//` would be read as a host by whatever resolves it again
+      if (this._pathOf(url) === undefined || url.pathname.startsWith('//')) {
+        throw new TypeError(`@xaendar/router: the target ${JSON.stringify(target)} is out of the application`);
+      }
+    }
+
+    url.search = resolveQuery(current?.searchParams, url.searchParams, options?.query, options?.queryHandling).toString();
+    return url;
+  }
+
+  /**
+   * Reads the origin and the base of the application from the document.
+   *
+   * @internal
+   */
+  protected _readBase(): void {
+    // without a `<base href>`, `baseURI` is the URL of the page: the application is at the root of its origin
+    const base = new URL(document.querySelector('base[href]') ? document.baseURI : '/', location.href);
+    this._origin = base.origin;
+    this._base = base.pathname.slice(0, base.pathname.lastIndexOf('/') + 1);
+  }
+
+  /**
+   * Reads the path of an URL from the root of the application.
+   *
+   * @param url - The URL.
+   * @returns The path, `/` included, `undefined` for an URL out of the application (another origin, out of the base).
+   * @internal
+   */
+  protected _pathOf(url: URL): string | undefined {
+    if (url.origin !== this._origin) {
+      return undefined;
+    }
+
+    const { pathname } = url;
+    if (pathname.startsWith(this._base)) {
+      // as every browser writes it: Node leaves `^` and `|` as they are
+      return `/${encodePath(pathname.slice(this._base.length))}`;
+    }
+
+    // the base without its last slash, `/app` for `/app/`
+    return `${pathname}/` === this._base ? '/' : undefined;
+  }
+
+  /**
+   * Intercepts a navigation of the document into the application. It refuses the current URL unless the navigation is
+   * forced, a reload or a move in the history. With guards, it shows the URL at once when they all let it go at once;
+   * else it prevents the navigation and issues it again once they let it (a move in the history it cannot prevent is
+   * guarded while the address bar shows it, then taken back when refused).
+   *
+   * @param event - The event of the navigation.
+   * @internal
+   */
+  protected _onNavigate(event: NavigateEvent): void {
+    // a navigation supersedes the guarding running
+    this._pending?.abort();
+    this._pending = undefined;
+    if (this._loading || !event.canIntercept || event.downloadRequest !== null || event.formData) {
+      return;
+    }
+
+    const url = new URL(event.destination.url);
+    const path = this._pathOf(url);
+    if (path === undefined || this._leftToServer(path)) {
+      return;
+    }
+
+    const { info, navigationType } = event;
+    if (this._resume(event, url)) {
+      return;
+    }
+
+    const data = event.destination.getState();
+    const ticket = info instanceof Ticket ? info : undefined;
+    const force = !!ticket?.force || navigationType === 'reload';
+    // while a move in the history is guarded, the address bar shows it, not the URL of the state
+    if (!force && navigationType !== 'traverse' && !this._inPlace && url.href === this._state.get().href) {
+      event.preventDefault();
+      return;
+    }
+
+    const pending = this._begin(url, navigationType);
+    this._take(event, url, data, force, ticket, pending, this._transition(event, ticket?.viewTransition));
+  }
+
+
+  /**
+   * Takes a navigation `withGuards()` issued itself, as the one it guarded and issues again: none without it.
+   *
+   * @param _event - The event of the navigation.
+   * @param _url - Its destination.
+   * @returns Whether it took the navigation.
+   * @internal
+   */
+  protected _resume(_event: NavigateEvent, _url: URL): boolean {
+    return false;
+  }
+
+  /**
+   * Takes a navigation the router follows: intercepted and shown at once, the table of a router without `withGuards()`
+   * having no guard.
+   *
+   * @param event - The event of the navigation.
+   * @param url - Its destination.
+   * @param data - The data of its history entry.
+   * @param force - Whether the elements of the routes are created again.
+   * @param ticket - The ticket of the navigation, for the ones `navigate` asked for.
+   * @param pending - The navigation in progress, which it ends.
+   * @param types - The types of its view transition, `undefined` for none.
+   * @internal
+   */
+  protected _take(event: NavigateEvent, url: URL, data: unknown, force: boolean, ticket: Ticket | undefined, pending: PendingNavigation, types: readonly string[] | undefined): void {
+    this._intercept(event, url, () => this._commit(url, data, force, event.signal, undefined, types).finally(() => this._end(pending)), !!ticket?.keepScroll);
+  }
+  /**
+   * Tells whether a navigation is animated with a view transition, and with which types: never without
+   * `withViewTransitions()`.
+   *
+   * @param _event - The event of the navigation.
+   * @param _asked - What `navigate` asked, `undefined` for what the feature says.
+   * @returns The types of its view transition, `undefined` for none.
+   * @internal
+   */
+  protected _transition(_event: NavigateEvent, _asked: boolean | undefined): readonly string[] | undefined {
+    return undefined;
+  }
+  /**
+   * Intercepts a navigation, scrolling once its page is shown, as `_show` does.
+   *
+   * @param event - The event of the navigation.
+   * @param url - Its destination.
+   * @param commit - Shows its page.
+   * @param keepScroll - Whether it keeps the scroll position of the page (`scroll: 'preserve'`).
+   * @internal
+   */
+  protected _intercept(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll = false): void {
+    event.intercept({ scroll: 'manual', handler: () => this._show(event, url, commit, keepScroll) });
+  }
+
+  /**
+   * Shows the page of a navigation, then, unless it showed nothing new (superseded, taken back, redirected), scrolls
+   * once the outlets updated and announces the page (with `withAnnouncer()`). A move in the history and a reload get the scroll the browser
+   * restores; a fragment, the element of its `id`, found in the open shadow roots too; anything else, the top of the
+   * page (or the fragment the browser finds, a named anchor); nothing with `scroll: 'preserve'`. The page is announced when the path changed, or an error
+   * page was shown or left: by its title when the routes give one or the page changed it, else by its path.
+   *
+   * N.B. In the handler: once the handlers of a navigation settle, `event.scroll()` throws.
+   *
+   * @param event - The event of the navigation.
+   * @param url - Its destination.
+   * @param commit - Shows its page.
+   * @param keepScroll - Whether it keeps the scroll position of the page.
+   * @returns A promise fulfilled once over.
+   * @internal
+   */
+  protected async _show(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll: boolean): Promise<void> {
+    const from = this._state.get();
+    const announce = this._announcement(from);
+
+    await commit();
+    const state = this._state.get();
+    if (event.signal.aborted || state === from) {
+      return;
+    }
+
+    // the outlets update in a microtask queued when the state changed
+    await Promise.resolve();
+    // `scroll: 'preserve'` leaves the reader where they are: a switch of language, a tab or a filter in the query
+    if (!keepScroll) {
+      const id = decodeFragment(url.hash.slice(1));
+      const target = event.navigationType !== 'traverse' && event.navigationType !== 'reload' && id ? findById(document, id) : null;
+      if (target) {
+        target.scrollIntoView();
+      } else {
+        event.scroll();
+      }
+    }
+
+    announce?.(state);
+  }
+
+
+  /**
+   * Prepares the announcement of the page a navigation shows: none without `withAnnouncer()`.
+   *
+   * @param _from - The state the navigation leaves.
+   * @returns Announces the page once shown, given its state; `undefined` for no announcement.
+   * @internal
+   */
+  protected _announcement(_from: RouterState): ((state: RouterState) => void) | undefined {
+    return undefined;
+  }
+
+  /**
+   * Tells whether a path of the application is one the server answers, which the router leaves to the browser: none
+   * without `withServerPaths()`.
+   *
+   * @param _path - The path, from the root of the application.
+   * @returns Whether the browser loads it as a document.
+   * @internal
+   */
+  protected _leftToServer(_path: string): boolean {
+    return false;
+  }
+
+  /**
+   * Loads a document, at an URL of the application too: `location.assign` and `location.replace` fire a `navigate`
+   * event the router would intercept, or refuse for the URL shown. The URL the address bar shows already (a navigation
+   * intercepted, whose lazy route failed) is loaded again: assigned, an URL with a fragment would only scroll.
+   *
+   * @param href - The URL of the document.
+   * @param replace - Whether it replaces the current entry of the history.
+   * @internal
+   */
+  protected _load(href: string, replace: boolean): void {
+    this._loading = true;
+    try {
+      if (location.href === href) {
+        location.reload();
+      } else {
+        location[replace ? 'replace' : 'assign'](href);
+      }
+    } finally {
+      this._loading = false;
+    }
+  }
+
+  /**
+   * Calls a guard or a preload of a route: `withGuards()` calls each of them through it, so that
+   * `withGuardTrace()` tells what it answers.
+   *
+   * @param _kind - Which one: a guard of the route, or `preload`.
+   * @param _record - The record of the route.
+   * @param _url - The URL guarded, from the root of the application.
+   * @param call - Calls it.
+   * @param _name - The key of a preload.
+   * @returns What it answers.
+   * @internal
+   */
+  protected _call<Value>(_kind: GuardTrace['kind'], _record: RouteRecord, _url: string, call: () => MaybeAsync<Value>, _name?: string): MaybeAsync<Value> {
+    return call();
+  }
+
+  /**
+   * Gives the guards and the preloads of a route what injects the values: the root's, without `withRouteProviders()`.
+   *
+   * @param _record - The record whose providers, and its parents', are read: `undefined` for the root's only.
+   * @returns What injects the values.
+   * @internal
+   */
+  protected _injectFor(_record: RouteRecord | undefined): GuardInject {
+    return this._inject;
+  }
+
+  /**
+   * Forgets the values a route and the routes nested in it preloaded and kept for a move in the history, read from the
+   * values of the route now disposed of: defined by `withPreloadCache()` only, called by `withRouteProviders()`.
+   *
+   * @param record - The record of the route.
+   * @internal
+   */
+  protected _forget?(record: RouteRecord): void;
+
+  /**
+   * Gives values a route preloaded before, reused instead of preloading them: never without `withPreloadCache()`.
+   *
+   * @param _run - The guarding.
+   * @param _record - The record of the route.
+   * @returns The values, `undefined` to preload them.
+   * @internal
+   */
+  protected _reused(_run: Run, _record: RouteRecord): Readonly<Record<string, unknown>> | undefined {
+    return undefined;
+  }
+
+  /**
+   * Loads the document again at the URL of a navigation whose lazy route failed to load: never without
+   * `withChunkReload()`.
+   *
+   * @param _url - The destination of the navigation.
+   * @returns Whether the document is loading it, the navigation showing nothing.
+   * @internal
+   */
+  protected _reloadFor(_url: URL): boolean {
+    return false;
+  }
+
+  /**
+   * Finds the error page of a failure: the `errorComponent` of the route to blame or of the closest route holding it
+   * that declares one, else the one of the options.
+   *
+   * @param blamed - What was thrown, with the route.
+   * @returns The match, ending with the route declaring the error page (empty for the options'), and the error page.
+   * @throws What was thrown, when no route nor the options give an `errorComponent`.
+   * @internal
+   */
+  protected _failure(blamed: Blamed): Decided & { readonly failure: ErrorView } {
+    let boundary = blamed.record;
+    while (boundary && !boundary.route.errorComponent) {
+      boundary = boundary.parent;
+    }
+
+    const component = boundary ? boundary.route.errorComponent : this._options.errorComponent;
+    if (!component) {
+      throw blamed.error;
+    }
+
+    const records: RouteRecord[] = [];
+    for (let record = boundary; record; record = record.parent) {
+      records.unshift(record);
+    }
+
+    return { match: { records, params: blamed.params }, preloads: NO_PRELOADS, failure: new ErrorView(boundary, component, blamed.error) };
+  }
+
+  /**
+   * Shows an URL once the classes of the routes it matches are loaded, unless the navigation is cancelled meanwhile.
+   *
+   * @param url - The URL.
+   * @param data - The data of its history entry.
+   * @param force - Whether the elements of the routes are created again.
+   * @param signal - Aborted when the navigation is cancelled, absent for the first.
+   * @param guarded - The match its guards passed, the values its routes preloaded and the error page shown, matched here
+   *   for a table without guards nor preloads.
+   * @param transition - The types of the view transition animating it, `undefined` for none: none either for the first
+   *   URL, nor in a browser without view transitions.
+   * @returns A promise fulfilled once shown (the error page of a route whose loading failed included), or cancelled.
+   * @throws {Error} What a loading threw, when no route nor the options give an `errorComponent`.
+   * @internal
+   */
+  protected async _commit(url: URL, data: unknown, force: boolean, signal?: AbortSignal, guarded?: Decided, transition?: readonly string[]): Promise<void> {
+    const path = this._pathOf(url) ?? '/';
+    let match = guarded?.match ?? matchRoutes(this._records, path);
+    let failure = guarded?.failure;
+    // a table without guards: the one with guards tells it when it matches
+    if (DEV && !guarded && !match.records.length && !this._server && this._pathOf(url) !== undefined) {
+      warnUnmatched(path);
+    }
+
+    // the route declaring the error page shows it, not its element
+    const loaded = failure?.record ? match.records.slice(0, -1) : match.records;
+    const previous = this._state.get();
+    const loadings = await Promise.allSettled(loaded.map(record => record.load()));
+    // the first URL has no signal: it is superseded once another navigation set the state or is in progress (its own
+    // classes still loading), or the router is disposed
+    if (signal ? signal.aborted : this._state.get() !== previous || (!this._server && !this._navigation) || this._overtaken()) {
+      return;
+    }
+
+    const failed = loadings.findIndex(loading => loading.status === 'rejected');
+    if (failed !== -1) {
+      if (this._reloadFor(url)) {
+        return;
+      }
+
+      ({ match, failure } = this._failure(new Blamed(loaded[failed], (loadings[failed] as PromiseRejectedResult).reason, match.params)));
+    }
+
+    const show = (): void => {
+      // a view transition calls it later: a navigation superseded meanwhile shows nothing
+      if (!signal?.aborted) {
+        this._apply(url, path, data, match, failure, force, guarded);
+      }
+    };
+    await this._reveal(show, previous === INITIAL_STATE ? undefined : transition);
+  }
+
+
+  /**
+   * Shows the page of a navigation: at once, a router without `withViewTransitions()` animating none.
+   *
+   * @param show - Shows the page.
+   * @param _transition - The types of the view transition animating it, `undefined` for none.
+   * @returns A promise when the page is shown later, by a view transition.
+   * @internal
+   */
+  protected _reveal(show: () => void, _transition: readonly string[] | undefined): Promise<void> | void {
+    show();
+  }
+  /**
+   * Sets the state of a navigation shown, and writes its title to the document.
+   *
+   * @param url - The URL.
+   * @param path - Its path.
+   * @param data - The data of its history entry.
+   * @param match - What it shows.
+   * @param failure - The error page shown.
+   * @param force - Whether the elements of the routes are created again.
+   * @param guarded - The values its routes preloaded.
+   * @internal
+   */
+  protected _apply(url: URL, path: string, data: unknown, match: RouteMatch, failure: ErrorView | undefined, force: boolean, guarded: Decided | undefined): void {
+    const { reloads } = this._state.get();
+    this._state.set({
+      href: url.href,
+      path,
+      search: url.search,
+      hash: url.hash,
+      data,
+      match,
+      preloads: failure ? NO_PRELOADS : guarded?.preloads ?? NO_PRELOADS,
+      reloads: force ? reloads + 1 : reloads,
+      key: this._navigation?.currentEntry?.key,
+      failure
+    });
+    const title = this.title();
+    const text = title !== undefined && this._options.title ? this._options.title(title) : title;
+    if (SERVER && this._server) {
+      // on the server, the title of the response, written into the template
+      if (text !== undefined) {
+        this._server.title = text;
+      }
+    } else if (!this._server) {
+      // the title the document has when the router shows its first page, before any element of a page sets one: the
+      // template's, unless the server wrote this very title into it, which leaves none known
+      this._untitled ??= document.title === text ? '' : document.title;
+      if (text !== undefined) {
+        this._written = document.title = text;
+      } else if (this._written !== undefined && document.title === this._written) {
+        // a route without title, an error page: never the title of the page left, unless the page set its own
+        document.title = this._untitled;
+        this._written = undefined;
+      }
+    }
+
+    this._writeHead(path, title);
+  }
+
+
+  /**
+   * Writes the head of the page shown: nothing without `withHead()`.
+   *
+   * @param _path - The path shown.
+   * @param _title - The title its routes give, `undefined` for none.
+   * @internal
+   */
+  protected _writeHead(_path: string, _title: string | undefined): void {}
+}

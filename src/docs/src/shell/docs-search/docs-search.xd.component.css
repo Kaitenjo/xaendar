@@ -100,8 +100,9 @@
   font: 0.74rem var(--xd-font-mono);
 }
 
+/* Shown in place of the list: the padding of the list plus the one it had as one of its items */
 .empty {
-  padding: 0.6rem 0.75rem;
+  padding: 0.95rem 1.1rem;
   color: var(--xd-text-muted);
   font-size: 0.88rem;
 }

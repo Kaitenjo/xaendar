@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "A guard leaves the application with the command `{ url }` (an absolute `http:` or `https:` URL: an identity provider, a path the server answers): the server redirects there, the browser navigates the document there. A string and the `path` of a command stay paths of the application.",
+  "it": "Una guard esce dall'applicazione con il comando `{ url }` (un URL assoluto `http:` o `https:`: un identity provider, un percorso a cui risponde il server): il server reindirizza lì, il browser fa navigare il documento lì. Una stringa e il `path` di un comando restano percorsi dell'applicazione."
+}

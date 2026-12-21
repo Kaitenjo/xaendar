@@ -1,0 +1,21 @@
+{
+  "name": "@xaendar/http",
+  "version": "1.5.2",
+  "type": "module",
+  "author": "Kaitenjo",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaitenjo/xaendar.git",
+    "directory": "packages/http"
+  },
+  "description": "HTTP for Xaendar: httpResource, a resource fetching a request, and an HttpClient with interceptors given through DI, which forwards the cookies of the page rendered on the server and transfers its responses to the browser",
+  "xaendar": {
+    "target": "browser"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "@xaendar/core": "1.5.2",
+    "@xaendar/di": "1.5.2"
+  }
+}

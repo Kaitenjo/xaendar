@@ -227,10 +227,11 @@ describe('getTemplateKeywordCompletions', () => {
       { name: '@client', kind: 'keyword', sortText: '4', replacementSpan, snippet: '@client {\n\t$0\n}', retrigger: false },
       { name: '@try', kind: 'keyword', sortText: '5', replacementSpan, snippet: '@try {\n\t$1\n} @catch (${2:error}) {\n\t$0\n}', retrigger: false },
       { name: '@defer', kind: 'keyword', sortText: '6', replacementSpan, snippet: '@defer (${1:idle}) {\n\t$0\n}', retrigger: false },
-      { name: '@render', kind: 'keyword', sortText: '7', replacementSpan, snippet: '@render $1($0)', retrigger: false },
-      { name: '@let', kind: 'keyword', sortText: '8', replacementSpan, snippet: '@let $1 = $0;', retrigger: false },
-      { name: '@else', kind: 'keyword', sortText: '9', replacementSpan, snippet: '@else {\n\t$0\n}', retrigger: false },
-      { name: '@else if', kind: 'keyword', sortText: '10', replacementSpan, snippet: '@else if ($1) {\n\t$0\n}', retrigger: true }
+      { name: '@await', kind: 'keyword', sortText: '7', replacementSpan, snippet: '@await ($1) {\n\t$0\n}', retrigger: true },
+      { name: '@render', kind: 'keyword', sortText: '8', replacementSpan, snippet: '@render $1($0)', retrigger: false },
+      { name: '@let', kind: 'keyword', sortText: '9', replacementSpan, snippet: '@let $1 = $0;', retrigger: false },
+      { name: '@else', kind: 'keyword', sortText: '10', replacementSpan, snippet: '@else {\n\t$0\n}', retrigger: false },
+      { name: '@else if', kind: 'keyword', sortText: '11', replacementSpan, snippet: '@else if ($1) {\n\t$0\n}', retrigger: true }
     ]);
   });
 
@@ -242,6 +243,12 @@ describe('getTemplateKeywordCompletions', () => {
       expect.objectContaining({ name: '@placeholder', snippet: '@placeholder {\n\t$0\n}' }),
       expect.objectContaining({ name: '@error', snippet: '@error (${1:error}) {\n\t$0\n}' })
     ]);
+  });
+
+  it('proposes the @loading and the @error following an @await not written yet, the @loading taking no parameters', () => {
+    const source = '@await (user) {\n} @error (failure) {\n}\n@';
+
+    expect(keywordsOf(source, source.length)?.at(-1)).toEqual(expect.objectContaining({ name: '@loading', snippet: '@loading {\n\t$0\n}', retrigger: false }));
   });
 
   it('proposes only @catch after a @try block, with the name of its error to fill', () => {
@@ -257,7 +264,7 @@ describe('getTemplateKeywordCompletions', () => {
   });
 
   it('leaves out the blocks of the rendering on the server in a project that does not declare it, sorting the others from the first', () => {
-    expect(namesIn('keywords-without-ssr', {})).toEqual([['@if', '0'], ['@for', '1'], ['@switch', '2'], ['@try', '3'], ['@defer', '4'], ['@render', '5'], ['@let', '6']]);
+    expect(namesIn('keywords-without-ssr', {})).toEqual([['@if', '0'], ['@for', '1'], ['@switch', '2'], ['@try', '3'], ['@defer', '4'], ['@await', '5'], ['@render', '6'], ['@let', '7']]);
   });
 
   it('proposes the blocks of the rendering on the server in a project declaring it', () => {
@@ -421,6 +428,8 @@ describe('getTemplateExportPartsCompletions', () => {
     expect(await completionsOf('<my-child label="a" exportparts="')).toEqual(['label@33-33', 'icon@33-33']);
     expect(await completionsOf('<my-child label="a" exportparts="label: text, ic')).toEqual(['icon@46-48']);
     expect(await completionsOf('<my-child exportparts=\'lab')).toEqual(['label@23-26', 'icon@23-26']);
+    expect(await completionsOf('<my-child attr.exportparts="')).toEqual(['label@28-28', 'icon@28-28']);
+    expect(await completionsOf('<my-child EXPORTPARTS="ic')).toEqual(['label@23-25', 'icon@23-25']);
   }, TIMEOUT);
 
   it('proposes nothing for the name a part is forwarded by, nor outside the value of an exportparts of a component', async () => {
@@ -531,6 +540,27 @@ describe('getTemplateSelectorCompletions', () => {
     expect(completions![1].additionalEdits).toEqual([{ span: { start: insertAt, end: insertAt }, newText: ', Media' }]);
   }, TIMEOUT);
 
+  it('imports a component named like a name the template declares under another name', async () => {
+    project.write('src/other/child.ts', 'import { WebComponent } from \'@xaendar/core\';\n@WebComponent({ selector: \'other-child\', templateUrl: \'./child.html\' })\nexport class Child { }\nexport const OTHER = 1;\n');
+    project.write('src/other/child.html', '');
+    /**
+     * Returns the edit importing the component other-child after the header given, and the template it gives.
+     */
+    const importOf = async (header: string) => {
+      const source = `${header}\n<`;
+      const { span, newText } = (await getTemplateSelectorCompletions(project.path('src/app.html'), source, source.length))!.find(({ name }) => name === 'other-child')!.additionalEdits![0];
+      return { newText, template: `${source.slice(0, span.start)}${newText}${source.slice(span.end)}other-child></other-child>` };
+    };
+
+    const renamed = await importOf('@import { Child } from \'./child\';');
+    expect(renamed.newText).toBe('\n@import { Child as Child2 } from \'./other/child\';');
+    expect((await project.analyze(renamed.template)).error).toBeUndefined();
+    expect((await importOf('@import { Child } from \'./child\';\n@import { Tooltip as Child2 } from \'./directives\';')).newText).toBe('\n@import { Child as Child3 } from \'./other/child\';');
+    const added = await importOf('@import { Child } from \'./child\';\n@import { OTHER } from \'./other/child\';');
+    expect(added.newText).toBe(', Child as Child2');
+    expect((await project.analyze(added.template)).error).toBeUndefined();
+  }, TIMEOUT);
+
   it('writes the import of a component not imported yet after the last statement', async () => {
     const header = '@import { Tooltip, Media } from \'./directives\';';
     const [completion] = (await getTemplateSelectorCompletions(project.path('src/app.html'), `${header}\n<`, header.length + 2))!;
@@ -599,6 +629,21 @@ describe('getTemplateImportCompletions', () => {
     // The declarations of a package are part of the program once the template imports from it
     await project.analyze('@import { formatPrice } from \'@acme/format\';\n{ formatPrice(1) }');
     expect(await completionsOf('@import { formatPrice, | } from \'@acme/format\';')).toEqual(['CURRENCY:const:undefined@23-23']);
+  }, TIMEOUT);
+
+  it('proposes the exports of a module whose metadata cannot be extracted as they are, the analysis telling the error of the class', async () => {
+    project.write('src/clash.ts', [
+      'import { InputSignal, Property, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'clash-el\', templateUrl: \'./clash.html\' })',
+      'export class Clash {',
+      '  @Property(\'\') accessor first!: InputSignal<string>;',
+      '  @Property(\'\', { alias: \'first\' }) accessor second!: InputSignal<string>;',
+      '}',
+      'export function helper(): void {}',
+      ''
+    ].join('\n'));
+
+    expect(await completionsOf('@import { | } from \'./clash\';')).toEqual(['helper:function:undefined@10-10', 'Clash:class:undefined@10-10']);
   }, TIMEOUT);
 
   it('proposes nothing for a module that cannot be resolved, and leaves to the other completions the offsets not on a symbol of an @import', async () => {

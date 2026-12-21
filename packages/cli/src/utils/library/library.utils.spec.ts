@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { addLibraryExport, addLibraryPaths, addLibraryToConfig, findProjectLibrary, getExampleComponentName, getLibraryPaths, toWorkspaceLibrary } from './library.utils';
+import { addLibraryExport, addLibraryPaths, addLibraryToConfig, findProjectLibrary, getExampleComponentName, getLibraryPaths, hasLibraryPaths, toWorkspaceLibrary } from './library.utils';
 
 /**
  * A library of a workspace.
@@ -99,6 +99,35 @@ describe('addLibraryPaths()', () => {
   });
 });
 
+describe('hasLibraryPaths()', () => {
+  it('reads the paths of a tsconfig.json as TypeScript does, comments and trailing commas included, strings kept', () => {
+    const tsconfig = `{
+      // The options
+      "compilerOptions": {
+        "baseUrl": "./a//b/*c*/", /* a comment, ] */
+        "paths": {
+          "@/*": ["./src/*",], // the sources
+          "@acme/ui": ["./libraries/ui/src/public-api.ts"],
+          "@acme/ui/*": ["./libraries/ui/src/*"] /* last , */,
+        },
+      }
+    }`;
+
+    expect(hasLibraryPaths(tsconfig, UI)).toBe(true);
+    expect(hasLibraryPaths(tsconfig.replace('"@acme/ui/*"', '"@acme/x/*"'), UI)).toBe(false);
+    expect(hasLibraryPaths('{ "compilerOptions": { "paths": { "\\"@acme/ui": [], "@acme/ui/*": [] } } }', UI)).toBe(false);
+    expect(hasLibraryPaths('{ "compilerOptions": { "paths": { "@acme/ui": [], "@acme/ui/*": [] } } } // end', UI)).toBe(true);
+  });
+
+  it('tells no paths for a tsconfig.json without them, or that cannot be read', () => {
+    expect(hasLibraryPaths('{ /* none */ }', UI)).toBe(false);
+    expect(hasLibraryPaths('{ "compilerOptions": {} }', UI)).toBe(false);
+    expect(hasLibraryPaths('null', UI)).toBe(false);
+    expect(hasLibraryPaths('{ "compilerOptions": { /* not closed', UI)).toBe(false);
+    expect(hasLibraryPaths('{ "a": "not closed', UI)).toBe(false);
+  });
+});
+
 describe('findProjectLibrary()', () => {
   it('finds the library named by its package or by its folder, its paths resolved', () => {
     const ui = { name: '@acme/ui', root: resolve('/ws/libraries/ui'), entry: resolve('/ws/libraries/ui/src/public-api.ts') };
@@ -111,8 +140,25 @@ describe('findProjectLibrary()', () => {
   it('finds the library holding a directory, none outside of the libraries', () => {
     expect(findProjectLibrary(WORKSPACE, resolve('/ws/libraries/charts'))?.name).toBe('charts');
     expect(findProjectLibrary(WORKSPACE, resolve('/ws/libraries/ui/src/cards'))?.name).toBe('@acme/ui');
+    expect(findProjectLibrary(WORKSPACE, resolve('/ws/libraries/ui/..cache'))?.name).toBe('@acme/ui');
+    expect(findProjectLibrary(WORKSPACE, resolve('/ws/libraries'))).toBeUndefined();
     expect(findProjectLibrary(WORKSPACE, resolve('/ws/src'))).toBeUndefined();
     expect(findProjectLibrary({ ...WORKSPACE, config: {} }, resolve('/ws/libraries/ui'))).toBeUndefined();
+  });
+
+  it('finds the library named by its package before the one whose folder has the name', () => {
+    const project = { ...WORKSPACE, config: { libs: { '@acme/ui': { root: 'libraries/ui' }, ui: { root: 'libraries/ui-legacy' } } } };
+
+    expect(findProjectLibrary(project, resolve('/elsewhere'), 'ui')).toEqual({ name: 'ui', root: resolve('/ws/libraries/ui-legacy'), entry: resolve('/ws/libraries/ui-legacy/src/public-api.ts') });
+    expect(findProjectLibrary(project, resolve('/elsewhere'), '@acme/ui')?.root).toBe(resolve('/ws/libraries/ui'));
+  });
+
+  it('exits when the name is the folder of several libraries', () => {
+    const error = stopOnExit();
+    const project = { ...WORKSPACE, config: { libs: { '@acme/ui': { root: 'libraries/ui' }, '@acme/legacy-ui': { root: 'legacy/ui' } } } };
+
+    expect(() => findProjectLibrary(project, resolve('/ws'), 'ui')).toThrow('process.exit');
+    expect(error).toHaveBeenCalledWith(`✖  "ui" is the folder of several libraries in the libs of ${WORKSPACE.configPath}: name one by its package (@acme/ui, @acme/legacy-ui).`);
   });
 
   it('exits when no library has the name given', () => {

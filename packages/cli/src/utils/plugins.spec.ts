@@ -82,7 +82,7 @@ describe('createPlugins()', () => {
 
   it('passes the libraries of the workspace, their folders resolved against it', () => {
     const libs = {
-      '@acme/ui': { root: 'libraries/ui', ssr: true, customElements: ['sl-*'] },
+      '@acme/ui': { root: 'libraries/ui', entries: { './testing': 'src/testing/index.ts' }, ssr: true, customElements: ['sl-*'] },
       other: { root: 'libraries/other', entry: 'lib/index.ts' }
     };
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'ws', libs }));
@@ -90,7 +90,7 @@ describe('createPlugins()', () => {
 
     expect(xaendarPlugin).toHaveBeenCalledWith({
       libraries: [
-        { name: '@acme/ui', root: resolve(projectDir, 'libraries/ui'), ssr: true, customElements: ['sl-*'] },
+        { name: '@acme/ui', root: resolve(projectDir, 'libraries/ui'), entries: { './testing': 'src/testing/index.ts' }, ssr: true, customElements: ['sl-*'] },
         { name: 'other', root: resolve(projectDir, 'libraries/other'), entry: 'lib/index.ts', ssr: false }
       ]
     });
@@ -101,6 +101,13 @@ describe('createPlugins()', () => {
     createPlugins();
 
     expect(xaendarPlugin).toHaveBeenCalledWith({ customElements: undefined, ssr: { entry: resolve(projectDir, 'src/entry-server'), staticComponents: false } });
+  });
+
+  it('passes the public origin of the site the xaendar.json declares', () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app', ssr: { entry: 'src/entry-server', origin: 'https://example.com' } }));
+    createPlugins();
+
+    expect(xaendarPlugin).toHaveBeenCalledWith({ customElements: undefined, ssr: { entry: resolve(projectDir, 'src/entry-server'), staticComponents: false, origin: 'https://example.com' } });
   });
 
   it('tells the xaendar plugin to search the static components only when the xaendar.json asks for it', () => {

@@ -16,10 +16,11 @@ describe('typeCheckTextAndInterpolation', () => {
   it('emits the interpolation expression as a mapped statement', () => {
     const [line] = typeCheckTextAndInterpolation(parse('{heading}'), () => [], new TypeCheckContext());
     expect(line.text).toBe('root.heading;');
-    // The whole statement, then the identifier read from the component
+    // The whole statement, then the identifier read from the component and its whole access, each onto the expression
     expect(line.mappings).toEqual([
-      { columnStart: 0, columnEnd: 13, original: { start: 1, end: 9 } },
-      { columnStart: 5, columnEnd: 12, original: { start: 1, end: 8 } }
+      { columnStart: 0, columnEnd: 13, original: { start: 1, end: 8 } },
+      { columnStart: 5, columnEnd: 12, original: { start: 1, end: 8 } },
+      { columnStart: 0, columnEnd: 12, original: { start: 1, end: 8 } }
     ]);
   });
 

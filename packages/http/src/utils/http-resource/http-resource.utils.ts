@@ -1,0 +1,147 @@
+import { resource, type Resource, type ResourceOwner } from '@xaendar/core/signals';
+import { inject } from '@xaendar/di';
+import { HttpClient, SEND } from '../../models/http-client/http-client.model';
+import { HttpError } from '../../models/http-error/http-error.model';
+import type { HttpRequest } from '../../types/http-request.type';
+import type { HttpResourceOptions } from '../../types/http-resource-options.type';
+import { SERVER } from '../build-flags/build-flags.utils';
+import { prepareRequest, sameRequest, type PreparedRequest } from '../request/request.utils';
+import { readJson } from '../response/response.utils';
+
+/**
+ * The requests whose value the server writes into no page: the ones carrying credentials of the user, unless the
+ * resource asks for it, and the ones that failed. Filled on the server only.
+ */
+const UNTRANSFERABLE = /* @__PURE__ */ new WeakSet<PreparedRequest>();
+
+/**
+ * Creates a resource loading a request (see `resource()` of `@xaendar/core/signals`): sent again whenever the signals
+ * `request` reads give another request (another method, URL, query, headers or body), the previous one aborted;
+ * `undefined` loads nothing. The value is the JSON of the response, or what `parse` reads; a status out of 200-299 is an
+ * `HttpError`, in `error()`.
+ *
+ * The request goes through the `HttpClient` of the document of the owner, its interceptors included. On the server it
+ * is resolved against the origin of the site, carries the cookies of the request of the page as the browser would send
+ * them (to the site, and with `credentials: 'include'` to the origins of `withForwardedCookies`, see `HttpClient`), and
+ * the value of a `GET` is written into the page for the browser (see `transfer`), keyed by its method and URL (with a
+ * digest of its credentials and headers when it gives some).
+ *
+ * @template Value - The type of the value, as the server answers it: nothing checks it but `parse`.
+ * @param request - Gives the request, or the URL of a `GET`, `undefined` for none.
+ * @param options - The owner, the default value, the reading of the response, the transfer.
+ * @returns The resource.
+ * @example
+ * ```ts
+ * readonly userId = input.required<string>();
+ * readonly user = httpResource<User>(() => `api/users/${this.userId()}`, { owner: this });
+ * readonly results = httpResource<Product[]>(() => ({ url: 'api/search', params: { q: this.query() } }), { owner: this, defaultValue: [] });
+ * ```
+ */
+export function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options: HttpResourceOptions<Value> & { readonly defaultValue: NoInfer<Value> }): Resource<Value>;
+/**
+ * Creates a resource loading a request whose value is `undefined` while it has none (see the first overload).
+ *
+ * @template Value - The type of the value.
+ * @param request - Gives the request, or the URL of a `GET`, `undefined` for none.
+ * @param options - The owner, the reading of the response, the transfer.
+ * @returns The resource.
+ */
+export function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options?: HttpResourceOptions<Value>): Resource<Value | undefined>;
+/**
+ * Creates a resource loading a request (see the overloads).
+ *
+ * @template Value - The type of the value.
+ * @param request - Gives the request.
+ * @param options - The options.
+ * @returns The resource.
+ */
+export function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options?: HttpResourceOptions<Value>): Resource<Value | undefined> {
+  const owner = options?.owner;
+  const parse = options?.parse;
+  const transfer = options?.transfer;
+  let client: HttpClient | undefined;
+  return resource<Value, PreparedRequest>(() => {
+    const given = request();
+    return given === undefined ? undefined : prepareRequest(given);
+  }, async ({ params, abortSignal }) => {
+    try {
+      client ??= inject(nodeOf(owner), HttpClient);
+      const { response, credentialed } = await client[SEND](params, abortSignal);
+      if (SERVER && credentialed && transfer !== true) {
+        UNTRANSFERABLE.add(params);
+      }
+
+      if (!response.ok) {
+        throw new HttpError(response);
+      }
+
+      return await (parse ? parse(response) : readJson(response) as Promise<Value>);
+    } catch (error) {
+      if (SERVER) {
+        UNTRANSFERABLE.add(params);
+      }
+
+      throw error;
+    }
+  }, { owner, defaultValue: options?.defaultValue, equals: sameRequest, key: (transfer ?? !parse) ? keyOf : undefined });
+}
+
+/**
+ * Names the value of a request in the transfer state of the page.
+ *
+ * N.B. Deliberate: a digest of the credentials and the headers in the key when the request gives some, as they change
+ * the response. Keyed by its URL alone, a request the server wrote nothing for (one carrying the cookie of the user,
+ * one that failed) would take in the browser the value of another one for the same URL (`credentials: 'omit'`, other
+ * headers), a guest's for the user's. A digest, never the values: the key is written into the page and the warnings of
+ * the server, and a header may hold a secret (an API key the server alone gives).
+ *
+ * @param request - The request loaded.
+ * @returns `http:` with its method and URL for a `GET`, then `#` and the digest of its credentials and headers when it
+ *   gives some; `undefined` for any other method and for a request the server writes into no page.
+ */
+function keyOf(request: PreparedRequest): string | undefined {
+  if (request.method !== 'GET' || UNTRANSFERABLE.has(request)) {
+    return undefined;
+  }
+
+  const { credentials, headers } = request;
+  const key = `http:GET ${request.url}`;
+  return credentials === undefined && headers.length === 0 ? key : `${key} #${digest(JSON.stringify([credentials ?? null, headers]))}`;
+}
+
+/**
+ * Gives a digest of a text, the same on the server and in the browser, synchronously: 53 bits of the hash cyrb53, in
+ * base 36. Not cryptographic: it tells requests apart and hides their headers from a reader of the page, where a
+ * header guessed among few values could be found again.
+ *
+ * @param text - The text.
+ * @returns The digest.
+ */
+function digest(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 2654435761);
+    h2 = Math.imul(h2 ^ code, 1597334677);
+  }
+
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/**
+ * Gives the node whose document's `HttpClient` a resource uses.
+ *
+ * @param owner - The owner of the resource.
+ * @returns The owner when it is a node (a component), the element of a directive, else the document of the browser.
+ */
+function nodeOf(owner: ResourceOwner | undefined): Node {
+  if (owner && 'nodeType' in owner) {
+    return owner as unknown as Node;
+  }
+
+  const element = (owner as { readonly element?: Node } | undefined)?.element;
+  return element ?? document;
+}

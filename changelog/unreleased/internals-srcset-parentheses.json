@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "internals",
+    "core",
+    "directives"
+  ],
+  "en": "The URL checks of a `srcset` binding and the sanitizer of `@@innerHtml` now read parentheses in its descriptors as the browser does, the first `)` closing every `(` before it, so a candidate such as `a ((), javascript:alert(1) 1x` no longer hides the following URLs from the checks.",
+  "it": "I controlli sugli URL di un binding `srcset` e il sanitizer di `@@innerHtml` ora leggono le parentesi dei suoi descrittori come il browser, con la prima `)` che chiude tutte le `(` precedenti, così un candidato come `a ((), javascript:alert(1) 1x` non nasconde più ai controlli gli URL successivi."
+}

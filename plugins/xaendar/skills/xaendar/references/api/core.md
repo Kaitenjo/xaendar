@@ -5,10 +5,10 @@
 ### CustomElement (class)
 
 ```ts
-class X extends CustomElement { hostDirectives: HostDirectives; onInit?(); afterRender?(); onDestroy?(); effect(fn, options?): () => void; createComponent(Class, options?): ComponentRef<Class> }
+class X extends CustomElement { hostDirectives: HostDirectives; onInit?(); afterRender?(); onDestroy?(); onDisconnect?(); onConnect?(); effect(fn, options?): () => void; createComponent(Class, options?): ComponentRef<Class> }
 ```
 
-Base class of components: an open shadow root, the lifecycle hooks, and effects disposed at disconnection. `hostDirectives` is a map from the class of each host directive to its instance (`this.hostDirectives.get(Tip)`, typed): the directives start before `onInit` and stop after `onDestroy`. `connectedCallback` and `disconnectedCallback` belong to the base class: never declare them. Disconnection runs `onDestroy`, disposes the effects, removes the template and destroys the components created with `createComponent`.
+Base class of components: an open shadow root, the lifecycle hooks, and effects disposed when the framework destroys the component. `hostDirectives` is a map from the class of each host directive to its instance (`this.hostDirectives.get(Tip)`, typed): the directives start before `onInit` and stop after `onDestroy`. `connectedCallback` and `disconnectedCallback` belong to the base class: never declare them. A removal by the framework (`@if` branch left, `@for` row removed, `destroy()` of a reference) runs `onDestroy`, disposes the effects, removes the template and destroys the components created with `createComponent`; an `onDestroy` throwing is reported in a microtask, the removal going on. A removal by code with the DOM APIs (`remove()`, `insertBefore()`, `append()` elsewhere) suspends the component instead: `onDisconnect` runs, the effects stop watching the signals, `window:`/`document:` host listeners, `@defer` triggers and query observation stop, the template, the children and their state stay; inserted again, it resumes without rendering again: the effects watch again (running once when a signal changed meanwhile), then `onConnect` runs (never `onInit`/`afterRender`). A suspended component never inserted again is collected without `onDestroy`: release in `onDisconnect` what `onInit` registered outside. An effect created in the constructor or a field initializer is created at the insertion, once the inputs are set, before `onInit`, and again at each insertion after the framework destroyed it; in a directive, once its element is set, before `onInit`. An element never inserted (a clone) runs none. Once destroyed (code resuming after an `await`), `effect()` creates nothing and `createComponent()` throws, on a directive once it stopped too; an effect created while suspended runs once, then waits for the resumption.
 
 
 ### customElementOf (function)
@@ -19,13 +19,14 @@ function customElementOf<Element extends HTMLElement>(base: Constructor<Element>
 
 The class a customized built-in element extends (`extends` of `@WebComponent`): `class CopyButtonComponent extends customElementOf(HTMLButtonElement)`. The class of the native element with the members of `CustomElement` (the same code), created once per native class and shared; `customElementOf(HTMLElement)` is `CustomElement`. The class the component extends must be the class of the tag it declares in `extends`: the build reports another one.
 
-### createComponent (method of CustomElement and CustomDirective)
+### createComponent (function)
 
 ```ts
-this.createComponent(ToastComponent, { target?: Element, properties?: [{ input: () => value, condition?: () => boolean }], events?: [{ output: (event: CustomEvent<T>) => void, valueChange: (event: CustomEvent<T>) => void /* of a model */, click: (event: MouseEvent) => void, condition? }], directives?: [Directive | { directive, condition?, properties?, events? }], content?: Node[] })
+createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options: CreateComponentOptions<Component, Directives>): ComponentRef<Component>
+createComponent(ToastComponent, { owner?: CustomElement | CustomDirective, target?: Element /* required without owner */, scope?: ElementScope, properties?: [{ input: () => value, condition?: () => boolean }], events?: [{ output: (event: CustomEvent<T>) => void, valueChange: (event: CustomEvent<T>) => void /* of a model */, click: (event: MouseEvent) => void, condition? }], directives?: [Directive | { directive, condition?, properties?, events? }], content?: Node[] })
 ```
 
-Creates a component in code and appends it to `target`, or to the host element when `target` or the options are missing (the element of the component, the element the directive is applied to), bound as a tag of a template is: the inputs are set before the element is appended (its `onInit` reads them), then the directives are applied and the content appended (projected through its slots; a `DocumentFragment` gives its nodes). Getters and conditions run in effects. A group with a `condition` is bound only while it holds; when it stops, its inputs go back to their defaults and its listeners stop. Throws for a class without `@WebComponent`, an input bound by two groups, a structural directive, or a directive that is already a host directive of the component. The component belongs to its creator: it is destroyed when the creator is disconnected (a directive: stops), after `onDestroy`. Callable from the constructor, a field or `onInit`; the creation is not tracked by an enclosing effect. In a directive, call it from `onInit`. A getter returning a string literal for a union-typed input of a *directive* needs `as const`.
+Imported from `@xaendar/core` (no method of `CustomElement`/`CustomDirective`: `this.createComponent` no longer exists). Creates a component in code and appends it to `target`, or, with an `owner` and no `target`, to the owner's host element (the element of the component, the element the directive is applied to), bound as a tag of a template is: the inputs are set before the element is appended (its `onInit` reads them), then the directives are applied and the content appended (projected through its slots; a `DocumentFragment` gives its nodes). Getters and conditions run in effects. A group with a `condition` is bound only while it holds; when it stops, its inputs go back to their defaults and its listeners stop. Throws for a class without `@WebComponent`, an input bound as `condition` or an event named `condition` given to a group with a `condition` (give the input an alias), an input bound by two groups, a structural directive, or a directive that is already a host directive of the component. With `owner: this` the component belongs to the owner: it is destroyed when the framework destroys the owner (a directive: stops), after `onDestroy`; while the owner is suspended its bindings are suspended (one created into a target outside the owner stays there); throws once the owner is destroyed. Without `owner` (the root of an application in `main.ts`, a component mounted from a service) `target` is required and the component belongs to nothing: it lives until `ref.destroy()`; created while the content of a `@try` renders, it stays when the content throws, its errors not caught. On the server it constructs the component without rendering it. Removing its element with the DOM APIs only suspends it. Callable from the constructor, a field or `onInit`; the creation is not tracked by an enclosing effect. In a directive, call it from `onInit`. A getter returning a string literal for a union-typed input of a *directive* needs `as const`.
 
 ### ComponentRef (type)
 
@@ -33,16 +34,16 @@ Creates a component in code and appends it to `target`, or to the host element w
 { readonly element: Component; destroy(): void }
 ```
 
-The result of createComponent: the element, already in the DOM, and the function destroying it earlier (removes the element, unbinds its inputs and events, destroys its directives; the content nodes leave with the element). Calling it again, or after the creator is gone, does nothing. Removing the element with the DOM APIs leaves its bindings alive: call `destroy()`.
+The result of createComponent: the element, already in the DOM, and the function destroying it earlier (removes the element, unbinds its inputs and events, destroys its directives; the content nodes leave with the element). Calling it again, or after the owner is gone, does nothing. Removing the element with the DOM APIs leaves its bindings alive: call `destroy()`.
 
 ### CreateComponentOptions, CreateComponentOptionsWithOptionalTarget (types)
 
 ```ts
-CreateComponentOptions<Component, Directives> = { target: Element; properties?; events?; directives?; scope?: ElementScope; content?: Node[] }
-CreateComponentOptionsWithOptionalTarget<Component, Directives> // the same, target optional
+CreateComponentOptions<Component, Directives> = { target?: Element; owner?: CustomElement | CustomDirective; properties?; events?; directives?; scope?: ElementScope; content?: Node[] } // target or owner required
+CreateComponentOptionsWithOptionalTarget<Component, Directives> // without owner, target optional
 ```
 
-The options of `createComponent`: `target` is required in the generic form and optional in the one of the methods of `CustomElement`/`CustomDirective` and of `@@componentOutlet`. Type a field holding options with them (`public readonly options: CreateComponentOptionsWithOptionalTarget<CardComponent> = { … }`). The groups of the component suggest and type the inputs, outputs, model change events and native events it declares, and accept any other name (a getter of any value, a listener taking an `Event`): TypeScript cannot see what its `hostDirectives` expose, so those are bound by the name they are exposed with, from the documentation of the component, and an exposed event's listener annotates its parameter (`(event: CustomEvent<string>) => …`). A name in `properties` that is neither an input of the class nor an exposed one throws when the component is created, as in a template (`X does not declare a property named "name"`): a group sets inputs, never other members of the element; a misspelled name in `events` is not reported, since any event can be listened to. The groups of a directive in `directives` accept only what the directive declares. `renderToString` takes and checks its `inputs` the same way.
+The options of `createComponent`: `target` is required without `owner`; `CreateComponentOptionsWithOptionalTarget` has no `owner` and an optional `target`, as `@@componentOutlet` takes them (it is their owner). Type a field holding options with them (`public readonly options: CreateComponentOptionsWithOptionalTarget<CardComponent> = { … }`). The groups of the component suggest and type the inputs, outputs, model change events and native events it declares, and accept any other name (a getter of any value, a listener taking an `Event`): TypeScript cannot see what its `hostDirectives` expose, so those are bound by the name they are exposed with, from the documentation of the component, and an exposed event's listener annotates its parameter (`(event: CustomEvent<string>) => …`). A name in `properties` that is neither an input of the class nor an exposed one throws when the component is created, as in a template (`X does not declare a property named "name"`): a group sets inputs, never other members of the element; a misspelled name in `events` is not reported, since any event can be listened to. The groups of a directive in `directives` accept only what the directive declares. `renderToString` takes and checks its `inputs` the same way.
 
 ### HostDirectives (type)
 
@@ -55,10 +56,10 @@ The type of `hostDirectives`: the instances exist with the element, so a field i
 ### CustomDirective (class)
 
 ```ts
-class X extends CustomDirective<E> { element: E; onInit?(); afterRender?(); onDestroy?(); effect(fn, options?): () => void; createComponent(Class, options?): ComponentRef<Class>; dispatchEvent(event: CustomEvent): boolean }
+class X extends CustomDirective<E> { element: E; onInit?(); afterRender?(); onDestroy?(); onDisconnect?(); onConnect?(); effect(fn, options?): () => void; createComponent(Class, options?): ComponentRef<Class>; dispatchEvent(event: CustomEvent): boolean }
 ```
 
-Base class of the directives acting on the element they are applied to. `element` is set after the constructor: use it from `onInit`, which runs once the inputs are bound and the element is in the document, before its children are rendered. `afterRender` runs once the element has rendered: right after `onInit` for a directive of a template, and for a host directive (started before its component) at the end of the render of the component, with its Shadow DOM built and before the `afterRender` of the component: use it to reach `this.element.shadowRoot`. `onDestroy` runs when the element leaves the template or a conditional branch applying the directive is left (a new instance is created when it is taken again). Outputs are dispatched on the element; `dispatchEvent` returns `false` when a listener canceled a cancelable event.
+Base class of the directives acting on the element they are applied to. `element` is set after the constructor: use it from `onInit`, which runs once the inputs are bound and the element is in the document, before its children are rendered. `afterRender` runs once the element has rendered: right after `onInit` for a directive of a template, and for a host directive (started before its component) at the end of the render of the component, with its Shadow DOM built and before the `afterRender` of the component: use it to reach `this.element.shadowRoot`. `onDestroy` runs when the element leaves the template or a conditional branch applying the directive is left (a new instance is created when it is taken again). `onDisconnect`/`onConnect` run when the component holding the element is suspended (removed with the DOM APIs) and resumed: stop and restart there what the directive holds outside the element (its effects are suspended by themselves). Outputs are dispatched on the element; `dispatchEvent` returns `false` when a listener canceled a cancelable event.
 
 ### StructuralDirective (class)
 
@@ -95,7 +96,7 @@ The options of @WebComponent.
 ### ShadowRootOptions (type)
 
 ```ts
-Pick<ShadowRootInit, 'clonable' | 'delegatesFocus' | 'serializable' | 'slotAssignment'>
+Pick<ShadowRootInit, 'delegatesFocus' | 'serializable' | 'slotAssignment'>
 ```
 
 The options of the shadow root of a component (`shadowRoot` of @WebComponent): the mode is always `open`.
@@ -138,15 +139,7 @@ Reads a value of the transfer state of a page rendered on the server, with the s
 onLeave(element: Element, handler: (element: Element) => Promise<void> | void): void
 ```
 
-Registers the function called when an `@if`, `@switch`, `@for` or structural directive is about to remove the element: the element stays in the DOM until the promise settles (at most 5 s), then it is removed; no promise, a throw or a rejection remove it at once (the error reported). Call it in the `onInit` of a directive, on `this.element`. Everything else of the block is disposed at once, queries stop finding the element at once, and the block goes on without it (new branch at its place, `@for` rows placed ignoring it, a returning key gets a new row). Only elements at the top of the removed block wait; a destroyed component, or a block removed with its parent, removes them at once without calling the function. A second call replaces the first. No-op on the server. The built-in `@@animation(leave=…)` uses it.
-
-### createComponent (function)
-
-```ts
-createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options: CreateComponentOptions<Component, Directives>): ComponentRef<Component>
-```
-
-Creates a component outside of any component or directive (the root of an application in `main.ts`, a component mounted from a service), with the same options as the method but `target` required. The component belongs to nothing: it lives until `ref.destroy()`, which removes it and disposes the effects binding its inputs. Inside a component or a directive use `this.createComponent`, which destroys it along with them. On the server it constructs the component without rendering it.
+Registers the function called when an `@if`, `@switch`, `@for` or structural directive is about to remove the element: the element stays in the DOM until the promise settles (at most 5 s), then it is removed; no promise, a throw or a rejection remove it at once (the error reported); a function wrapping the element where it is lets it leave through the wrapper, removed in its place; one moving it elsewhere (a layer above the page) takes charge of it, the block no longer removes it. Call it in the `onInit` of a directive, on `this.element`. Everything else of the block is disposed at once, queries stop finding the element at once, and the block goes on without it (new branch at its place, `@for` rows placed ignoring it, a returning key gets a new row). Only elements at the top of the removed block wait; a destroyed component, or a block removed with its parent, removes them at once without calling the function. A second call replaces the first. The function belongs to the directive that registered it: a directive stopping while its element stays (a conditional binding no longer applying it) takes it away, and the element then leaves at once; a block removing the element calls it before stopping the directives. No-op on the server. The built-in `@@animation(leave=…)` uses it.
 
 ### createScope (function)
 
@@ -181,7 +174,7 @@ sanitizeUrl(url: string | SafeUrl): string | null
 sanitizeResourceUrl(url: string | SafeUrl): string | null
 ```
 
-Angular's `sanitize(SecurityContext.URL | RESOURCE_URL, url)`, for URLs the code uses itself (`location.href`, `window.open`, a frame it creates): the URL, or `null` when it runs code (`javascript:`, `vbscript:`, non-media `data:`); `sanitizeResourceUrl` also gives `null` for an absolute URL whose origin is not in `security.trustedOrigins`. Always checked, whatever `security.urls`/`resourceUrls` ask. A `trustUrl` value passes `sanitizeUrl`, a `trustResourceUrl` value both.
+Angular's `sanitize(SecurityContext.URL | RESOURCE_URL, url)`, for URLs the code uses itself (`location.href`, `window.open`, a frame it creates): the URL, or `null` when it runs code (`javascript:`, `vbscript:`, non-media `data:`); `sanitizeResourceUrl` also gives `null` for an absolute URL whose origin is not in `security.trustedOrigins` (`//host` read as `https:` whatever the page, as on the server). Always checked, whatever `security.urls`/`resourceUrls` ask. A `trustUrl` value passes `sanitizeUrl`, a `trustResourceUrl` value both.
 
 ### SafeUrl, SafeResourceUrl (types)
 

@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`queryParam(router, name, options)` makes a parameter of the query a state: read by calling it, parsed and with a default, and written with `set` or `update`, which navigate to the same page with that parameter changed. The writes of one task make one navigation, a parameter set to its default leaves the URL, the history entry is replaced and the scroll kept unless the options ask otherwise.",
+  "it": "`queryParam(router, name, options)` rende un parametro della query uno stato: letto chiamandolo, con il suo parsing e un default, e scritto con `set` o `update`, che navigano alla stessa pagina con quel parametro cambiato. Le scritture di uno stesso task fanno una sola navigazione, un parametro impostato al suo default esce dall'URL, la voce della cronologia viene sostituita e lo scroll mantenuto salvo diversa richiesta nelle opzioni."
+}
