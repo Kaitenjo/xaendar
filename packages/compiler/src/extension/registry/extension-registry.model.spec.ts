@@ -53,7 +53,7 @@ describe('ExtensionRegistry', () => {
     it('declares the keywords of its blocks and of their branches', () => {
       expect(registry.isEmpty).toBe(false);
       expect(registry.getKeyword('shout')).toEqual({ extension: '@acme/fake', keyword: 'shout', kind: 'shout', role: 'block', parameters: 'required', state: undefined });
-      expect(registry.getKeyword('other')).toEqual({ extension: '@acme/fake', keyword: 'other', kind: 'other', role: 'branch', parameters: 'none', parent: 'shout' });
+      expect(registry.getKeyword('other')).toEqual({ extension: '@acme/fake', keyword: 'other', kind: 'other', role: 'branch', parameters: 'none', parents: ['shout'] });
       expect(registry.getKeyword('bang')).toMatchObject({ role: 'block', state: '@acme/fake:bang' });
       expect(registry.getKeyword('if')).toBeUndefined();
     });
@@ -86,8 +86,8 @@ describe('ExtensionRegistry', () => {
 
     it('lists the helpers of the extensions the template uses', () => {
       expect(registry.getRuntimeImports('client')).toEqual([{ module: '@acme/fake/runtime', names: ['_shout', '_shoutBang'] }]);
-      expect(registry.getRuntimeImports('server', new Set(['@acme/fake']))).toEqual([{ module: '@acme/fake/server', names: ['_shoutUpper'] }]);
-      expect(registry.getRuntimeImports('client', new Set(['other']))).toEqual([]);
+      expect(registry.getRuntimeImports('server', new Map([['@acme/fake', new Set(['shout'])]]))).toEqual([{ module: '@acme/fake/server', names: ['_shoutUpper'] }]);
+      expect(registry.getRuntimeImports('client', new Map([['other', new Set(['shout'])]]))).toEqual([]);
     });
 
     it('lists the keywords for the editor, as the extension describes them, or by default', () => {
@@ -113,10 +113,10 @@ describe('ExtensionRegistry', () => {
       expect(createRegistry([block()]).getEditor('a')).toBeUndefined();
     });
 
-    it('finds the block a branch follows', () => {
-      expect(registry.getBranchParent('@acme/fake', 'other')).toBe('shout');
-      expect(registry.getBranchParent('@acme/fake', 'shout')).toBeUndefined();
-      expect(registry.getBranchParent('another', 'other')).toBeUndefined();
+    it('finds the blocks a branch belongs to', () => {
+      expect(registry.getBranchParents('@acme/fake', 'other')).toEqual(['shout']);
+      expect(registry.getBranchParents('@acme/fake', 'shout')).toEqual([]);
+      expect(registry.getBranchParents('another', 'other')).toEqual([]);
     });
 
     it('accepts the server stage, which every node has', () => {
@@ -166,9 +166,9 @@ describe('ExtensionRegistry', () => {
       const registry = createRegistry([block({ lexer: { blocks: [{ keyword: 'mine', kind: 'thing', branches: [{ keyword: 'tail', kind: 'end' }] }] }, typeCheck: { thing: noop }, clientGenerator: { thing: noopGenerator }, serverGenerator: undefined })]);
 
       expect(registry.getKeyword('mine')).toMatchObject({ kind: 'thing' });
-      expect(registry.getKeyword('tail')).toMatchObject({ kind: 'end', parent: 'thing' });
+      expect(registry.getKeyword('tail')).toMatchObject({ kind: 'end', parents: ['thing'] });
       expect(registry.getBlock('a', 'thing')?.keyword).toBe('mine');
-      expect(registry.getBranchParent('a', 'end')).toBe('thing');
+      expect(registry.getBranchParents('a', 'end')).toEqual(['thing']);
     });
   });
 
@@ -267,5 +267,63 @@ describe('ExtensionRegistry of an extension saying less', () => {
     const registry = createRegistry([block({ editor: {} }), { name: 'b', apiVersion: 1, lexer: { blocks: [{ keyword: 'other' }] }, typeCheck: { other: noop }, clientGenerator: { other: noopGenerator }, editor: { keywords: [{ keyword: 'unknown', context: 'content' }] } }]);
 
     expect(registry.getEditorKeywords().map(({ extension, keyword }) => `${extension}:${keyword}`)).toEqual(['a:mine', 'b:other']);
+  });
+});
+
+describe('ExtensionRegistry of the blocks of branches', () => {
+  const branches = (overrides: Partial<CompilerExtension> = {}): CompilerExtension => ({
+    name: 'a',
+    apiVersion: 1,
+    lexer: {
+      blocks: [
+        { keyword: 'pick', body: 'branches', branches: [{ keyword: 'case', parameters: 'required', repeatable: true }, { keyword: 'first' }, { keyword: 'last', required: true }] },
+        { keyword: 'choose', body: 'branches', branches: [{ keyword: 'case', parameters: 'required', repeatable: true }, { keyword: 'last', required: true }] },
+        { keyword: 'tail', branches: [{ keyword: 'rest' }] }
+      ]
+    },
+    typeCheck: { pick: noop, choose: noop, tail: noop },
+    clientGenerator: { pick: noopGenerator, choose: noopGenerator, tail: noopGenerator },
+    serverGenerator: { pick: () => undefined, choose: () => undefined, tail: () => undefined },
+    ...overrides
+  });
+
+  it('registers no keyword for the @case of the compiler, and shares a branch declared alike by several blocks', () => {
+    const registry = createRegistry([branches()]);
+
+    expect(registry.getKeyword('case')).toBeUndefined();
+    expect(registry.getKeyword('last')).toEqual({ extension: 'a', keyword: 'last', kind: 'last', role: 'branch', parameters: 'none', parents: ['pick', 'choose'] });
+    expect(registry.getKeyword('first')).toMatchObject({ parents: ['pick'] });
+    expect(registry.getBranchParents('a', 'last')).toEqual(['pick', 'choose']);
+  });
+
+  it('proposes the branches of a block of branches inside it, and the others after their block, by default', () => {
+    expect(createRegistry([branches()]).getEditorKeywords()).toEqual([
+      { extension: 'a', keyword: 'pick', context: 'content' },
+      { extension: 'a', keyword: 'first', context: { inside: ['pick'] } },
+      { extension: 'a', keyword: 'last', context: { inside: ['pick', 'choose'] } },
+      { extension: 'a', keyword: 'choose', context: 'content' },
+      { extension: 'a', keyword: 'tail', context: 'content' },
+      { extension: 'a', keyword: 'rest', context: { after: ['tail'] } }
+    ]);
+  });
+
+  it('lays a block of branches out with its body', () => {
+    const registry = createRegistry([branches()]);
+
+    expect(registry.getLayoutRule('pick')).toEqual({ parameters: 'required', body: 'branches', branches: [{ keyword: 'case', parameters: 'required', repeatable: true }, { keyword: 'first' }, { keyword: 'last', required: true }] });
+    expect(registry.getLayoutRule('tail')).toEqual({ parameters: 'required', body: undefined, branches: [{ keyword: 'rest' }] });
+  });
+
+  it.each([
+    ['a block of branches with no parameters', { lexer: { blocks: [{ keyword: 'pick', body: 'branches', parameters: 'none' }] }, typeCheck: { pick: noop }, clientGenerator: { pick: noopGenerator } }, 'Extension "a" declares @pick with its branches between its braces and no parameters: a block of branches takes its parameters, e.g. { keyword: \'pick\', body: \'branches\' }'],
+    ['a block of branches with optional parameters', { lexer: { blocks: [{ keyword: 'pick', body: 'branches', parameters: 'optional' }] }, typeCheck: { pick: noop }, clientGenerator: { pick: noopGenerator } }, 'Extension "a" declares @pick with its branches between its braces and optional parameters'],
+    ['a block of branches declaring none', { lexer: { blocks: [{ keyword: 'pick', body: 'branches' }] }, typeCheck: { pick: noop }, clientGenerator: { pick: noopGenerator } }, 'Extension "a" declares @pick with its branches between its braces and no branch: declare them, e.g. { keyword: \'pick\', body: \'branches\', branches: [{ keyword: \'other\', required: true }] }'],
+    ['a block of branches declaring an empty list', { lexer: { blocks: [{ keyword: 'pick', body: 'branches', branches: [] }] }, typeCheck: { pick: noop }, clientGenerator: { pick: noopGenerator } }, 'with its branches between its braces and no branch'],
+    ['a @case branch of a block with a content', { lexer: { blocks: [{ keyword: 'pick', branches: [{ keyword: 'case', parameters: 'required' }] }] }, typeCheck: { pick: noop }, clientGenerator: { pick: noopGenerator } }, 'Extension "a" declares the keyword @case, which the compiler uses already: name it another way, e.g. @mycase'],
+    ['a branch shared with other parameters', { lexer: { blocks: [{ keyword: 'pick', branches: [{ keyword: 'last' }] }, { keyword: 'choose', branches: [{ keyword: 'last', parameters: 'required' }] }] }, typeCheck: { pick: noop, choose: noop }, clientGenerator: { pick: noopGenerator, choose: noopGenerator } }, 'Extension "a" declares the keyword @last, which the extension "a" declares already'],
+    ['a branch shared by a block twice', { lexer: { blocks: [{ keyword: 'pick', branches: [{ keyword: 'last' }, { keyword: 'last' }] }] }, typeCheck: { pick: noop }, clientGenerator: { pick: noopGenerator } }, 'Extension "a" declares the keyword @last, which the extension "a" declares already'],
+    ['a branch that is the keyword of a block', { lexer: { blocks: [{ keyword: 'pick', branches: [{ keyword: 'choose' }] }, { keyword: 'choose' }] }, typeCheck: { pick: noop, choose: noop }, clientGenerator: { pick: noopGenerator, choose: noopGenerator } }, 'Extension "a" declares the keyword @choose, which the extension "a" declares already']
+  ])('rejects %s', (_description, overrides, message) => {
+    expect(() => createRegistry([{ name: 'a', apiVersion: 1, ...overrides } as CompilerExtension])).toThrow(message);
   });
 });

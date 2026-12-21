@@ -748,7 +748,8 @@ function readBlock<Body>(reader: Reader, readBody: (reader: Reader) => Body): La
 
 /**
  * Reads a block of an extension, as the generic lexer reads it: its keyword, its parameters between parentheses if it
- * takes some, its braces, then the blocks following its content, in any order and once each.
+ * takes some, its braces, then the blocks following its content, in any order and once each, or, for a block whose body is
+ * its branches, the branches between its braces, one per line as the cases of a `@switch`.
  *
  * @param reader - The reader, after the keyword.
  * @param keyword - The keyword of the block.
@@ -758,8 +759,12 @@ function readBlock<Body>(reader: Reader, readBody: (reader: Reader) => Body): La
  * @throws If a branch is not valid.
  */
 function readExtensionBlock<Body>(reader: Reader, keyword: string, rule: ExtensionLayoutRule, readBody: (reader: Reader) => Body): LayoutBlock<Body> {
-  const branches = [readBranch(reader, keyword, readBody, false, (rule.parameters ?? 'required') !== 'required')];
   const following = rule.branches ?? [];
+  if (rule.body === 'branches') {
+    return readBranchesBlock(reader, keyword, new Map(following.map(branch => [branch.keyword, (branch.parameters ?? 'none') !== 'none'])), false, readBody);
+  }
+
+  const branches = [readBranch(reader, keyword, readBody, false, (rule.parameters ?? 'required') !== 'required')];
   const optional = new Set(following.filter(branch => (branch.parameters ?? 'none') !== 'required').map(branch => branch.keyword));
   readFollowingBranches(reader, following.map(branch => branch.keyword), branches, readBody, optional);
   return { kind: 'block', keyword, branches };
@@ -804,6 +809,23 @@ function readFollowingBranches<Body>(reader: Reader, keywords: readonly string[]
  * @throws If the expression is not between parentheses, or something other than a case or a comment is in the braces.
  */
 function readSwitch<Body>(reader: Reader, readBody: (reader: Reader) => Body): LayoutBlock<Body> {
+  return readBranchesBlock(reader, 'switch', new Map([['case', true], ['default', false]]), true, readBody);
+}
+
+/**
+ * Reads a block holding only branches between its braces, after its keyword: a `@switch` with its cases, or a block of
+ * an extension. The comments written before a branch are read with it, the ones after the last branch with the block.
+ *
+ * @param reader - The reader, after the keyword.
+ * @param keyword - The keyword of the block.
+ * @param allowed - The keywords of the branches it holds, with whether each takes a condition between parentheses.
+ * @param switches - Whether the block is a `@switch`, whose `@case` may be stacked on the next one and whose `@default`
+ *   may be the statement `@default never;`.
+ * @param readBody - Reads what the braces of a branch hold.
+ * @returns The block.
+ * @throws If the expression is not between parentheses, or something other than a branch or a comment is in the braces.
+ */
+function readBranchesBlock<Body>(reader: Reader, keyword: string, allowed: ReadonlyMap<string, boolean>, switches: boolean, readBody: (reader: Reader) => Body): LayoutBlock<Body> {
   skipWhitespace(reader);
   const expression = readCondition(reader);
   skipWhitespace(reader);
@@ -814,26 +836,27 @@ function readSwitch<Body>(reader: Reader, readBody: (reader: Reader) => Body): L
     const before = readComments(reader, !branches.length);
     if (reader.source[reader.position] === '}') {
       reader.position++;
-      const block: LayoutBlock<Body> = { kind: 'block', keyword: 'switch', expression, branches };
+      const block: LayoutBlock<Body> = { kind: 'block', keyword, expression, branches };
       return before.comments.length ? { ...block, trailingComments: before.comments } : block;
     }
 
     if (reader.source[reader.position] !== '@') {
-      fail('Only cases are expected in a @switch');
+      fail(`Only ${switches ? 'cases' : 'branches'} are expected in a @${keyword}`);
     }
 
     reader.position++;
-    const keyword = readName(reader, NAME);
-    if (keyword !== 'case' && keyword !== 'default') {
-      fail(`@${keyword} is not a case`);
+    const name = readName(reader, NAME);
+    const conditional = allowed.get(name);
+    if (conditional === undefined) {
+      fail(`@${name} is not ${switches ? 'a case' : `a branch of a @${keyword}`}`);
     }
 
-    const never = keyword === 'default' ? NEVER.exec(reader.source.slice(reader.position)) : null;
+    const never = switches && name === 'default' ? NEVER.exec(reader.source.slice(reader.position)) : null;
     if (never) {
       reader.position += never[0].length;
-      branches.push(withComments({ keyword, never: true }, before));
+      branches.push(withComments({ keyword: name, never: true }, before));
     } else {
-      branches.push(withComments(readBranch(reader, keyword, readBody, keyword === 'case'), before));
+      branches.push(withComments(readBranch(reader, name, readBody, switches && name === 'case', !conditional), before));
     }
   }
 }

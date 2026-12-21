@@ -17,15 +17,18 @@ export type LayoutBlock<Body> = {
    */
   readonly keyword: 'if' | 'for' | 'switch' | 'hydrate' | 'client' | 'try' | 'defer' | 'await' | (string & {});
   /**
-   * The expression a `@switch` is on, `undefined` for the other blocks.
+   * The expression a `@switch` is on, or what is written between the parentheses of a block of an extension holding only
+   * its branches, `undefined` for the other blocks.
    */
   readonly expression?: string;
   /**
-   * The branches of the block, the first one included: the cases of a `@switch`.
+   * The branches of the block, the first one included: the cases of a `@switch`, the branches of a block of an extension
+   * holding only them.
    */
   readonly branches: LayoutBranch<Body>[];
   /**
-   * The comments written after the last case of a `@switch`, before its `}`; `undefined` when there are none.
+   * The comments written after the last case of a `@switch` or branch of a block of an extension, before its `}`;
+   * `undefined` when there are none.
    */
   readonly trailingComments?: LayoutComment[];
 };

@@ -21712,17 +21712,20 @@ var ExtensionRegistry = class {
    * Lists the helpers the generated code of the extensions names.
    *
    * @param target - Whether the code is the one of the browser or of the server.
-   * @param used - The names of the extensions the template holds a node of: the helpers of the others are left out.
-   *   Every extension when omitted.
+   * @param used - The kinds of the nodes the template holds, by the name of their extension: the helpers of the
+   *   extensions it holds none of are left out, and the ones of an import naming kinds (`ExtensionRuntimeImport.kinds`)
+   *   when it holds none of them. Every extension when omitted.
    * @returns The imports, in the order of the extensions.
    */
   getRuntimeImports(target, used) {
     const imports = new Array();
     for (let i2 = 0; i2 < this.extensions.length; i2++) {
       const { name, runtimeImports } = this.extensions[i2];
-      if (!used || used.has(name)) {
-        imports.push(...runtimeImports?.[target] ?? []);
+      const kinds = used?.get(name);
+      if (used && !kinds) {
+        continue;
       }
+      imports.push(...(runtimeImports?.[target] ?? []).filter((entry) => !kinds || !entry.kinds || entry.kinds.some((kind) => kinds.has(kind))));
     }
     return imports;
   }
@@ -21734,9 +21737,10 @@ var ExtensionRegistry = class {
    */
   getEditorKeywords() {
     const keywords = new Array();
-    for (const { extension, keyword, role, parent } of this._keywords.values()) {
+    for (const { extension, keyword, role, parents } of this._keywords.values()) {
       const described = this._byName.get(extension)?.editor?.keywords?.find((entry) => entry.keyword === keyword);
-      keywords.push({ extension, context: role === "block" ? "content" : { after: parent }, ...described, keyword });
+      const inside = role === "branch" && this._blocks.get(`${extension}:${parents[0]}`).body === "branches";
+      keywords.push({ extension, context: role === "block" ? "content" : inside ? { inside: parents } : { after: parents }, ...described, keyword });
     }
     return keywords;
   }
@@ -21752,19 +21756,20 @@ var ExtensionRegistry = class {
     return this._byName.get(extension)?.editor;
   }
   /**
-   * Finds the kind of the block a branch follows.
+   * Finds the kinds of the blocks a branch belongs to: the ones that declare it, which follow their content or hold it
+   * between their braces.
    *
    * @param extension - The name of the extension.
    * @param kind - The kind of the token of the branch.
-   * @returns The kind of the block, `undefined` when the extension declares no branch of this kind.
+   * @returns The kinds of the blocks, none when the extension declares no branch of this kind.
    */
-  getBranchParent(extension, kind) {
+  getBranchParents(extension, kind) {
     for (const entry of this._keywords.values()) {
       if (entry.role === "branch" && entry.extension === extension && entry.kind === kind) {
-        return entry.parent;
+        return entry.parents;
       }
     }
-    return void 0;
+    return [];
   }
   /**
    * Finds how the formatter lays out a block an extension declares: the one the extension describes for a block reading
@@ -21782,8 +21787,8 @@ var ExtensionRegistry = class {
     if (described || entry.state) {
       return described;
     }
-    const { branches } = this._blocks.get(`${entry.extension}:${entry.kind}`);
-    return { parameters: entry.parameters, branches };
+    const { branches, body } = this._blocks.get(`${entry.extension}:${entry.kind}`);
+    return { parameters: entry.parameters, branches, body };
   }
   /**
    * Checks that every node the extensions register has its function for the server, which only the registry of a server
@@ -21898,12 +21903,21 @@ var ExtensionRegistry = class {
         throw new Error(`Extension "${name}" reads @${block.keyword} with the lexer state "${block.state}", which it does not declare: add it to lexer.states`);
       }
     }
+    if (block.body === "branches" && (block.parameters ?? "required") !== "required") {
+      throw new Error(`Extension "${name}" declares @${block.keyword} with its branches between its braces and ${block.parameters === "none" ? "no" : "optional"} parameters: a block of branches takes its parameters, e.g. { keyword: '${block.keyword}', body: 'branches' }`);
+    }
+    if (block.body === "branches" && !block.branches?.length) {
+      throw new Error(`Extension "${name}" declares @${block.keyword} with its branches between its braces and no branch: declare them, e.g. { keyword: '${block.keyword}', body: 'branches', branches: [{ keyword: 'other', required: true }] }`);
+    }
     this._registerKeyword({ extension: name, keyword: block.keyword, kind, role: "block", parameters: block.parameters ?? "required", state });
     this._blocks.set(`${name}:${kind}`, block);
     const branches = block.branches ?? [];
     for (let i2 = 0; i2 < branches.length; i2++) {
       const { keyword, kind: branchKind = keyword, parameters = "none" } = branches[i2];
-      this._registerKeyword({ extension: name, keyword, kind: branchKind, role: "branch", parameters, parent: kind });
+      if (keyword === "case" && block.body === "branches") {
+        continue;
+      }
+      this._registerKeyword({ extension: name, keyword, kind: branchKind, role: "branch", parameters, parents: [kind] });
     }
   }
   /**
@@ -21922,6 +21936,10 @@ var ExtensionRegistry = class {
     }
     const other = this._keywords.get(keyword);
     if (other) {
+      if (other.extension === extension && other.role === "branch" && entry.role === "branch" && other.kind === entry.kind && other.parameters === entry.parameters && !other.parents.includes(entry.parents[0])) {
+        other.parents.push(entry.parents[0]);
+        return;
+      }
       throw new Error(`Extension "${extension}" declares the keyword @${keyword}, which the extension "${other.extension}" declares already: a keyword belongs to one extension`);
     }
     this._keywords.set(keyword, entry);
@@ -26372,45 +26390,71 @@ function parseAwait(cursor, parseNode, token) {
 // ../packages/compiler/src/parser/states/parse-extension/parse-extension.state.ts
 function parseExtensionBlock(cursor, parseNode, token, block) {
   const parameters = parseHead(cursor, `@${block.keyword}`, block.parameters ?? "required");
+  const holdsBranches = block.body === "branches";
   const node = {
     type: 33 /* Extension */,
     extension: token.extension,
     kind: token.kind,
     parameters,
-    children: parseBlockChildren(cursor, parseNode),
+    children: holdsBranches ? [] : parseBlockChildren(cursor, parseNode),
     branches: [],
     data: {},
     span: { start: token.span.start, end: cursor.getCurrentToken().value.span.end }
   };
   const declared = block.branches ?? [];
   const written = /* @__PURE__ */ new Set();
-  for (let next = cursor.peek(); next.type === 43 /* EXTENSION */ && next.role === "branch" && next.extension === token.extension; next = cursor.peek()) {
-    const branch = declared.find(({ keyword, kind = keyword }) => kind === next.kind);
-    if (!branch) {
-      break;
+  if (holdsBranches) {
+    parseBranchesBody(cursor, parseNode, node, block, written);
+  } else {
+    for (let next = cursor.peek(); next.type === 43 /* EXTENSION */ && next.role === "branch" && next.extension === token.extension; next = cursor.peek()) {
+      const branch = declared.find(({ keyword, kind = keyword }) => kind === next.kind);
+      if (!branch) {
+        break;
+      }
+      parseBranch(cursor, parseNode, node, block, branch, next.kind, next.span, written);
     }
-    if (written.has(next.kind) && !branch.repeatable) {
-      throw new Error(`A @${block.keyword} declares its @${branch.keyword} once: merge the two blocks, or write the second in the first`, { cause: next.span });
-    }
-    written.add(next.kind);
-    const start = next.span.start;
-    const branchParameters = parseHead(cursor, `@${branch.keyword}`, branch.parameters ?? "none");
-    const children = parseBlockChildren(cursor, parseNode);
-    const end = cursor.getCurrentToken().value.span.end;
-    const branchNode = { kind: next.kind, parameters: branchParameters, children, span: { start, end } };
-    node.branches.push(branchNode);
-    node.span.end = end;
   }
   for (let i2 = 0; i2 < declared.length; i2++) {
     const { keyword, kind = keyword, required } = declared[i2];
     if (required && !written.has(kind)) {
-      throw new Error(`A @${block.keyword} needs its @${keyword}: write @${keyword} { \u2026 } after its content`, { cause: token.span });
+      throw new Error(holdsBranches ? `A @${block.keyword} needs its @${keyword}: write @${keyword} { \u2026 } between its braces` : `A @${block.keyword} needs its @${keyword}: write @${keyword} { \u2026 } after its content`, { cause: token.span });
     }
   }
   return node;
 }
-function parseOrphanExtension(_cursor, _parseNode, token) {
-  throw new Error(`@${token.kind} must follow the content of a block that declares it, e.g. a @${token.kind} written right after the closing brace of the block it belongs to`, { cause: token.span });
+function parseOrphanExtension(cursor, _parseNode, token) {
+  const holder = cursor.registry.getBranchParents(token.extension, token.kind).map((kind) => cursor.registry.getBlock(token.extension, kind)).find(({ body }) => body === "branches");
+  throw new Error(holder ? `@${token.kind} must be written between the braces of a @${holder.keyword}, which declares it, e.g. @${holder.keyword} (value) { @${token.kind} { \u2026 } }` : `@${token.kind} must follow the content of a block that declares it, e.g. a @${token.kind} written right after the closing brace of the block it belongs to`, { cause: token.span });
+}
+function parseBranchesBody(cursor, parseNode, node, block, written) {
+  const declared = block.branches;
+  for (let next = cursor.peek(); next.type !== 20 /* BLOCK_CLOSE */; next = cursor.peek()) {
+    if (next.type === 44 /* EOF */) {
+      throw "Unexpected end of template: expected BLOCK_CLOSE";
+    }
+    const branch = next.type === 16 /* CASE */ ? declared.find(({ keyword }) => keyword === "case") : next.type === 43 /* EXTENSION */ && next.role === "branch" && next.extension === node.extension ? declared.find(({ keyword, kind = keyword }) => kind === next.kind) : void 0;
+    if (!branch) {
+      const keywords = declared.map(({ keyword }) => `@${keyword}`).join(", ");
+      if (next.type === 43 /* EXTENSION */ && next.role === "branch" && next.extension === node.extension) {
+        throw new Error(`A @${block.keyword} has no @${next.kind}: its branches are ${keywords}, e.g. @${block.keyword} (value) { @${declared[0].keyword} \u2026 }`, { cause: next.span });
+      }
+      throw new Error(`A @${block.keyword} holds only its branches (${keywords}) between its braces, each one with its own braces: a text, an element or another block cannot be written there`, { cause: next.span });
+    }
+    parseBranch(cursor, parseNode, node, block, branch, branch.kind ?? branch.keyword, next.span, written);
+  }
+  cursor.advance();
+  node.span.end = cursor.getCurrentToken().value.span.end;
+}
+function parseBranch(cursor, parseNode, node, block, branch, kind, keywordSpan, written) {
+  if (written.has(kind) && !branch.repeatable) {
+    throw new Error(block.body === "branches" ? `A @${block.keyword} declares its @${branch.keyword} once: write it once, or merge the two` : `A @${block.keyword} declares its @${branch.keyword} once: merge the two blocks, or write the second in the first`, { cause: keywordSpan });
+  }
+  written.add(kind);
+  const parameters = parseHead(cursor, `@${branch.keyword}`, branch.parameters ?? "none");
+  const children = parseBlockChildren(cursor, parseNode);
+  const end = cursor.getCurrentToken().value.span.end;
+  node.branches.push({ kind, parameters, children, span: { start: keywordSpan.start, end } });
+  node.span.end = end;
 }
 function parseHead(cursor, keyword, mode) {
   cursor.advance();
@@ -26428,6 +26472,10 @@ function parseHead(cursor, keyword, mode) {
       parameters.push({ text, expression: validateExpression(text, span.start).node, span });
     }
     cursor.advance();
+  }
+  const open = cursor.peek();
+  if (open.type !== 19 /* BLOCK_OPEN */) {
+    throw new Error(`${keyword} needs its own braces: write ${keyword} (\u2026) { \u2026 }, one per branch, with its values between the parentheses separated by commas`, { cause: open.span });
   }
   cursor.advance();
   return parameters;
@@ -27739,7 +27787,7 @@ function parseIfBinding(cursor, parseNode, token, ofElement) {
     cursor.advance();
     const conditionToken = parseCondition(cursor, branchToken.type);
     const condition = validateExpression(conditionToken.parts[0], cursor.findConditionSpan(conditionToken).start).node;
-    branches.push(parseBranch(cursor, parseNode, branchToken.span.start, condition, [], ofElement));
+    branches.push(parseBranch2(cursor, parseNode, branchToken.span.start, condition, [], ofElement));
     branchToken = cursor.peek();
     if (branchToken.type === 14 /* ELSE_IF */ || branchToken.type === 13 /* ELSE */) {
       cursor.enter(branchToken.span);
@@ -27747,7 +27795,7 @@ function parseIfBinding(cursor, parseNode, token, ofElement) {
   } while (branchToken.type === 14 /* ELSE_IF */);
   if (branchToken.type === 13 /* ELSE */) {
     cursor.advance();
-    branches.push(parseBranch(cursor, parseNode, branchToken.span.start, null, [], ofElement));
+    branches.push(parseBranch2(cursor, parseNode, branchToken.span.start, null, [], ofElement));
   }
   cursor.leave(branches.length - 1);
   return {
@@ -27781,7 +27829,7 @@ function parseSwitchBinding(cursor, parseNode, token, ofElement) {
           throw new Error("@default must be the last branch of a @switch");
         }
         const { conditions, conditionSpans } = parseCases(cursor);
-        branches.push(parseBranch(cursor, parseNode, branchToken.span.start, conditions, conditionSpans, ofElement));
+        branches.push(parseBranch2(cursor, parseNode, branchToken.span.start, conditions, conditionSpans, ofElement));
         break;
       case 20 /* BLOCK_CLOSE */:
         cursor.advance();
@@ -27819,7 +27867,7 @@ function parseCases(cursor) {
   } while (cursor.peek().type === 16 /* CASE */);
   return { conditions, conditionSpans };
 }
-function parseBranch(cursor, parseNode, start, condition, conditionSpans, ofElement) {
+function parseBranch2(cursor, parseNode, start, condition, conditionSpans, ofElement) {
   consumeBlockOpen(cursor);
   const attributes = new Array();
   const classBindings = new Array();
@@ -33654,6 +33702,10 @@ function getKeywordContext(source, offset, registry) {
     const template = new Lexer(`${before.slice(0, start)}${source.slice(offset)}`, registry).tokenizeTolerant();
     return { keywords: declaresDefault(template.tokens, openBlock) ? ["case"] : ["case", "default"], span };
   }
+  const inside = getBranchesContext(tokens, openBlock, registry);
+  if (inside) {
+    return inside.extensions.length || inside.keywords.length ? { keywords: inside.keywords, span, extensions: inside.extensions } : void 0;
+  }
   switch (getClosedBlockKeyword(tokens)) {
     case 11 /* IF */:
     case 14 /* ELSE_IF */:
@@ -33693,12 +33745,41 @@ function getExtensionKeywords(tokens, content, registry) {
   const after = /* @__PURE__ */ new Set();
   if (keyword?.type === 43 /* EXTENSION */) {
     after.add(keyword.kind);
-    const parent = registry.getBranchParent(keyword.extension, keyword.kind);
-    if (parent !== void 0) {
+    for (const parent of registry.getBranchParents(keyword.extension, keyword.kind)) {
       after.add(parent);
     }
   }
-  return registry.getEditorKeywords().filter(({ context }) => context === (content ? "content" : "binding") || typeof context === "object" && after.has(context.after));
+  return registry.getEditorKeywords().filter(({ context }) => context === (content ? "content" : "binding") || typeof context === "object" && "after" in context && toKinds(context.after).some((kind) => after.has(kind)));
+}
+function getBranchesContext(tokens, openBlock, registry) {
+  if (!registry || openBlock === -1) {
+    return void 0;
+  }
+  const holder = tokens[openBlock - 1].type === 18 /* CONDITION */ ? tokens[openBlock - 2] : tokens[openBlock - 1];
+  const block = holder.type === 43 /* EXTENSION */ && holder.role === "block" ? registry.getBlock(holder.extension, holder.kind) : void 0;
+  if (block?.body !== "branches") {
+    return void 0;
+  }
+  const written = /* @__PURE__ */ new Set();
+  for (let i2 = openBlock + 1, depth = 0; i2 < tokens.length; i2++) {
+    const token = tokens[i2];
+    if (token.type === 19 /* BLOCK_OPEN */) {
+      depth++;
+    } else if (token.type === 20 /* BLOCK_CLOSE */) {
+      depth--;
+    } else if (!depth && (token.type === 16 /* CASE */ || token.type === 43 /* EXTENSION */)) {
+      written.add(token.type === 16 /* CASE */ ? "case" : token.kind);
+    }
+  }
+  const { extension, kind } = holder;
+  const available = new Set(block.branches.filter(({ keyword, kind: kind2 = keyword, repeatable }) => repeatable || !written.has(kind2)).map(({ keyword }) => keyword));
+  return {
+    keywords: available.has("case") ? ["case"] : [],
+    extensions: registry.getEditorKeywords().filter((entry) => entry.extension === extension && available.has(entry.keyword) && typeof entry.context === "object" && "inside" in entry.context && toKinds(entry.context.inside).includes(kind))
+  };
+}
+function toKinds(kinds) {
+  return typeof kinds === "string" ? [kinds] : kinds;
 }
 function findOpenBlock(tokens, end) {
   let depth = 0;
@@ -34580,8 +34661,11 @@ function readBlock(reader, readBody) {
   return { kind: "block", keyword, branches };
 }
 function readExtensionBlock(reader, keyword, rule, readBody) {
-  const branches = [readBranch(reader, keyword, readBody, false, (rule.parameters ?? "required") !== "required")];
   const following = rule.branches ?? [];
+  if (rule.body === "branches") {
+    return readBranchesBlock(reader, keyword, new Map(following.map((branch) => [branch.keyword, (branch.parameters ?? "none") !== "none"])), false, readBody);
+  }
+  const branches = [readBranch(reader, keyword, readBody, false, (rule.parameters ?? "required") !== "required")];
   const optional = new Set(following.filter((branch) => (branch.parameters ?? "none") !== "required").map((branch) => branch.keyword));
   readFollowingBranches(reader, following.map((branch) => branch.keyword), branches, readBody, optional);
   return { kind: "block", keyword, branches };
@@ -34602,6 +34686,9 @@ function readFollowingBranches(reader, keywords, branches, readBody, optional) {
   }
 }
 function readSwitch(reader, readBody) {
+  return readBranchesBlock(reader, "switch", /* @__PURE__ */ new Map([["case", true], ["default", false]]), true, readBody);
+}
+function readBranchesBlock(reader, keyword, allowed, switches, readBody) {
   skipWhitespace(reader);
   const expression = readCondition(reader);
   skipWhitespace(reader);
@@ -34611,23 +34698,24 @@ function readSwitch(reader, readBody) {
     const before = readComments(reader, !branches.length);
     if (reader.source[reader.position] === "}") {
       reader.position++;
-      const block = { kind: "block", keyword: "switch", expression, branches };
+      const block = { kind: "block", keyword, expression, branches };
       return before.comments.length ? { ...block, trailingComments: before.comments } : block;
     }
     if (reader.source[reader.position] !== "@") {
-      fail("Only cases are expected in a @switch");
+      fail(`Only ${switches ? "cases" : "branches"} are expected in a @${keyword}`);
     }
     reader.position++;
-    const keyword = readName(reader, NAME2);
-    if (keyword !== "case" && keyword !== "default") {
-      fail(`@${keyword} is not a case`);
+    const name = readName(reader, NAME2);
+    const conditional = allowed.get(name);
+    if (conditional === void 0) {
+      fail(`@${name} is not ${switches ? "a case" : `a branch of a @${keyword}`}`);
     }
-    const never = keyword === "default" ? NEVER.exec(reader.source.slice(reader.position)) : null;
+    const never = switches && name === "default" ? NEVER.exec(reader.source.slice(reader.position)) : null;
     if (never) {
       reader.position += never[0].length;
-      branches.push(withComments({ keyword, never: true }, before));
+      branches.push(withComments({ keyword: name, never: true }, before));
     } else {
-      branches.push(withComments(readBranch(reader, keyword, readBody, keyword === "case"), before));
+      branches.push(withComments(readBranch(reader, name, readBody, switches && name === "case", !conditional), before));
     }
   }
 }
@@ -34833,7 +34921,7 @@ function printBlock(block, level, options, printBody) {
   if (block.expression !== void 0) {
     const cases = block.branches.map((branch) => `${printRows(branch.comments ?? [], level + 1, options)}
 ${pad(level + 1, options)}${printBranch(branch, level + 1, printBody)}`).join("");
-    return `@switch (${trimExpression(block.expression)}) {${cases}${printRows(block.trailingComments ?? [], level + 1, options)}
+    return `@${block.keyword} (${trimExpression(block.expression)}) {${cases}${printRows(block.trailingComments ?? [], level + 1, options)}
 ${pad(level, options)}}`;
   }
   return block.branches.map((branch, index) => {

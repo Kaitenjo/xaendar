@@ -2,7 +2,8 @@ import type { Span } from '@xaendar/compiler/extension';
 import type { I18nPlaceholder } from './i18n-placeholder.type';
 
 /**
- * A message a template marks with `i18n` or `i18n.<attribute>` (see `extractMessages`).
+ * A message a template marks with `i18n` or `i18n.<attribute>`, or writes as a `@plural` or a `@select` (see
+ * `extractMessages`).
  */
 export type I18nMessage = {
   /**
@@ -11,9 +12,10 @@ export type I18nMessage = {
    */
   readonly id: string;
   /**
-   * What the message is: the content of an element (`text`), or the value of one of its attributes (`attribute`).
+   * What the message is: the content of an element (`text`), the value of one of its attributes (`attribute`), or a
+   * `@plural` (`plural`) or a `@select` (`select`), whose text is written in ICU MessageFormat.
    */
-  readonly kind: 'text' | 'attribute';
+  readonly kind: 'text' | 'attribute' | 'plural' | 'select';
   /**
    * The name of the attribute, as `i18n.<attribute>` writes it, for a message of kind `attribute`.
    */
@@ -21,7 +23,9 @@ export type I18nMessage = {
   /**
    * The text of the message, in the format of the catalogs: the source text of the template with its whitespace
    * collapsed and trimmed, the characters `\`, `{`, `}` and `<` escaped with a `\`, each interpolation written
-   * `{name}` and each nested element `<N>…</N>` (`<N/>` when it holds no content), as the placeholders list them.
+   * `{name}` and each nested element `<N>…</N>` (`<N/>` when it holds no content), as the placeholders list them. The one of
+   * a `@plural` or a `@select` is a single ICU message, `{count, plural, =0 {…} one {…} other {…}}`: each branch is written
+   * as the text of a message, the selector is an interpolation named after its expression and listed first.
    */
   readonly text: string;
   /**
@@ -41,7 +45,8 @@ export type I18nMessage = {
    */
   readonly placeholders: readonly I18nPlaceholder[];
   /**
-   * Span of the attribute marking the message.
+   * Span of the attribute marking the message: of the second parameter of a `@plural` or a `@select` that gives its i18n
+   * value, else of the start of the block up to its selector.
    */
   readonly span: Span;
 };

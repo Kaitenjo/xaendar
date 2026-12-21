@@ -6,8 +6,9 @@ import type { ExtensionRegistry } from '../../registry/extension-registry.model'
 
 /**
  * Writes the imports of the helpers the code generated for a template names, as its extensions declare them
- * (`runtimeImports`), only for the extensions the template holds a node of: a template using none imports nothing more
- * than it does without extensions.
+ * (`runtimeImports`), only for the extensions the template holds a node of, and, for an import naming the kinds of the
+ * nodes that need it, only when it holds one of them: a template using none imports nothing more than it does without
+ * extensions.
  *
  * @example
  * getRuntimeImportLines(parseTemplate('@shout (name) { }', registry), registry, 'client'); // ["import { _shout } from '@acme/fake/runtime';"]
@@ -22,10 +23,15 @@ export function getRuntimeImportLines(ast: readonly ASTNode[], registry: Extensi
     return [];
   }
 
-  const used = new Set<string>();
+  const used = new Map<string, Set<string>>();
   visitNodes(ast, node => {
     if (node.type === ASTNodeType.Extension) {
-      used.add(node.extension);
+      const kinds = used.get(node.extension);
+      if (kinds) {
+        kinds.add(node.kind);
+      } else {
+        used.set(node.extension, new Set([node.kind]));
+      }
     }
   }, registry);
 

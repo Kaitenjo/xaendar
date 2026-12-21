@@ -101,6 +101,26 @@ The attributes `i18n` and `i18n.<attribute>` mark a translatable message, when `
 - What an `i18n` element may hold: at least one text with a character other than whitespace, and only text, interpolations and elements; the elements nested in it carry no `i18n`/`i18n.x` and no structural directive (`*name`, or a conditional binding applying one). A block (`@if`, `@for`, `@switch`…), `@let`, `@render` or `<template>` inside is an error: mark the content of each branch apart (`@if (done()) { <span i18n>Done</span> }`).
 - Compile errors, all on the attribute: `i18n` written twice on an element (or the same `i18n.x`), bound to an expression (`i18n="{ x }"`), written by a conditional binding (`<h1 @if (a()) { i18n }>`), on a `<template>` of any kind, with an id holding other characters, in upper case (`I18N`, `I18n.title`), `i18n.` with no name, `i18n.x` when the element writes no static attribute `x` with a value, and `i18n` on an element with no text.
 
+## Plurals and selects: `@plural`, `@select`
+
+```html
+@plural (cart.count()) {
+  @case (0) { Your cart is empty }
+  @one { One item in your cart }
+  @other { { cart.count() } items in your cart, <b>{ cart.total() }</b> in total }
+}
+@plural (n(), 'cart items|shown in the header@@cart.header') { @one { … } @other { … } }
+@select (user.gender()) { @case ('female') { She } @case ('male') { He } @other { They } }
+```
+
+Only when `@xaendar/i18n` is installed (its compiler extension adds the blocks; without it `@plural` is an "Unknown flow-control keyword"). Each block is ONE message, its branches the forms of the text, in the format of the catalogs (ICU MessageFormat, see `api/i18n.md`); the branches are written between the braces, as the cases of a `@switch`, in any order.
+
+- The first parameter is the value it selects on, an expression: a number for `@plural`, a text for `@select`, either `null` or `undefined` (`number | null | undefined`, `string | null | undefined`, a TypeScript error on the expression otherwise; a `@case` of a text no value of a union of texts can be is an error too). The optional second is a static text between quotes in the syntax of `i18n` (`meaning|description@@id`); a third is an error.
+- `@plural`: `@case (0)` any number of times (an integer or a decimal written as it is, no sign, no duplicate), `@zero @one @two @few @many` (the plural categories of the locale) once each, and `@other` required. `@select`: `@case ('key')` any number of times (a text of letters, digits, `_` and `-`, no duplicate) and `@other` required; the category keywords are errors in it.
+- Rendering, in the browser and on the server alike: `null` and `undefined` render nothing (a `@select` too). A `@plural` renders the first `@case` whose number is strictly equal to the value, else the branch of the category the locale gives the number (`pluralCategory` of `@xaendar/i18n`, which reads the `locale` signal: `setLocale` selects again) if the block writes that category, else `@other`. A `@select` renders the `@case` whose key is strictly equal to the value, else `@other`. The block selects again when the signals it reads change, and a branch that stays selected keeps its DOM. The server writes the same markers as a `@switch` and the browser adopts them when it hydrates.
+- A branch is a message: text, interpolations and elements, the elements unmarked and with no structural directive; no `@if`/`@for`/`@switch`…, `@let`, `@render`, `<template>`, no `i18n` element, no other `@plural` or `@select` (write the condition around the block). An empty branch is allowed. The whitespace around the text of a branch is trimmed. A `@plural` or a `@select` is not allowed inside an element marked with `i18n` either.
+- The message of the block is one ICU text: `{cart_count, plural, =0 {Your cart is empty} one {One item in your cart} other {{cart_count} items in your cart, <1>{cart_total}</1> in total}}`, whatever the order written: the cases as written, then zero, one, two, few, many, other. The id is the `@@id` of the second parameter, else a hash of the meaning and the text.
+
 ## Element refs
 
 ```html

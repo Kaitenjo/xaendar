@@ -24,6 +24,11 @@ const MARKED = '<h1 i18n="Greeting@@home.greeting">Hello, { 1 + 1 }!</h1><button
 const PLAIN = '<h1>Hello, { 1 + 1 }!</h1><button title="Close" type="button">Go <b>on</b></button>';
 
 /**
+ * A template with a `@plural` and a `@select`.
+ */
+const BLOCKS = '@plural (2, \'cart items@@cart\') { @case (0) { Empty } @one { One } @other { { 2 } items, <b>many</b> } }@select (\'a\') { @case (\'a\') { A } @other { B } }';
+
+/**
  * Writes some files under the temporary directory, as JSON when they are not strings.
  *
  * @param files - The content of each file, by path relative to the temporary directory.
@@ -118,6 +123,26 @@ describe('the i18n extension of a project depending on @xaendar/i18n', () => {
     expect(code).not.toContain('i18n');
   });
 
+  it.each(['client', 'server'] as const)('compiles a @plural and a @select for the %s, importing the helper of the package the module of the template reads', async consumer => {
+    const { code } = await build('app', BLOCKS, consumer);
+
+    expect(code).toContain('import { pluralCategory as _pluralCategory } from \'@xaendar/i18n\';');
+    expect(code).toContain('function plural0$selector(context)');
+    expect(code).toContain('function select1$selector(context)');
+    expect(code).toContain(consumer === 'client' ? '_switch(' : 'plural0$selector.call(this, context)');
+    expect(code).toContain('items, ');
+  });
+
+  it('imports nothing of the package for a template with a @select only', async () => {
+    const { code } = await build('app', '@select (\'a\') { @other { B } }', 'client');
+
+    expect(code).not.toContain('@xaendar/i18n');
+  });
+
+  it('fails the build of a @plural the extension rejects, naming what is missing', async () => {
+    await expect(build('app', '@plural (2) { @one { One } }', 'client')).rejects.toThrow('A @plural needs its @other');
+  });
+
   it('fails the build of a template with a marker the extension rejects, naming the marker', async () => {
     await expect(build('app', '<p i18n.title>Hello</p>', 'client')).rejects.toThrow('i18n.title marks the attribute title, which <p> does not write');
   });
@@ -128,5 +153,10 @@ describe('the i18n extension of a project depending on @xaendar/i18n', () => {
     expect(code).toContain("'i18n', 'Greeting@@home.greeting'");
     expect(code).toContain("'i18n.title', 'Close it'");
     await expect(build('without', '<p i18n.title>Hello</p>', 'client')).resolves.toBeDefined();
+  });
+
+  it('does not know @plural and @select without the package, as any other keyword', async () => {
+    await expect(build('without', BLOCKS, 'client')).rejects.toThrow('Unknown flow-control keyword');
+    await expect(build('without', BLOCKS, 'server')).rejects.toThrow('Unknown flow-control keyword');
   });
 });

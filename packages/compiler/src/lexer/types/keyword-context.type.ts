@@ -11,7 +11,7 @@ export type KeywordContext = {
    * `placeholder` right after a `@client` block, only `catch` right after a `@try` block, the ones among `placeholder`,
    * `loading` and `error` not written yet right after a `@defer` block or one of them, the ones among `loading` and
    * `error` not written yet right after an `@await` block or one of them, only `case` and `default` in a `@switch`
-   * block, `import` before anything else.
+   * block, `import` before anything else; between the braces of a block of an extension holding only its branches, `case` when it declares it.
    */
   readonly keywords: readonly ('if' | 'else' | 'else if' | 'for' | 'empty' | 'switch' | 'case' | 'default' | 'hydrate' | 'client' | 'placeholder' | 'try' | 'catch' | 'defer' | 'loading' | 'error' | 'await' | 'import' | 'render' | 'let')[];
   /**
@@ -25,7 +25,8 @@ export type KeywordContext = {
   readonly clientPlaceholder?: boolean;
   /**
    * The keywords of the blocks the extensions declare that can be written there, with how they describe them: the ones
-   * for the content of a template, for the bindings of a tag, or right after a block of an extension.
+   * for the content of a template, for the bindings of a tag, right after a block of an extension, or between the braces of
+   * a block of one holding only its branches.
    */
   readonly extensions?: readonly ExtensionKeywordProposal[];
 };

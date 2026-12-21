@@ -1,9 +1,11 @@
-import { ASTNodeType, walkTemplate, type ASTNode, type ElementNode, type ExtensionRegistry } from '@xaendar/compiler/extension';
+import { ASTNodeType, walkTemplate, type ASTNode, type ElementNode, type ExtensionNode, type ExtensionRegistry } from '@xaendar/compiler/extension';
+import { I18N_EXTENSION_NAME } from '../../constants/i18n-extension-name.constant';
 import type { I18nAttributeMarker } from '../../types/i18n-attribute-marker.type';
 import type { I18nMarker } from '../../types/i18n-marker.type';
 import type { I18nMessage } from '../../types/i18n-message.type';
 import type { I18nPlaceholder } from '../../types/i18n-placeholder.type';
 import { digest } from '../digest/digest.utils';
+import { getBlockMarker, orderBranches } from '../i18n-block/i18n-block.utils';
 import { getI18nData } from '../i18n-data/i18n-data.utils';
 import { escapeMessageText, getExpressionKey, getPlaceholderBase, tidyMessageText } from '../message-text/message-text.utils';
 
@@ -14,9 +16,10 @@ import { escapeMessageText, getExpressionKey, getPlaceholderBase, tidyMessageTex
 const MEANING_SEPARATOR = '\u241F';
 
 /**
- * Extracts the messages a template marks with `i18n` and `i18n.<attribute>`, in the order they are written: one for the
- * content of each element marked with `i18n` and one for each attribute marked with `i18n.<attribute>`, walking the
- * whole template, the blocks, their branches and the templates it declares included.
+ * Extracts the messages a template marks with `i18n` and `i18n.<attribute>`, and the ones its `@plural` and `@select`
+ * blocks are, in the order they are written: one for the content of each element marked with `i18n`, one for each
+ * attribute marked with `i18n.<attribute>` and one for each `@plural` or `@select`, walking the whole template, the
+ * blocks, their branches and the templates it declares included.
  *
  * The text of a message is in the format of the catalogs:
  * - the runs of ASCII whitespace of the texts are a single space, and the whole text is trimmed of it;
@@ -27,7 +30,13 @@ const MEANING_SEPARATOR = '\u241F';
  *   (`as Type`) is ignored;
  * - an element nested in the content is `<N>…</N>`, or `<N/>` when it holds nothing, N its number among the elements
  *   of the message, from 1, in the order they open;
- * - the message of an attribute is its static value, tidied and escaped the same way, with no placeholder.
+ * - the message of an attribute is its static value, tidied and escaped the same way, with no placeholder;
+ * - the message of a `@plural` or a `@select` is one text in ICU MessageFormat: `{count, plural, =0 {…} one {…} other {…}}`
+ *   or `{user_gender, select, female {…} other {…}}`, the selector named as an interpolation of its expression, the
+ *   branches written in canonical order (the `@case`s in the order they are written, then `zero`, `one`, `two`, `few`,
+ *   `many` and `other`) whatever the order of the template, each one a message of its own (its text tidied and escaped, its
+ *   interpolations and elements placeholders), the elements numbered through the whole message in the order the text
+ *   writes them. A `#` is text as any other character: the message never writes the number of a branch with it.
  *
  * The id of a message is the one its marker names (`@@id`), else the digest of its text, preceded by its meaning and a
  * separator when it has one: the description does not enter it.
@@ -39,7 +48,7 @@ const MEANING_SEPARATOR = '\u241F';
  */
 export function extractMessages(ast: readonly ASTNode[], registry?: ExtensionRegistry): I18nMessage[] {
   const messages = new Array<I18nMessage>();
-  walkTemplate(ast, [], { element: node => extractElementMessages(node, messages) }, false, registry);
+  walkTemplate(ast, [], { element: node => extractElementMessages(node, messages), extensionNode: node => extractBlockMessage(node, messages) }, false, registry);
   return messages;
 }
 
@@ -115,6 +124,27 @@ function extractAttributeMessage(element: ElementNode, marker: I18nAttributeMark
 }
 
 /**
+ * Builds the message of a `@plural` or a `@select`, in ICU MessageFormat, and adds it to the list: a node of another
+ * extension holds none.
+ *
+ * @param node - The node of an extension.
+ * @param messages - The messages found so far.
+ */
+function extractBlockMessage(node: ExtensionNode, messages: I18nMessage[]): void {
+  if (node.extension !== I18N_EXTENSION_NAME) {
+    return;
+  }
+
+  const [selector] = node.parameters;
+  const builder = new MessageBuilder();
+  // The selector is the first placeholder: a branch writing the same expression shares it
+  const name = builder.nameOf(selector.text);
+  const forms = orderBranches(node).map(({ branch, selector: form }) => `${form} {${builder.collect(branch.children)}}`);
+  const text = `{${name}, ${node.kind}, ${forms.join(' ')}}`;
+  messages.push(toMessage(node.kind as 'plural' | 'select', text, getBlockMarker(node) ?? { span: { start: node.span.start, end: node.parameters[node.parameters.length - 1].span.end } }, builder.placeholders));
+}
+
+/**
  * Gives a message its id and puts together its parts.
  *
  * @param kind - What the message is.
@@ -162,6 +192,19 @@ class MessageBuilder {
   private _elements = 0;
 
   /**
+   * Writes the content of a branch of a message of a block, which is a message of its own inside the one of the block:
+   * the placeholders and the numbers of the elements go on from the ones before it.
+   *
+   * @param nodes - The text, the interpolations and the elements of the branch.
+   * @returns The text of the branch, tidied.
+   */
+  public collect(nodes: readonly ASTNode[]): string {
+    this.text = '';
+    this.addNodes(nodes);
+    return tidyMessageText(this.text);
+  }
+
+  /**
    * Writes nodes of the content of a message.
    *
    * @param nodes - The text, the interpolations and the elements of the message, as the parser allows no other.
@@ -175,7 +218,7 @@ class MessageBuilder {
           break;
 
         case ASTNodeType.Interpolation:
-          this.text += `{${this._nameOf(node.expression.getText())}}`;
+          this.text += `{${this.nameOf(node.expression.getText())}}`;
           break;
 
         case ASTNodeType.Element: {
@@ -201,7 +244,7 @@ class MessageBuilder {
    * @param source - The source of its expression.
    * @returns The name.
    */
-  private _nameOf(source: string): string {
+  public nameOf(source: string): string {
     const key = getExpressionKey(source);
     let name = this._names.get(key);
     if (name === undefined) {

@@ -124,6 +124,11 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A static value, always a string, bound to an input of another type (a static value is checked as its literal, so a union of literals takes the values it lists).
 - **Fix:** Bind an expression: count="{ 3 }", or let the attribute write the input (`@Attribute() @Property(0)`), whose static value the component converts.
 
+### `Type 'string' does not satisfy the expected type 'number'.` on the selector of a `@plural` (`'string'` and `'number'` swapped for a `@select`)
+
+- **Cause:** With `@xaendar/i18n` installed. The value a `@plural` selects on is not a `number`, `null` or `undefined`, or the one of a `@select` is not a `string`, `null` or `undefined`. A `@case ('other')` of a `@select` whose value is a union of texts without it is `Type '"other"' is not comparable to type '"female" | "male"'.`, reported on the `@case`.
+- **Fix:** Convert the value (`Number(x)`, a text of the model), or remove the `@case` no value reaches.
+
 ### `Property 'secret' is private and only accessible within class 'XCard'.`
 
 - **Cause:** A private or protected member read by the template.

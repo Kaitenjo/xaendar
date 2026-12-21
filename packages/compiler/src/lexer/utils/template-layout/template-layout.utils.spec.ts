@@ -559,3 +559,31 @@ describe('parseTemplateLayout with extensions', () => {
     expect(parseTemplateLayout('@own (b) { a }', registry)).toBeDefined();
   });
 });
+
+describe('parseTemplateLayout with a block of an extension holding only its branches', () => {
+  const noop = () => [];
+  const registry = createRegistry([{
+    name: 'x',
+    apiVersion: 1,
+    lexer: { blocks: [{ keyword: 'pick', body: 'branches', branches: [{ keyword: 'case', parameters: 'required', repeatable: true }, { keyword: 'few' }, { keyword: 'rest' }] }] },
+    typeCheck: { pick: noop },
+    clientGenerator: { pick: async () => undefined }
+  }]);
+  const read = (source: string) => parseTemplateLayout(source, registry) as Array<Extract<LayoutAtom, { kind: 'block' }>> | undefined;
+
+  it('reads the parameters as the expression of the block and the branches, with their comments, as the cases of a @switch', () => {
+    const [block] = read('@pick (n, \'a\') {\n  @case (1) { one } <!-- a --> @few { f }\n  @rest { r }\n  <!-- end -->\n}')!;
+
+    expect(block).toMatchObject({ keyword: 'pick', expression: 'n, \'a\'', trailingComments: [{ kind: 'comment', value: '<!-- end -->' }] });
+    expect(block.branches.map(({ keyword, condition, comments }) => [keyword, condition, comments?.map(({ value }) => value)])).toEqual([['case', '1', undefined], ['few', undefined, ['<!-- a -->']], ['rest', undefined, undefined]]);
+  });
+
+  it('rejects what a branch of the block is not, in the cases of a @switch too', () => {
+    expect(read('@pick (n) { @case { } }')).toBeUndefined();
+    expect(read('@pick (n) { @default { } }')).toBeUndefined();
+    expect(read('@pick (n) { text }')).toBeUndefined();
+    expect(read('@pick { @few { } }')).toBeUndefined();
+    expect(read('@pick (n) { @few { }')).toBeUndefined();
+  });
+});
+

@@ -576,6 +576,41 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). `i18n` or `i18n.<attribute>` written with upper-case letters, as `class`, `style`, `part` and `attr.` are.
 - **Fix:** Write it in lower case.
 
+### `[Parser] A @plural needs its @other: write @other { … } between its braces`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). A `@plural` or a `@select` with no `@other`, the form of any value the other branches do not cover. A `@one` and the other branches follow the same rule: each is written once (`A @plural declares its @one once: write it once, or merge the two`).
+- **Fix:** Write `@other { … }` among the branches.
+
+### `[Parser] A @case of a @plural takes a number written as it is, an integer or a decimal: write @case (0) { … }. To select on a text, write a @select`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). The `@case` of a `@plural` holds a text, a name, a sign or any expression: the message writes it as `=0`. A `@case` of a `@select` holding a number is the same mistake the other way (`A @case of a @select takes a key written as a text between quotes: write @case ('female') { … }. To select on a number, write a @plural`), and one with two values is an error (`A @case of a @plural takes one value: write @case (0) { … }, one @case for each value`).
+- **Fix:** Write one number, or one quoted key, per `@case`; a `@plural` selects on a number, a `@select` on a text.
+
+### `[Parser] "a b" is not a valid key of a @select: the message of the catalogs writes it as it is, so write letters, digits, _ and - only, e.g. @case ('female') { … }`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). The key of a `@case` of a `@select` holds a character other than letters, digits, `_` and `-`.
+- **Fix:** Write a key of these characters, and map the value to it in the component.
+
+### `[Parser] @case (1.0) is written twice in this @plural: write it once, as the first one is the one that is rendered`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). Two `@case` of a `@plural` with the same number (`1` and `1.0` are one), or of a `@select` with the same key.
+- **Fix:** Keep one of them.
+
+### `[Parser] The second parameter of a @plural is the i18n value of its message, a text between quotes: write @plural (count, 'cart items|shown in the header@@cart.header') { … }`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). A second parameter that is not a string literal (a name, a template literal, a concatenation), as the value of `i18n` is static. A third parameter is an error too (`@plural takes the value it selects on and, optionally, the i18n value of its message`). An invalid id is the error of `i18n` (`"a b" is not a valid id of a message`).
+- **Fix:** Write the value between quotes, `meaning|description@@id`, each part optional.
+
+### `[Parser] A @select has no @one: its branches are @case, @other, e.g. @select (value) { @case … }`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). A branch the block does not declare: a plural category (`@zero`, `@one`, `@two`, `@few`, `@many`) in a `@select`. Between the braces of a `@plural` or a `@select` only its branches are written, each with its own braces (`A @plural holds only its branches (…) between its braces, each one with its own braces: a text, an element or another block cannot be written there`); a branch outside its block is `@one must be written between the braces of a @plural, which declares it`, and a `@case` stacked on another one (`@case (1) @case (2) { }`, valid in a `@switch`) `@case needs its own braces`.
+- **Fix:** Use the branches of the block, each one with its braces: one `@case` per value.
+
+### `[Parser] A message holds only text, interpolations and elements: a @plural cannot be written inside a branch of a @plural. A @plural is a message of its own, its branches holding the whole text: write it around the elements, e.g. @plural (count()) { @one { One <b>item</b> } @other { { count() } <b>items</b> } }`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). A `@plural` or a `@select` inside the content of an element marked with `i18n`, or inside a branch of another one; or a block, a `@let`, a `@render` or a `<template>` inside a branch (`… cannot be written inside a branch of a @plural. Write it around the @plural instead`), or an element marked with `i18n` or applying a structural directive (`<b> cannot be marked with i18n inside the message of a @plural`).
+- **Fix:** Write the whole text in each branch, the elements inside it, and the condition around the block.
+
 ### `[Generator] <my-list> cannot receive the template "row" as content: a structural directive is applied to it, whose content is a scope of its own. Apply the directive to an element wrapping it`
 
 - **Cause:** A template declared among the children of a component a structural directive is applied to.

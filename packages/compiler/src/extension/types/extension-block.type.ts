@@ -21,9 +21,17 @@ export type ExtensionBlock = {
    */
   parameters?: ExtensionParametersMode;
   /**
-   * The blocks that may follow its content, the generic parser reading them into `ExtensionNode.branches`.
+   * The blocks that may follow its content, the generic parser reading them into `ExtensionNode.branches`, or the ones its
+   * braces hold when its `body` is `branches`.
    */
   branches?: readonly ExtensionBranch[];
+  /**
+   * What its braces hold, `content` by default: the content of the block, the `branches` following it, or, as a
+   * `@switch` holds its cases, only `branches`, between the braces, in any order: the node has no content, and the
+   * `@case (value) { … }` of the compiler can be one of them (declare `{ keyword: 'case', parameters: 'required',
+   * repeatable: true }`: its values are the parameters of the branch). A block of `branches` takes its parameters.
+   */
+  body?: 'content' | 'branches';
   /**
    * The name of the lexer state of the extension (a key of `ExtensionLexer.states`) reading what follows the keyword
    * instead of the generic lexer, which then emits the tokens its parser function reads.

@@ -1,10 +1,6 @@
 import {
-  ASTNodeType,
-  isNotBlank,
-  isStructuralElement,
   readAttributeName,
   trimAsciiWhitespace,
-  type ASTNode,
   type AttributeNode,
   type ConditionalBindingNode,
   type ExtensionElementAttributes,
@@ -14,7 +10,7 @@ import {
 import type { I18nAttributeMarker } from '../../types/i18n-attribute-marker.type';
 import type { I18nElementData } from '../../types/i18n-element-data.type';
 import type { I18nMarker } from '../../types/i18n-marker.type';
-import { getI18nData } from '../i18n-data/i18n-data.utils';
+import { assertMessageNodes, holdsText } from '../message-content/message-content.utils';
 
 /**
  * The prefix of the attribute marking the message an attribute of the element is: `i18n.title`.
@@ -199,56 +195,8 @@ export function assertI18nMessage({ tagName, children, data }: ExtensionElementC
     return;
   }
 
-  assertMessageNodes(tagName, children);
+  assertMessageNodes({ name: `<${tagName}>`, place: `<${tagName}>, marked with i18n`, advice: 'Mark the content of each branch apart, e.g. @if (done()) { <span i18n>Done</span> }' }, children);
   if (!holdsText(children)) {
     throw new Error(`<${tagName}> is marked with i18n but holds no text: a message is a text, which interpolations and elements may be written in, e.g. <${tagName} i18n>Hello, { name() }!</${tagName}>`, { cause: marker.span });
   }
-}
-
-/**
- * Ensures the nodes of a message, and the ones of the elements nested in it, are allowed in one (see
- * {@link assertI18nMessage}).
- *
- * @param tagName - The tag name of the element marked.
- * @param nodes - The nodes of the message, or of an element nested in it.
- * @throws If a node is not a text, an interpolation or an element, or is an element marked or applying a structural
- *   directive.
- */
-function assertMessageNodes(tagName: string, nodes: readonly ASTNode[]): void {
-  for (let i = 0; i < nodes.length; i++) {
-    const node = nodes[i];
-    switch (node.type) {
-      case ASTNodeType.Text:
-      case ASTNodeType.Interpolation:
-        break;
-
-      case ASTNodeType.Element: {
-        const data = getI18nData(node);
-        const marker = data?.i18n ?? data?.i18nAttributes?.[0];
-        if (marker) {
-          throw new Error(`<${node.tagName}> cannot be marked with i18n inside the message of <${tagName}>: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only`, { cause: marker.span });
-        }
-
-        if (isStructuralElement(node)) {
-          throw new Error(`<${node.tagName}> cannot apply a structural directive inside the message of <${tagName}>: the message holds its content in every translation. Mark the content of each branch apart`, { cause: node.nameSpan });
-        }
-
-        assertMessageNodes(tagName, node.children);
-        break;
-      }
-
-      default:
-        throw new Error(`A message holds only text, interpolations and elements: a block, a @let, a @render or a <template> cannot be written inside <${tagName}>, marked with i18n. Mark the content of each branch apart, e.g. @if (done()) { <span i18n>Done</span> }`, { cause: node.span });
-    }
-  }
-}
-
-/**
- * Tells whether the nodes hold a text with a character other than ASCII whitespace, the elements among them included.
- *
- * @param nodes - The nodes of a message, or of an element nested in it, all text, interpolations and elements.
- * @returns `true` when one of the texts holds content.
- */
-function holdsText(nodes: readonly ASTNode[]): boolean {
-  return nodes.some(node => (node.type === ASTNodeType.Text && isNotBlank(node.value)) || (node.type === ASTNodeType.Element && holdsText(node.children)));
 }

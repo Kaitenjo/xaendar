@@ -1,6 +1,5 @@
 import { parseTemplate } from '@xaendar/compiler';
-import { createRegistry } from '@xaendar/compiler/extension';
-import { fakeExtension } from '@xaendar/compiler/testing';
+import { createRegistry, defineExtension, EXTENSION_API_VERSION } from '@xaendar/compiler/extension';
 import { describe, expect, it } from 'vitest';
 import { i18nExtension } from '../../constants/i18n-extension.constant';
 import type { I18nMessage } from '../../types/i18n-message.type';
@@ -17,9 +16,16 @@ describe('extractMessages', () => {
   });
 
   it('walks the blocks of the other extensions as their registry says', () => {
-    const template = '@shout (name) { <h1 i18n>Hello</h1> } @other { <p i18n.title title="Bye">x</p> }';
-    const both = createRegistry([i18nExtension, fakeExtension]);
-    const hiding = createRegistry([i18nExtension, { ...fakeExtension, walk: { shout: () => ({ expressions: [], scopes: [] }) } }]);
+    const template = '@hold (name) { <h1 i18n>Hello</h1> } @rest { <p i18n.title title="Bye">x</p> }';
+    const holder = defineExtension({
+      name: '@acme/hold',
+      apiVersion: EXTENSION_API_VERSION,
+      lexer: { blocks: [{ keyword: 'hold', branches: [{ keyword: 'rest' }] }] },
+      typeCheck: { hold: () => [] },
+      clientGenerator: { hold: async () => undefined }
+    });
+    const both = createRegistry([i18nExtension, holder]);
+    const hiding = createRegistry([i18nExtension, { ...holder, walk: { hold: () => ({ expressions: [], scopes: [] }) } }]);
 
     expect(extractMessages(parseTemplate(template, both), both).map(({ text }) => text)).toEqual(['Hello', 'Bye']);
     expect(extractMessages(parseTemplate(template, hiding), hiding)).toEqual([]);
@@ -180,6 +186,115 @@ describe('extractMessages', () => {
   it('shares the text of two messages through their id', () => {
     const [first, second] = extract('<p i18n>Hello</p><p i18n="a description">  Hello </p>');
     expect(first.id).toBe(second.id);
+  });
+});
+
+describe('extractMessages of a @plural and a @select', () => {
+  it('writes a @plural as one message in ICU MessageFormat, its selector named as an interpolation', () => {
+    const template = '@plural (cart.count) {\n  @case (0) { Your cart is empty }\n  @one { One item in your cart }\n  @other { {cart.count} items in your cart, <b>{cart.total}</b> in total }\n}';
+    const [message] = extract(template);
+
+    expect(message).toEqual({
+      id: digest('{cart_count, plural, =0 {Your cart is empty} one {One item in your cart} other {{cart_count} items in your cart, <1>{cart_total}</1> in total}}'),
+      kind: 'plural',
+      text: '{cart_count, plural, =0 {Your cart is empty} one {One item in your cart} other {{cart_count} items in your cart, <1>{cart_total}</1> in total}}',
+      explicitId: false,
+      placeholders: [
+        { name: 'cart_count', kind: 'interpolation', expression: 'cart.count' },
+        { name: '1', kind: 'element', tag: 'b', empty: false },
+        { name: 'cart_total', kind: 'interpolation', expression: 'cart.total' }
+      ],
+      span: { start: 0, end: template.indexOf(')') }
+    });
+    expect(message).not.toHaveProperty('meaning');
+  });
+
+  it('writes the branches in canonical order whatever the order of the template: the cases, the categories, the other', () => {
+    expect(texts('@plural (n) { @other { o } @many { m } @case (5) { c5 } @one { i } @zero { z } @case (1.50) { c15 } @few { f } @two { t } }')).toEqual([
+      '{n, plural, =5 {c5} =1.5 {c15} zero {z} one {i} two {t} few {f} many {m} other {o}}'
+    ]);
+  });
+
+  it('writes a @select as one message, its keys as written then the other', () => {
+    const [message] = extract('@select (user.gender()) { @other { They } @case ("male") { He } @case (\'female\') { She } }');
+
+    expect(message).toMatchObject({ kind: 'select', text: '{user_gender, select, male {He} female {She} other {They}}', placeholders: [{ name: 'user_gender', kind: 'interpolation', expression: 'user.gender()' }] });
+  });
+
+  it('names the selector as an interpolation, and shares its placeholder with a branch writing the same expression', () => {
+    expect(extract('@plural (a + b) { @other { { a + b } { a + b } } }')[0]).toMatchObject({
+      text: '{INTERPOLATION, plural, other {{INTERPOLATION} {INTERPOLATION}}}',
+      placeholders: [{ name: 'INTERPOLATION', kind: 'interpolation', expression: 'a + b' }]
+    });
+    expect(extract('@plural (a) { @one { { a } } @other { { b } } }')[0].placeholders.map(({ name }) => name)).toEqual(['a', 'b']);
+    // A different expression the name of which is taken gets a number
+    expect(texts('@plural (a.b) { @other { { a_b } } }')).toEqual(['{a_b, plural, other {{a_b_1}}}']);
+  });
+
+  it('numbers the elements through the whole message, in the order the text writes them, and tells the ones with no content', () => {
+    const [message] = extract('@plural (n) { @other { <b>x</b> <i>{ n }<br /></i> } @one { <u>y</u> } }');
+
+    expect(message.text).toBe('{n, plural, one {<1>y</1>} other {<2>x</2> <3>{n}<4/></3>}}');
+    expect(message.placeholders).toEqual([
+      { name: 'n', kind: 'interpolation', expression: 'n' },
+      { name: '1', kind: 'element', tag: 'u', empty: false },
+      { name: '2', kind: 'element', tag: 'b', empty: false },
+      { name: '3', kind: 'element', tag: 'i', empty: false },
+      { name: '4', kind: 'element', tag: 'br', empty: true }
+    ]);
+  });
+
+  it('escapes the text of the branches, tidies their whitespace and writes an empty branch as nothing', () => {
+    expect(texts('@plural (n) { @one { 1 \\ &lbrace;&rbrace; &lt;\n   x } @other { } @few {   } }')).toEqual(['{n, plural, one {1 \\\\ \\{\\} \\< x} few {} other {}}']);
+    // A # is a character as any other
+    expect(texts('@plural (n) { @other { # items } }')).toEqual(['{n, plural, other {# items}}']);
+  });
+
+  it('takes the meaning, the description and the id from the second parameter, and the digest of both and the text otherwise', () => {
+    const template = '@plural (count, \'cart items|shown in the header@@cart.header\') { @other { x } }';
+    const [named] = extract(template);
+    const [meant] = extract('@plural (count, \'cart items|shown in the header\') { @other { x } }');
+    const [described] = extract('@select (count, \'only a description\') { @other { x } }');
+    const [bare] = extract('@select (count) { @other { x } }');
+
+    expect(named).toMatchObject({ id: 'cart.header', explicitId: true, meaning: 'cart items', description: 'shown in the header', span: { start: template.indexOf('\''), end: template.indexOf('@@') + 'cart.header'.length + 3 } });
+    expect(meant).toMatchObject({ id: digest('cart items\u241F{count, plural, other {x}}'), explicitId: false, meaning: 'cart items', description: 'shown in the header' });
+    expect(described.id).toBe(digest('{count, select, other {x}}'));
+    expect(described).toMatchObject({ description: 'only a description' });
+    expect(described).not.toHaveProperty('meaning');
+    expect(bare).toEqual(expect.objectContaining({ id: described.id, span: { start: 0, end: '@select (count'.length } }));
+  });
+
+  it('extracts the messages of the template in the order they are written, the elements marked and the blocks together', () => {
+    expect(texts('<h1 i18n>Hello</h1>@plural (n) { @other { x } }<p i18n.title title="T">t</p>@select (s) { @other { y } }')).toEqual([
+      'Hello', '{n, plural, other {x}}', 'T', '{s, select, other {y}}'
+    ]);
+  });
+
+  it('extracts the messages of the blocks inside the elements, the blocks and the branches of the compiler', () => {
+    expect(texts('<ul>@for (item of items; track item) { <li>@if (a) { @plural (item) { @other { x } } } @else { @select (b) { @other { y } } }</li> }</ul>')).toEqual([
+      '{item, plural, other {x}}', '{b, select, other {y}}'
+    ]);
+  });
+
+  it('extracts nothing of the nodes of another extension, whose content it still walks', () => {
+    const holder = defineExtension({
+      name: '@acme/hold',
+      apiVersion: EXTENSION_API_VERSION,
+      lexer: { blocks: [{ keyword: 'hold', branches: [{ keyword: 'rest' }] }] },
+      typeCheck: { hold: () => [] },
+      clientGenerator: { hold: async () => undefined }
+    });
+    const both = createRegistry([i18nExtension, holder]);
+
+    expect(extractMessages(parseTemplate('@hold (a) { x } @rest { y }', both), both)).toEqual([]);
+    expect(extractMessages(parseTemplate('@hold (a) { <b i18n>x</b> } @rest { @plural (n) { @other { y } } }', both), both).map(({ text }) => text)).toEqual(['x', '{n, plural, other {y}}']);
+  });
+
+  it('makes the conflicts of the ids be found among the blocks too', () => {
+    const messages = extract('@plural (n, \'@@shared\') { @other { x } }@select (n, \'@@shared\') { @other { x } }@plural (n, \'@@shared\') { @other { z } }');
+
+    expect(findConflictingMessages(messages)).toEqual(['shared']);
   });
 });
 

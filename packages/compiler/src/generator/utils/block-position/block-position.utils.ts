@@ -5,6 +5,7 @@ import type { CaseNode } from '../../../parser/types/nodes/case-node.type';
 import type { ElseIfNode } from '../../../parser/types/nodes/else-if-node.type';
 import type { ElseNode } from '../../../parser/types/nodes/else-node.type';
 import type { ErrorNode } from '../../../parser/types/nodes/error-node.type';
+import type { ExtensionNode } from '../../../parser/types/nodes/extension-node.type';
 import type { IfNode } from '../../../parser/types/nodes/if-node.type';
 import type { LoadingNode } from '../../../parser/types/nodes/loading-node.type';
 import { isStructuralElement } from '../../../parser/utils/scope-declarations/scope-declarations.utils';
@@ -115,9 +116,10 @@ export function rendersInline(nodes: readonly ASTNode[]): boolean {
 }
 
 /**
- * Describes a branch of an `@if`, of a `@switch` or of an `@await` (see `GeneratorContext.declareBlock`) and the
- * function rendering it: a branch that can be rendered inline (see {@link rendersInline}) is generated in a context of
- * kind `inline`, any other one in a scope of its own.
+ * Describes a branch of an `@if`, of a `@switch` or of an `@await`, or of a block of an extension (`toBranchNode` reads
+ * one as a node), as `GeneratorContext.declareBlock` takes it, and the function rendering it: a branch that can be
+ * rendered inline (see {@link rendersInline}) is generated in a context of kind `inline`, any other one in a scope of its
+ * own.
  *
  * @param node - The node of the branch.
  * @param key - The name of the function rendering it.
@@ -128,7 +130,7 @@ export function rendersInline(nodes: readonly ASTNode[]): boolean {
  *   `@await`), which a scope of its own holds.
  * @returns The description of the branch, and the function to generate.
  */
-export function describeBranch(node: IfNode | ElseIfNode | ElseNode | CaseNode | AwaitNode | LoadingNode | ErrorNode, key: string, members: string[], generatorContext: GeneratorContext, anchor: string | undefined, declares = false): { branch: BlockBranch, fn: GeneratorFunctionToProcess } {
+export function describeBranch(node: IfNode | ElseIfNode | ElseNode | CaseNode | AwaitNode | LoadingNode | ErrorNode | ExtensionNode, key: string, members: string[], generatorContext: GeneratorContext, anchor: string | undefined, declares = false): { branch: BlockBranch, fn: GeneratorFunctionToProcess } {
   members.push(`block: ${key}`);
   const inline = !declares && rendersInline(node.children);
   const context = new GeneratorContext(generatorContext, undefined, inline ? 'inline' : 'scope');

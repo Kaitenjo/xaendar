@@ -58,6 +58,39 @@ describe('getTemplateDiagnostics of the i18n markers', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of @plural and @select', () => {
+  const registry = createRegistry([i18nExtension]);
+  const diagnoseWith = async (source: string) => getTemplateDiagnostics(await project.analyze(source, registry)).map(({ span, message, category }): [text: string, message: string, category: DiagnosticCategory] => [source.slice(span.start, span.end), message, category]);
+
+  it('reports nothing for a number, a text, null and undefined, and checks what the branches read', async () => {
+    const source = '@plural (select(1)) { @case (0) { Empty } @case (1.5) { Some } @one { One } @other { { select(2) } items, <b>{ title }</b> } }\n@plural (null) { @other { } }\n@select (title) { @case (\'a\') { A } @other { { title } } }\n@select (undefined) { @other { } }';
+
+    expect(await diagnoseWith(source)).toEqual([]);
+  }, TIMEOUT);
+
+  it('reports a selector that is not a number or a text, on the selector', async () => {
+    expect(await diagnoseWith('@plural (title) { @other { } }')).toEqual([
+      ['title', 'Type \'string\' does not satisfy the expected type \'number\'.', DiagnosticCategory.Error]
+    ]);
+    expect(await diagnoseWith('@select (select(1)) { @other { } }')).toEqual([
+      ['select(1)', 'Type \'number\' does not satisfy the expected type \'string\'.', DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+
+  it('reports a @case of a text no value of the selector can be, on the @case', async () => {
+    expect(await diagnoseWith('@select (title === \'a\' ? \'female\' : \'male\') { @case (\'female\') { } @case (\'other\') { } @other { } }')).toEqual([
+      ['\'other\'', expect.stringContaining('is not comparable to type'), DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+
+  it('reports the errors of the content of a branch, where they are written', async () => {
+    expect(await diagnoseWith('@plural (select(1)) { @one { { missing } } @other { <b>{ select(\'x\') }</b> } }')).toEqual([
+      ['missing', expect.stringContaining('missing'), DiagnosticCategory.Error],
+      ['\'x\'', expect.stringContaining('not assignable'), DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of a template importing a symbol named like a type of the DOM', () => {
   it.each([
     ['Event', '<b (foo)="select($event.timeStamp)">x</b>'],

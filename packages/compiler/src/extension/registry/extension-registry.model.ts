@@ -220,17 +220,21 @@ export class ExtensionRegistry {
    * Lists the helpers the generated code of the extensions names.
    *
    * @param target - Whether the code is the one of the browser or of the server.
-   * @param used - The names of the extensions the template holds a node of: the helpers of the others are left out.
-   *   Every extension when omitted.
+   * @param used - The kinds of the nodes the template holds, by the name of their extension: the helpers of the
+   *   extensions it holds none of are left out, and the ones of an import naming kinds (`ExtensionRuntimeImport.kinds`)
+   *   when it holds none of them. Every extension when omitted.
    * @returns The imports, in the order of the extensions.
    */
-  public getRuntimeImports(target: 'client' | 'server', used?: ReadonlySet<string>): ExtensionRuntimeImport[] {
+  public getRuntimeImports(target: 'client' | 'server', used?: ReadonlyMap<string, ReadonlySet<string>>): ExtensionRuntimeImport[] {
     const imports = new Array<ExtensionRuntimeImport>();
     for (let i = 0; i < this.extensions.length; i++) {
       const { name, runtimeImports } = this.extensions[i];
-      if (!used || used.has(name)) {
-        imports.push(...runtimeImports?.[target] ?? []);
+      const kinds = used?.get(name);
+      if (used && !kinds) {
+        continue;
       }
+
+      imports.push(...(runtimeImports?.[target] ?? []).filter(entry => !kinds || !entry.kinds || entry.kinds.some(kind => kinds.has(kind))));
     }
 
     return imports;
@@ -244,9 +248,10 @@ export class ExtensionRegistry {
    */
   public getEditorKeywords(): ExtensionKeywordProposal[] {
     const keywords = new Array<ExtensionKeywordProposal>();
-    for (const { extension, keyword, role, parent } of this._keywords.values()) {
+    for (const { extension, keyword, role, parents } of this._keywords.values()) {
       const described = this._byName.get(extension)?.editor?.keywords?.find(entry => entry.keyword === keyword);
-      keywords.push({ extension, context: role === 'block' ? 'content' : { after: parent! }, ...described, keyword });
+      const inside = role === 'branch' && this._blocks.get(`${extension}:${parents![0]}`)!.body === 'branches';
+      keywords.push({ extension, context: role === 'block' ? 'content' : inside ? { inside: parents! } : { after: parents! }, ...described, keyword });
     }
 
     return keywords;
@@ -265,20 +270,21 @@ export class ExtensionRegistry {
   }
 
   /**
-   * Finds the kind of the block a branch follows.
+   * Finds the kinds of the blocks a branch belongs to: the ones that declare it, which follow their content or hold it
+   * between their braces.
    *
    * @param extension - The name of the extension.
    * @param kind - The kind of the token of the branch.
-   * @returns The kind of the block, `undefined` when the extension declares no branch of this kind.
+   * @returns The kinds of the blocks, none when the extension declares no branch of this kind.
    */
-  public getBranchParent(extension: string, kind: string): string | undefined {
+  public getBranchParents(extension: string, kind: string): readonly string[] {
     for (const entry of this._keywords.values()) {
       if (entry.role === 'branch' && entry.extension === extension && entry.kind === kind) {
-        return entry.parent;
+        return entry.parents!;
       }
     }
 
-    return undefined;
+    return [];
   }
 
   /**
@@ -299,8 +305,8 @@ export class ExtensionRegistry {
       return described;
     }
 
-    const { branches } = this._blocks.get(`${entry.extension}:${entry.kind}`)!;
-    return { parameters: entry.parameters, branches };
+    const { branches, body } = this._blocks.get(`${entry.extension}:${entry.kind}`)!;
+    return { parameters: entry.parameters, branches, body };
   }
 
   /**
@@ -433,12 +439,25 @@ export class ExtensionRegistry {
       }
     }
 
+    if (block.body === 'branches' && (block.parameters ?? 'required') !== 'required') {
+      throw new Error(`Extension "${name}" declares @${block.keyword} with its branches between its braces and ${block.parameters === 'none' ? 'no' : 'optional'} parameters: a block of branches takes its parameters, e.g. { keyword: '${block.keyword}', body: 'branches' }`);
+    }
+
+    if (block.body === 'branches' && !block.branches?.length) {
+      throw new Error(`Extension "${name}" declares @${block.keyword} with its branches between its braces and no branch: declare them, e.g. { keyword: '${block.keyword}', body: 'branches', branches: [{ keyword: 'other', required: true }] }`);
+    }
+
     this._registerKeyword({ extension: name, keyword: block.keyword, kind, role: 'block', parameters: block.parameters ?? 'required', state });
     this._blocks.set(`${name}:${kind}`, block);
     const branches = block.branches ?? [];
     for (let i = 0; i < branches.length; i++) {
       const { keyword, kind: branchKind = keyword, parameters = 'none' } = branches[i];
-      this._registerKeyword({ extension: name, keyword, kind: branchKind, role: 'branch', parameters, parent: kind });
+      // The `@case` is the keyword of the compiler, which its lexer reads: a block of branches declares it, no keyword is added
+      if (keyword === 'case' && block.body === 'branches') {
+        continue;
+      }
+
+      this._registerKeyword({ extension: name, keyword, kind: branchKind, role: 'branch', parameters, parents: [kind] });
     }
   }
 
@@ -460,6 +479,12 @@ export class ExtensionRegistry {
 
     const other = this._keywords.get(keyword);
     if (other) {
+      // A branch two blocks of the extension declare alike (the `@other` of a `@plural` and of a `@select`) belongs to both
+      if (other.extension === extension && other.role === 'branch' && entry.role === 'branch' && other.kind === entry.kind && other.parameters === entry.parameters && !other.parents!.includes(entry.parents![0])) {
+        other.parents!.push(entry.parents![0]);
+        return;
+      }
+
       throw new Error(`Extension "${extension}" declares the keyword @${keyword}, which the extension "${other.extension}" declares already: a keyword belongs to one extension`);
     }
 

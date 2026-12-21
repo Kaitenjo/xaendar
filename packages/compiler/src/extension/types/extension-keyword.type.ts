@@ -29,7 +29,8 @@ export type ExtensionKeyword = {
    */
   state?: string;
   /**
-   * The kind of the block a branch follows.
+   * The kinds of the blocks a branch belongs to: one, or more when several blocks of the extension declare the same
+   * branch (an `@other` of a `@plural` and of a `@select`).
    */
-  parent?: string;
+  parents?: string[];
 };

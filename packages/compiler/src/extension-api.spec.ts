@@ -8,7 +8,7 @@ describe('@xaendar/compiler/extension', () => {
       'EXTENSION_API_VERSION', 'defineExtension', 'createRegistry', 'ExtensionRegistry', 'getNodeScopes', 'toBranchNode', 'getRuntimeImportLines',
       'ASTNodeType', 'TokenType', 'LexerState', 'LexerCursor', 'ParserCursor', 'parseBlockChildren', 'parseExtensionBlock', 'validateExpression',
       'TypeCheckContext', 'typeCheckScope', 'line', 'mapped', 'plain', 'indentLines', 'mappedExpression',
-      'GeneratorContext', 'getBlockIdentifier', 'allocateBlockSlot', 'appendBlockPosition', 'appendContainer', 'getContentAnchor', 'resolveExpression', 'declareExpression', 'toObjectLiteral', 'readsName'
+      'findContentStart', 'findContentEnd', 'GeneratorContext', 'getBlockIdentifier', 'allocateBlockSlot', 'appendBlockPosition', 'appendContainer', 'getContentAnchor', 'resolveExpression', 'declareExpression', 'toObjectLiteral', 'readsName'
     ]));
   });
 

@@ -319,15 +319,15 @@ handled with SSR, type-checking of the parameters of each message by the languag
 - `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
   `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
 
-**Steps.** (Steps 1, 2 and 3 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension. The i18n guide page waits for step 9.)
+**Steps.** (Steps 1 to 4 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension. The i18n guide page waits for step 9.)
 
 1. ~~`@xaendar/i18n` with the formatters and the `locale` signal~~ (useful before any translation).
 2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~ (done in the compiler, moved into `@xaendar/i18n/compiler` by step 3(d))
 3. ~~Extensible compiler (see below): extensions registering their own lexer, parser, type-check and client and server
    generator behavior, found in the dependencies of the project; the `i18n` attribute of step 2 moves into the
    extension of `@xaendar/i18n`.~~ (done: parts (a) to (e) below, with the guide Writing a compiler extension)
-4. compiler extension of `@xaendar/i18n`: `@plural`, `@select` parsed, type-checked, their ids and placeholders; both
-   generators writing the source message.
+4. ~~compiler extension of `@xaendar/i18n`: `@plural`, `@select` parsed, type-checked, their ids and placeholders; both
+   generators writing the source message.~~ (done, see "Step 4: done" below)
 5. compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.
 6. `xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations (`findConflictingMessages`).
 7. One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
@@ -444,6 +444,30 @@ all its stages.
   (`compiler.md` is the one describing extensions; the others link to it) and the changelog (one fragment for the mechanism,
   one for the `i18n` attribute) are updated. Left out for step 9: the i18n guide page, the i18n entries of the error
   encyclopedia of the site, and the API page of `@xaendar/i18n/compiler`.
+
+**Step 4: done.** `@xaendar/i18n/compiler` adds the blocks `@plural` and `@select`, which are one message each, their
+branches the forms of the text, and which exist only for a project depending on the package (without it they are an
+"Unknown flow-control keyword"). `@plural (count, 'meaning|description@@id') { @case (0) {…} @one {…} @other {…} }`:
+`@case (<number>)` repeatable (integer or decimal, no duplicates), `@zero @one @two @few @many` once each, `@other` required;
+`@select (user.gender) { @case ('female') {…} @other {…} }`: `@case ('<key>')` repeatable (letters, digits, `_`, `-`),
+`@other` required. The branches are written in any order; the canonical order, which the catalogs and the generated code
+use, is the cases as written, then zero, one, two, few, many, other. A branch is a message (text, interpolations and
+unmarked elements; no block, `@let`, `@render`, `<template>`, `i18n` element, nor another `@plural`/`@select`), whose
+edge whitespace is trimmed. The selector is checked as `number | null | undefined` (`string | null | undefined` for a
+`@select`), a `@case` of a text no value of a union can be is a TypeScript error mapped onto it. Rendering, in the browser
+and on the server alike: `null` and `undefined` render nothing (a `@select` too); a `@plural` renders the first `@case` whose
+number is `===` the value, else the branch of `pluralCategory(value)` (the `locale` signal, so it follows `setLocale`) if the
+block writes that category, else `@other`; a `@select` the `@case` whose key is `===` the value, else `@other`. The block is
+rendered as a `@switch` (`_switch`, same markers, adopted on hydration, an unchanged branch never recreated). Extraction:
+`extractMessages` gives one `I18nMessage` (`kind: 'plural' | 'select'`) per block, its text in ICU MessageFormat:
+`{cart_count, plural, =0 {…} one {…} other {{cart_count} items, <1>{cart_total}</1>}}`, the selector the first placeholder
+(named as an interpolation), the elements numbered from 1 through the whole message in canonical order, the id the `@@id`
+of the second parameter else the digest of the meaning and the text. Left to the steps after: a `#` is plain text in a
+branch (never the count: step 5 writes `{count}`); hover, definition and semantic tokens of the blocks are step 9 (the
+completions, the snippets and the formatting are done). The compiler API grew for it (see `compiler.md`): blocks of branches
+(`body: 'branches'`, `@case` declared as a branch), branches shared by several blocks, editor contexts `{ inside }`,
+`kinds` on runtime imports, `describeBranch` for extension nodes. Keywords are global to a registry, so another extension
+cannot declare `@one`, `@other`, `@few`…
 
 **Step 2: done.** (Written for the compiler; step 3(d) moved all of it into the extension of `@xaendar/i18n`
 (`@xaendar/i18n/compiler`): the compiler has none of it, the data of the markers is `ElementNode.extensions['@xaendar/i18n']`.)

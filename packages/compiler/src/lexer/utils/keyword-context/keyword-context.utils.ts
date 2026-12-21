@@ -1,5 +1,6 @@
 import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import type { ExtensionKeywordProposal } from '../../../extension/types/extension-keyword-proposal.type';
+import type { ExtensionToken } from '../../types/tokens/extension-token.type';
 import { Lexer } from '../../lexer/lexer';
 import type { KeywordContext } from '../../types/keyword-context.type';
 import { LexerState } from '../../types/lexer-state.enum';
@@ -91,6 +92,12 @@ export function getKeywordContext(source: string, offset: number, registry?: Ext
     return { keywords: declaresDefault(template.tokens, openBlock) ? ['case'] : ['case', 'default'], span };
   }
 
+  // Between the braces of a block of an extension that holds only its branches
+  const inside = getBranchesContext(tokens, openBlock, registry);
+  if (inside) {
+    return inside.extensions.length || inside.keywords.length ? { keywords: inside.keywords, span, extensions: inside.extensions } : undefined;
+  }
+
   switch (getClosedBlockKeyword(tokens)) {
     case TokenType.IF:
     case TokenType.ELSE_IF:
@@ -150,13 +157,64 @@ function getExtensionKeywords(tokens: readonly Token[], content: boolean, regist
   const after = new Set<string>();
   if (keyword?.type === TokenType.EXTENSION) {
     after.add(keyword.kind);
-    const parent = registry.getBranchParent(keyword.extension, keyword.kind);
-    if (parent !== undefined) {
+    for (const parent of registry.getBranchParents(keyword.extension, keyword.kind)) {
       after.add(parent);
     }
   }
 
-  return registry.getEditorKeywords().filter(({ context }) => context === (content ? 'content' : 'binding') || typeof context === 'object' && after.has(context.after));
+  return registry.getEditorKeywords().filter(({ context }) => context === (content ? 'content' : 'binding') || typeof context === 'object' && 'after' in context && toKinds(context.after).some(kind => after.has(kind)));
+}
+
+/**
+ * Finds the keywords that can be written between the braces of a block of an extension whose body is its branches (the
+ * innermost open block of the tokens): the `case` of the compiler and the keywords of the extension the block declares
+ * and has not written, but for the ones it repeats.
+ *
+ * @param tokens - The tokens before the `@`.
+ * @param openBlock - The index of the BLOCK_OPEN token opening the innermost open block, `-1` if no block is open.
+ * @param registry - The extensions.
+ * @returns The keywords, `undefined` when the innermost open block is not a block of branches of an extension.
+ */
+function getBranchesContext(tokens: readonly Token[], openBlock: number, registry?: ExtensionRegistry): { keywords: KeywordContext['keywords'][number][], extensions: ExtensionKeywordProposal[] } | undefined {
+  if (!registry || openBlock === -1) {
+    return undefined;
+  }
+
+  const holder = tokens[openBlock - 1].type === TokenType.CONDITION ? tokens[openBlock - 2] : tokens[openBlock - 1];
+  const block = holder.type === TokenType.EXTENSION && holder.role === 'block' ? registry.getBlock(holder.extension, holder.kind) : undefined;
+  if (block?.body !== 'branches') {
+    return undefined;
+  }
+
+  // The branches written directly in the block: the ones of the blocks nested in them are not its
+  const written = new Set<string>();
+  for (let i = openBlock + 1, depth = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.type === TokenType.BLOCK_OPEN) {
+      depth++;
+    } else if (token.type === TokenType.BLOCK_CLOSE) {
+      depth--;
+    } else if (!depth && (token.type === TokenType.CASE || token.type === TokenType.EXTENSION)) {
+      written.add(token.type === TokenType.CASE ? 'case' : token.kind);
+    }
+  }
+
+  const { extension, kind } = holder as ExtensionToken;
+  const available = new Set(block.branches!.filter(({ keyword, kind = keyword, repeatable }) => repeatable || !written.has(kind)).map(({ keyword }) => keyword));
+  return {
+    keywords: available.has('case') ? ['case'] : [],
+    extensions: registry.getEditorKeywords().filter(entry => entry.extension === extension && available.has(entry.keyword) && typeof entry.context === 'object' && 'inside' in entry.context && toKinds(entry.context.inside).includes(kind))
+  };
+}
+
+/**
+ * Lists the kinds an editor context names.
+ *
+ * @param kinds - One kind, or several.
+ * @returns The kinds.
+ */
+function toKinds(kinds: string | readonly string[]): readonly string[] {
+  return typeof kinds === 'string' ? [kinds] : kinds;
 }
 
 /**

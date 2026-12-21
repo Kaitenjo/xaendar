@@ -12,7 +12,12 @@ export type ExtensionLayoutRule = {
    */
   parameters?: ExtensionParametersMode;
   /**
-   * The blocks that may follow its content.
+   * The blocks that may follow its content, or the ones its braces hold when its `body` is `branches`.
    */
   branches?: readonly Pick<ExtensionBranch, 'keyword' | 'parameters'>[];
+  /**
+   * What its braces hold, `content` by default (see `ExtensionBlock.body`): the cases of a block of `branches` are laid
+   * out one per line, as the ones of a `@switch`.
+   */
+  body?: 'content' | 'branches';
 };
