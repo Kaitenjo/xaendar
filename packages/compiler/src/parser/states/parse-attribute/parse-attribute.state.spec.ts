@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { parseTemplate } from '../../../compile/compile';
+import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
 import { TokenType } from '../../../lexer/types/token-type.enum';
 import { Token } from '../../../lexer/types/token.type';
 import { AttributeToken } from '../../../lexer/types/tokens/attribute-token.type';
@@ -64,5 +66,22 @@ describe('parseAttribute', () => {
 
   it('throws when the attribute is followed by an unrelated token', () => {
     expect(() => run({ type: TokenType.TEXT, parts: ['x'], span: { start: 9, end: 10 } })).toThrow('Attribute value missing for disabled');
+  });
+});
+
+describe('assertAttributeCase of the names an extension reserves', () => {
+  const registry = createRegistry([{ name: 'a', apiVersion: 1, element: { names: ['tip'] } }]);
+
+  it.each([
+    ['TIP', '<p TIP>x</p>', '"TIP" is read by the parser of the browser in lower case, and a template names tip so: write tip'],
+    ['Tip.title', '<p Tip.title="a" title="b">x</p>', 'write tip.title'],
+    ['TIP in a branch of a conditional binding', '<p @if (a) { TIP="x" }>x</p>', 'write tip']
+  ])('rejects %s', (_description, template, message) => {
+    expect(() => parseTemplate(template, registry)).toThrow(message);
+  });
+
+  it('reads the names as ordinary ones without the extension, and the other names of the element as they are', () => {
+    expect(() => parseTemplate('<p TIP Tip.title="a" TIPS>x</p>')).not.toThrow();
+    expect(() => parseTemplate('<p tip TIPS Tipx.a>x</p>', registry)).not.toThrow();
   });
 });

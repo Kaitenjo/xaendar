@@ -18,12 +18,10 @@ describe('compileServer', () => {
     expect(code).toContain('out.push(\'<p><!---->\' + _escapeText(this.title()) + \'</p>\');');
   });
 
-  it('compiles a template with the i18n markers as the same template without them', async () => {
-    const marked = '<h1 i18n="a|b@@c">Hello, { name() }!</h1><button i18n.title="Close it" title="Close" type="button" i18n>Go <b>on</b></button><a-b i18n.title="d" title="x"><i i18n>Text</i></a-b>';
-    const plain = '<h1>Hello, { name() }!</h1><button title="Close" type="button">Go <b>on</b></button><a-b title="x"><i>Text</i></a-b>';
-    const options = { signals: ['name'], cache: createCache() };
+  it('writes i18n and i18n.title as ordinary attributes without an extension', async () => {
+    const code = await compileServer('<h1 i18n="a|b@@c" i18n.title="d" title="x">Hello</h1>', { signals: [], cache: createCache() });
 
-    expect(await compileServer(marked, options)).toBe(await compileServer(plain, options));
+    expect(code).toContain('i18n="a|b@@c" i18n.title="d" title="x"');
   });
 
   it('checks the URLs bound to the attributes holding one, on the elements written inline and by the runtime', async () => {

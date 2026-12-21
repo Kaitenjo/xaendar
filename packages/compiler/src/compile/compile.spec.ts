@@ -25,14 +25,15 @@ describe('compile', () => {
     vi.restoreAllMocks();
   });
 
-  it('compiles a template with the i18n markers as the same template without them', async () => {
-    const marked = '<h1 i18n="a|b@@c">Hello, { name() }!</h1><button i18n.title="Close it" title="Close" type="button" i18n>Go <b>on</b></button><a-b i18n.title="d" title="x"><i i18n>Text</i></a-b>';
-    const plain = '<h1>Hello, { name() }!</h1><button title="Close" type="button">Go <b>on</b></button><a-b title="x"><i>Text</i></a-b>';
-    const { javascript, typescript } = await compile(marked, { baseDir: '/base', signals: ['name'], customElements: ['a-b'], cache: createCache() });
-    const expected = await compile(plain, { baseDir: '/base', signals: ['name'], customElements: ['a-b'], cache: createCache() });
+  it('reads i18n and i18n.title as ordinary attributes, and i18n as the name of an input, without an extension', async () => {
+    const cache = { ...createCache(), getOrInsert: vi.fn(async () => ({ ...component, properties: new Map([['i18n', { name: 'i18n' }]]) }) as never) };
+    const template = '<h1 i18n="a|b@@c" i18n.title="d" title="x">Hello</h1><a-b i18n="{ mode }"></a-b>';
 
-    expect(javascript).toBe(expected.javascript);
-    expect(typescript.text).toBe(expected.typescript.text);
+    const code = await compile(template, { signals: ['mode'], customElements: ['a-b'], cache });
+
+    // The attributes of the heading are written as any other, the binding of the component is an input
+    expect(code).toContain("statics: ['i18n', 'a|b@@c', 'i18n.title', 'd', 'title', 'x']");
+    expect(code).toMatch(/name: 'i18n',\s+value: a_b1\$i18n,\s+setter: _setReactiveProperty,/);
   });
 
   it('generates only javascript when no base directory is provided', async () => {

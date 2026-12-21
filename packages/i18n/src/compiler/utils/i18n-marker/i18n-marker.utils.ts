@@ -1,13 +1,20 @@
-import { isNotBlank, trimAsciiWhitespace } from '../../../lexer/utils/chars/chars.utils';
-import type { Span } from '../../../types/span.type';
+import {
+  ASTNodeType,
+  isNotBlank,
+  isStructuralElement,
+  readAttributeName,
+  trimAsciiWhitespace,
+  type ASTNode,
+  type AttributeNode,
+  type ConditionalBindingNode,
+  type ExtensionElementAttributes,
+  type ExtensionElementContent,
+  type Span
+} from '@xaendar/compiler/extension';
+import type { I18nAttributeMarker } from '../../types/i18n-attribute-marker.type';
+import type { I18nElementData } from '../../types/i18n-element-data.type';
 import type { I18nMarker } from '../../types/i18n-marker.type';
-import type { ASTNode } from '../../types/ast.type';
-import { ASTNodeType } from '../../types/node.enum';
-import type { AttributeNode } from '../../types/nodes/attribute-node.type';
-import type { ConditionalBindingNode } from '../../types/nodes/conditional-binding-node.type';
-import type { ElementNode } from '../../types/nodes/element-node.type';
-import { isStructuralElement } from '../scope-declarations/scope-declarations.utils';
-import { readAttributeName } from '../unique-attributes/unique-attributes.utils';
+import { getI18nData } from '../i18n-data/i18n-data.utils';
 
 /**
  * The prefix of the attribute marking the message an attribute of the element is: `i18n.title`.
@@ -19,20 +26,6 @@ const ATTRIBUTE_PREFIX = 'i18n.';
  * of the message in the catalogs, and the name of the entry of the translation tools.
  */
 const ID = /^[A-Za-z0-9_.:-]+$/;
-
-/**
- * The markers an element writes (see {@link takeI18n}).
- */
-export type TakenI18n = {
-  /**
-   * The marker of the content of the element, `undefined` without an `i18n` attribute.
-   */
-  i18n?: ElementNode['i18n'];
-  /**
-   * The markers of the attributes of the element, `undefined` without an `i18n.<attribute>` attribute.
-   */
-  i18nAttributes?: ElementNode['i18nAttributes'];
-};
 
 /**
  * Parses the value of an `i18n` or `i18n.<attribute>` attribute: `meaning|description@@id`, each part optional. The text
@@ -65,23 +58,22 @@ export function parseI18nValue(value: string, span: Span): I18nMarker {
 }
 
 /**
- * Takes the `i18n` and `i18n.<attribute>` attributes of an element out of its attributes (see `ElementNode.i18n`): they
- * mark the message the content of the element, or one of its attributes, is, and are not attributes of the DOM, so no
- * later stage sees them. The names are read in lower case (the case is checked by `assertAttributeCase`), `i18n` is
- * reserved on every element, a component included.
+ * Takes the `i18n` and `i18n.<attribute>` attributes of an element out of its attributes (the `attributes` function of
+ * the extension): they mark the message the content of the element, or one of its attributes, is, and are not attributes
+ * of the DOM, so no later stage sees them. The names are read in lower case (the compiler checks the case, as the
+ * extension reserves the name `i18n`), `i18n` is reserved on every element, a component included.
  *
- * @param tagName - The tag name of the element.
- * @param attributes - The attributes of the element, the markers removed.
- * @param conditionalBindings - The conditional bindings of the element, whose branches cannot write a marker.
- * @returns The markers of the element.
+ * @param element - The start tag of the element: its attributes, the markers removed, and its conditional bindings, whose
+ *   branches cannot write a marker.
+ * @returns The markers of the element, `undefined` when it has none.
  * @throws If a marker is written by a branch, on a `<template>`, twice, bound, or names no attribute, an attribute that is
  *   not written statically with a value, or its id is not valid (see {@link parseI18nValue}).
  */
-export function takeI18n(tagName: string, attributes: AttributeNode[], conditionalBindings: ConditionalBindingNode[]): TakenI18n {
+export function takeI18n({ tagName, attributes, conditionalBindings }: ExtensionElementAttributes): I18nElementData | undefined {
   assertNoBranchI18n(tagName, conditionalBindings);
   const markers = attributes.filter(isI18nAttribute);
   if (!markers.length) {
-    return {};
+    return undefined;
   }
 
   if (tagName === 'template') {
@@ -93,8 +85,8 @@ export function takeI18n(tagName: string, attributes: AttributeNode[], condition
     attributes.splice(attributes.indexOf(markers[i]), 1);
   }
 
-  let i18n: ElementNode['i18n'];
-  const i18nAttributes: NonNullable<ElementNode['i18nAttributes']> = [];
+  let i18n: I18nMarker | undefined;
+  const i18nAttributes = new Array<I18nAttributeMarker>();
   const marked = new Set<string>();
   for (let i = 0; i < markers.length; i++) {
     const { name, value, span } = markers[i];
@@ -165,7 +157,7 @@ function assertMarkedAttribute(tagName: string, name: string, key: string, attri
  * @param conditionalBindings - The conditional bindings of the element, or of a branch.
  * @throws If a branch writes `i18n` or `i18n.<attribute>`.
  */
-function assertNoBranchI18n(tagName: string, conditionalBindings: ConditionalBindingNode[]): void {
+function assertNoBranchI18n(tagName: string, conditionalBindings: readonly ConditionalBindingNode[]): void {
   for (let i = 0; i < conditionalBindings.length; i++) {
     const { branches } = conditionalBindings[i];
     for (let j = 0; j < branches.length; j++) {
@@ -194,15 +186,19 @@ function isI18nAttribute({ name }: AttributeNode): boolean {
 /**
  * Ensures the content of an element marked with `i18n` is a message: text, interpolations and elements, holding at
  * least a text with a character other than whitespace, the elements nested in it (their own content included)
- * unmarked and rendered whatever the values.
+ * unmarked and rendered whatever the values (the `content` function of the extension). An element with no `i18n`
+ * attribute, whatever its `i18n.<attribute>` ones, holds no message in its content.
  *
- * @param tagName - The tag name of the element.
- * @param children - The nodes of its content.
- * @param marker - The marker of the element.
+ * @param element - The element: its tag name, its content, and the markers `takeI18n` took from it.
  * @throws If the content holds a block, a `@let`, a `@render` or a `<template>`, an element marked with `i18n`,
  *   `i18n.<attribute>` or applying a structural directive, or no text.
  */
-export function assertI18nMessage(tagName: string, children: readonly ASTNode[], marker: I18nMarker): void {
+export function assertI18nMessage({ tagName, children, data }: ExtensionElementContent): void {
+  const marker = (data as I18nElementData).i18n;
+  if (!marker) {
+    return;
+  }
+
   assertMessageNodes(tagName, children);
   if (!holdsText(children)) {
     throw new Error(`<${tagName}> is marked with i18n but holds no text: a message is a text, which interpolations and elements may be written in, e.g. <${tagName} i18n>Hello, { name() }!</${tagName}>`, { cause: marker.span });
@@ -227,7 +223,8 @@ function assertMessageNodes(tagName: string, nodes: readonly ASTNode[]): void {
         break;
 
       case ASTNodeType.Element: {
-        const marker = node.i18n ?? node.i18nAttributes?.[0];
+        const data = getI18nData(node);
+        const marker = data?.i18n ?? data?.i18nAttributes?.[0];
         if (marker) {
           throw new Error(`<${node.tagName}> cannot be marked with i18n inside the message of <${tagName}>: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only`, { cause: marker.span });
         }

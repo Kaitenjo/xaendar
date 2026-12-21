@@ -1,11 +1,12 @@
+import { parseTemplate, TemplateError } from '@xaendar/compiler';
+import { createRegistry, type ElementNode } from '@xaendar/compiler/extension';
 import { describe, expect, it } from 'vitest';
-import { TemplateError } from '../../../models/template-error/template-error.model';
-import { Lexer } from '../../../lexer/lexer/lexer';
-import { Parser } from '../../parser/parser';
-import type { ElementNode } from '../../types/nodes/element-node.type';
+import { i18nExtension } from '../../constants/i18n-extension.constant';
+import { getI18nData } from '../i18n-data/i18n-data.utils';
 import { parseI18nValue } from './i18n-marker.utils';
 
-const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse();
+const registry = createRegistry([i18nExtension]);
+const parse = (template: string) => parseTemplate(template, registry);
 const parseElement = (template: string) => parse(template)[0] as ElementNode;
 const span = { start: 3, end: 9 };
 
@@ -38,21 +39,21 @@ describe('takeI18n', () => {
   it('takes the i18n attribute out of the attributes into the marker of the element', () => {
     const node = parseElement('<h1 i18n="meaning|description@@id" class="a">Hi</h1>');
     expect(node.attributes.map(({ name }) => name)).toEqual(['class']);
-    expect(node.i18n).toEqual({ meaning: 'meaning', description: 'description', id: 'id', span: { start: 4, end: 34 } });
-    expect(node.i18nAttributes).toBeUndefined();
+    expect(getI18nData(node)?.i18n).toEqual({ meaning: 'meaning', description: 'description', id: 'id', span: { start: 4, end: 34 } });
+    expect(getI18nData(node)?.i18nAttributes).toBeUndefined();
   });
 
   it('reads a bare i18n as an empty marker', () => {
     const node = parseElement('<h1 i18n>Hi</h1>');
-    expect(node.i18n).toEqual({ span: { start: 4, end: 8 } });
+    expect(getI18nData(node)?.i18n).toEqual({ span: { start: 4, end: 8 } });
     expect(node.attributes).toEqual([]);
   });
 
   it('takes the i18n.<attribute> attributes out of the attributes', () => {
     const node = parseElement('<button i18n.title="The title@@t" title="Close" i18n.aria-label aria-label="x" type="button">Go</button>');
     expect(node.attributes.map(({ name }) => name)).toEqual(['title', 'aria-label', 'type']);
-    expect(node.i18n).toBeUndefined();
-    expect(node.i18nAttributes).toEqual([
+    expect(getI18nData(node)?.i18n).toBeUndefined();
+    expect(getI18nData(node)?.i18nAttributes).toEqual([
       { description: 'The title', id: 't', attribute: 'title', span: { start: 8, end: 33 } },
       { attribute: 'aria-label', span: { start: 48, end: 64 } }
     ]);
@@ -60,30 +61,30 @@ describe('takeI18n', () => {
 
   it('marks the content and the attributes of an element together', () => {
     const node = parseElement('<a i18n i18n.title="d" title="Go">Home</a>');
-    expect(node.i18n).toBeDefined();
-    expect(node.i18nAttributes).toHaveLength(1);
+    expect(getI18nData(node)?.i18n).toBeDefined();
+    expect(getI18nData(node)?.i18nAttributes).toHaveLength(1);
   });
 
   it('reserves the attribute on a component and on an element with a scope too', () => {
     const [component] = parse('<my-card i18n="d"><b>Hi</b></my-card>') as ElementNode[];
-    expect(component.i18n).toBeDefined();
+    expect(getI18nData(component)?.i18n).toBeDefined();
     expect(component.attributes).toEqual([]);
   });
 
   it('matches the attribute marked in any case and through attr.', () => {
-    expect(parseElement('<a i18n.TITLE="d" title="Go">x</a>').i18nAttributes).toHaveLength(1);
-    expect(parseElement('<a i18n.title="d" attr.TITLE="Go">x</a>').i18nAttributes).toHaveLength(1);
+    expect(getI18nData(parseElement('<a i18n.TITLE="d" title="Go">x</a>'))?.i18nAttributes).toHaveLength(1);
+    expect(getI18nData(parseElement('<a i18n.title="d" attr.TITLE="Go">x</a>'))?.i18nAttributes).toHaveLength(1);
   });
 
   it('leaves the other attributes named like a marker', () => {
     const node = parseElement('<a i18nx="1" i18n-x="2" attr.i18n="3" i18n_x="4">x</a>');
     expect(node.attributes.map(({ name }) => name)).toEqual(['i18nx', 'i18n-x', 'attr.i18n', 'i18n_x']);
-    expect(node.i18n).toBeUndefined();
+    expect(getI18nData(node)).toBeUndefined();
   });
 
   it('leaves the inputs of a directive named i18n', () => {
     const node = parseElement('<a @@tip(i18n="x")>x</a>');
-    expect(node.i18n).toBeUndefined();
+    expect(getI18nData(node)).toBeUndefined();
   });
 
   it.each([

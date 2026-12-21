@@ -1,4 +1,4 @@
-import type { Span } from '../../types/span.type';
+import type { Span } from '@xaendar/compiler/extension';
 
 /**
  * What an `i18n` attribute (`<h1 i18n="meaning|description@@id">`) or an `i18n.<attribute>` one

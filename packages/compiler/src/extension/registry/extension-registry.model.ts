@@ -1,4 +1,5 @@
 import type { Dictionary } from '@xaendar/types';
+import { BUILTIN_ATTRIBUTE_NAMES } from '../../costants/builtin-attribute-names.constant';
 import { BUILTIN_KEYWORDS } from '../../costants/builtin-keywords.constant';
 import { EXTENSION_API_VERSION } from '../../costants/extension-api-version.constant';
 import type { ExtensionNode } from '../../parser/types/nodes/extension-node.type';
@@ -6,6 +7,7 @@ import type { CompilerExtension } from '../types/compiler-extension.type';
 import type { ExtensionBlock } from '../types/extension-block.type';
 import type { ExtensionClientGeneratorFunction } from '../types/extension-client-generator-function.type';
 import type { ExtensionEditor } from '../types/extension-editor.type';
+import type { ExtensionElementEntry } from '../types/extension-element-entry.type';
 import type { ExtensionKeyword } from '../types/extension-keyword.type';
 import type { ExtensionKeywordProposal } from '../types/extension-keyword-proposal.type';
 import type { ExtensionLayoutRule } from '../types/extension-layout-rule.type';
@@ -65,6 +67,18 @@ export class ExtensionRegistry {
    * The kinds of the nodes the extensions register, by extension.
    */
   private readonly _kinds = new Array<{ extension: CompilerExtension, kind: string }>();
+  /**
+   * The attribute names the extensions reserve, with the name of the extension reserving each.
+   */
+  private readonly _attributeNames = new Map<string, string>();
+  /**
+   * The extensions giving a function to the elements.
+   */
+  private readonly _elementExtensions = new Array<ExtensionElementEntry>();
+  /**
+   * What reads the start of a name reserved by an extension, `undefined` while none is.
+   */
+  private _attributeNamePattern: RegExp | undefined;
 
   /**
    * Whether the registry holds no extension.
@@ -73,6 +87,15 @@ export class ExtensionRegistry {
    */
   public get isEmpty(): boolean {
     return !this.extensions.length;
+  }
+
+  /**
+   * The extensions giving a function to the elements, in the order they are given.
+   *
+   * @returns The functions of each, with the name of the extension.
+   */
+  public get elementExtensions(): readonly ExtensionElementEntry[] {
+    return this._elementExtensions;
   }
 
   /**
@@ -96,6 +119,17 @@ export class ExtensionRegistry {
     for (let i = 0; i < extensions.length; i++) {
       this._register(extensions[i]);
     }
+  }
+
+  /**
+   * Finds the name an extension reserves at the start of the name of an attribute, whatever its case: the name alone, or
+   * followed by a `.` (`tip`, `tip.title`).
+   *
+   * @param name - The name of the attribute, as written.
+   * @returns The start of the name that is the reserved one, as written, `undefined` when no extension reserves it.
+   */
+  public findReservedAttributeName(name: string): string | undefined {
+    return this._attributeNamePattern?.exec(name)?.[0];
   }
 
   /**
@@ -316,12 +350,53 @@ export class ExtensionRegistry {
     }
 
     this._registerKinds(extension);
+    this._registerElement(extension);
     for (const imports of [extension.runtimeImports?.client, extension.runtimeImports?.server]) {
       for (let i = 0; i < (imports?.length ?? 0); i++) {
         if (!imports![i].module) {
           throw new Error(`Extension "${name}" imports helpers from no module: runtimeImports takes entries as { module: '@acme/fake/runtime', names: ['_shout'] }`);
         }
       }
+    }
+  }
+
+  /**
+   * Registers what an extension adds to the elements: the attribute names it reserves, and its functions.
+   *
+   * @param extension - The extension.
+   * @throws When a name is not valid, or the compiler or an extension reserves it already.
+   */
+  private _registerElement(extension: CompilerExtension): void {
+    const { name, element } = extension;
+    if (!element) {
+      return;
+    }
+
+    const names = element.names ?? [];
+    for (let i = 0; i < names.length; i++) {
+      const attribute = names[i];
+      if (!/^[a-z][a-z0-9-]*$/.test(attribute)) {
+        throw new Error(`Extension "${name}" reserves the attribute "${attribute}": a name is written with lower case letters, digits and -, starting with a letter, e.g. element: { names: ['tip'] }, which reserves tip and tip.title`);
+      }
+
+      if (BUILTIN_ATTRIBUTE_NAMES.includes(attribute)) {
+        throw new Error(`Extension "${name}" reserves the attribute "${attribute}", which the compiler uses already: name it another way, e.g. my${attribute}`);
+      }
+
+      const other = this._attributeNames.get(attribute);
+      if (other !== undefined) {
+        throw new Error(`Extension "${name}" reserves the attribute "${attribute}", which the extension "${other}" reserves already: an attribute belongs to one extension`);
+      }
+
+      this._attributeNames.set(attribute, name);
+    }
+
+    if (names.length) {
+      this._attributeNamePattern = new RegExp(`^(?:${[...this._attributeNames.keys()].join('|')})(?=\\.|$)`, 'i');
+    }
+
+    if (element.attributes || element.content) {
+      this._elementExtensions.push({ extension: name, attributes: element.attributes, content: element.content });
     }
   }
 

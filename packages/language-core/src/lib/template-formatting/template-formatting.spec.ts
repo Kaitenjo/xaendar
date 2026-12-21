@@ -1,5 +1,6 @@
 import { createRegistry } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
+import { i18nExtension } from '@xaendar/i18n/compiler';
 import { describe, expect, it } from 'vitest';
 import { getTemplateFormatting } from './template-formatting';
 
@@ -12,9 +13,10 @@ describe('getTemplateFormatting', () => {
     expect(getTemplateFormatting(source, options)).toEqual({ span: { start: 0, end: source.length }, newText: '<div>\n  <p>{ name }</p>\n</div>\n' });
   });
 
-  it('keeps the i18n markers as they are written', () => {
+  it('keeps the i18n markers as they are written, whether the extension of the package is registered or not', () => {
     const source = '<button   i18n.title="The title@@t"  title="Close" i18n="a | b @@c">Go</button>';
 
+    expect(getTemplateFormatting(source, options, createRegistry([i18nExtension]))).toEqual({ span: { start: 0, end: source.length }, newText: '<button i18n.title="The title@@t" title="Close" i18n="a | b @@c">Go</button>\n' });
     expect(getTemplateFormatting(source, options)).toEqual({ span: { start: 0, end: source.length }, newText: '<button i18n.title="The title@@t" title="Close" i18n="a | b @@c">Go</button>\n' });
   });
 

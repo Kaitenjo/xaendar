@@ -1,12 +1,11 @@
-import type { ASTNode } from '../../parser/types/ast.type';
-import type { I18nMarker } from '../../parser/types/i18n-marker.type';
-import { ASTNodeType } from '../../parser/types/node.enum';
-import type { ElementNode } from '../../parser/types/nodes/element-node.type';
-import { walkTemplate } from '../../utils/template-walker/template-walker.utils';
+import { ASTNodeType, walkTemplate, type ASTNode, type ElementNode, type ExtensionRegistry } from '@xaendar/compiler/extension';
+import type { I18nAttributeMarker } from '../../types/i18n-attribute-marker.type';
+import type { I18nMarker } from '../../types/i18n-marker.type';
+import type { I18nMessage } from '../../types/i18n-message.type';
+import type { I18nPlaceholder } from '../../types/i18n-placeholder.type';
 import { digest } from '../digest/digest.utils';
+import { getI18nData } from '../i18n-data/i18n-data.utils';
 import { escapeMessageText, getExpressionKey, getPlaceholderBase, tidyMessageText } from '../message-text/message-text.utils';
-import type { I18nMessage } from '../types/i18n-message.type';
-import type { I18nPlaceholder } from '../types/i18n-placeholder.type';
 
 /**
  * The separator of the meaning and the text of a message in what its id is the digest of: a character the text of a
@@ -34,11 +33,13 @@ const MEANING_SEPARATOR = '\u241F';
  * separator when it has one: the description does not enter it.
  *
  * @param ast - The top-level nodes of the template, as the parser gives them.
+ * @param registry - The extensions the template was parsed with, which tell what the nodes of an extension hold: without
+ *   it the content of a block of another extension is not walked.
  * @returns The messages, in the order they are written.
  */
-export function extractMessages(ast: readonly ASTNode[]): I18nMessage[] {
+export function extractMessages(ast: readonly ASTNode[], registry?: ExtensionRegistry): I18nMessage[] {
   const messages = new Array<I18nMessage>();
-  walkTemplate(ast, [], { element: node => extractElementMessages(node, messages) });
+  walkTemplate(ast, [], { element: node => extractElementMessages(node, messages) }, false, registry);
   return messages;
 }
 
@@ -73,7 +74,7 @@ export function findConflictingMessages(messages: readonly I18nMessage[]): strin
  * @param messages - The messages found so far.
  */
 function extractElementMessages(element: ElementNode, messages: I18nMessage[]): void {
-  const { i18n, i18nAttributes } = element;
+  const { i18n, i18nAttributes } = getI18nData(element) ?? {};
   if (!i18n && !i18nAttributes) {
     return;
   }
@@ -82,7 +83,7 @@ function extractElementMessages(element: ElementNode, messages: I18nMessage[]): 
   const markers = [...(i18n ? [i18n] : []), ...(i18nAttributes ?? [])].sort((a, b) => a.span.start - b.span.start);
   for (let i = 0; i < markers.length; i++) {
     const marker = markers[i];
-    messages.push(marker === i18n ? extractTextMessage(element, marker) : extractAttributeMessage(element, marker as NonNullable<ElementNode['i18nAttributes']>[number]));
+    messages.push(marker === i18n ? extractTextMessage(element, marker) : extractAttributeMessage(element, marker as I18nAttributeMarker));
   }
 }
 
@@ -106,7 +107,7 @@ function extractTextMessage(element: ElementNode, marker: I18nMarker): I18nMessa
  * @param marker - Its `i18n.<attribute>` marker.
  * @returns The message.
  */
-function extractAttributeMessage(element: ElementNode, marker: NonNullable<ElementNode['i18nAttributes']>[number]): I18nMessage {
+function extractAttributeMessage(element: ElementNode, marker: I18nAttributeMarker): I18nMessage {
   const key = marker.attribute.toLowerCase();
   // The parser ensured it: the element writes a static attribute with a value, a letter's case aside
   const { value } = element.attributes.find(({ name, attribute }) => (attribute ?? name).toLowerCase() === key)!;

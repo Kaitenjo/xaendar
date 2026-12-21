@@ -1,0 +1,132 @@
+import { clearCompilerExtensionsCache } from '@xaendar/compiler';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import type { PluginContext } from 'rolldown';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
+import type { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
+import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { toPosixPath } from '../../utils/path/path.utils';
+import { createConfigHook } from '../config/config';
+import { createLoadHook } from '../load/load';
+import { createTemplateModuleSpecifier } from '../plugin-utils/plugin.utils';
+
+/**
+ * Temporary directory holding the fixture projects.
+ */
+let root: string;
+
+/**
+ * A template with the markers of the messages, and the same one without them.
+ */
+const MARKED = '<h1 i18n="Greeting@@home.greeting">Hello, { 1 + 1 }!</h1><button i18n.title="Close it" title="Close" type="button">Go <b>on</b></button>';
+const PLAIN = '<h1>Hello, { 1 + 1 }!</h1><button title="Close" type="button">Go <b>on</b></button>';
+
+/**
+ * Writes some files under the temporary directory, as JSON when they are not strings.
+ *
+ * @param files - The content of each file, by path relative to the temporary directory.
+ */
+function write(files: Record<string, unknown>): void {
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(`${root}/${path}`), { recursive: true });
+    writeFileSync(`${root}/${path}`, typeof content === 'string' ? content : JSON.stringify(content));
+  }
+}
+
+beforeAll(() => {
+  root = toPosixPath(realpathSync.native(mkdtempSync(join(tmpdir(), 'xaendar-plugin-i18n-'))));
+  write({
+    // A project depending on the package: installing it is enough, its package.json declares the module of its extension
+    'app/package.json': { name: 'app', dependencies: { '@xaendar/i18n': '^1.0.0' } },
+    'app/src/foo.xd.component.html': MARKED,
+    // The module is the real extension, built from the sources of the repository here
+    'app/node_modules/@xaendar/i18n/package.json': { name: '@xaendar/i18n', version: '1.0.0', xaendar: { compilerExtension: './compiler.js' } },
+    'app/node_modules/@xaendar/i18n/compiler.js': 'export { default } from \'@xaendar/i18n/compiler\';\n',
+    // The same template in a project that does not depend on it
+    'without/package.json': { name: 'without' },
+    'without/src/foo.xd.component.html': MARKED,
+    'plain/package.json': { name: 'plain' },
+    'plain/src/foo.xd.component.html': PLAIN
+  });
+});
+
+afterEach(() => {
+  clearCompilerExtensionsCache();
+  vi.restoreAllMocks();
+});
+
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+/**
+ * Builds the state of the plugin of a project.
+ *
+ * @param project - The folder of the project, which the commands run from.
+ * @param template - The template of its component.
+ * @returns The state.
+ */
+function createState(project: string, template: string): XaendarPluginState {
+  vi.spyOn(process, 'cwd').mockReturnValue(`${root}/${project}`);
+  const read = (path: string) => (path === `${root}/${project}/src/foo.xd.component.html` ? template : undefined);
+  return {
+    host: { fileExists: (path: string) => read(path) !== undefined, readFile: read } as unknown as NodeCompilerHost,
+    compilerOptions: {},
+    projectFileNames: [],
+    customElements: [],
+    strictEvents: true,
+    security: {},
+    styles: [],
+    minifyStyles: false,
+    isBuild: false,
+    root: `${root}/${project}`,
+    staticReport: false,
+    logInfo: vi.fn(),
+    setLogger: vi.fn(),
+    logError: vi.fn(),
+    strategies: { client: CLIENT_STRATEGY, server: SERVER_STRATEGY },
+    compilerExtensionNames: []
+  };
+}
+
+/**
+ * Runs the `config` hook of Vite, which loads the extensions, then loads the template as the plugin does.
+ *
+ * @param project - The folder of the project.
+ * @param template - The template of its component.
+ * @param consumer - The environment: the browser or the server.
+ * @returns The code of the module of the template, and the state.
+ */
+async function build(project: string, template: string, consumer: 'client' | 'server'): Promise<{ code: string, state: XaendarPluginState }> {
+  const state = createState(project, template);
+  await (createConfigHook(state) as unknown as (config: object, env: { mode: string }) => Promise<unknown>)({}, { mode: 'development' });
+  const ctx = { addWatchFile: vi.fn(), error: (message: string) => { throw new Error(message); }, warn: vi.fn(), environment: { name: consumer === 'client' ? 'client' : 'ssr', config: { consumer } } } as unknown as PluginContext;
+  const id = `\0${createTemplateModuleSpecifier(`${root}/${project}/src/foo.xd.component.html`, [])}`;
+  const result = await createLoadHook(state).call(ctx, id, { rawId: id, attributes: {} }) as { code: string };
+  return { code: result.code, state };
+}
+
+describe('the i18n extension of a project depending on @xaendar/i18n', () => {
+  it.each(['client', 'server'] as const)('compiles the markers for the %s as the template without them', async consumer => {
+    const { code, state } = await build('app', MARKED, consumer);
+    const expected = await build('plain', PLAIN, consumer);
+
+    expect(state.extensions?.sources.map(({ extension, package: name }) => [extension, name])).toEqual([['@xaendar/i18n', '@xaendar/i18n']]);
+    expect(code).toBe(expected.code);
+    expect(code).not.toContain('i18n');
+  });
+
+  it('fails the build of a template with a marker the extension rejects, naming the marker', async () => {
+    await expect(build('app', '<p i18n.title>Hello</p>', 'client')).rejects.toThrow('i18n.title marks the attribute title, which <p> does not write');
+  });
+
+  it('writes the same attributes as any other without the package, a marker the extension rejects included', async () => {
+    const { code } = await build('without', MARKED, 'client');
+
+    expect(code).toContain("'i18n', 'Greeting@@home.greeting'");
+    expect(code).toContain("'i18n.title', 'Close it'");
+    await expect(build('without', '<p i18n.title>Hello</p>', 'client')).resolves.toBeDefined();
+  });
+});

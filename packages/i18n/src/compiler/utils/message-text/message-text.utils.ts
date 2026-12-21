@@ -1,4 +1,4 @@
-import { IDENTIFIER, trimAsciiWhitespace } from '../../lexer/utils/chars/chars.utils';
+import { IDENTIFIER, trimAsciiWhitespace } from '@xaendar/compiler/extension';
 
 /**
  * A chain of members, `a.b.c`, or the call with no arguments of one, `a.b()`, whitespace removed: the expressions a

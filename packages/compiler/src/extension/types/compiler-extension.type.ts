@@ -1,6 +1,7 @@
 import type { Dictionary } from '@xaendar/types';
 import type { ExtensionClientGeneratorFunction } from './extension-client-generator-function.type';
 import type { ExtensionEditor } from './extension-editor.type';
+import type { ExtensionElement } from './extension-element.type';
 import type { ExtensionLexer } from './extension-lexer.type';
 import type { ExtensionParserFunction } from './extension-parser-function.type';
 import type { ExtensionRuntimeImports } from './extension-runtime-imports.type';
@@ -40,6 +41,10 @@ export type CompilerExtension = {
    * generic parser.
    */
   parser?: Dictionary<string, ExtensionParserFunction>;
+  /**
+   * The attributes it reserves on the elements, and what it checks of their content.
+   */
+  element?: ExtensionElement;
   /**
    * What type-checks each kind of node, by kind.
    */

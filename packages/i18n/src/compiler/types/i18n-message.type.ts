@@ -1,4 +1,4 @@
-import type { Span } from '../../types/span.type';
+import type { Span } from '@xaendar/compiler/extension';
 import type { I18nPlaceholder } from './i18n-placeholder.type';
 
 /**

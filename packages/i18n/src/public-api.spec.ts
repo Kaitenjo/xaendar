@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build, type Rolldown } from 'vite';
 import { describe, expect, it } from 'vitest';
@@ -37,5 +38,39 @@ describe('the bundle of @xaendar/i18n', () => {
     const code = await bundle(`import {} from '@xaendar/i18n'; console.log(1);`);
 
     expect(code).not.toContain('getCanonicalLocales');
+  });
+});
+
+describe('the main entry of @xaendar/i18n', () => {
+  it('imports nothing of the compiler, which only the entry for Node needs', async () => {
+    const code = await bundle(`import { formatNumber, locale, setLocale, formatDate } from '@xaendar/i18n'; console.log(formatNumber(1), locale(), setLocale, formatDate);`);
+
+    expect(code).not.toContain('@xaendar/compiler');
+    expect(code).not.toContain('extractMessages');
+    expect(code).not.toContain('defineExtension');
+  });
+
+  it('has no file of the sources of the compiler entry among the modules it reaches', () => {
+    const imports = /from\s+['"]([^'"]+)['"]/g;
+    const reached = new Set<string>();
+    const visit = (file: string): void => {
+      if (reached.has(file)) {
+        return;
+      }
+
+      reached.add(file);
+      for (const [, specifier] of readFileSync(file, 'utf-8').matchAll(imports)) {
+        if (specifier.startsWith('.')) {
+          visit(`${resolve(file, '..', specifier)}.ts`);
+        } else {
+          expect(specifier).not.toMatch(/^@xaendar\/(compiler|i18n\/compiler)/);
+        }
+      }
+    };
+
+    visit(resolve(import.meta.dirname, 'public-api.ts'));
+
+    expect([...reached].some(file => file.includes('/compiler/'))).toBe(false);
+    expect(reached.size).toBeGreaterThan(5);
   });
 });

@@ -1,5 +1,6 @@
 import { createRegistry } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
+import { i18nExtension } from '@xaendar/i18n/compiler';
 import { createSourceFile, type Diagnostic, DiagnosticCategory, type LanguageService, ScriptTarget } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { analyzeTemplate } from '../template-analysis/template-analysis';
@@ -36,16 +37,24 @@ describe('getTemplateDiagnostics of an exportparts', () => {
 });
 
 describe('getTemplateDiagnostics of the i18n markers', () => {
-  it('reports nothing for the markers, which are no attributes nor inputs of the elements', async () => {
+  const registry = createRegistry([i18nExtension]);
+  const diagnoseWith = async (source: string, extensions?: typeof registry) => getTemplateDiagnostics(await project.analyze(source, extensions)).map(({ span, message, category }): [text: string, message: string, category: DiagnosticCategory] => [source.slice(span.start, span.end), message, category]);
+
+  it('reports nothing for the markers of the extension, which are no attributes nor inputs of the elements', async () => {
     const source = '@import { Child } from \'./child\';\n<my-child label="a" i18n.title="The title" title="x" i18n="d@@id">Hello, { title }!</my-child>\n<button i18n.title title="Close" i18n>Go <b>on</b></button>';
 
-    expect(await diagnose(source)).toEqual([]);
+    expect(await diagnoseWith(source, registry)).toEqual([]);
   }, TIMEOUT);
 
-  it('reports a marker the parser rejects on the marker', async () => {
-    expect(await diagnose('<p i18n.title>Hello</p>')).toEqual([
+  it('reports a marker the extension rejects on the marker', async () => {
+    expect(await diagnoseWith('<p i18n.title>Hello</p>', registry)).toEqual([
       ['i18n.title', expect.stringContaining('i18n.title marks the attribute title, which <p> does not write'), DiagnosticCategory.Error]
     ]);
+  }, TIMEOUT);
+
+  it('reads the same attributes as ordinary ones without the extension', async () => {
+    expect(await diagnoseWith('<p i18n.title>Hello</p><h1 i18n="a@@b">Hi</h1>')).toEqual([]);
+    expect(await diagnoseWith('@import { Child } from \'./child\';\n<my-child label="a" i18n="x"></my-child>')).toEqual([]);
   }, TIMEOUT);
 });
 

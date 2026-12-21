@@ -56,5 +56,10 @@ export type XaendarPackageJson = PackageJson & {
      * library in `xaendar.json`. Read only with `library`.
      */
     entries?: Record<string, string>;
+    /**
+     * The module of the compiler extension the package provides, as a path of the published package
+     * (`./dist/compiler.js`): the build copies it to the `package.json` it writes, where the compiler reads it.
+     */
+    compilerExtension?: string;
   };
 };

@@ -319,10 +319,10 @@ handled with SSR, type-checking of the parameters of each message by the languag
 - `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
   `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
 
-**Steps.** (Steps 1 and 2 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the `i18n` attributes in the compiler. The guide page waits for step 9.)
+**Steps.** (Steps 1 and 2 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the `i18n` attributes, since step 3(d) in the compiler extension of `@xaendar/i18n`. The guide page waits for step 9.)
 
 1. ~~`@xaendar/i18n` with the formatters and the `locale` signal~~ (useful before any translation).
-2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~
+2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~ (done in the compiler, moved into `@xaendar/i18n/compiler` by step 3(d))
 3. Extensible compiler (see below): extensions registering their own lexer, parser, type-check and client and server
    generator behavior, found in the dependencies of the project; the `i18n` attribute of step 2 moves into the
    extension of `@xaendar/i18n`.
@@ -419,9 +419,23 @@ all its stages.
   `editor.definition` and `editor.semanticTokens` (new in `ExtensionEditor`), each wrapped so that a throwing one is
   logged once and skipped. Left to (d) and (e): the `i18n` extension, the rules of writing an extension, the plugin and
   the guide.
+  **(d) done:** the `i18n` attribute is out of the compiler, which keeps no i18n rule, no `ElementNode.i18n` and no
+  `public-api.ts` export of it: `i18n` is again an ordinary attribute, and the name an input may have, for whoever does
+  not install `@xaendar/i18n`. The API grew by one table, `CompilerExtension.element` (`ExtensionElement`): `names`
+  reserves attribute names (read in lower case by the parser, unique among the extensions and the compiler's), `attributes`
+  takes them out of the attributes of an element once all are read and returns the data it keeps, stored in
+  `ElementNode.extensions[<extension>]` (`getElementData<T>`), and `content` checks the content of the elements that kept
+  data once their children are parsed. `@xaendar/i18n/compiler` (built to `dist/compiler.js`, declared by
+  `"xaendar": { "compilerExtension": "./dist/compiler.js" }`, an optional peer of `@xaendar/compiler`) holds `i18nExtension`
+  (`defineExtension`, default export), `extractMessages(ast, registry?)`, `findConflictingMessages` and the types of the
+  messages, with the code and the specs of step 2 moved there; the generated code, the messages and the errors are the
+  same when the extension is registered, for the browser and the server. The editor adds nothing for `i18n` (no keyword
+  of the core ever listed it). Left to (e): the rules of writing an extension, the guide, and the plugin skills.
 
-**Step 2: done.** The parser takes `i18n` and `i18n.<attribute>` out of the attributes into `ElementNode.i18n` and
-`ElementNode.i18nAttributes` (`I18nMarker`: meaning, description, id, span), validated (written once, static, not in a
+**Step 2: done.** (Written for the compiler; step 3(d) moved all of it into the extension of `@xaendar/i18n`
+(`@xaendar/i18n/compiler`): the compiler has none of it, the data of the markers is `ElementNode.extensions['@xaendar/i18n']`.)
+The parser takes `i18n` and `i18n.<attribute>` out of the attributes into the markers of the element (`I18nMarker`:
+meaning, description, id, span), validated (written once, static, not in a
 branch, not on a `<template>`, in lower case; content with text and only text, interpolations and unmarked elements
 without structural directives; the attribute of `i18n.x` written statically with a value), so the generated code and the
 type-check are those of the template without the markers. `extractMessages(ast)` gives each message its text in the

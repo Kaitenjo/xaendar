@@ -1,16 +1,28 @@
+import { parseTemplate } from '@xaendar/compiler';
+import { createRegistry } from '@xaendar/compiler/extension';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { describe, expect, it } from 'vitest';
-import { Lexer } from '../../lexer/lexer/lexer';
-import { Parser } from '../../parser/parser/parser';
+import { i18nExtension } from '../../constants/i18n-extension.constant';
+import type { I18nMessage } from '../../types/i18n-message.type';
 import { digest } from '../digest/digest.utils';
-import type { I18nMessage } from '../types/i18n-message.type';
 import { extractMessages, findConflictingMessages } from './message-extraction.utils';
 
-const extract = (template: string) => extractMessages(new Parser(template, new Lexer(template).tokenize()).parse());
+const registry = createRegistry([i18nExtension]);
+const extract = (template: string) => extractMessages(parseTemplate(template, registry));
 const texts = (template: string) => extract(template).map(({ text }) => text);
 
 describe('extractMessages', () => {
   it('extracts nothing from a template with no marker', () => {
     expect(extract('<h1>Hello</h1> @if (a()) { <p title="x">b</p> }')).toEqual([]);
+  });
+
+  it('walks the blocks of the other extensions as their registry says', () => {
+    const template = '@shout (name) { <h1 i18n>Hello</h1> } @other { <p i18n.title title="Bye">x</p> }';
+    const both = createRegistry([i18nExtension, fakeExtension]);
+    const hiding = createRegistry([i18nExtension, { ...fakeExtension, walk: { shout: () => ({ expressions: [], scopes: [] }) } }]);
+
+    expect(extractMessages(parseTemplate(template, both), both).map(({ text }) => text)).toEqual(['Hello', 'Bye']);
+    expect(extractMessages(parseTemplate(template, hiding), hiding)).toEqual([]);
   });
 
   it('extracts the message of the content of an element', () => {

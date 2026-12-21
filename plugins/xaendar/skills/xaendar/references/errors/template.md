@@ -528,52 +528,52 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] <h1> is marked with i18n but holds no text: a message is a text, which interpolations and elements may be written in, e.g. <h1 i18n>Hello, { name() }!</h1>`
 
-- **Cause:** An element with the `i18n` attribute whose content holds no text with a character other than whitespace: it is empty, or holds only interpolations and elements without text.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). An element with the `i18n` attribute whose content holds no text with a character other than whitespace: it is empty, or holds only interpolations and elements without text.
 - **Fix:** Write the text of the message, with the interpolations and the elements inside it, or remove `i18n`. To translate an attribute write `i18n.title` instead.
 
 ### `[Parser] A message holds only text, interpolations and elements: a block, a @let, a @render or a <template> cannot be written inside <p>, marked with i18n. Mark the content of each branch apart, e.g. @if (done()) { <span i18n>Done</span> }`
 
-- **Cause:** An element with `i18n` holding, at any depth, a block (`@if`, `@for`, `@switch`, `@defer`…), a `@let`, a `@render` or a `<template>`: the translation of the message could not move it.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). An element with `i18n` holding, at any depth, a block (`@if`, `@for`, `@switch`, `@defer`…), a `@let`, a `@render` or a `<template>`: the translation of the message could not move it.
 - **Fix:** Mark the content of each branch with `i18n` apart, or write the text in the message and the block around the element.
 
 ### `[Parser] <b> cannot be marked with i18n inside the message of <p>: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only`
 
-- **Cause:** An element nested in a message carrying `i18n` or `i18n.<attribute>`. A nested element with a structural directive is rejected too (`<b> cannot apply a structural directive inside the message of <p>`).
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). An element nested in a message carrying `i18n` or `i18n.<attribute>`. A nested element with a structural directive is rejected too (`<b> cannot apply a structural directive inside the message of <p>`).
 - **Fix:** Mark the outer element only, or mark each element apart.
 
 ### `[Parser] i18n.title marks the attribute title, which <button> does not write: add a static title="…", the text of the message, e.g. <button i18n.title title="Close">`
 
-- **Cause:** `i18n.<attribute>` on an element that writes no static attribute with that name, or writes it bound to an expression or without a value (`… whose value is bound to an expression`, `… whose value is missing`). A branch of a conditional binding does not count.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). `i18n.<attribute>` on an element that writes no static attribute with that name, or writes it bound to an expression or without a value (`… whose value is bound to an expression`, `… whose value is missing`). A branch of a conditional binding does not count.
 - **Fix:** Write the attribute statically with its text, `title="Close"`.
 
 ### `[Parser] "a b" is not a valid id of a message: write the id after @@ with letters, digits and _ . : - only, e.g. i18n="Greeting of the home page@@home.greeting"`
 
-- **Cause:** The text after the last `@@` of the value of `i18n` holds a character other than letters, digits, `_`, `.`, `:` and `-`.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). The text after the last `@@` of the value of `i18n` holds a character other than letters, digits, `_`, `.`, `:` and `-`.
 - **Fix:** Use an id made of those characters, or leave it out: the id is then a hash of the text.
 
 ### `[Parser] Attribute "i18n" is written more than once on <h1>`
 
-- **Cause:** `i18n` (or the same `i18n.<attribute>`, in any case) written twice on an element.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). `i18n` (or the same `i18n.<attribute>`, in any case) written twice on an element.
 - **Fix:** Write each marker once, with the whole value `meaning|description@@id`.
 
 ### `[Parser] i18n on <h1> must be static, e.g. i18n="description@@id": the message is the text of the template, a bound value is not known when it is compiled`
 
-- **Cause:** The value of `i18n` or `i18n.<attribute>` is bound to an expression (`i18n="{ x }"`).
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). The value of `i18n` or `i18n.<attribute>` is bound to an expression (`i18n="{ x }"`).
 - **Fix:** Write the value as a static text.
 
 ### `[Parser] i18n of <h1> cannot be written by a branch: a message is written as a static attribute of the element, e.g. <h1 i18n="description">`
 
-- **Cause:** `i18n` or `i18n.<attribute>` inside a conditional binding of the tag (`<h1 @if (a()) { i18n }>`, nested ones too).
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). `i18n` or `i18n.<attribute>` inside a conditional binding of the tag (`<h1 @if (a()) { i18n }>`, nested ones too).
 - **Fix:** Write it among the attributes of the tag, outside the conditional bindings.
 
 ### `[Parser] A <template> cannot be marked with i18n: a message is the content of an element, or one of its static attributes. Mark the elements inside the template, e.g. <h1 i18n>…</h1>`
 
-- **Cause:** `i18n` or `i18n.<attribute>` on a `<template>`, a standard one or one declaring a template.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). `i18n` or `i18n.<attribute>` on a `<template>`, a standard one or one declaring a template.
 - **Fix:** Mark the elements in its content.
 
 ### `[Parser] "I18N" is read by the parser of the browser in lower case, and a template names i18n so: write i18n`
 
-- **Cause:** `i18n` or `i18n.<attribute>` written with upper-case letters, as `class`, `style`, `part` and `attr.` are.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). `i18n` or `i18n.<attribute>` written with upper-case letters, as `class`, `style`, `part` and `attr.` are.
 - **Fix:** Write it in lower case.
 
 ### `[Generator] <my-list> cannot receive the template "row" as content: a structural directive is applied to it, whose content is a scope of its own. Apply the directive to an element wrapping it`

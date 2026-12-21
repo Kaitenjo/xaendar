@@ -200,6 +200,61 @@ describe('ExtensionRegistry', () => {
   });
 });
 
+describe('ExtensionRegistry of the attributes an extension reserves', () => {
+  const element = (names: readonly string[], name = 'a'): CompilerExtension => ({ name, apiVersion: 1, element: { names, attributes: () => undefined } });
+
+  it('finds the reserved name at the start of an attribute, alone or before a dot, in any case', () => {
+    const registry = createRegistry([element(['i18n', 'tip-x']), element(['hint'], 'b')]);
+
+    expect(registry.findReservedAttributeName('i18n')).toBe('i18n');
+    expect(registry.findReservedAttributeName('I18n.title')).toBe('I18n');
+    expect(registry.findReservedAttributeName('hint.a.b')).toBe('hint');
+    expect(registry.findReservedAttributeName('tip-x')).toBe('tip-x');
+  });
+
+  it('finds no name for an attribute that only starts like a reserved one', () => {
+    const registry = createRegistry([element(['i18n', 'tip'])]);
+
+    expect(registry.findReservedAttributeName('i18nx')).toBeUndefined();
+    expect(registry.findReservedAttributeName('x-i18n')).toBeUndefined();
+    expect(registry.findReservedAttributeName('tip-x')).toBeUndefined();
+    expect(registry.findReservedAttributeName('title')).toBeUndefined();
+  });
+
+  it('finds no name without an extension reserving one', () => {
+    expect(createRegistry([]).findReservedAttributeName('i18n')).toBeUndefined();
+    expect(createRegistry([block(), { name: 'b', apiVersion: 1, element: {} }]).findReservedAttributeName('i18n')).toBeUndefined();
+  });
+
+  it('lists the extensions giving a function to the elements, in order', () => {
+    const attributes = () => undefined;
+    const content = () => undefined;
+    const registry = createRegistry([
+      block(),
+      { name: 'b', apiVersion: 1, element: { names: ['x'] } },
+      { name: 'c', apiVersion: 1, element: { attributes } },
+      { name: 'd', apiVersion: 1, element: { content } }
+    ]);
+
+    expect(registry.elementExtensions).toEqual([{ extension: 'c', attributes, content: undefined }, { extension: 'd', attributes: undefined, content }]);
+    expect(createRegistry([]).elementExtensions).toEqual([]);
+  });
+
+  it.each([
+    ['a name in capitals', element(['I18n']), 'Extension "a" reserves the attribute "I18n": a name is written with lower case letters, digits and -, starting with a letter, e.g. element: { names: [\'tip\'] }, which reserves tip and tip.title'],
+    ['an empty name', element(['']), 'Extension "a" reserves the attribute ""'],
+    ['a name with a dot', element(['a.b']), 'Extension "a" reserves the attribute "a.b"'],
+    ['a name starting with a digit', element(['1a']), 'Extension "a" reserves the attribute "1a"'],
+    ['the name class', element(['class']), 'Extension "a" reserves the attribute "class", which the compiler uses already: name it another way, e.g. myclass']
+  ])('rejects %s', (_description, extension, message) => {
+    expect(() => createRegistry([extension])).toThrow(message);
+  });
+
+  it('rejects a name two extensions reserve, naming both', () => {
+    expect(() => createRegistry([element(['i18n']), element(['i18n'], 'b')])).toThrow('Extension "b" reserves the attribute "i18n", which the extension "a" reserves already: an attribute belongs to one extension');
+  });
+});
+
 describe('ExtensionRegistry of an extension saying less', () => {
   it('lists no helper and describes no keyword for an extension giving none', () => {
     const registry = createRegistry([block()]);

@@ -27,6 +27,11 @@ export type ViteConfigOptions = {
    * package extends in other modules, `protected` rather than `private`, which are no part of its API.
    */
   stripInternal?: boolean,
+  /**
+   * Whether the sources the package imports from a Node package of the repository (the compiler, reached through its
+   * `extension` entry) are type-checked with the types of Node, which they use: the package itself stays a browser one.
+   */
+  nodeTypes?: boolean,
 }
 
 /**
@@ -62,7 +67,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
         ...typeCheckFiles
       ],
       bundleTypes: true,
-      compilerOptions: options?.stripInternal ? { stripInternal: true } : undefined,
+      compilerOptions: options?.stripInternal || options?.nodeTypes ? { ...(options.stripInternal && { stripInternal: true }), ...(options.nodeTypes && { types: ['node'] }) } : undefined,
       outDirs: distDir,
       root: resolve(dirName, 'src'),
       afterDiagnostic(diagnostics) {
@@ -148,6 +153,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
         external: [
           '@xaendar/common',
           '@xaendar/compiler',
+          '@xaendar/compiler/extension',
           '@xaendar/core',
           '@xaendar/core/signals',
           '@xaendar/core/testing',
@@ -219,6 +225,17 @@ function createGeneratePackageJsonPlugin(dirName: string, fileName: string, outD
 
       if (peerDependencies && Object.keys(peerDependencies).length) {
         distPkg.peerDependencies = peerDependencies;
+        // A peer a package needs only for one of its entries (the compiler of `@xaendar/i18n/compiler`) is optional
+        if (pkg.peerDependenciesMeta) {
+          distPkg.peerDependenciesMeta = pkg.peerDependenciesMeta;
+        }
+      }
+
+      // The module of the compiler extension the package provides, a path of the published package (`./dist/compiler.js`):
+      // the compiler finds it from there (see `findCompilerExtensionEntries`)
+      const { compilerExtension } = (pkg as { xaendar?: { compilerExtension?: string } }).xaendar ?? {};
+      if (compilerExtension) {
+        distPkg.xaendar = { compilerExtension };
       }
 
       if (dependencies && Object.keys(dependencies).length) {
