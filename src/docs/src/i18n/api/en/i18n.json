@@ -110,6 +110,30 @@
       }
     }
   },
+  "msg": {
+    "summary": "Marks a message of the code: the text of a template literal, which the build of a locale replaces with its translation.",
+    "description": "<p>Written as the tag of a template literal, <code>msg`Hello, ${name}!`</code> is the text with the values written in (<code>null</code> and <code>undefined</code> as an empty text, any other value with <code>String</code>), so a program works without any build step. With the <code>i18n</code> option of the Vite plugin and a catalog, the build replaces the whole expression with the translation, a template literal of the language of the build: the bundle holds that language and no call of <code>msg</code>. It never reads the <a href=\"/en/reference/api/i18n/locale\"><code>locale</code></a> signal.</p><p>The text is exact: its whitespace is not collapsed or trimmed, as the one of a template is. A message is only a text with its interpolations: a plural or a select is written with <a href=\"/en/reference/api/i18n/pluralCategory\"><code>pluralCategory</code></a>, each form a message. Called with an object, <code>msg</code> returns the tag with the options of the message.</p>",
+    "members": {
+      "strings": "<p>The texts of the template literal.</p>",
+      "values": "<p>Its interpolations.</p>",
+      "options": "<p>The id, the meaning and the description of the message: texts written in the code, never variables.</p>"
+    },
+    "usage": {
+      "messages": {
+        "title": "Messages in code",
+        "body": "<p>The catalogs hold the messages of the templates and the ones of the code in one format: <code>{name}</code> for an interpolation, named as in a template (<code>${user.name}</code> is <code>{user_name}</code>), and the escapes <code>\\\\</code>, <code>\\{</code>, <code>\\}</code> and <code>\\&lt;</code>. Without an <code>id</code>, the id is a digest of the meaning and the text, as for a template.</p>"
+      }
+    }
+  },
+  "MsgOptions": {
+    "summary": "The options of a message of the code: its id, its meaning and its description.",
+    "description": "<p>The object <code>msg</code> is called with. The build reads the options from the code, so each is a text written there, never a variable or an expression.</p>",
+    "members": {
+      "id": "<p>The id of the message in the catalogs (letters, digits, <code>_</code>, <code>.</code>, <code>:</code> and <code>-</code>). Without it the id is a digest of the text and the meaning, which changes with them.</p>",
+      "meaning": "<p>What the text means where it is used: it enters the id, so that the same text meaning different things is translated apart.</p>",
+      "description": "<p>A note for the translators, such as where the message is shown. It does not enter the id.</p>"
+    }
+  },
   "FormatOptions": {
     "summary": "The options of a formatter: the ones of its Intl formatter and a locale.",
     "description": "<p>Every formatter of <code>@xaendar/i18n</code> takes the options of the <code>Intl</code> formatter it builds, plus a <code>locale</code>.</p>",

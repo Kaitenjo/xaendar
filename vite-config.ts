@@ -161,6 +161,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
           '@xaendar/internals',
           '@xaendar/signals',
           '@xaendar/types',
+          'magic-string',
           'typescript'
         ]
       },

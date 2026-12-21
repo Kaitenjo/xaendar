@@ -284,6 +284,36 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The `i18n` option of `xaendarPlugin()` (`{ locale, catalog, missing }`) in a project that does not load the compiler extension of `@xaendar/i18n` (it is not in the dependencies of its `package.json`). The same check on the options of another extension reads `The options of the compiler extension "@acme/ext" are given and the project loads none of that name: add its package to the dependencies of the project, or list it in compilerExtensions of xaendar.json`.
 - **Fix:** Install `@xaendar/i18n` (or the package of the extension), or remove the option.
 
+### `Error: Extension "@acme/shout" gives a module transform that is not a function: write transformModule(module, context) { return undefined; }`
+
+- **Cause:** A compiler extension whose `transformModule` is not a function (the registry checks it when the project loads its extensions, as it does `transform`).
+- **Fix:** Write `transformModule(module, context) { … }` returning `{ code, map? }`, or `undefined` for a module it leaves alone.
+
+### `<file>.ts [Ln 3, Col 14] - msg marks the text of a template literal, as a tag: write msg`Hello, ${name}!` or msg({ id: 'greeting' })`Hello, ${name}!`, never call it with a string nor use it as a value`
+
+- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin given, a module imports `msg` from `@xaendar/i18n` and uses it as a function of a string (`msg('Hello')`), as a value (`const t = msg`) or with no text. The build reads the messages of the code without running it, so each `msg` is a tag of a template literal, or the call `msg({ … })` of one.
+- **Fix:** Write the text as a template literal: `` msg`Hello, ${name}!` ``.
+
+### `<file>.ts [Ln 3, Col 14] - A msg has no text to translate: write the words of the message in its template literal, e.g. msg`Hello, ${name}!`; a template literal of an interpolation only is the value itself`
+
+- **Cause:** A `msg` whose template literal has only interpolations, or nothing (`` msg`${count}` ``): there is nothing to translate.
+- **Fix:** Write the words of the message around the interpolations, or use the value alone.
+
+### `<file>.ts [Ln 3, Col 14] - A msg is written inside the interpolation of another: its text is part of the message of the outer one. Write the inner message in a variable first: const unit = msg`km`; msg`${unit}``
+
+- **Cause:** A `msg` inside the `${…}` of another `msg`.
+- **Fix:** Write the inner message in a variable first, as the error says.
+
+### `<file>.ts [Ln 3, Col 14] - The option id of msg is a text written in the code, 'like this', not a variable or an expression: the build reads it without running the code, as in msg({ id: 'greeting' })`Hello`
+
+- **Cause:** The options of `msg` (`id`, `meaning`, `description`) are read without running the code: each is a string literal, in an object literal with no spread, shorthand, method or computed name. Other errors of the same kind: `msg reads no option "x": its options are id, meaning, description`, `The option id of msg is written more than once`, `The option id of msg is an empty text: give it one, or leave it out`, `"a b" is not a valid id of a message: write it with letters, digits and _ . : - only`.
+- **Fix:** Write the option as a text in the code.
+
+### `<file>.ts [Ln 3, Col 14] - No translation of the message "greeting" in the catalog of "it": its text stays the one of the code. Add "greeting": "Hello" to it, translated`
+
+- **Cause:** The catalog of the `i18n` option has no translation for a message of the code (a warning by default, an error with `missing: 'error'`; the text of the code stays). The invalid translation of a message of the code is always an error, as for a template: `The translation of the message "greeting" in the catalog of "it" is not valid:` followed by the problems.
+- **Fix:** Add the translation to the catalog, with the same placeholders (`{name}`) as the message, or choose another `missing`.
+
 ## CLI
 
 ### `Tag <Widget> is not a valid custom element name. Custom element names must: …`

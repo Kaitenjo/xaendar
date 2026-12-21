@@ -3,6 +3,7 @@ import type { ExtensionClientGeneratorFunction } from './extension-client-genera
 import type { ExtensionEditor } from './extension-editor.type';
 import type { ExtensionElement } from './extension-element.type';
 import type { ExtensionLexer } from './extension-lexer.type';
+import type { ExtensionModuleTransformFunction } from './extension-module-transform-function.type';
 import type { ExtensionParserFunction } from './extension-parser-function.type';
 import type { ExtensionRuntimeImports } from './extension-runtime-imports.type';
 import type { ExtensionServerGeneratorFunction } from './extension-server-generator-function.type';
@@ -51,6 +52,12 @@ export type CompilerExtension = {
    * entry for the extension (`CompileOptions.extensionOptions`): the type-check and the editor never run it.
    */
   transform?: ExtensionTransformFunction;
+  /**
+   * Transforms the TypeScript and JavaScript modules of the project (never the templates) when the options of the build have
+   * an entry for the extension: the tool gives it the code and TypeScript, and takes back the new code with its source map.
+   * `@xaendar/i18n` replaces `msg` with it.
+   */
+  transformModule?: ExtensionModuleTransformFunction;
   /**
    * What type-checks each kind of node, by kind.
    */

@@ -5,10 +5,9 @@ import type { MessageSite } from '../types/message-site.type';
 import { readCatalogOptions } from '../utils/catalog-options/catalog-options.utils';
 import { orderBranches } from '../utils/i18n-block/i18n-block.utils';
 import { collectMessageSites, findMarkedAttribute } from '../utils/message-extraction/message-extraction.utils';
-import { parseMessage } from '../utils/message-parser/message-parser.utils';
 import { tidyMessageText } from '../utils/message-text/message-text.utils';
 import { buildTranslationNodes } from '../utils/translation-nodes/translation-nodes.utils';
-import { checkTranslation } from '../utils/translation/translation.utils';
+import { findTranslation, parseTranslation } from '../utils/translation-lookup/translation-lookup.utils';
 
 /**
  * Writes the messages of a template as a catalog translates them (the `transform` function of the extension, which runs
@@ -51,25 +50,10 @@ export const transformI18n: ExtensionTransformFunction = (ast, { options, report
       continue;
     }
 
-    const translation = Object.hasOwn(catalog, message.id) ? catalog[message.id] : undefined;
-    if (translation !== undefined && typeof translation !== 'string') {
-      throw new Error(`The translation of the message "${message.id}" is a text in the catalog of "${locale}": write it as one, "${message.id}": "${message.text}"`, { cause: message.span });
+    const translation = findTranslation(message, { locale, catalog, missing }, 'template', report);
+    if (translation !== undefined) {
+      translate(site, translation, locale);
     }
-
-    if (!translation) {
-      if (missing !== 'ignore') {
-        const text = `No translation of the message "${message.id}" in the catalog of "${locale}": ${missing === 'error' ? '' : 'its text stays the one of the template. '}Add "${message.id}": "${message.text}" to it, translated`;
-        if (missing === 'error') {
-          throw new Error(text, { cause: message.span });
-        }
-
-        report({ message: text, span: message.span });
-      }
-
-      continue;
-    }
-
-    translate(site, translation, locale);
   }
 
   return ast;
@@ -85,13 +69,7 @@ export const transformI18n: ExtensionTransformFunction = (ast, { options, report
  */
 function translate(site: MessageSite, translation: string, locale: I18nCatalogOptions['locale']): void {
   const { message, owner, nodes } = site;
-  const problems = checkTranslation(message.text, translation);
-  if (problems.length) {
-    const list = problems.map(({ message: problem, column }) => `- ${problem}${column === undefined ? '' : ` (column ${column})`}`).join('\n');
-    throw new Error(`The translation of the message "${message.id}" in the catalog of "${locale}" is not valid:\n${list}\nThe message is: ${message.text}\nIts translation is: ${translation}`, { cause: message.span });
-  }
-
-  const parsed = parseMessage(translation, message.id);
+  const parsed = parseTranslation(message, translation, locale);
   if (message.kind === 'attribute') {
     // The source holds no placeholder, so neither does the translation: its texts are the value
     findMarkedAttribute(owner as ElementNode, message.attribute!).value = tidyMessageText(parsed.map(node => (node as { value: string }).value).join(''));

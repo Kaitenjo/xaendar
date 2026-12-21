@@ -5,5 +5,7 @@ export { formatNumber } from './utils/format-number/format-number.utils';
 export { formatPercent } from './utils/format-percent/format-percent.utils';
 export { formatRelativeTime } from './utils/format-relative-time/format-relative-time.utils';
 export { locale, setLocale } from './utils/locale/locale.utils';
+export { msg } from './utils/msg/msg.utils';
 export { pluralCategory } from './utils/plural-category/plural-category.utils';
 export type { FormatOptions } from './types/format-options.type';
+export type { MsgOptions } from './types/msg-options.type';

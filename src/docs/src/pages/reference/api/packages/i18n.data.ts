@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { LANGUAGE_SWITCH, ORDER_SUMMARY, PLURAL } from './i18n.snippets';
+import { LANGUAGE_SWITCH, MESSAGES, ORDER_SUMMARY, PLURAL } from './i18n.snippets';
 
 /**
  * The symbols of `@xaendar/i18n`.
@@ -91,6 +91,32 @@ export const I18N_API: ApiPackage = {
         { name: 'options', group: 'parameters', signature: 'options?: FormatOptions<Intl.PluralRulesOptions>' }
       ],
       usage: [{ key: 'forms', snippets: [PLURAL] }]
+    },
+    {
+      name: 'msg',
+      kind: 'function',
+      signature: `function msg(strings: TemplateStringsArray, ...values: unknown[]): string;
+function msg(options: MsgOptions): (strings: TemplateStringsArray, ...values: unknown[]) => string;`,
+      members: [
+        { name: 'strings', group: 'parameters', signature: 'strings: TemplateStringsArray' },
+        { name: 'values', group: 'parameters', signature: '...values: unknown[]' },
+        { name: 'options', group: 'parameters', signature: 'options: MsgOptions' }
+      ],
+      usage: [{ key: 'messages', snippets: [MESSAGES] }]
+    },
+    {
+      name: 'MsgOptions',
+      kind: 'type',
+      signature: `type MsgOptions = {
+  id?: string;
+  meaning?: string;
+  description?: string;
+};`,
+      members: [
+        { name: 'id', group: 'options', signature: 'id?: string' },
+        { name: 'meaning', group: 'options', signature: 'meaning?: string' },
+        { name: 'description', group: 'options', signature: 'description?: string' }
+      ]
     },
     {
       name: 'FormatOptions',

@@ -1,4 +1,4 @@
-import { compile, ComponentMembers, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, TypeCheckResult } from '@xaendar/compiler';
+import { compile, ComponentMembers, type ExtensionModuleMap, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, TypeCheckResult } from '@xaendar/compiler';
 import { createShim, findExportName, getLanguageService, registerRealFile } from '@xaendar/language-core';
 import MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
@@ -15,14 +15,66 @@ import { clearStyleDependenciesForComponent, registerStyleDependency } from '../
 import { registerShim, removeShims } from '../../registry/shim-registry/shim-registry';
 import { registerTemplatePath, removeComponentPath } from '../../registry/template-registry/template-registry';
 import { registerTransformedFile } from '../../registry/transform-registry/transform-registry';
+import type { ModuleTransformResult } from '../../types/module-transform-result.type';
 import type { RenderRegistration } from '../../types/render-registration.type';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { resolvePosixPath } from '../../utils/path/path.utils';
+import { composeMaps, transformModules } from '../../utils/module-transform/module-transform.utils';
 import { collectProjectDependencies } from '../../utils/project-dependencies/project-dependencies.utils';
 import { reportTemplateDiagnostics } from '../../utils/template-type-check/template-type-check.utils';
 import { findWorkspaceLibrary } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, extractImportedComponentPaths, generateStaticModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate } from '../plugin-utils/plugin.utils';
+
+/**
+ * Vite plugin `transform` hook: the modules of the project go first through the module transforms of the compiler extensions
+ * the build gives options (`transformModule` of `CompilerExtension`: `@xaendar/i18n` replaces `msg` with its translation),
+ * then through the transform of the components below, given the code the extensions wrote; the two source maps are
+ * composed, so that the code maps back to the module as it is written. A build with no options for an extension does neither
+ * and is the one of the components alone.
+ *
+ * An error of an extension fails the build, naming the file, the line and the code; its warnings are warnings of Vite with
+ * the same.
+ *
+ * @param state - The shared plugin state (compiler host, project compiler options/file names, extensions and their options).
+ * @returns The `transform` hook handler.
+ */
+export function createTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
+  const transformComponent = createComponentTransformHook(state);
+  return async function transform(this, code, path, options) {
+    let module: ModuleTransformResult | undefined;
+    try {
+      // The server environment transforms the same module again: its warnings would be the browser's twice
+      const server = state.strategies[this.environment.config.consumer].server;
+      module = transformModules(state, code, path, message => { if (!server) { this.warn(message); } });
+    } catch (error) {
+      return this.error((error as Error).message);
+    }
+
+    if (!module) {
+      return transformComponent.call(this, code, path, options);
+    }
+
+    const result = await transformComponent.call(this, module.code, path, options);
+    if (typeof result === 'object' && result !== null && result.code !== undefined) {
+      const { map } = result;
+      // A component compiled to a module of static components has no map: it stays without
+      return { ...result, map: isMap(map) && map.mappings !== '' ? composeMaps([module.map, map as ExtensionModuleMap]) : map };
+    }
+
+    return { code: typeof result === 'string' ? result : module.code, map: module.map };
+  };
+}
+
+/**
+ * Tells whether the map a transform returned is a source map: an object, not the text of one, nor `null`.
+ *
+ * @param map - The `map` of the result of a transform.
+ * @returns `true` for a source map.
+ */
+function isMap(map: unknown): map is { mappings: string } {
+  return typeof map === 'object' && map !== null && typeof (map as { mappings?: unknown }).mappings === 'string';
+}
 
 /**
  * Vite plugin `transform` hook: for every Xaendar component declared in a `.xd.component.ts`
@@ -60,7 +112,7 @@ import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifi
  * @param state - The shared plugin state (compiler host, project compiler options/file names, logger).
  * @returns The `transform` hook handler.
  */
-export function createTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
+function createComponentTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
   return async function transform(this, code, componentPath) {
     // A virtual module of another plugin (`\0virtual:thing.ts`) is no file of the project
     if (componentPath.startsWith('\0')) {

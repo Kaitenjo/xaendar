@@ -38,6 +38,7 @@
   },
   "dependencies": {
     "@babel/core": "^8.1.7",
+    "@jridgewell/remapping": "^2.3.5",
     "@rolldown/plugin-babel": "^0.3.2",
     "commander": "^15.1.0",
     "entities": "^9.0.0",

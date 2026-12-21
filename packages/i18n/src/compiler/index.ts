@@ -17,6 +17,7 @@ export type { MessageBranch } from './types/message-branch.type';
 export type { MessageChoice } from './types/message-choice.type';
 export type { MessageNode } from './types/message-node.type';
 export type { TranslationProblem } from './types/translation-problem.type';
+export { extractCodeMessages } from './utils/code-messages/code-messages.utils';
 export { getI18nData } from './utils/i18n-data/i18n-data.utils';
 export { parseMessage } from './utils/message-parser/message-parser.utils';
 export { checkTranslation } from './utils/translation/translation.utils';

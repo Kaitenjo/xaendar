@@ -21586,6 +21586,10 @@ var ExtensionRegistry = class {
    */
   _transforms = new Array();
   /**
+   * The extensions giving a transform of the modules of the project.
+   */
+  _moduleTransforms = new Array();
+  /**
    * What reads the start of a name reserved by an extension, `undefined` while none is.
    */
   _attributeNamePattern;
@@ -21612,6 +21616,15 @@ var ExtensionRegistry = class {
    */
   get transforms() {
     return this._transforms;
+  }
+  /**
+   * The extensions giving a transform of the modules of the project (`CompilerExtension.transformModule`), in the order they
+   * are given.
+   *
+   * @returns The module transform of each, with the name of the extension.
+   */
+  get moduleTransforms() {
+    return this._moduleTransforms;
   }
   /**
    * The lexer states of the extensions, by qualified name (see `getExtensionStateName`).
@@ -21849,6 +21862,12 @@ var ExtensionRegistry = class {
         throw new Error(`Extension "${name}" gives a transform that is not a function: write transform(ast, context) { return ast; }`);
       }
       this._transforms.push({ extension: name, transform: extension.transform });
+    }
+    if (extension.transformModule !== void 0) {
+      if (typeof extension.transformModule !== "function") {
+        throw new Error(`Extension "${name}" gives a module transform that is not a function: write transformModule(module, context) { return undefined; }`);
+      }
+      this._moduleTransforms.push({ extension: name, transformModule: extension.transformModule });
     }
     for (const imports of [extension.runtimeImports?.client, extension.runtimeImports?.server]) {
       for (let i2 = 0; i2 < (imports?.length ?? 0); i2++) {

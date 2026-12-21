@@ -15,6 +15,7 @@ import type { ExtensionLexerStateFunction } from '../types/extension-lexer-state
 import type { ExtensionParserFunction } from '../types/extension-parser-function.type';
 import type { ExtensionRuntimeImport } from '../types/extension-runtime-import.type';
 import type { ExtensionServerGeneratorFunction } from '../types/extension-server-generator-function.type';
+import type { ExtensionModuleTransformEntry } from '../types/extension-module-transform-entry.type';
 import type { ExtensionTransformEntry } from '../types/extension-transform-entry.type';
 import type { ExtensionTypeCheckFunction } from '../types/extension-type-check-function.type';
 import type { ExtensionWalkFunction } from '../types/extension-walk-function.type';
@@ -81,6 +82,10 @@ export class ExtensionRegistry {
    */
   private readonly _transforms = new Array<ExtensionTransformEntry>();
   /**
+   * The extensions giving a transform of the modules of the project.
+   */
+  private readonly _moduleTransforms = new Array<ExtensionModuleTransformEntry>();
+  /**
    * What reads the start of a name reserved by an extension, `undefined` while none is.
    */
   private _attributeNamePattern: RegExp | undefined;
@@ -110,6 +115,16 @@ export class ExtensionRegistry {
    */
   public get transforms(): readonly ExtensionTransformEntry[] {
     return this._transforms;
+  }
+
+  /**
+   * The extensions giving a transform of the modules of the project (`CompilerExtension.transformModule`), in the order they
+   * are given.
+   *
+   * @returns The module transform of each, with the name of the extension.
+   */
+  public get moduleTransforms(): readonly ExtensionModuleTransformEntry[] {
+    return this._moduleTransforms;
   }
 
   /**
@@ -377,6 +392,14 @@ export class ExtensionRegistry {
       }
 
       this._transforms.push({ extension: name, transform: extension.transform });
+    }
+
+    if (extension.transformModule !== undefined) {
+      if (typeof extension.transformModule !== 'function') {
+        throw new Error(`Extension "${name}" gives a module transform that is not a function: write transformModule(module, context) { return undefined; }`);
+      }
+
+      this._moduleTransforms.push({ extension: name, transformModule: extension.transformModule });
     }
 
     for (const imports of [extension.runtimeImports?.client, extension.runtimeImports?.server]) {

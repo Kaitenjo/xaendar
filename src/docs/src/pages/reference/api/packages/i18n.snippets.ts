@@ -45,3 +45,20 @@ pluralCategory(2, { locale: 'en' }); // 'other'
 pluralCategory(3, { locale: 'ar' }); // 'few'
 pluralCategory(2, { locale: 'en', type: 'ordinal' }); // 'two': 2nd`
 };
+
+/**
+ * The snippet `messages.ts`, shown by the API reference of i18n.
+ */
+export const MESSAGES: SourceFile = {
+  name: 'messages.ts',
+  lang: 'ts',
+  code: `import { msg, pluralCategory } from '@xaendar/i18n';
+
+const title = msg\`Welcome back, \${user.name}!\`;
+
+// The id, the meaning and the description are texts written in the code
+const close = msg({ id: 'dialog.close', meaning: 'verb', description: 'Button closing the dialog' })\`Close\`;
+
+// A plural is written with pluralCategory, each form a message
+const items = pluralCategory(count) === 'one' ? msg\`One item\` : msg\`\${count} items\`;`
+};

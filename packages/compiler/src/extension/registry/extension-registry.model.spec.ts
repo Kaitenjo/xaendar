@@ -195,6 +195,10 @@ describe('ExtensionRegistry', () => {
       expect(() => createRegistry([block({ transform: 'no' as never })])).toThrow('Extension "a" gives a transform that is not a function: write transform(ast, context) { return ast; }');
     });
 
+    it('rejects a module transform that is not a function', () => {
+      expect(() => createRegistry([block({ transformModule: 'no' as never })])).toThrow('Extension "a" gives a module transform that is not a function: write transformModule(module, context) { return undefined; }');
+    });
+
     it('rejects two extensions of the same name', () => {
       expect(() => createRegistry([block(), block()])).toThrow('Two extensions are named "a": a project lists each extension once');
     });
@@ -341,5 +345,16 @@ describe('ExtensionRegistry of the transforms', () => {
 
     expect(registry.transforms).toEqual([{ extension: 'a', transform: first }, { extension: 'b', transform: second }]);
     expect(createRegistry([]).transforms).toEqual([]);
+  });
+});
+
+describe('ExtensionRegistry of the module transforms', () => {
+  it('lists the module transforms of the extensions that give one, in the order they are given, with their names', () => {
+    const first = () => undefined;
+    const second = () => undefined;
+    const registry = createRegistry([{ name: 'a', apiVersion: 1, transformModule: first }, { name: 'idle', apiVersion: 1 }, { name: 'b', apiVersion: 1, transformModule: second }]);
+
+    expect(registry.moduleTransforms).toEqual([{ extension: 'a', transformModule: first }, { extension: 'b', transformModule: second }]);
+    expect(createRegistry([]).moduleTransforms).toEqual([]);
   });
 });

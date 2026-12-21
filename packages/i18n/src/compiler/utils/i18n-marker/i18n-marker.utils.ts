@@ -7,6 +7,7 @@ import {
   type ExtensionElementContent,
   type Span
 } from '@xaendar/compiler/extension';
+import { MESSAGE_ID } from '../../constants/message-id.constant';
 import type { I18nAttributeMarker } from '../../types/i18n-attribute-marker.type';
 import type { I18nElementData } from '../../types/i18n-element-data.type';
 import type { I18nMarker } from '../../types/i18n-marker.type';
@@ -16,12 +17,6 @@ import { assertMessageNodes, holdsText } from '../message-content/message-conten
  * The prefix of the attribute marking the message an attribute of the element is: `i18n.title`.
  */
 const ATTRIBUTE_PREFIX = 'i18n.';
-
-/**
- * The characters of the id of a message, the text after the last `@@` of the value of an `i18n` attribute: it is the key
- * of the message in the catalogs, and the name of the entry of the translation tools.
- */
-const ID = /^[A-Za-z0-9_.:-]+$/;
 
 /**
  * Parses the value of an `i18n` or `i18n.<attribute>` attribute: `meaning|description@@id`, each part optional. The text
@@ -38,7 +33,7 @@ export function parseI18nValue(value: string, span: Span): I18nMarker {
   const at = value.lastIndexOf('@@');
   const head = at === -1 ? value : value.slice(0, at);
   const id = at === -1 ? '' : trimAsciiWhitespace(value.slice(at + 2));
-  if (id && !ID.test(id)) {
+  if (id && !MESSAGE_ID.test(id)) {
     throw new Error(`"${id}" is not a valid id of a message: write the id after @@ with letters, digits and _ . : - only, e.g. i18n="Greeting of the home page@@home.greeting"`, { cause: span });
   }
 

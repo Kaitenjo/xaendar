@@ -34,6 +34,16 @@ describe('the bundle of @xaendar/i18n', () => {
     }
   });
 
+  it('holds no msg until it is imported, and no locale code with it', async () => {
+    const unused = await bundle(`import { formatNumber } from '@xaendar/i18n'; console.log(formatNumber(1));`);
+    const used = await bundle(`import { msg } from '@xaendar/i18n'; console.log(msg\`Hello, \${1}!\`);`);
+
+    expect(unused).not.toContain('strings.raw');
+    expect(used).toContain('strings.raw');
+    expect(used).not.toContain('getCanonicalLocales');
+    expect(used).not.toContain('Intl.');
+  });
+
   it('holds no locale until a formatter or the signal is used', async () => {
     const code = await bundle(`import {} from '@xaendar/i18n'; console.log(1);`);
 

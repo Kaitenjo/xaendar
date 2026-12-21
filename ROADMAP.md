@@ -319,7 +319,7 @@ handled with SSR, type-checking of the parameters of each message by the languag
 - `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
   `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
 
-**Steps.** (Steps 1 to 4 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension. The i18n guide page waits for step 9.)
+**Steps.** (Steps 1 to 5 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension; the build-time translation of the templates and of `msg` in code. The i18n guide page waits for step 9.)
 
 1. ~~`@xaendar/i18n` with the formatters and the `locale` signal~~ (useful before any translation).
 2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~ (done in the compiler, moved into `@xaendar/i18n/compiler` by step 3(d))
@@ -328,7 +328,7 @@ handled with SSR, type-checking of the parameters of each message by the languag
    extension of `@xaendar/i18n`.~~ (done: parts (a) to (e) below, with the guide Writing a compiler extension)
 4. ~~compiler extension of `@xaendar/i18n`: `@plural`, `@select` parsed, type-checked, their ids and placeholders; both
    generators writing the source message.~~ (done, see "Step 4: done" below)
-5. compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.
+5. ~~compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.~~ (done: (a) the templates, (b) `msg` in code, see "Step 5 (a)" and "Step 5 (b): done" below)
 6. `xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations (`findConflictingMessages`).
 7. One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
    prerender and `server.ts` per locale, `xd new --i18n`.
@@ -486,6 +486,22 @@ empty one) follows `missing` (`'warning'` by default). `build-tools` takes the o
 (`extensionOptions['@xaendar/i18n']`; an error without the package) and shows the warnings once, from the browser's compile.
 Left to the steps after: `msg` in code (5b), `xd extract-i18n` and the `i18n` section of `xaendar.json` (6), the builds per
 locale, `lang`/`dir`, prerender and `server.ts` per locale (7).
+
+**Step 5 (b): done.** `msg` marks the messages of the code. `@xaendar/i18n` exports `msg` (the tag of a template literal, the
+text with the values written in; ``msg({ id, meaning, description })`…` `` gives the tag with the options, `MsgOptions`),
+which never reads the `locale` signal and is tree-shakeable. The compiler extension API got
+`CompilerExtension.transformModule(module, context)`, `module = { code, fileName }`, `context = { options, typescript,
+report(warning) }`, returning `{ code, map? }` or `undefined`: the host gives `typescript`, so an extension never imports it.
+`@xaendar/i18n/compiler` reads the `msg` of a module (`extractCodeMessages(code, fileName, typescript)`, `kind: 'code'`:
+imported by name, alias or namespace, shadowing checked, the options static texts, the same format of the catalogs and the same
+ids as the templates, the whitespace taken as written) and its `transformModule` replaces each with the translation of the
+catalog: a template literal when the placeholders keep the order of the source, else an arrow function called at once so that
+every expression is evaluated once, in the order written; a source map by `magic-string`. A missing translation follows
+`missing`. `build-tools` runs the module transforms of the extensions given options on the `.ts`/`.js` modules of the
+project (the warnings from the browser's environment only), composing the map with the one of the component transform
+(`@jridgewell/remapping`). Plurals and selects in code are not messages: code writes `pluralCategory`. Left to the steps
+after: `xd extract-i18n` (6, which reads the code with `extractCodeMessages` and reports its errors with the file and the
+line), the builds per locale (7).
 
 **Step 2: done.** (Written for the compiler; step 3(d) moved all of it into the extension of `@xaendar/i18n`
 (`@xaendar/i18n/compiler`): the compiler has none of it, the data of the markers is `ElementNode.extensions['@xaendar/i18n']`.)

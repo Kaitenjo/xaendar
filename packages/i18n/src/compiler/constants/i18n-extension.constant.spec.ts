@@ -1,6 +1,7 @@
 import { compile, createRegistry, formatTemplate, getKeywordContext, parseTemplate, type ContextCache, type ExtensionNode } from '@xaendar/compiler';
 import { compileWith } from '@xaendar/compiler/testing';
 import { compileServer } from '@xaendar/ssr-compiler';
+import * as typescript from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import { I18N_EXTENSION_NAME } from './i18n-extension-name.constant';
 import { i18nExtension } from './i18n-extension.constant';
@@ -119,3 +120,16 @@ describe('the @plural and @select blocks of i18nExtension', () => {
   });
 });
 
+describe('the module transform of i18nExtension', () => {
+  it('is listed by the registry for the tools transforming the modules of a project', () => {
+    expect(registry.moduleTransforms.map(({ extension }) => extension)).toEqual([I18N_EXTENSION_NAME]);
+  });
+
+  it('replaces the msg of a module as the catalog translates it, through the registry as a tool runs it', () => {
+    const [{ transformModule }] = registry.moduleTransforms;
+    const result = transformModule({ code: 'import { msg } from \'@xaendar/i18n\';\nexport const a = msg({ id: \'a\' })`Hello, ${name}!`;', fileName: 'a.ts' }, { options: { locale: 'it', catalog: { a: 'Ciao, {name}!' } }, typescript, report: vi.fn() });
+
+    expect(result?.code).toBe('import { msg } from \'@xaendar/i18n\';\nexport const a = `Ciao, ${name}!`;');
+    expect(result?.map).toMatchObject({ version: 3, sources: ['a.ts'] });
+  });
+});

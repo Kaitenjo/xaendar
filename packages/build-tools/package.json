@@ -14,6 +14,7 @@
     ".": "./src/public-api.ts"
   },
   "dependencies": {
+    "@jridgewell/remapping": "^2.3.5",
     "@xaendar/common": "1.5.2",
     "@xaendar/compiler": "1.5.2",
     "@xaendar/language-core": "1.5.2",

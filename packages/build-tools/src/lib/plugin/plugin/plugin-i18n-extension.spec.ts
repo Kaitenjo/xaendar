@@ -10,6 +10,7 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { createConfigHook } from '../config/config';
 import { createLoadHook } from '../load/load';
+import { createTransformHook } from '../transform/transform';
 import { createTemplateModuleSpecifier } from '../plugin-utils/plugin.utils';
 
 /**
@@ -210,5 +211,62 @@ describe('the i18n option of the plugin', () => {
 
     expect(withLocale.code).toBe(code);
     expect(withLocale.warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('the i18n option of the plugin for the messages in code', () => {
+  const MODULE = "import { msg } from '@xaendar/i18n';\nexport const title = msg({ id: 'title' })`Hello, ${name}!`;\nexport const close = msg({ id: 'close' })`Close`;\n";
+  const catalog = { title: 'Ciao, {name}!' };
+
+  /**
+   * Runs the `config` hook, then the `transform` hook of the plugin on a module of the project, in a build.
+   *
+   * @param project - The folder of the project.
+   * @param code - The code of the module, as the plugins before the transform give it.
+   * @param consumer - The environment: the browser or the server.
+   * @param i18n - The `i18n` option of the plugin, if any.
+   * @returns What the hook returned, and the warnings it gave Vite.
+   */
+  async function transform(project: string, code: string, consumer: 'client' | 'server', i18n?: Record<string, unknown>): Promise<{ result: unknown, warn: ReturnType<typeof vi.fn> }> {
+    const state = createState(project, PLAIN, i18n && { '@xaendar/i18n': i18n });
+    state.isBuild = true;
+    await (createConfigHook(state) as unknown as (config: object, env: { mode: string }) => Promise<unknown>)({}, { mode: 'production' });
+    const warn = vi.fn();
+    const ctx = { warn, error: (message: string) => { throw new Error(message); }, environment: { name: consumer === 'client' ? 'client' : 'ssr', config: { consumer } } } as unknown as PluginContext;
+    const path = `${root}/${project}/src/util.ts`;
+    const result = await createTransformHook(state).call(ctx as never, code, path, { moduleType: 'ts', rawId: path, attributes: {}, ssr: consumer === 'server' });
+    return { result, warn };
+  }
+
+  it.each(['client', 'server'] as const)('translates the messages of a module for the %s, with a map to the module', async consumer => {
+    const { result } = await transform('app', MODULE, consumer, { locale: 'it', catalog: { ...catalog, close: 'Chiudi' } });
+    const { code, map } = result as { code: string, map: { sources: string[], mappings: string } };
+
+    expect(code).toContain('export const title = `Ciao, ${name}!`;');
+    expect(code).toContain('export const close = `Chiudi`;');
+    expect(map.sources).toEqual([`${root}/app/src/util.ts`]);
+    expect(map.mappings).not.toBe('');
+  });
+
+  it('leaves a module as it is without the i18n option, and in a project not depending on the package', async () => {
+    for (const result of [(await transform('app', MODULE, 'client')).result, (await transform('plain', MODULE, 'client')).result]) {
+      expect((result as { code: string } | null)?.code ?? MODULE).toBe(MODULE);
+    }
+  });
+
+  it('warns about a message without a translation, naming the module and the line of the message, and keeps it', async () => {
+    const { result, warn } = await transform('app', MODULE, 'client', { locale: 'it', catalog });
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain(`${root}/app/src/util.ts\n[Ln 3, Col 22] - No translation of the message`);
+    expect((result as { code: string }).code).toContain("export const close = msg({ id: 'close' })`Close`;");
+  });
+
+  it('fails the build of a module with a msg the extension rejects, naming the module and the line', async () => {
+    await expect(transform('app', "import { msg } from '@xaendar/i18n';\nexport const x = msg('Hello');\n", 'client', { locale: 'it', catalog })).rejects.toThrow(`${root}/app/src/util.ts\n[Ln 2, Col 18]`);
+  });
+
+  it('fails the build of a message without a translation when it says so', async () => {
+    await expect(transform('app', MODULE, 'client', { locale: 'it', catalog: {}, missing: 'error' })).rejects.toThrow('No translation of the message "title"');
   });
 });

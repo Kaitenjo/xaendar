@@ -1,20 +1,15 @@
 import { ASTNodeType, walkTemplate, type ASTNode, type AttributeNode, type ElementNode, type ExtensionNode, type ExtensionRegistry, type InterpolationNode } from '@xaendar/compiler/extension';
 import { I18N_EXTENSION_NAME } from '../../constants/i18n-extension-name.constant';
+import { PlaceholderNames } from '../../models/placeholder-names/placeholder-names.model';
 import type { I18nAttributeMarker } from '../../types/i18n-attribute-marker.type';
 import type { I18nMarker } from '../../types/i18n-marker.type';
 import type { I18nMessage } from '../../types/i18n-message.type';
 import type { I18nPlaceholder } from '../../types/i18n-placeholder.type';
 import type { MessageSite } from '../../types/message-site.type';
-import { digest } from '../digest/digest.utils';
 import { getBlockMarker, orderBranches } from '../i18n-block/i18n-block.utils';
 import { getI18nData } from '../i18n-data/i18n-data.utils';
-import { escapeMessageText, getExpressionKey, getPlaceholderBase, tidyMessageText } from '../message-text/message-text.utils';
-
-/**
- * The separator of the meaning and the text of a message in what its id is the digest of: a character the text of a
- * template does not hold by chance (U+241F, the symbol for the unit separator).
- */
-const MEANING_SEPARATOR = '\u241F';
+import { getMessageId } from '../message-id/message-id.utils';
+import { escapeMessageText, tidyMessageText } from '../message-text/message-text.utils';
 
 /**
  * Extracts the messages a template marks with `i18n` and `i18n.<attribute>`, and the ones its `@plural` and `@select`
@@ -181,7 +176,7 @@ function collectBlockSite(node: ExtensionNode, sites: MessageSite[]): void {
  */
 function toMessage(kind: I18nMessage['kind'], text: string, { meaning, description, id, span }: I18nMarker, placeholders: readonly I18nPlaceholder[]): I18nMessage {
   return {
-    id: id ?? digest(meaning === undefined ? text : meaning + MEANING_SEPARATOR + text),
+    id: getMessageId(text, meaning, id),
     kind,
     text,
     ...(meaning !== undefined && { meaning }),
@@ -209,13 +204,9 @@ class MessageBuilder {
    */
   public readonly nodes = new Map<string, InterpolationNode | ElementNode>();
   /**
-   * The names given to the interpolations, by the key of their expression.
+   * The names given to the interpolations.
    */
-  private readonly _names = new Map<string, string>();
-  /**
-   * The names the interpolations have.
-   */
-  private readonly _taken = new Set<string>();
+  private readonly _names = new PlaceholderNames();
   /**
    * The number of elements met so far.
    */
@@ -277,17 +268,8 @@ class MessageBuilder {
    * @returns The name.
    */
   public nameOf(source: string, node: InterpolationNode): string {
-    const key = getExpressionKey(source);
-    let name = this._names.get(key);
-    if (name === undefined) {
-      const base = getPlaceholderBase(source);
-      name = base;
-      for (let n = 1; this._taken.has(name); n++) {
-        name = `${base}_${n}`;
-      }
-
-      this._taken.add(name);
-      this._names.set(key, name);
+    const { name, added } = this._names.nameOf(source);
+    if (added) {
       this.nodes.set(name, node);
       this.placeholders.push({ name, kind: 'interpolation', expression: source });
     }
