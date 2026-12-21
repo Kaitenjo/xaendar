@@ -6,6 +6,7 @@ import type { ExtensionLexer } from './extension-lexer.type';
 import type { ExtensionParserFunction } from './extension-parser-function.type';
 import type { ExtensionRuntimeImports } from './extension-runtime-imports.type';
 import type { ExtensionServerGeneratorFunction } from './extension-server-generator-function.type';
+import type { ExtensionTransformFunction } from './extension-transform-function.type';
 import type { ExtensionTypeCheckFunction } from './extension-type-check-function.type';
 import type { ExtensionUsage } from './extension-usage.type';
 import type { ExtensionWalkFunction } from './extension-walk-function.type';
@@ -45,6 +46,11 @@ export type CompilerExtension = {
    * The attributes it reserves on the elements, and what it checks of their content.
    */
   element?: ExtensionElement;
+  /**
+   * Transforms the nodes of a template before both generators write its code, when the options of the compilation have an
+   * entry for the extension (`CompileOptions.extensionOptions`): the type-check and the editor never run it.
+   */
+  transform?: ExtensionTransformFunction;
   /**
    * What type-checks each kind of node, by kind.
    */

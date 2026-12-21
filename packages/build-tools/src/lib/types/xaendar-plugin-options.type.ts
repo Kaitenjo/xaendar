@@ -1,5 +1,6 @@
 import type { CompileOptions } from '@xaendar/compiler';
 import type { BuildLibraryOptions } from './build-library-options.type';
+import type { I18nBuildOptions } from './i18n-build-options.type';
 import type { XaendarLibraryOptions } from './xaendar-library-options.type';
 
 /**
@@ -32,6 +33,14 @@ export type XaendarPluginOptions = {
    * on (see `loadCompilerExtensions` of `@xaendar/compiler`). Defaults to none.
    */
   readonly compilerExtensions?: readonly string[];
+  /**
+   * Compiles the templates in one locale (see `I18nBuildOptions`): every message they mark with `i18n`, `i18n.<attribute>`,
+   * `@plural` and `@select` is written as the catalog translates it, and the `@plural` blocks select the plural category
+   * of the locale of the build. It needs `@xaendar/i18n`, whose compiler extension does it: the build fails without it.
+   * The type-check and the editor read the templates as they are written. Defaults to none: the templates keep their own
+   * texts.
+   */
+  readonly i18n?: I18nBuildOptions;
   /**
    * The stylesheets of the project (`.css`, `.scss`, `.sass` or `.less`), absolute or relative to the root of Vite: every
    * component of the project rendering a template adopts them, in their order, before its own. The components of the

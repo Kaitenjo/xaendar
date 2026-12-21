@@ -469,6 +469,24 @@ completions, the snippets and the formatting are done). The compiler API grew fo
 `kinds` on runtime imports, `describeBranch` for extension nodes. Keywords are global to a registry, so another extension
 cannot declare `@one`, `@other`, `@few`…
 
+**Step 5 (a): done.** A template compiles with a catalog for one locale (build-time translation); step 5 stays open for (b),
+`msg` in code. The compiler extension API got `CompilerExtension.transform(ast, context)`, run by `compile` and
+`compileServer` (never by the type check or the editor) after parsing, on a fresh uncached parse, only for an extension
+whose name is a key of the new `extensionOptions` of `CompileOptions` (and of `compileServer`, and `compileWith`), with
+`context = { options, source, registry, report(warning) }` and the warnings going to `onWarning`; an error is a
+`[Transform]` error with the span. `@xaendar/i18n/compiler` gives the option `{ locale, catalog?, missing? }`
+(`I18nCatalogOptions`), the parser of the format of the catalogs (`parseMessage`) and `checkTranslation(source,
+translation)`, and its transform rewrites the marked messages: the children of an `i18n` element, the value of an
+`i18n.<attribute>`, the branches of a `@plural`/`@select` (a translation of `ru` writes `few` and `many`), the placeholders
+and the elements being copies of the original nodes (span included). Every `@plural` of the build reads its categories of the
+`locale` of the build (`_pluralCategory(value, { locale: 'ru' })`), the same code for the browser and the server. A
+translation may drop `=N` labels and select keys of the source but never add one, writes the placeholders of the source
+(each element `<N>` once, in the source's form), and is always an error when invalid; a message with no translation (or an
+empty one) follows `missing` (`'warning'` by default). `build-tools` takes the option `i18n` of the plugin
+(`extensionOptions['@xaendar/i18n']`; an error without the package) and shows the warnings once, from the browser's compile.
+Left to the steps after: `msg` in code (5b), `xd extract-i18n` and the `i18n` section of `xaendar.json` (6), the builds per
+locale, `lang`/`dir`, prerender and `server.ts` per locale (7).
+
 **Step 2: done.** (Written for the compiler; step 3(d) moved all of it into the extension of `@xaendar/i18n`
 (`@xaendar/i18n/compiler`): the compiler has none of it, the data of the markers is `ElementNode.extensions['@xaendar/i18n']`.)
 The parser takes `i18n` and `i18n.<attribute>` out of the attributes into the markers of the element (`I18nMarker`:

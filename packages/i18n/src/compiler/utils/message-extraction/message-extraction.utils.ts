@@ -1,9 +1,10 @@
-import { ASTNodeType, walkTemplate, type ASTNode, type ElementNode, type ExtensionNode, type ExtensionRegistry } from '@xaendar/compiler/extension';
+import { ASTNodeType, walkTemplate, type ASTNode, type AttributeNode, type ElementNode, type ExtensionNode, type ExtensionRegistry, type InterpolationNode } from '@xaendar/compiler/extension';
 import { I18N_EXTENSION_NAME } from '../../constants/i18n-extension-name.constant';
 import type { I18nAttributeMarker } from '../../types/i18n-attribute-marker.type';
 import type { I18nMarker } from '../../types/i18n-marker.type';
 import type { I18nMessage } from '../../types/i18n-message.type';
 import type { I18nPlaceholder } from '../../types/i18n-placeholder.type';
+import type { MessageSite } from '../../types/message-site.type';
 import { digest } from '../digest/digest.utils';
 import { getBlockMarker, orderBranches } from '../i18n-block/i18n-block.utils';
 import { getI18nData } from '../i18n-data/i18n-data.utils';
@@ -47,9 +48,33 @@ const MEANING_SEPARATOR = '\u241F';
  * @returns The messages, in the order they are written.
  */
 export function extractMessages(ast: readonly ASTNode[], registry?: ExtensionRegistry): I18nMessage[] {
-  const messages = new Array<I18nMessage>();
-  walkTemplate(ast, [], { element: node => extractElementMessages(node, messages), extensionNode: node => extractBlockMessage(node, messages) }, false, registry);
-  return messages;
+  return collectMessageSites(ast, registry).map(({ message }) => message);
+}
+
+/**
+ * Finds the messages of a template as {@link extractMessages} does, each with the node holding it and the node of each of
+ * its placeholders: what a translation of the message is built from. The nodes are the ones of `ast`, not copies.
+ *
+ * @param ast - The top-level nodes of the template, as the parser gives them.
+ * @param registry - The extensions the template was parsed with.
+ * @returns The messages with their sites, in the order they are written.
+ */
+export function collectMessageSites(ast: readonly ASTNode[], registry?: ExtensionRegistry): MessageSite[] {
+  const sites = new Array<MessageSite>();
+  walkTemplate(ast, [], { element: node => collectElementSites(node, sites), extensionNode: node => collectBlockSite(node, sites) }, false, registry);
+  return sites;
+}
+
+/**
+ * Finds the static attribute an `i18n.<attribute>` marker marks.
+ *
+ * @param element - The element holding the attribute.
+ * @param name - The name the marker writes after `i18n.`.
+ * @returns The attribute: the parser ensured the element writes it, a letter's case aside.
+ */
+export function findMarkedAttribute(element: ElementNode, name: string): AttributeNode {
+  const key = name.toLowerCase();
+  return element.attributes.find(({ name: written, attribute }) => (attribute ?? written).toLowerCase() === key)!;
 }
 
 /**
@@ -77,12 +102,12 @@ export function findConflictingMessages(messages: readonly I18nMessage[]): strin
 }
 
 /**
- * Extracts the messages of an element, in the order their markers are written, and adds them to the list.
+ * Finds the messages of an element, in the order their markers are written, and adds them to the list.
  *
  * @param element - The element.
- * @param messages - The messages found so far.
+ * @param sites - The messages found so far.
  */
-function extractElementMessages(element: ElementNode, messages: I18nMessage[]): void {
+function collectElementSites(element: ElementNode, sites: MessageSite[]): void {
   const { i18n, i18nAttributes } = getI18nData(element) ?? {};
   if (!i18n && !i18nAttributes) {
     return;
@@ -92,7 +117,7 @@ function extractElementMessages(element: ElementNode, messages: I18nMessage[]): 
   const markers = [...(i18n ? [i18n] : []), ...(i18nAttributes ?? [])].sort((a, b) => a.span.start - b.span.start);
   for (let i = 0; i < markers.length; i++) {
     const marker = markers[i];
-    messages.push(marker === i18n ? extractTextMessage(element, marker) : extractAttributeMessage(element, marker as I18nAttributeMarker));
+    sites.push(marker === i18n ? extractTextMessage(element, marker) : extractAttributeMessage(element, marker as I18nAttributeMarker));
   }
 }
 
@@ -101,12 +126,12 @@ function extractElementMessages(element: ElementNode, messages: I18nMessage[]): 
  *
  * @param element - The element.
  * @param marker - Its `i18n` marker.
- * @returns The message.
+ * @returns The message with its site.
  */
-function extractTextMessage(element: ElementNode, marker: I18nMarker): I18nMessage {
+function extractTextMessage(element: ElementNode, marker: I18nMarker): MessageSite {
   const builder = new MessageBuilder();
   builder.addNodes(element.children);
-  return toMessage('text', tidyMessageText(builder.text), marker, builder.placeholders);
+  return { message: toMessage('text', tidyMessageText(builder.text), marker, builder.placeholders), owner: element, nodes: builder.nodes };
 }
 
 /**
@@ -114,13 +139,12 @@ function extractTextMessage(element: ElementNode, marker: I18nMarker): I18nMessa
  *
  * @param element - The element holding the attribute.
  * @param marker - Its `i18n.<attribute>` marker.
- * @returns The message.
+ * @returns The message with its site.
  */
-function extractAttributeMessage(element: ElementNode, marker: I18nAttributeMarker): I18nMessage {
-  const key = marker.attribute.toLowerCase();
-  // The parser ensured it: the element writes a static attribute with a value, a letter's case aside
-  const { value } = element.attributes.find(({ name, attribute }) => (attribute ?? name).toLowerCase() === key)!;
-  return { ...toMessage('attribute', tidyMessageText(escapeMessageText(value as string)), marker, []), attribute: marker.attribute };
+function extractAttributeMessage(element: ElementNode, marker: I18nAttributeMarker): MessageSite {
+  // The parser ensured it: the element writes a static attribute with a value
+  const { value } = findMarkedAttribute(element, marker.attribute);
+  return { message: { ...toMessage('attribute', tidyMessageText(escapeMessageText(value as string)), marker, []), attribute: marker.attribute }, owner: element, nodes: new Map() };
 }
 
 /**
@@ -128,20 +152,22 @@ function extractAttributeMessage(element: ElementNode, marker: I18nAttributeMark
  * extension holds none.
  *
  * @param node - The node of an extension.
- * @param messages - The messages found so far.
+ * @param sites - The messages found so far.
  */
-function extractBlockMessage(node: ExtensionNode, messages: I18nMessage[]): void {
+function collectBlockSite(node: ExtensionNode, sites: MessageSite[]): void {
   if (node.extension !== I18N_EXTENSION_NAME) {
     return;
   }
 
   const [selector] = node.parameters;
   const builder = new MessageBuilder();
-  // The selector is the first placeholder: a branch writing the same expression shares it
-  const name = builder.nameOf(selector.text);
+  // The selector is the first placeholder: a branch writing the same expression shares it, and a translation may write it
+  // where the source does not, so it has an interpolation of its own
+  const name = builder.nameOf(selector.text, { type: ASTNodeType.Interpolation, expression: selector.expression, span: selector.span });
   const forms = orderBranches(node).map(({ branch, selector: form }) => `${form} {${builder.collect(branch.children)}}`);
   const text = `{${name}, ${node.kind}, ${forms.join(' ')}}`;
-  messages.push(toMessage(node.kind as 'plural' | 'select', text, getBlockMarker(node) ?? { span: { start: node.span.start, end: node.parameters[node.parameters.length - 1].span.end } }, builder.placeholders));
+  const marker = getBlockMarker(node) ?? { span: { start: node.span.start, end: node.parameters[node.parameters.length - 1].span.end } };
+  sites.push({ message: toMessage(node.kind as 'plural' | 'select', text, marker, builder.placeholders), owner: node, nodes: builder.nodes });
 }
 
 /**
@@ -178,6 +204,10 @@ class MessageBuilder {
    * The interpolations and the nested elements met so far.
    */
   public readonly placeholders = new Array<I18nPlaceholder>();
+  /**
+   * The node of each placeholder, by name: the first interpolation naming it, the element.
+   */
+  public readonly nodes = new Map<string, InterpolationNode | ElementNode>();
   /**
    * The names given to the interpolations, by the key of their expression.
    */
@@ -218,11 +248,12 @@ class MessageBuilder {
           break;
 
         case ASTNodeType.Interpolation:
-          this.text += `{${this.nameOf(node.expression.getText())}}`;
+          this.text += `{${this.nameOf(node.expression.getText(), node)}}`;
           break;
 
         case ASTNodeType.Element: {
           const name = String(++this._elements);
+          this.nodes.set(name, node);
           const empty = node.children.length === 0;
           this.placeholders.push({ name, kind: 'element', tag: node.tagName, empty });
           if (empty) {
@@ -242,9 +273,10 @@ class MessageBuilder {
    * Gives the name of the placeholder of an interpolation, listing it when its expression has none yet.
    *
    * @param source - The source of its expression.
+   * @param node - The interpolation, which stands for the placeholder in a translation when it is the first to name it.
    * @returns The name.
    */
-  public nameOf(source: string): string {
+  public nameOf(source: string, node: InterpolationNode): string {
     const key = getExpressionKey(source);
     let name = this._names.get(key);
     if (name === undefined) {
@@ -256,6 +288,7 @@ class MessageBuilder {
 
       this._taken.add(name);
       this._names.set(key, name);
+      this.nodes.set(name, node);
       this.placeholders.push({ name, kind: 'interpolation', expression: source });
     }
 

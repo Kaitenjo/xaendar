@@ -1,4 +1,5 @@
 import type { ExtensionRegistry } from '../extension/registry/extension-registry.model';
+import type { ExtensionTransformEntry } from '../extension/types/extension-transform-entry.type';
 import { Generator } from '../generator/generator/generator';
 import { Lexer } from '../lexer/lexer/lexer';
 import { Parser } from '../parser/parser/parser';
@@ -13,6 +14,7 @@ import type { ComponentOrDirectiveMetadata } from '../types/component-or-directi
 import type { ContextCache } from '../types/context-cache.type';
 import type { ScopeDeclaration } from '../types/scope-declaration.type';
 import type { SymbolImport } from '../types/symbol-import.type';
+import { formatErrorWithPrefix } from '../utils/catch-error-generation/catch-error-generation.utils';
 
 /**
  * How many templates {@link parseTemplate} keeps the nodes of, the ones parsed last.
@@ -58,7 +60,7 @@ export async function compile(input: string, options: CompileOptions): Promise<s
   if (baseDir && signals) {
     const { metadatas, symbols } = await resolveTemplateImports(importNodes, baseDir, cache);
     const [javascript, typescript] = await Promise.all([
-      generateJavascriptCode(input, nodes, signals, shadowingMembers, customElements, withScopedMetadatas(cache, metadatas), symbols, extensions),
+      generateJavascriptCode(input, transformTemplate(input, nodes, options), signals, shadowingMembers, customElements, withScopedMetadatas(cache, metadatas), symbols, extensions),
       typeCheckTemplate(input, nodes, metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, security?.rejectUnsafeBindings, extensions)
     ]);
 
@@ -72,7 +74,7 @@ export async function compile(input: string, options: CompileOptions): Promise<s
   } else {
     const imports = templateDir ? await resolveTemplateImports(importNodes, templateDir, cache) : undefined;
     // Safe assertion! Overloads permit baseDir and signals not to be nullable simultaneously
-    return await generateJavascriptCode(input, nodes, signals!, shadowingMembers, customElements, imports ? withScopedMetadatas(cache, imports.metadatas) : cache, imports?.symbols, extensions);
+    return await generateJavascriptCode(input, transformTemplate(input, nodes, options), signals!, shadowingMembers, customElements, imports ? withScopedMetadatas(cache, imports.metadatas) : cache, imports?.symbols, extensions);
   }
 }
 /**
@@ -124,7 +126,7 @@ export function parseTemplate(input: string, registry?: ExtensionRegistry): ASTN
     // Moved to the end, as the template read last
     PARSED_TEMPLATES.delete(key);
   } else {
-    nodes = new Parser(input, new Lexer(input, registry).tokenize(), registry).parse();
+    nodes = parseTemplateAnew(input, registry);
     if (PARSED_TEMPLATES.size === PARSED_TEMPLATES_SIZE) {
       PARSED_TEMPLATES.delete(PARSED_TEMPLATES.keys().next().value!);
     }
@@ -132,6 +134,55 @@ export function parseTemplate(input: string, registry?: ExtensionRegistry): ASTN
 
   PARSED_TEMPLATES.set(key, nodes);
   return nodes;
+}
+
+/**
+ * Tokenises and parses a template, without the cache of {@link parseTemplate}: nodes of its own, which the caller may change.
+ *
+ * @param input - The raw HTML-like template source.
+ * @param registry - The extensions, whose syntax the template may use.
+ * @returns The top-level AST nodes of the template.
+ * @throws A `TemplateError` if the template cannot be tokenised or parsed.
+ */
+function parseTemplateAnew(input: string, registry?: ExtensionRegistry): ASTNode[] {
+  return new Parser(input, new Lexer(input, registry).tokenize(), registry).parse();
+}
+
+/**
+ * Runs the transforms of the extensions the options have an entry for (`extensionOptions`, see
+ * `CompilerExtension.transform`) over the nodes of a template, which the code of both generators is then written from:
+ * `compile` and `compileServer` call it after the parsing, and the type-check and the editor never do, so that they read
+ * the template as it is written.
+ *
+ * The transforms may change the nodes they are given, which the caches of {@link parseTemplate} share: they run on a
+ * parse of their own. They run in the order of the registry, each over what the one before returned, and an error of one
+ * is a `TemplateError` of the stage `Transform` when it carries the span it is about. Without an extension to run the
+ * nodes given are returned as they are, nothing parsed again.
+ *
+ * @param input - The raw HTML-like template source.
+ * @param nodes - The nodes {@link parseTemplate} gave for it.
+ * @param options - The extensions, their options and where their warnings go.
+ * @returns The nodes to generate the code of.
+ * @throws A `TemplateError` if a transform throws.
+ */
+export function transformTemplate(input: string, nodes: ASTNode[], options: Pick<CompileOptions, 'extensions' | 'extensionOptions' | 'onWarning'>): ASTNode[] {
+  const { extensions, extensionOptions, onWarning } = options;
+  const entries: readonly ExtensionTransformEntry[] = extensionOptions ? (extensions?.transforms ?? []).filter(({ extension }) => Object.hasOwn(extensionOptions, extension)) : [];
+  if (!entries.length) {
+    return nodes;
+  }
+
+  let transformed = parseTemplateAnew(input, extensions);
+  for (let i = 0; i < entries.length; i++) {
+    const { extension, transform } = entries[i];
+    try {
+      transformed = transform(transformed, { options: extensionOptions![extension], source: input, registry: extensions!, report: warning => onWarning?.(warning) });
+    } catch (err) {
+      throw formatErrorWithPrefix('Transform', input, err);
+    }
+  }
+
+  return transformed;
 }
 
 /**

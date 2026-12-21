@@ -5514,7 +5514,14 @@
           "td19": "<code>@xaendar/compiler/extension</code>",
           "td20": "What an extension imports: <code>defineExtension</code>, the types of every stage, the cursors of the lexer and of the parser, the type check lines and the helpers of the generators.",
           "td21": "<code>@xaendar/compiler/testing</code>",
-          "td22": "<code>compileWith</code> and <code>fakeExtension</code>, for the specs."
+          "td22": "<code>compileWith</code> and <code>fakeExtension</code>, for the specs.",
+          "td23": "<code>transform</code>",
+          "td24": "A function rewriting the tree of a template before <code>compile</code> and <code>compileServer</code> write its code, for the extensions given options (<code>extensionOptions</code>)."
+        },
+        "transform": {
+          "title": "Rewriting the tree before the code is written",
+          "p1": "An extension may rewrite the tree of a template with <code>transform(ast, context)</code>. <code>compile</code> and <code>compileServer</code> call it after parsing and before writing the code, so the browser and the server generate from the same tree; the type check and the editor never do, and see the template as it is written. The function gets the nodes and returns the ones to generate (it may change them: the tree is a fresh parse, not the one cached for the editor), and a node it adds or copies takes the <code>span</code> of the one it replaces, so errors and source maps still point at the template.",
+          "p2": "It runs only when the build gives options for the extension: <code>extensionOptions</code> of <code>compile</code> and <code>compileServer</code>, keyed by the name of the extension, reach the function as <code>context.options</code>. <code>context.report({ message, span })</code> gives a warning to the <code>onWarning</code> option of the compile (the Vite plugin shows it with the file and the position), and an <code>Error</code> whose <code>cause</code> is a span fails the compile as the other stages do. <code>@xaendar/i18n</code> translates the messages of a template with it."
         }
       }
     },

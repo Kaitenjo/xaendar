@@ -95,6 +95,30 @@ describe('compileWith', () => {
     expect(result.diagnostics).toContainEqual(expect.objectContaining({ message: expect.stringContaining('compileWith compiles a template alone: it resolves no import') }));
   });
 
+  it('generates the code from what the transforms of the extensions return given their options, the type-check from the template as written', async () => {
+    const transforming: CompilerExtension = {
+      name: '@acme/t',
+      apiVersion: 1,
+      transform: (ast, { options, report }) => {
+        report({ message: `options: ${JSON.stringify(options)}`, span: { start: 0, end: 1 } });
+        (ast[0] as unknown as { children: unknown[] }).children = [{ type: 3, value: 'changed', span: { start: 0, end: 0 } }];
+        return ast;
+      }
+    };
+    const server = vi.fn(async () => 'server code');
+
+    const result = await compileWith([transforming], '<p>x</p>', { server, extensionOptions: { '@acme/t': { a: 1 } } });
+    const plain = await compileWith([transforming], '<p>x</p>');
+
+    expect(result.client).toContain('changed');
+    expect(plain.client).toContain('\'x\'');
+    expect(result.typescript).toBe(plain.typescript);
+    // The warnings of the browser are the ones of the server too: they are listed once
+    expect(result.diagnostics).toEqual([{ message: 'options: {"a":1}', span: { start: 0, end: 1 } }]);
+    expect(server).toHaveBeenCalledWith('<p>x</p>', expect.objectContaining({ extensionOptions: { '@acme/t': { a: 1 } } }));
+    expect((server.mock.calls[0] as unknown[])[1]).not.toHaveProperty('onWarning');
+  });
+
   it('throws on an extension the registry rejects', async () => {
     await expect(compileWith([{ name: 'a', apiVersion: 2 }], '')).rejects.toThrow('Extension "a" is written for the API 2');
   });

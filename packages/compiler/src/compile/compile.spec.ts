@@ -5,7 +5,9 @@ import { ASTNode } from '../parser/types/ast.type';
 import { ASTNodeType } from '../parser/types/node.enum';
 import type { ContextCache } from '../types/context-cache.type';
 import type { ImportedSymbol } from '../types/imported-symbol.type';
-import { compile, parseTemplate, typeCheckTemplate, typeCheckTemplateTolerant } from './compile';
+import { compile, parseTemplate, transformTemplate, typeCheckTemplate, typeCheckTemplateTolerant } from './compile';
+import type { CompilerExtension } from '../extension/types/compiler-extension.type';
+import type { ElementNode } from '../parser/types/nodes/element-node.type';
 import { createRegistry } from '../extension/utils/create-registry/create-registry.utils';
 import { fakeExtension } from '../testing/fake-extension/fake-extension.constant';
 
@@ -534,5 +536,89 @@ describe('compile with extensions', () => {
 
     expect(typed.text).toContain('// @bang 2');
     expect(generated).toContain('_shoutBang(root, context, 2, null);');
+  });
+});
+
+describe('compile with the transform of an extension', () => {
+  const cache = createCache();
+  /**
+   * An extension whose transform writes the text of the first element of the template, as the one before it left it.
+   */
+  const writer = (name: string, text: string, seen: unknown[] = []): CompilerExtension => ({
+    name,
+    apiVersion: 1,
+    transform: (ast, context) => {
+      seen.push({ options: context.options, source: context.source, registry: context.registry });
+      (ast[0] as ElementNode).children = [{ type: ASTNodeType.Text, value: `${((ast[0] as ElementNode).children[0] as { value: string }).value}${text}`, span: { start: 0, end: 0 } }];
+      return ast;
+    }
+  });
+
+  it('runs for the extensions the options have an entry for, over nodes of their own, before the code is generated', async () => {
+    const seen = new Array<unknown>();
+    const extensions = createRegistry([writer('@acme/a', '!', seen), writer('@acme/idle', '?')]);
+    const original = parseTemplate('<p>hi</p>', extensions);
+
+    const code = await compile('<p>hi</p>', { signals: [], cache, extensions, extensionOptions: { '@acme/a': { mark: 1 } } });
+
+    expect(code).toContain('hi!');
+    expect(code).not.toContain('?');
+    expect(seen).toEqual([{ options: { mark: 1 }, source: '<p>hi</p>', registry: extensions }]);
+    // The nodes parsed are shared by the steps of a build: the transform changed its own
+    expect((original[0] as ElementNode).children).toMatchObject([{ value: 'hi' }]);
+    expect(await compile('<p>hi</p>', { signals: [], cache, extensions })).toContain('hi\'');
+  });
+
+  it('gives the type-check the template as it is written', async () => {
+    const extensions = createRegistry([writer('@acme/a', '!'), fakeExtension]);
+    const both = await compile('<p>hi</p>', { baseDir: '/base', signals: [], cache, extensions, extensionOptions: { '@acme/a': {} } });
+    const typed = await compile('<p>hi</p>', { baseDir: '/base', cache, extensions, extensionOptions: { '@acme/a': {} } });
+
+    expect(both.javascript).toContain('hi!');
+    expect(both.typescript).toEqual(typed);
+  });
+
+  it('runs each over what the one before returned, in the order of the registry', async () => {
+    const extensions = createRegistry([writer('@acme/a', '1'), writer('@acme/b', '2')]);
+
+    expect(await compile('<p>x</p>', { signals: [], cache, extensions, extensionOptions: { '@acme/b': {}, '@acme/a': {} } })).toContain('x12');
+  });
+
+  it('returns the nodes it was given when no extension has an entry, nothing parsed again', () => {
+    const extensions = createRegistry([writer('@acme/a', '!')]);
+    const nodes = parseTemplate('<p>x</p>', extensions);
+
+    expect(transformTemplate('<p>x</p>', nodes, { extensions })).toBe(nodes);
+    expect(transformTemplate('<p>x</p>', nodes, { extensions, extensionOptions: {} })).toBe(nodes);
+    expect(transformTemplate('<p>x</p>', nodes, { extensionOptions: { '@acme/a': {} } })).toBe(nodes);
+    expect(transformTemplate('<p>x</p>', nodes, { extensions: createRegistry([{ name: '@acme/a', apiVersion: 1 }]), extensionOptions: { '@acme/a': {} } })).toBe(nodes);
+  });
+
+  it('reports the warnings of the extensions to the caller, and drops them when it asks for none', async () => {
+    const warning = { message: 'careful', span: { start: 1, end: 2 } };
+    const extensions = createRegistry([{ name: '@acme/a', apiVersion: 1, transform: (ast, { report }) => { report(warning); return ast; } }]);
+    const onWarning = vi.fn();
+
+    await compile('<p>x</p>', { signals: [], cache, extensions, extensionOptions: { '@acme/a': {} }, onWarning });
+    await compile('<p>x</p>', { signals: [], cache, extensions, extensionOptions: { '@acme/a': {} } });
+
+    expect(onWarning).toHaveBeenCalledTimes(1);
+    expect(onWarning).toHaveBeenCalledWith(warning);
+  });
+
+  it('fails with a template error of the stage Transform when the transform throws with the span it is about', async () => {
+    const extensions = createRegistry([{ name: '@acme/a', apiVersion: 1, transform: () => { throw new Error('no way', { cause: { start: 3, end: 4 } }); } }]);
+
+    const error = await compile('<p>x</p>', { signals: [], cache, extensions, extensionOptions: { '@acme/a': {} } }).catch(failure => failure);
+
+    expect(error).toBeInstanceOf(TemplateError);
+    expect(error.message).toBe('[Transform] no way\n----> x');
+    expect(error.span).toEqual({ start: 3, end: 4 });
+  });
+
+  it('fails with an error of the stage Transform when the transform throws with no span', async () => {
+    const extensions = createRegistry([{ name: '@acme/a', apiVersion: 1, transform: () => { throw new Error('no way'); } }]);
+
+    await expect(compile('<p>x</p>', { signals: [], cache, extensions, extensionOptions: { '@acme/a': {} } })).rejects.toThrow('[Transform] no way');
   });
 });

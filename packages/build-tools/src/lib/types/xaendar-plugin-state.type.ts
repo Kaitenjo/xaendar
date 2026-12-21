@@ -100,6 +100,11 @@ export type XaendarPluginState = {
    */
   extensions?: LoadedCompilerExtensions;
   /**
+   * The options of the compiler extensions for every compilation, by the name of the extension (`CompileOptions.extensionOptions`),
+   * `undefined` when none is given: the `i18n` option of the plugin is the one of `@xaendar/i18n`.
+   */
+  extensionOptions?: Readonly<Record<string, unknown>>;
+  /**
    * What the build found out about the components of a project rendering on the server, `undefined` anywhere else.
    */
   staticComponents?: StaticComponents;

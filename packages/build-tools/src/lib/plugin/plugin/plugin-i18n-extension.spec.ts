@@ -73,7 +73,7 @@ afterAll(() => {
  * @param template - The template of its component.
  * @returns The state.
  */
-function createState(project: string, template: string): XaendarPluginState {
+function createState(project: string, template: string, extensionOptions?: XaendarPluginState['extensionOptions']): XaendarPluginState {
   vi.spyOn(process, 'cwd').mockReturnValue(`${root}/${project}`);
   const read = (path: string) => (path === `${root}/${project}/src/foo.xd.component.html` ? template : undefined);
   return {
@@ -92,7 +92,8 @@ function createState(project: string, template: string): XaendarPluginState {
     setLogger: vi.fn(),
     logError: vi.fn(),
     strategies: { client: CLIENT_STRATEGY, server: SERVER_STRATEGY },
-    compilerExtensionNames: []
+    compilerExtensionNames: [],
+    extensionOptions
   };
 }
 
@@ -102,15 +103,17 @@ function createState(project: string, template: string): XaendarPluginState {
  * @param project - The folder of the project.
  * @param template - The template of its component.
  * @param consumer - The environment: the browser or the server.
- * @returns The code of the module of the template, and the state.
+ * @param i18n - The `i18n` option of the plugin, if any.
+ * @returns The code of the module of the template, the state, and the warnings the hook gave Vite.
  */
-async function build(project: string, template: string, consumer: 'client' | 'server'): Promise<{ code: string, state: XaendarPluginState }> {
-  const state = createState(project, template);
+async function build(project: string, template: string, consumer: 'client' | 'server', i18n?: Record<string, unknown>): Promise<{ code: string, state: XaendarPluginState, warn: ReturnType<typeof vi.fn> }> {
+  const state = createState(project, template, i18n && { '@xaendar/i18n': i18n });
   await (createConfigHook(state) as unknown as (config: object, env: { mode: string }) => Promise<unknown>)({}, { mode: 'development' });
-  const ctx = { addWatchFile: vi.fn(), error: (message: string) => { throw new Error(message); }, warn: vi.fn(), environment: { name: consumer === 'client' ? 'client' : 'ssr', config: { consumer } } } as unknown as PluginContext;
+  const warn = vi.fn();
+  const ctx = { addWatchFile: vi.fn(), error: (message: string) => { throw new Error(message); }, warn, environment: { name: consumer === 'client' ? 'client' : 'ssr', config: { consumer } } } as unknown as PluginContext;
   const id = `\0${createTemplateModuleSpecifier(`${root}/${project}/src/foo.xd.component.html`, [])}`;
   const result = await createLoadHook(state).call(ctx, id, { rawId: id, attributes: {} }) as { code: string };
-  return { code: result.code, state };
+  return { code: result.code, state, warn };
 }
 
 describe('the i18n extension of a project depending on @xaendar/i18n', () => {
@@ -158,5 +161,54 @@ describe('the i18n extension of a project depending on @xaendar/i18n', () => {
   it('does not know @plural and @select without the package, as any other keyword', async () => {
     await expect(build('without', BLOCKS, 'client')).rejects.toThrow('Unknown flow-control keyword');
     await expect(build('without', BLOCKS, 'server')).rejects.toThrow('Unknown flow-control keyword');
+  });
+});
+
+describe('the i18n option of the plugin', () => {
+  const TRANSLATED = '<h1 i18n="@@greeting">Hello, { 1 + 1 }!</h1><button i18n.title="@@close" title="Close" type="button">Go <b>on</b></button>';
+  const catalog = { greeting: 'Ciao, {INTERPOLATION}!', close: 'Chiudi' };
+
+  it.each(['client', 'server'] as const)('compiles the templates for the %s as the catalog translates them, the code of the template written in that language', async consumer => {
+    const { code, warn } = await build('app', TRANSLATED, consumer, { locale: 'it', catalog });
+    const expected = await build('plain', '<h1>Ciao, { 1 + 1 }!</h1><button title="Chiudi" type="button">Go <b>on</b></button>', consumer);
+
+    expect(code).toBe(expected.code);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('gives the plural blocks the locale of the build', async () => {
+    const { code } = await build('app', BLOCKS, 'client', { locale: 'ru', catalog: { cart: '{INTERPOLATION, plural, one {Uno} few {Pochi} other {{INTERPOLATION} <1>molti</1>}}' } });
+
+    expect(code).toContain('_pluralCategory(__value, { locale: \'ru\' })');
+    expect(code).toContain('Pochi');
+  });
+
+  it('warns once about a message without a translation, from the environment of the browser, with the template and where the message is', async () => {
+    const client = await build('app', TRANSLATED, 'client', { locale: 'it', catalog: { close: 'Chiudi' } });
+    const server = await build('app', TRANSLATED, 'server', { locale: 'it', catalog: { close: 'Chiudi' } });
+
+    expect(client.warn).toHaveBeenCalledTimes(1);
+    expect(client.warn.mock.calls[0][0]).toContain(`${root}/app/src/foo.xd.component.html\n[Ln 1, Col 5] - No translation of the message "greeting" in the catalog of "it"`);
+    expect(client.warn.mock.calls[0][0]).toContain(' ---> i18n="@@greeting"');
+    expect(server.warn).not.toHaveBeenCalled();
+    // The text of the template stays
+    expect(client.code).toContain('Hello, ');
+  });
+
+  it('fails the build of a message without a translation when it says so, and of a translation that is not valid', async () => {
+    await expect(build('app', TRANSLATED, 'client', { locale: 'it', catalog: {}, missing: 'error' })).rejects.toThrow('No translation of the message "greeting"');
+    await expect(build('app', TRANSLATED, 'server', { locale: 'it', catalog: { greeting: 'Ciao', close: 'x' }, missing: 'ignore' })).rejects.toThrow('The translation of the message "greeting" in the catalog of "it" is not valid');
+  });
+
+  it('is ignored silently by a template of the project, but a project not depending on @xaendar/i18n fails when it sets the option', async () => {
+    await expect(build('without', PLAIN, 'client', { locale: 'it', catalog })).rejects.toThrow('The i18n option of the plugin needs the package @xaendar/i18n');
+  });
+
+  it('writes the template as it is when no option is given, and as the source locale when no catalog is', async () => {
+    const { code } = await build('app', TRANSLATED, 'client');
+    const withLocale = await build('app', TRANSLATED, 'client', { locale: 'en' });
+
+    expect(withLocale.code).toBe(code);
+    expect(withLocale.warn).not.toHaveBeenCalled();
   });
 });

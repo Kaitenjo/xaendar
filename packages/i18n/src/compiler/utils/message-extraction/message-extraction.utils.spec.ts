@@ -1,10 +1,10 @@
 import { parseTemplate } from '@xaendar/compiler';
-import { createRegistry, defineExtension, EXTENSION_API_VERSION } from '@xaendar/compiler/extension';
+import { ASTNodeType, createRegistry, defineExtension, EXTENSION_API_VERSION, type ElementNode, type ExtensionNode } from '@xaendar/compiler/extension';
 import { describe, expect, it } from 'vitest';
 import { i18nExtension } from '../../constants/i18n-extension.constant';
 import type { I18nMessage } from '../../types/i18n-message.type';
 import { digest } from '../digest/digest.utils';
-import { extractMessages, findConflictingMessages } from './message-extraction.utils';
+import { collectMessageSites, extractMessages, findConflictingMessages, findMarkedAttribute } from './message-extraction.utils';
 
 const registry = createRegistry([i18nExtension]);
 const extract = (template: string) => extractMessages(parseTemplate(template, registry));
@@ -317,5 +317,48 @@ describe('findConflictingMessages', () => {
 
   it('works on the messages of a template', () => {
     expect(findConflictingMessages(extract('<a i18n="@@x">One</a><b i18n="@@x">One</b><i i18n="@@y">Two</i><u i18n="@@y">Three</u>'))).toEqual(['y']);
+  });
+});
+
+describe('collectMessageSites', () => {
+  it('gives each message with what holds it and the node of each of its placeholders, the ones of the template', () => {
+    const ast = parseTemplate('<p i18n="@@p">Hi { user.name }, <a href="/x">{ user.name }</a><br /> <b>{ total() }</b></p>', registry);
+    const [{ message, owner, nodes }] = collectMessageSites(ast, registry);
+    const paragraph = ast[0] as ElementNode;
+
+    expect(message.text).toBe('Hi {user_name}, <1>{user_name}</1><2/> <3>{total}</3>');
+    expect(owner).toBe(paragraph);
+    expect([...nodes.keys()]).toEqual(['user_name', '1', '2', '3', 'total']);
+    // The first interpolation naming the placeholder stands for it
+    expect(nodes.get('user_name')).toBe(paragraph.children[1]);
+    expect(nodes.get('1')).toBe(paragraph.children[3]);
+    expect(nodes.get('2')).toBe(paragraph.children[4]);
+  });
+
+  it('gives an attribute its element and no placeholder', () => {
+    const [{ message, owner, nodes }] = collectMessageSites(parseTemplate('<a i18n.title="@@t" title="Close">x</a>', registry), registry);
+
+    expect(message).toMatchObject({ kind: 'attribute', attribute: 'title', text: 'Close' });
+    expect(owner).toMatchObject({ tagName: 'a' });
+    expect(nodes.size).toBe(0);
+  });
+
+  it('gives a block its node, and the selector an interpolation of its own, which a branch need not write', () => {
+    const ast = parseTemplate('@plural (cart.count, \'@@c\') { @one { One } @other { { cart.count } items <b>x</b> } }', registry);
+    const [{ message, owner, nodes }] = collectMessageSites(ast, registry);
+    const block = ast[0] as ExtensionNode;
+
+    expect(owner).toBe(block);
+    expect(message.text).toBe('{cart_count, plural, one {One} other {{cart_count} items <1>x</1>}}');
+    expect(nodes.get('cart_count')).toMatchObject({ type: ASTNodeType.Interpolation, expression: block.parameters[0].expression, span: block.parameters[0].span });
+    expect(nodes.get('1')).toMatchObject({ type: ASTNodeType.Element, tagName: 'b' });
+  });
+});
+
+describe('findMarkedAttribute', () => {
+  it('finds the static attribute a marker names, whatever the case of its letters and the attr. prefix', () => {
+    const [element] = parseTemplate('<a i18n.Title="@@t" attr.TITLE="Close">x</a>', registry) as ElementNode[];
+
+    expect(findMarkedAttribute(element, 'Title')).toMatchObject({ name: 'attr.TITLE', attribute: 'TITLE', value: 'Close' });
   });
 });

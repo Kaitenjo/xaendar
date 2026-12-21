@@ -40,7 +40,17 @@ export function escapeMessageText(text: string): string {
  * @returns The text, tidied.
  */
 export function tidyMessageText(text: string): string {
-  return trimAsciiWhitespace(text.replace(WHITESPACE_RUN, ' '));
+  return trimAsciiWhitespace(collapseMessageWhitespace(text));
+}
+
+/**
+ * Collapses the runs of ASCII whitespace of a text into a single space, the ones at its ends included.
+ *
+ * @param text - The text.
+ * @returns The text, collapsed.
+ */
+export function collapseMessageWhitespace(text: string): string {
+  return text.replace(WHITESPACE_RUN, ' ');
 }
 
 /**

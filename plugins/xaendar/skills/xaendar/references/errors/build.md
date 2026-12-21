@@ -279,6 +279,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A component of the project declares a selector that a compiled library it depends on defines, also one the library uses without exporting it. With xd build of a library, the compiled libraries are the ones its package.json depends on and the builds of the libraries of the workspace it depends on. A directive gets the same message, ending with Directive selectors must be unique.
 - **Fix:** Rename the selector, ideally with a prefix of the project.
 
+### `The i18n option of the plugin needs the package @xaendar/i18n, whose compiler extension writes the translations: add it to the dependencies of the project, npm install @xaendar/i18n`
+
+- **Cause:** The `i18n` option of `xaendarPlugin()` (`{ locale, catalog, missing }`) in a project that does not load the compiler extension of `@xaendar/i18n` (it is not in the dependencies of its `package.json`). The same check on the options of another extension reads `The options of the compiler extension "@acme/ext" are given and the project loads none of that name: add its package to the dependencies of the project, or list it in compilerExtensions of xaendar.json`.
+- **Fix:** Install `@xaendar/i18n` (or the package of the extension), or remove the option.
+
 ## CLI
 
 ### `Tag <Widget> is not a valid custom element name. Custom element names must: …`

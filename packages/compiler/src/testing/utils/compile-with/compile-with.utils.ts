@@ -2,6 +2,7 @@ import { compile, parseTemplate, typeCheckTemplateTolerant } from '../../../comp
 import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
 import type { CompilerExtension } from '../../../extension/types/compiler-extension.type';
+import type { ExtensionWarning } from '../../../extension/types/extension-warning.type';
 import type { ASTNode } from '../../../parser/types/ast.type';
 import { TemplateError } from '../../../models/template-error/template-error.model';
 import type { ContextCache } from '../../../types/context-cache.type';
@@ -31,7 +32,8 @@ async function rejectImport(): Promise<never> {
 /**
  * Compiles a template with some extensions, to specify them: the code of the browser, the code of the server if a server
  * compiler is given, the text of the type-check, and every problem the stages found, which it reports instead of throwing
- * (a registration the compiler rejects is the one error it throws, as `createRegistry` does).
+ * (a registration the compiler rejects is the one error it throws, as `createRegistry` does). With `extensionOptions` the
+ * transforms of the extensions run for the generated code, whose warnings are among the problems.
  *
  * @example
  * const { client, diagnostics } = await compileWith([myExtension], '@mine (a) { b }');
@@ -39,14 +41,17 @@ async function rejectImport(): Promise<never> {
  *
  * @param extensions - The extensions.
  * @param template - The source of the template, which imports nothing.
- * @param options - What to generate besides the code of the browser.
+ * @param options - What to generate besides the code of the browser, and the options of the extensions.
  * @returns The code, the text of the type-check and the problems.
  * @throws When the extensions are not valid (see `createRegistry`).
  */
 export async function compileWith(extensions: readonly CompilerExtension[], template: string, options: CompileWithOptions = {}): Promise<CompileWithResult> {
   const registry = createRegistry(extensions);
-  const { signals = [], server } = options;
+  const { signals = [], server, extensionOptions } = options;
   const diagnostics = new Array<CompileWithDiagnostic>();
+  const onWarning = (warning: ExtensionWarning): void => {
+    diagnostics.push(warning);
+  };
   let nodes;
   try {
     nodes = parseTemplate(template, registry);
@@ -55,8 +60,8 @@ export async function compileWith(extensions: readonly CompilerExtension[], temp
   }
 
   const typescript = await typeCheck(template, nodes, signals, registry, diagnostics);
-  const client = await generate(() => compile(template, { signals, extensions: registry, cache: NO_IMPORTS }), diagnostics);
-  const serverCode = server && await generate(() => server(template, { signals, cache: NO_IMPORTS, extensions: registry }), diagnostics);
+  const client = await generate(() => compile(template, { signals, extensions: registry, extensionOptions, onWarning, cache: NO_IMPORTS }), diagnostics);
+  const serverCode = server && await generate(() => server(template, { signals, cache: NO_IMPORTS, extensions: registry, extensionOptions }), diagnostics);
   return { client, server: serverCode, typescript, diagnostics };
 }
 

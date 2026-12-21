@@ -15,6 +15,7 @@ import type { ExtensionLexerStateFunction } from '../types/extension-lexer-state
 import type { ExtensionParserFunction } from '../types/extension-parser-function.type';
 import type { ExtensionRuntimeImport } from '../types/extension-runtime-import.type';
 import type { ExtensionServerGeneratorFunction } from '../types/extension-server-generator-function.type';
+import type { ExtensionTransformEntry } from '../types/extension-transform-entry.type';
 import type { ExtensionTypeCheckFunction } from '../types/extension-type-check-function.type';
 import type { ExtensionWalkFunction } from '../types/extension-walk-function.type';
 import { getExtensionStateName } from '../utils/state-name/state-name.utils';
@@ -76,6 +77,10 @@ export class ExtensionRegistry {
    */
   private readonly _elementExtensions = new Array<ExtensionElementEntry>();
   /**
+   * The extensions giving a transform of the template.
+   */
+  private readonly _transforms = new Array<ExtensionTransformEntry>();
+  /**
    * What reads the start of a name reserved by an extension, `undefined` while none is.
    */
   private _attributeNamePattern: RegExp | undefined;
@@ -96,6 +101,15 @@ export class ExtensionRegistry {
    */
   public get elementExtensions(): readonly ExtensionElementEntry[] {
     return this._elementExtensions;
+  }
+
+  /**
+   * The extensions giving a transform of the template (`CompilerExtension.transform`), in the order they are given.
+   *
+   * @returns The transform of each, with the name of the extension.
+   */
+  public get transforms(): readonly ExtensionTransformEntry[] {
+    return this._transforms;
   }
 
   /**
@@ -357,6 +371,14 @@ export class ExtensionRegistry {
 
     this._registerKinds(extension);
     this._registerElement(extension);
+    if (extension.transform !== undefined) {
+      if (typeof extension.transform !== 'function') {
+        throw new Error(`Extension "${name}" gives a transform that is not a function: write transform(ast, context) { return ast; }`);
+      }
+
+      this._transforms.push({ extension: name, transform: extension.transform });
+    }
+
     for (const imports of [extension.runtimeImports?.client, extension.runtimeImports?.server]) {
       for (let i = 0; i < (imports?.length ?? 0); i++) {
         if (!imports![i].module) {

@@ -21582,6 +21582,10 @@ var ExtensionRegistry = class {
    */
   _elementExtensions = new Array();
   /**
+   * The extensions giving a transform of the template.
+   */
+  _transforms = new Array();
+  /**
    * What reads the start of a name reserved by an extension, `undefined` while none is.
    */
   _attributeNamePattern;
@@ -21600,6 +21604,14 @@ var ExtensionRegistry = class {
    */
   get elementExtensions() {
     return this._elementExtensions;
+  }
+  /**
+   * The extensions giving a transform of the template (`CompilerExtension.transform`), in the order they are given.
+   *
+   * @returns The transform of each, with the name of the extension.
+   */
+  get transforms() {
+    return this._transforms;
   }
   /**
    * The lexer states of the extensions, by qualified name (see `getExtensionStateName`).
@@ -21832,6 +21844,12 @@ var ExtensionRegistry = class {
     }
     this._registerKinds(extension);
     this._registerElement(extension);
+    if (extension.transform !== void 0) {
+      if (typeof extension.transform !== "function") {
+        throw new Error(`Extension "${name}" gives a transform that is not a function: write transform(ast, context) { return ast; }`);
+      }
+      this._transforms.push({ extension: name, transform: extension.transform });
+    }
     for (const imports of [extension.runtimeImports?.client, extension.runtimeImports?.server]) {
       for (let i2 = 0; i2 < (imports?.length ?? 0); i2++) {
         if (!imports[i2].module) {
@@ -33390,13 +33408,16 @@ function parseTemplate(input, registry) {
   if (nodes) {
     PARSED_TEMPLATES.delete(key);
   } else {
-    nodes = new Parser(input, new Lexer(input, registry).tokenize(), registry).parse();
+    nodes = parseTemplateAnew(input, registry);
     if (PARSED_TEMPLATES.size === PARSED_TEMPLATES_SIZE) {
       PARSED_TEMPLATES.delete(PARSED_TEMPLATES.keys().next().value);
     }
   }
   PARSED_TEMPLATES.set(key, nodes);
   return nodes;
+}
+function parseTemplateAnew(input, registry) {
+  return new Parser(input, new Lexer(input, registry).tokenize(), registry).parse();
 }
 async function typeCheckTemplateTolerant(input, nodes, metadatas, shadowingMembers = [], customElements = [], symbols = [], reactiveMembers = [], ssr, strictEvents = true, rejectUnsafeBindings = true, registry) {
   return await new TypeChecker(input, nodes, registry).generateTolerant(metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, rejectUnsafeBindings);

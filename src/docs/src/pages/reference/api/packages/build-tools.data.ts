@@ -40,6 +40,11 @@ export const BUILD_TOOLS_API: ApiPackage = {
           snippets: [COMPILER_EXTENSIONS_CONFIG]
         },
         {
+          name: 'i18n',
+          group: 'options',
+          signature: 'i18n?: I18nBuildOptions'
+        },
+        {
           name: 'styles',
           group: 'options',
           signature: 'styles?: readonly string[]',
@@ -80,6 +85,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         '    readonly rejectUnsafeBindings?: boolean;',
         '  };',
         '  readonly compilerExtensions?: readonly string[];',
+        '  readonly i18n?: I18nBuildOptions;',
         '  readonly styles?: readonly string[];',
         '  readonly ssr?: {',
         '    readonly entry: string;',
@@ -111,6 +117,11 @@ export const BUILD_TOOLS_API: ApiPackage = {
           signature: 'readonly compilerExtensions?: readonly string[]'
         },
         {
+          name: 'i18n',
+          group: 'options',
+          signature: 'readonly i18n?: I18nBuildOptions'
+        },
+        {
           name: 'styles',
           group: 'options',
           signature: 'readonly styles?: readonly string[]'
@@ -127,6 +138,35 @@ export const BUILD_TOOLS_API: ApiPackage = {
         }
       ],
       guides: ['tools/build', 'components/registration', 'tools/ssr/static-components', 'tools/compiler-extensions']
+    },
+    {
+      name: 'I18nBuildOptions',
+      kind: 'type',
+      signature: [
+        'type I18nBuildOptions = {',
+        '  readonly locale: string;',
+        '  readonly catalog?: Readonly<Record<string, string>>;',
+        '  readonly missing?: \'error\' | \'warning\' | \'ignore\';',
+        '};'
+      ].join('\n'),
+      members: [
+        {
+          name: 'locale',
+          group: 'options',
+          signature: 'readonly locale: string'
+        },
+        {
+          name: 'catalog',
+          group: 'options',
+          signature: 'readonly catalog?: Readonly<Record<string, string>>'
+        },
+        {
+          name: 'missing',
+          group: 'options',
+          signature: 'readonly missing?: \'error\' | \'warning\' | \'ignore\''
+        }
+      ],
+      guides: ['tools/compiler-extensions']
     },
     {
       name: 'buildLibrary',

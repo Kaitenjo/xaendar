@@ -5514,7 +5514,14 @@
           "td19": "<code>@xaendar/compiler/extension</code>",
           "td20": "Ciò che un’estensione importa: <code>defineExtension</code>, i tipi di ogni fase, i cursori del lexer e del parser, le righe del type check e gli helper dei generatori.",
           "td21": "<code>@xaendar/compiler/testing</code>",
-          "td22": "<code>compileWith</code> e <code>fakeExtension</code>, per le spec."
+          "td22": "<code>compileWith</code> e <code>fakeExtension</code>, per le spec.",
+          "td23": "<code>transform</code>",
+          "td24": "Una funzione che riscrive l’albero di un template prima che <code>compile</code> e <code>compileServer</code> ne scrivano il codice, per le estensioni a cui si danno opzioni (<code>extensionOptions</code>)."
+        },
+        "transform": {
+          "title": "Riscrivere l’albero prima di scrivere il codice",
+          "p1": "Un’estensione può riscrivere l’albero di un template con <code>transform(ast, context)</code>. <code>compile</code> e <code>compileServer</code> la chiamano dopo il parsing e prima di scrivere il codice, quindi il browser e il server generano dallo stesso albero; il type check e l’editor non la chiamano mai, e vedono il template com’è scritto. La funzione riceve i nodi e restituisce quelli da generare (può modificarli: l’albero è un parsing nuovo, non quello in cache per l’editor), e un nodo che aggiunge o copia prende lo <code>span</code> di quello che sostituisce, così errori e source map puntano ancora al template.",
+          "p2": "Viene eseguita solo quando la build dà le opzioni dell’estensione: <code>extensionOptions</code> di <code>compile</code> e <code>compileServer</code>, con il nome dell’estensione come chiave, arrivano alla funzione come <code>context.options</code>. <code>context.report({ message, span })</code> dà un avviso all’opzione <code>onWarning</code> del compile (il plugin di Vite lo mostra con il file e la posizione), e un <code>Error</code> la cui <code>cause</code> è uno span fa fallire il compile come le altre fasi. <code>@xaendar/i18n</code> ci traduce i messaggi di un template."
         }
       }
     },

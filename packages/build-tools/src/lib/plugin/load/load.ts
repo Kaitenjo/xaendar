@@ -1,4 +1,4 @@
-import { type ASTNode, ASTNodeType, type ContextCache, type ImportNode, parseTemplate, resolveTemplateImports } from '@xaendar/compiler';
+import { type ASTNode, ASTNodeType, type ContextCache, type ExtensionWarning, type ImportNode, parseTemplate, resolveTemplateImports } from '@xaendar/compiler';
 import { getExportPartsWarnings, getTemplateWarnings } from '@xaendar/language-core';
 import { dirname } from 'node:path';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
@@ -161,7 +161,9 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, request:
       }
 
       dependencies = modules.imported;
-      compiledFunctions = await strategy.compile(templateSource, { signals, templateDir, shadowingMembers, customElements, extensions, cache, islands: state.staticComponents?.islands.get(templatePath) });
+      // The translations are compiled by both environments, the warnings about them are the ones of the browser
+      const onWarning = strategy.server ? undefined : (warning: ExtensionWarning) => context.warn(`${templatePath}\n${describeTemplateWarning(templateSource, warning)}`);
+      compiledFunctions = await strategy.compile(templateSource, { signals, templateDir, shadowingMembers, customElements, extensions, extensionOptions: state.extensionOptions, onWarning, cache, islands: state.staticComponents?.islands.get(templatePath) });
       if (strategy.filterDependencies) {
         dependencies = await strategy.filterDependencies(templateSource, dependencies, { templateDir, extensions, cache });
       }

@@ -113,6 +113,21 @@ describe('createConfigHook() with compiler extensions', () => {
     expect(loadCompilerExtensions).toHaveBeenCalledExactlyOnceWith(LIBRARY.root, { compilerExtensions: undefined, configDir: process.cwd() });
   });
 
+  it('fails when options are given for an extension the project does not load, telling to install the package for the i18n option', async () => {
+    vi.mocked(loadCompilerExtensions).mockResolvedValue(loaded);
+
+    await expect(run(createConfigHook({ security: {}, extensionOptions: { '@xaendar/i18n': { locale: 'it' } } }))).rejects.toThrow('The i18n option of the plugin needs the package @xaendar/i18n');
+    await expect(run(createConfigHook({ security: {}, extensionOptions: { '@acme/ext': {} } }))).rejects.toThrow('The options of the compiler extension "@acme/ext" are given and the project loads none of that name');
+  });
+
+  it('accepts the options of the extensions the project loads, and none', async () => {
+    const withExtension = { ...loaded, extensions: [{ name: '@xaendar/i18n' }] } as unknown as LoadedCompilerExtensions;
+    vi.mocked(loadCompilerExtensions).mockResolvedValue(withExtension);
+
+    await expect(run(createConfigHook({ security: {}, extensionOptions: { '@xaendar/i18n': { locale: 'it' } } }))).resolves.toBeDefined();
+    await expect(run(createConfigHook({ security: {} }))).resolves.toBeDefined();
+  });
+
   it('fails when an extension cannot be loaded, with the message of the loader', async () => {
     vi.mocked(loadCompilerExtensions).mockRejectedValueOnce(new Error('Cannot load the compiler extension of x'));
 

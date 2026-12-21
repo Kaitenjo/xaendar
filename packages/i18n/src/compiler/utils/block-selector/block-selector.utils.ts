@@ -1,4 +1,5 @@
 import { resolveExpression, toStringLiteral, type ExtensionNode, type GeneratorContext } from '@xaendar/compiler/extension';
+import type { I18nBlockData } from '../../types/i18n-block-data.type';
 import type { OrderedBranch } from '../../types/ordered-branch.type';
 
 /**
@@ -9,7 +10,8 @@ import type { OrderedBranch } from '../../types/ordered-branch.type';
  * A `@plural` compares the value with each `@case` (strictly, as a `@switch` does), then reads its category with
  * `pluralCategory` of `@xaendar/i18n`, which reads the `locale` signal, so that the block follows the locale, and selects
  * the branch of the category when the block writes it, the `@other` otherwise. The category is read only when the block
- * has a branch for one. A `@select` compares the value with each key, and falls back on the `@other`.
+ * has a branch for one. A block compiled for a locale (`I18nBlockData.locale`) gives `pluralCategory` that locale, and
+ * follows the signal no more. A `@select` compares the value with each key, and falls back on the `@other`.
  *
  * @example
  * // @plural (count()) { @case (0) { … } @one { … } @other { … } }
@@ -47,7 +49,9 @@ export function declareBlockSelector(node: ExtensionNode, branches: readonly Ord
   }
 
   if (categories.length) {
-    body.push('switch (_pluralCategory(__value)) {', ...categories, '}');
+    // A block compiled for a locale (see `I18nBlockData.locale`) names it, and reads no signal to know it
+    const { locale } = node.data as I18nBlockData;
+    body.push(`switch (_pluralCategory(__value${locale === undefined ? '' : `, { locale: ${toStringLiteral(locale)} }`})) {`, ...categories, '}');
   }
 
   body.push(`return ${other};`);

@@ -1,6 +1,6 @@
-# Template errors: lexer and parser
+# Template errors: lexer, parser and transform
 
-Messages prefixed `[Lexer]` and `[Parser]`.
+Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 
 ## Lexer
 
@@ -845,3 +845,27 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 - **Cause:** An empty type argument between two commas: <Row,, number>.
 - **Fix:** Remove the extra comma, or write the type.
+
+## Transform
+
+`[Transform]` messages come from the transform of a compiler extension (`transform(ast, context)`, run by the build before the code is written: `@xaendar/i18n` translating the messages of a template, when the `i18n` option of the plugin is given). Each ends with the part of the template it is about (`----> <text>`), and a warning of an extension (a message with no translation, by default) is shown by Vite with the template and the position instead of failing the build.
+
+### `[Transform] No translation of the message "greeting" in the catalog of "it": Add "greeting": "Hello, {INTERPOLATION}!" to it, translated`
+
+- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin (`{ locale: 'it', catalog, missing: 'error' }`). A message marked with `i18n`, `i18n.<attribute>`, `@plural` or `@select` has no entry (or an empty one) in `catalog`, and `missing` is `'error'`. With `'warning'` (the default) the build goes on, the text of the template stays, and the same message is a warning (`No translation of the message "greeting" in the catalog of "it": its text stays the one of the template. Add …`); with `'ignore'` nothing is said.
+- **Fix:** Add the id with its translation to the catalog (the text to translate is in the message, in the format of the catalogs), or set `missing` to `'warning'` or `'ignore'`.
+
+### `[Transform] The translation of the message "greeting" in the catalog of "it" is not valid: - <problem> (column 5) …`
+
+- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin. The translation of a message is checked against the message of the template (`checkTranslation` of `@xaendar/i18n/compiler`), and the error lists every problem, then the message and its translation. It is always an error, whatever `missing` says. The translation must: be written in the format of the catalogs (escapes `\\ \{ \} \<`, `{name}`, `<N>…</N>`, `<N/>`; `#` is plain text, the count is `{count}`); write exactly the placeholders of the message (`{name}` of an interpolation: none added, none left out, one may be written twice) and each element `<N>` once, in the form of the message (`<N/>` only for an element with no content), in any order; be a text when the message is a text, and when it is a `@plural` or `@select` exactly one `{selector, plural, …}` / `{selector, select, …}` with the same selector and `other {…}`; use for a `@plural` the labels `=N` of the message (it may drop some, not add one) and the categories `zero`, `one`, `two`, `few`, `many`, `other` (a language may use more than the template, `few` and `many` for Russian), for a `@select` the keys of the message (dropped or not, never added) and `other`. An element of a `@plural` or `@select` is written at least once in the whole message and at most once in each branch. An attribute (`i18n.title`) has no placeholder.
+- **Fix:** Correct what each problem says, and keep the placeholders and the elements of the message: a translation moves them, it never adds or drops one.
+
+### `[Transform] The translation of the message "greeting" is a text in the catalog of "it": write it as one, "greeting": "Hello"`
+
+- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin. The catalog holds a value that is not a string for the id (a number, an object).
+- **Fix:** Write the translation as a text.
+
+### `[Transform] @xaendar/i18n reads no option "lang": its options are locale, catalog, missing, as in { locale: 'it', catalog: { greeting: 'Ciao, {INTERPOLATION}!' }, missing: 'warning' }`
+
+- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin. The options are not an object (`The options of @xaendar/i18n are an object: write …`), name an option it does not read, give a `locale` that is no BCP 47 tag (`The locale of @xaendar/i18n is a BCP 47 tag, a text such as 'it' or 'pt-BR'`), a `catalog` that is no object of texts by id (`The catalog of @xaendar/i18n is an object holding the translation of each message by its id`) or a `missing` other than `'error'`, `'warning'` and `'ignore'`.
+- **Fix:** Write the options as the message shows.

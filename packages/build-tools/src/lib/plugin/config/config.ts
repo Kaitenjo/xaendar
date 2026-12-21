@@ -1,5 +1,6 @@
-import { findPackageLibraries, loadCompilerExtensions } from '@xaendar/compiler';
+import { findPackageLibraries, loadCompilerExtensions, type LoadedCompilerExtensions } from '@xaendar/compiler';
 import type { HookHandler, Plugin, UserConfig } from 'vite';
+import { I18N_EXTENSION_NAME } from '../../costants/i18n-extension-name';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { findLibraryBuildLibraries, getPackageLibrariesConfig } from '../../utils/package-libraries/package-libraries.utils';
 import { toRuntimeSecurity } from '../../utils/runtime-security/runtime-security.utils';
@@ -29,19 +30,21 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  * the builds of the libraries of the workspace it depends on (see `findLibraryBuildLibraries`). It loads the compiler
  * extensions of the project, the ones it lists (`compilerExtensions` of `xaendar.json`) and the ones of the packages it
  * depends on (the ones of the library built, found from its folder), into `state.extensions`, which every compilation
- * reads: a package that cannot be loaded fails the build, naming it.
+ * reads: a package that cannot be loaded fails the build, naming it, and so does the options of an extension (`i18n`)
+ * given for one that is not loaded.
  *
  * @param state - The shared plugin state, with the rendering on the server, the security, the libraries of the workspace
  *   and the library built, whose `packageLibraries` are set.
  * @returns The `config` hook handler.
- * @throws If a trusted origin of the security is not an origin, or a compiler extension cannot be loaded (see
- *   `loadCompilerExtensions`).
+ * @throws If a trusted origin of the security is not an origin, a compiler extension cannot be loaded (see
+ *   `loadCompilerExtensions`), or the options of one that is not loaded are given.
  */
-export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries' | 'compilerExtensionNames' | 'extensions'>): NonNullable<HookHandler<Plugin['config']>> {
+export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries' | 'compilerExtensionNames' | 'extensions' | 'extensionOptions'>): NonNullable<HookHandler<Plugin['config']>> {
   return async function config(_config, { mode }) {
     state.packageLibraries = state.library ? findLibraryBuildLibraries(state.library) : findPackageLibraries(process.cwd());
     // The extensions listed in `xaendar.json` are resolved from where it is, the directory the commands run from
     state.extensions = await loadCompilerExtensions(state.library?.root ?? process.cwd(), { compilerExtensions: state.compilerExtensionNames, configDir: process.cwd() });
+    assertExtensionOptions(state.extensionOptions, state.extensions);
     const config: UserConfig = { define: { __XAENDAR_DEV__: mode === 'production' ? 'false' : 'true', __XAENDAR_HYDRATION__: state.ssr ? 'true' : 'false', __XAENDAR_SECURITY__: toRuntimeSecurity(state.security) } };
     if (state.ssr?.origin) {
       config.define!.__XAENDAR_ORIGIN__ = JSON.stringify(state.ssr.origin);
@@ -70,4 +73,24 @@ export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'securi
 
     return config;
   };
+}
+
+
+/**
+ * Ensures every compiler extension the options give options to is one of the project: a compilation would ignore the
+ * options of one that is not loaded, building the templates untranslated without a word.
+ *
+ * @param options - The options of the extensions, by name.
+ * @param loaded - The extensions of the project.
+ * @throws If an extension named is not loaded.
+ */
+function assertExtensionOptions(options: XaendarPluginState['extensionOptions'], loaded: LoadedCompilerExtensions): void {
+  const names = Object.keys(options ?? {});
+  for (let i = 0; i < names.length; i++) {
+    if (!loaded.extensions.some(({ name }) => name === names[i])) {
+      throw new Error(names[i] === I18N_EXTENSION_NAME
+        ? `The i18n option of the plugin needs the package ${I18N_EXTENSION_NAME}, whose compiler extension writes the translations: add it to the dependencies of the project, \`npm install ${I18N_EXTENSION_NAME}\``
+        : `The options of the compiler extension "${names[i]}" are given and the project loads none of that name: add its package to the dependencies of the project, or list it in compilerExtensions of xaendar.json`);
+    }
+  }
 }

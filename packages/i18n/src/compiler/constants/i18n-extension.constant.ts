@@ -2,6 +2,7 @@ import { defineExtension, EXTENSION_API_VERSION } from '@xaendar/compiler/extens
 import { generateI18nBlock } from '../states/generate-i18n-block.state';
 import { generateServerI18nBlock } from '../states/generate-server-i18n-block.state';
 import { parseI18nBlock } from '../states/parse-i18n-block.state';
+import { transformI18n } from '../states/transform-i18n.state';
 import { typeCheckI18nBlock } from '../states/type-check-i18n-block.state';
 import { assertI18nMessage, takeI18n } from '../utils/i18n-marker/i18n-marker.utils';
 import { I18N_EXTENSION_NAME } from './i18n-extension-name.constant';
@@ -22,7 +23,8 @@ const PLURAL_CATEGORY_IMPORT = { module: '@xaendar/i18n', names: ['pluralCategor
  * its `package.json`): without it `i18n` is an ordinary attribute, an input a component may name so, and `@plural` and
  * `@select` are unknown keywords.
  *
- * `extractMessages` reads the messages of the templates it parsed.
+ * `extractMessages` reads the messages of the templates it parsed. A compilation given the options of the extension
+ * (`I18nCatalogOptions`) writes them as its catalog translates them.
  */
 export const i18nExtension = defineExtension({
   name: I18N_EXTENSION_NAME,
@@ -30,6 +32,7 @@ export const i18nExtension = defineExtension({
   element: { names: ['i18n'], attributes: takeI18n, content: assertI18nMessage },
   lexer: { blocks: [PLURAL_BLOCK, SELECT_BLOCK] },
   parser: { plural: parseI18nBlock, select: parseI18nBlock },
+  transform: transformI18n,
   typeCheck: { plural: typeCheckI18nBlock, select: typeCheckI18nBlock },
   clientGenerator: { plural: generateI18nBlock, select: generateI18nBlock },
   serverGenerator: { plural: generateServerI18nBlock, select: generateServerI18nBlock },

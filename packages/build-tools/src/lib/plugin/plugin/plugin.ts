@@ -1,6 +1,7 @@
 import { loadTsConfig } from '@xaendar/language-core';
 import { resolve } from 'node:path';
 import type { Logger, Plugin } from 'vite';
+import { I18N_EXTENSION_NAME } from '../../costants/i18n-extension-name';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
 import type { XaendarPluginOptions } from '../../types/xaendar-plugin-options.type';
@@ -113,6 +114,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     library: options.library && Object.assign({ dependencies: options.library.dependencies }, libraries![0]),
     // The libraries are built with the extensions of the workspace, listed once for all of them
     compilerExtensionNames: options.library?.compilerExtensions ?? options.compilerExtensions ?? [],
+    extensionOptions: options.i18n && { [I18N_EXTENSION_NAME]: options.i18n },
     staticReport: options.staticReport ?? false,
     setLogger: value => logger = value,
     logInfo: message => (logger ?? console).info(message),

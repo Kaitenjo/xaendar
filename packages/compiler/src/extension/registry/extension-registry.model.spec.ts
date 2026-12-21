@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ASTNode } from '../../parser/types/ast.type';
 import { fakeExtension } from '../../testing/fake-extension/fake-extension.constant';
 import type { CompilerExtension } from '../types/compiler-extension.type';
 import { createRegistry } from '../utils/create-registry/create-registry.utils';
@@ -190,6 +191,10 @@ describe('ExtensionRegistry', () => {
       expect(() => createRegistry([extension])).toThrow(message);
     });
 
+    it('rejects a transform that is not a function', () => {
+      expect(() => createRegistry([block({ transform: 'no' as never })])).toThrow('Extension "a" gives a transform that is not a function: write transform(ast, context) { return ast; }');
+    });
+
     it('rejects two extensions of the same name', () => {
       expect(() => createRegistry([block(), block()])).toThrow('Two extensions are named "a": a project lists each extension once');
     });
@@ -325,5 +330,16 @@ describe('ExtensionRegistry of the blocks of branches', () => {
     ['a branch that is the keyword of a block', { lexer: { blocks: [{ keyword: 'pick', branches: [{ keyword: 'choose' }] }, { keyword: 'choose' }] }, typeCheck: { pick: noop, choose: noop }, clientGenerator: { pick: noopGenerator, choose: noopGenerator } }, 'Extension "a" declares the keyword @choose, which the extension "a" declares already']
   ])('rejects %s', (_description, overrides, message) => {
     expect(() => createRegistry([{ name: 'a', apiVersion: 1, ...overrides } as CompilerExtension])).toThrow(message);
+  });
+});
+
+describe('ExtensionRegistry of the transforms', () => {
+  it('lists the transforms of the extensions that give one, in the order they are given, with their names', () => {
+    const first = (ast: ASTNode[]) => ast;
+    const second = (ast: ASTNode[]) => ast;
+    const registry = createRegistry([{ name: 'a', apiVersion: 1, transform: first }, { name: 'idle', apiVersion: 1 }, { name: 'b', apiVersion: 1, transform: second }]);
+
+    expect(registry.transforms).toEqual([{ extension: 'a', transform: first }, { extension: 'b', transform: second }]);
+    expect(createRegistry([]).transforms).toEqual([]);
   });
 });

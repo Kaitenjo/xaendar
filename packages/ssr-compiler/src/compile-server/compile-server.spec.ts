@@ -1,7 +1,7 @@
 import type { ContextCache } from '@xaendar/compiler';
 import { describe, expect, it, vi } from 'vitest';
 import { compileServer } from './compile-server';
-import { createRegistry } from '@xaendar/compiler';
+import { ASTNodeType, createRegistry } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
 
 /**
@@ -119,5 +119,29 @@ describe('compileServer with extensions', () => {
 
   it('rejects the nodes of an extension it is not given', async () => {
     await expect(compileServer('@bang 2;', { signals: [], cache: createCache() })).rejects.toThrow('Unknown flow-control keyword');
+  });
+});
+
+describe('compileServer with the transform of an extension', () => {
+  const extensions = createRegistry([{
+    name: '@acme/a',
+    apiVersion: 1,
+    transform: (ast, { options, report }) => {
+      report({ message: 'careful', span: { start: 0, end: 1 } });
+      (ast[0] as { children: unknown[] }).children = [{ type: ASTNodeType.Text, value: (options as { text: string }).text, span: { start: 0, end: 0 } }];
+      return ast;
+    }
+  }]);
+
+  it('writes the code from the nodes the transform returns, given the options of the extension, and reports its warnings', async () => {
+    const onWarning = vi.fn();
+    const code = await compileServer('<p>x</p>', { signals: [], cache: createCache(), extensions, extensionOptions: { '@acme/a': { text: 'translated' } }, onWarning });
+
+    expect(code).toContain('<p>translated</p>');
+    expect(onWarning).toHaveBeenCalledWith({ message: 'careful', span: { start: 0, end: 1 } });
+  });
+
+  it('writes the template as written without an entry for the extension', async () => {
+    expect(await compileServer('<p>x</p>', { signals: [], cache: createCache(), extensions })).toContain('<p>x</p>');
   });
 });

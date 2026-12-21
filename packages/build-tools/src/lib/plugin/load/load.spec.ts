@@ -113,7 +113,7 @@ describe('createLoadHook()', () => {
     const result = await load(createState({ [TEMPLATE_PATH]: 'template source' }), ctx, TEMPLATE_MODULE_ID);
 
     // The symbols the template imports are resolved against its directory
-    expect(compile).toHaveBeenCalledWith('template source', { signals: ['count', 'items'], templateDir: '/src/foo', shadowingMembers: [], customElements: [], cache: { getOrInsert: expect.any(Function), getImport: expect.any(Function), set: registerMetadata } });
+    expect(compile).toHaveBeenCalledWith('template source', { signals: ['count', 'items'], templateDir: '/src/foo', shadowingMembers: [], customElements: [], onWarning: expect.any(Function), cache: { getOrInsert: expect.any(Function), getImport: expect.any(Function), set: registerMetadata } });
     expect(result).toEqual({ code: expect.stringContaining('function render() {}\n\nexport { render };'), map: { mappings: '' }, moduleType: 'js' });
     expect(ctx.addWatchFile).toHaveBeenCalledWith(TEMPLATE_PATH);
   });
@@ -128,6 +128,22 @@ describe('createLoadHook()', () => {
 
     expect(compile).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ extensions: registry }));
     expect(compileServer).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ extensions: registry }));
+  });
+
+  it('gives the options of the compiler extensions to the browser and the server, the warnings of the extensions only from the browser, with the template and the place', async () => {
+    const extensionOptions = { '@acme/ext': { locale: 'it' } };
+    const state = { ...createState({ [TEMPLATE_PATH]: 'a\nb' }), extensionOptions };
+    vi.mocked(compileServer).mockResolvedValue('function render(out) {}');
+    const client = createPluginContext();
+
+    await load(state, client, TEMPLATE_MODULE_ID);
+    await load(state, createPluginContext('server'), TEMPLATE_MODULE_ID);
+    const onWarning = vi.mocked(compile).mock.lastCall![1]!.onWarning!;
+    onWarning({ message: 'Careful', span: { start: 2, end: 3 } });
+
+    expect(compile).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ extensionOptions }));
+    expect(compileServer).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ extensionOptions, onWarning: undefined }));
+    expect(client.warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/src\/foo\/foo\.xd\.component\.html\n\[Ln 2, Col 1\] - Careful/));
   });
 
   it('extracts the metadata of the imported components with the project compiler options', async () => {

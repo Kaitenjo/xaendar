@@ -38,10 +38,15 @@ export type * from './extension/types/extension-semantic-token.type';
 export type * from './extension/types/extension-semantic-tokens-function.type';
 export type * from './extension/types/extension-server-generator-function.type';
 export type * from './extension/types/extension-state-name.type';
+
+export type * from './extension/types/extension-transform-context.type';
+export type * from './extension/types/extension-transform-entry.type';
+export type * from './extension/types/extension-transform-function.type';
 export type * from './extension/types/extension-type-check-function.type';
 export type * from './extension/types/extension-usage.type';
 export type * from './extension/types/extension-variable.type';
 export type * from './extension/types/extension-walk-function.type';
+export type * from './extension/types/extension-warning.type';
 export type * from './extension/types/load-compiler-extensions-options.type';
 export type * from './extension/types/loaded-compiler-extensions.type';
 export * from './extension/utils/branch-node/branch-node.utils';
