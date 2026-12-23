@@ -14,7 +14,9 @@
     "target": "browser",
     "panel": "panel"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@xaendar/types": "1.5.2"
+  },
   "peerDependencies": {
     "@xaendar/core": "1.5.2",
     "@xaendar/di": "1.5.2"

@@ -14,12 +14,13 @@ import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xae
  * @param staticReport - Whether the build tells what keeps each interactive component in the bundle of the browser.
  * @param i18n - The locale to compile in, with its catalog (the `i18n` option of the plugin), for a project with `i18n` in its
  *   `xaendar.json`: one build, or the dev server of `xd start --locale`, is one language. In the mode `runtime`, every one.
+ * @param devtools - Whether the command adds the devtools to its pages, unless `xaendar.json` says `"devtools": false`.
  * @returns The plugins, in the order they must run.
  */
-export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOptions['i18n']): PluginOption[] {
+export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOptions['i18n'], devtools?: boolean): PluginOption[] {
   return [
     createBabelPlugin(),
-    xaendarPlugin({ ...readPluginOptions(), staticReport, ...(i18n && { i18n }) }),
+    xaendarPlugin({ ...readPluginOptions(devtools), staticReport, ...(i18n && { i18n }) }),
     createCachePlugin()
   ];
 }
@@ -34,9 +35,10 @@ export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOption
  * the static components (`staticComponents`, `false` unless the file sets it to `true`) and the public origin of the site (`origin`), and the libraries of the
  * workspace (`libs`), which the project imports from their sources.
  *
+ * @param devtools - Whether the command adds the devtools to its pages.
  * @returns The options, without patterns, rendering on the server nor libraries when the file or the fields are missing.
  */
-function readPluginOptions(): XaendarPluginOptions {
+function readPluginOptions(devtools?: boolean): XaendarPluginOptions {
   const config = readXaendarConfig();
   const ssr = config?.ssr && { entry: resolveSsrPaths(config.ssr).entry, staticComponents: config.ssr.staticComponents === true, origin: config.ssr.origin };
   return {
@@ -44,6 +46,7 @@ function readPluginOptions(): XaendarPluginOptions {
     compilerExtensions: config?.compilerExtensions,
     strictEvents: config?.strictEvents,
     security: config?.security,
+    devtools: devtools && config?.devtools !== false,
     styles: config?.styles?.map(style => resolve(process.cwd(), style)),
     ssr,
     libraries: config?.libs && readLibraries(config.libs)

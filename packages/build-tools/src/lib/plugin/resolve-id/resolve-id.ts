@@ -1,4 +1,5 @@
 import type { HookHandler, Plugin } from 'vite';
+import { DEVTOOLS_MODULE, DEVTOOLS_PACKAGE, RESOLVED_DEVTOOLS_MODULE } from '../../costants/devtools-module';
 import { CATALOG_MODULE_PREFIX, I18N_MODULE } from '../../costants/i18n-module';
 import { RELOAD_MODULE, RESOLVED_RELOAD_MODULE } from '../../costants/reload-module';
 import { STYLE_MODULE_PREFIX } from '../../costants/style-module-prefix';
@@ -55,6 +56,15 @@ export function createResolveIdHook(state: Pick<XaendarPluginState, 'i18nRuntime
   return function resolveId(source, importer) {
     if (source.startsWith(TEMPLATE_MODULE_PREFIX) || source.startsWith(STYLE_MODULE_PREFIX) || source === RELOAD_MODULE || source === RESOLVED_RELOAD_MODULE) {
       return source.startsWith('\0') ? source : `\0${source}`;
+    }
+
+    if (source === DEVTOOLS_MODULE || source === RESOLVED_DEVTOOLS_MODULE) {
+      return RESOLVED_DEVTOOLS_MODULE;
+    }
+
+    // A dependency of this package, which the project may not reach by its name
+    if (source === DEVTOOLS_PACKAGE && importer === RESOLVED_DEVTOOLS_MODULE) {
+      return this.resolve(source, import.meta.filename, { skipSelf: true });
     }
 
     if (source === I18N_MODULE || source.startsWith(CATALOG_MODULE_PREFIX)) {

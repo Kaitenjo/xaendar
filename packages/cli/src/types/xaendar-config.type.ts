@@ -25,6 +25,11 @@ export type XaendarConfig = {
    */
   strictEvents?: boolean;
   /**
+   * Whether `xd start` adds the devtools to the pages: the button opening their panel. `false` leaves them out. Defaults
+   * to `true`; a build never holds them.
+   */
+  devtools?: boolean;
+  /**
    * How the values of the application that could run code are checked (see `XaendarPluginOptions['security']`), for
    * every component the project renders: the libraries declare none.
    */

@@ -39,6 +39,7 @@ import { registerMetadata } from '../../registry/metadata-registry/metadata-regi
 import { clearStyleRegistry, findFailedStyleModules } from '../../registry/style-registry/style-registry';
 import { createStyleModuleSpecifier, createTemplateModuleSpecifier, getImportOrExtract, getMetadataOrExtract } from '../plugin-utils/plugin.utils';
 import { RELOAD_MODULE_CODE } from '../../costants/reload-module';
+import { generateDevtoolsModule } from '../../utils/devtools/devtools.utils';
 import { createLoadHook } from './load';
 
 /**
@@ -112,6 +113,15 @@ describe('createLoadHook()', () => {
 
   it('writes the module the pages of the dev server load first', async () => {
     expect(await load(createState({}), createPluginContext(), '\0virtual:xaendar-reload')).toEqual({ code: RELOAD_MODULE_CODE, map: { mappings: '' }, moduleType: 'js' });
+  });
+
+  it('writes the module starting the devtools, with the injectors of a project using them', async () => {
+    const createContext = (resolved: object | null): PluginContext => ({ ...createPluginContext(), resolve: vi.fn(async () => resolved), environment: { config: { base: '/', root: '/project/src' } } }) as unknown as PluginContext;
+    const withDi = createContext({ id: '/di.js' });
+
+    expect(await load(createState({}), withDi, '\0virtual:xaendar-devtools')).toEqual({ code: generateDevtoolsModule('/', true), map: { mappings: '' }, moduleType: 'js' });
+    expect(withDi.resolve).toHaveBeenCalledWith('@xaendar/di/devtools', expect.stringContaining('index.html'));
+    expect(await load(createState({}), createContext(null), '\0virtual:xaendar-devtools')).toMatchObject({ code: generateDevtoolsModule('/', false) });
   });
 
   it('ignores ids of other modules', async () => {

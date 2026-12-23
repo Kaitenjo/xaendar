@@ -25,7 +25,7 @@ export function startCommand(): Command {
       enterProject();
       await runI18nBuild(async () => {
         const server = await createServer({
-          plugins: createPlugins(undefined, readLocaleOptions(locale))
+          plugins: createPlugins(undefined, readLocaleOptions(locale), true)
         });
 
         await server.listen();

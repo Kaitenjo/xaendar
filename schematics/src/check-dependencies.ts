@@ -22,6 +22,8 @@ const deepCheckOptions = {
     'testing'
   ],
   ignoreMatches: [
+    // Imported by the module build-tools writes for the pages of the dev server, by no file of it
+    '@xaendar/devtools',
     'json-schema',
     'vscode'
   ],

@@ -83,6 +83,12 @@ export type XaendarPluginOptions = {
     readonly origin?: string;
   };
   /**
+   * Whether the dev server adds the devtools to its pages: the button opening their panel, and the names of the signals
+   * the modules of the project declare. A build never holds them. Defaults to `false`; `xd start` turns it on, unless
+   * `xaendar.json` says `"devtools": false`.
+   */
+  readonly devtools?: boolean;
+  /**
    * Whether the build tells what keeps each interactive component in the bundle of the browser, besides listing the
    * static ones, when it finds them (`ssr.staticComponents`). Defaults to `false`.
    */

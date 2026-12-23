@@ -1,4 +1,7 @@
 import { findPackageLibraries, loadCompilerExtensions, type LoadedCompilerExtensions, type PackageLibrary } from '@xaendar/compiler';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { UserConfig } from 'vite';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -42,6 +45,31 @@ describe('createConfigHook()', () => {
 
   it('turns the checks of development of core off in the mode production', async () => {
     expect(await run(createConfigHook({ security: {} }), 'production')).toEqual({ define: { __XAENDAR_DEV__: 'false', __XAENDAR_HYDRATION__: 'false', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
+  });
+
+  it('adds the devtools to a dev server alone, optimizing the entries of the runtime with the application', async () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'xaendar-config-'));
+    vi.spyOn(process, 'cwd').mockReturnValue(cwd);
+    mkdirSync(join(cwd, 'node_modules/@xaendar/core'), { recursive: true });
+    mkdirSync(join(cwd, 'node_modules/@xaendar/di'), { recursive: true });
+    const start = async (mode: string, command: string): Promise<[boolean | undefined, object | undefined]> => {
+      const state = { security: {}, devtools: true };
+      const config = await (createConfigHook(state) as unknown as (config: object, env: object) => Promise<UserConfig>)({}, { mode, command });
+      return [state.devtools, config.optimizeDeps];
+    };
+    try {
+      expect(await start('development', 'serve')).toEqual([true, { include: ['@xaendar/core/devtools', '@xaendar/di/devtools'], exclude: ['@xaendar/devtools'] }]);
+      expect(await start('development', 'build')).toEqual([false, undefined]);
+      expect(await start('production', 'serve')).toEqual([false, undefined]);
+
+      // The packages of a project with libraries are not optimized
+      vi.mocked(findPackageLibraries).mockReturnValueOnce([{ root: '/lib', manifest: { name: '@acme/ui', exports: { '.': {} } } } as unknown as PackageLibrary]);
+      const [, optimizeDeps] = await start('development', 'serve');
+      expect(optimizeDeps).toEqual({ include: ['@acme/ui', '@xaendar/di/devtools'], exclude: expect.arrayContaining(['@xaendar/core', '@xaendar/devtools']) });
+    } finally {
+      vi.mocked(process.cwd).mockRestore();
+      rmSync(cwd, { recursive: true });
+    }
   });
 
   it('leads the names of the libraries of the workspace to their sources', async () => {

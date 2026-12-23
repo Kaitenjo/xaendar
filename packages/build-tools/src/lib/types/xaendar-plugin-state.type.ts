@@ -129,6 +129,10 @@ export type XaendarPluginState = {
    */
   localeHtml?: LocaleHtmlOptions;
   /**
+   * Whether the pages get the devtools, settled when Vite is configured: only a dev server adds them.
+   */
+  devtools?: boolean;
+  /**
    * What the build found out about the components of a project rendering on the server, `undefined` anywhere else.
    */
   staticComponents?: StaticComponents;

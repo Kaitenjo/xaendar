@@ -1,9 +1,11 @@
 import { findPackageLibraries, loadCompilerExtensions, type LoadedCompilerExtensions } from '@xaendar/compiler';
 import type { HookHandler, Plugin, UserConfig } from 'vite';
+import { DEVTOOLS_PACKAGE } from '../../costants/devtools-module';
 import { I18N_EXTENSION_NAME } from '../../costants/i18n-extension-name';
 import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import type { XaendarPluginOptions } from '../../types/xaendar-plugin-options.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { findRuntimeEntries } from '../../utils/devtools/devtools.utils';
 import { findLibraryBuildLibraries, getPackageLibrariesConfig } from '../../utils/package-libraries/package-libraries.utils';
 import { startI18nRuntime } from '../../utils/i18n-runtime/i18n-runtime.utils';
 import { resolveLocaleBuild } from '../../utils/locale-build/locale-build.utils';
@@ -47,8 +49,10 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  *   {@link XaendarPluginError}, which a command shows alone, when a compiler extension cannot be loaded (see
  *   `loadCompilerExtensions`), the options of one that is not loaded are given, or a catalog cannot be read or compiled.
  */
-export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries' | 'compilerExtensionNames' | 'extensions' | 'extensionOptions' | 'i18n' | 'i18nRuntime' | 'localeHtml'>, i18n?: XaendarPluginOptions['i18n']): NonNullable<HookHandler<Plugin['config']>> {
-  return async function config(userConfig, { mode }) {
+export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries' | 'compilerExtensionNames' | 'extensions' | 'extensionOptions' | 'i18n' | 'i18nRuntime' | 'localeHtml' | 'devtools'>, i18n?: XaendarPluginOptions['i18n']): NonNullable<HookHandler<Plugin['config']>> {
+  return async function config(userConfig, { mode, command }) {
+    // A preview serves a build, which holds none
+    state.devtools &&= command === 'serve' && mode !== 'production';
     state.packageLibraries = state.library ? findLibraryBuildLibraries(state.library) : findPackageLibraries(process.cwd());
     // The extensions listed in `xaendar.json` are resolved from where it is, the directory the commands run from
     const dir = state.library?.root ?? process.cwd();
@@ -94,6 +98,12 @@ export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'securi
           (config.ssr.noExternal as Array<string | RegExp>).push(state.packageLibraries[i].manifest.name);
         }
       }
+    }
+
+    if (state.devtools) {
+      const { include = [], exclude = [] } = config.optimizeDeps ?? {};
+      // The package of the devtools, a single module, is left as it is: the panel is looked for beside it
+      config.optimizeDeps = { include: include.concat(findRuntimeEntries(dir, exclude)), exclude: exclude.concat(DEVTOOLS_PACKAGE) };
     }
 
     return config;

@@ -20,6 +20,7 @@ import type { RenderRegistration } from '../../types/render-registration.type';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { resolvePosixPath } from '../../utils/path/path.utils';
+import { generateSignalNames } from '../../utils/devtools/devtools.utils';
 import { checkProjectModule } from '../../utils/module-check/module-check.utils';
 import { composeMaps, transformModules } from '../../utils/module-transform/module-transform.utils';
 import { collectProjectDependencies } from '../../utils/project-dependencies/project-dependencies.utils';
@@ -28,7 +29,31 @@ import { findWorkspaceLibrary } from '../../utils/workspace-libraries/workspace-
 import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, extractImportedComponentPaths, generateStaticModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate } from '../plugin-utils/plugin.utils';
 
 /**
- * Vite plugin `transform` hook: the compiler extensions first check the modules of the project (`checkModule` of
+ * Vite plugin `transform` hook: the modules go through {@link createModuleTransformHook}; with the `devtools` option the
+ * dev server then makes the ones the browser loads tell the devtools the names of their signals (see
+ * `generateSignalNames`).
+ *
+ * @param state - The shared plugin state (compiler host, project compiler options/file names, extensions and their options).
+ * @returns The `transform` hook handler.
+ */
+export function createTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
+  const transformModule = createModuleTransformHook(state);
+  return async function transform(this, code, path, options) {
+    const result = await transformModule.call(this, code, path, options);
+    const names = state.devtools && this.environment.config.consumer === 'client' ? generateSignalNames(path, code) : '';
+    if (!names) {
+      return result;
+    }
+
+    // Added after the last line, so the map still holds. A component that failed is served as it is
+    return typeof result === 'object' && result !== null
+      ? { ...result, code: result.code! + names }
+      : { code: (result || code) + names, map: null };
+  };
+}
+
+/**
+ * The transform of the modules: the compiler extensions first check the modules of the project (`checkModule` of
  * `CompilerExtension`), whatever options the build gives them (see `checkProjectModule`), an error failing the build and
  * showing in the overlay of the dev server. The modules then go through the module transforms of the compiler extensions
  * the build gives options (`transformModule` of `CompilerExtension`: `@xaendar/i18n` replaces `msg` with its translation),
@@ -42,7 +67,7 @@ import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifi
  * @param state - The shared plugin state (compiler host, project compiler options/file names, extensions and their options).
  * @returns The `transform` hook handler.
  */
-export function createTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
+function createModuleTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
   const transformComponent = createComponentTransformHook(state);
   return async function transform(this, code, path, options) {
     const failure = await checkProjectModule(state, code, path, message => this.warn(message));

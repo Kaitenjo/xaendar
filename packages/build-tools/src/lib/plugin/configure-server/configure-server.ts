@@ -14,6 +14,7 @@ import { clearTemplateRegistry } from '../../registry/template-registry/template
 import { clearTransformRegistry } from '../../registry/transform-registry/transform-registry';
 import type { I18nRuntimeState } from '../../types/i18n-runtime-state.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { createPanelMiddleware } from '../../utils/devtools/devtools.utils';
 import { chooseRequestLocale, createLocaleMiddleware } from '../../utils/locale-requests/locale-requests.utils';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 
@@ -56,6 +57,10 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
         delete (globalThis as Record<symbol, unknown>)[DEV_SERVER];
       }
     });
+
+    if (state.devtools) {
+      server.middlewares.use(createPanelMiddleware(server));
+    }
 
     const { ssr, i18nRuntime } = state;
     if (i18nRuntime) {

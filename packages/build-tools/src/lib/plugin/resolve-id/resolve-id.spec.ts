@@ -19,6 +19,14 @@ describe('createResolveIdHook()', () => {
     expect(resolveId('\0virtual:xaendar-reload')).toBe('\0virtual:xaendar-reload');
   });
 
+  it('resolves the module starting the devtools, and their package from this one, which depends on it', async () => {
+    expect(resolveId('virtual:xaendar-devtools')).toBe('\0virtual:xaendar-devtools');
+    expect(resolveId('\0virtual:xaendar-devtools')).toBe('\0virtual:xaendar-devtools');
+    expect(await resolveId('@xaendar/devtools', '\0virtual:xaendar-devtools')).toEqual({ id: expect.stringMatching(/resolve-id\.ts:@xaendar\/devtools$/) });
+    expect(resolveId('@xaendar/core/devtools', '\0virtual:xaendar-devtools')).toBeNull();
+    expect(resolveId('@xaendar/devtools', '/src/main.ts')).toBeNull();
+  });
+
   it('resolves what a template module imports as imported by the template', async () => {
     expect(await resolveId('@acme/format', '\0virtual:xaendar-template:/src/foo.html?signals=&lang.js')).toEqual({ id: '/src/foo.html:@acme/format' });
     expect(resolve).toHaveBeenCalledWith('@acme/format', '/src/foo.html', { skipSelf: true });

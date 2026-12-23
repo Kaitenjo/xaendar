@@ -269,6 +269,24 @@ describe('createTransformHook()', () => {
     expect(readFile).not.toHaveBeenCalled();
   });
 
+  it('makes the modules the browser loads tell the devtools their signals, with the option', async () => {
+    const state = { ...createState(), devtools: true };
+    const names = '\n;globalThis.__XAENDAR_DEVTOOLS__?.names("util", { count });';
+    const run = (code: string, consumer?: 'client' | 'server') => createTransformHook(state).call(createPluginContext(consumer), code, '/src/foo/util.ts', TRANSFORM_OPTIONS);
+
+    expect(await run('const count = signal(0);')).toEqual({ code: `const count = signal(0);${names}`, map: null });
+    expect(await run('const count = 0;')).toBe('const count = 0;');
+    expect(await run('const count = signal(0);', 'server')).toBe('const count = signal(0);');
+
+    vi.mocked(findWebComponentErrors).mockReturnValueOnce([{ message: 'wrong' }] as never);
+    vi.mocked(readFile).mockResolvedValueOnce('class Foo { }');
+    expect(await createTransformHook(state).call(createPluginContext(), 'const count = signal(0);', COMPONENT_PATH, TRANSFORM_OPTIONS)).toEqual({ code: `const count = signal(0);${names.replace('util', 'foo.xd.component')}`, map: null });
+
+    const map = { version: 3, mappings: 'AAAA', sources: [], names: [] };
+    vi.mocked(transformModules).mockReturnValueOnce({ code: 'const count = signal(1);', map } as never);
+    expect(await run('const count = signal(0);')).toEqual({ code: `const count = signal(1);${names}`, map });
+  });
+
   it('reads the source of a TypeScript file mentioning WebComponent outside the component convention, returning it unchanged without components', async () => {
     vi.mocked(readFile).mockResolvedValue('import { WebComponent } from \'@xaendar/core\';');
     const state = createState();

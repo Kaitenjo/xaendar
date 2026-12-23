@@ -1,6 +1,7 @@
 import { type ASTNode, ASTNodeType, type ContextCache, type ExtensionWarning, type ImportNode, parseTemplate, resolveTemplateImports } from '@xaendar/compiler';
 import { getExportPartsWarnings, getTemplateWarnings } from '@xaendar/language-core';
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { RESOLVED_DEVTOOLS_MODULE } from '../../costants/devtools-module';
 import { RELOAD_MODULE_CODE, RESOLVED_RELOAD_MODULE } from '../../costants/reload-module';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
 import { setFailedStyleModule } from '../../registry/style-registry/style-registry';
@@ -9,6 +10,7 @@ import type { XaendarPluginStrategy } from '../../types/plugin-strategy.type';
 import type { StyleCompileResult } from '../../types/style-compile-result.type';
 import { TemplateModuleRequest } from '../../types/template-module-request.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { generateDevtoolsModule } from '../../utils/devtools/devtools.utils';
 import { generateI18nModule } from '../../utils/i18n-module/i18n-module.utils';
 import { findWorkspaceLibrary, markClientOnly } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { describeTemplateWarning, extractImportedComponentPaths, getImportOrExtract, getMetadataOrExtract, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules } from '../plugin-utils/plugin.utils';
@@ -46,6 +48,12 @@ export function createLoadHook(state: XaendarPluginState): LoadHook {
     const request = parseTemplateModuleId(id);
     if (request) {
       return loadTemplateModule(this, request, state.strategies[request.server ? 'server' : this.environment.config.consumer]);
+    }
+
+    if (id === RESOLVED_DEVTOOLS_MODULE) {
+      const { base, root } = this.environment.config;
+      const code = generateDevtoolsModule(base, !!await this.resolve('@xaendar/di/devtools', resolve(root, 'index.html')));
+      return { code, map: { mappings: '' }, moduleType: 'js' };
     }
 
     const code = id === RESOLVED_RELOAD_MODULE ? RELOAD_MODULE_CODE : state.i18nRuntime && generateI18nModule(id, state.i18nRuntime);

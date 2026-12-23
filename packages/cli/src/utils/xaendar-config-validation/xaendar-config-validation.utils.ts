@@ -139,6 +139,7 @@ const XAENDAR_CONFIG: ConfigRule = {
     customElements: STRINGS,
     compilerExtensions: COMPILER_EXTENSIONS,
     strictEvents: BOOLEAN,
+    devtools: BOOLEAN,
     security: {
       kind: 'object',
       fields: { urls: URL_SANITIZATION, resourceUrls: URL_SANITIZATION, trustedOrigins: STRINGS, rejectUnsafeBindings: BOOLEAN }

@@ -66,10 +66,13 @@ export default defineConfig({
     alias: [
       { find: /^@xaendar\/common$/, replacement: path.resolve(monorepoRoot, 'packages/common/src/public-api.ts') },
       { find: /^@xaendar\/core$/, replacement: path.resolve(monorepoRoot, 'packages/core/src/public-api.ts') },
+      { find: /^@xaendar\/core\/devtools$/, replacement: path.resolve(monorepoRoot, 'packages/core/src/devtools/index.ts') },
       { find: /^@xaendar\/core\/signals$/, replacement: path.resolve(monorepoRoot, 'packages/core/src/signals/index.ts') },
       { find: /^@xaendar\/core\/testing$/, replacement: path.resolve(monorepoRoot, 'packages/core/src/testing/index.ts') },
       { find: /^@xaendar\/internals$/, replacement: path.resolve(monorepoRoot, 'packages/internals/src/public-api.ts') },
+      { find: /^@xaendar\/devtools$/, replacement: path.resolve(monorepoRoot, 'packages/devtools/src/public-api.ts') },
       { find: /^@xaendar\/di$/, replacement: path.resolve(monorepoRoot, 'packages/di/src/public-api.ts') },
+      { find: /^@xaendar\/di\/devtools$/, replacement: path.resolve(monorepoRoot, 'packages/di/src/devtools/index.ts') },
       { find: /^@xaendar\/directives$/, replacement: path.resolve(monorepoRoot, 'packages/directives/src/public-api.ts') },
       { find: /^@xaendar\/directives\/testing$/, replacement: path.resolve(monorepoRoot, 'packages/directives/src/testing/index.ts') },
       { find: /^@xaendar\/forms$/, replacement: path.resolve(monorepoRoot, 'packages/forms/src/public-api.ts') },

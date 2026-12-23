@@ -67,7 +67,7 @@ describe('startCommand()', () => {
 
     expect(createServer).toHaveBeenCalledTimes(1);
     expect(createServer).toHaveBeenCalledWith({ plugins: PLUGINS });
-    expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, undefined);
+    expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, undefined, true);
     expect(calls).toEqual(['listen', 'printUrls']);
   });
 
@@ -82,13 +82,13 @@ describe('startCommand()', () => {
     it('serves the source language by default, with no catalog', async () => {
       await startCommand().parseAsync([], { from: 'user' });
 
-      expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, { locale: 'en', missing: 'error' });
+      expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, { locale: 'en', missing: 'error' }, true);
     });
 
     it('serves the language --locale names, with its catalog', async () => {
       await startCommand().parseAsync(['--locale', 'IT'], { from: 'user' });
 
-      expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, { locale: 'it', catalog: { hello: 'Ciao' }, missing: 'error' });
+      expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, { locale: 'it', catalog: { hello: 'Ciao' }, missing: 'error' }, true);
     });
 
     it('fails, starting nothing, for a language that is not one of the project', async () => {
@@ -113,7 +113,7 @@ describe('startCommand()', () => {
     it('serves every language', async () => {
       await startCommand().parseAsync([], { from: 'user' });
 
-      expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, expect.objectContaining({ mode: 'runtime', url: 'none', sourceLocale: 'en' }));
+      expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, expect.objectContaining({ mode: 'runtime', url: 'none', sourceLocale: 'en' }), true);
     });
 
     it('refuses --locale, starting nothing', async () => {

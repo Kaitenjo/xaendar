@@ -99,7 +99,7 @@ function buildProject(projectName: string): void {
     process.exitCode = 1;
   };
 
-  let buildPromise: Promise<void> | ReturnType<typeof viteBuild>;
+  let buildPromise: Promise<void>;
 
   try {
     if (pkg.xaendar?.library) {
@@ -109,7 +109,7 @@ function buildProject(projectName: string): void {
 
     switch (target) {
       case 'browser':
-        buildPromise = buildBrowser(projectPath);
+        buildPromise = buildBrowser(projectPath, pkg.xaendar?.panel);
         break;
       case 'node':
         buildPromise = buildNode(projectName, projectPath, pkg);
@@ -128,11 +128,15 @@ function buildProject(projectName: string): void {
 /**
  * Builds a browser package using Vite.
  */
-function buildBrowser(projectPath: string): ReturnType<typeof viteBuild> {
-  return viteBuild({
+async function buildBrowser(projectPath: string, panel?: string): Promise<void> {
+  await viteBuild({
     root: projectPath,
     configFile: resolve(projectPath, 'vite.config.ts'),
   });
+  // Once the package is built, which empties its folder
+  if (panel) {
+    await runCliBuild(resolve(projectsPath, '..'), resolve(projectPath, panel));
+  }
 }
 
 /**

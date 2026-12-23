@@ -51,6 +51,12 @@ export type XaendarPackageJson = PackageJson & {
      */
     library?: boolean;
     /**
+     * The folder of the application a browser package ships built, beside its code (`panel`, the panel of the devtools),
+     * relative to the package root: the CLI builds it once the package is, into the folder of the same name of the
+     * published package, the `outDir` its `vite.config.ts` gives.
+     */
+    panel?: string;
+    /**
      * The secondary entries of a library or of a package for Node, by the path of the `exports` of its package they take,
      * mapped to their module relative to the package root (`{ "./testing": "src/testing/index.ts" }`): forwarded to the
      * `entries` of its library in `xaendar.json` with `library`, built beside the main entry with `target: 'node'`. A

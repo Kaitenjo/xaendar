@@ -37,4 +37,10 @@ describe('createTransformIndexHtmlHook()', () => {
     expect(run({}, html, { server: { config: { base: '/' } } })).toEqual(tags('/@id/__x00__virtual:xaendar-reload'));
     expect(run({}, html, { server: { config: { base: '/app/' } } })).toEqual(tags('/app/@id/__x00__virtual:xaendar-reload'));
   });
+
+  it('starts the devtools in the pages of the dev server, before the application, with their option', () => {
+    const { tags } = run({ devtools: true }, '<html></html>', { server: { config: { base: '/app/' } } }) as { tags: Array<{ attrs: { src: string }, injectTo: string }> };
+
+    expect(tags.map(({ attrs, injectTo }) => [attrs.src, injectTo])).toEqual([['/app/@id/__x00__virtual:xaendar-reload', 'head-prepend'], ['/app/@id/__x00__virtual:xaendar-devtools', 'head-prepend']]);
+  });
 });

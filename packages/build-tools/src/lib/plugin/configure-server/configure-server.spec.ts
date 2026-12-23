@@ -99,6 +99,14 @@ describe('createConfigureServerHook()', () => {
     expect(state.setLogger).toHaveBeenCalledWith(logger);
   });
 
+  it('serves the panel of the devtools with their option', () => {
+    const use = vi.fn();
+    const server = { config: { logger: {} }, httpServer: null, middlewares: { use } } as unknown as ViteDevServer;
+    createConfigureServerHook({ ...createState(), devtools: true }).call({} as unknown as MinimalPluginContextWithoutEnvironment, server);
+
+    expect(use).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+  });
+
   it('does nothing else when there is no httpServer (e.g. middleware mode)', () => {
     const state = createState();
     const hook = createConfigureServerHook(state);

@@ -51,6 +51,15 @@ describe('createPlugins()', () => {
     expect(vi.mocked(xaendarPlugin).mock.calls[1][0]!.i18n).toBeUndefined();
   });
 
+  it('adds the devtools when the command asks for them, unless the project turns them off', () => {
+    createPlugins(undefined, undefined, true);
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app', devtools: false }));
+    createPlugins(undefined, undefined, true);
+    createPlugins();
+
+    expect(vi.mocked(xaendarPlugin).mock.calls.map(([options]) => options!.devtools)).toEqual([true, false, undefined]);
+  });
+
   it('passes the custom elements declared in the xaendar.json of the project to the xaendar plugin', () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app', customElements: ['sl-*'] }));
     createPlugins();
@@ -92,7 +101,7 @@ describe('createPlugins()', () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app' }));
     createPlugins();
 
-    expect(vi.mocked(xaendarPlugin).mock.calls).toStrictEqual([[{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }], [{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }]]);
+    expect(vi.mocked(xaendarPlugin).mock.calls).toStrictEqual([[{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, devtools: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }], [{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, devtools: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }]]);
   });
 
   it('passes the libraries of the workspace, their folders resolved against it', () => {

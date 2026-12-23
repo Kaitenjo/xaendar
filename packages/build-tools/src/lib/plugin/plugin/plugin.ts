@@ -122,6 +122,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     extensionOptions: options.i18n && { [I18N_EXTENSION_NAME]: localeBuild ?? {} },
     i18n: localeBuild,
     staticReport: options.staticReport ?? false,
+    devtools: options.devtools,
     setLogger: value => logger = value,
     logInfo: message => (logger ?? console).info(message),
     logError,
