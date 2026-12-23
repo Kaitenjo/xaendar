@@ -523,7 +523,7 @@ function guarded(Base: typeof Router): typeof Router {
      * @throws What a `canDeactivate` guard throws, and what a route throws when none of its routes nor the options give
      *   an `errorComponent`.
      */
-    protected _decide(run: Run, url: URL, data: unknown): MaybeAsync<Allowed | typeof BLOCKED> {
+    protected override _decide(run: Run, url: URL, data: unknown): MaybeAsync<Allowed | typeof BLOCKED> {
       return rescue(() => this._guard(run, url, data), (error): Allowed => {
         if (!(error instanceof Blamed)) {
           throw error;

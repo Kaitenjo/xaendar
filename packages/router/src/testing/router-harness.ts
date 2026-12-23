@@ -20,6 +20,12 @@ export type RouterHarnessOptions = {
    */
   readonly url?: string;
   /**
+   * The `<base href>` of the document (`/en/`), under which the `url` is then written, and which is the first URL
+   * without one: the one of the document by default. Disposing of the harness puts back the one there was, which
+   * `withBases()` changes too.
+   */
+  readonly base?: string;
+  /**
    * The state of the first entry of the history, which `router.data()` gives.
    */
   readonly state?: unknown;
@@ -107,9 +113,21 @@ export async function startRouter(routes: readonly Route[], options: RouterHarne
   const global = globalThis as { navigation?: unknown };
   const had = 'navigation' in global;
   const previous = global.navigation;
-  const navigation = new FakeNavigation(new URL(options.url ?? '/', document.baseURI).href, options.state);
+  const element = document.querySelector('base[href]');
+  const href = element?.getAttribute('href') ?? '';
+  if (options.base !== undefined) {
+    (element ?? document.head.appendChild(document.createElement('base'))).setAttribute('href', options.base);
+  }
+
+  const navigation = new FakeNavigation(new URL(options.url ?? options.base ?? '/', document.baseURI).href, options.state);
   global.navigation = navigation;
   const restore = (): void => {
+    if (element) {
+      element.setAttribute('href', href);
+    } else {
+      document.querySelector('base[href]')?.remove();
+    }
+
     if (had) {
       global.navigation = previous;
     } else {

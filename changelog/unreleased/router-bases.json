@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "`withBases()` lets one application live under several bases (`/en/`, `/it/`): a link or a move in the history to another of them changes the base in place, once the function given has changed the language, keeping the page shown; `switchBase()` shows the current page under another base.",
+  "it": "`withBases()` permette a una sola applicazione di stare sotto più basi (`/en/`, `/it/`): un link o uno spostamento nella cronologia verso un'altra di esse cambia la base sul posto, dopo che la funzione data ha cambiato la lingua, tenendo la pagina mostrata; `switchBase()` mostra la pagina corrente sotto un'altra base."
+}

@@ -720,10 +720,11 @@ export class Router {
    * Whether a route has a guard or redirects: the navigations of a table without any are never guarded.
    *
    * N.B. A table with one needs `withGuards()`, which {@link START} checks: a guard left out would let everything in.
+   * `withBases()` sets it: every navigation is then guarded, the change of base being the last guard.
    *
    * @internal
    */
-  protected readonly _guarded = this._records.some(record => record.guarded);
+  protected _guarded = this._records.some(record => record.guarded);
   /**
    * Whether the router runs the guards, the redirects and the preloads of its routes: with `withGuards()`.
    *
@@ -1537,6 +1538,18 @@ export class Router {
    * @internal
    */
   protected _forget?(record: RouteRecord): void;
+
+  /**
+   * Calls the guards and the preloads of a navigation to an URL, following the redirects: defined by `withGuards()`
+   * only, extended by `withBases()`.
+   *
+   * @param run - The guarding.
+   * @param url - The URL.
+   * @param data - The data of its entry.
+   * @returns What the guards answer.
+   * @internal
+   */
+  protected _decide?(run: Run, url: URL, data: unknown): MaybeAsync<Allowed | typeof BLOCKED>;
 
   /**
    * Gives values a route preloaded before, reused instead of preloading them: never without `withPreloadCache()`.

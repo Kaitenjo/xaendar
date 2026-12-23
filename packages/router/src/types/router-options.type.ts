@@ -1,3 +1,4 @@
+import type { Bases } from '../utils/bases/bases.utils';
 import type { HeadContext, PageHead } from './page-head.type';
 import type { GuardTrace } from './guard-trace.type';
 
@@ -39,4 +40,12 @@ export type RouterOptions = {
    * The paths the server answers, which the router leaves to the browser.
    */
   readonly serverPaths?: readonly string[];
+  /**
+   * The bases of the variants of the application (`withBases`), the longest first.
+   */
+  readonly bases?: Bases;
+  /**
+   * Changes the variant before a page under another base is shown (`withBases`).
+   */
+  readonly enterBase?: (key: string, base: string) => void | Promise<void>;
 };

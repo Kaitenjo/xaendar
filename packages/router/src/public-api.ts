@@ -29,6 +29,9 @@ export { withRouteProviders } from './features/route-providers/route-providers.f
 export { withGuardTrace } from './features/guard-trace/guard-trace.feature';
 export type { GuardTrace } from './types/guard-trace.type';
 export { withServerPaths } from './features/server-paths/server-paths.feature';
+export { withBases } from './features/bases/bases.feature';
+export { switchBase } from './utils/switch-base/switch-base.utils';
+export type { SwitchBaseOptions } from './types/switch-base-options.type';
 export { withTitle } from './features/title/title.feature';
 export { withErrorComponent } from './features/error-component/error-component.feature';
 export type { RouteMeta } from './types/route-meta.type';

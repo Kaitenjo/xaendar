@@ -3,10 +3,12 @@ import { DIToken, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { RouterOutlet } from '../elements/router-outlet/router-outlet.element';
+import { withBases } from '../features/bases/bases.feature';
 import { withGuards } from '../features/guards/guards.feature';
 import { Router } from '../models/router/router.model';
 import type { CanActivate } from '../types/guard.type';
 import type { Route } from '../types/route.type';
+import { switchBase } from '../utils/switch-base/switch-base.utils';
 import { guardContext, preloadParent, startRouter } from './index';
 
 const ORIGIN = location.origin;
@@ -47,6 +49,27 @@ describe('startRouter()', () => {
     expect(app.outlet).toBeInstanceOf(RouterOutlet);
     expect(app.outlet.parentNode).toBe(document.body);
     expect(app.page()).toBeInstanceOf(AccountPage);
+  });
+
+  it('starts under the base given, and puts back the one of the document, changed or not', async () => {
+    {
+      using app = await startRouter(routes, { base: '/en/', features: [withBases({ en: '/en/', it: '/it/' })] });
+      expect(app.navigation.currentEntry.url).toBe(`${ORIGIN}/en/`);
+      expect(app.router.href('/login')).toBe('/en/login');
+      await switchBase(app.router, 'it');
+      expect(document.baseURI).toBe(`${ORIGIN}/it/`);
+    }
+
+    expect(document.querySelector('base')).toBeNull();
+    const base = document.head.appendChild(document.createElement('base'));
+    base.setAttribute('href', '/app/');
+    {
+      using app = await startRouter(routes, { base: '/en/', url: '/en/login', features: [withGuards()] });
+      expect(app.router.path()).toBe('/login');
+    }
+
+    expect(base.getAttribute('href')).toBe('/app/');
+    base.remove();
   });
 
   it('navigates and goes back, the page shown once each resolves', async () => {
