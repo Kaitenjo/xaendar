@@ -1,5 +1,5 @@
 import { slice } from '@xaendar/common';
-import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeExhaustiveSwitch, describeSelectorConflict, describeVariableCall, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findEventCheck, findInheritanceFiles, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, toTemplateMessage, TypeCheckResult } from '@xaendar/compiler';
+import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeExhaustiveSwitch, describeSelectorConflict, describeVariableCall, extractComponentsMetadataFromSourceFile, type ExtensionRegistry, extractDirectivesMetadataFromSourceFile, findEventCheck, findInheritanceFiles, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, toTemplateMessage, TypeCheckResult } from '@xaendar/compiler';
 import { resolveModule, resolveModulePath, type TemplateWarning } from '@xaendar/language-core';
 import type MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
@@ -461,7 +461,7 @@ export function describeEventCheckDiagnostic(templateSource: string, diagnostic:
  * @param mappingTable - The mapping from shim positions to template spans.
  * @returns The span of the template, `undefined` when the diagnostic falls outside of the mapped lines.
  */
-function locateDiagnostic(diagnostic: Diagnostic, bodyLineOffset: number, mappingTable: TypeCheckResult['mappingTable']): Span | undefined {
+export function locateDiagnostic(diagnostic: Diagnostic, bodyLineOffset: number, mappingTable: TypeCheckResult['mappingTable']): Span | undefined {
   if (!diagnostic.file || diagnostic.start === undefined) {
     return undefined;
   }
@@ -530,12 +530,13 @@ export async function getMetadataOrExtract(classNameOrSelector: string, path?: s
  *   or the name of a package.
  * @param compilerOptions Project compiler options, driving how the path and the modules the export is read through
  *   are resolved.
+ * @param registry - The compiler extensions of the project, which declare the signals of the other packages.
  * @returns The metadata of the component or of the directive, or the imported symbol, reactive when reading it can read
  *   a signal (a namespace always is, its members are not analyzed).
  * @throws {Error} If the module can't be resolved, the metadata of the class it names can't be extracted, the manifest
  *   of its library can't be read, or its selector is already used by another component or directive.
  */
-export async function getImportOrExtract(imported: string, local: string, baseDir: string, path: string, compilerOptions?: CompilerOptions): Promise<ComponentOrDirectiveMetadata | ImportedSymbol> {
+export async function getImportOrExtract(imported: string, local: string, baseDir: string, path: string, compilerOptions?: CompilerOptions, registry?: ExtensionRegistry): Promise<ComponentOrDirectiveMetadata | ImportedSymbol> {
   const resolved = resolveModule(baseDir, path, compilerOptions);
   if (!resolved) {
     throw new Error(`Unable to resolve module path "${path}" for "${local}".`);
@@ -560,7 +561,7 @@ export async function getImportOrExtract(imported: string, local: string, baseDi
     }
   }
 
-  const symbol: ImportedSymbol = { type: 'symbol', modulePath, reactive: imported === '*' || isReactiveExport(modulePath, imported, compilerOptions) };
+  const symbol: ImportedSymbol = { type: 'symbol', modulePath, reactive: imported === '*' || isReactiveExport(modulePath, imported, compilerOptions, registry) };
   if (external) {
     symbol.importPath = path;
   }

@@ -1,9 +1,11 @@
-import { type ComponentMetadata, describeSelectorConflict, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getWebComponentDeclarations, type WebComponentError } from '@xaendar/compiler';
+import { checkModuleWithExtensions, type ComponentMetadata, describeSelectorConflict, type ExtensionRegistry, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getWebComponentDeclarations, type WebComponentError } from '@xaendar/compiler';
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
+import * as typescript from 'typescript';
 import { createSourceFile, ScriptTarget, type SourceFile, type StringLiteral } from 'typescript';
 import { resolveDeclarations } from '../template-analysis/template-analysis';
 import type { ComponentDiagnostic } from '../types/component-diagnostic.type';
+import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import { loadTsConfig } from '../utils/compiler-options/compiler-options.utils';
 import { findStringOptions } from '../utils/component-options/component-options.utils';
 import { normalizeFileName, resolvePosixPath } from '../utils/path/path.utils';
@@ -16,13 +18,16 @@ import { readSsr } from '../utils/xaendar-config/xaendar-config.utils';
  * missing file, the host directives the runtime would reject (see `findHostDirectiveErrors`), and a selector declared
  * by another component of the TypeScript project of the file, which the build
  * finds only among the components it reaches. The inputs named like an attribute every element reflects are warnings,
- * as the build reports them (see `findReflectedInputs`).
+ * as the build reports them (see `findReflectedInputs`). The extensions of the compiler add what they find in the module (see
+ * `CompilerExtension.checkModule`), reading the file parsed here.
  *
  * @param fileName - The path of the component file.
  * @param text - The current text of the component file, unsaved changes included.
+ * @param registry - The compiler extensions of the project.
+ * @param report - Told of the errors the extensions throw, which are skipped.
  * @returns The problems found.
  */
-export async function getComponentDiagnostics(fileName: string, text: string): Promise<ComponentDiagnostic[]> {
+export async function getComponentDiagnostics(fileName: string, text: string, registry?: ExtensionRegistry, report?: ExtensionErrorReporter): Promise<ComponentDiagnostic[]> {
   const sourceFile = createSourceFile(fileName, text, ScriptTarget.Latest, true);
   const diagnostics: ComponentDiagnostic[] = findMissingFiles(sourceFile);
 
@@ -50,6 +55,14 @@ export async function getComponentDiagnostics(fileName: string, text: string): P
   const conflicts = getWebComponentDeclarations(sourceFile).length ? await findSelectorConflicts(fileName) : undefined;
   if (conflicts?.length) {
     diagnostics.push(...conflicts);
+  }
+
+  const checks = registry && checkModuleWithExtensions({ code: text, fileName }, registry, typescript, (error, extension, hook) => report?.(error, extension, hook), sourceFile);
+  if (checks) {
+    for (let i = 0; i < checks.length; i++) {
+      const { message, span, severity } = checks[i];
+      diagnostics.push(severity === 'warning' ? { message, span, warning: true } : { message, span });
+    }
   }
 
   return diagnostics;

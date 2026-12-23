@@ -118,6 +118,18 @@ describe('ProjectExtensions', () => {
     expect(projects.watches(`${root}/one/node_modules/ext-one/other.js`)).toBe(false);
   });
 
+  it('reads the signals a dependency declares, without asking to reload the window when they change', async () => {
+    write({ 'signals/package.json': { name: 'signals', dependencies: { store: '1' } }, 'signals/node_modules/store/package.json': { name: 'store', xaendar: { signals: { functions: ['store'] } } } });
+    expect((await projects.get(templateOf('signals')))?.signalModules.get('store')).toEqual(new Set(['store']));
+    expect(projects.watches(`${root}/signals/node_modules/store/package.json`)).toBe(true);
+
+    write({ 'signals/node_modules/store/package.json': { name: 'store', xaendar: { signals: { functions: ['createStore'] } } } });
+    touch('signals/node_modules/store/package.json');
+    projects.invalidate();
+    expect((await projects.get(templateOf('signals')))?.signalModules.get('store')).toEqual(new Set(['createStore']));
+    expect(handlers.warn).not.toHaveBeenCalled();
+  });
+
   it('loads the extensions of a project once, whatever its templates and the requests at once', async () => {
     const [first, second] = await Promise.all([projects.get(templateOf('one')), projects.get(`${root}/one/src/pages/list.xd.component.html`)]);
 

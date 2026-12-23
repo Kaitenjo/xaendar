@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSourceFile, getDecorators, isClassDeclaration, ScriptTarget } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model';
+import { createRegistry } from '../../extension/utils/create-registry/create-registry.utils';
 import type { ComponentDeclaration } from '../../types/component-declaration.type';
 import type { ClassDeclarationWithName } from '../../types/typescript-decorator-nodes/class-declaration-with-name.type';
 import type { WebComponentDecorator } from '../../types/typescript-decorator-nodes/web-component-decorator.type';
@@ -37,10 +39,21 @@ const declarationOf = (source: string, fileName = '/src/a.xd.component.ts'): Com
 /**
  * Finds the logic of a component declared with a class body, after some module-level code.
  */
-const logicOf = (body: string, header = '', options = 'selector: \'x-a\', templateUrl: \'./a.html\''): string | undefined =>
-  findComponentLogic(declarationOf(`${IMPORTS}\n${header}\n@WebComponent({ ${options} })\nexport class A extends CustomElement {\n${body}\n}`));
+const logicOf = (body: string, header = '', options = 'selector: \'x-a\', templateUrl: \'./a.html\'', registry?: ExtensionRegistry): string | undefined =>
+  findComponentLogic(declarationOf(`${IMPORTS}\n${header}\n@WebComponent({ ${options} })\nexport class A extends CustomElement {\n${body}\n}`), undefined, registry);
 
 describe('findComponentLogic', () => {
+  it('finds a signal of a package an extension declares, in a method and in a module', () => {
+    const registry = createRegistry([{ name: 'store', apiVersion: 1, signalModules: [{ module: '@acme/store', functions: ['store'] }] }]);
+    const header = 'import { store } from \'@acme/store\';\nconst total = store(0);';
+    writeFileSync(join(root, 'total.ts'), header.replace('const total', 'export const total'));
+    const module = createSourceFile(join(root, 'read.ts'), 'import { total } from \'./total\';\nexport const copy = total;', ScriptTarget.Latest, true);
+
+    expect(logicOf('public get total(): number { return total(); }', header, undefined, registry)).toBe('reads a signal of a module');
+    expect(findModuleLogic(module, undefined, registry)).toBe('runs copy when its module is evaluated');
+    expect(findModuleLogic(module)).toBeUndefined();
+  });
+
   it.each([
     ['nothing', ''],
     ['an input', '@Property(\'\') public accessor label!: InputSignal<string>;'],

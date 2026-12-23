@@ -181,6 +181,7 @@ export class TypeChecker {
     }
 
     this._context.addImport(...metadatas);
+    this._context.importNodes = this._ast.filter(node => node.type === ASTNodeType.Import);
     this._context.addSymbolImport(...symbols);
     for (let i = 0; i < shadowingMembers.length; i++) {
       this._context.addShadowingMember(shadowingMembers[i]);
@@ -198,7 +199,7 @@ export class TypeChecker {
       this._report(checkServerBlocks(this._ast, this._registry));
     }
 
-    const imports = this._ast.filter(node => node.type === ASTNodeType.Import).flatMap(node => this._processNode(node, this._context));
+    const imports = this._context.importNodes.flatMap(node => this._processNode(node, this._context));
     const { declarations, lines: body } = typeCheckScope(this._ast.filter(node => node.type !== ASTNodeType.Import), this._context, this._processNode);
     const prelude = this._context.usesTemplateHelpers ? imports.concat(getTemplateHelpers()) : imports;
     const lines = hoistImportTypes(prelude.concat(plain('function typeCheck() {'), indentLines(declarations.concat(body)), plain('}')));
@@ -207,7 +208,7 @@ export class TypeChecker {
       text: lines.map(line => line.text).join('\n'),
       mappingTable: this.buildMappingTable(lines)
     };
-    const { variableCalls, eventChecks, exhaustiveSwitches } = this._context;
+    const { variableCalls, eventChecks, exhaustiveSwitches, directiveArguments } = this._context;
     if (variableCalls?.length) {
       result.variableCalls = variableCalls;
     }
@@ -218,6 +219,10 @@ export class TypeChecker {
 
     if (exhaustiveSwitches?.length) {
       result.exhaustiveSwitches = exhaustiveSwitches;
+    }
+
+    if (directiveArguments?.length) {
+      result.directiveArguments = directiveArguments;
     }
 
     return result;

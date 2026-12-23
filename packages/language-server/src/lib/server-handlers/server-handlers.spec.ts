@@ -1,5 +1,5 @@
 import { createRegistry } from '@xaendar/compiler';
-import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateAttributeValueCompletions, getTemplateCompletions, getTemplateDefinition, getTemplateDiagnostics, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, type TemplateAnalysis, type TemplateAnalysisResult } from '@xaendar/language-core';
+import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateAttributeValueCompletions, getTemplateCompletions, getTemplateDefinition, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, type TemplateAnalysis, type TemplateAnalysisResult } from '@xaendar/language-core';
 import { DiagnosticCategory } from 'typescript';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -44,6 +44,7 @@ vi.mock('@xaendar/language-core', async importOriginal => ({
   getTemplateExpressionCompletions: vi.fn(async () => undefined),
   getTemplateKeywordCompletions: vi.fn(() => undefined),
   getTemplateAttributeValueCompletions: vi.fn(() => undefined),
+  getTemplateDirectiveValueCompletions: vi.fn(async () => undefined),
   getTemplateImportCompletions: vi.fn(async () => undefined),
   getTemplateImportPathCompletions: vi.fn(() => undefined),
   getTemplateSelectorCompletions: vi.fn(async () => undefined),
@@ -575,7 +576,7 @@ describe('XaendarLanguageServer', () => {
 
       expect(analyzeTemplate).toHaveBeenCalledTimes(1);
       expect(analyzeTemplate).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), '<b>{ title }</b>', expect.anything(), undefined);
-      expect(getComponentDiagnostics).toHaveBeenCalledExactlyOnceWith(pathOf(COMPONENT_URI), '');
+      expect(getComponentDiagnostics).toHaveBeenCalledExactlyOnceWith(pathOf(COMPONENT_URI), '', undefined, expect.any(Function));
       expect(invalidateTemplateMetadata).not.toHaveBeenCalled();
     });
   });
@@ -592,7 +593,7 @@ describe('XaendarLanguageServer', () => {
       expect(getComponentDiagnostics).not.toHaveBeenCalled();
       await vi.runAllTimersAsync();
 
-      expect(getComponentDiagnostics).toHaveBeenCalledExactlyOnceWith(pathOf(COMPONENT_URI), '@WebComponent({})');
+      expect(getComponentDiagnostics).toHaveBeenCalledExactlyOnceWith(pathOf(COMPONENT_URI), '@WebComponent({})', undefined, expect.any(Function));
       expect(connection.sendDiagnostics).toHaveBeenCalledExactlyOnceWith({
         uri: COMPONENT_URI,
         version: 1,
@@ -1139,11 +1140,23 @@ describe('XaendarLanguageServer and the compiler extensions of the projects', ()
     expect(getTemplateExportPartsCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, extensions);
     expect(getTemplateStyleCompletions).toHaveBeenCalledWith(source, 3, extensions);
     expect(getTemplateAttributeValueCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, extensions, expect.any(Function));
+    expect(getTemplateDirectiveValueCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, extensions, expect.any(Function));
     expect(getTemplateSourceBindingCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, extensions, expect.any(Function));
     expect(getTemplateExpressionCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, components, undefined, extensions);
   });
 
-  it('loads no extension for a component file', async () => {
+  it('checks a component file with the extensions of its project', async () => {
+    const component = TextDocument.create(COMPONENT_URI, 'typescript', 1, 'class App {}');
+    const { server } = setup(component);
+    projects.get.mockResolvedValue(extensions);
+
+    await server.validateComponent(COMPONENT_URI);
+
+    expect(projects.get).toHaveBeenCalledExactlyOnceWith(pathOf(COMPONENT_URI));
+    expect(getComponentDiagnostics).toHaveBeenCalledExactlyOnceWith(pathOf(COMPONENT_URI), 'class App {}', extensions, expect.any(Function));
+  });
+
+  it('loads no extension for the completions of a component file', async () => {
     const component = TextDocument.create(COMPONENT_URI, 'typescript', 1, 'class App {}');
     const { server } = setup(component);
 
@@ -1206,7 +1219,7 @@ describe('XaendarLanguageServer and the compiler extensions of the projects', ()
   });
 
   describe('when a file of a project changes', () => {
-    it.each(['file:///work/package.json', 'file:///work/package-lock.json', 'file:///xaendar.json'])('loads the extensions of the projects again and validates the open templates again when %s changes', async uri => {
+    it.each(['file:///work/package.json', 'file:///work/package-lock.json', 'file:///xaendar.json'])('loads the extensions of the projects again and validates the open files again when %s changes', async uri => {
       const { server } = setup(template(), TextDocument.create(COMPONENT_URI, 'typescript', 1, ''));
       vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
       await server.validate(TEMPLATE_URI);
@@ -1220,7 +1233,8 @@ describe('XaendarLanguageServer and the compiler extensions of the projects', ()
       // The analysis made with the former extensions is not served again
       await server.onHover({ textDocument: { uri: TEMPLATE_URI }, position: { line: 0, character: 3 } });
       expect(analyzeTemplate).toHaveBeenCalledTimes(1);
-      expect(projects.get).toHaveBeenCalledTimes(1);
+      expect(projects.get.mock.calls.map(([fileName]) => fileName).sort()).toEqual([pathOf(TEMPLATE_URI), pathOf(COMPONENT_URI)].sort());
+      expect(getComponentDiagnostics).toHaveBeenCalledOnce();
       expect(invalidateTemplateMetadata).not.toHaveBeenCalled();
     });
 

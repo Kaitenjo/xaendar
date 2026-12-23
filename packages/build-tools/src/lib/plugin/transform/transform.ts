@@ -20,6 +20,7 @@ import type { RenderRegistration } from '../../types/render-registration.type';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { resolvePosixPath } from '../../utils/path/path.utils';
+import { checkProjectModule } from '../../utils/module-check/module-check.utils';
 import { composeMaps, transformModules } from '../../utils/module-transform/module-transform.utils';
 import { collectProjectDependencies } from '../../utils/project-dependencies/project-dependencies.utils';
 import { reportTemplateDiagnostics } from '../../utils/template-type-check/template-type-check.utils';
@@ -27,7 +28,9 @@ import { findWorkspaceLibrary } from '../../utils/workspace-libraries/workspace-
 import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, extractImportedComponentPaths, generateStaticModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate } from '../plugin-utils/plugin.utils';
 
 /**
- * Vite plugin `transform` hook: the modules of the project go first through the module transforms of the compiler extensions
+ * Vite plugin `transform` hook: the compiler extensions first check the modules of the project (`checkModule` of
+ * `CompilerExtension`), whatever options the build gives them (see `checkProjectModule`), an error failing the build and
+ * showing in the overlay of the dev server. The modules then go through the module transforms of the compiler extensions
  * the build gives options (`transformModule` of `CompilerExtension`: `@xaendar/i18n` replaces `msg` with its translation),
  * then through the transform of the components below, given the code the extensions wrote; the two source maps are
  * composed, so that the code maps back to the module as it is written. A build with no options for an extension does neither
@@ -42,6 +45,11 @@ import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifi
 export function createTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
   const transformComponent = createComponentTransformHook(state);
   return async function transform(this, code, path, options) {
+    const failure = await checkProjectModule(state, code, path, message => this.warn(message));
+    if (failure) {
+      return this.error(failure);
+    }
+
     let module: ModuleTransformResult | undefined;
     try {
       // The server environment transforms the same module again: its warnings would be the browser's twice
@@ -313,7 +321,7 @@ function createComponentTransformHook(state: XaendarPluginState): NonNullable<Ho
       let typecheckBody: TypeCheckResult | undefined;
 
       try {
-        componentMembers = extractComponentMembers(tsSource, metadata.typescriptNodes.klass, state.compilerOptions);
+        componentMembers = extractComponentMembers(tsSource, metadata.typescriptNodes.klass, state.compilerOptions, state.extensions?.registry);
         /*
           Only the type-check is performed here, as it depends on the component class.
           The render function is compiled once per template in its own module (see the load hook).
@@ -331,7 +339,7 @@ function createComponentTransformHook(state: XaendarPluginState): NonNullable<Ho
             extensions: state.extensions?.registry,
             cache: {
               getOrInsert: (classNameOrSelector, path) => getMetadataOrExtract(classNameOrSelector, path, state.compilerOptions),
-              getImport: (imported, local, baseDir, path) => getImportOrExtract(imported, local, baseDir, path, state.compilerOptions),
+              getImport: (imported, local, baseDir, path) => getImportOrExtract(imported, local, baseDir, path, state.compilerOptions, state.extensions?.registry),
               set: registerMetadata
             }
           });

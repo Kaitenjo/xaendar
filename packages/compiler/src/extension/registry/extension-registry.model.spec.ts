@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BUILTIN_SIGNAL_MODULES } from '../../costants/builtin-signal-modules.constant';
 import type { ASTNode } from '../../parser/types/ast.type';
 import { fakeExtension } from '../../testing/fake-extension/fake-extension.constant';
 import type { CompilerExtension } from '../types/compiler-extension.type';
@@ -356,5 +357,74 @@ describe('ExtensionRegistry of the module transforms', () => {
 
     expect(registry.moduleTransforms).toEqual([{ extension: 'a', transformModule: first }, { extension: 'b', transformModule: second }]);
     expect(createRegistry([]).moduleTransforms).toEqual([]);
+  });
+});
+
+describe('ExtensionRegistry of the signals', () => {
+  it('adds the exports of the packages to the ones of the core, the ones of several declarations of a module together', () => {
+    const registry = createRegistry([
+      { name: 'a', apiVersion: 1, signalModules: [{ module: '@acme/store', functions: ['store'] }, { module: '@xaendar/core/signals', types: ['Mine'] }] },
+      { name: 'idle', apiVersion: 1 },
+      { name: 'b', apiVersion: 1, signalModules: [{ module: '@acme/store', types: ['Store'] }] }
+    ]);
+
+    expect(registry.signalModules.get('@acme/store')).toEqual(new Set(['store', 'Store']));
+    expect(registry.signalModules.get('@xaendar/core/signals')).toEqual(new Set([...BUILTIN_SIGNAL_MODULES.get('@xaendar/core/signals')!, 'Mine']));
+    expect(createRegistry([]).signalModules).toBe(BUILTIN_SIGNAL_MODULES);
+    expect(BUILTIN_SIGNAL_MODULES.has('@acme/store')).toBe(false);
+  });
+
+  it.each([
+    ['what is not a list', { module: 'x' }, 'Extension "a" gives signalModules that is not a list: write signalModules: [{ module: \'@acme/store\', functions: [\'store\'] }]'],
+    ['no module', [{ functions: ['store'] }], 'Extension "a" declares signals of no module'],
+    ['an empty module', [{ module: '', functions: ['store'] }], 'Extension "a" declares signals of no module'],
+    ['no name', [{ module: '@acme/store' }], 'The signals extension "a" declares of @acme/store name nothing']
+  ])('rejects %s', (_description, signalModules, message) => {
+    expect(() => createRegistry([{ name: 'a', apiVersion: 1, signalModules } as unknown as CompilerExtension])).toThrow(message);
+  });
+});
+
+describe('ExtensionRegistry of the directives', () => {
+  const link = { module: '@acme/links', name: 'LinkDirective', check: noop };
+
+  it('finds what each extension knows of a directive by the name of its class', () => {
+    const other = { module: '@acme/other', name: 'LinkDirective', editor: { hover: () => undefined } };
+    const registry = createRegistry([{ name: 'a', apiVersion: 1, directives: [link, other] }, { name: 'idle', apiVersion: 1 }, { name: 'b', apiVersion: 1, directives: [link] }]);
+
+    expect([...registry.directives]).toEqual([['LinkDirective', [{ extension: 'a', directive: link }, { extension: 'a', directive: other }, { extension: 'b', directive: link }]]]);
+    expect(createRegistry([]).directives.size).toBe(0);
+  });
+
+  it.each([
+    ['what is not a list', link, 'Extension "a" gives directives that is not a list: write directives: [{ module: \'@acme/links\', name: \'LinkDirective\''],
+    ['a directive without a module', [{ ...link, module: '' }], 'Extension "a" describes a directive without the module and the name of its class'],
+    ['a directive whose module is no text', [{ ...link, module: 1 }], 'without the module and the name of its class'],
+    ['a directive without a name', [{ ...link, name: '' }], 'without the module and the name of its class'],
+    ['a directive whose name is no text', [{ ...link, name: undefined }], 'without the module and the name of its class'],
+    ['a directive it knows nothing of', [{ ...link, check: undefined }], 'Extension "a" describes the directive LinkDirective of @acme/links with nothing'],
+    ['a check that is not a function', [{ ...link, check: true }], 'Extension "a" describes the directive LinkDirective of @acme/links with a check that is not a function'],
+    ['a directive described twice', [link, link], 'Extension "a" describes the directive LinkDirective of @acme/links twice']
+  ])('rejects %s', (_description, directives, message) => {
+    expect(() => createRegistry([{ name: 'a', apiVersion: 1, directives } as unknown as CompilerExtension])).toThrow(message);
+  });
+});
+
+describe('ExtensionRegistry of the checks of the modules', () => {
+  it('lists the checks of the extensions that give one, with the modules they care about', () => {
+    const registry = createRegistry([{ name: 'a', apiVersion: 1, checkModule: noop }, { name: 'idle', apiVersion: 1 }, { name: 'b', apiVersion: 1, checkModule: noop, checkModuleImports: ['@acme/links'] }]);
+
+    expect(registry.moduleChecks).toEqual([{ extension: 'a', checkModule: noop, imports: undefined }, { extension: 'b', checkModule: noop, imports: ['@acme/links'] }]);
+    expect(createRegistry([]).moduleChecks).toEqual([]);
+  });
+
+  it.each([
+    ['a check that is not a function', { checkModule: true }, 'Extension "a" gives a module check that is not a function'],
+    ['the modules without a check', { checkModuleImports: ['@acme/links'] }, 'Extension "a" gives a module check that is not a function'],
+    ['modules that are not a list', { checkModule: noop, checkModuleImports: '@acme/links' }, 'Extension "a" gives checkModuleImports that is not a list of modules: write checkModuleImports: [\'@acme/links\']'],
+    ['no module', { checkModule: noop, checkModuleImports: [] }, 'gives checkModuleImports that is not a list of modules'],
+    ['a module that is no text', { checkModule: noop, checkModuleImports: [1] }, 'gives checkModuleImports that is not a list of modules'],
+    ['an empty module', { checkModule: noop, checkModuleImports: [''] }, 'gives checkModuleImports that is not a list of modules']
+  ])('rejects %s', (_description, overrides, message) => {
+    expect(() => createRegistry([{ name: 'a', apiVersion: 1, ...overrides } as unknown as CompilerExtension])).toThrow(message);
   });
 });

@@ -244,11 +244,11 @@ function createGeneratePackageJsonPlugin(dirName: string, fileName: string, outD
         }
       }
 
-      // The module of the compiler extension the package provides, a path of the published package (`./dist/compiler.js`):
-      // the compiler finds it from there (see `findCompilerExtensionEntries`)
-      const { compilerExtension } = (pkg as { xaendar?: { compilerExtension?: string } }).xaendar ?? {};
-      if (compilerExtension) {
-        distPkg.xaendar = { compilerExtension };
+      // What the package provides the compiler, which finds it from there (see `findCompilerExtensionEntries`): the module of
+      // its extension, a path of the published package (`./dist/compiler.js`), and the signals it exports
+      const { compilerExtension, signals } = (pkg as { xaendar?: { compilerExtension?: string, signals?: object } }).xaendar ?? {};
+      if (compilerExtension || signals) {
+        distPkg.xaendar = { compilerExtension, signals };
       }
 
       if (dependencies && Object.keys(dependencies).length) {

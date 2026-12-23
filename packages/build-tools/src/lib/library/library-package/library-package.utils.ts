@@ -91,7 +91,8 @@ function toRuntimePeer(declared: string | undefined, xaendarVersion: string): st
  * server (`xaendar-server`); the modules defining a component or a directive, and the chunks they share, as side
  * effects; `@xaendar/core` among the peer dependencies at the version compiling it (and `@xaendar/ssr`, optional, for
  * the server; see {@link toRuntimePeer}), with every other package of Xaendar the package imports that its
- * dependencies do not declare (the packages of Xaendar are released together), and its manifest.
+ * dependencies do not declare (the packages of Xaendar are released together), and its manifest, with the
+ * signals the library declares (`xaendar.signals`).
  *
  * @param packageJson - The `package.json` of the library.
  * @param analysis - What the build reads of the sources of the library (see `analyzeLibrary`).
@@ -128,7 +129,9 @@ export function createLibraryPackageJson(packageJson: LibraryPackageJson, analys
   }
 
   result.peerDependencies = peerDependencies;
-  result.xaendar = { manifest: './xaendar-manifest.json' };
+  // The signals the library declares are read by the compiler of the applications too
+  const signals = packageJson.xaendar?.signals;
+  result.xaendar = Object.assign({ manifest: './xaendar-manifest.json' }, signals && { signals });
   return result;
 }
 

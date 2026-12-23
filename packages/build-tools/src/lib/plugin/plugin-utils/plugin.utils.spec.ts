@@ -984,7 +984,7 @@ describe('getImportOrExtract()', () => {
 
     expect(await getImportOrExtract('count', 'count', '/src', './utils', { baseUrl: '/src' })).toEqual({ type: 'symbol', modulePath, reactive: true });
     expect(await getImportOrExtract('format', 'fmt', '/src', './utils')).toEqual({ type: 'symbol', modulePath, reactive: false });
-    expect(isReactiveExport).toHaveBeenCalledWith(modulePath, 'count', { baseUrl: '/src' });
+    expect(isReactiveExport).toHaveBeenCalledWith(modulePath, 'count', { baseUrl: '/src' }, undefined);
   });
 
   it('gives the symbol the scope the module exports', async () => {

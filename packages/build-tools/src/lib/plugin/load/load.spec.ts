@@ -168,7 +168,7 @@ describe('createLoadHook()', () => {
     await vi.mocked(compile).mock.calls[0][1].cache?.getImport('format', 'fmt', '/src/foo', './format');
 
     expect(getMetadataOrExtract).toHaveBeenCalledWith('Foo', '/src/foo.ts', state.compilerOptions);
-    expect(getImportOrExtract).toHaveBeenCalledWith('format', 'fmt', '/src/foo', './format', state.compilerOptions);
+    expect(getImportOrExtract).toHaveBeenCalledWith('format', 'fmt', '/src/foo', './format', state.compilerOptions, undefined);
   });
 
   it('compiles a template of a library of the workspace with the custom elements of the library', async () => {

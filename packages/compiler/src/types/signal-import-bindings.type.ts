@@ -7,7 +7,8 @@ export type SignalImportBindings = {
    */
   named: Set<string>;
   /**
-   * Local names of the namespace imports (`import * as signals from '...'`).
+   * Local names of the namespace imports (`import * as signals from '...'`), with the signal functions and types of the
+   * module of each.
    */
-  namespaces: Set<string>;
+  namespaces: Map<string, ReadonlySet<string>>;
 }

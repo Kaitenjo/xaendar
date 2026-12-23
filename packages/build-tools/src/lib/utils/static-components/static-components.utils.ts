@@ -101,7 +101,7 @@ export function describeStaticComponents({ statics, interactive }: StaticCompone
  * @param localeReader - Tells what of the locale a module reads, in a build holding every locale.
  */
 async function readComponents(file: string, importedByCode: boolean, state: XaendarPluginState, nodes: Map<string, ComponentNode>, localeReader: LocaleReader | undefined): Promise<void> {
-  const { compilerOptions, host } = state;
+  const { compilerOptions, host, extensions } = state;
   const sourceFile = createSourceFile(file, host.readFile(file) ?? '', ScriptTarget.Latest, true);
   let metadatas: Map<string, ComponentMetadata> | undefined;
   try {
@@ -111,7 +111,7 @@ async function readComponents(file: string, importedByCode: boolean, state: Xaen
   }
 
   if (metadatas?.size) {
-    const moduleLogic = importedByCode ? 'its module is imported by code' : findModuleLogic(sourceFile, compilerOptions);
+    const moduleLogic = importedByCode ? 'its module is imported by code' : findModuleLogic(sourceFile, compilerOptions, extensions?.registry);
     for (const metadata of metadatas.values()) {
       const templatePath = metadata.templateUrl && resolvePosixPath(dirname(file), metadata.templateUrl);
       // A customized built-in element without a template renders nothing: its class is all it may need from the browser
@@ -122,7 +122,7 @@ async function readComponents(file: string, importedByCode: boolean, state: Xaen
         templatePath,
         usages: components,
         imports,
-        logic: moduleLogic ?? findComponentLogic(metadata.typescriptNodes, compilerOptions) ?? logic ?? localeReader?.(file),
+        logic: moduleLogic ?? findComponentLogic(metadata.typescriptNodes, compilerOptions, extensions?.registry) ?? logic ?? localeReader?.(file),
         created: importedByCode
       });
     }
@@ -150,11 +150,11 @@ async function readTemplate(templatePath: string, metadata: ComponentMetadata, s
     const nodes = parseTemplate(source, extensions?.registry);
     const importNodes = nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import);
     const { metadatas, symbols } = await resolveTemplateImports(importNodes, dirname(templatePath), {
-      getImport: (imported, local, baseDir, path) => getImportOrExtract(imported, local, baseDir, path, compilerOptions)
+      getImport: (imported, local, baseDir, path) => getImportOrExtract(imported, local, baseDir, path, compilerOptions, extensions?.registry)
     });
     // What the extensions write is what the browser runs: a text a catalog translates there is a binding
     const transformed = transformTemplate(source, nodes, { extensions: extensions?.registry, extensionOptions });
-    const usage = getTemplateUsage(transformed, metadatas, symbols, extractComponentMembers(sourceFile, metadata.typescriptNodes.klass, compilerOptions), extensions?.registry);
+    const usage = getTemplateUsage(transformed, metadatas, symbols, extractComponentMembers(sourceFile, metadata.typescriptNodes.klass, compilerOptions, extensions?.registry), extensions?.registry);
     const imports = collectImportedModules(importNodes, metadatas, symbols);
     const logic = usage.logic ?? (localeReader && findLocaleRead(importNodes, imports, localeReader));
     return { ...usage, logic, imports };

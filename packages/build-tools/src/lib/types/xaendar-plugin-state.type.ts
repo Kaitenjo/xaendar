@@ -7,6 +7,7 @@ import type { LocaleHtmlOptions } from '../utils/locale-html/locale-html.utils';
 import type { I18nBuildOptions } from './i18n-build-options.type';
 import type { I18nRuntimeState } from './i18n-runtime-state.type';
 import type { LibraryBuild } from './library-build.type';
+import type { ModuleCheck } from './module-check.type';
 import type { XaendarPluginStrategy } from './plugin-strategy.type';
 import type { StaticComponents } from './static-components.type';
 import type { TemplateTypeCheck } from './template-type-check.type';
@@ -102,6 +103,11 @@ export type XaendarPluginState = {
    * the empty one when the project has none).
    */
   extensions?: LoadedCompilerExtensions;
+  /**
+   * What the compiler extensions said of the modules they check (`CompilerExtension.checkModule`), by path, `undefined` while
+   * none was checked: a version of a module is checked once, for all the environments.
+   */
+  moduleChecks?: Map<string, ModuleCheck>;
   /**
    * The options of the compiler extensions for every compilation, by the name of the extension (`CompileOptions.extensionOptions`),
    * `undefined` when none is given: the `i18n` option of the plugin is the one of `@xaendar/i18n`.

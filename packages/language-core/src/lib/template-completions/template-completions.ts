@@ -1,8 +1,8 @@
-import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, type ExtensionAttributeContext, type ExtensionRegistry, getAttributeValueContext, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTagAttributes, getTriggerContext, type KeywordContext, parseExportParts, parseImportStatements, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
+import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, type DirectiveMetadata, type ExtensionAttributeCompletion, type ExtensionAttributeContext, type ExtensionDirectiveCompletionContext, findDirectiveEntries, type ExtensionRegistry, getAttributeValueContext, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTagAttributes, getTriggerContext, type KeywordContext, parseExportParts, parseImportStatements, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
 import { CSS_UNITS, KEY_MODIFIERS, toModelChangeEvent } from '@xaendar/internals';
 import { dirname } from 'node:path';
 import { type Declaration, forEachChild, type Identifier, isClassDeclaration, isImportDeclaration, isNamespaceImport, isVariableDeclaration, isVariableStatement, type Node, ScriptElementKind, type SourceFile, type Symbol, SymbolFlags, type TypeChecker } from 'typescript';
-import { analyzeCompletionTemplate, resolveExportCandidates, resolveImportCandidates, resolveModuleExports, resolveModuleMetadatas, resolveTemplateImports } from '../template-analysis/template-analysis';
+import { analyzeCompletionTemplate, resolveExportCandidates, resolveImportCandidates, resolveModuleExports, resolveModuleMetadatas, resolveTemplateImports, getTemplateProject } from '../template-analysis/template-analysis';
 import type { ShimPosition } from '../types/shim-position.type';
 import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
@@ -458,8 +458,8 @@ export async function getTemplateSourceBindingCompletions(templatePath: string, 
  * @param offset - The offset in the template.
  * @param registry - The compiler extensions of the project.
  * @param report - Told of the errors the extensions throw, which are skipped.
- * @returns The completions, `undefined` if the offset is not in the value of an attribute of an opening tag, or no
- *   extension proposes anything there.
+ * @returns The completions, `undefined` if the offset is not in the value of an attribute of an opening tag (the one of a
+ *   directive has its own, see {@link getTemplateDirectiveValueCompletions}), or no extension proposes anything there.
  */
 export function getTemplateAttributeValueCompletions(templatePath: string, source: string, offset: number, registry?: ExtensionRegistry, report?: ExtensionErrorReporter): TemplateCompletion[] | undefined {
   if (!registry || registry.isEmpty) {
@@ -467,12 +467,51 @@ export function getTemplateAttributeValueCompletions(templatePath: string, sourc
   }
 
   const context = getAttributeValueContext(source, offset, registry);
-  if (!context) {
+  if (!context || context.directive !== undefined) {
     return undefined;
   }
 
   const { tagName, attribute, span } = context;
   const completions = getExtensionAttributeCompletions({ templatePath, source, offset, tagName, attributes: getTagAttributes(source, offset, registry), attribute, span, registry }, report);
+  return completions.length ? completions : undefined;
+}
+
+/**
+ * Proposes what the extensions of the compiler know of the value of the argument of a directive being written at an offset of
+ * a template, between its double quotes or in a string of its expression (see `ExtensionDirectiveEditor.complete`). The
+ * directive is the one the `@import` statements of the current source give its selector, read while the template does not
+ * compile.
+ *
+ * @param templatePath - The path of the template.
+ * @param source - The current source of the template.
+ * @param offset - The offset in the template.
+ * @param registry - The compiler extensions of the project.
+ * @param report - Told of the errors the extensions throw, which are skipped.
+ * @returns The completions, `undefined` if the offset is not in such a value, or no extension proposes anything there.
+ */
+export async function getTemplateDirectiveValueCompletions(templatePath: string, source: string, offset: number, registry?: ExtensionRegistry, report?: ExtensionErrorReporter): Promise<TemplateCompletion[] | undefined> {
+  // Nothing is read for the extensions that know no directive
+  const context = registry?.directives.size ? getAttributeValueContext(source, offset, registry) : undefined;
+  if (context?.directive === undefined) {
+    return undefined;
+  }
+
+  const { tagName, attribute, span, directive: selector, quote } = context;
+  const metadatas = await resolveTemplateImports(templatePath, source);
+  const metadata = metadatas.find((candidate): candidate is DirectiveMetadata => candidate.type === 'directive' && candidate.selector === selector);
+  const entries = metadata && findDirectiveEntries(metadata, parseImportStatements(source), registry!);
+  if (!entries) {
+    return undefined;
+  }
+
+  const completionContext: ExtensionDirectiveCompletionContext = { templatePath, source, offset, registry: registry!, project: getTemplateProject(templatePath), tagName, selector, argument: attribute, text: source.slice(span.start, span.end), span, quote };
+  const completions = new Array<TemplateCompletion>();
+  for (let i = 0; i < entries.length; i++) {
+    const { extension, directive: { editor } } = entries[i];
+    const complete = editor?.complete;
+    addExtensionCompletions(completions, complete && callExtension(extension, 'directives.editor.complete', () => complete(completionContext), report), ScriptElementKind.string, span);
+  }
+
   return completions.length ? completions : undefined;
 }
 
@@ -489,14 +528,25 @@ function getExtensionAttributeCompletions(context: ExtensionAttributeContext, re
   for (let i = 0; i < extensions.length; i++) {
     const { name, editor } = extensions[i];
     const propose = editor?.attributes;
-    const found = propose && callExtension(name, 'editor.attributes', () => propose(context), report);
-    for (let j = 0; j < (found?.length ?? 0); j++) {
-      const { name: text, detail, insert, retrigger } = found![j];
-      completions.push({ name: text, kind: context.attribute === undefined ? ScriptElementKind.memberVariableElement : ScriptElementKind.string, sortText: '2', detail, replacementSpan: context.span, snippet: insert, retrigger });
-    }
+    addExtensionCompletions(completions, propose && callExtension(name, 'editor.attributes', () => propose(context), report), context.attribute === undefined ? ScriptElementKind.memberVariableElement : ScriptElementKind.string, context.span);
   }
 
   return completions;
+}
+
+/**
+ * Adds what an extension proposes.
+ *
+ * @param completions - The completions, filled.
+ * @param found - What the extension proposes, `undefined` when it proposes nothing.
+ * @param kind - What the proposals are.
+ * @param replacementSpan - The span of the text they replace.
+ */
+function addExtensionCompletions(completions: TemplateCompletion[], found: readonly ExtensionAttributeCompletion[] | undefined, kind: ScriptElementKind, replacementSpan: Span): void {
+  for (let i = 0; i < (found?.length ?? 0); i++) {
+    const { name, detail, insert, retrigger } = found![i];
+    completions.push({ name, kind, sortText: '2', detail, replacementSpan, snippet: insert, retrigger });
+  }
 }
 
 /**

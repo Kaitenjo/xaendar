@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import type { CompilerExtensionEntry } from '../../types/compiler-extension-entry.type';
+import type { ExtensionSignalExports } from '../../extension/types/extension-signal-exports.type';
+import { assertSignalExports } from '../../extension/utils/signal-exports/signal-exports.utils';
 import type { ComponentContentTemplateMetadata } from '../../types/component-content-template-metadata.type';
 import type { LibraryComponentMetadata } from '../../types/library-component-metadata.type';
 import type { LibraryDirectiveMetadata } from '../../types/library-directive-metadata.type';
@@ -50,16 +52,23 @@ const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 const packages = new Map<string, { readonly mtime: number, readonly library: PackageLibrary | undefined }>();
 
 /**
- * The module of the compiler extension each package provides, by the root of the package, read from its `package.json`
+ * What each package provides the compiler, by the root of the package, read from its `package.json`
  * like `packages` reads a library: again once it is modified.
  */
 const extensionPackages = new Map<string, { readonly mtime: number, readonly extension: ExtensionPackage | undefined }>();
 
 /**
- * What the `package.json` of a package providing a compiler extension tells of it, with the file of the module (its
- * modification time is read each time, see {@link findCompilerExtensionEntries}).
+ * What the `package.json` of a package providing something to the compiler tells of it: the file of the module of an
+ * extension (its modification time is read each time, see {@link findCompilerExtensionEntries}), the signals it declares, or
+ * both.
  */
-type ExtensionPackage = Omit<CompilerExtensionEntry, 'mtimeMs'> & { readonly packageJson: PackageJson };
+type ExtensionPackage = Pick<CompilerExtensionEntry, 'name' | 'version'> & {
+  readonly module: string | undefined;
+  readonly signals: ExtensionSignalExports | undefined;
+  readonly root: string;
+  readonly mtimeMs: number;
+  readonly packageJson: PackageJson;
+};
 
 /**
  * Reads the component or the directive a declaration file of a compiled library exports under a name: the `exports` of
@@ -161,19 +170,19 @@ export function findPackageLibraries(projectDir: string): PackageLibrary[] | und
 }
 
 /**
- * Finds the modules of the compiler extensions a project gets from its dependencies: the packages whose `package.json`
- * declares `xaendar.compilerExtension`, among the ones the project depends on and the ones those depend on in turn, found
- * from the `node_modules` folders Node reads them from, as {@link findPackageLibraries} finds the libraries. A package
- * is read once, and again when its `package.json` changes.
+ * Finds what a project gets from its dependencies for the compiler: the packages whose `package.json` declares the module of
+ * an extension (`xaendar.compilerExtension`) or its signals (`xaendar.signals`), among the ones the project depends on and the
+ * ones those depend on in turn, found from the `node_modules` folders Node reads them from, as {@link findPackageLibraries}
+ * finds the libraries. A package is read once, and again when its `package.json` changes.
  *
  * @example
  * findCompilerExtensionEntries('/work/app'); // [{ name: '@acme/i18n', version: '1.2.0', file: '/work/app/node_modules/@acme/i18n/compiler.js', mtimeMs: 1766000000000 }]
  *
  * @param projectDir - The folder of the project, holding its `package.json`.
- * @returns The entries sorted by the name of their package, empty when the project depends on none or has no
- *   `package.json`.
- * @throws If the `package.json` of a package declares a path that is not a file of the package, or a file that is
- *   missing.
+ * @returns The entries sorted by the name of their package, the module of a package before its signals, empty when the
+ *   project depends on none or has no `package.json`.
+ * @throws If the `package.json` of a package declares a path that is not a file of the package, a file that is missing, or
+ *   signals that cannot be read.
  */
 export function findCompilerExtensionEntries(projectDir: string): CompilerExtensionEntry[] {
   const root = toPosixPath(projectDir);
@@ -182,7 +191,7 @@ export function findCompilerExtensionEntries(projectDir: string): CompilerExtens
     collectCompilerExtensions(root, readDependencyNames(readPackageJson(root), true), new Set(), entries);
   }
 
-  return entries.sort((a, b) => a.name < b.name ? -1 : 1);
+  return entries.sort((a, b) => a.name === b.name ? 0 : a.name < b.name ? -1 : 1);
 }
 
 /**
@@ -195,13 +204,27 @@ export function findCompilerExtensionEntries(projectDir: string): CompilerExtens
  * @throws If its `package.json` declares a path that is not a file of the package, or a file that is missing.
  */
 export function findCompilerExtensionEntry(dir: string, name: string): CompilerExtensionEntry | undefined {
-  const root = findDependencyRoot(toPosixPath(dir), name);
-  const extension = root === undefined ? undefined : readExtensionPackage(root);
-  return extension && toEntry(extension);
+  return findPackageExtensionEntries(dir, name).find(({ signals }) => !signals);
 }
 
 /**
- * Collects the packages providing a compiler extension among some dependencies of a package, and among the dependencies
+ * Finds what a package provides the compiler, looked for by its name like {@link findCompilerExtensionEntry}: the module of
+ * its extension, then the signals its `package.json` declares.
+ *
+ * @param dir - The folder the package is imported from.
+ * @param name - The name of the package.
+ * @returns The entries, none when the package is not installed or declares nothing.
+ * @throws If its `package.json` declares a path that is not a file of the package, a file that is missing, or signals that
+ *   cannot be read.
+ */
+export function findPackageExtensionEntries(dir: string, name: string): CompilerExtensionEntry[] {
+  const root = findDependencyRoot(toPosixPath(dir), name);
+  const extension = root === undefined ? undefined : readExtensionPackage(root);
+  return extension ? toEntries(extension) : [];
+}
+
+/**
+ * Collects the packages providing something to the compiler among some dependencies of a package, and among the dependencies
  * of those packages.
  *
  * @param dir - The folder of the package depending on them, which their `node_modules` folders are found from.
@@ -217,7 +240,7 @@ function collectCompilerExtensions(dir: string, names: readonly string[], visite
       visited.add(root);
       const extension = readExtensionPackage(root);
       if (extension) {
-        entries.push(toEntry(extension));
+        entries.push(...toEntries(extension));
         collectCompilerExtensions(root, readDependencyNames(extension.packageJson, false), visited, entries);
       }
     }
@@ -225,12 +248,12 @@ function collectCompilerExtensions(dir: string, names: readonly string[], visite
 }
 
 /**
- * Reads what the `package.json` of a package tells of the compiler extension it provides. A package is read once, and
- * again when its `package.json` changes.
+ * Reads what the `package.json` of a package tells of what it provides the compiler. A package is read once, and again when
+ * its `package.json` changes.
  *
  * @param root - The absolute path of the root of the package, with forward slashes.
- * @returns The extension, `undefined` when the package declares none.
- * @throws If the path it declares is not a file of the package.
+ * @returns What it provides, `undefined` when the package declares neither an extension nor signals.
+ * @throws If the path it declares is not a file of the package, or its signals cannot be read.
  */
 function readExtensionPackage(root: string): ExtensionPackage | undefined {
   const mtime = statSync(`${root}/package.json`).mtimeMs;
@@ -240,15 +263,19 @@ function readExtensionPackage(root: string): ExtensionPackage | undefined {
   }
 
   const packageJson = readPackageJson(root);
-  const path = packageJson.xaendar?.compilerExtension;
+  const { compilerExtension: path, signals } = packageJson.xaendar ?? {};
   let extension: ExtensionPackage | undefined;
-  if (path !== undefined) {
+  if (path !== undefined || signals !== undefined) {
     const name = packageJson.name ?? root;
-    if (!isPackagePath(path)) {
+    if (path !== undefined && !isPackagePath(path)) {
       throw new Error(`The compiler extension of ${name}, ${String(path)}, is not a file of the package: write xaendar.compilerExtension of its package.json as a path inside it, e.g. ./compiler.js`);
     }
 
-    extension = { name, version: packageJson.version ?? '', file: posix.join(root, path), packageJson };
+    if (signals !== undefined) {
+      assertSignalExports(signals, `The signals of ${name}, xaendar.signals of its package.json,`);
+    }
+
+    extension = { name, version: packageJson.version ?? '', module: path === undefined ? undefined : posix.join(root, path), signals, root, mtimeMs: mtime, packageJson };
   }
 
   extensionPackages.set(root, { mtime, extension });
@@ -256,22 +283,28 @@ function readExtensionPackage(root: string): ExtensionPackage | undefined {
 }
 
 /**
- * Gives the entry of a package providing a compiler extension, with the time its module was modified at, read each time:
- * the module is not the `package.json`, whose change reads the package again.
+ * Gives the entries of a package providing something to the compiler: the module of its extension, with the time it was
+ * modified at, read each time (the module is not the `package.json`, whose change reads the package again), then its signals.
  *
  * @param extension - The package.
- * @returns The entry.
+ * @returns The entries.
  * @throws If the module is missing.
  */
-function toEntry({ name, version, file }: ExtensionPackage): CompilerExtensionEntry {
-  let mtimeMs: number;
-  try {
-    mtimeMs = statSync(file).mtimeMs;
-  } catch (error) {
-    throw new Error(`Cannot find the compiler extension of ${name}, ${file}: build the package, or write xaendar.compilerExtension of its package.json as the path of its module`, { cause: error });
+function toEntries({ name, version, module, signals, root, mtimeMs }: ExtensionPackage): CompilerExtensionEntry[] {
+  const entries = new Array<CompilerExtensionEntry>();
+  if (module !== undefined) {
+    try {
+      entries.push({ name, version, file: module, mtimeMs: statSync(module).mtimeMs });
+    } catch (error) {
+      throw new Error(`Cannot find the compiler extension of ${name}, ${module}: build the package, or write xaendar.compilerExtension of its package.json as the path of its module`, { cause: error });
+    }
   }
 
-  return { name, version, file, mtimeMs };
+  if (signals) {
+    entries.push({ name, version, file: `${root}/package.json`, mtimeMs, signals });
+  }
+
+  return entries;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { describeUnsafeAttribute, describeUnsafeElementAttribute, toModelChangeEvent } from '@xaendar/internals';
 import type { Expression, Identifier } from 'typescript';
 import { isIdentifier } from 'typescript';
+import { collectDirectiveArguments, findDirectiveEntries } from '../../../extension/utils/directive-arguments/directive-arguments.utils';
 import { resolveExpression, ROOT_NODE, toStringLiteral } from '../../../generator/utils/generator/generator.utils';
 import { getTemplateSpan, parseReservedHandler, readHandlerHead, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { ASTNodeType } from '../../../parser/types/node.enum';
@@ -485,6 +486,12 @@ function typeCheckDirectives(directives: (DirectiveNode | StructuralDirectiveNod
     const declaredMetadata = context.getDirectiveBySelector(selector);
     if (!declaredMetadata) {
       throw new Error(`${owner} selector is not associated to any Directive imported in the template`, { cause: span });
+    }
+
+    // Before the checks below, one of which may stop the node: the editor asks the extensions about its arguments all the same
+    const entries = findDirectiveEntries(declaredMetadata, context.importNodes, context.registry);
+    if (entries) {
+      context.recordDirectiveArguments(collectDirectiveArguments(directive, element.tagName, declaredMetadata, entries));
     }
 
     assertTypeArguments(typeArguments, declaredMetadata, owner);

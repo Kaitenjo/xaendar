@@ -1,6 +1,6 @@
 import { type ExtensionSemanticToken, forEachExpressionChild, getTemplateSpan, readHandlerHead, type Span, walkTemplate } from '@xaendar/compiler';
 import { isIdentifier, isPropertyAccessExpression, isPropertyAssignment, type Node } from 'typescript';
-import { callExtension } from '../utils/extension-editor/extension-editor.utils';
+import { callExtension, toDirectiveContext } from '../utils/extension-editor/extension-editor.utils';
 import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateSemanticTokenModifier } from '../types/template-semantic-token-modifier.type';
@@ -28,14 +28,16 @@ export const TEMPLATE_SEMANTIC_TOKEN_MODIFIERS = ['readonly'] as const;
  *
  * The tag names, of components too, and the native attributes and events are left to the grammar.
  *
- * The extensions of the compiler color the parts of their own nodes (see `ExtensionEditor.semanticTokens`) and of the elements
- * holding data of theirs (see `ExtensionEditorElement.semanticTokens`) with the types and the modifiers of the legend: a token with another one, or with an empty span, is left out and reported.
+ * The extensions of the compiler color the parts of their own nodes (see `ExtensionEditor.semanticTokens`), of the elements
+ * holding data of theirs (see `ExtensionEditorElement.semanticTokens`) and of the arguments of the directives they know (see
+ * `ExtensionDirectiveEditor.semanticTokens`) with the types and the modifiers of the legend: a token with another one, or with an empty span, is left out and reported.
  *
  * @param analysis - The analysis of the template.
  * @param report - Told of the errors the extensions throw, and of the tokens they write out of the legend, which are skipped.
  * @returns The semantic tokens.
  */
-export function getTemplateSemanticTokens({ ast, metadatas, registry }: TemplateAnalysis, report?: ExtensionErrorReporter): TemplateSemanticToken[] {
+export function getTemplateSemanticTokens(analysis: TemplateAnalysis, report?: ExtensionErrorReporter): TemplateSemanticToken[] {
+  const { ast, metadatas, registry, typeCheck: { directiveArguments } } = analysis;
   const tokens = new Array<TemplateSemanticToken>();
   walkTemplate(ast, metadatas, {
     attribute: (node, owner) => {
@@ -91,6 +93,18 @@ export function getTemplateSemanticTokens({ ast, metadatas, registry }: Template
       collectExtensionTokens(tokens, node.extension, 'editor.semanticTokens', semanticTokens && (() => semanticTokens(node)), report);
     }
   }, false, registry);
+
+  if (directiveArguments) {
+    const context = toDirectiveContext(analysis);
+    for (let i = 0; i < directiveArguments.length; i++) {
+      const { argument, entries } = directiveArguments[i];
+      for (let j = 0; j < entries.length; j++) {
+        const { extension, directive } = entries[j];
+        const semanticTokens = directive.editor?.semanticTokens;
+        collectExtensionTokens(tokens, extension, 'directives.editor.semanticTokens', semanticTokens && (() => semanticTokens(argument, context)), report);
+      }
+    }
+  }
 
   return tokens.sort((first, second) => first.span.start - second.span.start);
 }

@@ -138,17 +138,17 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, request:
       }
     }
 
+    // Without extensions no registry is given, as when the plugin is not configured yet: the compilation is the one of a project without any
+    const extensions = state.extensions?.registry;
     const cache: ContextCache = {
       getOrInsert: (classNameOrSelector, path) => getMetadataOrExtract(classNameOrSelector, path, state.compilerOptions),
       // The server renders the components of a library that does not render there as an application does with its build
-      getImport: async (imported, local, baseDir, path) => markClientOnly(await getImportOrExtract(imported, local, baseDir, path, state.compilerOptions), state.libraries),
+      getImport: async (imported, local, baseDir, path) => markClientOnly(await getImportOrExtract(imported, local, baseDir, path, state.compilerOptions, extensions), state.libraries),
       set: registerMetadata
     };
     // A template of a library of the workspace is compiled with the options of the library
     const library = findWorkspaceLibrary(state.libraries, templatePath);
     const customElements = library?.customElements ?? state.customElements;
-    // Without extensions no registry is given, as when the plugin is not configured yet: the compilation is the one of a project without any
-    const extensions = state.extensions?.registry;
 
     let nodes: ASTNode[];
     let compiledFunctions: string;

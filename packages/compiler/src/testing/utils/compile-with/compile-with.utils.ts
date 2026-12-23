@@ -108,7 +108,7 @@ async function generate(generateCode: () => Promise<string>, diagnostics: Compil
  * @param error - What was thrown.
  * @returns The diagnostic.
  */
-function toDiagnostic(error: unknown): CompileWithDiagnostic {
+export function toDiagnostic(error: unknown): CompileWithDiagnostic {
   if (error instanceof TemplateError) {
     return { message: error.message, span: error.span };
   }

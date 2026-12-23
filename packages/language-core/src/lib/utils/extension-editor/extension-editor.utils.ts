@@ -1,10 +1,16 @@
-import { type ElementNode, type ExtensionEditor, type ExtensionElementContext, type ExtensionNode, type ExtensionNodeContext, walkTemplate } from '@xaendar/compiler';
+import { checkDirectiveArguments, createExtensionProject, type ElementNode, type ExtensionCheckDiagnostic, type ExtensionDirectiveArgument, type ExtensionDirectiveEditor, type ExtensionDirectivePositionContext, type ExtensionEditor, type ExtensionElementContext, type ExtensionNode, type ExtensionNodeContext, walkTemplate } from '@xaendar/compiler';
+import * as typescript from 'typescript';
 import { DiagnosticCategory } from 'typescript';
 import type { ExtensionElementAtOffset } from '../../types/extension-element-at-offset.type';
 import type { ExtensionErrorReporter } from '../../types/extension-error-reporter.type';
 import type { ExtensionNodeAtOffset } from '../../types/extension-node-at-offset.type';
 import type { TemplateAnalysis } from '../../types/template-analysis.type';
 import type { TemplateDiagnostic } from '../../types/template-diagnostic.type';
+
+/**
+ * What the questions about the arguments of the directives read of the analysis of a template.
+ */
+type DirectiveAnalysis = Pick<TemplateAnalysis, 'templatePath' | 'source' | 'registry' | 'typeCheck' | 'languageService'>;
 
 /**
  * Finds the nodes of the extensions holding an offset of a template, the innermost first: the ones the extensions are asked
@@ -86,6 +92,61 @@ export function askExtensions<T>(analysis: Pick<TemplateAnalysis, 'ast' | 'metad
   }
 
   return undefined;
+}
+
+/**
+ * Asks the extensions about the argument of a directive they know that holds an offset of a template, until one answers (see
+ * `ExtensionDirective.editor`). The type-check of the template recorded the arguments: nothing is looked for without one. A
+ * function of an extension that throws is reported and skipped.
+ *
+ * @param analysis - The analysis of the template.
+ * @param offset - The offset in the template.
+ * @param hook - The name of the function asked, for the report.
+ * @param ask - Asks an extension about the argument, `undefined` when it has no answer.
+ * @param report - Told of the errors the extensions throw.
+ * @returns The first answer, `undefined` when no extension has one.
+ */
+export function askDirectives<T>(analysis: DirectiveAnalysis, offset: number, hook: string, ask: (editor: ExtensionDirectiveEditor, argument: ExtensionDirectiveArgument, context: ExtensionDirectivePositionContext) => T | undefined, report?: ExtensionErrorReporter): T | undefined {
+  const check = analysis.typeCheck.directiveArguments?.find(({ argument: { span } }) => span.start <= offset && offset <= span.end);
+  if (!check) {
+    return undefined;
+  }
+
+  const { argument, entries } = check;
+  const context: ExtensionDirectivePositionContext = { ...toDirectiveContext(analysis), offset };
+  for (let i = 0; i < entries.length; i++) {
+    const { extension, directive: { editor } } = entries[i];
+    const answer = editor && callExtension(extension, hook, () => ask(editor, argument, context), report);
+    if (answer !== undefined) {
+      return answer;
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Gives an extension the template and the project of the arguments it is asked about.
+ *
+ * @param analysis - The analysis of the template, made with extensions.
+ * @returns What every function about an argument gets.
+ */
+export function toDirectiveContext({ templatePath, source, registry, languageService }: DirectiveAnalysis): Omit<ExtensionDirectivePositionContext, 'offset'> {
+  // ! are safe assertions: an argument is recorded only with extensions, and a language service always has a program here
+  return { templatePath, source, registry: registry!, project: createExtensionProject(typescript, () => languageService.getProgram()!) };
+}
+
+/**
+ * Asks the extensions to check the arguments of the directives they know (see `checkDirectiveArguments`), as the build does.
+ * A check that throws is reported and skipped.
+ *
+ * @param analysis - The analysis of the template.
+ * @param report - Told of the errors the extensions throw.
+ * @returns The problems, `undefined` when the template has no argument to check.
+ */
+export function checkDirectives(analysis: DirectiveAnalysis & Pick<TemplateAnalysis, 'shimPath' | 'bodyLineOffset'>, report?: ExtensionErrorReporter): ExtensionCheckDiagnostic[] | undefined {
+  const { typeCheck, shimPath, bodyLineOffset } = analysis;
+  return checkDirectiveArguments(typeCheck, { path: shimPath, bodyLineOffset }, toDirectiveContext(analysis), (error, extension, hook) => report?.(error, extension, hook));
 }
 
 /**

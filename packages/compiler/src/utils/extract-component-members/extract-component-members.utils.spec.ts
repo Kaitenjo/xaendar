@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { CompilerOptions, createSourceFile, ExpressionStatement, forEachChild, isClassDeclaration, ModuleKind, ModuleResolutionKind, ScriptTarget } from 'typescript';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model';
+import { createRegistry } from '../../extension/utils/create-registry/create-registry.utils';
 import type { ComponentMembers } from '../../types/component-members.type';
 import type { ClassDeclarationWithName } from '../../types/typescript-decorator-nodes/class-declaration-with-name.type';
 import { clearComponentMembersCache, extractComponentMembers, isModuleSignal, isReactiveExport, readsModuleSignal } from './extract-component-members.utils';
@@ -19,6 +21,11 @@ vi.mock('node:fs', async (importOriginal) => {
  * Source of an import declaration binding `signal`/`computed` from the signals module.
  */
 const SIGNALS_IMPORT = 'import { signal, computed } from \'@xaendar/core/signals\';\n';
+
+/**
+ * The extensions of a project whose `@xaendar/http` declares its signals.
+ */
+const HTTP_REGISTRY = createRegistry([{ name: 'http', apiVersion: 1, signalModules: [{ module: '@xaendar/http', functions: ['httpResource'], types: ['HttpResource'] }] }]);
 
 /**
  * Source of a `.d.ts` file declaring a `Base` class with a signal-typed and a plain member.
@@ -76,7 +83,7 @@ const posix = (path: string): string => path.replace(/\\/g, '/');
  * @param compilerOptions - Optional factory of the compiler options to resolve modules with.
  * @returns The extracted component members and dependencies, plus the fixture directory used.
  */
-const extract = (source: string, prepare: (dir: string) => void = () => undefined, compilerOptions?: (dir: string) => CompilerOptions): ComponentMembers & { dir: string } => {
+const extract = (source: string, prepare: (dir: string) => void = () => undefined, compilerOptions?: (dir: string) => CompilerOptions, registry?: ExtensionRegistry): ComponentMembers & { dir: string } => {
   const dir = posix(join(root, `case-${counter++}`));
   mkdirSync(dir, { recursive: true });
   prepare(dir);
@@ -89,7 +96,7 @@ const extract = (source: string, prepare: (dir: string) => void = () => undefine
     }
   });
 
-  return { ...extractComponentMembers(sourceFile, klass, compilerOptions?.(dir)), dir };
+  return { ...extractComponentMembers(sourceFile, klass, compilerOptions?.(dir), registry), dir };
 };
 
 /**
@@ -99,7 +106,7 @@ const extract = (source: string, prepare: (dir: string) => void = () => undefine
  * @param prepare - Callback adding sibling fixture files to the fresh directory.
  * @returns The extracted signal member names.
  */
-const setup = (source: string, prepare?: (dir: string) => void): readonly string[] => extract(source, prepare).reactiveMembers;
+const setup = (source: string, prepare?: (dir: string) => void, registry?: ExtensionRegistry): readonly string[] => extract(source, prepare, undefined, registry).reactiveMembers;
 
 describe('extractComponentMembers', () => {
   describe('own members', () => {
@@ -180,19 +187,24 @@ describe('extractComponentMembers', () => {
       expect(members).toEqual(['i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r']);
     });
 
-    it('reads the resources of @xaendar/http as signals, not its other exports', () => {
-      const members = setup(`
-        import { httpResource as fetchResource, HttpClient } from '@xaendar/http';
+    it('reads what an extension declares as signals of another package, not its other exports', () => {
+      const source = `
+        import { httpResource as fetchResource, HttpClient, type HttpResource } from '@xaendar/http';
+        import { signal } from '@xaendar/core/signals';
         import * as http from '@xaendar/http';
         class Cmp {
           a = fetchResource(() => 'api/a', { owner: this });
           b = http.httpResource(() => 'api/b', { owner: this });
           c = new HttpClient();
           d = http.provideHttp();
+          e!: HttpResource<string>;
+          f!: import('@xaendar/http').HttpResource<string>;
+          g = signal(0);
         }
-      `);
+      `;
 
-      expect(members).toEqual(['a', 'b']);
+      expect(setup(source, undefined, HTTP_REGISTRY)).toEqual(['a', 'b', 'e', 'f', 'g']);
+      expect(setup(source)).toEqual(['g']);
     });
 
     it('ignores side-effect and default imports of the signals module', () => {
@@ -682,6 +694,14 @@ describe('isReactiveExport', () => {
 
     return isReactiveExport(join(dir, entry), exportName);
   };
+
+  it('is true for a module signal of a package an extension declares, with that extension', () => {
+    const file = join(root, 'http-store.ts');
+    write(file, 'import { httpResource } from \'@xaendar/http\';\nexport const user = httpResource(() => \'api/user\');');
+
+    expect(isReactiveExport(file, 'user', undefined, HTTP_REGISTRY)).toBe(true);
+    expect(isReactiveExport(file, 'user')).toBe(false);
+  });
 
   it.each([
     ['initialised through a signal function', `${SIGNALS_IMPORT}export const count = signal(0);`],

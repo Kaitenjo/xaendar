@@ -5,7 +5,7 @@ import type { DefinitionTarget } from '../types/definition-target.type';
 import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateDefinition } from '../types/template-definition.type';
-import { askExtensionElements, askExtensions } from '../utils/extension-editor/extension-editor.utils';
+import { askDirectives, askExtensionElements, askExtensions } from '../utils/extension-editor/extension-editor.utils';
 import { resolveModulePath } from '../utils/module-path/module-path.utils';
 import { normalizeFileName } from '../utils/path/path.utils';
 import { findInnermostSpan, toTemplateSpan } from '../utils/template-span/template-span.utils';
@@ -19,8 +19,8 @@ import { findInnermostSpan, toTemplateSpan } from '../utils/template-span/templa
  * - an identifier of an expression or the handler of an event: what TypeScript finds in the shim, the variables
  *   declared by the template (e.g. the item of a `@for`) being reported in the template itself.
  *
- * Where these find none, the extensions of the compiler are asked, the innermost node of one holding the offset first (see
- * `ExtensionEditor.definition`), then the innermost element holding data of one (see `ExtensionEditorElement.definition`).
+ * Where these find none, the extensions of the compiler are asked: about the argument of a directive they know (see
+ * `ExtensionDirectiveEditor.definition`), then the innermost node of one holding the offset (see `ExtensionEditor.definition`), then the innermost element holding data of one (see `ExtensionEditorElement.definition`).
  *
  * @param analysis - The analysis of the template.
  * @param offset - The offset in the template.
@@ -34,7 +34,10 @@ export function getTemplateDefinition(analysis: TemplateAnalysis, offset: number
     return definitions;
   }
 
-  const found = askExtensions(analysis, offset, 'editor.definition', (editor, node, context) => {
+  const found = askDirectives(analysis, offset, 'directives.editor.definition', (editor, argument, context) => {
+    const extensionDefinitions = editor.definition?.(argument, context);
+    return extensionDefinitions?.length ? extensionDefinitions : undefined;
+  }, report) ?? askExtensions(analysis, offset, 'editor.definition', (editor, node, context) => {
     const extensionDefinitions = editor.definition?.(node, context);
     return extensionDefinitions?.length ? extensionDefinitions : undefined;
   }, report) ?? askExtensionElements(analysis, offset, 'editor.element.definition', (editor, element, context) => {

@@ -1,4 +1,4 @@
-import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateAttributeValueCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type ExtensionErrorReporter, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
+import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateAttributeValueCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type ExtensionErrorReporter, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
 import { stat } from 'node:fs/promises';
 import { basename, dirname, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -321,6 +321,7 @@ export class XaendarLanguageServer {
       if (PACKAGE_FILE.test(basename(fileName)) || this._projects.watches(fileName)) {
         this._dropExtensions();
         this._scheduleOpenTemplatesValidation();
+        this._scheduleOpenComponentsValidation();
         continue;
       }
 
@@ -529,6 +530,7 @@ export class XaendarLanguageServer {
         ?? getTemplateStyleCompletions(document.getText(), offset, registry)
         ?? getTemplateKeyEventCompletions(document.getText(), offset, registry)
         ?? getTemplateAttributeValueCompletions(templatePath, document.getText(), offset, registry, this._reportExtensionError)
+        ?? await getTemplateDirectiveValueCompletions(templatePath, document.getText(), offset, registry, this._reportExtensionError)
         ?? await getTemplateSourceBindingCompletions(templatePath, document.getText(), offset, registry, this._reportExtensionError)
         ?? (components && await getTemplateExpressionCompletions(templatePath, document.getText(), offset, components, context?.triggerCharacter, registry))
       : undefined;
@@ -598,7 +600,8 @@ export class XaendarLanguageServer {
   }
 
   /**
-   * Publishes the diagnostics of the `@WebComponent` decorators of a component file.
+   * Publishes the diagnostics of the `@WebComponent` decorators of a component file, with what the compiler extensions of
+   * its project find in it (`CompilerExtension.checkModule`).
    *
    * @param uri - The URI of the component file.
    */
@@ -610,8 +613,10 @@ export class XaendarLanguageServer {
       return;
     }
 
+    const fileName = fromUri(uri);
+    const registry = await this._projects.get(fileName);
     const { version } = document;
-    const diagnostics = await getComponentDiagnostics(fromUri(uri), document.getText());
+    const diagnostics = await getComponentDiagnostics(fileName, document.getText(), registry, this._reportExtensionError);
 
     await this._connection.sendDiagnostics({
       uri,

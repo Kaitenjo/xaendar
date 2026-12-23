@@ -1,11 +1,14 @@
 import type { Dictionary } from '@xaendar/types';
 import { BUILTIN_ATTRIBUTE_NAMES } from '../../costants/builtin-attribute-names.constant';
 import { BUILTIN_KEYWORDS } from '../../costants/builtin-keywords.constant';
+import { BUILTIN_SIGNAL_MODULES } from '../../costants/builtin-signal-modules.constant';
 import { EXTENSION_API_VERSION } from '../../costants/extension-api-version.constant';
 import type { ExtensionNode } from '../../parser/types/nodes/extension-node.type';
 import type { CompilerExtension } from '../types/compiler-extension.type';
 import type { ExtensionBlock } from '../types/extension-block.type';
 import type { ExtensionClientGeneratorFunction } from '../types/extension-client-generator-function.type';
+import type { ExtensionDirective } from '../types/extension-directive.type';
+import type { ExtensionDirectiveEntry } from '../types/extension-directive-entry.type';
 import type { ExtensionEditor } from '../types/extension-editor.type';
 import type { ExtensionElementEntry } from '../types/extension-element-entry.type';
 import type { ExtensionKeyword } from '../types/extension-keyword.type';
@@ -15,10 +18,12 @@ import type { ExtensionLexerStateFunction } from '../types/extension-lexer-state
 import type { ExtensionParserFunction } from '../types/extension-parser-function.type';
 import type { ExtensionRuntimeImport } from '../types/extension-runtime-import.type';
 import type { ExtensionServerGeneratorFunction } from '../types/extension-server-generator-function.type';
+import type { ExtensionModuleCheckEntry } from '../types/extension-module-check-entry.type';
 import type { ExtensionModuleTransformEntry } from '../types/extension-module-transform-entry.type';
 import type { ExtensionTransformEntry } from '../types/extension-transform-entry.type';
 import type { ExtensionTypeCheckFunction } from '../types/extension-type-check-function.type';
 import type { ExtensionWalkFunction } from '../types/extension-walk-function.type';
+import { assertSignalExports } from '../utils/signal-exports/signal-exports.utils';
 import { getExtensionStateName } from '../utils/state-name/state-name.utils';
 
 /**
@@ -86,6 +91,19 @@ export class ExtensionRegistry {
    */
   private readonly _moduleTransforms = new Array<ExtensionModuleTransformEntry>();
   /**
+   * The extensions giving a check of the modules of the project.
+   */
+  private readonly _moduleChecks = new Array<ExtensionModuleCheckEntry>();
+  /**
+   * What the extensions know of the directives, by the name of their class.
+   */
+  private readonly _directives = new Map<string, ExtensionDirectiveEntry[]>();
+  /**
+   * The names of the exports that make a class member a signal, by module: the ones of core alone while no extension declares
+   * any.
+   */
+  private _signalModules = BUILTIN_SIGNAL_MODULES;
+  /**
    * What reads the start of a name reserved by an extension, `undefined` while none is.
    */
   private _attributeNamePattern: RegExp | undefined;
@@ -125,6 +143,35 @@ export class ExtensionRegistry {
    */
   public get moduleTransforms(): readonly ExtensionModuleTransformEntry[] {
     return this._moduleTransforms;
+  }
+
+  /**
+   * The extensions giving a check of the modules of the project (`CompilerExtension.checkModule`), in the order they are given.
+   *
+   * @returns The check of each, with the name of the extension.
+   */
+  public get moduleChecks(): readonly ExtensionModuleCheckEntry[] {
+    return this._moduleChecks;
+  }
+
+  /**
+   * What the extensions know of the directives (`CompilerExtension.directives`), by the name of their class, in the order the
+   * extensions are given: `findDirectiveEntries` tells the ones of a directive a template uses by its module too.
+   *
+   * @returns The directives, by class name.
+   */
+  public get directives(): ReadonlyMap<string, readonly ExtensionDirectiveEntry[]> {
+    return this._directives;
+  }
+
+  /**
+   * The names of the exports that make a class member a signal, by the module exporting them: the ones of
+   * `@xaendar/core/signals` and the ones the extensions declare (`CompilerExtension.signalModules`).
+   *
+   * @returns The names, by module.
+   */
+  public get signalModules(): ReadonlyMap<string, ReadonlySet<string>> {
+    return this._signalModules;
   }
 
   /**
@@ -386,6 +433,9 @@ export class ExtensionRegistry {
 
     this._registerKinds(extension);
     this._registerElement(extension);
+    this._registerSignalModules(extension);
+    this._registerDirectives(extension);
+    this._registerModuleCheck(extension);
     if (extension.transform !== undefined) {
       if (typeof extension.transform !== 'function') {
         throw new Error(`Extension "${name}" gives a transform that is not a function: write transform(ast, context) { return ast; }`);
@@ -449,6 +499,100 @@ export class ExtensionRegistry {
     if (element.attributes || element.content) {
       this._elementExtensions.push({ extension: name, attributes: element.attributes, content: element.content });
     }
+  }
+
+  /**
+   * Registers what an extension knows of the directives.
+   *
+   * @param extension - The extension.
+   * @throws When a directive names no module or no class, gives nothing, or is declared twice.
+   */
+  private _registerDirectives({ name, directives }: CompilerExtension): void {
+    if (directives === undefined) {
+      return;
+    }
+
+    const example = `write directives: [{ module: '@acme/links', name: 'LinkDirective', check(argument, context) { … } }]`;
+    if (!Array.isArray(directives)) {
+      throw new Error(`Extension "${name}" gives directives that is not a list: ${example}`);
+    }
+
+    for (let i = 0; i < directives.length; i++) {
+      const directive: ExtensionDirective = directives[i];
+      const { module, name: className, check, editor } = directive;
+      if (typeof module !== 'string' || !module || typeof className !== 'string' || !className) {
+        throw new Error(`Extension "${name}" describes a directive without the module and the name of its class, which tell it from another one with the same selector: ${example}`);
+      }
+
+      if (check === undefined ? !editor : typeof check !== 'function') {
+        throw new Error(`Extension "${name}" describes the directive ${className} of ${module} with ${check === undefined ? 'nothing' : 'a check that is not a function'}: ${example}, or give it an editor`);
+      }
+
+      let entries = this._directives.get(className);
+      if (!entries) {
+        entries = [];
+        this._directives.set(className, entries);
+      }
+
+      if (entries.some(entry => entry.extension === name && entry.directive.module === module)) {
+        throw new Error(`Extension "${name}" describes the directive ${className} of ${module} twice: gather what it knows of it in one entry`);
+      }
+
+      entries.push({ extension: name, directive });
+    }
+  }
+
+  /**
+   * Registers the check of the modules of an extension.
+   *
+   * @param extension - The extension.
+   * @throws When the check is not a function, or the modules it cares about are not a list of names, or come without a check.
+   */
+  private _registerModuleCheck({ name, checkModule, checkModuleImports: imports }: CompilerExtension): void {
+    if (checkModule === undefined && imports === undefined) {
+      return;
+    }
+
+    if (typeof checkModule !== 'function') {
+      throw new Error(`Extension "${name}" gives a module check that is not a function: write checkModule(module, context) { context.report({ message, span, severity: 'error' }); }`);
+    }
+
+    if (imports !== undefined && (!Array.isArray(imports) || !imports.length || !imports.every(module => typeof module === 'string' && module))) {
+      throw new Error(`Extension "${name}" gives checkModuleImports that is not a list of modules: write checkModuleImports: ['@acme/links'], or leave it out to check every module`);
+    }
+
+    this._moduleChecks.push({ extension: name, checkModule, imports });
+  }
+
+  /**
+   * Registers the exports of the modules an extension declares as signals: the ones of a module several extensions declare
+   * are read together.
+   *
+   * @param extension - The extension.
+   * @throws When a declaration names no module, or its lists cannot be read.
+   */
+  private _registerSignalModules({ name, signalModules }: CompilerExtension): void {
+    if (signalModules === undefined) {
+      return;
+    }
+
+    if (!Array.isArray(signalModules)) {
+      throw new Error(`Extension "${name}" gives signalModules that is not a list: write signalModules: [{ module: '@acme/store', functions: ['store'] }]`);
+    }
+
+    const modules = new Map(this._signalModules);
+    for (let i = 0; i < signalModules.length; i++) {
+      const declaration = signalModules[i];
+      const { module, functions = [], types = [] } = declaration;
+      if (typeof module !== 'string' || !module) {
+        throw new Error(`Extension "${name}" declares signals of no module: signalModules takes entries as { module: '@acme/store', functions: ['store'] }`);
+      }
+
+      assertSignalExports(declaration, `The signals extension "${name}" declares of ${module}`);
+      modules.set(module, new Set([...modules.get(module) ?? [], ...functions, ...types]));
+    }
+
+    this._signalModules = modules;
   }
 
   /**

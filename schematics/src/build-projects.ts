@@ -201,6 +201,7 @@ async function buildNode(projectName: string, projectPath: string, pkg: XaendarP
 }
 
 function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackageJson, options: { types: { types: string } | object, outDir: string, entries: Record<string, object> }): void {
+  const { compilerExtension, signals } = pkg.xaendar ?? {};
   const executable = pkg.xaendar?.executable === true;
   let bin: Record<string, unknown> = {};
   if (executable) {
@@ -233,7 +234,9 @@ function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackage
     ...options.types,
     dependencies: pkg.dependencies,
     peerDependencies: pkg.peerDependencies,
-    peerDependenciesMeta: pkg.peerDependenciesMeta
+    peerDependenciesMeta: pkg.peerDependenciesMeta,
+    // What the package provides the compiler, as the browser packages write it (see `vite-config.ts`)
+    ...((compilerExtension || signals) && { xaendar: { compilerExtension, signals } })
   };
 
   mkdirSync(options.outDir, { recursive: true });

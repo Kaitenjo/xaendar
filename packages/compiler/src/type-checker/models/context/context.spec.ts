@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ComponentMetadata } from '../../../types/component-metadata.type';
 import { ComponentOrDirectiveMetadata } from '../../../types/component-or-directive-metadata.type';
+import type { DirectiveArgumentCheck } from '../../types/directive-argument-check.type';
 import { TypeCheckContext } from './context';
 
 const component = { type: 'component', selector: 'my-a' } as unknown as ComponentMetadata;
@@ -102,5 +103,17 @@ describe('TypeCheckContext', () => {
     expect(new TypeCheckContext(new TypeCheckContext(svg)).eventMap).toBe('globalThis.SVGElementEventMap');
     expect(new TypeCheckContext(svg, 'mathml').eventMap).toBe('globalThis.MathMLElementEventMap');
     expect(new TypeCheckContext(svg, 'html').eventMap).toBe('globalThis.HTMLElementEventMap');
+  });
+
+  it('keeps the arguments of the directives the extensions know in the outermost scope', () => {
+    const root = new TypeCheckContext();
+    const child = new TypeCheckContext(new TypeCheckContext(root));
+    expect(child.directiveArguments).toBeUndefined();
+
+    const [first, second] = [{}, {}] as DirectiveArgumentCheck[];
+    child.recordDirectiveArguments([first]);
+    root.recordDirectiveArguments([second]);
+    expect(child.directiveArguments).toEqual([first, second]);
+    expect(root.directiveArguments).toBe(child.directiveArguments);
   });
 });

@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, parse } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { LibraryManifest } from '../../types/library-manifest/library-manifest.type';
-import { findCompilerExtensionEntries, findCompilerExtensionEntry, findLibrary, findPackageLibraries, readLibrary, readLibraryClass, readLibraryMetadata } from './package-libraries.utils';
+import { findCompilerExtensionEntries, findCompilerExtensionEntry, findLibrary, findPackageExtensionEntries, findPackageLibraries, readLibrary, readLibraryClass, readLibraryMetadata } from './package-libraries.utils';
 
 /**
  * Temporary directory holding the fixture projects.
@@ -356,6 +356,30 @@ describe('findCompilerExtensionEntries()', () => {
     write({ 'time/node_modules/@acme/one/other.js': 'export default {};\n' });
     utimesSync(`${root}/time/node_modules/@acme/one/package.json`, later, later);
     expect(findCompilerExtensionEntries(`${root}/time`)[0].file).toBe(`${root}/time/node_modules/@acme/one/other.js`);
+  });
+
+  it('finds the signals a package.json declares, after the module of the extension, with the time of the package.json', () => {
+    write({ 'sig/package.json': { name: 'sig', dependencies: { '@acme/http': '1', '@acme/both': '1' } } });
+    writeExtension('sig', '@acme/http', { xaendar: { signals: { functions: ['httpResource'] } } }, false);
+    writeExtension('sig', '@acme/both', { xaendar: { compilerExtension: './compiler.js', signals: { types: ['Store'] } } });
+    const packageJson = `${root}/sig/node_modules/@acme/http/package.json`;
+
+    expect(findCompilerExtensionEntries(`${root}/sig`)).toEqual([
+      { name: '@acme/both', version: '3.0.1', file: `${root}/sig/node_modules/@acme/both/compiler.js`, mtimeMs: expect.any(Number) },
+      { name: '@acme/both', version: '3.0.1', file: `${root}/sig/node_modules/@acme/both/package.json`, mtimeMs: expect.any(Number), signals: { types: ['Store'] } },
+      { name: '@acme/http', version: '3.0.1', file: packageJson, mtimeMs: statSync(packageJson).mtimeMs, signals: { functions: ['httpResource'] } }
+    ]);
+    expect(findPackageExtensionEntries(`${root}/sig`, '@acme/both')).toHaveLength(2);
+    expect(findPackageExtensionEntries(`${root}/sig`, '@acme/none')).toEqual([]);
+    expect(findCompilerExtensionEntry(`${root}/sig`, '@acme/http')).toBeUndefined();
+    expect(findCompilerExtensionEntry(`${root}/sig`, '@acme/both')?.file).toBe(`${root}/sig/node_modules/@acme/both/compiler.js`);
+  });
+
+  it('throws on signals that cannot be read, naming the package', () => {
+    write({ 'bad-sig/package.json': { name: 'bad-sig', dependencies: { '@acme/http': '1' } } });
+    writeExtension('bad-sig', '@acme/http', { xaendar: { signals: ['httpResource'] } }, false);
+
+    expect(() => findCompilerExtensionEntries(`${root}/bad-sig`)).toThrow('The signals of @acme/http, xaendar.signals of its package.json, are not an object: write the names the module exports');
   });
 
   it('finds nothing in a folder without a package.json or depending on no extension', () => {

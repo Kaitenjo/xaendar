@@ -2,10 +2,12 @@ import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EMPTY_REGISTRY } from '../../../costants/empty-registry.constant';
+import { EXTENSION_API_VERSION } from '../../../costants/extension-api-version.constant';
 import type { CompilerExtensionEntry } from '../../../types/compiler-extension-entry.type';
-import { findCompilerExtensionEntries, findCompilerExtensionEntry } from '../../../utils/package-libraries/package-libraries.utils';
+import { findCompilerExtensionEntries, findPackageExtensionEntries } from '../../../utils/package-libraries/package-libraries.utils';
 import type { CompilerExtension } from '../../types/compiler-extension.type';
 import type { CompilerExtensionSource } from '../../types/compiler-extension-source.type';
+import type { ExtensionSignalExports } from '../../types/extension-signal-exports.type';
 import type { LoadCompilerExtensionsOptions } from '../../types/load-compiler-extensions-options.type';
 import type { LoadedCompilerExtensions } from '../../types/loaded-compiler-extensions.type';
 import { createRegistry } from '../create-registry/create-registry.utils';
@@ -48,7 +50,9 @@ const loaded = new Map<string, { readonly fingerprint: string, readonly extensio
  * by the name of their package (see `findCompilerExtensionEntries`). Each module is imported (`import()`, under its
  * modification time) and its default export, or its `extensions` export, taken: a `CompilerExtension`, as `defineExtension`
  * returns it, or an array of them, each one checked as `defineExtension` and `createRegistry` check them. A package
- * listed that is a dependency too is loaded once, in the place it is listed.
+ * listed that is a dependency too is loaded once, in the place it is listed. The signals the `package.json` of a package
+ * declares (`xaendar.signals`) are an extension holding them alone, named by the path of the file
+ * (`@xaendar/http/package.json`): nothing is imported for them, and the package may provide an extension besides.
  *
  * It is asynchronous and for Node only, and runs outside the synchronous compilation: the tools call it once, when a
  * project starts, and give the registry to every call of the compiler. A project without extensions gets the empty registry
@@ -114,7 +118,7 @@ export function clearCompilerExtensionsCache(): void {
  * @throws If a listed package or file cannot be found, or a dependency declares a module that is not one of its files.
  */
 function findCandidates(projectDir: string, listed: readonly string[], configDir: string): Candidate[] {
-  const candidates = listed.map(specifier => findListed(specifier, configDir));
+  const candidates = listed.flatMap(specifier => findListed(specifier, configDir));
   const files = new Set(candidates.map(({ entry }) => entry.file));
   const dependencies = findCompilerExtensionEntries(projectDir);
   for (let i = 0; i < dependencies.length; i++) {
@@ -132,10 +136,10 @@ function findCandidates(projectDir: string, listed: readonly string[], configDir
  *
  * @param specifier - The name, as written in `xaendar.json`.
  * @param configDir - The folder of the file.
- * @returns The module.
+ * @returns The module, and the signals the package declares.
  * @throws If the file or the package cannot be found, or the package declares no extension.
  */
-function findListed(specifier: string, configDir: string): Candidate {
+function findListed(specifier: string, configDir: string): Candidate[] {
   const label = `${specifier} (compilerExtensions of xaendar.json)`;
   if (specifier.startsWith('.')) {
     const file = resolve(configDir, specifier).replaceAll('\\', '/');
@@ -146,15 +150,15 @@ function findListed(specifier: string, configDir: string): Candidate {
       throw new Error(`Cannot find the compiler extension ${label}, ${file}: write the path of its module relative to the folder of xaendar.json, e.g. "./tools/compiler-extension.js"`, { cause: error });
     }
 
-    return { entry: { name: specifier, version: '', file, mtimeMs }, listed: true, package: undefined, label };
+    return [{ entry: { name: specifier, version: '', file, mtimeMs }, listed: true, package: undefined, label }];
   }
 
-  const entry = findCompilerExtensionEntry(configDir, specifier);
-  if (!entry) {
+  const entries = findPackageExtensionEntries(configDir, specifier);
+  if (!entries.length) {
     throw new Error(`Cannot find the compiler extension ${label}: install the package, and declare its module in its package.json as "xaendar": { "compilerExtension": "./compiler.js" } (or list the path of a file, e.g. "./tools/compiler-extension.js")`);
   }
 
-  return { entry, listed: true, package: entry.name, label };
+  return entries.map(entry => ({ entry, listed: true, package: entry.name, label }));
 }
 
 /**
@@ -172,8 +176,8 @@ async function loadCandidates(candidates: readonly Candidate[], fingerprint: str
   const names = new Map<string, Candidate>();
   for (let i = 0; i < candidates.length; i++) {
     const candidate = candidates[i];
-    const { entry: { file, version, mtimeMs }, listed } = candidate;
-    const found = await importExtensions(candidate);
+    const { entry: { name, file, version, mtimeMs, signals }, listed } = candidate;
+    const found = signals ? [createSignalExtension(name, signals)] : await importExtensions(candidate);
     for (let j = 0; j < found.length; j++) {
       const extension = found[j];
       const first = names.get(extension.name);
@@ -192,6 +196,17 @@ async function loadCandidates(candidates: readonly Candidate[], fingerprint: str
   } catch (error) {
     throw new Error(`The compiler extensions of the project cannot be used together: ${(error as Error).message}`, { cause: error });
   }
+}
+
+/**
+ * Creates the extension holding the signals the `package.json` of a package declares, and nothing else.
+ *
+ * @param name - The name of the package, the module exporting them.
+ * @param signals - The signals, already checked.
+ * @returns The extension, frozen.
+ */
+function createSignalExtension(name: string, { functions, types }: ExtensionSignalExports): CompilerExtension {
+  return defineExtension({ name: `${name}/package.json`, apiVersion: EXTENSION_API_VERSION, signalModules: [{ module: name, functions, types }] });
 }
 
 /**

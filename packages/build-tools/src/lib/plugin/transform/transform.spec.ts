@@ -554,12 +554,13 @@ describe('createTransformHook()', () => {
   it('type-checks the template with the registry of the compiler extensions of the project', async () => {
     const metadata = createMetadata();
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', metadata]]));
-    const registry = { isEmpty: false, key: 'ext' };
+    const registry = { isEmpty: false, key: 'ext', moduleChecks: [] };
     const state = { ...createState(), extensions: { extensions: [], registry, fingerprint: 'x', sources: [] } } as unknown as XaendarPluginState;
 
     await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(compile).toHaveBeenCalledWith('template source', expect.objectContaining({ extensions: registry }));
+    expect(extractComponentMembers).toHaveBeenCalledWith(expect.anything(), metadata.typescriptNodes.klass, state.compilerOptions, registry);
   });
 
   it('compiles the module of static components for the browser to the imports of what they render and their classes, once checked', async () => {
@@ -695,7 +696,7 @@ describe('createTransformHook()', () => {
 
     expect(extractComponentsMetadataFromSourceFile).toHaveBeenCalledWith(expect.anything(), state.compilerOptions);
     expect(getMetadataOrExtract).toHaveBeenCalledWith('Bar', '/src/bar.ts', state.compilerOptions);
-    expect(getImportOrExtract).toHaveBeenCalledWith('format', 'fmt', '/src', './format', state.compilerOptions);
+    expect(getImportOrExtract).toHaveBeenCalledWith('format', 'fmt', '/src', './format', state.compilerOptions, undefined);
   });
 
   it('extracts the signal members with the project compiler options, watching and registering the base class files they depend on', async () => {
@@ -709,7 +710,7 @@ describe('createTransformHook()', () => {
 
     await hook.call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
-    expect(extractComponentMembers).toHaveBeenCalledWith(expect.anything(), metadata.typescriptNodes.klass, state.compilerOptions);
+    expect(extractComponentMembers).toHaveBeenCalledWith(expect.anything(), metadata.typescriptNodes.klass, state.compilerOptions, undefined);
     expect(ctx.addWatchFile).toHaveBeenCalledWith('/src/base.ts');
     expect(ctx.addWatchFile).toHaveBeenCalledWith('/node_modules/lib/index.d.ts');
     expect(registerDependency).toHaveBeenCalledWith('/src/base.ts', COMPONENT_PATH);

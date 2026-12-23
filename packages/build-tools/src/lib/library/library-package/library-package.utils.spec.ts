@@ -221,6 +221,12 @@ describe('createLibraryPackageJson()', () => {
     });
   });
 
+  it('keeps the signals the library declares, which the compiler of the applications reads', () => {
+    const signals = { functions: ['store'] };
+
+    expect(createLibraryPackageJson({ name: '@acme/ui', xaendar: { signals } }, analysisOf([]), false, '1.2.0', NONE).xaendar).toEqual({ manifest: './xaendar-manifest.json', signals });
+  });
+
   it('keeps the peer dependencies on core and ssr a library declares at the exact version compiling it', () => {
     const source = { name: '@acme/ui', peerDependencies: { '@xaendar/core': '1.2.0', '@xaendar/ssr': '1.2.0' } };
 

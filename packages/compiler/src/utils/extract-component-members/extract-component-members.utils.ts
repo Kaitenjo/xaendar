@@ -1,4 +1,6 @@
 import { ClassElement, CompilerOptions, EntityName, Expression, FunctionDeclaration, Identifier, ModifierFlags, Node, ParameterPropertyDeclaration, PropertyDeclaration, SourceFile, Statement, SyntaxKind, TypeNode, VariableDeclaration, forEachChild, getCombinedModifierFlags, isArrowFunction, isCallExpression, isFunctionDeclaration, isFunctionExpression, isGetAccessorDeclaration, isIdentifier, isImportDeclaration, isImportTypeNode, isLiteralTypeNode, isMethodDeclaration, isNamespaceImport, isParameter, isPropertyAccessExpression, isPropertyDeclaration, isQualifiedName, isStringLiteralLike, isTypeReferenceNode, isVariableStatement } from 'typescript';
+import { BUILTIN_SIGNAL_MODULES } from '../../costants/builtin-signal-modules.constant';
+import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model';
 import { GLOBAL_IDENTIFIERS } from '../../generator/utils/generator/generator.utils';
 import type { ComponentMembers } from '../../types/component-members.type';
 import type { DeclarationFinder } from '../../types/declaration-finder.type';
@@ -13,17 +15,10 @@ import { findNativeClass } from '../metadata/metadata.utils';
 import { DEFAULT_COMPILER_OPTIONS, clearSourceFileCache, getClassMembers, isExportedAs, resolveBaseClass, resolveModuleExport, resolveReference } from '../resolve-declaration/resolve-declaration.utils';
 
 /**
- * Module specifiers exporting the signal functions and types a class member
- * must be initialised with, or typed as, to be recognised as a signal.
+ * State shared by every step of the reading of the signals of a class or of a module: how the modules are resolved, and
+ * which exports make a member a signal, by module (see `ExtensionRegistry.signalModules`).
  */
-const SIGNAL_MODULE_SPECIFIERS: ReadonlySet<string> = new Set(['@xaendar/core/signals', '@xaendar/http']);
-
-/**
- * The exports of the signal modules that make a member a signal: the functions creating a signal and the signal
- * types, resources included (`resource()` and `httpResource()` of `@xaendar/http` are read as signals of their value).
- * The others (`effect`, `untracked`, `EffectOptions`, the query option types, `ResourceStatus`, `HttpClient`...) don't.
- */
-const SIGNAL_EXPORTS: ReadonlySet<string> = new Set(['signal', 'computed', 'resource', 'httpResource', 'Signal', 'Computed', 'InputSignal', 'Aliased', 'SettableInputSignal', 'ModelSignal', 'QuerySignal', 'ReadonlySignal', 'WritableComputed', 'Resource', 'ReadonlyResource']);
+type SignalResolutionContext = ResolutionContext & { readonly signalModules: ReadonlyMap<string, ReadonlySet<string>> };
 
 /**
  * Finds the function declarations of a file: the module functions a template imports.
@@ -77,21 +72,31 @@ const VARIABLE_FINDER: DeclarationFinder<VariableDeclaration> = {
  * @param classDeclaration - Declaration of the class to be compiled.
  * @param compilerOptions - Project compiler options, driving how the modules
  *   declaring the base classes are resolved (e.g. `paths` aliases).
+ * @param registry - The compiler extensions of the project, which declare the signals of the other packages (`httpResource`
+ *   of `@xaendar/http`): without it only the ones of core are read.
  * @returns The reactive members (signal members and reactive methods) and the members shadowing a global,
  *   each listed once, and the files read to resolve them.
  */
-export function extractComponentMembers(sourceFile: SourceFile, classDeclaration: ClassDeclarationWithName, compilerOptions = DEFAULT_COMPILER_OPTIONS): ComponentMembers {
-  const context: ResolutionContext = {
-    compilerOptions,
-    dependencies: new Set(),
-    visitedClasses: new Set([classDeclaration])
-  };
+export function extractComponentMembers(sourceFile: SourceFile, classDeclaration: ClassDeclarationWithName, compilerOptions = DEFAULT_COMPILER_OPTIONS, registry?: ExtensionRegistry): ComponentMembers {
+  const context = createContext(compilerOptions, registry);
+  context.visitedClasses.add(classDeclaration);
 
   const chain = collectClassChain({ sourceFile, declaration: classDeclaration }, context);
   const signals = collectSignalMembers(chain, context);
   const reactiveMembers = [...signals, ...collectReactiveMethods(chain, new Set(signals), context)];
   const shadowingMembers = [...new Set([...collectNativeShadowingMembers(chain[0], compilerOptions), ...collectShadowingMembers(chain)])];
   return { reactiveMembers, shadowingMembers, dependencies: [...context.dependencies] };
+}
+
+/**
+ * Creates the state of an extraction.
+ *
+ * @param compilerOptions - Project compiler options, driving how the modules are resolved.
+ * @param registry - The compiler extensions of the project, which declare the signals of the other packages.
+ * @returns The state.
+ */
+function createContext(compilerOptions: CompilerOptions, registry: ExtensionRegistry | undefined): SignalResolutionContext {
+  return { compilerOptions, dependencies: new Set(), visitedClasses: new Set(), signalModules: registry?.signalModules ?? BUILTIN_SIGNAL_MODULES };
 }
 
 /**
@@ -131,7 +136,7 @@ function collectShadowingMembers(chain: readonly ResolvedClass[]): string[] {
  * @param context - State of the current extraction.
  * @returns The classes of the chain, the farthest base class first and `klass` last.
  */
-function collectClassChain(klass: ResolvedClass, context: ResolutionContext): ResolvedClass[] {
+function collectClassChain(klass: ResolvedClass, context: SignalResolutionContext): ResolvedClass[] {
   const base = resolveBaseClass(klass, context);
   if (!base || context.visitedClasses.has(base.declaration)) {
     return [klass];
@@ -149,7 +154,7 @@ function collectClassChain(klass: ResolvedClass, context: ResolutionContext): Re
  * @param context - State of the current extraction.
  * @returns The signal fields, each listed once, inherited ones first.
  */
-function collectSignalMembers(chain: readonly ResolvedClass[], context: ResolutionContext): string[] {
+function collectSignalMembers(chain: readonly ResolvedClass[], context: SignalResolutionContext): string[] {
   let members = new Array<string>();
   for (let i = 0; i < chain.length; i++) {
     const klass = chain[i];
@@ -170,7 +175,7 @@ function collectSignalMembers(chain: readonly ResolvedClass[], context: Resoluti
  * @param context - State of the current extraction.
  * @returns The names of the reactive methods and getters, in declaration order, inherited ones first.
  */
-function collectReactiveMethods(chain: readonly ResolvedClass[], signals: ReadonlySet<string>, context: ResolutionContext): string[] {
+function collectReactiveMethods(chain: readonly ResolvedClass[], signals: ReadonlySet<string>, context: SignalResolutionContext): string[] {
   const methods = new Map<string, MemberReads>();
   for (let i = 0; i < chain.length; i++) {
     const { sourceFile, declaration } = chain[i];
@@ -214,7 +219,7 @@ function collectReactiveMethods(chain: readonly ResolvedClass[], signals: Readon
  * @param context - State of the current extraction.
  * @returns What the body reads.
  */
-function collectMemberReads(body: Node, sourceFile: SourceFile, getter: boolean, context: ResolutionContext): MemberReads {
+function collectMemberReads(body: Node, sourceFile: SourceFile, getter: boolean, context: SignalResolutionContext): MemberReads {
   const reads: MemberReads = { getter, calls: new Set(), accesses: new Set(), readsModuleSignal: false };
   collectReadsIn(body, sourceFile, context, reads);
   return reads;
@@ -228,7 +233,7 @@ function collectMemberReads(body: Node, sourceFile: SourceFile, getter: boolean,
  * @param context - State of the current extraction.
  * @param reads - What the body reads, filled.
  */
-function collectReadsIn(node: Node, sourceFile: SourceFile, context: ResolutionContext, reads: MemberReads): void {
+function collectReadsIn(node: Node, sourceFile: SourceFile, context: SignalResolutionContext, reads: MemberReads): void {
   if (isPropertyAccessExpression(node) && node.expression.kind === SyntaxKind.ThisKeyword) {
     const calls = isCallExpression(node.parent) && node.parent.expression === node;
     (calls ? reads.calls : reads.accesses).add(node.name.text);
@@ -280,22 +285,23 @@ function findVariable(statement: Statement, name: string): VariableDeclaration |
 }
 
 /**
- * Collects the local names the signal modules, and their signal exports (see {@link SIGNAL_EXPORTS}), are imported
- * under in `sourceFile`.
+ * Collects the local names the signal modules, and their signal exports, are imported under in `sourceFile`.
  *
  * @param sourceFile - The file whose imports are inspected.
+ * @param signalModules - The exports that make a member a signal, by module.
  * @returns The named bindings of the signal exports and the namespace bindings of the signal modules.
  */
-function collectSignalImportBindings(sourceFile: SourceFile): SignalImportBindings {
+function collectSignalImportBindings(sourceFile: SourceFile, signalModules: SignalResolutionContext['signalModules']): SignalImportBindings {
   const named = new Set<string>();
-  const namespaces = new Set<string>();
+  const namespaces = new Map<string, ReadonlySet<string>>();
 
   forEachChild(sourceFile, node => {
     if (!isImportDeclaration(node) || !isStringLiteralLike(node.moduleSpecifier)) {
       return;
     }
 
-    if (!SIGNAL_MODULE_SPECIFIERS.has(node.moduleSpecifier.text)) {
+    const signalExports = signalModules.get(node.moduleSpecifier.text);
+    if (!signalExports) {
       return;
     }
 
@@ -305,12 +311,12 @@ function collectSignalImportBindings(sourceFile: SourceFile): SignalImportBindin
     }
 
     if (isNamespaceImport(namedBindings)) {
-      namespaces.add(namedBindings.name.text);
+      namespaces.set(namedBindings.name.text, signalExports);
     } else {
       for (let i = 0; i < namedBindings.elements.length; i++) {
         // import { signal as createSignal } from '@xaendar/core/signals';
         const { name, propertyName } = namedBindings.elements[i];
-        if (SIGNAL_EXPORTS.has((propertyName ?? name).text)) {
+        if (signalExports.has((propertyName ?? name).text)) {
           named.add(name.text);
         }
       }
@@ -327,8 +333,8 @@ function collectSignalImportBindings(sourceFile: SourceFile): SignalImportBindin
  * @param context - State of the current extraction.
  * @returns The names of the own signal members.
  */
-function extractOwnSignalMembers({ sourceFile, declaration }: ResolvedClass, context: ResolutionContext): string[] {
-  const bindings = collectSignalImportBindings(sourceFile);
+function extractOwnSignalMembers({ sourceFile, declaration }: ResolvedClass, context: SignalResolutionContext): string[] {
+  const bindings = collectSignalImportBindings(sourceFile, context.signalModules);
   const result = new Array<string>();
   const members = getClassMembers(declaration);
   for (let i = 0; i < members.length; i++) {
@@ -350,13 +356,13 @@ function extractOwnSignalMembers({ sourceFile, declaration }: ResolvedClass, con
  * @param context - State of the current extraction.
  * @returns `true` if the member is backed by a signal.
  */
-function isSignalMember(member: PropertyDeclaration | ParameterPropertyDeclaration, sourceFile: SourceFile, bindings: SignalImportBindings, context: ResolutionContext): boolean {
+function isSignalMember(member: PropertyDeclaration | ParameterPropertyDeclaration, sourceFile: SourceFile, bindings: SignalImportBindings, context: SignalResolutionContext): boolean {
   /*
     A signal type makes the member a signal member whatever initialises it: the @Property accessors,
     declared without initializer, and members initialised by a function returning a signal
     (`log: Signal<string> = createLog()`)
   */
-  if (member.type && isSignalType(member.type, bindings)) {
+  if (member.type && isSignalType(member.type, bindings, context.signalModules)) {
     return true;
   }
 
@@ -390,7 +396,7 @@ function isSignalMember(member: PropertyDeclaration | ParameterPropertyDeclarati
  * @param visitedVariables - Variables already visited, to stop on circular initialisations.
  * @returns `true` if `expression` refers to a module-level signal.
  */
-function isSignalReference(sourceFile: SourceFile, expression: Expression, context: ResolutionContext, visitedVariables: Set<VariableDeclaration>): boolean {
+function isSignalReference(sourceFile: SourceFile, expression: Expression, context: SignalResolutionContext, visitedVariables: Set<VariableDeclaration>): boolean {
   const variable = resolveReference(sourceFile, expression, VARIABLE_FINDER, context, new Set());
   return !!variable && isSignalVariable(variable, context, visitedVariables);
 }
@@ -404,16 +410,16 @@ function isSignalReference(sourceFile: SourceFile, expression: Expression, conte
  * @param visitedVariables - Variables already visited, to stop on circular initialisations.
  * @returns `true` if the variable is a signal.
  */
-function isSignalVariable(variable: ResolvedDeclaration<VariableDeclaration>, context: ResolutionContext, visitedVariables: Set<VariableDeclaration>): boolean {
+function isSignalVariable(variable: ResolvedDeclaration<VariableDeclaration>, context: SignalResolutionContext, visitedVariables: Set<VariableDeclaration>): boolean {
   if (visitedVariables.has(variable.declaration)) {
     return false;
   }
   visitedVariables.add(variable.declaration);
 
   const { declaration } = variable;
-  const bindings = collectSignalImportBindings(variable.sourceFile);
+  const bindings = collectSignalImportBindings(variable.sourceFile, context.signalModules);
   if (declaration.type) {
-    return isSignalType(declaration.type, bindings);
+    return isSignalType(declaration.type, bindings, context.signalModules);
   }
 
   if (!declaration.initializer) {
@@ -453,7 +459,7 @@ function resolvesToSignalBinding(expr: Expression, bindings: SignalImportBinding
     }
   */
   if (isPropertyAccessExpression(expr) && isIdentifier(expr.expression)) {
-    return bindings.namespaces.has(expr.expression.text) && SIGNAL_EXPORTS.has(expr.name.text);
+    return !!bindings.namespaces.get(expr.expression.text)?.has(expr.name.text);
   }
 
   return false;
@@ -470,14 +476,15 @@ function resolvesToSignalBinding(expr: Expression, bindings: SignalImportBinding
  *
  * @param type - The annotation.
  * @param bindings - The signal module bindings of the file declaring the member or the variable.
+ * @param signalModules - The exports that make a member a signal, by module, which an import type names.
  * @returns `true` if the annotation is a type of a signal module.
  */
-function isSignalType(type: TypeNode, bindings: SignalImportBindings): boolean {
+function isSignalType(type: TypeNode, bindings: SignalImportBindings, signalModules: SignalResolutionContext['signalModules']): boolean {
   if (isTypeReferenceNode(type)) {
     return resolvesEntityNameToSignalBinding(type.typeName, bindings);
   }
 
-  return isImportTypeNode(type) && !type.isTypeOf && !!type.qualifier && isIdentifier(type.qualifier) && SIGNAL_EXPORTS.has(type.qualifier.text) && isLiteralTypeNode(type.argument) && isStringLiteralLike(type.argument.literal) && SIGNAL_MODULE_SPECIFIERS.has(type.argument.literal.text);
+  return isImportTypeNode(type) && !type.isTypeOf && !!type.qualifier && isIdentifier(type.qualifier) && isLiteralTypeNode(type.argument) && isStringLiteralLike(type.argument.literal) && !!signalModules.get(type.argument.literal.text)?.has(type.qualifier.text);
 }
 
 /**
@@ -509,7 +516,7 @@ function resolvesEntityNameToSignalBinding(entityName: EntityName, bindings: Sig
     }
   */
   if (isQualifiedName(entityName) && isIdentifier(entityName.left)) {
-    return bindings.namespaces.has(entityName.left.text) && SIGNAL_EXPORTS.has(entityName.right.text);
+    return !!bindings.namespaces.get(entityName.left.text)?.has(entityName.right.text);
   }
 
   return false;
@@ -529,10 +536,11 @@ function resolvesEntityNameToSignalBinding(entityName: EntityName, bindings: Sig
  * @param modulePath - Path of the file of the module.
  * @param exportName - The name of the export, `'default'` for the default one.
  * @param compilerOptions - Project compiler options, driving how the modules the export is read through are resolved.
+ * @param registry - The compiler extensions of the project, which declare the signals of the other packages.
  * @returns `true` if the export can read a signal.
  */
-export function isReactiveExport(modulePath: string, exportName: string, compilerOptions = DEFAULT_COMPILER_OPTIONS): boolean {
-  const context: ResolutionContext = { compilerOptions, dependencies: new Set(), visitedClasses: new Set() };
+export function isReactiveExport(modulePath: string, exportName: string, compilerOptions = DEFAULT_COMPILER_OPTIONS, registry?: ExtensionRegistry): boolean {
+  const context = createContext(compilerOptions, registry);
   const variable = resolveModuleExport(modulePath, exportName, VARIABLE_FINDER, context);
   if (variable) {
     const { initializer } = variable.declaration;
@@ -555,10 +563,11 @@ export function isReactiveExport(modulePath: string, exportName: string, compile
  * @param expression - The expression: a name (`count`) or a member of a namespace import (`store.count`).
  * @param sourceFile - The file of the expression.
  * @param compilerOptions - Project compiler options, driving how the modules are resolved.
+ * @param registry - The compiler extensions of the project, which declare the signals of the other packages.
  * @returns `true` for a signal of a module.
  */
-export function isModuleSignal(expression: Expression, sourceFile: SourceFile, compilerOptions = DEFAULT_COMPILER_OPTIONS): boolean {
-  return isSignalReference(sourceFile, expression, { compilerOptions, dependencies: new Set(), visitedClasses: new Set() }, new Set());
+export function isModuleSignal(expression: Expression, sourceFile: SourceFile, compilerOptions = DEFAULT_COMPILER_OPTIONS, registry?: ExtensionRegistry): boolean {
+  return isSignalReference(sourceFile, expression, createContext(compilerOptions, registry), new Set());
 }
 
 /**
@@ -567,10 +576,11 @@ export function isModuleSignal(expression: Expression, sourceFile: SourceFile, c
  * @param body - The body.
  * @param sourceFile - The file of the body.
  * @param compilerOptions - Project compiler options, driving how the modules are resolved.
+ * @param registry - The compiler extensions of the project, which declare the signals of the other packages.
  * @returns `true` when it reads one.
  */
-export function readsModuleSignal(body: Node, sourceFile: SourceFile, compilerOptions = DEFAULT_COMPILER_OPTIONS): boolean {
-  const context: ResolutionContext = { compilerOptions, dependencies: new Set(), visitedClasses: new Set() };
+export function readsModuleSignal(body: Node, sourceFile: SourceFile, compilerOptions = DEFAULT_COMPILER_OPTIONS, registry?: ExtensionRegistry): boolean {
+  const context = createContext(compilerOptions, registry);
   return collectMemberReads(body, sourceFile, false, context).readsModuleSignal || callsSignalReader(body, sourceFile, context);
 }
 
@@ -583,7 +593,7 @@ export function readsModuleSignal(body: Node, sourceFile: SourceFile, compilerOp
  * @param context - State of the current resolution.
  * @returns `true` when one of the calls reads one.
  */
-function callsSignalReader(node: Node, sourceFile: SourceFile, context: ResolutionContext): boolean {
+function callsSignalReader(node: Node, sourceFile: SourceFile, context: SignalResolutionContext): boolean {
   if (isCallExpression(node) && isIdentifier(node.expression)) {
     const called = resolveReference(sourceFile, node.expression, FUNCTION_FINDER, context, new Set());
     if (called?.declaration.body && collectMemberReads(called.declaration.body, called.sourceFile, false, context).readsModuleSignal) {

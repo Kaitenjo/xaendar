@@ -13,7 +13,18 @@ export type AttributeValueContext = {
    */
   readonly attribute: string;
   /**
-   * The span of the text written so far between the quotes, empty when nothing is written yet.
+   * The span of the text written so far between the quotes, empty when nothing is written yet: the ones of the attribute, or
+   * the ones of the string of its expression (see `quote`).
    */
   readonly span: Span;
+  /**
+   * The selector of the directive or structural directive whose parentheses hold the attribute, `undefined` for an attribute
+   * of the element itself.
+   */
+  readonly directive?: string;
+  /**
+   * The quote opening the string being written, when the value of the attribute of a directive is an expression that is this
+   * string or chooses it (`to="{ admin() ? '/admin' : '/us|' }"`), `undefined` for a static value.
+   */
+  readonly quote?: '\'' | '"' | '`';
 };

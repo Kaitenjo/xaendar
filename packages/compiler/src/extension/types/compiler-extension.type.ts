@@ -1,12 +1,15 @@
 import type { Dictionary } from '@xaendar/types';
 import type { ExtensionClientGeneratorFunction } from './extension-client-generator-function.type';
+import type { ExtensionDirective } from './extension-directive.type';
 import type { ExtensionEditor } from './extension-editor.type';
 import type { ExtensionElement } from './extension-element.type';
 import type { ExtensionLexer } from './extension-lexer.type';
+import type { ExtensionModuleCheckFunction } from './extension-module-check-function.type';
 import type { ExtensionModuleTransformFunction } from './extension-module-transform-function.type';
 import type { ExtensionParserFunction } from './extension-parser-function.type';
 import type { ExtensionRuntimeImports } from './extension-runtime-imports.type';
 import type { ExtensionServerGeneratorFunction } from './extension-server-generator-function.type';
+import type { ExtensionSignalModule } from './extension-signal-module.type';
 import type { ExtensionTransformFunction } from './extension-transform-function.type';
 import type { ExtensionTypeCheckFunction } from './extension-type-check-function.type';
 import type { ExtensionUsage } from './extension-usage.type';
@@ -59,6 +62,22 @@ export type CompilerExtension = {
    */
   transformModule?: ExtensionModuleTransformFunction;
   /**
+   * Checks the TypeScript and JavaScript modules of the project (never the templates nor the ones of a package) without
+   * changing them, in a build and in the dev server, once for each version of a module: the build needs no options for the
+   * extension, unlike `transformModule`. The editor runs it on the component files.
+   */
+  checkModule?: ExtensionModuleCheckFunction;
+  /**
+   * The modules `checkModule` cares about (`['@acme/links']`): only the files writing the name of one between quotes, as an
+   * import does, are checked. Every file of the project is without it.
+   */
+  checkModuleImports?: readonly string[];
+  /**
+   * What it knows of the directives of its package, which their types cannot say: the values an argument takes, what the
+   * editor proposes and shows for them.
+   */
+  directives?: readonly ExtensionDirective[];
+  /**
    * What type-checks each kind of node, by kind.
    */
   typeCheck?: Dictionary<string, ExtensionTypeCheckFunction>;
@@ -82,6 +101,12 @@ export type CompilerExtension = {
    * The helpers its generated code names.
    */
   runtimeImports?: ExtensionRuntimeImports;
+  /**
+   * The modules whose exports make a class member a signal, besides `@xaendar/core/signals`: a member initialised with one of
+   * their functions, or typed as one of their types, is a signal for the templates. A package that declares nothing else
+   * writes them in its `package.json` (`"xaendar": { "signals": { "functions": ["httpResource"] } }`), and ships no extension.
+   */
+  signalModules?: readonly ExtensionSignalModule[];
   /**
    * What it gives the editor tooling.
    */

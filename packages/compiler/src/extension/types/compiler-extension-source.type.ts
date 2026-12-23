@@ -16,7 +16,8 @@ export type CompilerExtensionSource = {
    */
   readonly version: string;
   /**
-   * The absolute path of the module, with forward slashes.
+   * The absolute path of the module, with forward slashes: the one of the `package.json` of the package for the signals it
+   * declares.
    */
   readonly file: string;
   /**

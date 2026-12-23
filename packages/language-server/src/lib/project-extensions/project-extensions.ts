@@ -1,6 +1,6 @@
 import { type ExtensionRegistry, loadCompilerExtensions, type LoadCompilerExtensionsOptions } from '@xaendar/compiler';
 import { findCompilerExtensionsProject, normalizeFileName } from '@xaendar/language-core';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import type { ProjectExtensionsHandlers } from '../types/project-extensions-handlers.type';
 import type { ProjectExtensionsState } from '../types/project-extensions-state.type';
 
@@ -91,7 +91,8 @@ export class ProjectExtensions {
       const changed = new Set<string>();
       for (const { extension, file, mtimeMs } of sources) {
         const before = state.loaded.get(normalizeFileName(file));
-        if (before !== undefined && before !== mtimeMs) {
+        // The signals a `package.json` declares are read from it, no module is imported
+        if (before !== undefined && before !== mtimeMs && basename(file) !== 'package.json') {
           changed.add(extension);
         }
       }

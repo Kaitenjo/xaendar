@@ -140,6 +140,24 @@ describe('loadCompilerExtensions()', () => {
     expect(extensions.map(({ name }) => name)).toEqual(['@acme/zeta', 'local']);
   });
 
+  it('makes an extension of the signals a package.json declares, importing nothing, after the one of the package', async () => {
+    write({
+      'signals/package.json': { name: 'signals', dependencies: { '@acme/http': '1', '@acme/store': '1' } },
+      'signals/node_modules/@acme/http/package.json': { name: '@acme/http', version: '1.2.0', xaendar: { signals: { functions: ['httpResource'] } } },
+      'signals/node_modules/@acme/store/package.json': packageOf('@acme/store', { xaendar: { compilerExtension: './compiler.js', signals: { functions: ['store'], types: ['Store'] } } }),
+      'signals/node_modules/@acme/store/compiler.js': extensionOf('@acme/store')
+    });
+    const { extensions, registry, sources } = await loadCompilerExtensions(`${root}/signals`);
+
+    expect(extensions.map(({ name }) => name)).toEqual(['@acme/http/package.json', '@acme/store', '@acme/store/package.json']);
+    expect(registry.signalModules.get('@acme/http')).toEqual(new Set(['httpResource']));
+    expect(registry.signalModules.get('@acme/store')).toEqual(new Set(['store', 'Store']));
+    expect(sources[0]).toEqual({ extension: '@acme/http/package.json', package: '@acme/http', version: '1.2.0', file: `${root}/signals/node_modules/@acme/http/package.json`, mtimeMs: expect.any(Number), listed: false });
+
+    const listed = await loadCompilerExtensions(`${root}/signals`, { compilerExtensions: ['@acme/store'] });
+    expect(listed.sources.map(({ extension, listed: isListed }) => [extension, isListed])).toEqual([['@acme/store', true], ['@acme/store/package.json', true], ['@acme/http/package.json', false]]);
+  });
+
   it('fails naming the listed package or file it cannot find', async () => {
     await expect(loadCompilerExtensions(`${root}/app`, { compilerExtensions: ['./tools/nothing.js'] })).rejects.toThrow(`Cannot find the compiler extension ./tools/nothing.js (compilerExtensions of xaendar.json), ${root}/app/tools/nothing.js: write the path of its module relative to the folder of xaendar.json`);
     await expect(loadCompilerExtensions(`${root}/app`, { compilerExtensions: ['@acme/missing'] })).rejects.toThrow('Cannot find the compiler extension @acme/missing (compilerExtensions of xaendar.json): install the package, and declare its module in its package.json as "xaendar": { "compilerExtension": "./compiler.js" }');

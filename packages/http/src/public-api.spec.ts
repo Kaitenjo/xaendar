@@ -1,6 +1,8 @@
 import { resolve } from 'node:path';
 import { build, type Rolldown } from 'vite';
 import { describe, expect, it } from 'vitest';
+import packageJson from '../package.json' with { type: 'json' };
+import * as publicApi from './public-api';
 
 /**
  * What the client keeps only to send the requests of a page rendered on the server: its page, the origin of the site,
@@ -35,6 +37,15 @@ async function bundle(code: string, server = false): Promise<string> {
 function found(code: string, names: readonly string[]): string[] {
   return names.filter(name => code.includes(name));
 }
+
+describe('the signals package.json declares to the compiler', () => {
+  it('are exports of the package', () => {
+    const { functions } = packageJson.xaendar.signals;
+
+    expect(functions).toEqual(['httpResource']);
+    expect(Object.keys(publicApi)).toEqual(expect.arrayContaining(functions));
+  });
+});
 
 describe('the bundle of @xaendar/http', () => {
   const application = `import { httpResource, provideHttp, withInterceptors, withServerOrigin } from '@xaendar/http';

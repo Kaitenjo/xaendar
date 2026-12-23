@@ -1,5 +1,6 @@
 import globals from 'globals';
 import { canHaveDecorators, ClassElement, ClassLikeDeclaration, CompilerOptions, Expression, forEachChild, getDecorators, Identifier, isArrayLiteralExpression, isArrowFunction, isAsExpression, isBinaryExpression, isBindingElement, isCallExpression, isClassDeclaration, isClassStaticBlockDeclaration, isConditionalExpression, isConstructorDeclaration, isElementAccessExpression, isEnumDeclaration, isExportAssignment, isExportDeclaration, isExpressionStatement, isFunctionDeclaration, isFunctionExpression, isFunctionLike, isGetAccessorDeclaration, isIdentifier, isImportClause, isImportDeclaration, isImportSpecifier, isInterfaceDeclaration, isMethodDeclaration, isNamespaceImport, isNewExpression, isNonNullExpression, isNoSubstitutionTemplateLiteral, isNumericLiteral, isObjectLiteralExpression, isParameter, isParenthesizedExpression, isPrefixUnaryExpression, isPropertyAccessExpression, isPropertyAssignment, isPropertyDeclaration, isRegularExpressionLiteral, isSatisfiesExpression, isSetAccessorDeclaration, isShorthandPropertyAssignment, isSpreadAssignment, isSpreadElement, isStringLiteral, isTemplateExpression, isTypeAliasDeclaration, isTypeAssertionExpression, isTypeNode, isTypeOfExpression, isVariableDeclaration, isVariableStatement, Node, ObjectLiteralElementLike, SourceFile, SyntaxKind } from 'typescript';
+import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model';
 import { isBrowserOnlyGlobal } from '../../generator/utils/generator/generator.utils';
 import type { ComponentDeclaration } from '../../types/component-declaration.type';
 import type { ResolvedClass } from '../../types/resolved-class.type';
@@ -39,6 +40,15 @@ const VALUE_FUNCTIONS: ReadonlySet<string> = new Set(['computed', 'getTransferSt
 const ASSIGNMENTS = { first: SyntaxKind.FirstAssignment, last: SyntaxKind.LastAssignment };
 
 /**
+ * What the modules a component reads are read with: how they are resolved, and the compiler extensions of the project, which
+ * declare the signals of the other packages.
+ */
+type LogicProject = {
+  readonly compilerOptions: CompilerOptions;
+  readonly registry: ExtensionRegistry | undefined;
+};
+
+/**
  * Finds what a component does in the browser, reading its class and the classes it inherits from: the build leaves a
  * component without any such logic as the HTML of the server, if nothing else needs it. The analysis proves that a
  * component is static: what it cannot read counts as logic, as a field initialized by a function of the application,
@@ -46,9 +56,11 @@ const ASSIGNMENTS = { first: SyntaxKind.FirstAssignment, last: SyntaxKind.LastAs
  *
  * @param declaration - The class of the component and its `@WebComponent` decorator.
  * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
+ * @param registry - The compiler extensions of the project, which declare the signals of the other packages.
  * @returns What the logic is, for the report of the build, `undefined` when the component has none.
  */
-export function findComponentLogic({ klass, decorator }: ComponentDeclaration, compilerOptions: CompilerOptions = DEFAULT_COMPILER_OPTIONS): string | undefined {
+export function findComponentLogic({ klass, decorator }: ComponentDeclaration, compilerOptions: CompilerOptions = DEFAULT_COMPILER_OPTIONS, registry?: ExtensionRegistry): string | undefined {
+  const project: LogicProject = { compilerOptions, registry };
   const options = decorator.expression.arguments[0];
   const optionsLogic = options && isObjectLiteralExpression(options) ? findOptionsLogic(options.properties) : 'declares its options through an expression';
   if (optionsLogic) {
@@ -60,7 +72,7 @@ export function findComponentLogic({ klass, decorator }: ComponentDeclaration, c
   while (current && !visited.has(current.declaration)) {
     visited.add(current.declaration);
     const { sourceFile, declaration } = current;
-    const logic = findClassLogic(declaration, sourceFile, compilerOptions);
+    const logic = findClassLogic(declaration, sourceFile, project);
     if (logic) {
       return logic;
     }
@@ -85,9 +97,11 @@ export function findComponentLogic({ klass, decorator }: ComponentDeclaration, c
  *
  * @param sourceFile - The file.
  * @param compilerOptions - Project compiler options, driving how the modules read by the file are resolved.
+ * @param registry - The compiler extensions of the project, which declare the signals of the other packages.
  * @returns What it runs, for the report of the build, `undefined` when it only declares.
  */
-export function findModuleLogic(sourceFile: SourceFile, compilerOptions: CompilerOptions = DEFAULT_COMPILER_OPTIONS): string | undefined {
+export function findModuleLogic(sourceFile: SourceFile, compilerOptions: CompilerOptions = DEFAULT_COMPILER_OPTIONS, registry?: ExtensionRegistry): string | undefined {
+  const project: LogicProject = { compilerOptions, registry };
   const declared = collectDeclaredNames(sourceFile);
   for (let i = 0; i < sourceFile.statements.length; i++) {
     const statement = sourceFile.statements[i];
@@ -100,17 +114,17 @@ export function findModuleLogic(sourceFile: SourceFile, compilerOptions: Compile
       for (let j = 0; j < declarations.length; j++) {
         const { initializer } = declarations[j];
         // A global only the browser has holds there another value than the server's (`window.innerWidth`)
-        if (initializer && (findNodeLogic(initializer, initializer, sourceFile, declared) || !isValue(initializer, sourceFile, declared, compilerOptions))) {
+        if (initializer && (findNodeLogic(initializer, initializer, sourceFile, declared) || !isValue(initializer, sourceFile, declared, project))) {
           return `runs ${declarations[j].name.getText(sourceFile)} when its module is evaluated`;
         }
       }
     } else if (isExportAssignment(statement)) {
       // `export default` of an expression evaluates it
-      if (findNodeLogic(statement.expression, statement.expression, sourceFile, declared) || !isValue(statement.expression, sourceFile, declared, compilerOptions)) {
+      if (findNodeLogic(statement.expression, statement.expression, sourceFile, declared) || !isValue(statement.expression, sourceFile, declared, project)) {
         return 'runs its default export when its module is evaluated';
       }
     } else if (isClassDeclaration(statement)) {
-      const logic = findDeclaredClassLogic(statement, sourceFile, declared, compilerOptions);
+      const logic = findDeclaredClassLogic(statement, sourceFile, declared, project);
       if (logic) {
         return logic;
       }
@@ -130,10 +144,10 @@ export function findModuleLogic(sourceFile: SourceFile, compilerOptions: Compile
  * @param declaration - The class.
  * @param sourceFile - The module.
  * @param declared - The names the module declares.
- * @param compilerOptions - Project compiler options.
+ * @param project - What the modules are read with.
  * @returns What it runs, `undefined` when it only declares or is a component.
  */
-function findDeclaredClassLogic(declaration: ClassLikeDeclaration, sourceFile: SourceFile, declared: ReadonlySet<string>, compilerOptions: CompilerOptions): string | undefined {
+function findDeclaredClassLogic(declaration: ClassLikeDeclaration, sourceFile: SourceFile, declared: ReadonlySet<string>, project: LogicProject): string | undefined {
   const decorators = getDecorators(declaration) ?? [];
   const callees = decorators.map(({ expression }) => isCallExpression(expression) ? expression.expression : expression);
   if (callees.some(callee => readDecoratorPath(callee, sourceFile)?.at(-1) === 'WebComponent')) {
@@ -152,7 +166,7 @@ function findDeclaredClassLogic(declaration: ClassLikeDeclaration, sourceFile: S
     }
 
     const isStatic = isPropertyDeclaration(member) && member.modifiers?.some(({ kind }) => kind === SyntaxKind.StaticKeyword);
-    if (isStatic && member.initializer && (findNodeLogic(member.initializer, member.initializer, sourceFile, declared) || !isValue(member.initializer, sourceFile, declared, compilerOptions))) {
+    if (isStatic && member.initializer && (findNodeLogic(member.initializer, member.initializer, sourceFile, declared) || !isValue(member.initializer, sourceFile, declared, project))) {
       return `runs ${name}.${member.name.getText(sourceFile)} when its module is evaluated`;
     }
   }
@@ -226,10 +240,10 @@ function extendsCustomElement(extended: Expression, sourceFile: SourceFile): boo
  *
  * @param declaration - The class.
  * @param sourceFile - The file of the class.
- * @param compilerOptions - Project compiler options.
+ * @param project - What the modules are read with.
  * @returns What it does, `undefined` when it does nothing.
  */
-function findClassLogic(declaration: ClassLikeDeclaration, sourceFile: SourceFile, compilerOptions: CompilerOptions): string | undefined {
+function findClassLogic(declaration: ClassLikeDeclaration, sourceFile: SourceFile, project: LogicProject): string | undefined {
   // A decorator of the class other than `@WebComponent`, as `@Provide`, runs in the browser
   const decorators = getDecorators(declaration);
   for (let i = 0; decorators && i < decorators.length; i++) {
@@ -242,7 +256,7 @@ function findClassLogic(declaration: ClassLikeDeclaration, sourceFile: SourceFil
 
   const declared = collectDeclaredNames(sourceFile);
   for (let i = 0; i < declaration.members.length; i++) {
-    const logic = findMemberLogic(declaration.members[i], sourceFile, declared, compilerOptions);
+    const logic = findMemberLogic(declaration.members[i], sourceFile, declared, project);
     if (logic) {
       return logic;
     }
@@ -257,10 +271,10 @@ function findClassLogic(declaration: ClassLikeDeclaration, sourceFile: SourceFil
  * @param member - The member.
  * @param sourceFile - The file of the class.
  * @param declared - The names the file declares, which are not globals.
- * @param compilerOptions - Project compiler options.
+ * @param project - What the modules are read with.
  * @returns What it does, `undefined` when it does nothing.
  */
-function findMemberLogic(member: ClassElement, sourceFile: SourceFile, declared: ReadonlySet<string>, compilerOptions: CompilerOptions): string | undefined {
+function findMemberLogic(member: ClassElement, sourceFile: SourceFile, declared: ReadonlySet<string>, project: LogicProject): string | undefined {
   if (isClassStaticBlockDeclaration(member)) {
     return 'runs code in a static block';
   }
@@ -281,11 +295,11 @@ function findMemberLogic(member: ClassElement, sourceFile: SourceFile, declared:
   }
 
   if (isPropertyDeclaration(member)) {
-    return member.initializer ? findInitializerLogic(name!, member.initializer, sourceFile, declared, compilerOptions) : undefined;
+    return member.initializer ? findInitializerLogic(name!, member.initializer, sourceFile, declared, project) : undefined;
   }
 
   const body = (isMethodDeclaration(member) || isGetAccessorDeclaration(member) || isSetAccessorDeclaration(member)) ? member.body : undefined;
-  return body && findBodyLogic(body, sourceFile, declared, compilerOptions);
+  return body && findBodyLogic(body, sourceFile, declared, project);
 }
 
 /**
@@ -321,10 +335,10 @@ function findBrowserDecorator(member: ClassElement, sourceFile: SourceFile): str
  * @param initializer - The initializer.
  * @param sourceFile - The file of the class.
  * @param declared - The names the file declares, which are not globals.
- * @param compilerOptions - Project compiler options.
+ * @param project - What the modules are read with.
  * @returns What it does, `undefined` when it computes a value.
  */
-function findInitializerLogic(name: string, initializer: Expression, sourceFile: SourceFile, declared: ReadonlySet<string>, compilerOptions: CompilerOptions): string | undefined {
+function findInitializerLogic(name: string, initializer: Expression, sourceFile: SourceFile, declared: ReadonlySet<string>, project: LogicProject): string | undefined {
   if (isCallExpression(initializer) && isIdentifier(initializer.expression) && getCoreImport(initializer.expression, sourceFile) === 'signal') {
     return `creates the signal ${name}`;
   }
@@ -335,7 +349,7 @@ function findInitializerLogic(name: string, initializer: Expression, sourceFile:
     return reads;
   }
 
-  return isValue(initializer, sourceFile, declared, compilerOptions) ? undefined : `runs code to initialize ${name}`;
+  return isValue(initializer, sourceFile, declared, project) ? undefined : `runs code to initialize ${name}`;
 }
 
 /**
@@ -346,61 +360,61 @@ function findInitializerLogic(name: string, initializer: Expression, sourceFile:
  * @param node - The expression.
  * @param sourceFile - The file of the expression.
  * @param declared - The names the file declares, which are not globals.
- * @param compilerOptions - Project compiler options.
+ * @param project - What the modules are read with.
  * @returns `true` when it only computes a value.
  */
-function isValue(node: Expression, sourceFile: SourceFile, declared: ReadonlySet<string>, compilerOptions: CompilerOptions): boolean {
+function isValue(node: Expression, sourceFile: SourceFile, declared: ReadonlySet<string>, project: LogicProject): boolean {
   if (isLiteral(node) || node.kind === SyntaxKind.ThisKeyword) {
     return true;
   }
 
   if (isIdentifier(node)) {
-    return !isModuleSignal(node, sourceFile, compilerOptions);
+    return !isModuleSignal(node, sourceFile, project.compilerOptions, project.registry);
   }
 
   if (isPropertyAccessExpression(node)) {
-    return isValue(node.expression, sourceFile, declared, compilerOptions) && !isModuleSignal(node, sourceFile, compilerOptions);
+    return isValue(node.expression, sourceFile, declared, project) && !isModuleSignal(node, sourceFile, project.compilerOptions, project.registry);
   }
 
   if (isParenthesizedExpression(node) || isAsExpression(node) || isSatisfiesExpression(node) || isNonNullExpression(node) || isTypeAssertionExpression(node) || isTypeOfExpression(node) || isSpreadElement(node)) {
-    return isValue(node.expression, sourceFile, declared, compilerOptions);
+    return isValue(node.expression, sourceFile, declared, project);
   }
 
   if (isElementAccessExpression(node)) {
-    return isValue(node.expression, sourceFile, declared, compilerOptions) && isValue(node.argumentExpression, sourceFile, declared, compilerOptions);
+    return isValue(node.expression, sourceFile, declared, project) && isValue(node.argumentExpression, sourceFile, declared, project);
   }
 
   if (isPrefixUnaryExpression(node)) {
-    return node.operator !== SyntaxKind.PlusPlusToken && node.operator !== SyntaxKind.MinusMinusToken && isValue(node.operand, sourceFile, declared, compilerOptions);
+    return node.operator !== SyntaxKind.PlusPlusToken && node.operator !== SyntaxKind.MinusMinusToken && isValue(node.operand, sourceFile, declared, project);
   }
 
   if (isBinaryExpression(node)) {
     const { kind } = node.operatorToken;
-    return !(kind >= ASSIGNMENTS.first && kind <= ASSIGNMENTS.last) && isValue(node.left, sourceFile, declared, compilerOptions) && isValue(node.right, sourceFile, declared, compilerOptions);
+    return !(kind >= ASSIGNMENTS.first && kind <= ASSIGNMENTS.last) && isValue(node.left, sourceFile, declared, project) && isValue(node.right, sourceFile, declared, project);
   }
 
   if (isConditionalExpression(node)) {
-    return isValue(node.condition, sourceFile, declared, compilerOptions) && isValue(node.whenTrue, sourceFile, declared, compilerOptions) && isValue(node.whenFalse, sourceFile, declared, compilerOptions);
+    return isValue(node.condition, sourceFile, declared, project) && isValue(node.whenTrue, sourceFile, declared, project) && isValue(node.whenFalse, sourceFile, declared, project);
   }
 
   if (isTemplateExpression(node)) {
-    return node.templateSpans.every(({ expression }) => isValue(expression, sourceFile, declared, compilerOptions));
+    return node.templateSpans.every(({ expression }) => isValue(expression, sourceFile, declared, project));
   }
 
   if (isArrayLiteralExpression(node)) {
-    return node.elements.every(part => isValue(part, sourceFile, declared, compilerOptions));
+    return node.elements.every(part => isValue(part, sourceFile, declared, project));
   }
 
   if (isObjectLiteralExpression(node)) {
-    return node.properties.every(property => isValueProperty(property, sourceFile, declared, compilerOptions));
+    return node.properties.every(property => isValueProperty(property, sourceFile, declared, project));
   }
 
   if (isArrowFunction(node) || isFunctionExpression(node)) {
-    return !findBodyLogic(node.body, sourceFile, declared, compilerOptions);
+    return !findBodyLogic(node.body, sourceFile, declared, project);
   }
 
   if (isCallExpression(node) || isNewExpression(node)) {
-    return isKnownFunction(node.expression, sourceFile) && (node.arguments?.every(part => isValue(part, sourceFile, declared, compilerOptions)) ?? true);
+    return isKnownFunction(node.expression, sourceFile) && (node.arguments?.every(part => isValue(part, sourceFile, declared, project)) ?? true);
   }
 
   return false;
@@ -429,19 +443,19 @@ function isLiteral(node: Node): boolean {
  * @param property - The property.
  * @param sourceFile - The file of the property.
  * @param declared - The names the file declares, which are not globals.
- * @param compilerOptions - Project compiler options.
+ * @param project - What the modules are read with.
  * @returns `true` when it only computes a value.
  */
-function isValueProperty(property: ObjectLiteralElementLike, sourceFile: SourceFile, declared: ReadonlySet<string>, compilerOptions: CompilerOptions): boolean {
+function isValueProperty(property: ObjectLiteralElementLike, sourceFile: SourceFile, declared: ReadonlySet<string>, project: LogicProject): boolean {
   if (isPropertyAssignment(property)) {
-    return isValue(property.initializer, sourceFile, declared, compilerOptions);
+    return isValue(property.initializer, sourceFile, declared, project);
   }
 
   if (isSpreadAssignment(property)) {
-    return isValue(property.expression, sourceFile, declared, compilerOptions);
+    return isValue(property.expression, sourceFile, declared, project);
   }
 
-  return isShorthandPropertyAssignment(property) && isValue(property.name, sourceFile, declared, compilerOptions);
+  return isShorthandPropertyAssignment(property) && isValue(property.name, sourceFile, declared, project);
 }
 
 /**
@@ -476,11 +490,11 @@ function isKnownFunction(callee: Expression, sourceFile: SourceFile): boolean {
  * @param body - The body.
  * @param sourceFile - The file of the body.
  * @param declared - The names the file declares, which are not globals.
- * @param compilerOptions - Project compiler options.
+ * @param project - What the modules are read with.
  * @returns What it runs, `undefined` when it runs nothing of that.
  */
-function findBodyLogic(body: Node, sourceFile: SourceFile, declared: ReadonlySet<string>, compilerOptions: CompilerOptions): string | undefined {
-  return findNodeLogic(body, body, sourceFile, declared) ?? (readsModuleSignal(body, sourceFile, compilerOptions) ? 'reads a signal of a module' : undefined);
+function findBodyLogic(body: Node, sourceFile: SourceFile, declared: ReadonlySet<string>, project: LogicProject): string | undefined {
+  return findNodeLogic(body, body, sourceFile, declared) ?? (readsModuleSignal(body, sourceFile, project.compilerOptions, project.registry) ? 'reads a signal of a module' : undefined);
 }
 
 /**

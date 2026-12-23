@@ -1,4 +1,4 @@
-import { type ASTNode, describeExhaustiveSwitch, type ExtensionRegistry, describeVariableCall, findEventCheck, resolveTemplateSpan, type Span, TemplateError, toTemplateMessage } from '@xaendar/compiler';
+import { type ASTNode, describeExhaustiveSwitch, type ExtensionRegistry, describeVariableCall, findEventCheck, replacesTypeError, resolveTemplateSpan, type Span, TemplateError, toTemplateMessage } from '@xaendar/compiler';
 import { type Diagnostic, DiagnosticCategory, flattenDiagnosticMessageText } from 'typescript';
 import { findUnusedImports } from '../template-imports/template-imports';
 import { getExportPartsWarnings } from '../template-part-warnings/template-part-warnings';
@@ -7,7 +7,7 @@ import type { ExtensionErrorReporter } from '../types/extension-error-reporter.t
 import type { TemplateAnalysisResult } from '../types/template-analysis-result.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateDiagnostic } from '../types/template-diagnostic.type';
-import { getExtensionDiagnostics } from '../utils/extension-editor/extension-editor.utils';
+import { checkDirectives, getExtensionDiagnostics } from '../utils/extension-editor/extension-editor.utils';
 import { getImportConflictDiagnostics } from '../utils/import-conflicts/import-conflicts.utils';
 import { getEnclosingElementName, getErrorSpan, toTemplateSpan } from '../utils/template-span/template-span.utils';
 
@@ -25,7 +25,8 @@ import { getEnclosingElementName, getErrorSpan, toTemplateSpan } from '../utils/
  * a variable of the template whose value is not a function is told as such (see `describeVariableCall`), and the name of
  * an event its element does not declare is a warning on the name (see `findEventCheck`), and the values the cases of a
  * `@switch` ending with `@default never;` leave uncovered are named (see `describeExhaustiveSwitch`). The extensions of the
- * compiler add the problems they find in a template that compiles (see `ExtensionEditor.diagnostics`).
+ * compiler add the problems they find in the arguments of the directives they know (see `ExtensionDirective.check`), which
+ * may replace the type errors on them, and in a template that compiles (see `ExtensionEditor.diagnostics`).
  *
  * @param result - The analysis of the template.
  * @param report - Told of the errors the extensions throw, which are skipped.
@@ -43,11 +44,14 @@ export function getTemplateDiagnostics({ analysis, error, ast, registry }: Templ
     shimDiagnostics.push(...conflicts);
   }
 
-  const diagnostics = [
+  // What the extensions say of the arguments of the directives they know, some instead of the type errors on them
+  const checks = checkDirectives(analysis!, report);
+  const diagnostics: TemplateDiagnostic[] = [
     ...errors.map(templateError => toTemplateDiagnostic(templateError, ast, registry)),
     ...shimDiagnostics
-      .map(diagnostic => {
-        const span = locateDiagnostic(analysis!, diagnostic);
+      .map(diagnostic => ({ diagnostic, span: locateDiagnostic(analysis!, diagnostic) }))
+      .filter(({ span }) => !replacesTypeError(checks, span))
+      .map(({ diagnostic, span }) => {
         const eventCheck = findEventCheck(analysis!.typeCheck, span, diagnostic.code);
         if (eventCheck) {
           return { span: eventCheck.nameSpan, message: eventCheck.message, category: DiagnosticCategory.Warning };
@@ -62,6 +66,13 @@ export function getTemplateDiagnostics({ analysis, error, ast, registry }: Templ
         };
       })
   ];
+
+  if (checks) {
+    for (let i = 0; i < checks.length; i++) {
+      const { span, message, severity } = checks[i];
+      diagnostics.push({ span, message, category: severity === 'error' ? DiagnosticCategory.Error : DiagnosticCategory.Warning });
+    }
+  }
 
   const unused = findUnusedImports(analysis!);
   if (unused) {

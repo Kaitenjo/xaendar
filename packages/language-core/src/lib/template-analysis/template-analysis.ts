@@ -1,5 +1,6 @@
-import { type ASTNode, ASTNodeType, type ClassDeclarationWithName, type ComponentMetadata, type ComponentOrDirectiveMetadata, type DirectiveMetadata, type ExtensionRegistry, extractComponentMembers, type ImportNode, parseImportStatements, parseTemplate, resolveScopeMetadatas, type SymbolImport, TemplateError, typeCheckTemplateTolerant } from '@xaendar/compiler';
+import { type ASTNode, ASTNodeType, type ClassDeclarationWithName, type ComponentMetadata, type ComponentOrDirectiveMetadata, createExtensionProject, type DirectiveMetadata, type ExtensionProject, type ExtensionRegistry, extractComponentMembers, type ImportNode, parseImportStatements, parseTemplate, resolveScopeMetadatas, type SymbolImport, TemplateError, typeCheckTemplateTolerant } from '@xaendar/compiler';
 import { dirname, resolve } from 'node:path';
+import * as typescript from 'typescript';
 import { type CompilerOptions, createSourceFile, isClassDeclaration, type Program, ScriptTarget } from 'typescript';
 import { getProjectLanguageService, type ProjectLanguageService, readDocument } from '../language-service/language-service';
 import { TemplateMetadataCache } from '../template-metadata-cache/template-metadata-cache';
@@ -91,8 +92,8 @@ async function analyze(templatePath: string, source: string, components: Readonl
 
   try {
     ast = parseTemplate(source, registry);
-    const { shadowingMembers, reactiveMembers, dependencies, classes } = extractMembers(componentFiles, project, options);
-    const { imports, symbols, scoped, errors: importErrors } = await resolveImports(ast, templateDir, cache, options);
+    const { shadowingMembers, reactiveMembers, dependencies, classes } = extractMembers(componentFiles, project, options, registry);
+    const { imports, symbols, scoped, errors: importErrors } = await resolveImports(ast, templateDir, cache, options, registry);
     // The components and the directives of the scopes are found by their qualified selector (`legacy:acme-button`)
     const metadatas = imports.map(({ metadata }) => metadata).concat(scoped);
     const ssr = readSsr(templateDir);
@@ -296,6 +297,17 @@ export function resolveExportCandidates(templatePath: string): ExportCandidate[]
 }
 
 /**
+ * Gives the extensions of the compiler the TypeScript project of a template, for the questions asked while it may not compile
+ * (its completions): the program of the project, asked for when an extension reads it.
+ *
+ * @param templatePath - The path of the template.
+ * @returns The project.
+ */
+export function getTemplateProject(templatePath: string): ExtensionProject {
+  return createExtensionProject(typescript, () => getProgram(getProjectContext(dirname(templatePath))));
+}
+
+/**
  * Forgets the last successful analysis of a template, e.g. when it is closed.
  *
  * @param templatePath - The path of the template.
@@ -373,10 +385,11 @@ function listExports(program: Program, fileName: string): ExportCandidate[] | un
  * @param components - The files of the components, mapped to the names of their classes.
  * @param project - The language service of the project.
  * @param compilerOptions - The options of the project.
+ * @param registry - The compiler extensions of the project, which declare the signals of the other packages.
  * @returns The members named like a global identifier, the members that can read a signal, the files read to resolve
  *   them, components included, and the classes of each file with the names it exports them as, for the shim.
  */
-function extractMembers(components: ReadonlyMap<string, readonly string[]>, project: ProjectLanguageService, compilerOptions: CompilerOptions): { shadowingMembers: string[], reactiveMembers: string[], dependencies: string[], classes: Map<string, ShimClass[]> } {
+function extractMembers(components: ReadonlyMap<string, readonly string[]>, project: ProjectLanguageService, compilerOptions: CompilerOptions, registry: ExtensionRegistry | undefined): { shadowingMembers: string[], reactiveMembers: string[], dependencies: string[], classes: Map<string, ShimClass[]> } {
   const classesOfFiles = new Map<string, ShimClass[]>();
   const shadowingMembers = new Set<string>();
   const reactiveMembers = new Set<string>();
@@ -394,7 +407,7 @@ function extractMembers(components: ReadonlyMap<string, readonly string[]>, proj
       return { name, exportName: (klass && findExportName(sourceFile, klass)) ?? name };
     }));
     for (let i = 0; i < classes.length; i++) {
-      const members = extractComponentMembers(sourceFile, classes[i], compilerOptions);
+      const members = extractComponentMembers(sourceFile, classes[i], compilerOptions, registry);
       for (let j = 0; j < members.shadowingMembers.length; j++) {
         shadowingMembers.add(members.shadowingMembers[j]);
       }
@@ -420,11 +433,12 @@ function extractMembers(components: ReadonlyMap<string, readonly string[]>, proj
  * @param templateDir - The directory of the template, the `@import` paths are relative to.
  * @param cache - The metadata cache of the project.
  * @param options - The options of the project, which drive how the paths that are not relative are resolved.
+ * @param registry - The compiler extensions of the project, which declare the signals of the other packages.
  * @returns The imported components and directives, the other imported symbols, the components and the directives of
  *   the scopes imported, found by their qualified selector, and a `TemplateError` for each module that cannot be found
  *   (on its path) and for each specifier that cannot be resolved (on its name), a scope included.
  */
-async function resolveImports(ast: readonly ASTNode[], templateDir: string, cache: TemplateMetadataCache, options: CompilerOptions): Promise<{ imports: TemplateImport[], symbols: SymbolImport[], scoped: ComponentOrDirectiveMetadata[], errors: TemplateError[] }> {
+async function resolveImports(ast: readonly ASTNode[], templateDir: string, cache: TemplateMetadataCache, options: CompilerOptions, registry: ExtensionRegistry | undefined): Promise<{ imports: TemplateImport[], symbols: SymbolImport[], scoped: ComponentOrDirectiveMetadata[], errors: TemplateError[] }> {
   const imports = new Array<TemplateImport>();
   const symbols = new Array<SymbolImport>();
   const scoped = new Array<ComponentOrDirectiveMetadata>();
@@ -443,7 +457,7 @@ async function resolveImports(ast: readonly ASTNode[], templateDir: string, cach
     for (let j = 0; j < specifiers.length; j++) {
       const specifier = specifiers[j];
       try {
-        const imported = await cache.getImport(specifier.imported, specifier.local, templateDir, node.path);
+        const imported = await cache.getImport(specifier.imported, specifier.local, templateDir, node.path, registry);
         if (imported.type === 'symbol') {
           symbols.push(Object.assign({}, specifier, imported));
           if (imported.scope) {

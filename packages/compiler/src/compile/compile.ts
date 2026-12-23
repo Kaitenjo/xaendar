@@ -313,14 +313,14 @@ export async function resolveScopeMetadatas(local: string, scope: ScopeDeclarati
   const resolved = await Promise.all(entries.map(({ imported, local, baseDir, path }) => cache.getImport(imported, local, baseDir, path)));
   const copies = new Array<ComponentOrDirectiveMetadata>(entries.length);
   for (let i = 0; i < entries.length; i++) {
-    const { key, local: className } = entries[i];
+    const { key, local: className, path } = entries[i];
     const metadata = resolved[i];
     const kind = i < elements.length ? 'component' : 'directive';
     if (metadata.type !== kind) {
       throw new Error(`${kind === 'component' ? 'Element' : 'Directive'} "${key}" of the scope "${name}" is ${className}, which is not a ${kind}`);
     }
 
-    copies[i] = { ...metadata, selector: `${name}:${key}`, scope: { name, local, key } };
+    copies[i] = { ...metadata, selector: `${name}:${key}`, scope: { name, local, key, path } };
   }
 
   return copies;

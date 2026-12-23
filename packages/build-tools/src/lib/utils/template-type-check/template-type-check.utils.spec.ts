@@ -6,11 +6,14 @@ vi.mock('@xaendar/language-core', () => ({
 
 vi.mock('../../plugin/plugin-utils/plugin.utils', () => ({
   describeDiagnostic: vi.fn((_source: string, diagnostic: string) => `described ${diagnostic}`),
-  describeEventCheckDiagnostic: vi.fn((_source: string, diagnostic: string) => diagnostic.startsWith('event') ? `warning ${diagnostic}` : undefined)
+  describeEventCheckDiagnostic: vi.fn((_source: string, diagnostic: string) => diagnostic.startsWith('event') ? `warning ${diagnostic}` : undefined),
+  describeTemplateWarning: vi.fn((_source: string, { message }: { message: string }) => `at ${message}`),
+  locateDiagnostic: vi.fn((diagnostic: string) => diagnostic === 'error-in' ? { start: 3, end: 4 } : undefined)
 }));
 
 import { getImportConflictDiagnostics } from '@xaendar/language-core';
 import type { LanguageService } from 'typescript';
+import { createRegistry, type ExtensionDirectiveCheckFunction } from '@xaendar/compiler';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import { reportTemplateDiagnostics } from './template-type-check.utils';
 
@@ -71,5 +74,30 @@ describe('reportTemplateDiagnostics', () => {
     expect(state.logError).toHaveBeenCalledWith('', errors[0]);
     expect(state.logError).toHaveBeenCalledWith('', errors[1]);
     expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('adds what the extensions find in the arguments of their directives, replacing the type errors on them, and what they throw', () => {
+    const warn = vi.fn();
+    const state = { logError: vi.fn(), extensions: { extensions: [], registry: createRegistry([]), fingerprint: '', sources: [] } };
+    const program = {};
+    const checks: ExtensionDirectiveCheckFunction[] = [
+      (_argument, { report, project, templatePath, source }) => {
+        report({ message: `${templatePath} ${source} ${project.program === program}`, severity: 'warning' });
+        report({ message: 'instead', severity: 'error', replacesTypeErrors: true });
+      },
+      () => { throw new Error('broken'); },
+      () => { throw 'plain'; }
+    ];
+    const directiveArguments = [{ argument: { span: { start: 2, end: 5 }, valueSpan: undefined }, entries: checks.map((check, index) => ({ extension: `e${index}`, directive: { module: 'x', name: 'X', check } })) }];
+    const languageService = Object.assign(languageServiceWith('error-in', 'error-out'), { getProgram: () => program });
+    const prefix = '[TypeChecker] Failed to compile template - /src/foo.xd.component.html\n';
+
+    expect(reportTemplateDiagnostics(warn, state as never, languageService as never, { ...CHECK, typeCheck: { ...CHECK.typeCheck, directiveArguments: directiveArguments as never } })).toEqual([
+      `${prefix}The compiler extension "e1" failed while checking the arguments of a directive: broken`,
+      `${prefix}The compiler extension "e2" failed while checking the arguments of a directive: plain`,
+      `${prefix}described error-out`,
+      `${prefix}at instead`
+    ]);
+    expect(warn).toHaveBeenCalledExactlyOnceWith('/src/foo.xd.component.html\nat /src/foo.xd.component.html <p>{ x }</p> true');
   });
 });

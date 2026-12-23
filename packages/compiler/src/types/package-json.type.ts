@@ -1,3 +1,5 @@
+import type { ExtensionSignalExports } from '../extension/types/extension-signal-exports.type';
+
 /**
  * The fields of the `package.json` of a package that the tools read to find the compiled libraries.
  */
@@ -31,8 +33,8 @@ export type PackageJson = {
    */
   readonly optionalDependencies?: Readonly<Record<string, string>>;
   /**
-   * What Xaendar reads of the package: the path of the manifest of a compiled library, and the one of the module of a
-   * compiler extension, both relative to the root of the package.
+   * What Xaendar reads of the package: the path of the manifest of a compiled library, the one of the module of a compiler
+   * extension, both relative to the root of the package, and the signals it exports.
    */
   readonly xaendar?: {
     /**
@@ -44,5 +46,10 @@ export type PackageJson = {
      * export is a `CompilerExtension` (see `defineExtension`) or an array of them.
      */
     readonly compilerExtension?: string;
+    /**
+     * The exports of the package that make a class member a signal (`{ "functions": ["httpResource"] }`), which the compiler
+     * reads as `signalModules` of an extension: a package that only declares them ships no code for the compiler.
+     */
+    readonly signals?: ExtensionSignalExports;
   };
 };
