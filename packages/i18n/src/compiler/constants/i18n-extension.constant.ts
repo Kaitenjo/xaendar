@@ -1,6 +1,14 @@
 import { defineExtension, EXTENSION_API_VERSION } from '@xaendar/compiler/extension';
+import { colorI18nBlock } from '../states/color-i18n-block.state';
+import { colorI18nElement } from '../states/color-i18n-element.state';
+import { completeI18nAttributes } from '../states/complete-i18n-attributes.state';
+import { defineI18nBlock } from '../states/define-i18n-block.state';
+import { defineI18nElement } from '../states/define-i18n-element.state';
+import { diagnoseI18n } from '../states/diagnose-i18n.state';
 import { generateI18nBlock } from '../states/generate-i18n-block.state';
 import { generateServerI18nBlock } from '../states/generate-server-i18n-block.state';
+import { hoverI18nBlock } from '../states/hover-i18n-block.state';
+import { hoverI18nElement } from '../states/hover-i18n-element.state';
 import { parseI18nBlock } from '../states/parse-i18n-block.state';
 import { transformI18n } from '../states/transform-i18n.state';
 import { transformI18nModule } from '../states/transform-i18n-module.state';
@@ -20,7 +28,10 @@ const PLURAL_CATEGORY_IMPORT = { module: '@xaendar/i18n', names: ['pluralCategor
  * The compiler extension of `@xaendar/i18n`: it reserves the `i18n` and `i18n.<attribute>` attributes of the elements,
  * which mark the messages of a template, validates them and takes them out of the attributes, so that the code generated
  * is the one of the template without them, and it adds the `@plural` and `@select` blocks, which are a message each,
- * their branches the forms of the text. A project gets it by installing the package (see `xaendar.compilerExtension` in
+ * their branches the forms of the text, and gives the editor what it knows of them: the completions of the attributes and of
+ * their values, the hover and the definition of a message (its id, its text, its placeholders, its translations in the
+ * catalogs of the project), the colors of the markers and the keywords, and the diagnostics of the translations a template's
+ * messages lack or have wrong. A project gets it by installing the package (see `xaendar.compilerExtension` in
  * its `package.json`): without it `i18n` is an ordinary attribute, an input a component may name so, and `@plural` and
  * `@select` are unknown keywords.
  *
@@ -42,6 +53,12 @@ export const i18nExtension = defineExtension({
   usage: { plural: 'interactive', select: 'interactive' },
   runtimeImports: { client: [PLURAL_CATEGORY_IMPORT], server: [PLURAL_CATEGORY_IMPORT] },
   editor: {
+    hover: hoverI18nBlock,
+    definition: defineI18nBlock,
+    semanticTokens: colorI18nBlock,
+    element: { hover: hoverI18nElement, definition: defineI18nElement, semanticTokens: colorI18nElement },
+    attributes: completeI18nAttributes,
+    diagnostics: diagnoseI18n,
     keywords: [
       { keyword: 'plural', context: 'content', detail: 'A message with a form for each number', insert: 'plural (${1:count}) {\n\t@one { $2 }\n\t@other { $3 }\n}' },
       { keyword: 'select', context: 'content', detail: 'A message with a form for each key', insert: 'select (${1:value}) {\n\t@case (\'${2:key}\') { $3 }\n\t@other { $4 }\n}' },

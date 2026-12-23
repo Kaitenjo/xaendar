@@ -1,4 +1,4 @@
-import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type ExtensionErrorReporter, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
+import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateAttributeValueCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type ExtensionErrorReporter, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
 import { stat } from 'node:fs/promises';
 import { basename, dirname, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -528,7 +528,8 @@ export class XaendarLanguageServer {
         ?? await getTemplateExportPartsCompletions(templatePath, document.getText(), offset, registry)
         ?? getTemplateStyleCompletions(document.getText(), offset, registry)
         ?? getTemplateKeyEventCompletions(document.getText(), offset, registry)
-        ?? await getTemplateSourceBindingCompletions(templatePath, document.getText(), offset, registry)
+        ?? getTemplateAttributeValueCompletions(templatePath, document.getText(), offset, registry, this._reportExtensionError)
+        ?? await getTemplateSourceBindingCompletions(templatePath, document.getText(), offset, registry, this._reportExtensionError)
         ?? (components && await getTemplateExpressionCompletions(templatePath, document.getText(), offset, components, context?.triggerCharacter, registry))
       : undefined;
     if (completions) {
@@ -582,7 +583,7 @@ export class XaendarLanguageServer {
     await this._connection.sendDiagnostics({
       uri,
       version,
-      diagnostics: getTemplateDiagnostics(result).map(({ span, message, category, code, unnecessary }) => {
+      diagnostics: getTemplateDiagnostics(result, this._reportExtensionError).map(({ span, message, category, code, unnecessary }) => {
         const diagnostic: Diagnostic = { range: toRange(document, span), message, severity: toSeverity(category), code, source: 'xaendar' };
         if (unnecessary) {
           // The editor fades what the template doesn't need, like the unused imports of a TypeScript file

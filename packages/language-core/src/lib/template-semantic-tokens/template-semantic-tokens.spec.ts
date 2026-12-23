@@ -1,6 +1,7 @@
 import { createRegistry, defineExtension, type ExtensionNode, type ExtensionSemanticToken } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createAuditExtension } from '../testing/audit-extension/audit-extension.utils';
 import { COUNTER_FIXTURE, createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import { getTemplateSemanticTokens, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES } from './template-semantic-tokens';
@@ -216,5 +217,32 @@ describe('getTemplateSemanticTokens with the tokens of a compiler extension', ()
   it('accepts an extension answering nothing, or giving the editor no function for the tokens', async () => {
     expect(described(await analyzeWith(() => undefined))).toEqual([]);
     expect(getTemplateSemanticTokens((await project.analyze(source, createRegistry([fakeExtension]))).analysis!)).toEqual([]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateSemanticTokens with the tokens of the elements of a compiler extension', () => {
+  const source = '<b audit="save">x</b><i>y</i>';
+  const analyzeWith = async (semanticTokens: (element: unknown) => readonly ExtensionSemanticToken[] | undefined) =>
+    (await project.analyze(source, createRegistry([createAuditExtension({ element: { semanticTokens } })]))).analysis!;
+
+  it('adds what the extension colors in the elements holding its data', async () => {
+    const analysis = await analyzeWith(() => [{ span: { start: 3, end: 8 }, type: 'decorator' }, { span: { start: 9, end: 15 }, type: 'variable', modifiers: ['readonly'] }]);
+
+    expect(getTemplateSemanticTokens(analysis)).toEqual([
+      { span: { start: 3, end: 8 }, type: 'decorator', modifiers: [] },
+      { span: { start: 9, end: 15 }, type: 'variable', modifiers: ['readonly'] }
+    ]);
+  }, TIMEOUT);
+
+  it('reports the error of an extension and the tokens out of the legend, colors the rest, and accepts an extension giving none', async () => {
+    const report = vi.fn();
+
+    expect(getTemplateSemanticTokens(await analyzeWith(() => { throw new Error('broken'); }), report)).toEqual([]);
+    expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/audit', 'editor.element.semanticTokens');
+    expect(getTemplateSemanticTokens(await analyzeWith(() => [{ span: { start: 3, end: 3 }, type: 'decorator' }, { span: { start: 3, end: 5 }, type: 'keyword' as 'decorator' }]), report)).toEqual([]);
+    expect(report).toHaveBeenCalledTimes(3);
+    expect(report.mock.calls[2][2]).toBe('editor.element.semanticTokens');
+    expect(getTemplateSemanticTokens(await analyzeWith(() => undefined))).toEqual([]);
+    expect(getTemplateSemanticTokens((await project.analyze(source, createRegistry([createAuditExtension({})]))).analysis!)).toEqual([]);
   }, TIMEOUT);
 });

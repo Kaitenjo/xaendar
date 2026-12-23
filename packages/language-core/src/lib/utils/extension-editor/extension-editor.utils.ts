@@ -1,7 +1,10 @@
-import { type ExtensionEditor, type ExtensionNode, type ExtensionNodeContext, walkTemplate } from '@xaendar/compiler';
+import { type ElementNode, type ExtensionEditor, type ExtensionElementContext, type ExtensionNode, type ExtensionNodeContext, walkTemplate } from '@xaendar/compiler';
+import { DiagnosticCategory } from 'typescript';
+import type { ExtensionElementAtOffset } from '../../types/extension-element-at-offset.type';
 import type { ExtensionErrorReporter } from '../../types/extension-error-reporter.type';
 import type { ExtensionNodeAtOffset } from '../../types/extension-node-at-offset.type';
 import type { TemplateAnalysis } from '../../types/template-analysis.type';
+import type { TemplateDiagnostic } from '../../types/template-diagnostic.type';
 
 /**
  * Finds the nodes of the extensions holding an offset of a template, the innermost first: the ones the extensions are asked
@@ -21,13 +24,40 @@ export function findExtensionNodes({ ast, metadatas, registry, templatePath, sou
     extensionNode: node => {
       if (node.span.start <= offset && offset <= node.span.end) {
         const branch = node.branches.find(({ span }) => span.start <= offset && offset <= span.end);
-        const context: ExtensionNodeContext = { templatePath, source, offset, branch };
+        const context: ExtensionNodeContext = { templatePath, source, offset, registry, branch };
         found.push({ node, context });
       }
     }
   }, false, registry);
 
   // The walk visits a node before the ones it holds
+  return found.reverse();
+}
+
+/**
+ * Finds the elements holding data of the extensions (see `ElementNode.extensions`) that hold an offset of a template, the
+ * innermost first: the ones the extensions are asked about where the cursor rests.
+ *
+ * @param analysis - The analysis of the template.
+ * @param offset - The offset in the template.
+ * @returns The elements, none for a project without extensions.
+ */
+export function findExtensionElements({ ast, metadatas, registry, templatePath, source }: Pick<TemplateAnalysis, 'ast' | 'metadatas' | 'registry' | 'templatePath' | 'source'>, offset: number): ExtensionElementAtOffset[] {
+  const found = new Array<ExtensionElementAtOffset>();
+  if (!registry || registry.isEmpty) {
+    return found;
+  }
+
+  walkTemplate(ast, metadatas, {
+    element: element => {
+      if (element.extensions && element.span.start <= offset && offset <= element.span.end) {
+        const context: ExtensionElementContext = { templatePath, source, offset, registry };
+        found.push({ element, context });
+      }
+    }
+  }, false, registry);
+
+  // The walk visits an element before the ones it holds
   return found.reverse();
 }
 
@@ -74,4 +104,56 @@ export function callExtension<T>(extension: string, hook: string, call: () => T,
     report?.(error, extension, hook);
     return undefined;
   }
+}
+
+/**
+ * Asks the extensions about the elements holding an offset of a template, the innermost first, until one answers: each
+ * element is asked of the extensions that took data from it. A function of an extension that throws is reported and
+ * skipped.
+ *
+ * @param analysis - The analysis of the template.
+ * @param offset - The offset in the template.
+ * @param hook - The name of the function asked, for the report.
+ * @param ask - Asks the editor of an extension about one of its elements, `undefined` when it has no answer.
+ * @param report - Told of the errors the extensions throw.
+ * @returns The first answer, `undefined` when no extension has one.
+ */
+export function askExtensionElements<T>(analysis: Pick<TemplateAnalysis, 'ast' | 'metadatas' | 'registry' | 'templatePath' | 'source'>, offset: number, hook: string, ask: (editor: ExtensionEditor, element: ElementNode, context: ExtensionElementContext) => T | undefined, report?: ExtensionErrorReporter): T | undefined {
+  const elements = findExtensionElements(analysis, offset);
+  for (let i = 0; i < elements.length; i++) {
+    const { element, context } = elements[i];
+    for (const extension of Object.keys(element.extensions!)) {
+      const editor = analysis.registry!.getEditor(extension);
+      const answer = editor && callExtension(extension, hook, () => ask(editor, element, context), report);
+      if (answer !== undefined) {
+        return answer;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Collects the problems the extensions find in a template that compiles (see `ExtensionEditor.diagnostics`), in the order of
+ * the extensions. A function that throws is reported and skipped.
+ *
+ * @param analysis - The analysis of the template.
+ * @param report - Told of the errors the extensions throw.
+ * @returns The problems, none for a project without extensions.
+ */
+export function getExtensionDiagnostics({ ast, registry, templatePath, source }: Pick<TemplateAnalysis, 'ast' | 'registry' | 'templatePath' | 'source'>, report?: ExtensionErrorReporter): TemplateDiagnostic[] {
+  const diagnostics = new Array<TemplateDiagnostic>();
+  const extensions = registry?.extensions ?? [];
+  for (let i = 0; i < extensions.length; i++) {
+    const { name, editor } = extensions[i];
+    const diagnose = editor?.diagnostics;
+    const found = diagnose && callExtension(name, 'editor.diagnostics', () => diagnose({ templatePath, source, ast, registry: registry! }), report);
+    for (let j = 0; j < (found?.length ?? 0); j++) {
+      const { span, message, severity } = found![j];
+      diagnostics.push({ span, message, category: severity === 'error' ? DiagnosticCategory.Error : DiagnosticCategory.Warning });
+    }
+  }
+
+  return diagnostics;
 }

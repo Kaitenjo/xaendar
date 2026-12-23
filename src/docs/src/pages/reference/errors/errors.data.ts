@@ -1457,5 +1457,220 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'CLI',
     message: '✖  The route /favicon.ico names <path>, which the build of the browser holds: write the path of a page of the application.',
     page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <h1> is marked with i18n but holds no text: a message is a text, which interpolations and elements may be written in, e.g. <h1 i18n>Hello, { name() }!</h1>',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] A message holds only text, interpolations and elements: a block, a @let, a @render or a <template> cannot be written inside <p>, marked with i18n. Mark the content of each branch apart, e.g. @if (done()) { <span i18n>Done</span> }',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <b> cannot be marked with i18n inside the message of <p>: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] i18n.title marks the attribute title, which <button> does not write: add a static title="…", the text of the message, e.g. <button i18n.title title="Close">',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] "a b" is not a valid id of a message: write the id after @@ with letters, digits and _ . : - only, e.g. i18n="Greeting of the home page@@home.greeting"',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] Attribute "i18n" is written more than once on <h1>',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] i18n on <h1> must be static, e.g. i18n="description@@id": the message is the text of the template, a bound value is not known when it is compiled',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] i18n of <h1> cannot be written by a branch: a message is written as a static attribute of the element, e.g. <h1 i18n="description">',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] A <template> cannot be marked with i18n: a message is the content of an element, or one of its static attributes. Mark the elements inside the template, e.g. <h1 i18n>…</h1>',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] "I18N" is read by the parser of the browser in lower case, and a template names i18n so: write i18n',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] A @plural needs its @other: write @other { … } between its braces',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] A @case of a @plural takes a number written as it is, an integer or a decimal: write @case (0) { … }. To select on a text, write a @select',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] "a b" is not a valid key of a @select: the message of the catalogs writes it as it is, so write letters, digits, _ and - only, e.g. @case (\'female\') { … }',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] @case (1.0) is written twice in this @plural: write it once, as the first one is the one that is rendered',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] The second parameter of a @plural is the i18n value of its message, a text between quotes: write @plural (count, \'cart items|shown in the header@@cart.header\') { … }',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] A @select has no @one: its branches are @case, @other, e.g. @select (value) { @case … }',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] A message holds only text, interpolations and elements: a @plural cannot be written inside a branch of a @plural. A @plural is a message of its own, its branches holding the whole text: write it around the elements, e.g. @plural (count()) { @one { One <b>item</b> } @other { { count() } <b>items</b> } }',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'TypeChecker',
+    message: 'Type \'"other"\' is not comparable to type \'"female" | "male"\'.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: '[Transform] No translation of the message "greeting" in the catalog of "it": Add "greeting": "Hello, {INTERPOLATION}!" to it, translated',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: '[Transform] The translation of the message "greeting" in the catalog of "it" is not valid: - <problem> (column 5) …',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: '[Transform] The translation of the message "greeting" is a text in the catalog of "it": write it as one, "greeting": "Hello"',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: '[Transform] @xaendar/i18n reads no option "lang": its options are locale, catalog, missing, as in { locale: \'it\', catalog: { greeting: \'Ciao, {INTERPOLATION}!\' }, missing: \'warning\' }',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'msg marks the text of a template literal, as a tag: write msg`Hello, ${name}!` or msg({ id: \'greeting\' })`Hello, ${name}!`, never call it with a string nor use it as a value',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'A msg has no text to translate: write the words of the message in its template literal, e.g. msg`Hello, ${name}!`; a template literal of an interpolation only is the value itself',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'A msg is written inside the interpolation of another: its text is part of the message of the outer one. Write the inner message in a variable first: const unit = msg`km`; msg`${unit}`',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'The option id of msg is a text written in the code, \'like this\', not a variable or an expression: the build reads it without running the code, as in msg({ id: \'greeting\' })`Hello',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'No translation of the message "greeting" in the catalog of "it": its text stays the one of the code. Add "greeting": "Hello" to it, translated',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'The i18n option of the plugin needs the package @xaendar/i18n, whose compiler extension writes the translations: add it to the dependencies of the project, npm install @xaendar/i18n',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'The i18n option of the plugin has the locale "x y", which is not a language tag',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Invalid i18n.locales["it"] in <path>: expected a path inside the folder of the project, as "locale/messages.it.json", not "../it.json".',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  <path>/xaendar.json has no i18n section: add { "i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } } }.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  @xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with "npm install @xaendar/i18n".',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  <file> is not a catalog: expected a JSON object of the id of each message and its translation, as { "home.title": "Ciao" }.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '<file>:<line>: error: The translation of "home.title" is not valid (unknown-placeholder, column 8): …',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '<file>: warning: No translation of "home.title": Hello, {user_name}!',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  2 errors: nothing was written, since the catalog would miss messages',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '<file>: error: Out of date: run xd extract-i18n to update it',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '<file>: error: "xx" is not one of the languages of the project (it, pt-BR): add it to i18n.locales of xaendar.json, or give another language with --locale',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  --locale de: de is not a language of the project, whose xaendar.json builds en, it.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  --locale it: xaendar.json has no i18n section, so the project is built in no language: add { "i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } } }.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  --locale it builds a project in one of its languages: the libraries of a workspace are built in none.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The folder of the build, <path>, is the project or outside of it: with i18n each language is built into its own folder in it, give build.outDir of vite.config.ts a folder of the project, as dist.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The base of the project, "./", is relative: with i18n each language is served below its own path, give base of vite.config.ts a path (/) or a URL.',
+    page: 'tools/internationalization'
   }
 ];

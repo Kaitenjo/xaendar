@@ -11,7 +11,8 @@ export const I18N_API: ApiPackage = {
       name: 'locale',
       kind: 'constant',
       signature: 'const locale: ReadonlySignal<string>',
-      usage: [{ key: 'switching', snippets: [LANGUAGE_SWITCH] }]
+      usage: [{ key: 'switching', snippets: [LANGUAGE_SWITCH] }],
+      guides: ['tools/internationalization']
     },
     {
       name: 'setLocale',
@@ -20,7 +21,8 @@ export const I18N_API: ApiPackage = {
       members: [
         { name: 'tag', group: 'parameters', signature: 'tag: string | undefined' }
       ],
-      usage: [{ key: 'switching', snippets: [LANGUAGE_SWITCH] }]
+      usage: [{ key: 'switching', snippets: [LANGUAGE_SWITCH] }],
+      guides: ['tools/internationalization']
     },
     {
       name: 'formatNumber',
@@ -30,7 +32,8 @@ export const I18N_API: ApiPackage = {
         { name: 'value', group: 'parameters', signature: 'value: number | bigint | null | undefined' },
         { name: 'options', group: 'parameters', signature: 'options?: FormatOptions<Intl.NumberFormatOptions>' }
       ],
-      usage: [{ key: 'template', snippets: [ORDER_SUMMARY] }]
+      usage: [{ key: 'template', snippets: [ORDER_SUMMARY] }],
+      guides: ['tools/internationalization']
     },
     {
       name: 'formatCurrency',
@@ -41,7 +44,8 @@ export const I18N_API: ApiPackage = {
         { name: 'currency', group: 'parameters', signature: 'currency: string' },
         { name: 'options', group: 'parameters', signature: 'options?: FormatOptions<Intl.NumberFormatOptions>' }
       ],
-      usage: [{ key: 'template', snippets: [ORDER_SUMMARY] }]
+      usage: [{ key: 'template', snippets: [ORDER_SUMMARY] }],
+      guides: ['tools/internationalization']
     },
     {
       name: 'formatPercent',
@@ -50,7 +54,8 @@ export const I18N_API: ApiPackage = {
       members: [
         { name: 'value', group: 'parameters', signature: 'value: number | bigint | null | undefined' },
         { name: 'options', group: 'parameters', signature: 'options?: FormatOptions<Intl.NumberFormatOptions>' }
-      ]
+      ],
+      guides: ['tools/internationalization']
     },
     {
       name: 'formatDate',
@@ -60,7 +65,8 @@ export const I18N_API: ApiPackage = {
         { name: 'value', group: 'parameters', signature: 'value: Date | number | null | undefined' },
         { name: 'options', group: 'parameters', signature: 'options?: FormatOptions<Intl.DateTimeFormatOptions>' }
       ],
-      usage: [{ key: 'template', snippets: [ORDER_SUMMARY] }]
+      usage: [{ key: 'template', snippets: [ORDER_SUMMARY] }],
+      guides: ['tools/internationalization']
     },
     {
       name: 'formatRelativeTime',
@@ -70,7 +76,8 @@ export const I18N_API: ApiPackage = {
         { name: 'value', group: 'parameters', signature: 'value: number | null | undefined' },
         { name: 'unit', group: 'parameters', signature: 'unit: Intl.RelativeTimeFormatUnit' },
         { name: 'options', group: 'parameters', signature: 'options?: FormatOptions<Intl.RelativeTimeFormatOptions>' }
-      ]
+      ],
+      guides: ['tools/internationalization']
     },
     {
       name: 'formatList',
@@ -80,7 +87,8 @@ export const I18N_API: ApiPackage = {
         { name: 'items', group: 'parameters', signature: 'items: Iterable<string> | null | undefined' },
         { name: 'options', group: 'parameters', signature: 'options?: FormatOptions<Intl.ListFormatOptions>' }
       ],
-      usage: [{ key: 'template', snippets: [ORDER_SUMMARY] }]
+      usage: [{ key: 'template', snippets: [ORDER_SUMMARY] }],
+      guides: ['tools/internationalization']
     },
     {
       name: 'pluralCategory',
@@ -90,7 +98,8 @@ export const I18N_API: ApiPackage = {
         { name: 'value', group: 'parameters', signature: 'value: number' },
         { name: 'options', group: 'parameters', signature: 'options?: FormatOptions<Intl.PluralRulesOptions>' }
       ],
-      usage: [{ key: 'forms', snippets: [PLURAL] }]
+      usage: [{ key: 'forms', snippets: [PLURAL] }],
+      guides: ['tools/internationalization']
     },
     {
       name: 'msg',
@@ -102,7 +111,8 @@ function msg(options: MsgOptions): (strings: TemplateStringsArray, ...values: un
         { name: 'values', group: 'parameters', signature: '...values: unknown[]' },
         { name: 'options', group: 'parameters', signature: 'options: MsgOptions' }
       ],
-      usage: [{ key: 'messages', snippets: [MESSAGES] }]
+      usage: [{ key: 'messages', snippets: [MESSAGES] }],
+      guides: ['tools/internationalization']
     },
     {
       name: 'MsgOptions',
@@ -116,7 +126,8 @@ function msg(options: MsgOptions): (strings: TemplateStringsArray, ...values: un
         { name: 'id', group: 'options', signature: 'id?: string' },
         { name: 'meaning', group: 'options', signature: 'meaning?: string' },
         { name: 'description', group: 'options', signature: 'description?: string' }
-      ]
+      ],
+      guides: ['tools/internationalization']
     },
     {
       name: 'FormatOptions',
@@ -127,7 +138,8 @@ function msg(options: MsgOptions): (strings: TemplateStringsArray, ...values: un
       members: [
         { name: 'Options', group: 'parameters', signature: 'Options' },
         { name: 'locale', group: 'options', signature: 'readonly locale?: string' }
-      ]
+      ],
+      guides: ['tools/internationalization']
     }
   ]
 };

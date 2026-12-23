@@ -2,11 +2,12 @@ import { createRegistry } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
 import { readFileSync } from 'node:fs';
 import type { LanguageService } from 'typescript';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createAuditExtension } from '../testing/audit-extension/audit-extension.utils';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
-import { getTemplateBindingCompletions, getTemplateCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions } from './template-completions';
+import { getTemplateAttributeValueCompletions, getTemplateBindingCompletions, getTemplateCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions } from './template-completions';
 
 const TIMEOUT = 60_000;
 const source = '<b title="{ title }">{ items[0].na }</b>';
@@ -790,5 +791,69 @@ describe('the keywords of the extensions in getTemplateKeywordCompletions', () =
 
   it('proposes none without extensions', () => {
     expect(getTemplateKeywordCompletions(path(), '@', 1)?.map(({ name }) => name)).not.toContain('@shout');
+  });
+});
+
+describe('the attributes the extensions propose', () => {
+  const attributes = vi.fn(({ attribute, attributes: written, tagName, span }: { attribute?: string, attributes: readonly string[], tagName: string, span: { start: number, end: number } }) => attribute === undefined
+    ? [{ name: 'audit', detail: `on ${tagName} after ${written.join(',')}`, insert: 'audit="$1"', retrigger: true }]
+    : [{ name: `a${span.start}-${span.end}` }]);
+  const registry = createRegistry([createAuditExtension({ attributes })]);
+  const imports = '@import { Child } from \'./child\';\n';
+  let metadatas: TemplateAnalysis['metadatas'];
+
+  beforeAll(async () => {
+    metadatas = (await project.analyze(`${imports}<my-child label="a"></my-child>`)).analysis!.metadatas;
+  }, TIMEOUT);
+
+  it('proposes them on the name of an attribute of an element that is no component, with what it asks', () => {
+    const template = '<b title="x" ti rel="y">z</b>';
+    const completions = getTemplateBindingCompletions([], template, template.indexOf('ti ') + 2, registry, '/work/a.xd.component.html');
+
+    expect(completions).toEqual([{ name: 'audit', kind: 'property', sortText: '2', detail: 'on b after title,rel', replacementSpan: { start: 13, end: 15 }, snippet: 'audit="$1"', retrigger: true }]);
+    expect(attributes.mock.calls.at(-1)![0]).toEqual(expect.objectContaining({ templatePath: '/work/a.xd.component.html', source: template, offset: 15, tagName: 'b', attributes: ['title', 'rel'], span: { start: 13, end: 15 }, registry }));
+  });
+
+  it('proposes them after the inputs and the events of a component, and on a directive-less tag only', () => {
+    const template = `${imports}<my-child la`;
+
+    expect(getTemplateBindingCompletions(metadatas, template, template.length, registry)?.map(({ name }) => name)).toEqual(['label', 'size', '(closed)', '(picked)', 'audit']);
+    expect(getTemplateBindingCompletions(metadatas, `${template} (`, template.length + 2, registry)?.map(({ name }) => name)).toEqual(['closed', 'picked']);
+    expect(getTemplateBindingCompletions([], '<b @@tooltip(', 13, registry)).toEqual([]);
+  });
+
+  it('proposes nothing on a template without extensions, an extension with no function for them or one that throws, which is reported', () => {
+    const report = vi.fn();
+    const failing = createRegistry([createAuditExtension({ attributes: () => { throw new Error('broken'); } })]);
+
+    expect(getTemplateBindingCompletions([], '<b ', 3, createRegistry([]))).toEqual([]);
+    expect(getTemplateBindingCompletions([], '<b ', 3, createRegistry([createAuditExtension({})]))).toEqual([]);
+    expect(getTemplateBindingCompletions([], '<b ', 3, failing, '/work/a.xd.component.html', report)).toEqual([]);
+    expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/audit', 'editor.attributes');
+  });
+
+  it('also proposes them from the imports of the source, as the bindings are', async () => {
+    const template = `${imports}<b ti`;
+
+    expect((await getTemplateSourceBindingCompletions(project.path('src/never-analyzed.html'), template, template.length, registry))?.map(({ name }) => name)).toEqual(['audit']);
+  });
+
+  it('proposes what the value of an attribute can be, on the text written between its quotes', () => {
+    const template = '<b audit="sa">x</b>';
+    const completions = getTemplateAttributeValueCompletions('/work/a.xd.component.html', template, template.indexOf('sa') + 2, registry);
+
+    expect(completions).toEqual([{ name: 'a10-12', kind: 'string', sortText: '2', detail: undefined, replacementSpan: { start: 10, end: 12 }, snippet: undefined, retrigger: undefined }]);
+    expect(attributes.mock.calls.at(-1)![0]).toEqual(expect.objectContaining({ tagName: 'b', attribute: 'audit', attributes: ['audit'] }));
+  });
+
+  it('proposes nothing out of the value of an attribute, in a template without extensions or when no extension proposes any', () => {
+    const template = '<b audit="sa">x</b>';
+    const offset = template.indexOf('sa') + 2;
+
+    expect(getTemplateAttributeValueCompletions('/work/a.xd.component.html', template, template.indexOf('>'), registry)).toBeUndefined();
+    expect(getTemplateAttributeValueCompletions('/work/a.xd.component.html', template, offset)).toBeUndefined();
+    expect(getTemplateAttributeValueCompletions('/work/a.xd.component.html', template, offset, createRegistry([]))).toBeUndefined();
+    expect(getTemplateAttributeValueCompletions('/work/a.xd.component.html', template, offset, createRegistry([createAuditExtension({ attributes: () => undefined })]))).toBeUndefined();
+    expect(getTemplateAttributeValueCompletions('/work/a.xd.component.html', template, offset, createRegistry([createAuditExtension({ attributes: () => [] })]))).toBeUndefined();
   });
 });

@@ -3,6 +3,7 @@ import { fakeExtension } from '@xaendar/compiler/testing';
 import { readFileSync } from 'node:fs';
 import type { LanguageService } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createAuditExtension } from '../testing/audit-extension/audit-extension.utils';
 import { COUNTER_FIXTURE, createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
@@ -268,5 +269,29 @@ describe('getTemplateDefinition with the definition of a compiler extension', ()
 
     expect(getTemplateDefinition(extension!, origin.start + 1, report)).toEqual([]);
     expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/fake', 'editor.definition');
+  }, TIMEOUT);
+});
+
+describe('getTemplateDefinition with the definition of the elements of a compiler extension', () => {
+  const source = '<b audit="save">x</b><u>none</u>';
+  const definition = vi.fn((_element: unknown, { offset }: { offset: number }) => [{ fileName: '/work/audit.json', span: { start: offset, end: offset + 1 } }]);
+
+  it('asks the extension where the compiler leads nowhere, for the elements holding its data', async () => {
+    const { analysis: extension } = await project.analyze(source, createRegistry([createAuditExtension({ element: { definition } })]));
+
+    expect(getTemplateDefinition(extension!, 2)).toEqual([{ fileName: '/work/audit.json', span: { start: 2, end: 3 } }]);
+    expect(getTemplateDefinition(extension!, source.indexOf('none'))).toEqual([]);
+  }, TIMEOUT);
+
+  it('leads nowhere when the extension answers none, gives no function for the elements or throws', async () => {
+    const report = vi.fn();
+    const none = (await project.analyze(source, createRegistry([createAuditExtension({ element: { definition: () => [] } })]))).analysis!;
+    const bare = (await project.analyze(source, createRegistry([createAuditExtension({})]))).analysis!;
+    const failing = (await project.analyze(source, createRegistry([createAuditExtension({ element: { definition: () => { throw new Error('broken'); } } })]))).analysis!;
+
+    expect(getTemplateDefinition(none, 2)).toEqual([]);
+    expect(getTemplateDefinition(bare, 2)).toEqual([]);
+    expect(getTemplateDefinition(failing, 2, report)).toEqual([]);
+    expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/audit', 'editor.element.definition');
   }, TIMEOUT);
 });

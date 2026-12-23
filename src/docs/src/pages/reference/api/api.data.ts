@@ -8,6 +8,7 @@ import { CORE_TESTING_API } from './packages/core-testing.data';
 import { CORE_API } from './packages/core.data';
 import { DI_API } from './packages/di.data';
 import { HTTP_API } from './packages/http.data';
+import { I18N_COMPILER_API } from './packages/i18n-compiler.data';
 import { I18N_API } from './packages/i18n.data';
 import { ROUTER_DIRECTIVES_API } from './packages/router-directives.data';
 import { ROUTER_TESTING_API } from './packages/router-testing.data';
@@ -100,7 +101,7 @@ export type ApiSymbol = {
  * The documented packages, and the secondary entry points documented as packages of their own.
  */
 export type ApiPackageName = '@xaendar/core' | '@xaendar/core/signals' | '@xaendar/core/testing' | '@xaendar/signals' | '@xaendar/di'
-  | '@xaendar/router' | '@xaendar/router/testing' | '@xaendar/router-directives' | '@xaendar/http' | '@xaendar/i18n' | '@xaendar/build-tools' | '@xaendar/ssr' | '@xaendar/ssr/dom'
+  | '@xaendar/router' | '@xaendar/router/testing' | '@xaendar/router-directives' | '@xaendar/http' | '@xaendar/i18n' | '@xaendar/i18n/compiler' | '@xaendar/build-tools' | '@xaendar/ssr' | '@xaendar/ssr/dom'
   | '@xaendar/ssr/testing' | '@xaendar/common' | '@xaendar/types';
 
 /**
@@ -161,7 +162,7 @@ export type ApiPackageTexts = Readonly<Record<string, ApiSymbolTexts>>;
 /**
  * Every documented package, in the order of the API reference.
  */
-export const API: readonly ApiPackage[] = [CORE_API, CORE_SIGNALS_API, CORE_TESTING_API, SIGNALS_API, DI_API, ROUTER_API, ROUTER_TESTING_API, ROUTER_DIRECTIVES_API, HTTP_API, I18N_API, BUILD_TOOLS_API, SSR_API, SSR_DOM_API, SSR_TESTING_API, COMMON_API, TYPES_API];
+export const API: readonly ApiPackage[] = [CORE_API, CORE_SIGNALS_API, CORE_TESTING_API, SIGNALS_API, DI_API, ROUTER_API, ROUTER_TESTING_API, ROUTER_DIRECTIVES_API, HTTP_API, I18N_API, I18N_COMPILER_API, BUILD_TOOLS_API, SSR_API, SSR_DOM_API, SSR_TESTING_API, COMMON_API, TYPES_API];
 
 /**
  * Names the files of a package: its texts (`src/i18n/api/<lang>/<file>.json`) and its snippets

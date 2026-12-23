@@ -1,0 +1,146 @@
+{
+  "i18nExtension": {
+    "summary": "L’estensione del compilatore del pacchetto: <code>i18n</code> e <code>i18n.&lt;attributo&gt;</code> sugli elementi, i blocchi <code>@plural</code> e <code>@select</code>, il loro type check e i generatori, la traduzione di una build e le funzioni dell’editor.",
+    "description": "<p>È l’export predefinito del modulo che <code>xaendar.compilerExtension</code> del pacchetto indica, quindi installare <code>@xaendar/i18n</code> basta perché il compilatore la trovi; importala per costruire un registro in uno spec, <code>createRegistry([i18nExtension])</code>. Le sue opzioni, passate a <code>compile</code> come <code>extensionOptions</code> (o all’opzione <code>i18n</code> del plugin Vite), sono <code>{ locale, catalog?, missing? }</code>: la lingua della build, le traduzioni per id e cosa è una traduzione mancante.</p><p>Per l’editor aggiunge hover, vai alla definizione, token semantici, completamenti degli attributi e dei loro valori, e diagnostica dei messaggi e delle loro traduzioni, letti dalla sezione <code>i18n</code> di <code>xaendar.json</code> e dai cataloghi del progetto.</p>"
+  },
+  "I18N_EXTENSION_NAME": {
+    "summary": "Il nome dell’estensione, la chiave delle sue opzioni e dei dati che conserva sugli elementi.",
+    "description": "<p>Lo stesso nome che il compilatore usa per le opzioni della build (<code>extensionOptions['@xaendar/i18n']</code>) e per <code>ElementNode.extensions</code>.</p>"
+  },
+  "extractMessages": {
+    "summary": "Elenca i messaggi di un template: uno per ogni elemento <code>i18n</code>, <code>i18n.&lt;attributo&gt;</code>, <code>@plural</code> e <code>@select</code>.",
+    "description": "<p>I messaggi arrivano nell’ordine in cui sono scritti i loro marcatori, ciascuno con id, testo nel formato dei cataloghi, significato e descrizione, segnaposto e span del marcatore. Il template deve essere stato analizzato con lo stesso registro, così i blocchi delle altre estensioni vengono percorsi come dicono. Non lancia errori per un template che il parser ha accettato. L’id è l’<code>@@id</code> del marcatore, altrimenti un hash di significato e testo.</p>",
+    "members": {
+      "ast": "<p>L’albero del template, da <code>parseTemplate</code>.</p>",
+      "registry": "<p>Il registro con cui il template è stato analizzato.</p>"
+    },
+    "usage": {
+      "extract": {
+        "title": "Leggere i messaggi di un template",
+        "body": "<p>L’albero è analizzato con il registro che contiene l’estensione, e letto con lo stesso.</p>"
+      }
+    }
+  },
+  "extractCodeMessages": {
+    "summary": "Elenca i messaggi di un modulo: i <code>msg</code> di <code>@xaendar/i18n</code> che usa.",
+    "description": "<p>Legge il codice senza eseguirlo: <code>msg</code> importato per nome, alias o namespace, non oscurato da una dichiarazione. Il testo è preso come scritto, spazi compresi, nel formato dei cataloghi, così template e codice condividono un catalogo. Un <code>msg</code> usato male (non un tag, un’opzione che non è una stringa letterale, senza testo, dentro un altro) lancia un <code>Error</code> la cui <code>cause</code> è il suo span. <code>typescript</code> è il namespace di TypeScript che l’host fornisce, mai importato da un’estensione.</p>",
+    "members": {
+      "code": "<p>Il sorgente del modulo.</p>",
+      "fileName": "<p>Il suo nome, da cui TypeScript riconosce il tipo di file.</p>",
+      "typescript": "<p>Il namespace di TypeScript dell’host.</p>"
+    }
+  },
+  "findConflictingMessages": {
+    "summary": "Elenca gli id usati da messaggi con testo o significato diversi.",
+    "description": "<p>Due messaggi con lo stesso id, testo e significato sono lo stesso messaggio; un conflitto darebbe una sola traduzione a due messaggi. Il compilatore non lo segnala: lo fanno i comandi, con i file e le righe di entrambi.</p>",
+    "members": {
+      "messages": "<p>I messaggi di tutti i template e i moduli.</p>"
+    }
+  },
+  "getI18nData": {
+    "summary": "Legge i marcatori di un elemento, che il parser ha tolto dai suoi attributi.",
+    "description": "<p>Per gli strumenti che percorrono l’albero: <code>undefined</code> per un elemento senza <code>i18n</code> né <code>i18n.&lt;attributo&gt;</code>.</p>",
+    "members": {
+      "element": "<p>Un elemento dell’albero.</p>"
+    }
+  },
+  "parseMessage": {
+    "summary": "Analizza un messaggio scritto nel formato dei cataloghi.",
+    "description": "<p>Il formato è testo con gli escape <code>\\\\ \\{ \\} \\&lt;</code>, segnaposto <code>{name}</code>, elementi <code>&lt;N&gt;…&lt;/N&gt;</code> e <code>&lt;N/&gt;</code> e, solo al livello più alto, una scelta <code>{name, plural|select, etichetta {…} …}</code>. Un <code>#</code> è testo semplice: il conteggio è <code>{count}</code>. Un messaggio non valido lancia un <a href=\"/it/reference/api/i18n/compiler/MessageSyntaxError\"><code>MessageSyntaxError</code></a>.</p>",
+    "members": {
+      "text": "<p>Il messaggio.</p>",
+      "id": "<p>Il suo id, nominato nell’errore.</p>"
+    }
+  },
+  "checkTranslation": {
+    "summary": "Controlla una traduzione rispetto al suo messaggio ed elenca ogni problema.",
+    "description": "<p>Non lancia mai errori. Una traduzione è valida quando scrive i segnaposto del messaggio (nessuno aggiunto, nessuno tolto), ogni elemento una volta nella forma del messaggio, in qualunque ordine, e, per un plurale o un select, una scelta dello stesso tipo e selettore con un <code>other</code>, etichette che il messaggio ha (o categorie) e chiavi che ha. Non si chiede alle lingue quali categorie usano: <code>few</code> è accettato per l’inglese. Una traduzione vuota è mancante. Ogni problema ha un <code>kind</code>, un <code>message</code> che dice come correggerlo e, per un errore di sintassi, la colonna.</p>",
+    "members": {
+      "sourceMessage": "<p>Il messaggio, nel formato dei cataloghi.</p>",
+      "translation": "<p>La sua traduzione.</p>"
+    },
+    "usage": {
+      "check": {
+        "title": "Controllare una traduzione",
+        "body": "<p>Una lista vuota è una traduzione valida; la build, l’estrazione e l’importazione rifiutano tutte una traduzione con un problema.</p>"
+      }
+    }
+  },
+  "toXliff": {
+    "summary": "Scrive i messaggi come file XLIFF 2.0 per i traduttori di una lingua.",
+    "description": "<p>Un’unità per messaggio, con significato, descrizione e posizioni come note. Un messaggio di testo, interpolazioni ed elementi usa codici inline (<code>&lt;ph&gt;</code>, <code>&lt;pc&gt;</code>), così uno strumento di traduzione li sposta come ogni segnaposto; un plurale o un select è il testo ICU di un’unità di tipo <code>xd:icu</code>, la cui validità la mantiene <code>checkTranslation</code>. Un’unità con target è <code>translated</code>, altrimenti <code>initial</code>.</p>",
+    "members": {
+      "units": "<p>I messaggi e le loro traduzioni.</p>",
+      "options": "<p>Le lingue di partenza e di arrivo, e il file da cui provengono i messaggi.</p>"
+    },
+    "usage": {
+      "xliff": {
+        "title": "Scambiare file XLIFF",
+        "body": "<p>Ciò che <code>xd extract-i18n --format xliff</code> scrive e <code>xd import-i18n</code> legge.</p>"
+      }
+    }
+  },
+  "fromXliff": {
+    "summary": "Rilegge un file XLIFF 2.0 come messaggi e traduzioni.",
+    "description": "<p>Chiunque abbia scritto il file: unità di <code>&lt;file&gt;</code> e <code>&lt;group&gt;</code> a qualunque profondità, più segmenti uniti, <code>&lt;mrk&gt;</code> attraversato, altri moduli ignorati. Un file che non è XLIFF 2.0 (uno 1.2 lo dice), non è ben formato o dichiara un tipo di documento lancia un <code>Error</code> con riga e colonna: le entità non vengono mai espanse e nulla è letto dall’esterno.</p>",
+    "members": {
+      "xml": "<p>Il contenuto del file.</p>"
+    }
+  },
+  "MessageSyntaxError": {
+    "summary": "L’errore di un messaggio non valido nel formato dei cataloghi.",
+    "description": "<p>Nomina l’id, la colonna (da 1) e cosa non va, con un esempio di cosa scrivere.</p>"
+  },
+  "I18nMessage": {
+    "summary": "Un messaggio di un template o del codice, come lo contengono i cataloghi.",
+    "description": "<p>Il <code>kind</code> è <code>text</code> per il contenuto di un elemento, <code>attribute</code> per un <code>i18n.&lt;attributo&gt;</code> (nominato da <code>attribute</code>), <code>plural</code> o <code>select</code> per un blocco e <code>code</code> per un <code>msg</code>. <code>text</code> è nel formato dei cataloghi; <code>explicitId</code> dice se l’id è stato scritto (<code>@@id</code>, o l’opzione <code>id</code> di <code>msg</code>) o è un hash; <code>span</code> è il marcatore nel sorgente.</p>"
+  },
+  "I18nPlaceholder": {
+    "summary": "Ciò che una traduzione deve conservare di un messaggio: un’interpolazione o un elemento.",
+    "description": "<p>Un’interpolazione si scrive <code>{name}</code>, dalla sua <code>expression</code>; un elemento è il suo numero (<code>&lt;1&gt;…&lt;/1&gt;</code>), con il suo <code>tag</code> e se non ha contenuto.</p>"
+  },
+  "I18nMarker": {
+    "summary": "Il valore di un marcatore <code>i18n</code>, letto.",
+    "description": "<p>Le parti di <code>significato|descrizione@@id</code> che sono scritte, e lo span dell’attributo.</p>"
+  },
+  "I18nAttributeMarker": {
+    "summary": "Un marcatore <code>i18n.&lt;attributo&gt;</code>.",
+    "description": "<p>Un marcatore con il nome dell’attributo che marca.</p>"
+  },
+  "I18nElementData": {
+    "summary": "Ciò che l’estensione conserva su un elemento: i suoi marcatori.",
+    "description": "<p>Memorizzato in <code>ElementNode.extensions['@xaendar/i18n']</code>; lo legge <a href=\"/it/reference/api/i18n/compiler/getI18nData\"><code>getI18nData</code></a>.</p>"
+  },
+  "I18nCatalogOptions": {
+    "summary": "Le opzioni di una build in una lingua, per <code>extensionOptions</code>.",
+    "description": "<p><code>locale</code> è un tag BCP 47, <code>catalog</code> le traduzioni per id (assente nella lingua di partenza: non si cerca nulla) e <code>missing</code> cosa è un messaggio senza traduzione, <code>warning</code> per default. Ogni altra chiave è un errore.</p>"
+  },
+  "MessageNode": {
+    "summary": "Una parte di un messaggio analizzato: testo, un segnaposto, un elemento o una scelta.",
+    "description": "<p>Il risultato di <a href=\"/it/reference/api/i18n/compiler/parseMessage\"><code>parseMessage</code></a>; <code>column</code> conta da 1 nel testo del messaggio.</p>"
+  },
+  "MessageChoice": {
+    "summary": "Un plurale o un select di un messaggio, con i suoi rami.",
+    "description": "<p>È l’intero messaggio: una scelta non sta mai dentro un ramo o un elemento.</p>"
+  },
+  "MessageBranch": {
+    "summary": "Un ramo di una scelta: la sua etichetta e il suo contenuto.",
+    "description": "<p>Il <code>selector</code> è l’etichetta come scritta: <code>=0</code>, <code>one</code>, <code>other</code>, o la chiave di un select.</p>"
+  },
+  "TranslationProblem": {
+    "summary": "Un problema di una traduzione, come lo elenca <code>checkTranslation</code>.",
+    "description": "<p>Il <code>kind</code> è per gli strumenti, il <code>message</code> per le persone: dice come correggere. <code>column</code> c’è per un errore di sintassi.</p>"
+  },
+  "XliffUnit": {
+    "summary": "Un messaggio di un file XLIFF: il sorgente, la traduzione e le note.",
+    "description": "<p><code>source</code> e <code>target</code> sono nel formato dei cataloghi; <code>locations</code> sono posizioni come <code>src/home.xd.component.html:3</code>.</p>"
+  },
+  "XliffOptions": {
+    "summary": "Le lingue e l’origine di un file XLIFF.",
+    "description": "<p><code>original</code> nomina il file da cui provengono i messaggi, il catalogo della lingua di partenza.</p>"
+  },
+  "XliffDocument": {
+    "summary": "Un file XLIFF letto: le sue lingue e le sue unità.",
+    "description": "<p>Ciò che restituisce <a href=\"/it/reference/api/i18n/compiler/fromXliff\"><code>fromXliff</code></a>.</p>"
+  }
+}

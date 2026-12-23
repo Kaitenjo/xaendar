@@ -1,0 +1,121 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.tools.internationalization.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.tools.internationalization.title') }
+</h1>
+<p @@htmlTranslation(key="pages.tools.internationalization.lead") class="lead" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.internationalization.whyWhen.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.internationalization.whyWhen.p1") />
+<p @@htmlTranslation(key="pages.tools.internationalization.whyWhen.p2") />
+<p @@htmlTranslation(key="pages.tools.internationalization.whyWhen.p3") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.internationalization.marking.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.internationalization.marking.p1") />
+<docs-code snippet="tools/internationalization/home.html" filename="home.xd.component.html" />
+<p @@htmlTranslation(key="pages.tools.internationalization.marking.p2") />
+<p @@htmlTranslation(key="pages.tools.internationalization.marking.p3") />
+<p @@htmlTranslation(key="pages.tools.internationalization.marking.p4") />
+<p @@htmlTranslation(key="pages.tools.internationalization.marking.p5") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.internationalization.plural.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.internationalization.plural.p1") />
+<docs-code snippet="tools/internationalization/cart.html" filename="cart.xd.component.html" />
+<p @@htmlTranslation(key="pages.tools.internationalization.plural.p2") />
+<p @@htmlTranslation(key="pages.tools.internationalization.plural.p3") />
+<p @@htmlTranslation(key="pages.tools.internationalization.plural.p4") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.internationalization.code.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.internationalization.code.p1") />
+<docs-code snippet="tools/internationalization/messages.ts" filename="messages.ts" />
+<p @@htmlTranslation(key="pages.tools.internationalization.code.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.internationalization.formatting.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.internationalization.formatting.p1") />
+<docs-code snippet="tools/internationalization/locale.ts" filename="locale.ts" />
+<docs-code snippet="tools/internationalization/formatters.html" filename="formatters.xd.component.html" />
+<p @@htmlTranslation(key="pages.tools.internationalization.formatting.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.internationalization.workflow.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.internationalization.workflow.p1") />
+<docs-code snippet="tools/xaendar-json-i18n.json" filename="xaendar.json" />
+<p @@htmlTranslation(key="pages.tools.internationalization.workflow.p2") />
+<docs-code snippet="tools/internationalization/extract-output.txt" />
+<p @@htmlTranslation(key="pages.tools.internationalization.workflow.p3") />
+<docs-code snippet="tools/internationalization/messages.en.json" filename="locale/messages.en.json" />
+<p @@htmlTranslation(key="pages.tools.internationalization.workflow.p4") />
+<docs-code snippet="tools/internationalization/messages.it.json" filename="locale/messages.it.json" />
+<p @@htmlTranslation(key="pages.tools.internationalization.workflow.p5") />
+<p @@htmlTranslation(key="pages.tools.internationalization.workflow.p6") />
+<docs-code snippet="tools/i18n-build-layout.txt" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.internationalization.checks.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.internationalization.checks.p1") />
+<docs-code snippet="tools/internationalization/extract-missing-output.txt" />
+<p @@htmlTranslation(key="pages.tools.internationalization.checks.p2") />
+<docs-code snippet="tools/internationalization/extract-invalid-output.txt" />
+<p @@htmlTranslation(key="pages.tools.internationalization.checks.p3") />
+<docs-code snippet="tools/extract-i18n-command.sh" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.internationalization.develop.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.internationalization.develop.p1") />
+<docs-code snippet="tools/internationalization/commands.sh" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.internationalization.serving.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.internationalization.serving.p1") />
+<p @@htmlTranslation(key="pages.tools.internationalization.serving.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.internationalization.editor.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.internationalization.editor.p1") />
+<ul>
+  <li @@htmlTranslation(key="pages.tools.internationalization.editor.li1") />
+  <li @@htmlTranslation(key="pages.tools.internationalization.editor.li2") />
+  <li @@htmlTranslation(key="pages.tools.internationalization.editor.li3") />
+  <li @@htmlTranslation(key="pages.tools.internationalization.editor.li4") />
+  <li @@htmlTranslation(key="pages.tools.internationalization.editor.li5") />
+</ul>
+<p @@htmlTranslation(key="pages.tools.internationalization.editor.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.internationalization.limits.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.internationalization.limits.p1") />
+<ul>
+  <li @@htmlTranslation(key="pages.tools.internationalization.limits.li1") />
+  <li @@htmlTranslation(key="pages.tools.internationalization.limits.li2") />
+  <li @@htmlTranslation(key="pages.tools.internationalization.limits.li3") />
+  <li @@htmlTranslation(key="pages.tools.internationalization.limits.li4") />
+  <li @@htmlTranslation(key="pages.tools.internationalization.limits.li5") />
+  <li @@htmlTranslation(key="pages.tools.internationalization.limits.li6") />
+  <li @@htmlTranslation(key="pages.tools.internationalization.limits.li7") />
+</ul>
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.internationalization.extensions.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.internationalization.extensions.p1") />

@@ -3,9 +3,11 @@ import { type Diagnostic, DiagnosticCategory, flattenDiagnosticMessageText } fro
 import { findUnusedImports } from '../template-imports/template-imports';
 import { getExportPartsWarnings } from '../template-part-warnings/template-part-warnings';
 import { getTemplateWarnings } from '../template-warnings/template-warnings';
+import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import type { TemplateAnalysisResult } from '../types/template-analysis-result.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateDiagnostic } from '../types/template-diagnostic.type';
+import { getExtensionDiagnostics } from '../utils/extension-editor/extension-editor.utils';
 import { getImportConflictDiagnostics } from '../utils/import-conflicts/import-conflicts.utils';
 import { getEnclosingElementName, getErrorSpan, toTemplateSpan } from '../utils/template-span/template-span.utils';
 
@@ -22,12 +24,14 @@ import { getEnclosingElementName, getErrorSpan, toTemplateSpan } from '../utils/
  * mapped onto the template falls on the tag name of the element enclosing the closest mapped line before it. The call of
  * a variable of the template whose value is not a function is told as such (see `describeVariableCall`), and the name of
  * an event its element does not declare is a warning on the name (see `findEventCheck`), and the values the cases of a
- * `@switch` ending with `@default never;` leave uncovered are named (see `describeExhaustiveSwitch`).
+ * `@switch` ending with `@default never;` leave uncovered are named (see `describeExhaustiveSwitch`). The extensions of the
+ * compiler add the problems they find in a template that compiles (see `ExtensionEditor.diagnostics`).
  *
  * @param result - The analysis of the template.
+ * @param report - Told of the errors the extensions throw, which are skipped.
  * @returns The problems found.
  */
-export function getTemplateDiagnostics({ analysis, error, ast, registry }: TemplateAnalysisResult): TemplateDiagnostic[] {
+export function getTemplateDiagnostics({ analysis, error, ast, registry }: TemplateAnalysisResult, report?: ExtensionErrorReporter): TemplateDiagnostic[] {
   if (error) {
     return [toTemplateDiagnostic(error, ast, registry)];
   }
@@ -79,6 +83,8 @@ export function getTemplateDiagnostics({ analysis, error, ast, registry }: Templ
     }
   }
 
+  // What the files of the project say about the template, which only the extensions read (the catalogs of the messages)
+  diagnostics.push(...getExtensionDiagnostics(analysis!, report));
   return diagnostics;
 }
 

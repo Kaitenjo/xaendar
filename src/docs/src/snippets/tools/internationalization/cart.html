@@ -1,0 +1,11 @@
+@plural (cart.count, 'Items in the cart@@cart.items') {
+  @case (0) { Your cart is empty }
+  @one { One item, <b>{ cart.total }</b> }
+  @other { { cart.count } items, <b>{ cart.total }</b> }
+}
+
+@select (user.gender) {
+  @case ('female') { She is online }
+  @case ('male') { He is online }
+  @other { They are online }
+}

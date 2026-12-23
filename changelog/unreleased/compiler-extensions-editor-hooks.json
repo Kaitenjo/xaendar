@@ -1,0 +1,10 @@
+{
+  "type": "feature",
+  "packages": [
+    "compiler",
+    "language-core",
+    "language-server"
+  ],
+  "en": "A compiler extension can give the editor more: `editor.element` (hover, definition and semantic tokens for the elements holding its data), `editor.attributes` (completions of attribute names and values) and `editor.diagnostics` (errors and warnings of a template that compiles), all called by the language server and skipped, with the error logged, when one throws.",
+  "it": "Un'estensione del compilatore può dare di più all'editor: `editor.element` (hover, definizione e token semantici per gli elementi che contengono i suoi dati), `editor.attributes` (completamenti di nomi e valori degli attributi) e `editor.diagnostics` (errori e avvisi di un template che compila), tutti chiamati dal language server e saltati, con l'errore registrato, se uno solleva un'eccezione."
+}

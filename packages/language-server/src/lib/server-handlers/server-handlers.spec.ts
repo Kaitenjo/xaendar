@@ -1,5 +1,5 @@
 import { createRegistry } from '@xaendar/compiler';
-import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateDefinition, getTemplateDiagnostics, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, type TemplateAnalysis, type TemplateAnalysisResult } from '@xaendar/language-core';
+import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateAttributeValueCompletions, getTemplateCompletions, getTemplateDefinition, getTemplateDiagnostics, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, type TemplateAnalysis, type TemplateAnalysisResult } from '@xaendar/language-core';
 import { DiagnosticCategory } from 'typescript';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -43,6 +43,7 @@ vi.mock('@xaendar/language-core', async importOriginal => ({
   getTemplateSourceBindingCompletions: vi.fn(async () => undefined),
   getTemplateExpressionCompletions: vi.fn(async () => undefined),
   getTemplateKeywordCompletions: vi.fn(() => undefined),
+  getTemplateAttributeValueCompletions: vi.fn(() => undefined),
   getTemplateImportCompletions: vi.fn(async () => undefined),
   getTemplateImportPathCompletions: vi.fn(() => undefined),
   getTemplateSelectorCompletions: vi.fn(async () => undefined),
@@ -128,6 +129,7 @@ beforeEach(() => {
   vi.mocked(getTemplateSourceBindingCompletions).mockResolvedValue(undefined);
   vi.mocked(getTemplateExpressionCompletions).mockResolvedValue(undefined);
   vi.mocked(getTemplateKeywordCompletions).mockReturnValue(undefined);
+  vi.mocked(getTemplateAttributeValueCompletions).mockReturnValue(undefined);
 });
 
 afterEach(() => {
@@ -317,7 +319,7 @@ describe('XaendarLanguageServer', () => {
       vi.mocked(getTemplateDiagnostics).mockReturnValue([{ span: { start: 6, end: 10 }, message: 'boom', category: DiagnosticCategory.Error, code: 2339 }]);
 
       expect(await server.validate(TEMPLATE_URI)).toBe(result);
-      expect(getTemplateDiagnostics).toHaveBeenCalledWith(result);
+      expect(getTemplateDiagnostics).toHaveBeenCalledWith(result, expect.any(Function));
       expect(connection.sendDiagnostics).toHaveBeenCalledWith({
         uri: TEMPLATE_URI,
         version: 3,
@@ -1061,7 +1063,7 @@ describe('XaendarLanguageServer', () => {
       const items = await server.onCompletion({ textDocument: { uri: TEMPLATE_URI }, position: { line: 1, character: 4 } });
 
       // The template is not analyzed: its imports are read from the source
-      expect(getTemplateSourceBindingCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), 11, undefined);
+      expect(getTemplateSourceBindingCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), 11, undefined, expect.any(Function));
       expect(analyzeTemplate).not.toHaveBeenCalled();
       const range = { start: { line: 1, character: 2 }, end: { line: 1, character: 4 } };
       expect(items).toEqual([
@@ -1136,7 +1138,8 @@ describe('XaendarLanguageServer and the compiler extensions of the projects', ()
     expect(getTemplateTriggerCompletions).toHaveBeenCalledWith(source, 3, extensions);
     expect(getTemplateExportPartsCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, extensions);
     expect(getTemplateStyleCompletions).toHaveBeenCalledWith(source, 3, extensions);
-    expect(getTemplateSourceBindingCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, extensions);
+    expect(getTemplateAttributeValueCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, extensions, expect.any(Function));
+    expect(getTemplateSourceBindingCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, extensions, expect.any(Function));
     expect(getTemplateExpressionCompletions).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), source, 3, components, undefined, extensions);
   });
 
@@ -1167,6 +1170,24 @@ describe('XaendarLanguageServer and the compiler extensions of the projects', ()
     expect(connection.console.error).toHaveBeenCalledTimes(2);
     expect(connection.console.error).toHaveBeenNthCalledWith(1, expect.stringMatching(/^Xaendar: The compiler extension "@acme\/fake" failed in editor\.hover, which is skipped for the request: Error: broken/));
     expect(connection.console.error).toHaveBeenNthCalledWith(2, expect.stringContaining('request: plain'));
+  });
+
+  it('logs the errors an extension throws from its diagnostics and its completions', async () => {
+    const source = '<b>{ title }</b>';
+    const document = template(source);
+    const { server, connection } = setup(document);
+    projects.get.mockResolvedValue(extensions);
+    vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf(source));
+
+    await server.validate(TEMPLATE_URI);
+    vi.mocked(getTemplateDiagnostics).mock.calls[0][1]!(new Error('diagnostics'), '@acme/fake', 'editor.diagnostics');
+    await server.onCompletion({ textDocument: { uri: TEMPLATE_URI }, position: { line: 0, character: 3 } });
+    vi.mocked(getTemplateAttributeValueCompletions).mock.calls[0][4]!(new Error('attributes'), '@acme/fake', 'editor.attributes');
+    vi.mocked(getTemplateSourceBindingCompletions).mock.calls[0][4]!(new Error('attributes'), '@acme/fake', 'editor.attributes');
+
+    expect(connection.console.error).toHaveBeenCalledTimes(2);
+    expect(connection.console.error).toHaveBeenNthCalledWith(1, expect.stringContaining('failed in editor.diagnostics'));
+    expect(connection.console.error).toHaveBeenNthCalledWith(2, expect.stringContaining('failed in editor.attributes'));
   });
 
   it('logs again an error once the extensions are loaded again', async () => {

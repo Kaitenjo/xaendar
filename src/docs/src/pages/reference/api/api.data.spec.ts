@@ -19,6 +19,7 @@ const ENTRY_POINTS: Readonly<Record<ApiPackageName, string>> = {
   '@xaendar/router-directives': 'packages/router-directives/src/public-api.ts',
   '@xaendar/http': 'packages/http/src/public-api.ts',
   '@xaendar/i18n': 'packages/i18n/src/public-api.ts',
+  '@xaendar/i18n/compiler': 'packages/i18n/src/compiler/index.ts',
   '@xaendar/build-tools': 'packages/build-tools/src/public-api.ts',
   '@xaendar/ssr': 'packages/ssr/src/public-api.ts',
   '@xaendar/ssr/dom': 'packages/ssr/src/dom/index.ts',
@@ -38,7 +39,8 @@ const INTERNAL_EXPORTS: ReadonlySet<string> = new Set([
   'RenderElementStructuralDirectiveConditionalBinding',
   'RenderElementAttribute',
   'RenderElementAttributeTemplateValue',
-  'RenderElementStructuralDirective'
+  'RenderElementStructuralDirective',
+  'default'
 ]);
 
 /**

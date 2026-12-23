@@ -5,7 +5,7 @@ import type { DefinitionTarget } from '../types/definition-target.type';
 import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateDefinition } from '../types/template-definition.type';
-import { askExtensions } from '../utils/extension-editor/extension-editor.utils';
+import { askExtensionElements, askExtensions } from '../utils/extension-editor/extension-editor.utils';
 import { resolveModulePath } from '../utils/module-path/module-path.utils';
 import { normalizeFileName } from '../utils/path/path.utils';
 import { findInnermostSpan, toTemplateSpan } from '../utils/template-span/template-span.utils';
@@ -20,7 +20,7 @@ import { findInnermostSpan, toTemplateSpan } from '../utils/template-span/templa
  *   declared by the template (e.g. the item of a `@for`) being reported in the template itself.
  *
  * Where these find none, the extensions of the compiler are asked, the innermost node of one holding the offset first (see
- * `ExtensionEditor.definition`).
+ * `ExtensionEditor.definition`), then the innermost element holding data of one (see `ExtensionEditorElement.definition`).
  *
  * @param analysis - The analysis of the template.
  * @param offset - The offset in the template.
@@ -36,6 +36,9 @@ export function getTemplateDefinition(analysis: TemplateAnalysis, offset: number
 
   const found = askExtensions(analysis, offset, 'editor.definition', (editor, node, context) => {
     const extensionDefinitions = editor.definition?.(node, context);
+    return extensionDefinitions?.length ? extensionDefinitions : undefined;
+  }, report) ?? askExtensionElements(analysis, offset, 'editor.element.definition', (editor, element, context) => {
+    const extensionDefinitions = editor.element?.definition?.(element, context);
     return extensionDefinitions?.length ? extensionDefinitions : undefined;
   }, report);
   return found ? [...found] : [];

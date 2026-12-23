@@ -1,0 +1,11 @@
+{
+  "type": "feature",
+  "packages": [
+    "i18n",
+    "language-core",
+    "language-server",
+    "claude-plugin"
+  ],
+  "en": "The editor understands the messages of `@xaendar/i18n`: `i18n` and `i18n.<attribute>` and the syntax of their value are completed, hovering a message shows its id, text, placeholders and its translation in each language, go to definition opens its key in the catalog, markers and `@plural`/`@select` are colored, and a missing or invalid translation is reported as the `missing` option of `xaendar.json` says.",
+  "it": "L'editor comprende i messaggi di `@xaendar/i18n`: `i18n` e `i18n.<attributo>` e la sintassi del loro valore vengono completati, il passaggio del mouse su un messaggio mostra id, testo, segnaposto e la traduzione in ogni lingua, vai alla definizione apre la sua chiave nel catalogo, i marcatori e `@plural`/`@select` sono colorati e una traduzione mancante o non valida viene segnalata come stabilisce l'opzione `missing` di `xaendar.json`."
+}

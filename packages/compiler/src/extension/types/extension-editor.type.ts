@@ -1,5 +1,8 @@
 import type { Dictionary } from '@xaendar/types';
+import type { ExtensionAttributesFunction } from './extension-attributes-function.type';
 import type { ExtensionDefinitionFunction } from './extension-definition-function.type';
+import type { ExtensionDiagnosticsFunction } from './extension-diagnostics-function.type';
+import type { ExtensionEditorElement } from './extension-editor-element.type';
 import type { ExtensionEditorKeyword } from './extension-editor-keyword.type';
 import type { ExtensionHoverFunction } from './extension-hover-function.type';
 import type { ExtensionLayoutRule } from './extension-layout-rule.type';
@@ -35,4 +38,19 @@ export type ExtensionEditor = {
    * What the editor colors in each node of the extension, with the legend of the language server.
    */
   semanticTokens?: ExtensionSemanticTokensFunction;
+  /**
+   * The same for the elements holding the data the extension took from them (`ExtensionElement.attributes`), which are not
+   * nodes of the extension.
+   */
+  element?: ExtensionEditorElement;
+  /**
+   * What the editor proposes where an attribute is being written, on any element: the names the extension reserves and the
+   * values it knows.
+   */
+  attributes?: ExtensionAttributesFunction;
+  /**
+   * The problems the editor shows in a template that compiles, besides the errors of the stages of the extension: what the
+   * files of the project say about it.
+   */
+  diagnostics?: ExtensionDiagnosticsFunction;
 };

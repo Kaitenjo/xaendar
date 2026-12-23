@@ -1,4 +1,4 @@
-import { type ExtensionNode, type ExtensionRegistry, forEachExpressionChild, getTemplateSpan, readHandlerHead, type Span, walkTemplate } from '@xaendar/compiler';
+import { type ExtensionSemanticToken, forEachExpressionChild, getTemplateSpan, readHandlerHead, type Span, walkTemplate } from '@xaendar/compiler';
 import { isIdentifier, isPropertyAccessExpression, isPropertyAssignment, type Node } from 'typescript';
 import { callExtension } from '../utils/extension-editor/extension-editor.utils';
 import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
@@ -28,8 +28,8 @@ export const TEMPLATE_SEMANTIC_TOKEN_MODIFIERS = ['readonly'] as const;
  *
  * The tag names, of components too, and the native attributes and events are left to the grammar.
  *
- * The extensions of the compiler color the parts of their own nodes (see `ExtensionEditor.semanticTokens`) with the types
- * and the modifiers of the legend: a token with another one, or with an empty span, is left out and reported.
+ * The extensions of the compiler color the parts of their own nodes (see `ExtensionEditor.semanticTokens`) and of the elements
+ * holding data of theirs (see `ExtensionEditorElement.semanticTokens`) with the types and the modifiers of the legend: a token with another one, or with an empty span, is left out and reported.
  *
  * @param analysis - The analysis of the template.
  * @param report - Told of the errors the extensions throw, and of the tokens they write out of the legend, which are skipped.
@@ -80,29 +80,38 @@ export function getTemplateSemanticTokens({ ast, metadatas, registry }: Template
     render: node => isIdentifier(node.calleeExpression) && addToken(tokens, node.calleeSpan, 'function'),
     let: node => addToken(tokens, node.nameSpan, 'variable', ['readonly']),
     expression: (expression, variables) => collectVariableReads(expression, expression, variables, span => addToken(tokens, span, 'variable', ['readonly'])),
-    extensionNode: node => collectExtensionTokens(tokens, node, registry, report)
+    element: node => {
+      for (const extension of Object.keys(node.extensions ?? {})) {
+        const semanticTokens = registry?.getEditor(extension)?.element?.semanticTokens;
+        collectExtensionTokens(tokens, extension, 'editor.element.semanticTokens', semanticTokens && (() => semanticTokens(node)), report);
+      }
+    },
+    extensionNode: node => {
+      const semanticTokens = registry?.getEditor(node.extension)?.semanticTokens;
+      collectExtensionTokens(tokens, node.extension, 'editor.semanticTokens', semanticTokens && (() => semanticTokens(node)), report);
+    }
   }, false, registry);
 
   return tokens.sort((first, second) => first.span.start - second.span.start);
 }
 
 /**
- * Adds the semantic tokens an extension gives one of its nodes.
+ * Adds the semantic tokens an extension gives one of its nodes or of its elements.
  *
  * @param tokens - The semantic tokens, filled.
- * @param node - The node.
- * @param registry - The compiler extensions of the project.
+ * @param extension - The name of the extension.
+ * @param hook - The name of the function asked, for the report.
+ * @param read - Asks the extension for the tokens, `undefined` when it gives none.
  * @param report - Told of the errors and of the tokens out of the legend.
  */
-function collectExtensionTokens(tokens: TemplateSemanticToken[], node: ExtensionNode, registry: ExtensionRegistry | undefined, report: ExtensionErrorReporter | undefined): void {
-  const semanticTokens = registry?.getEditor(node.extension)?.semanticTokens;
-  const given = semanticTokens && callExtension(node.extension, 'editor.semanticTokens', () => semanticTokens(node), report);
+function collectExtensionTokens(tokens: TemplateSemanticToken[], extension: string, hook: string, read: (() => readonly ExtensionSemanticToken[] | undefined) | undefined, report: ExtensionErrorReporter | undefined): void {
+  const given = read && callExtension(extension, hook, read, report);
   for (let i = 0; i < (given?.length ?? 0); i++) {
     const { span, type, modifiers = [] } = given![i];
     if (span.end > span.start && TEMPLATE_SEMANTIC_TOKEN_TYPES.includes(type) && modifiers.every(modifier => TEMPLATE_SEMANTIC_TOKEN_MODIFIERS.includes(modifier))) {
       tokens.push({ span, type, modifiers: [...modifiers] });
     } else {
-      report?.(new Error(`The token ${JSON.stringify({ span, type, modifiers })} is not valid: its span is empty, or its type or modifiers are not in the legend (${TEMPLATE_SEMANTIC_TOKEN_TYPES.join(', ')}; ${TEMPLATE_SEMANTIC_TOKEN_MODIFIERS.join(', ')})`), node.extension, 'editor.semanticTokens');
+      report?.(new Error(`The token ${JSON.stringify({ span, type, modifiers })} is not valid: its span is empty, or its type or modifiers are not in the legend (${TEMPLATE_SEMANTIC_TOKEN_TYPES.join(', ')}; ${TEMPLATE_SEMANTIC_TOKEN_MODIFIERS.join(', ')})`), extension, hook);
     }
   }
 }

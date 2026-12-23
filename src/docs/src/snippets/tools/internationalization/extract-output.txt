@@ -1,0 +1,4 @@
+$ xd extract-i18n
+7 messages in 2 templates and 1 modules
+Wrote locale/messages.en.json
+it: 7 translated, 0 missing, 0 invalid, 0 unused

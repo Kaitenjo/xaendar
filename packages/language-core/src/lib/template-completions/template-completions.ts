@@ -1,12 +1,14 @@
-import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, type ExtensionRegistry, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTriggerContext, type KeywordContext, parseExportParts, parseImportStatements, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
+import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, type ExtensionAttributeContext, type ExtensionRegistry, getAttributeValueContext, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTagAttributes, getTriggerContext, type KeywordContext, parseExportParts, parseImportStatements, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
 import { CSS_UNITS, KEY_MODIFIERS, toModelChangeEvent } from '@xaendar/internals';
 import { dirname } from 'node:path';
 import { type Declaration, forEachChild, type Identifier, isClassDeclaration, isImportDeclaration, isNamespaceImport, isVariableDeclaration, isVariableStatement, type Node, ScriptElementKind, type SourceFile, type Symbol, SymbolFlags, type TypeChecker } from 'typescript';
 import { analyzeCompletionTemplate, resolveExportCandidates, resolveImportCandidates, resolveModuleExports, resolveModuleMetadatas, resolveTemplateImports } from '../template-analysis/template-analysis';
 import type { ShimPosition } from '../types/shim-position.type';
+import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateCompletion } from '../types/template-completion.type';
 import { getComponentParts } from '../utils/component-parts/component-parts.utils';
+import { callExtension } from '../utils/extension-editor/extension-editor.utils';
 import { getCssProperties } from '../utils/css-properties/css-properties.utils';
 import { listModuleEntries } from '../utils/module-entries/module-entries.utils';
 import { toModulePath } from '../utils/module-path/module-path.utils';
@@ -386,23 +388,27 @@ export function getTemplateKeyEventCompletions(source: string, offset: number, r
  * @param source - The current source of the template.
  * @param offset - The offset in the template.
  * @param registry - The compiler extensions of the project, which the blocks and the elements they add are read with.
- * @returns The completions, none on an element that is not an imported component, `undefined` if the offset is not
- *   on the name of an attribute or event.
+ * @param templatePath - The path of the template, which the extensions are told.
+ * @param report - Told of the errors the extensions throw, which are skipped.
+ * @returns The completions, only the ones of the extensions on an element that is not an imported component, `undefined`
+ *   if the offset is not on the name of an attribute or event.
  */
-export function getTemplateBindingCompletions(metadatas: readonly ComponentOrDirectiveMetadata[], source: string, offset: number, registry?: ExtensionRegistry): TemplateCompletion[] | undefined {
+export function getTemplateBindingCompletions(metadatas: readonly ComponentOrDirectiveMetadata[], source: string, offset: number, registry?: ExtensionRegistry, templatePath = '', report?: ExtensionErrorReporter): TemplateCompletion[] | undefined {
   const context = getBindingContext(source, offset, registry);
   if (!context) {
     return undefined;
   }
 
   const { kind, tagName, is, directive, span } = context;
+  // The attributes the extensions reserve go on any element: after the ones of the component, which come first
+  const reserved = kind === 'attribute' && directive === undefined && registry && !registry.isEmpty ? getExtensionAttributeCompletions({ templatePath, source, offset, tagName, attributes: getTagAttributes(source, offset, registry), span, registry }, report) : [];
   // A customized built-in element is the component its `is` names
   const selector = is ?? tagName;
   const owner = metadatas.find(metadata => directive === undefined
     ? metadata.type === 'component' && metadata.selector === selector
     : metadata.type === 'directive' && metadata.selector === directive);
   if (!owner) {
-    return [];
+    return reserved;
   }
 
   const models = Array.from(owner.properties.keys()).filter(name => owner.events.has(toModelChangeEvent(name)));
@@ -417,7 +423,7 @@ export function getTemplateBindingCompletions(metadatas: readonly ComponentOrDir
 
   const properties = [...owner.properties.keys()].map((name): TemplateCompletion => ({ name, kind: ScriptElementKind.memberVariableElement, sortText: '0', replacementSpan: span }));
   const twoWayBindings = models.map((name): TemplateCompletion => ({ name: `[(${name})]`, kind: ScriptElementKind.memberVariableElement, sortText: '0', replacementSpan: span }));
-  return properties.concat(twoWayBindings, events);
+  return properties.concat(twoWayBindings, events, reserved);
 }
 
 /**
@@ -429,16 +435,68 @@ export function getTemplateBindingCompletions(metadatas: readonly ComponentOrDir
  * @param source - The current source of the template.
  * @param offset - The offset in the template.
  * @param registry - The compiler extensions of the project, which the blocks and the elements they add are read with.
- * @returns The completions, none on an element that is not an imported component, `undefined` if the offset is not
- *   on the name of an attribute or event.
+ * @param report - Told of the errors the extensions throw, which are skipped.
+ * @returns The completions, only the ones of the extensions on an element that is not an imported component, `undefined`
+ *   if the offset is not on the name of an attribute or event.
  */
-export async function getTemplateSourceBindingCompletions(templatePath: string, source: string, offset: number, registry?: ExtensionRegistry): Promise<TemplateCompletion[] | undefined> {
+export async function getTemplateSourceBindingCompletions(templatePath: string, source: string, offset: number, registry?: ExtensionRegistry, report?: ExtensionErrorReporter): Promise<TemplateCompletion[] | undefined> {
   // The imports are only resolved on the name of a binding
   if (!getBindingContext(source, offset, registry)) {
     return undefined;
   }
 
-  return getTemplateBindingCompletions(await resolveTemplateImports(templatePath, source), source, offset, registry);
+  return getTemplateBindingCompletions(await resolveTemplateImports(templatePath, source), source, offset, registry, templatePath, report);
+}
+
+/**
+ * Proposes what the extensions of the compiler know of the value of the attribute being written between double quotes at
+ * an offset of a template (see `ExtensionEditor.attributes`): the syntax of the value of an attribute they reserve, the
+ * keys it takes.
+ *
+ * @param templatePath - The path of the template.
+ * @param source - The current source of the template.
+ * @param offset - The offset in the template.
+ * @param registry - The compiler extensions of the project.
+ * @param report - Told of the errors the extensions throw, which are skipped.
+ * @returns The completions, `undefined` if the offset is not in the value of an attribute of an opening tag, or no
+ *   extension proposes anything there.
+ */
+export function getTemplateAttributeValueCompletions(templatePath: string, source: string, offset: number, registry?: ExtensionRegistry, report?: ExtensionErrorReporter): TemplateCompletion[] | undefined {
+  if (!registry || registry.isEmpty) {
+    return undefined;
+  }
+
+  const context = getAttributeValueContext(source, offset, registry);
+  if (!context) {
+    return undefined;
+  }
+
+  const { tagName, attribute, span } = context;
+  const completions = getExtensionAttributeCompletions({ templatePath, source, offset, tagName, attributes: getTagAttributes(source, offset, registry), attribute, span, registry }, report);
+  return completions.length ? completions : undefined;
+}
+
+/**
+ * Asks the extensions of the compiler what they propose for the attribute being written (see `ExtensionEditor.attributes`).
+ *
+ * @param context - Where the attribute is being written.
+ * @param report - Told of the errors the extensions throw, which are skipped.
+ * @returns The completions, in the order of the extensions.
+ */
+function getExtensionAttributeCompletions(context: ExtensionAttributeContext, report: ExtensionErrorReporter | undefined): TemplateCompletion[] {
+  const completions = new Array<TemplateCompletion>();
+  const extensions = context.registry.extensions;
+  for (let i = 0; i < extensions.length; i++) {
+    const { name, editor } = extensions[i];
+    const propose = editor?.attributes;
+    const found = propose && callExtension(name, 'editor.attributes', () => propose(context), report);
+    for (let j = 0; j < (found?.length ?? 0); j++) {
+      const { name: text, detail, insert, retrigger } = found![j];
+      completions.push({ name: text, kind: context.attribute === undefined ? ScriptElementKind.memberVariableElement : ScriptElementKind.string, sortText: '2', detail, replacementSpan: context.span, snippet: insert, retrigger });
+    }
+  }
+
+  return completions;
 }
 
 /**

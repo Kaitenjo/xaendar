@@ -6,7 +6,7 @@ import type { DefinitionTarget } from '../types/definition-target.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateHover } from '../types/template-hover.type';
 import { getComponentParts } from '../utils/component-parts/component-parts.utils';
-import { askExtensions } from '../utils/extension-editor/extension-editor.utils';
+import { askExtensionElements, askExtensions } from '../utils/extension-editor/extension-editor.utils';
 import { toTemplateSpan } from '../utils/template-span/template-span.utils';
 
 /**
@@ -17,7 +17,8 @@ import { toTemplateSpan } from '../utils/template-span/template-span.utils';
  * - an identifier of an expression or the handler of an event: what TypeScript knows about it.
  *
  * Where there is nothing of these to show, the extensions of the compiler are asked, the innermost node of one holding the
- * offset first (see `ExtensionEditor.hover`).
+ * offset first (see `ExtensionEditor.hover`), then the innermost element holding data of one (see
+ * `ExtensionEditorElement.hover`).
  *
  * @param analysis - The analysis of the template.
  * @param offset - The offset in the template.
@@ -27,7 +28,9 @@ import { toTemplateSpan } from '../utils/template-span/template-span.utils';
 export function getTemplateHover(analysis: TemplateAnalysis, offset: number, report?: ExtensionErrorReporter): TemplateHover | undefined {
   const target = findDefinitionTarget(analysis, offset);
   const hover = target ? getDeclarationHover(analysis, target) : getTypeScriptHover(analysis, offset);
-  return addComponentSections(analysis, offset, hover) ?? askExtensions(analysis, offset, 'editor.hover', (editor, node, context) => editor.hover?.(node, context), report);
+  return addComponentSections(analysis, offset, hover)
+    ?? askExtensions(analysis, offset, 'editor.hover', (editor, node, context) => editor.hover?.(node, context), report)
+    ?? askExtensionElements(analysis, offset, 'editor.element.hover', (editor, element, context) => editor.element?.hover?.(element, context), report);
 }
 
 /**

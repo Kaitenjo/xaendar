@@ -1,0 +1,93 @@
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { readProjectI18n } from './project-i18n.utils';
+
+const root = mkdtempSync(join(tmpdir(), 'xd-project-i18n-'));
+let count = 0;
+
+/**
+ * Writes a project whose `xaendar.json` is the text given, with a template in a folder of it, and reads it as its template does.
+ */
+const read = (config: unknown) => {
+  const dir = join(root, String(count++));
+  mkdirSync(join(dir, 'src', 'home'), { recursive: true });
+  writeFileSync(join(dir, 'xaendar.json'), typeof config === 'string' ? config : JSON.stringify(config));
+  return { dir, project: readProjectI18n(join(dir, 'src', 'home', 'home.xd.component.html')) };
+};
+
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('readProjectI18n', () => {
+  it('reads the section with its tags canonical, its paths absolute and its defaults filled in', () => {
+    const { dir, project } = read({ i18n: { sourceLocale: 'en-us', locales: { 'pt-br': 'locale/pt.json', it: 'locale/it.json' } } });
+
+    expect(project).toEqual({
+      sourceLocale: 'en-US',
+      source: join(dir, 'locale', 'messages.en-US.json'),
+      locales: { 'pt-BR': join(dir, 'locale', 'pt.json'), it: join(dir, 'locale', 'it.json') },
+      missing: 'warning'
+    });
+  });
+
+  it('reads the source and the missing option, and a section with no language', () => {
+    const { dir, project } = read({ ssr: { entry: 'x' }, i18n: { sourceLocale: 'en', source: 'i18n/en.json', missing: 'ignore' } });
+
+    expect(project).toEqual({ sourceLocale: 'en', source: join(dir, 'i18n', 'en.json'), locales: {}, missing: 'ignore' });
+  });
+
+  it.each([
+    ['no file content', ''],
+    ['a file that is not JSON', '{ "i18n": '],
+    ['a file that is not an object', '[]'],
+    ['a null file', 'null'],
+    ['no section', {}],
+    ['a section that is no object', { i18n: 'en' }],
+    ['a null section', { i18n: null }],
+    ['a section that is an array', { i18n: [] }],
+    ['a key it does not know', { i18n: { sourceLocale: 'en', other: 1 } }],
+    ['no source language', { i18n: {} }],
+    ['a source language that is no text', { i18n: { sourceLocale: 1 } }],
+    ['a source language that is no tag', { i18n: { sourceLocale: 'not a tag' } }],
+    ['a missing option that is none of the ones allowed', { i18n: { sourceLocale: 'en', missing: 'skip' } }],
+    ['languages that are no object', { i18n: { sourceLocale: 'en', locales: 'it' } }],
+    ['languages that are null', { i18n: { sourceLocale: 'en', locales: null } }],
+    ['languages that are an array', { i18n: { sourceLocale: 'en', locales: [] } }],
+    ['a source catalog that is no JSON file', { i18n: { sourceLocale: 'en', source: 'locale/en.txt' } }],
+    ['a source catalog that is no text', { i18n: { sourceLocale: 'en', source: 1 } }],
+    ['a source catalog outside of the project', { i18n: { sourceLocale: 'en', source: '../en.json' } }],
+    ['a source catalog that is an absolute path', { i18n: { sourceLocale: 'en', source: '/tmp/en.json' } }],
+    ['a language that is no tag', { i18n: { sourceLocale: 'en', locales: { 'not a tag': 'locale/it.json' } } }],
+    ['the source language among the translated ones', { i18n: { sourceLocale: 'en', locales: { EN: 'locale/en.json' } } }],
+    ['a language twice', { i18n: { sourceLocale: 'en', locales: { it: 'locale/a.json', IT: 'locale/b.json' } } }],
+    ['a catalog that is no JSON file', { i18n: { sourceLocale: 'en', locales: { it: 'locale/it' } } }],
+    ['a file two catalogs share', { i18n: { sourceLocale: 'en', locales: { it: 'locale/a.json', de: 'locale/a.json' } } }],
+    ['the file of the source catalog for a language', { i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.en.json' } } }]
+  ])('gives nothing for %s', (_name, config) => {
+    expect(read(config).project).toBeUndefined();
+  });
+
+  it('gives nothing for a template outside of any project', () => {
+    expect(readProjectI18n(join(tmpdir(), 'xd-no-project-here', 'a', 'a.xd.component.html'))).toBeUndefined();
+  });
+
+  it('reads the file again when it changes, and never otherwise', () => {
+    const { dir, project } = read({ i18n: { sourceLocale: 'en' } });
+    const template = join(dir, 'src', 'home', 'home.xd.component.html');
+    const config = join(dir, 'xaendar.json');
+
+    expect(readProjectI18n(template)).toBe(project);
+
+    writeFileSync(config, JSON.stringify({ i18n: { sourceLocale: 'de' } }));
+    const later = new Date(Date.now() + 5_000);
+    utimesSync(config, later, later);
+    expect(readProjectI18n(template)?.sourceLocale).toBe('de');
+
+    writeFileSync(config, '{');
+    utimesSync(config, new Date(Date.now() + 10_000), new Date(Date.now() + 10_000));
+    expect(readProjectI18n(template)).toBeUndefined();
+  });
+});

@@ -254,6 +254,7 @@ export const NAV: readonly NavSection[] = [
         page('tools/ssr/static-components', 'static staticComponents bundle multi page static-report islands'),
         page('tools/ssr/deployment', 'build production prerender static site generation serve vite dev server')
       ]),
+      link(page('tools/internationalization', 'i18n internationalization localization translation translate locale locales language languages message messages msg plural select @plural @select i18n.title xaendar.json sourceLocale missing extract-i18n import-i18n xliff catalog catalogs icu --locale preview Accept-Language negotiateLocale setLocale lang dir formatNumber formatDate formatCurrency formatList pluralCategory hreflang')),
       link(page('tools/integrations', 'angular react vue svelte lit solid fast preact qwik stencil next interop custom elements host')),
       link(page('tools/language-service', 'vscode extension language server diagnostics')),
       link(page('tools/compiler-extensions', 'compiler extension extensions defineExtension CompilerExtension EXTENSION_API_VERSION apiVersion compilerExtension compilerExtensions xaendar.json package.json lexer parser typeCheck clientGenerator serverGenerator walk usage runtimeImports editor keywords hover definition semanticTokens layout semantic tokens element names attributes content getElementData compileWith fakeExtension @xaendar/compiler/extension @xaendar/compiler/testing block keyword syntax custom attribute plugin reload'))

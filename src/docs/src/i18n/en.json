@@ -182,7 +182,8 @@
       "reference/errors": "Error encyclopedia",
       "reference/framework-comparison": "Framework comparison",
       "reference/changelog": "Changelog",
-      "reference/coming-from-angular": "Coming from Angular"
+      "reference/coming-from-angular": "Coming from Angular",
+      "tools/internationalization": "Internationalization"
     }
   },
   "pages": {
@@ -2943,6 +2944,7 @@
           "@xaendar/router-directives": "@@routerLink, the link to a route of @xaendar/router: its href with the base and the query, the active class and aria-current, the options of a navigation, on any element.",
           "@xaendar/http": "HTTP: httpResource, a resource fetching a request, the HttpClient with its interceptors given through provideHttp, and on the server the origin of the site, the cookies of the page and the responses transferred to the browser.",
           "@xaendar/i18n": "Internationalization: the locale as a signal, and the formatters of numbers, currencies, percentages, dates, relative times and lists over Intl, which follow it.",
+          "@xaendar/i18n/compiler": "The compiler extension that gives templates the i18n attribute, @plural and @select, and the functions tools use to read messages: extractMessages and extractCodeMessages collecting them, checkTranslation validating a translation, toXliff and fromXliff exchanging them with translators, and parseMessage reading the format of the catalogs.",
           "@xaendar/build-tools": "The Vite plugin compiling templates and stylesheets, for the browser and for the server, and its options.",
           "@xaendar/ssr": "Server-side rendering: renderPage, which renders a component to HTML with declarative shadow roots and gives the status, the redirect and the title of the response, renderToString, its HTML alone, and the type of their inputs.",
           "@xaendar/ssr/dom": "The server DOM, installed by loadServerDom: the HTMLElement and the customElements the modules of the components need in Node.",
@@ -5394,7 +5396,7 @@
           "li4": "<strong>Go to definition</strong>: from the template to the class, the member or the symbol; from the <code>@WebComponent</code> of a component file to its template and its stylesheet.",
           "li5": "<strong>Code actions</strong>: removing an unused import, and organizing the imports (<code>source.organizeImports</code>, Alt+Shift+O): unused ones removed, statements from the same module merged, all of them sorted. A comment written inside a statement is kept: the statement stays as written while what it imports does not change, and its comments follow it otherwise.",
           "li6": "<strong>Formatting</strong>: elements and blocks indented as the editor does; an opening tag longer than <code>xaendar.format.printWidth</code> (120 by default) fills each line with its items, and one holding a conditional binding or a comment is written one item per line. Only whitespace changes, never what the template renders: a space between two elements, or an interpolation and an element, written on one line is rendered, so they stay on that line. A comment stays on the line it is written on: after the binding, the <code>@case</code> or the <code>}</code> it follows, or on a line of its own. An <code>@import</code> statement holding one is left as written.",
-          "li7": "<strong>Compiler extensions</strong>: the server loads the extensions of the project of each template (see <a href=\"/en/tools/compiler-extensions\">Writing a compiler extension</a>), so that their syntax is checked, completed and formatted as the compiler's own, and they may add keywords, hover, go to definition and semantic colors of their own. A change to <code>package.json</code>, <code>xaendar.json</code> or the module of an extension loads them again; new code of a module already loaded needs a window reload."
+          "li7": "<strong>Compiler extensions</strong>: the server loads the extensions of the project of each template (see <a href=\"/en/tools/compiler-extensions\">Writing a compiler extension</a>), so that their syntax is checked, completed and formatted as the compiler's own, and they may add keywords, hover, go to definition and semantic colors of their own. A change to <code>package.json</code>, <code>xaendar.json</code> or the module of an extension loads them again; new code of a module already loaded needs a window reload. The messages of <code>@xaendar/i18n</code> get their own: hover with the translations, go to definition in the catalogs, completions of <code>i18n</code> and its values, and diagnostics of missing or invalid translations (see <a href=\"/en/tools/internationalization\">Internationalization</a>)."
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -5480,7 +5482,10 @@
           "li3": "<code>definition(node, context)</code>: where a part of the node is defined, a file and a span, for go to definition.",
           "li4": "<code>semanticTokens(node)</code>: the parts of the node to color by what they are.",
           "li5": "<code>layout</code>: for a block with a lexer state of its own, whether it takes parameters and the branches that follow it.",
-          "p2": "The functions run for the nodes of the extension only, the innermost first, and only where the compiler has nothing to show: the hover of an expression stays the one of TypeScript. <code>context</code> holds the path and the text of the template, the offset of the cursor and the branch that holds it. The colors come from the legend of the language server, which is closed: the types <code>property</code>, <code>event</code>, <code>decorator</code>, <code>variable</code> and <code>function</code>, and the modifier <code>readonly</code>. A token of another type, or an empty one, is ignored. The grammar of VS Code does not change: the semantic tokens color what a grammar cannot know.",
+          "li6": "<code>element</code>: <code>hover</code>, <code>definition</code> and <code>semanticTokens</code> for the <em>elements</em> holding the data the extension took from them (<code>ExtensionElement.attributes</code>), which are not nodes of the extension and so never reach the functions above.",
+          "li7": "<code>attributes(context)</code>: the names (and, once the cursor is between the quotes of an attribute, the values) proposed while an attribute is written on any element, each with a <code>detail</code>, a snippet (<code>insert</code>) and whether to propose again once inserted (<code>retrigger</code>). <code>context</code> holds the tag name, the attributes already written, the attribute whose value is being written and the span of the text typed.",
+          "li8": "<code>diagnostics(context)</code>: problems in a template that compiles, which the stages cannot know: <code>{ span, message, severity }</code> for each, <code>error</code> or <code>warning</code>, from what the files of the project say (<code>@xaendar/i18n</code> reports the translations its catalogs lack). <code>context</code> holds the path, the text, the tree and the registry.",
+          "p2": "The functions of the nodes run for the nodes of the extension only, the innermost first, and only where the compiler has nothing to show: the hover of an expression stays the one of TypeScript. <code>context</code> holds the path and the text of the template, the offset of the cursor, the branch that holds it and the registry. The colors come from the legend of the language server, which is closed: the types <code>property</code>, <code>event</code>, <code>decorator</code>, <code>variable</code> and <code>function</code>, and the modifier <code>readonly</code>. A token of another type, or an empty one, is ignored. The grammar of VS Code does not change: the semantic tokens color what a grammar cannot know.",
           "p3": "A function that throws is logged once, by extension and function, and skipped for the request: the editor answers as if the extension had nothing to say. An extension must not import <code>typescript</code>, because the language server bundles its own copy, and the nodes already carry the expressions parsed."
         },
         "loading": {
@@ -5534,7 +5539,7 @@
           "td15": "<code>runtimeImports</code>",
           "td16": "The helpers the generated code calls, for the browser (<code>client</code>) and for the server (<code>server</code>).",
           "td17": "<code>editor</code>",
-          "td18": "<code>keywords</code>, <code>hover</code>, <code>definition</code>, <code>semanticTokens</code> and <code>layout</code>, for the language server.",
+          "td18": "<code>keywords</code>, <code>hover</code>, <code>definition</code>, <code>semanticTokens</code>, <code>layout</code>, <code>element</code>, <code>attributes</code> and <code>diagnostics</code>, for the language server.",
           "td19": "<code>@xaendar/compiler/extension</code>",
           "td20": "What an extension imports: <code>defineExtension</code>, the types of every stage, the cursors of the lexer and of the parser, the type check lines and the helpers of the generators.",
           "td21": "<code>@xaendar/compiler/testing</code>",
@@ -5549,6 +5554,91 @@
           "p1": "An extension may rewrite the tree of a template with <code>transform(ast, context)</code>. <code>compile</code> and <code>compileServer</code> call it after parsing and before writing the code, so the browser and the server generate from the same tree; the type check and the editor never do, and see the template as it is written. The function gets the nodes and returns the ones to generate (it may change them: the tree is a fresh parse, not the one cached for the editor), and a node it adds or copies takes the <code>span</code> of the one it replaces, so errors and source maps still point at the template.",
           "p2": "It runs only when the build gives options for the extension: <code>extensionOptions</code> of <code>compile</code> and <code>compileServer</code>, keyed by the name of the extension, reach the function as <code>context.options</code>. <code>context.report({ message, span })</code> gives a warning to the <code>onWarning</code> option of the compile (the Vite plugin shows it with the file and the position), and an <code>Error</code> whose <code>cause</code> is a span fails the compile as the other stages do. <code>@xaendar/i18n</code> translates the messages of a template with it.",
           "p3": "The same hook exists for the scripts: <code>transformModule(module, context)</code> gets the <code>code</code> and the <code>fileName</code> of each module of the project (never one of <code>node_modules</code>, nor a template) and returns <code>{ code, map }</code>, or <code>undefined</code> to leave it. The context holds <code>options</code> and <code>report</code> as above, and <code>typescript</code>, the namespace of TypeScript the host uses: an extension never imports it, so that it reads the same syntax tree as the build. The Vite plugin calls it, after the other plugins transpiled the module, for the extensions given options, and composes its map with the one of the transform of the components; <code>report</code> gives a warning with the file and the line, an <code>Error</code> fails the build. <code>@xaendar/i18n</code> translates the <code>msg</code> of the code with it."
+        }
+      },
+      "internationalization": {
+        "eyebrow": "Developer tools",
+        "title": "Internationalization",
+        "lead": "<code>@xaendar/i18n</code> translates an application at build time: the templates and the code mark their messages, <code>xd extract-i18n</code> collects them into catalogs, a translator fills the catalogs, and <code>xd build</code> writes one bundle per language with the translated text already in it. Numbers, dates and lists follow the language through formatters over <code>Intl</code>.",
+        "whyWhen": {
+          "title": "Why and when",
+          "p1": "A build per language costs the user nothing: the bundle of <code>it</code> holds Italian text and no catalog, no lookup and no code of the translation. Another language is another URL, <code>/it/</code>, the way a multilingual site is usually served, and each page can be prerendered in each language.",
+          "p2": "Use it when the languages of an application are known when it is built and a visitor stays in one of them. The language cannot change in place yet: switching language is navigating to the other prefix. A runtime mode, one bundle that changes language without a reload, is planned and not part of this page.",
+          "p3": "The package is optional. Without <code>@xaendar/i18n</code> in the dependencies of the project, <code>i18n</code> is an ordinary attribute, <code>@plural</code> and <code>@select</code> are unknown keywords, and the compiler holds no rule about messages: the whole syntax below is the <a href=\"/en/tools/compiler-extensions\">compiler extension</a> of the package."
+        },
+        "marking": {
+          "title": "Marking messages in templates",
+          "p1": "A message is the text of an element with the <code>i18n</code> attribute, or the value of an attribute marked with <code>i18n.&lt;attribute&gt;</code>. The text of the template is the message, written in the source language:",
+          "p2": "The value of <code>i18n</code> is <code>meaning|description@@id</code>, each part optional. The <strong>meaning</strong> tells apart two messages with the same words (<code>Open</code> a file, <code>Open</code> as a state), the <strong>description</strong> is a note for the translator, and the <strong>id</strong> is the name of the message in the catalogs. Without <code>@@id</code> the id is a hash of the meaning and the text, so changing the text is a new message to translate; write an id (letters, digits and <code>_ . : -</code>) for the messages whose text may change or that the code refers to.",
+          "p3": "<code>i18n.title</code> marks the attribute <code>title</code>, which the element must write as static text: <code>&lt;button i18n.title title=\"Close\"&gt;</code>. An element can carry <code>i18n</code> and any number of <code>i18n.&lt;attribute&gt;</code>, each once, with a static value, written among the attributes of the tag (never inside a conditional binding), and in lower case.",
+          "p4": "An interpolation is a <strong>placeholder</strong> the translator keeps and may move: <code>{ user.name }</code> is <code>{user_name}</code> in the catalog, named from its expression (a chain or a call without arguments; anything else is <code>INTERPOLATION</code>, then <code>INTERPOLATION_1</code>…). An element inside the message is a pair of placeholders numbered from 1, <code>&lt;1&gt;terms&lt;/1&gt;</code>: the translation may move it and change its content, never add one or drop one.",
+          "p5": "A message holds text, interpolations and unmarked elements, and at least some text. A block (<code>@if</code>, <code>@for</code>…), <code>@let</code>, <code>@render</code>, a <code>&lt;template&gt;</code>, a nested <code>i18n</code> and an element with a structural directive are errors inside it: mark the content of each branch apart. The whitespace of the text is collapsed and its edges trimmed, as in the page."
+        },
+        "plural": {
+          "title": "Plurals and selects",
+          "p1": "A plural or a select is one message with a text for each form, not several messages. They are blocks, written as a <code>@switch</code>, and exist only with <code>@xaendar/i18n</code>:",
+          "p2": "<code>@plural (count, 'meaning|description@@id')</code> selects on a number: <code>@case (0)</code>, any number of them with an integer or a decimal, then the categories <code>@zero</code>, <code>@one</code>, <code>@two</code>, <code>@few</code>, <code>@many</code>, each once, and <code>@other</code>, which is required. The second parameter is optional and static, with the syntax of the value of <code>i18n</code>. <code>@select (value)</code> selects on a text: <code>@case ('key')</code> with a key of letters, digits, <code>_</code> and <code>-</code>, and a required <code>@other</code>. The branches are written in any order, and each is a message as above, except that it holds no <code>i18n</code>, block or another <code>@plural</code>: write the whole text in each branch.",
+          "p3": "At runtime a <code>@plural</code> renders the first <code>@case</code> whose number is <code>===</code> the value, else the branch of the category of the value in the language of the build (<code>@few</code> for 3 in Arabic, if the block writes it), else <code>@other</code>; a <code>@select</code> renders the <code>@case</code> with that key, else <code>@other</code>. A value of <code>null</code> or <code>undefined</code> renders nothing, in both. The selector is type checked: a number for a <code>@plural</code>, a text for a <code>@select</code>, and a <code>@case</code> that no value of a union can reach is an error.",
+          "p4": "The catalog holds the block as an ICU message with the selector as its first placeholder: <code>{cart_count, plural, =0 {…} one {…} other {…}}</code>. A translation may write the categories its language needs (<code>few</code> and <code>many</code> for Russian) and drop labels of the source, never add one. The keywords <code>@one</code>, <code>@other</code>… belong to the extension of the package: another extension cannot declare them."
+        },
+        "code": {
+          "title": "Messages in code",
+          "p1": "The messages of scripts are marked with <code>msg</code>, the tag of a template literal. Without a build it is the text with the values written in, so the code works as it is; its options (<code>id</code>, <code>meaning</code>, <code>description</code>) are static texts, and the same catalog holds the messages of the templates and of the code.",
+          "p2": "The build replaces each <code>msg</code> with the translation. It reads the code without running it: <code>msg</code> is a tag, never called with a string or used as a value, a <code>msg</code> inside the interpolation of another is an error, and the options must be string literals. A plural in code is written with <code>pluralCategory</code>, each form a message of its own."
+        },
+        "formatting": {
+          "title": "Numbers, dates and lists",
+          "p1": "The formatters are functions over <code>Intl</code>: <code>formatNumber</code>, <code>formatCurrency</code>, <code>formatPercent</code>, <code>formatDate</code>, <code>formatRelativeTime</code> and <code>formatList</code>, with <code>pluralCategory</code>. They read the <code>locale</code> signal, so a binding calling one follows <code>setLocale</code>, and take a <code>locale</code> option of their own. Each <code>Intl</code> formatter is built once per language and options.",
+          "p2": "<code>locale</code> starts as the <code>lang</code> of the document, else the language of the browser, else <code>en</code>. A build of one language writes its <code>lang</code> and <code>dir</code> in <code>index.html</code> and in the pages the server renders, and gives <code>locale</code> the same value on the server, which has no document, so a formatted number reads the same before and after hydration. <code>setLocale</code> only sets the signal: it writes no <code>lang</code>, and throws a <code>RangeError</code> for an invalid tag."
+        },
+        "workflow": {
+          "title": "The workflow",
+          "p1": "The project declares its languages in the <code>i18n</code> section of <code>xaendar.json</code>: the <code>sourceLocale</code> the templates are written in, the catalog of each other language in <code>locales</code>, an optional <code>source</code> catalog (<code>locale/messages.&lt;sourceLocale&gt;.json</code> by default) and <code>missing</code>, what a message with no translation is: <code>error</code>, <code>warning</code> (the default) or <code>ignore</code>. Tags are BCP 47, catalogs are <code>.json</code> files inside the project, one for each language. Any other key is refused.",
+          "p2": "<code>xd extract-i18n</code> reads the templates of the components and the modules importing <code>@xaendar/i18n</code>, and writes the catalog of the source language:",
+          "p3": "The catalog is a JSON object of the id of each message and its text, sorted by id, in the format the extension reads: <code>{name}</code> placeholders, <code>&lt;N&gt;…&lt;/N&gt;</code> elements, <code>\\\\ \\{ \\} \\&lt;</code> as escapes and a plural or a select as one ICU message. The command never changes the catalogs of the other languages, unless <code>--clean</code> removes the translations of the messages the project no longer has.",
+          "p4": "Translate by copying the catalog of the source language to the file of the language and writing the texts, or hand translators XLIFF 2.0 files (<code>xd extract-i18n --format xliff</code> writes one for each language, with the meaning, the description and the places of each message as notes). The translation keeps the placeholders and the elements of the message:",
+          "p5": "<code>xd import-i18n</code> merges the XLIFF files a translator returns into the catalogs, after checking each translation (see <a href=\"/en/tools/cli\">the command line</a>). Then <code>xd build</code> builds the project once for each language, the source one and each key of <code>locales</code>, with the messages of its catalog written in the templates and in the code:",
+          "p6": "Each language is built as the project is built without i18n, into <code>dist/&lt;locale&gt;</code> and with the base <code>/&lt;locale&gt;/</code>; <code>dist/i18n.json</code> lists the languages. A project with no <code>i18n</code> section builds as before."
+        },
+        "checks": {
+          "title": "Missing and invalid translations",
+          "p1": "A message with no translation (absent or empty) keeps the text of the source and follows <code>missing</code>: a warning by default, an error with <code>error</code>, nothing with <code>ignore</code>, in <code>xd extract-i18n</code> and in the build alike:",
+          "p2": "A translation that does not fit its message is always an error, whatever <code>missing</code> says, in the extraction, in the import and in the build: a placeholder or an element the message does not have, one it has that the translation drops, a syntax error, a plural or a select that does not fit. The error names the file and the line of the id in the catalog:",
+          "p3": "Run the extraction in the continuous integration with <code>--check</code>: it writes nothing and fails when a catalog or an XLIFF file is out of date or a translation is wrong, so a message added in a template cannot reach the main branch without being extracted."
+        },
+        "develop": {
+          "title": "Developing and starting a project",
+          "p1": "<code>xd start</code> serves one language at a time, the source one unless <code>--locale</code> gives another, at <code>/</code> with no prefix: restart it to see another language. <code>xd new --i18n</code> starts a project built in English and Italian, with the section of <code>xaendar.json</code>, the dependency, two empty catalogs and a first message in the root template; with <code>--ssr</code> the generated <code>server.ts</code> serves the languages too."
+        },
+        "serving": {
+          "title": "Serving the languages",
+          "p1": "Each language is served under its prefix. <code>xd preview</code> and the <code>server.ts</code> of a project with SSR answer <code>/</code> with a <code>302</code> to the language of the <code>Accept-Language</code> header (the first the project is built in, by quality; a region falling back to its language, and the source language when nothing matches, with <code>Vary: Accept-Language</code>), <code>/it</code> with a redirect to <code>/it/</code> and any other path outside a language with a <code>404</code>.",
+          "p2": "<code>xd prerender</code> renders the routes of each language into its folder, each language in a process of its own. A static host does the same with its own rules: serve <code>dist/&lt;locale&gt;/client</code> at <code>/&lt;locale&gt;/</code> and redirect <code>/</code>. See <a href=\"/en/tools/ssr/deployment\">Build and deployment</a>."
+        },
+        "editor": {
+          "title": "In the editor",
+          "p1": "With the extension installed, the language service knows the messages. Catalogs are read from the <code>i18n</code> section of the nearest <code>xaendar.json</code> when a template is validated, cached by the time of the file, and a section or a catalog it cannot read is left out without an error (the commands say what is wrong):",
+          "li1": "<strong>Completions</strong>: <code>i18n</code> and <code>i18n.&lt;attribute&gt;</code> for the static attributes the element writes, the syntax of the value <code>meaning|description@@id</code>, and the branches of <code>@plural</code> and <code>@select</code>.",
+          "li2": "<strong>Hover</strong> on a marker or a block: the id, the message in the format of the catalog, the meaning and the description, the table of placeholders and the translation in each language of the project, or that it has none.",
+          "li3": "<strong>Go to definition</strong> on a message: the line of its id in the catalog of each language.",
+          "li4": "<strong>Diagnostics</strong>: a message with no translation as <code>missing</code> says, an invalid translation with its problem and language, an id used by two messages of the template, and a warning for a message with an explicit id whose text differs from the one of the source catalog. They look at the open template and the catalogs, not at the other templates of the project: <code>xd extract-i18n</code> reports the conflicts between files.",
+          "li5": "<strong>Colors</strong>: the markers and the keywords of the blocks, as semantic tokens.",
+          "p2": "A change to a catalog shows in the editor the next time the template is validated, which a change to the template triggers."
+        },
+        "limits": {
+          "title": "Limits",
+          "p1": "What the translation does not do yet:",
+          "li1": "A bundle holds one language: changing language means navigating to the prefix of another.",
+          "li2": "The runtime mode (one bundle, the language changing in place, catalogs loaded lazily) is planned for a later step.",
+          "li3": "The <code>hreflang</code> alternates and a sitemap listing every language are not written, and each language writes its own <code>_redirects</code>.",
+          "li4": "The dev server serves one language at a time, without a prefix.",
+          "li5": "Libraries are built in no language: a workspace builds them once, and <code>--locale</code> is for applications.",
+          "li6": "A plural or a select is a message of its own: not inside an <code>i18n</code> element, a branch or another block, and in code it is written with <code>pluralCategory</code>.",
+          "li7": "<code>msg</code> imported through a re-export of another module, or called as <code>ns['msg']</code>, is not found by the extraction."
+        },
+        "extensions": {
+          "title": "For authors of compiler extensions",
+          "p1": "The keywords of the blocks (<code>@plural</code>, <code>@select</code>, <code>@one</code>, <code>@other</code>…) belong to the extension that declares them, for the whole registry of a project: an extension cannot declare a keyword another one holds, and loading both is an error that names them. <code>@xaendar/i18n/compiler</code> exports what a tool needs to read messages (<a href=\"/en/reference/api/i18n/compiler/extractMessages\"><code>extractMessages</code></a>, <a href=\"/en/reference/api/i18n/compiler/checkTranslation\"><code>checkTranslation</code></a>, <a href=\"/en/reference/api/i18n/compiler/toXliff\"><code>toXliff</code></a>…)."
         }
       }
     },
@@ -6734,6 +6824,178 @@
     "Error: <li> applies @@portal at the top of a row of a @for, which moves the nodes of its rows when the items change: apply it to an element inside the row": {
       "cause": "An error in development: @@portal is applied to an element at the top of a row of a @for, which the @for would take back when the items change.",
       "fix": "Apply @@portal to an element inside the row."
+    },
+    "[Parser] <h1> is marked with i18n but holds no text: a message is a text, which interpolations and elements may be written in, e.g. <h1 i18n>Hello, { name() }!</h1>": {
+      "cause": "With @xaendar/i18n installed. An element with i18n whose content has no text besides whitespace: it is empty, or holds only interpolations and elements.",
+      "fix": "Write the text of the message, with the interpolations and the elements inside it, or remove i18n. To translate an attribute write i18n.title instead."
+    },
+    "[Parser] A message holds only text, interpolations and elements: a block, a @let, a @render or a <template> cannot be written inside <p>, marked with i18n. Mark the content of each branch apart, e.g. @if (done()) { <span i18n>Done</span> }": {
+      "cause": "With @xaendar/i18n installed. An element with i18n holding, at any depth, a block (@if, @for, @switch, @defer…), a @let, a @render or a <template>: the translation of the message could not move it.",
+      "fix": "Mark the content of each branch with i18n apart, or write the text in the message and the block around the element."
+    },
+    "[Parser] <b> cannot be marked with i18n inside the message of <p>: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only": {
+      "cause": "With @xaendar/i18n installed. An element nested in a message carrying i18n or i18n.<attribute> has its own marker, or applies a structural directive.",
+      "fix": "Mark the outer element only, or mark each element apart."
+    },
+    "[Parser] i18n.title marks the attribute title, which <button> does not write: add a static title=\"…\", the text of the message, e.g. <button i18n.title title=\"Close\">": {
+      "cause": "With @xaendar/i18n installed. i18n.<attribute> on an element that writes no static attribute with that name, or writes it bound to an expression or without a value. A branch of a conditional binding does not count.",
+      "fix": "Write the attribute statically with its text, title=\"Close\"."
+    },
+    "[Parser] \"a b\" is not a valid id of a message: write the id after @@ with letters, digits and _ . : - only, e.g. i18n=\"Greeting of the home page@@home.greeting\"": {
+      "cause": "With @xaendar/i18n installed. The text after the last @@ of the value of i18n (or of the second parameter of a @plural, or the id option of msg) holds a character other than letters, digits, _, ., : and -.",
+      "fix": "Use an id made of those characters, or leave it out: the id is then a hash of the text."
+    },
+    "[Parser] Attribute \"i18n\" is written more than once on <h1>": {
+      "cause": "With @xaendar/i18n installed. i18n (or the same i18n.<attribute>, in any case) written twice on an element.",
+      "fix": "Write each marker once, with the whole value meaning|description@@id."
+    },
+    "[Parser] i18n on <h1> must be static, e.g. i18n=\"description@@id\": the message is the text of the template, a bound value is not known when it is compiled": {
+      "cause": "With @xaendar/i18n installed. The value of i18n or i18n.<attribute> is bound to an expression, as i18n=\"{ x }\": the message is the text of the template, not known when a bound value would be computed.",
+      "fix": "Write the value as a static text."
+    },
+    "[Parser] i18n of <h1> cannot be written by a branch: a message is written as a static attribute of the element, e.g. <h1 i18n=\"description\">": {
+      "cause": "With @xaendar/i18n installed. i18n or i18n.<attribute> inside a conditional binding of the tag, nested ones too.",
+      "fix": "Write it among the attributes of the tag, outside the conditional bindings."
+    },
+    "[Parser] A <template> cannot be marked with i18n: a message is the content of an element, or one of its static attributes. Mark the elements inside the template, e.g. <h1 i18n>…</h1>": {
+      "cause": "With @xaendar/i18n installed. i18n or i18n.<attribute> on a <template>, a standard one or one declaring a template.",
+      "fix": "Mark the elements in its content."
+    },
+    "[Parser] \"I18N\" is read by the parser of the browser in lower case, and a template names i18n so: write i18n": {
+      "cause": "With @xaendar/i18n installed. i18n or i18n.<attribute> written with upper-case letters, as class, style, part and attr. are read in lower case too.",
+      "fix": "Write it in lower case."
+    },
+    "[Parser] A @plural needs its @other: write @other { … } between its braces": {
+      "cause": "With @xaendar/i18n installed. A @plural or a @select with no @other, the form of any value the other branches do not cover. Each category (@zero, @one, @two, @few, @many) is also written once.",
+      "fix": "Write @other { … } among the branches."
+    },
+    "[Parser] A @case of a @plural takes a number written as it is, an integer or a decimal: write @case (0) { … }. To select on a text, write a @select": {
+      "cause": "With @xaendar/i18n installed. The @case of a @plural holds a text, a name, a sign or any expression (the catalog writes it as =0); a @case of a @select holding a number is the same mistake the other way, and one with two values is an error.",
+      "fix": "Write one number, or one quoted key, per @case: a @plural selects on a number, a @select on a text."
+    },
+    "[Parser] \"a b\" is not a valid key of a @select: the message of the catalogs writes it as it is, so write letters, digits, _ and - only, e.g. @case ('female') { … }": {
+      "cause": "With @xaendar/i18n installed. The key of a @case of a @select holds a character other than letters, digits, _ and -.",
+      "fix": "Write a key of these characters, and map the value to it in the component."
+    },
+    "[Parser] @case (1.0) is written twice in this @plural: write it once, as the first one is the one that is rendered": {
+      "cause": "With @xaendar/i18n installed. Two @case of a @plural with the same number (1 and 1.0 are one), or of a @select with the same key.",
+      "fix": "Keep one of them."
+    },
+    "[Parser] The second parameter of a @plural is the i18n value of its message, a text between quotes: write @plural (count, 'cart items|shown in the header@@cart.header') { … }": {
+      "cause": "With @xaendar/i18n installed. A second parameter that is not a string literal (a name, a template literal, a concatenation): the value is static, as the one of i18n. A third parameter is an error too.",
+      "fix": "Write the value between quotes, meaning|description@@id, each part optional."
+    },
+    "[Parser] A @select has no @one: its branches are @case, @other, e.g. @select (value) { @case … }": {
+      "cause": "With @xaendar/i18n installed. A branch the block does not declare: a plural category (@zero, @one, @two, @few, @many) in a @select. Between the braces only the branches are written, each with its own braces; a branch outside its block, or a @case stacked on another, is an error too.",
+      "fix": "Use the branches of the block, each one with its braces: one @case per value."
+    },
+    "[Parser] A message holds only text, interpolations and elements: a @plural cannot be written inside a branch of a @plural. A @plural is a message of its own, its branches holding the whole text: write it around the elements, e.g. @plural (count()) { @one { One <b>item</b> } @other { { count() } <b>items</b> } }": {
+      "cause": "With @xaendar/i18n installed. A @plural or a @select inside the content of an element marked with i18n, or inside a branch of another one; or a block, a @let, a @render or a <template> inside a branch, or an element with i18n or a structural directive.",
+      "fix": "Write the whole text in each branch, the elements inside it, and the condition around the block."
+    },
+    "Type '\"other\"' is not comparable to type '\"female\" | \"male\"'.": {
+      "cause": "With @xaendar/i18n installed. The value a @plural selects on is not a number, null or undefined, or the one of a @select is not a string, null or undefined (TypeScript words it Type 'string' does not satisfy the expected type 'number'.). A @case of a @select whose key no value of a union of texts can be is this error, reported on the @case.",
+      "fix": "Convert the value (Number(x), a text of the model), or remove the @case no value reaches."
+    },
+    "[Transform] No translation of the message \"greeting\" in the catalog of \"it\": Add \"greeting\": \"Hello, {INTERPOLATION}!\" to it, translated": {
+      "cause": "With @xaendar/i18n installed. With the i18n option of the plugin, a message marked with i18n, i18n.<attribute>, @plural or @select has no entry (or an empty one) in the catalog, and missing is error. With warning (the default) the build goes on, the text of the template stays and the message is a warning; with ignore nothing is said.",
+      "fix": "Add the id with its translation to the catalog, or set missing to warning or ignore."
+    },
+    "[Transform] The translation of the message \"greeting\" in the catalog of \"it\" is not valid: - <problem> (column 5) …": {
+      "cause": "With @xaendar/i18n installed. The translation does not fit its message: a placeholder or element it does not have, one it drops, a syntax error in the format of the catalogs, or a plural or select that does not fit. The error lists every problem, then the message and its translation. It is always an error, whatever missing says.",
+      "fix": "Correct what each problem says, and keep the placeholders and the elements of the message: a translation moves them, it never adds or drops one."
+    },
+    "[Transform] The translation of the message \"greeting\" is a text in the catalog of \"it\": write it as one, \"greeting\": \"Hello\"": {
+      "cause": "With @xaendar/i18n installed. The catalog holds a value that is not a string for the id (a number, an object).",
+      "fix": "Write the translation as a text."
+    },
+    "[Transform] @xaendar/i18n reads no option \"lang\": its options are locale, catalog, missing, as in { locale: 'it', catalog: { greeting: 'Ciao, {INTERPOLATION}!' }, missing: 'warning' }": {
+      "cause": "With @xaendar/i18n installed. The options of the extension are not an object, name an option it does not read, give a locale that is no BCP 47 tag, a catalog that is no object of texts by id, or a missing other than error, warning and ignore.",
+      "fix": "Write the options as the message shows: locale, catalog, missing."
+    },
+    "msg marks the text of a template literal, as a tag: write msg`Hello, ${name}!` or msg({ id: 'greeting' })`Hello, ${name}!`, never call it with a string nor use it as a value": {
+      "cause": "With @xaendar/i18n installed. A module imports msg and uses it as a function of a string (msg('Hello')), as a value (const t = msg) or with no text. The build reads the messages of the code without running it.",
+      "fix": "Write the text as a template literal: msg`Hello, ${name}!`."
+    },
+    "A msg has no text to translate: write the words of the message in its template literal, e.g. msg`Hello, ${name}!`; a template literal of an interpolation only is the value itself": {
+      "cause": "With @xaendar/i18n installed. A msg whose template literal has only interpolations, or nothing: there is nothing to translate.",
+      "fix": "Write the words of the message around the interpolations, or use the value alone."
+    },
+    "A msg is written inside the interpolation of another: its text is part of the message of the outer one. Write the inner message in a variable first: const unit = msg`km`; msg`${unit}`": {
+      "cause": "With @xaendar/i18n installed. A msg inside the ${…} of another msg.",
+      "fix": "Write the inner message in a variable first, as the error says."
+    },
+    "The option id of msg is a text written in the code, 'like this', not a variable or an expression: the build reads it without running the code, as in msg({ id: 'greeting' })`Hello": {
+      "cause": "With @xaendar/i18n installed. The options of msg (id, meaning, description) are read without running the code: each must be a string literal, in an object literal with no spread, shorthand, method or computed name. An unknown option, one written twice and an empty id are errors of the same kind.",
+      "fix": "Write the option as a text in the code."
+    },
+    "No translation of the message \"greeting\" in the catalog of \"it\": its text stays the one of the code. Add \"greeting\": \"Hello\" to it, translated": {
+      "cause": "With @xaendar/i18n installed. The catalog of the i18n option has no translation for a message of the code: a warning by default, an error with missing: 'error'; the text of the code stays. An invalid translation of a message of the code is always an error.",
+      "fix": "Add the translation to the catalog, with the same placeholders ({name}) as the message, or choose another missing."
+    },
+    "The i18n option of the plugin needs the package @xaendar/i18n, whose compiler extension writes the translations: add it to the dependencies of the project, npm install @xaendar/i18n": {
+      "cause": "The i18n option of xaendarPlugin() ({ locale, catalog, missing }) in a project that does not load the compiler extension of @xaendar/i18n: it is not in the dependencies of its package.json.",
+      "fix": "Install @xaendar/i18n, or remove the option."
+    },
+    "The i18n option of the plugin has the locale \"x y\", which is not a language tag": {
+      "cause": "The i18n option of xaendarPlugin() with a locale that is not a BCP 47 tag, in a project driving Vite directly (xd build passes the canonical tag of xaendar.json).",
+      "fix": "Give a tag such as it or pt-BR."
+    },
+    "✖  Invalid i18n.locales[\"it\"] in <path>: expected a path inside the folder of the project, as \"locale/messages.it.json\", not \"../it.json\".": {
+      "cause": "The i18n section of xaendar.json holds something wrong, checked before any command reads the file: a key of locales that is not a language tag, is the source language or is written twice once canonical (pt-br and pt-BR), a catalog that is not a .json path inside the project, two languages sharing a file, a missing that is not error, warning or ignore, or an unknown key.",
+      "fix": "\"i18n\": { \"sourceLocale\": \"en\", \"locales\": { \"it\": \"locale/messages.it.json\" } }: a valid tag, different from sourceLocale, and a file of its own for each language."
+    },
+    "✖  <path>/xaendar.json has no i18n section: add { \"i18n\": { \"sourceLocale\": \"en\", \"locales\": { \"it\": \"locale/messages.it.json\" } } }.": {
+      "cause": "xd extract-i18n or xd import-i18n in a project whose xaendar.json has no i18n section.",
+      "fix": "Add the section with the language of the messages and the catalog of each language to translate into."
+    },
+    "✖  @xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with \"npm install @xaendar/i18n\".": {
+      "cause": "xd extract-i18n or xd import-i18n in a project that does not depend on @xaendar/i18n: the CLI loads the compiler extension of the project, it has no copy of its own.",
+      "fix": "Install the package, from the folder of the project (or of the workspace), and run the command again."
+    },
+    "✖  <file> is not a catalog: expected a JSON object of the id of each message and its translation, as { \"home.title\": \"Ciao\" }.": {
+      "cause": "A catalog of i18n (the source one or the one of a language) that is not JSON, is not an object, or holds a translation that is not a string. A catalog that does not exist yet is an empty one.",
+      "fix": "Write it as an object of strings, or delete the file so that xd extract-i18n writes it again."
+    },
+    "<file>:<line>: error: The translation of \"home.title\" is not valid (unknown-placeholder, column 8): …": {
+      "cause": "xd extract-i18n (or xd import-i18n, which then leaves the translation out) found a translation that does not match its message. It is always an error, whatever missing says; the line is the one of the id in the catalog.",
+      "fix": "Correct the translation as the message says."
+    },
+    "<file>: warning: No translation of \"home.title\": Hello, {user_name}!": {
+      "cause": "The catalog of a language has no translation (absent or empty) for a message of the project: a warning, an error with \"missing\": \"error\" in the i18n section, nothing with \"ignore\". Also \"old\" is no longer a message of the project: a translation of a message the project does not have any more.",
+      "fix": "Translate the message; remove the old ones with xd extract-i18n --clean."
+    },
+    "✖  2 errors: nothing was written, since the catalog would miss messages": {
+      "cause": "xd extract-i18n could not read a template or a module (a template error, a msg misused, a marker that is not valid), or two different messages share an id: printed above as <file>:<line>: error: …. Nothing is written, and --clean removes nothing, so that no translation is lost.",
+      "fix": "Fix what is printed above, or give the messages of the clash different ids."
+    },
+    "<file>: error: Out of date: run xd extract-i18n to update it": {
+      "cause": "xd extract-i18n --check (which writes nothing) found the catalog of the source language, an XLIFF file or, with --clean, a catalog holding translations of messages the project no longer has, different from what the command would write. Exit code 1.",
+      "fix": "Run the command without --check, and commit the files."
+    },
+    "<file>: error: \"xx\" is not one of the languages of the project (it, pt-BR): add it to i18n.locales of xaendar.json, or give another language with --locale": {
+      "cause": "xd import-i18n of a file whose trgLang is not a key of locales. Also reported with the file: a file with no valid trgLang, one that is not XLIFF 2.0 (a 1.2 file says so), an id that is not a message of the project (skipped) and a source text that changed since the export (a warning).",
+      "fix": "Add the language to locales, or pass --locale it; ask for XLIFF 2.0 files."
+    },
+    "✖  --locale de: de is not a language of the project, whose xaendar.json builds en, it.": {
+      "cause": "xd build, xd prerender or xd start with a --locale that is neither the sourceLocale nor a key of locales of the i18n section (the tag is read in any case). Nothing is built.",
+      "fix": "Give one of the languages listed, or add the language to locales."
+    },
+    "✖  --locale it: xaendar.json has no i18n section, so the project is built in no language: add { \"i18n\": { \"sourceLocale\": \"en\", \"locales\": { \"it\": \"locale/messages.it.json\" } } }.": {
+      "cause": "--locale given to xd build, xd prerender or xd start in a project without the i18n section.",
+      "fix": "Add the section, or leave --locale out."
+    },
+    "✖  --locale it builds a project in one of its languages: the libraries of a workspace are built in none.": {
+      "cause": "xd build --locale it in a workspace (libs in xaendar.json): a library is built once, whatever the languages of an application.",
+      "fix": "Build the libraries without --locale."
+    },
+    "✖  The folder of the build, <path>, is the project or outside of it: with i18n each language is built into its own folder in it, give build.outDir of vite.config.ts a folder of the project, as dist.": {
+      "cause": "A project with the i18n section whose build folder is the project itself or outside of it: each language is built into <folder>/<locale>, which would write into the project. With ssr, the folders of the build of the browser and of the server must share a folder of the project.",
+      "fix": "Use folders of a common folder of the project, as dist/client and dist/server (the defaults of xd new --ssr)."
+    },
+    "✖  The base of the project, \"./\", is relative: with i18n each language is served below its own path, give base of vite.config.ts a path (/) or a URL.": {
+      "cause": "A project with the i18n section whose base of vite.config.ts is relative (\"./\", empty): the base of each language is the one of the project followed by its tag, which needs a path or a URL.",
+      "fix": "Set base: '/' (or the path or URL the application is served from)."
     }
   }
 }

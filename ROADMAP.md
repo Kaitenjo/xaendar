@@ -319,7 +319,7 @@ handled with SSR, type-checking of the parameters of each message by the languag
 - `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
   `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
 
-**Steps.** (Steps 1 to 7 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension; the build-time translation of the templates and of `msg` in code; `xd extract-i18n` and `xd import-i18n`, with the `i18n` section of `xaendar.json`; one build per locale, with `xd start --locale`, `lang`/`dir`, prerender, `server.ts`, `xd preview` and `xd new --i18n`. The i18n guide page waits for step 9.)
+**Steps.** (Steps 1 to 7 and 9 are done, 8 is pending (see "Runtime mode (step 8): design notes" below): `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension; the build-time translation of the templates and of `msg` in code; `xd extract-i18n` and `xd import-i18n`, with the `i18n` section of `xaendar.json`; one build per locale, with `xd start --locale`, `lang`/`dir`, prerender, `server.ts`, `xd preview` and `xd new --i18n`; and the language service, the guide Internationalization, the API page of `@xaendar/i18n/compiler`, the error entries and the plugin of step 9.)
 
 1. ~~`@xaendar/i18n` with the formatters and the `locale` signal~~ (useful before any translation).
 2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~ (done in the compiler, moved into `@xaendar/i18n/compiler` by step 3(d))
@@ -334,8 +334,8 @@ handled with SSR, type-checking of the parameters of each message by the languag
    prerender and `server.ts` per locale, `xd new --i18n`.~~ (done, see "Step 7: done" below)
 8. Runtime mode: bindings reading `locale`, precompiled catalogs loaded lazily, the locale of each request on the
    server (URL prefix or `Accept-Language`) and its catalog transferred before hydration.
-9. Language service (completions, diagnostics of placeholders, hover with the id), the guide page and the API pages,
-   the plugin.
+9. ~~Language service (completions, diagnostics of placeholders, hover with the id), the guide page and the API pages,
+   the plugin.~~ (done, see "Step 9: done" below)
 
 **Step 3: the extensible compiler (decided with the owner).** Whoever does not use `@xaendar/i18n` gets none of its
 syntax: no `@plural`, no `@select`, `i18n` an ordinary attribute name. So the compiler takes extensions, and the
@@ -442,8 +442,8 @@ all its stages.
   CLI and build guides and in the language service one. The Claude plugin has `references/compiler-extensions.md`, the
   errors of loading in `errors/build.md`, `@xaendar/i18n/compiler` in `api/i18n.md` and a check of the reviewer. The rules
   (`compiler.md` is the one describing extensions; the others link to it) and the changelog (one fragment for the mechanism,
-  one for the `i18n` attribute) are updated. Left out for step 9: the i18n guide page, the i18n entries of the error
-  encyclopedia of the site, and the API page of `@xaendar/i18n/compiler`.
+  one for the `i18n` attribute) are updated. The i18n guide page, the i18n entries of the error
+  encyclopedia of the site and the API page of `@xaendar/i18n/compiler` were left for step 9, which did them.
 
 **Step 6: done.** `xd extract-i18n [--format json|xliff] [--check] [--clean]` and `xd import-i18n <file.xlf>... [--locale <tag>]`
 in `@xaendar/cli`, and the `i18n` section of `xaendar.json`: `sourceLocale` (required), `locales` (language → catalog, a
@@ -460,8 +460,8 @@ written (a catalog missing messages would drop translations). It then writes the
 `xd:icu`, the meaning, description and places as notes) per language for the translators, and `import-i18n` merges them
 back after `checkTranslation`. The CLI loads the `@xaendar/i18n/compiler` the project installed (optional peer, no static
 dependency). Docs: the CLI page of the site (en/it), the rules of `cli` and `i18n`, the plugin (`SKILL.md`, `api/i18n.md`,
-`errors/build.md`) and a changelog fragment. Left out: the error entries of the site and the i18n guide (step 9), the
-JSON schema of `xaendar.json` and the language-core readers of the section.
+`errors/build.md`) and a changelog fragment. Left out: the error entries of the site and the i18n guide (done in step 9), the
+JSON schema of `xaendar.json` (never written: see step 9) and the language-core readers of the section (step 9 reads it in `@xaendar/i18n/compiler`).
 
 **Step 7: done.** A project with an `i18n` section in `xaendar.json` builds one bundle per locale (the source one and every
 key of `locales`). `xd build` plans them (`planLocaleBuilds`): the common folder of Vite's `outDir` and `ssr.outDir`
@@ -487,9 +487,71 @@ keeps everything else of the generated server (files, prerendered pages, headers
 (with `--ssr` and `--routing`) writes the section (`en`, `it`), `@xaendar/i18n`, the two empty catalogs and a root template
 with an `i18n` heading and a `@plural`. Docs: the CLI and SSR deployment pages of the site (en/it), the API of
 `negotiateLocale`, the rules of `cli`, `build-tools`, `i18n`, `ssr` and `common`, the plugin and a changelog fragment.
-Left out: `hreflang` alternates and a sitemap per locale, the i18n guide and the site's error entries (step 9), the
+Left out: `hreflang` alternates and a sitemap per locale, the i18n guide and the site's error entries (done in step 9), the
 runtime mode (8: a build per locale means a `locale` that never changes once loaded), `_redirects` of the whole site (each
 locale writes its own, in its client folder), the dev server serving several prefixes.
+
+**Step 9: done.** The language service, the guide, the API page, the error entries and the plugin of item 4; item 4 stays
+open for step 8.
+
+- *Extension API (generic, `compiler.md`).* Three gaps forced additions to `CompilerExtension.editor`, none naming i18n:
+  `element` (`hover`, `definition`, `semanticTokens` for the elements holding the data `element.attributes` took, which
+  are no extension nodes), `attributes` (names while an attribute is typed on any element, values between the quotes of
+  one: `{ name, detail?, insert?, retrigger? }`) and `diagnostics` (`{ span, message, severity }` of a template that
+  compiles); the contexts carry the `registry`; the lexer helpers `getTagAttributes` and `getAttributeValueContext`
+  serve the completions. `language-core` asks them (`askExtensionElements`, `getExtensionDiagnostics`,
+  `getTemplateAttributeValueCompletions`) and the language server gives them the error reporter; neither knows i18n.
+- *Language service of the messages* (all in `@xaendar/i18n/compiler`): completions of `i18n`, `i18n.<attribute>` (for the
+  static attributes of the element) and the syntax of the value, the branches of `@plural`/`@select` still offered once;
+  hover (id, message, meaning, description, placeholders, the translation in each language read from the catalogs,
+  cached by mtime, omitted when unreadable); definition (the key of the id in the catalogs); semantic tokens
+  (`decorator` for the markers and the block keywords); diagnostics (a message with no translation as `missing` says,
+  only with the section and the catalog; an invalid translation with its problem, column and language; two messages of
+  the template with one id; a warning when an explicit id's text differs from the source catalog). The conflicts are
+  limited to the open template and the source catalog: the other templates are not parsed per keystroke
+  (`xd extract-i18n` reports them). The catalogs are read when a template is validated, never watched: a change to a
+  catalog shows at the next validation.
+- *The `i18n` section for the editor*: `readProjectI18n` in `@xaendar/i18n/compiler`, a minimal copy of the CLI's
+  validation (the CLI loads the package, language-core cannot depend on the CLI), with an agreement spec in the CLI
+  that runs both over every kind of mistake. No JSON schema of `xaendar.json`: the repository has no schema mechanism
+  for it (`$schema` is only accepted), so none was added.
+- *Guide* `tools/internationalization` (en, it): why and when, the markers, plurals and selects, `msg`, the formatters
+  and `locale`, the workflow, missing and invalid translations, `xd start --locale` and `xd new --i18n`, serving per
+  locale, the editor, the limits, and a note for extension authors. Its files are in
+  `src/docs/src/snippets/tools/internationalization` and `packages/cli/src/guide/internationalization-guide.spec.ts`
+  builds a project from them (`xd extract-i18n`, its output, the XLIFF, the translated templates).
+- *Error encyclopedia*: 43 entries (the `i18n` errors of the parser, the type check, the transform, `msg`, the plugin and
+  the CLI), each with its page, the guide (the encyclopedia points to a page, with no anchors).
+- *API pages*: `@xaendar/i18n` was complete (`pluralCategory`, `MsgOptions`, `FormatOptions`; the symbols link to the guide);
+  `@xaendar/i18n/compiler` is documented as a package of its own (`api.data.ts`, `i18n-compiler.data.ts`, its exports
+  except the default one), as `@xaendar/router/testing` is, since it is the public surface tools read messages with;
+  `@xaendar/compiler/extension` and `/testing` stay documented by the guide Writing a compiler extension (`compiler` is not
+  a documented package); `negotiateLocale` has its page in `@xaendar/common`.
+- *Plugin*: `references/i18n.md` (workflow, syntax, configuration, editor, limits), linked from `SKILL.md`, whose i18n
+  bits now point to it; the reviewer checks the pitfalls of a project with i18n; `server.cjs` rebuilt.
+
+**Runtime mode (step 8): design notes.** Facts from the code, no decisions.
+
+- The `locale` signal is module state (`chosen` in `utils/locale`): a server rendering several locales at once shares one
+  value, so the locale the formatters, `pluralCategory` and the translated bindings read would have to come from a
+  per-request context. Today a bundle holds one locale and `__XAENDAR_I18N__` gives the server its value (it has no
+  `document`).
+- Two locale bundles cannot share a process: the server DOM (`@xaendar/ssr/dom`) keeps a registry of custom elements that
+  throws on a tag defined twice, which is why `server.ts` runs each locale in a worker thread and `xd prerender` in a
+  process of its own. A runtime mode renders every locale from one bundle, so it does not need that.
+- The router reads the `<base href>` of the page, not Vite's `base`, and the build writes `<base>/<locale>/` into it: a
+  single bundle serving `/it/` and `/en/` would need the prefix to come from the request (the base of `renderPage`) or from
+  the route, and the links the router writes (`href`, `@@routerLink`) follow that base.
+- The transform rewrites the AST of a template with the catalog of one locale (`buildTranslationNodes`: text, copies of the
+  original interpolations and elements with translated children, the branches of a plural by the labels of the
+  translation), so the generated code holds plain nodes. A message with nested elements is a tree the translation
+  reorders: its elements keep their attributes, bindings and listeners as the template wrote them and each
+  interpolation is a binding of its own, so what the transform would have to emit for such a message is a way to build
+  those nodes in the order a catalog message gives, at runtime, which the translated AST gives today at build time.
+  `@plural` already reads the `locale` signal when the build gives it no locale (`declareBlockSelector`), so the plural
+  categories would follow it.
+- `msg` is replaced by a template literal in each build, and the catalog format (`parseMessage`, `checkTranslation`) lives
+  in `@xaendar/i18n/compiler`, an entry for Node that the main entry never imports: nothing of it runs in the browser today.
 
 **Step 4: done.** `@xaendar/i18n/compiler` adds the blocks `@plural` and `@select`, which are one message each, their
 branches the forms of the text, and which exist only for a project depending on the package (without it they are an
@@ -509,8 +571,8 @@ rendered as a `@switch` (`_switch`, same markers, adopted on hydration, an uncha
 `{cart_count, plural, =0 {…} one {…} other {{cart_count} items, <1>{cart_total}</1>}}`, the selector the first placeholder
 (named as an interpolation), the elements numbered from 1 through the whole message in canonical order, the id the `@@id`
 of the second parameter else the digest of the meaning and the text. Left to the steps after: a `#` is plain text in a
-branch (never the count: step 5 writes `{count}`); hover, definition and semantic tokens of the blocks are step 9 (the
-completions, the snippets and the formatting are done). The compiler API grew for it (see `compiler.md`): blocks of branches
+branch (never the count: step 5 writes `{count}`); hover, definition and semantic tokens of the blocks were left for step 9, which did them (the
+completions, the snippets and the formatting were done). The compiler API grew for it (see `compiler.md`): blocks of branches
 (`body: 'branches'`, `@case` declared as a branch), branches shared by several blocks, editor contexts `{ inside }`,
 `kinds` on runtime imports, `describeBranch` for extension nodes. Keywords are global to a registry, so another extension
 cannot declare `@one`, `@other`, `@few`…

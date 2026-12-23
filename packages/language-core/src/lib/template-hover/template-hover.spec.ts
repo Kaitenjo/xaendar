@@ -2,6 +2,7 @@ import { createRegistry, defineExtension } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
 import type { LanguageService, QuickInfo } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createAuditExtension } from '../testing/audit-extension/audit-extension.utils';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
@@ -230,5 +231,34 @@ describe('getTemplateHover with the hover of a compiler extension', () => {
 
     expect(getTemplateHover(extension!, source.indexOf('@shout') + 1, report)).toBeUndefined();
     expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/fake', 'editor.hover');
+  }, TIMEOUT);
+});
+
+describe('getTemplateHover with the hover of the elements of a compiler extension', () => {
+  const source = '<b audit="save"><i audit="inner">x</i></b><u>none</u>';
+  const hover = vi.fn((element: { tagName: string }, { offset }: { offset: number }) => ({ contents: `${element.tagName}:${offset}`, span: { start: 0, end: 3 } }));
+
+  it('asks the extension where the compiler has nothing to show, for the elements holding its data, the innermost first', async () => {
+    const { analysis } = await project.analyze(source, createRegistry([createAuditExtension({ element: { hover } })]));
+    const inner = source.indexOf('inner') + 1;
+
+    expect(getTemplateHover(analysis!, inner)).toEqual({ contents: `i:${inner}`, span: { start: 0, end: 3 } });
+    expect(getTemplateHover(analysis!, 2)?.contents).toBe('b:2');
+    expect(getTemplateHover(analysis!, source.indexOf('none'))).toBeUndefined();
+  }, TIMEOUT);
+
+  it('goes on with the next element when the innermost answers nothing, and reports the error of an extension', async () => {
+    const answers = vi.fn((element: { tagName: string }) => { if (element.tagName === 'i') { throw new Error('broken'); } return { contents: 'outer', span: { start: 0, end: 3 } }; });
+    const { analysis } = await project.analyze(source, createRegistry([createAuditExtension({ element: { hover: answers } })]));
+    const report = vi.fn();
+
+    expect(getTemplateHover(analysis!, source.indexOf('inner') + 1, report)?.contents).toBe('outer');
+    expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/audit', 'editor.element.hover');
+  }, TIMEOUT);
+
+  it('shows nothing when the extension gives no function for the elements', async () => {
+    const { analysis } = await project.analyze(source, createRegistry([createAuditExtension({})]));
+
+    expect(getTemplateHover(analysis!, 2)).toBeUndefined();
   }, TIMEOUT);
 });

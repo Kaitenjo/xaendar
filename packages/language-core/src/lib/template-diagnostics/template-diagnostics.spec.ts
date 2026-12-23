@@ -2,8 +2,9 @@ import { createRegistry } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
 import { i18nExtension } from '@xaendar/i18n/compiler';
 import { createSourceFile, type Diagnostic, DiagnosticCategory, type LanguageService, ScriptTarget } from 'typescript';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { analyzeTemplate } from '../template-analysis/template-analysis';
+import { createAuditExtension } from '../testing/audit-extension/audit-extension.utils';
 import { COUNTER_FIXTURE, createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import type { TemplateAnalysisResult } from '../types/template-analysis-result.type';
@@ -1290,5 +1291,62 @@ describe('getTemplateDiagnostics of the syntax of a compiler extension', () => {
 
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0].category).toBe(DiagnosticCategory.Error);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics with the diagnostics of a compiler extension', () => {
+  const source = '<b audit="x">y</b>';
+  const diagnostics = vi.fn(() => [{ span: { start: 3, end: 8 }, message: 'audit is unknown', severity: 'warning' as const }, { span: { start: 0, end: 2 }, message: 'no audit here', severity: 'error' as const }]);
+
+  it('adds the problems the extensions find in a template that compiles, after the others', async () => {
+    const result = await project.analyze(source, createRegistry([createAuditExtension({ diagnostics })]));
+
+    expect(getTemplateDiagnostics(result).map(({ span, message, category }) => [source.slice(span.start, span.end), message, category])).toEqual([
+      ['audit', 'audit is unknown', DiagnosticCategory.Warning],
+      ['<b', 'no audit here', DiagnosticCategory.Error]
+    ]);
+    expect(diagnostics).toHaveBeenCalledWith(expect.objectContaining({ source, ast: result.ast, registry: result.registry }));
+  }, TIMEOUT);
+
+  it('adds none to a template that does not compile, and reports the error of an extension, which adds none either', async () => {
+    const report = vi.fn();
+    const broken = await project.analyze('<b audit="x">', createRegistry([createAuditExtension({ diagnostics })]));
+    const failing = await project.analyze(source, createRegistry([createAuditExtension({ diagnostics: () => { throw new Error('broken'); } })]));
+
+    expect(getTemplateDiagnostics(broken).map(({ message }) => message)).not.toContain('audit is unknown');
+    expect(getTemplateDiagnostics(failing, report)).toEqual([]);
+    expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/audit', 'editor.diagnostics');
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of the translations of the messages', () => {
+  const registry = createRegistry([i18nExtension]);
+  const source = '<h1 i18n="@@home.title">Hello, { title }!</h1><p i18n="@@home.body">Welcome</p>';
+  let translated: FixtureProject;
+
+  beforeAll(() => {
+    translated = createFixtureProject();
+    translated.write('xaendar.json', JSON.stringify({ i18n: { sourceLocale: 'en', locales: { it: 'locale/it.json' }, missing: 'error' } }));
+    translated.write('locale/it.json', JSON.stringify({ 'home.title': 'Ciao, {nome}!' }));
+  });
+
+  afterAll(() => {
+    translated.dispose();
+  });
+
+  it('reports the translations the catalogs of the project lack or hold wrong, on the messages of the template', async () => {
+    const result = await translated.analyze(source, registry);
+    const found = getTemplateDiagnostics(result).map(({ span, message, category }): [string, string, DiagnosticCategory] => [source.slice(span.start, span.end), message, category]);
+
+    expect(found).toEqual([
+      ['i18n="@@home.title"', expect.stringMatching(/^The translation of "home.title" in it is not valid \(unknown-placeholder, column 7\)/), DiagnosticCategory.Error],
+      ['i18n="@@home.title"', expect.stringMatching(/^The translation of "home.title" in it is not valid \(missing-placeholder\)/), DiagnosticCategory.Error],
+      ['i18n="@@home.body"', 'No translation of "home.body" in it: Welcome', DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+
+  it('reports nothing without the extension, which does not know the markers, or without the i18n section', async () => {
+    expect(getTemplateDiagnostics(await translated.analyze('<h1>Hi</h1>', registry))).toEqual([]);
+    expect((await diagnose(source)).filter(([, message]) => message.startsWith('No translation'))).toEqual([]);
   }, TIMEOUT);
 });
