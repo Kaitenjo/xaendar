@@ -42,6 +42,15 @@ describe('writeLocaleHtml', () => {
     expect(writeLocaleHtml('<html><head></head></html>', IT)).toBe('<html lang="it" dir="ltr"><head></head></html>');
   });
 
+  it('writes the preload of the catalog before the first module script, else first in the head', () => {
+    const options = { ...IT, base: '/it/', preload: '/assets/messages-it-x.js' };
+    const link = '<link rel="modulepreload" crossorigin href="/assets/messages-it-x.js">';
+
+    expect(writeLocaleHtml('<html><head><script>a</script><script type="module" src="/a.js"></script></head></html>', options)).toBe(`<html lang="it" dir="ltr"><head><base href="/it/"><script>a</script>${link}<script type="module" src="/a.js"></script></head></html>`);
+    expect(writeLocaleHtml('<html><head><title>x</title></head></html>', options)).toBe(`<html lang="it" dir="ltr"><head><base href="/it/">${link}<title>x</title></head></html>`);
+    expect(writeLocaleHtml('<div></div>', options)).toBe('<div></div>');
+  });
+
   it('leaves out what the page has no element for', () => {
     expect(writeLocaleHtml('<div>x</div>', { ...IT, base: '/it/' })).toBe('<div>x</div>');
     expect(writeLocaleHtml('<html><body></body></html>', { ...IT, base: '/it/' })).toBe('<html lang="it" dir="ltr"><body></body></html>');

@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { existsSync, statSync } from 'node:fs';
-import { extname, join, resolve } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import { negotiateLocale } from '@xaendar/common';
 
 /**
@@ -33,6 +33,11 @@ export type PreviewLocalesOptions = {
    * preview does for a project without `i18n`.
    */
   readonly fallback: boolean;
+  /**
+   * Whether the languages share the files of the folder holding them (the mode `runtime`): the path of one of its files is
+   * then left to the preview, no language naming it.
+   */
+  readonly shared?: boolean;
 };
 
 /**
@@ -46,7 +51,7 @@ export type PreviewLocalesOptions = {
  * @returns The middleware.
  */
 export function previewLocales(options: PreviewLocalesOptions): (request: IncomingMessage, response: ServerResponse, next: () => void) => void {
-  const { base, locales, sourceLocale, clientFolder, fallback } = options;
+  const { base, locales, sourceLocale, clientFolder, fallback, shared } = options;
   const root = resolve(options.root);
   const folder = clientFolder ? `/${clientFolder}` : '';
   return (request, response, next) => {
@@ -60,6 +65,11 @@ export function previewLocales(options: PreviewLocalesOptions): (request: Incomi
     const path = pathname.startsWith(base) ? pathname.slice(base.length) : '';
     const locale = path.split('/', 1)[0];
     if (!locales.includes(locale)) {
+      if (shared && isBuildFile(root, path)) {
+        next();
+        return;
+      }
+
       response.writeHead(404).end();
       return;
     }
@@ -92,6 +102,22 @@ function isPage(build: string, path: string): boolean {
     return isFile(file) || isFile(join(file, 'index.html'));
   } catch {
     // A path that cannot be decoded names no file
+    return false;
+  }
+}
+
+/**
+ * Tells whether a path below the base names a file of the folder holding the languages.
+ *
+ * @param root - The folder.
+ * @param path - The path, still encoded, without its first slash; the URL it is read from leaves no dot segment in it.
+ * @returns Whether the folder holds the file.
+ */
+function isBuildFile(root: string, path: string): boolean {
+  try {
+    const file = join(root, decodeURIComponent(path));
+    return file.startsWith(root + sep) && isFile(file);
+  } catch {
     return false;
   }
 }

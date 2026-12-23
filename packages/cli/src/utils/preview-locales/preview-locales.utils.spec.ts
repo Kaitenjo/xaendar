@@ -77,6 +77,20 @@ describe('previewLocales()', () => {
     expect(send('/it/app.js', { clientFolder: '' })).toMatchObject({ next: true, url: '/it/app.js' });
   });
 
+  it('leaves the files the languages share to the preview, which are none of a build for each language', () => {
+    mkdirSync(join(root, 'assets'));
+    writeFileSync(join(root, 'assets', 'app one.js'), 'js');
+    const shared = { clientFolder: '', shared: true };
+
+    expect(send('/assets/app%20one.js?v=1', shared)).toMatchObject({ next: true, url: '/assets/app%20one.js?v=1' });
+    expect(send('/app/assets/app%20one.js', { ...shared, base: '/app/' })).toMatchObject({ next: true });
+    for (const url of ['/assets', '/assets/missing.js', '/assets/%E0%A4%A', '/..%2Fetc', '/about']) {
+      expect(send(url, shared), url).toMatchObject({ status: 404, next: false });
+    }
+
+    expect(send('/assets/app%20one.js')).toMatchObject({ status: 404 });
+  });
+
   describe('of a project of a single page', () => {
     const options = { fallback: true };
 

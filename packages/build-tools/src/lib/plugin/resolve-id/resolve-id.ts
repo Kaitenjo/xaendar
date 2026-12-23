@@ -1,6 +1,8 @@
 import type { HookHandler, Plugin } from 'vite';
+import { CATALOG_MODULE_PREFIX, I18N_MODULE } from '../../costants/i18n-module';
 import { STYLE_MODULE_PREFIX } from '../../costants/style-module-prefix';
 import { TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
+import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { parseTemplateModuleId } from '../plugin-utils/plugin.utils';
 
 /**
@@ -16,6 +18,9 @@ import { parseTemplateModuleId } from '../plugin-utils/plugin.utils';
  * What a template module imports (the runtime helpers, the symbols of the template) is resolved from the template, as
  * from a file next to it: a virtual module has no directory, and the package a template imports from is installed
  * where the template lives, e.g. in a package of a monorepo.
+ *
+ * `virtual:xaendar-i18n`, the locales of an application holding them all, is resolved in the project of one: importing it in
+ * another is an error telling how to be one.
  *
  * @example
  * // foo.xd.component.ts, after the `transform` hook
@@ -41,11 +46,20 @@ import { parseTemplateModuleId } from '../plugin-utils/plugin.utils';
  * @example
  * // Any other specifier is left to the other plugins
  * import { CustomElement } from '@xaendar/core'; // → null
+ *
+ * @param state - The shared plugin state, with the locales of the application.
+ * @returns The `resolveId` hook handler.
  */
-export function createResolveIdHook(): NonNullable<HookHandler<Plugin['resolveId']>> {
+export function createResolveIdHook(state: Pick<XaendarPluginState, 'i18nRuntime'>): NonNullable<HookHandler<Plugin['resolveId']>> {
   return function resolveId(source, importer) {
     if (source.startsWith(TEMPLATE_MODULE_PREFIX) || source.startsWith(STYLE_MODULE_PREFIX)) {
       return `\0${source}`;
+    }
+
+    if (source === I18N_MODULE || source.startsWith(CATALOG_MODULE_PREFIX)) {
+      return state.i18nRuntime
+        ? `\0${source}`
+        : this.error(`${I18N_MODULE}, which ${importer ?? 'the application'} imports, holds the languages of a project speaking them all in one build: write "mode": "runtime" in the i18n section of its xaendar.json`);
     }
 
     const template = importer && parseTemplateModuleId(importer);

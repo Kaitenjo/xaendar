@@ -7,10 +7,11 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolveConfig } from 'vite';
 import type { LocaleBuild } from '../../types/locale-build.type';
+import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
 import type { XaendarSsrConfig } from '../../types/xaendar-ssr-config.type';
 import { buildProject } from '../../utils/build-project/build-project.utils';
 import { writeContentSecurityPolicy } from '../../utils/content-security-policy/content-security-policy.utils';
-import { readBuildPlan, runI18nBuild, toBasePathname, writeLocaleManifest } from '../../utils/i18n-build/i18n-build.utils';
+import { readBuildPlan, runI18nBuild, toBasePathname, toLocaleBase, writeLocaleManifest } from '../../utils/i18n-build/i18n-build.utils';
 import { findUnwritableRedirect, type PrerenderedRedirect, REDIRECT_FILES, writeRedirects, writeSitemap } from '../../utils/prerender-manifests/prerender-manifests.utils';
 import { findPrerenderPaths, type PrerenderParams } from '../../utils/prerender-paths/prerender-paths.utils';
 import { enterProject, readXaendarConfig, resolveSsrPaths, SSR_OUTLET } from '../../utils/xaendar-config/xaendar-config.utils';
@@ -76,7 +77,7 @@ type ServerEntry = {
   /**
    * Renders a page.
    */
-  readonly render?: (url: string) => Promise<string | RenderedPage>;
+  readonly render?: (url: string, request?: undefined, options?: PageOptions) => Promise<string | RenderedPage>;
   /**
    * The route table of `@xaendar/router`, read with `"prerender": true`.
    */
@@ -85,6 +86,39 @@ type ServerEntry = {
    * The parameters of its patterns (see `PrerenderParams`).
    */
   readonly prerenderParams?: PrerenderParams;
+};
+
+/**
+ * What `render` is given for a page of a build holding every language.
+ */
+type PageOptions = {
+  /**
+   * The language of the page.
+   */
+  readonly locale: string;
+  /**
+   * The path the language is served from, unless every one has the same URLs.
+   */
+  readonly base?: string;
+};
+
+/**
+ * The pages of a language, or the ones of a project without `i18n`.
+ */
+type PrerenderSite = {
+  /**
+   * The folder its pages are written into.
+   */
+  readonly folder: string;
+  /**
+   * What the router reads the paths of its routes from, without its last slash (`/it`): the files are written without it, the
+   * routes rendered with it.
+   */
+  readonly prefix: string;
+  /**
+   * What `render` is given, in a build holding every language.
+   */
+  readonly options?: PageOptions;
 };
 
 /**
@@ -122,6 +156,11 @@ type ServerEntry = {
  * routes below its `base`, the router reading `/it/about` for the route `/about`: the pages are written without the prefix in
  * the build of the language, `prerendered.json` names them with it, as the server of the application receives them.
  *
+ * In the mode `runtime` the one build renders the routes of every language in this process, one after the other, giving
+ * `render` the `locale` and the `base` of each: the pages go into the folder of the language in the build of the browser, and
+ * the files listing them (`prerendered.json`, `sitemap.xml`, the redirects) hold the ones of every language. With `"url": "none"`
+ * the languages share their URLs, so only the pages of the source one are written.
+ *
  * Exits the process with code `1`, writing no page, when the project does not render on the server, its `index.html`
  * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files (`/index.html`,
  * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx, a redirect
@@ -142,6 +181,12 @@ async function prerender(only?: string): Promise<void> {
     const plan = await readBuildPlan(only);
     if (!plan) {
       await prerenderBuild(ssr);
+      return;
+    }
+
+    if (plan.mode) {
+      await prerenderBuild(ssr, plan);
+      await writeLocaleManifest(plan);
       return;
     }
 
@@ -181,29 +226,34 @@ function prerenderInProcess(locale: string): Promise<number> {
  * or, without one, in none.
  *
  * @param ssr - The rendering on the server of the project.
- * @param locale - The build of the language, `undefined` for a project without `i18n`.
+ * @param i18n - The build of the language, or the one holding every language, `undefined` for a project without `i18n`.
  * @returns A promise resolving once every route is written.
  */
-async function prerenderBuild(ssr: XaendarSsrConfig, locale?: LocaleBuild): Promise<void> {
+async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | RuntimeBuildPlan): Promise<void> {
   // The entry of the server, as Vite names it: `.mjs` in a package not declaring "type": "module"
-  const builtEntry = (await buildProject(undefined, locale))!;
+  const builtEntry = (await buildProject(undefined, i18n))!;
 
   // In the mode of the build, whose configuration may name another folder; below the root of the language for one
   let clientDir: string;
-  if (locale) {
-    clientDir = locale.outDir;
+  if (i18n) {
+    clientDir = i18n.mode ? i18n.clientDir : i18n.outDir;
   } else {
     const { root, build } = await resolveConfig({}, 'build', 'production');
     clientDir = resolve(root, build.outDir);
   }
 
-  // What the router reads the paths of its routes from: the files are written without it, the routes rendered with it
-  const localePrefix = locale ? toBasePathname(locale.base).slice(0, -1) : '';
-  const templatePath = resolve(clientDir, 'index.html');
-  const template = await readFile(templatePath, 'utf-8');
-  if (!template.includes(SSR_OUTLET)) {
-    console.error(`✖  ${templatePath} holds no ${SSR_OUTLET}: write it where the page renders its root component.`);
-    process.exit(1);
+  const sites = listSites(clientDir, i18n);
+  // Read before any page is written: the one of the root takes the place of the template of its language
+  const templates = new Array<string>();
+  for (const { folder } of sites) {
+    const templatePath = resolve(folder, 'index.html');
+    const template = await readFile(templatePath, 'utf-8');
+    if (!template.includes(SSR_OUTLET)) {
+      console.error(`✖  ${templatePath} holds no ${SSR_OUTLET}: write it where the page renders its root component.`);
+      process.exit(1);
+    }
+
+    templates.push(template);
   }
 
   const entry = await import(pathToFileURL(builtEntry).href) as ServerEntry;
@@ -212,6 +262,8 @@ async function prerenderBuild(ssr: XaendarSsrConfig, locale?: LocaleBuild): Prom
     console.error(`✖  ${ssr.entry} does not export render(url): export the function rendering a page on the server.`);
     process.exit(1);
   }
+
+  const renderUrl = async (url: string, options: PageOptions | undefined): Promise<RenderedPage> => toRenderedPage(await (options ? render(url, undefined, options) : render(url)));
 
   let listed = ssr.prerender ?? ['/'];
   let notFound: readonly string[] = [];
@@ -239,8 +291,140 @@ async function prerenderBuild(ssr: XaendarSsrConfig, locale?: LocaleBuild): Prom
 
   // The entry gets the path the servers give it, starting with a single slash
   const routes = listed.map(route => toSameOriginPath(route));
-  const files = routes.map(route => resolve(clientDir, `.${toFilePath(route)}`, 'index.html'));
-  const escaping = routes.find((_route, index) => !isInside(clientDir, files[index]));
+  // What the command writes besides the pages: no route is a folder named after one of them
+  const manifests = [ssr.sitemap && 'sitemap.xml', ssr.redirects && REDIRECT_FILES[ssr.redirects]].filter(name => !!name).map(name => resolve(clientDir, name as string));
+  const siteFiles = sites.map(({ folder }) => findRouteFiles(folder, routes, manifests));
+
+  const listedPages = new Array<string>();
+  const redirects = new Array<PrerenderedRedirect>();
+  const manifest: PrerenderManifest = { pages: {}, hidden: [] };
+  for (let i = 0; i < sites.length; i++) {
+    const { folder, prefix, options } = sites[i];
+    if (options) {
+      console.log(`●  ${options.locale}: prerendering${options.base === undefined ? ' this language only, the source one: every language has the same URLs ("url": "none"), the server or the browser renders the others' : ''}`);
+    }
+
+    for (let j = 0; j < routes.length; j++) {
+      const route = routes[j];
+      const file = siteFiles[i][j];
+      // What the server of the application is asked for: below the base of the language
+      const url = `${prefix}${route}`;
+      const page = await renderUrl(url, options);
+      const status = page.status ?? 200;
+      if (status >= 500) {
+        console.error(`✖  The route ${route} answers ${status}: fix the error of its page.`);
+        process.exit(1);
+      }
+
+      if (status >= 400 && !isRedirectPage(page)) {
+        console.warn(`⚠  The route ${route} answers ${status}: its page is written all the same.`);
+      }
+
+      if (isRedirectPage(page)) {
+        if (ssr.redirects) {
+          // The host answers it: no page sending there is written
+          const redirect = { from: new URL(url, 'http://localhost').pathname, to: page.location, status };
+          if (ssr.redirects === '_redirects' && findUnwritableRedirect([redirect])) {
+            console.error(`✖  The redirect of the route ${route} to ${JSON.stringify(page.location)} cannot be a line of _redirects: it holds a space or a line break, or its path reads there as a pattern (*, :name). Encode the URL it redirects to, or leave the route out.`);
+            process.exit(1);
+          }
+
+          redirects.push(redirect);
+          console.log(`✔  ${route} → ${page.location} (${status})`);
+          // The index.html of the build is there already, holding the outlet: its page is written all the same
+          if (file !== resolve(folder, 'index.html')) {
+            continue;
+          }
+        }
+      } else if (status < 400) {
+        listedPages.push(url);
+      }
+
+      await writePage(file, templates[i], page, ssr.csp);
+      console.log(`✔  ${route} → ${file}`);
+      if (isRedirectPage(page) || status < 200 || status >= 300) {
+        manifest.hidden.push(toManifestPath(clientDir, file));
+      } else {
+        manifest.pages[url] = toPrerenderedPage(route, toManifestPath(clientDir, file), page);
+      }
+    }
+  }
+
+  if (redirects.length) {
+    const file = resolve(clientDir, REDIRECT_FILES[ssr.redirects!]);
+    await writeFile(file, writeRedirects(ssr.redirects!, redirects, await readFile(file, 'utf-8').catch(() => '')));
+    manifest.hidden.push(toManifestPath(clientDir, file));
+    console.log(`✔  ${redirects.length} redirect(s) → ${file}`);
+  }
+
+  if (ssr.sitemap) {
+    const file = resolve(clientDir, 'sitemap.xml');
+    await writeFile(file, writeSitemap(ssr.sitemap, listedPages));
+    console.log(`✔  ${listedPages.length} page(s) → ${file}`);
+  }
+
+  // Each folder holds the page of its route too, checked above (the same paths): inside of the build, never one of its
+  // files. Each prefix names a folder of its own: the table gives each once, and none holds a dot segment.
+  for (let i = 0; i < sites.length; i++) {
+    const { folder, prefix, options } = sites[i];
+    for (const pattern of notFound) {
+      const path = toSameOriginPath(pattern || '/').replace(/\/$/, '');
+      const file = resolve(folder, `.${toFilePath(path || '/')}`, '404.html');
+      const page = await renderUrl(`${prefix}${path}${NOT_FOUND_PATH}`, options);
+      if (page.status === 404) {
+        await writePage(file, templates[i], page, ssr.csp);
+        manifest.hidden.push(toManifestPath(clientDir, file));
+        console.log(`✔  ${path}/404 → ${file}`);
+      } else {
+        console.warn(`⚠  ${path}${NOT_FOUND_PATH} answers ${page.status ?? 200}, not 404: another route than ** matches it, so ${path || '/'} gets no 404.html.`);
+      }
+    }
+  }
+
+  // Written last: a command stopped before leaves none, and the server renders every page
+  const manifestFile = resolve((i18n?.mode ? undefined : i18n?.serverOutDir) ?? resolveSsrPaths(ssr).outDir, 'prerendered.json');
+  await writeFile(manifestFile, JSON.stringify(manifest, null, 2));
+  console.log(`✔  ${Object.keys(manifest.pages).length} page(s) → ${manifestFile}`);
+}
+
+/**
+ * Lists what the command writes pages for: each language of a build holding them all, in its folder, the source one alone when
+ * they share their URLs, or else the build itself.
+ *
+ * @param clientDir - The folder of the build of the browser.
+ * @param i18n - The build of the language, or the one holding every language, `undefined` for a project without `i18n`.
+ * @returns The languages, or the build.
+ */
+function listSites(clientDir: string, i18n: LocaleBuild | RuntimeBuildPlan | undefined): PrerenderSite[] {
+  if (!i18n?.mode) {
+    return [{ folder: clientDir, prefix: i18n ? toBasePathname(i18n.base).slice(0, -1) : '' }];
+  }
+
+  const { url, sourceLocale, locales } = i18n;
+  if (url === 'none') {
+    return [{ folder: clientDir, prefix: '', options: { locale: sourceLocale } }];
+  }
+
+  return locales.map(locale => {
+    const base = toBasePathname(toLocaleBase(i18n.base, locale));
+    return { folder: resolve(clientDir, locale), prefix: base.slice(0, -1), options: { locale, base } };
+  });
+}
+
+/**
+ * Gives the file of the page of each route.
+ *
+ * Exits the process with code `1` for a route leading outside of the folder, or whose page another file of the build or of
+ * the command is written in place of.
+ *
+ * @param folder - The folder of the build of the browser, or the one of a language in it.
+ * @param routes - The routes, as {@link toSameOriginPath} gives them.
+ * @param manifests - The other files the command writes.
+ * @returns The files, in the order of the routes.
+ */
+function findRouteFiles(folder: string, routes: readonly string[], manifests: readonly string[]): string[] {
+  const files = routes.map(route => resolve(folder, `.${toFilePath(route)}`, 'index.html'));
+  const escaping = routes.find((_route, index) => !isInside(folder, files[index]));
   if (escaping) {
     console.error(`✖  The route ${escaping} leads outside of the build of the browser: write the path of a page of the application.`);
     process.exit(1);
@@ -265,101 +449,20 @@ async function prerenderBuild(ssr: XaendarSsrConfig, locale?: LocaleBuild): Prom
   }
 
   for (let i = 0; i < routes.length; i++) {
-    const taken = findTakenPath(clientDir, files[i]);
+    const taken = findTakenPath(folder, files[i]);
     if (taken) {
       console.error(`✖  The route ${routes[i]} names ${taken}, which the build of the browser holds: write the path of a page of the application.`);
       process.exit(1);
     }
   }
 
-  // What the command writes besides the pages: no route is a folder named after one of them
-  const manifests = [ssr.sitemap && 'sitemap.xml', ssr.redirects && REDIRECT_FILES[ssr.redirects]].filter(name => !!name).map(name => resolve(clientDir, name as string));
   const naming = routes.find((_route, index) => manifests.some(manifest => files[index].startsWith(manifest + sep)));
   if (naming) {
     console.error(`✖  The route ${naming} names a file xd prerender writes (sitemap.xml, or the redirects of the host): write the path of a page of the application.`);
     process.exit(1);
   }
 
-  const listedPages = new Array<string>();
-  const redirects = new Array<PrerenderedRedirect>();
-  const manifest: PrerenderManifest = { pages: {}, hidden: [] };
-  for (let i = 0; i < routes.length; i++) {
-    const route = routes[i];
-    const file = files[i];
-    // What the server of the application is asked for: below the base of the language
-    const url = `${localePrefix}${route}`;
-    const page = toRenderedPage(await render(url));
-    const status = page.status ?? 200;
-    if (status >= 500) {
-      console.error(`✖  The route ${route} answers ${status}: fix the error of its page.`);
-      process.exit(1);
-    }
-
-    if (status >= 400 && !isRedirectPage(page)) {
-      console.warn(`⚠  The route ${route} answers ${status}: its page is written all the same.`);
-    }
-
-    if (isRedirectPage(page)) {
-      if (ssr.redirects) {
-        // The host answers it: no page sending there is written
-        const redirect = { from: new URL(url, 'http://localhost').pathname, to: page.location, status };
-        if (ssr.redirects === '_redirects' && findUnwritableRedirect([redirect])) {
-          console.error(`✖  The redirect of the route ${route} to ${JSON.stringify(page.location)} cannot be a line of _redirects: it holds a space or a line break, or its path reads there as a pattern (*, :name). Encode the URL it redirects to, or leave the route out.`);
-          process.exit(1);
-        }
-
-        redirects.push(redirect);
-        console.log(`✔  ${route} → ${page.location} (${status})`);
-        // The index.html of the build is there already, holding the outlet: its page is written all the same
-        if (file !== templatePath) {
-          continue;
-        }
-      }
-    } else if (status < 400) {
-      listedPages.push(url);
-    }
-
-    await writePage(file, template, page, ssr.csp);
-    console.log(`✔  ${route} → ${file}`);
-    if (isRedirectPage(page) || status < 200 || status >= 300) {
-      manifest.hidden.push(toManifestPath(clientDir, file));
-    } else {
-      manifest.pages[url] = toPrerenderedPage(route, toManifestPath(clientDir, file), page);
-    }
-  }
-
-  if (redirects.length) {
-    const file = resolve(clientDir, REDIRECT_FILES[ssr.redirects!]);
-    await writeFile(file, writeRedirects(ssr.redirects!, redirects, await readFile(file, 'utf-8').catch(() => '')));
-    manifest.hidden.push(toManifestPath(clientDir, file));
-    console.log(`✔  ${redirects.length} redirect(s) → ${file}`);
-  }
-
-  if (ssr.sitemap) {
-    const file = resolve(clientDir, 'sitemap.xml');
-    await writeFile(file, writeSitemap(ssr.sitemap, listedPages));
-    console.log(`✔  ${listedPages.length} page(s) → ${file}`);
-  }
-
-  // Each folder holds the page of its route too, checked above (the same paths): inside of the build, never one of its
-  // files. Each prefix names a folder of its own: the table gives each once, and none holds a dot segment.
-  for (const prefix of notFound) {
-    const folder = toSameOriginPath(prefix || '/').replace(/\/$/, '');
-    const file = resolve(clientDir, `.${toFilePath(folder || '/')}`, '404.html');
-    const page = toRenderedPage(await render(`${localePrefix}${folder}${NOT_FOUND_PATH}`));
-    if (page.status === 404) {
-      await writePage(file, template, page, ssr.csp);
-      manifest.hidden.push(toManifestPath(clientDir, file));
-      console.log(`✔  ${folder}/404 → ${file}`);
-    } else {
-      console.warn(`⚠  ${folder}${NOT_FOUND_PATH} answers ${page.status ?? 200}, not 404: another route than ** matches it, so ${folder || '/'} gets no 404.html.`);
-    }
-  }
-
-  // Written last: a command stopped before leaves none, and the server renders every page
-  const manifestFile = resolve(locale?.serverOutDir ?? resolveSsrPaths(ssr).outDir, 'prerendered.json');
-  await writeFile(manifestFile, JSON.stringify(manifest, null, 2));
-  console.log(`✔  ${Object.keys(manifest.pages).length} page(s) → ${manifestFile}`);
+  return files;
 }
 
 /**

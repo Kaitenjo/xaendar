@@ -50,13 +50,18 @@ function isInside(dir: string, path: string): boolean {
 /**
  * Looks for what is wrong in the `i18n` section of a `xaendar.json` whose fields hold values of their types (see
  * `validateXaendarConfig`): a tag that is not valid, the source language among the translated ones, a language twice
- * (`it` and `IT` are one), a path outside of the folder of the project, a file two catalogs share.
+ * (`it` and `IT` are one), a path outside of the folder of the project, a file two catalogs share, a `url` without the mode
+ * `runtime`, the only one that reads it.
  *
  * @param i18n - The section.
  * @param dir - The folder of the file.
  * @returns The field and what it must be, `undefined` when the section is right.
  */
 export function findI18nConfigProblem(i18n: XaendarI18nConfig, dir: string): { field: string, expected: string } | undefined {
+  if (i18n.url !== undefined && i18n.mode !== 'runtime') {
+    return { field: 'i18n.url', expected: 'left out unless i18n.mode is "runtime": the builds of each language are always served below its prefix' };
+  }
+
   const sourceLocale = canonicalizeLocale(i18n.sourceLocale);
   const source = i18n.source ?? getDefaultSourcePath(sourceLocale!);
   if (!isInside(dir, source)) {
@@ -113,5 +118,13 @@ export function resolveI18nConfig(i18n: XaendarI18nConfig, dir: string): I18nCon
     locales[canonicalizeLocale(tag)!] = resolve(dir, path);
   }
 
-  return { dir, sourceLocale, source: resolve(dir, i18n.source ?? getDefaultSourcePath(sourceLocale)), locales, missing: i18n.missing ?? 'warning' };
+  return {
+    dir,
+    sourceLocale,
+    source: resolve(dir, i18n.source ?? getDefaultSourcePath(sourceLocale)),
+    locales,
+    missing: i18n.missing ?? 'warning',
+    mode: i18n.mode ?? 'build',
+    url: i18n.url ?? 'prefix'
+  };
 }

@@ -44,7 +44,10 @@ export type XaendarPluginOptions = {
    * `lang`, `dir` and `base` of the pages the server renders). Defaults to none: the templates keep their own texts.
    *
    * With `mode: 'runtime'` (see `I18nRuntimeOptions`) the build holds every locale instead: the messages are looked up while
-   * the application runs, and neither the page nor the code is given a locale.
+   * the application runs, which imports the locales from `virtual:xaendar-i18n` (`I18nCatalogs` of `@xaendar/i18n`), each
+   * catalog in a chunk of its own. Unless `url` is `'none'` the build writes an `index.html` per locale
+   * (`it/index.html`, with its `lang`, `dir`, `<base href>` and the preload of its catalog), and the dev server serves each
+   * one below its path.
    */
   readonly i18n?: I18nBuildOptions | I18nRuntimeOptions;
   /**

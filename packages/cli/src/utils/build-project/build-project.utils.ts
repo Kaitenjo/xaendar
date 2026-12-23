@@ -1,7 +1,8 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { build, resolveConfig, type Rolldown } from 'vite';
 import type { LocaleBuild } from '../../types/locale-build.type';
+import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
 import { readBuildPlan, runI18nBuild, writeLocaleManifest } from '../i18n-build/i18n-build.utils';
 import { createPlugins } from '../plugins';
 import { readXaendarConfig, resolveSsrPaths } from '../xaendar-config/xaendar-config.utils';
@@ -19,14 +20,18 @@ import { readXaendarConfig, resolveSsrPaths } from '../xaendar-config/xaendar-co
  * single copy of `@xaendar/core`, the one of the project.
  *
  * With the build of a locale (a project with `i18n`, see {@link buildLocales}), the plugins compile in that language and the
- * builds go into its folders, under its `base`, with the layout the project has without `i18n`.
+ * builds go into its folders, under its `base`, with the layout the project has without `i18n`. With the one build of the mode
+ * `runtime` the `base` and the folders are the ones of the project; when the URLs tell the language, the build of the browser
+ * holds an `index.html` for each in its folder (`it/index.html`), and so does the one of the server.
  *
  * @param staticReport - Whether the build tells what keeps each interactive component in the bundle of the browser.
- * @param locale - The build of one language of a project with `i18n`, `undefined` for any other.
+ * @param i18n - The build of one language of a project with `i18n`, or the one holding them all, `undefined` for any other.
  * @returns A promise resolving once the project is built, to the absolute path of the entry of the server built, as
  *   Vite names it (`.mjs` in a package not declaring `"type": "module"`), `undefined` without rendering on the server.
  */
-export async function buildProject(staticReport?: boolean, locale?: LocaleBuild): Promise<string | undefined> {
+export async function buildProject(staticReport?: boolean, i18n?: LocaleBuild | RuntimeBuildPlan): Promise<string | undefined> {
+  const runtime = i18n?.mode && i18n;
+  const locale = i18n?.mode ? undefined : i18n;
   const ssr = readXaendarConfig()?.ssr;
   const ssrPaths = ssr && { ...resolveSsrPaths(ssr), ...(locale && { outDir: locale.serverOutDir! }) };
   const inline = locale && { base: locale.base };
@@ -47,7 +52,8 @@ export async function buildProject(staticReport?: boolean, locale?: LocaleBuild)
     }
   }
 
-  await build(locale ? { plugins: createPlugins(staticReport, locale.i18n), ...inline, build: { outDir: locale.outDir } } : { plugins: createPlugins(staticReport) });
+  const plugins = i18n ? createPlugins(staticReport, i18n.i18n) : createPlugins(staticReport);
+  await build(locale ? { plugins, ...inline, build: { outDir: locale.outDir } } : { plugins });
   if (!ssrPaths) {
     return undefined;
   }
@@ -55,11 +61,18 @@ export async function buildProject(staticReport?: boolean, locale?: LocaleBuild)
   const { entry, outDir } = ssrPaths;
   // Never watched, whatever the configuration says: the build gives its files
   const output = await build({
-    plugins: createPlugins(undefined, locale?.i18n),
+    plugins: createPlugins(undefined, i18n?.i18n),
     ...inline,
     build: { ssr: entry, outDir, emptyOutDir: true, copyPublicDir: false, watch: null }
   }) as Rolldown.RolldownOutput | Rolldown.RolldownOutput[];
-  await copyTemplate(clientDir, outDir);
+  if (runtime && runtime.url === 'prefix') {
+    for (const language of runtime.locales) {
+      await copyTemplate(resolve(clientDir, language), resolve(outDir, language));
+    }
+  } else {
+    await copyTemplate(clientDir, outDir);
+  }
+
   const outputs = Array.isArray(output) ? output : [output];
   for (let i = 0; i < outputs.length; i++) {
     const chunk = outputs[i].output.find(file => file.type === 'chunk' && file.isEntry);
@@ -89,6 +102,7 @@ async function copyTemplate(clientDir: string, serverDir: string): Promise<void>
     process.exit(1);
   }
 
+  await mkdir(serverDir, { recursive: true });
   await writeFile(resolve(serverDir, 'index.html'), template);
 }
 
@@ -99,6 +113,8 @@ async function copyTemplate(clientDir: string, serverDir: string): Promise<void>
  * `base` `<base>/<locale>/`, with the messages of its catalog written in the templates and the code (see
  * `planLocaleBuilds`). Each language is reported, and `i18n.json` (the languages and the base) is written at the root of the
  * builds once they are done.
+ *
+ * In the mode `runtime` it is built once, with every language in it, into its own folders, then `i18n.json` is written.
  *
  * What the user can fix (a language that is not one of the project, a catalog that cannot be read, a project without `i18n`
  * asked for a language) is printed as the error of the command, with the exit code `1`.
@@ -112,6 +128,14 @@ export async function buildLocales(staticReport?: boolean, only?: string): Promi
     const plan = await readBuildPlan(only);
     if (!plan) {
       await buildProject(staticReport);
+      return;
+    }
+
+    if (plan.mode) {
+      console.log(`●  ${plan.locales.join(', ')}: building into ${relative(process.cwd(), plan.root) || '.'}`);
+      await buildProject(staticReport, plan);
+      console.log(`✔  ${plan.locales.length} languages built`);
+      await writeLocaleManifest(plan);
       return;
     }
 

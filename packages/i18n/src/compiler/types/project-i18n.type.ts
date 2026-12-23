@@ -20,4 +20,13 @@ export type ProjectI18n = {
    * What a message with no translation is: a problem of the build (`error`, `warning`) or none (`ignore`).
    */
   readonly missing: 'error' | 'warning' | 'ignore';
+  /**
+   * How the project speaks its languages: `build`, one build each, or `runtime`, one build for them all.
+   */
+  readonly mode: 'build' | 'runtime';
+  /**
+   * Where the language of a page is read: the first segment of its path (`prefix`), or nowhere in the URL (`none`, with the
+   * mode `runtime` only).
+   */
+  readonly url: 'prefix' | 'none';
 };

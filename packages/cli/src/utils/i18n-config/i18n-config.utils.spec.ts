@@ -52,7 +52,14 @@ describe('resolveI18nConfig()', () => {
       sourceLocale: 'en',
       source: join('/projects/shop', 'locale/messages.en.json'),
       locales: { 'pt-BR': join('/projects/shop', 'l/pt.json') },
-      missing: 'warning'
+      missing: 'warning',
+      mode: 'build',
+      url: 'prefix'
     });
+  });
+
+  it('keeps the mode and what the URLs tell', () => {
+    expect(resolveI18nConfig({ sourceLocale: 'en', mode: 'runtime' }, '/projects/shop')).toMatchObject({ mode: 'runtime', url: 'prefix' });
+    expect(resolveI18nConfig({ sourceLocale: 'en', mode: 'runtime', url: 'none' }, '/projects/shop')).toMatchObject({ mode: 'runtime', url: 'none' });
   });
 });

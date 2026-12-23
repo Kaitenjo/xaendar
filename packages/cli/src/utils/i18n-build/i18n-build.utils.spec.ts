@@ -1,14 +1,17 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
+import { XaendarPluginError } from '@xaendar/build-tools';
 import { resolveConfig } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { I18nConfig } from '../../types/i18n-config.type';
+import type { LocaleBuildPlan } from '../../types/locale-build-plan.type';
 import { I18nCommandError } from '../i18n-tools/i18n-tools.utils';
 import {
   findBuildRoot,
   LOCALE_MANIFEST,
   planLocaleBuilds,
+  planRuntimeBuild,
   readBuildPlan,
   readLocaleOptions,
   runI18nBuild,
@@ -16,6 +19,7 @@ import {
   toBasePathname,
   toLocaleBase,
   toLocaleOptions,
+  toRuntimeOptions,
   writeLocaleManifest
 } from './i18n-build.utils';
 
@@ -50,6 +54,8 @@ function createConfig(extra: Partial<I18nConfig> = {}): I18nConfig {
     source: join(projectDir, 'locale/messages.en.json'),
     locales: { it: join(projectDir, 'locale/messages.it.json'), fr: join(projectDir, 'locale/messages.fr.json') },
     missing: 'warning',
+    mode: 'build',
+    url: 'prefix',
     ...extra
   };
 }
@@ -175,7 +181,57 @@ describe('planLocaleBuilds()', () => {
   });
 });
 
+describe('toRuntimeOptions()', () => {
+  it('gives every language with its file, reading the catalogs each time they are asked for', async () => {
+    configure({ name: 'app' });
+    const it = join(projectDir, 'locale/messages.it.json');
+    const options = toRuntimeOptions(createConfig({ mode: 'runtime', url: 'none', missing: 'error', locales: { it } }));
+
+    expect(options).toEqual({ mode: 'runtime', sourceLocale: 'en', catalogs: expect.any(Function), files: { it }, url: 'none', missing: 'error' });
+    const { catalogs } = options as { catalogs: () => unknown };
+    expect(catalogs()).toEqual({ it: { title: 'Ciao' } });
+
+    writeFileSync(it, '{ "title": "Salve" }');
+    expect(catalogs()).toEqual({ it: { title: 'Salve' } });
+
+    writeFileSync(it, '{');
+    expect(() => catalogs()).toThrow(/^Cannot read locale\/messages\.it\.json/);
+  });
+});
+
+describe('planRuntimeBuild()', () => {
+  it('plans a single build, with the base and the folders of the project', () => {
+    const paths = { base: '/app/', clientDir: join(projectDir, 'dist/client'), serverDir: join(projectDir, 'dist/server') };
+
+    expect(planRuntimeBuild(createConfig({ mode: 'runtime' }), paths)).toEqual({
+      ...paths,
+      mode: 'runtime',
+      root: join(projectDir, 'dist'),
+      sourceLocale: 'en',
+      locales: ['en', 'it', 'fr'],
+      url: 'prefix',
+      i18n: expect.objectContaining({ mode: 'runtime', url: 'prefix' })
+    });
+  });
+
+  it('refuses a relative base when the languages are below it, and only then', () => {
+    const paths = { base: './', clientDir: join(projectDir, 'dist') };
+
+    expect(() => planRuntimeBuild(createConfig({ mode: 'runtime' }), paths)).toThrow(I18nCommandError);
+    expect(planRuntimeBuild(createConfig({ mode: 'runtime', url: 'none' }), paths)).toMatchObject({ base: './', root: join(projectDir, 'dist'), serverDir: undefined });
+  });
+});
+
 describe('readBuildPlan()', () => {
+  it('plans one build in the mode runtime, and refuses a language asked for before reading the Vite config', async () => {
+    configure({ name: 'app', i18n: { mode: 'runtime', sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } } });
+    vi.mocked(resolveConfig).mockResolvedValue({ root: join(projectDir, 'src'), base: '/', build: { outDir: '../dist' } } as unknown as Awaited<ReturnType<typeof resolveConfig>>);
+
+    await expect(readBuildPlan('it')).rejects.toThrow('--locale it: the project speaks every language in one build ("mode": "runtime" in the i18n section of xaendar.json): run the command without --locale.');
+    expect(resolveConfig).not.toHaveBeenCalled();
+    await expect(readBuildPlan()).resolves.toMatchObject({ mode: 'runtime', clientDir: join(projectDir, 'dist'), locales: ['en', 'it'] });
+  });
+
   it('reads nothing of a project without i18n', async () => {
     configure({ name: 'app' });
 
@@ -193,19 +249,19 @@ describe('readBuildPlan()', () => {
     configure({ name: 'app', ssr: { entry: 'src/entry-server' }, i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } } });
     vi.mocked(resolveConfig).mockResolvedValue({ root: join(projectDir, 'src'), base: '/', build: { outDir: '../dist/client' } } as unknown as Awaited<ReturnType<typeof resolveConfig>>);
 
-    const plan = await readBuildPlan('it');
+    const plan = await readBuildPlan('it') as LocaleBuildPlan;
 
     expect(resolveConfig).toHaveBeenCalledWith({}, 'build', 'production');
-    expect(plan?.builds.map(build => [build.outDir, build.serverOutDir])).toEqual([[join(projectDir, 'dist/it/client'), join(projectDir, 'dist/it/server')]]);
+    expect(plan.builds.map(build => [build.outDir, build.serverOutDir])).toEqual([[join(projectDir, 'dist/it/client'), join(projectDir, 'dist/it/server')]]);
   });
 
   it('plans a project that does not render on the server', async () => {
     configure({ name: 'app', i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } } });
     vi.mocked(resolveConfig).mockResolvedValue({ root: join(projectDir, 'src'), base: '/', build: { outDir: '../dist' } } as unknown as Awaited<ReturnType<typeof resolveConfig>>);
 
-    const plan = await readBuildPlan();
+    const plan = await readBuildPlan() as LocaleBuildPlan;
 
-    expect(plan?.builds.map(build => [build.locale, build.outDir, build.serverOutDir])).toEqual([
+    expect(plan.builds.map(build => [build.locale, build.outDir, build.serverOutDir])).toEqual([
       ['en', join(projectDir, 'dist/en'), undefined],
       ['it', join(projectDir, 'dist/it'), undefined]
     ]);
@@ -232,6 +288,13 @@ describe('readLocaleOptions()', () => {
     expect(readLocaleOptions('it')).toEqual({ locale: 'it', catalog: { title: 'Ciao' }, missing: 'warning' });
     expect(() => readLocaleOptions('de')).toThrow(/is not a language of the project/);
   });
+
+  it('gives every language in the mode runtime, refusing one asked for', () => {
+    configure({ name: 'app', i18n: { mode: 'runtime', sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } } });
+
+    expect(readLocaleOptions()).toMatchObject({ mode: 'runtime', sourceLocale: 'en', url: 'prefix' });
+    expect(() => readLocaleOptions('it')).toThrow(/run the command without --locale/);
+  });
 });
 
 describe('writeLocaleManifest()', () => {
@@ -239,6 +302,12 @@ describe('writeLocaleManifest()', () => {
     await writeLocaleManifest({ root: projectDir, base: 'https://cdn.example.com/app/', sourceLocale: 'en', locales: ['en', 'it'], builds: [] });
 
     expect(JSON.parse(readFileSync(join(projectDir, LOCALE_MANIFEST), 'utf-8'))).toEqual({ sourceLocale: 'en', locales: ['en', 'it'], base: '/app/' });
+  });
+
+  it('adds the mode and what the URLs tell for one build holding every language', async () => {
+    await writeLocaleManifest({ mode: 'runtime', url: 'none', root: projectDir, base: '/', sourceLocale: 'en', locales: ['en', 'it'], clientDir: projectDir, i18n: { locale: 'en' } });
+
+    expect(JSON.parse(readFileSync(join(projectDir, LOCALE_MANIFEST), 'utf-8'))).toEqual({ sourceLocale: 'en', locales: ['en', 'it'], base: '/', mode: 'runtime', url: 'none' });
   });
 });
 
@@ -252,11 +321,11 @@ describe('runI18nBuild()', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
-  it('prints what the user can fix and sets the exit code', async () => {
+  it.each([I18nCommandError, XaendarPluginError])('prints what the user can fix and sets the exit code (%o)', async Failure => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await runI18nBuild(async () => {
-      throw new I18nCommandError('no catalog');
+      throw new Failure('no catalog');
     });
 
     expect(error).toHaveBeenCalledWith('✖  no catalog');

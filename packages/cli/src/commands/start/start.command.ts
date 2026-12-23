@@ -11,7 +11,8 @@ import { enterProject } from '../../utils/xaendar-config/xaendar-config.utils';
  *
  * In a project with an `i18n` section in its `xaendar.json` it serves one language, the source one or the one `--locale`
  * gives, with its messages written in the templates, at `/` (no prefix: the `base` is the one of the project); another language
- * is another start. Without the section `--locale` is an error.
+ * is another start. In the mode `runtime` it serves them all, each below its prefix unless `url` is `none`. There, and without
+ * the section, `--locale` is an error.
  *
  * @returns The configured `start` {@link Command} instance ready to be added to the root program.
  */

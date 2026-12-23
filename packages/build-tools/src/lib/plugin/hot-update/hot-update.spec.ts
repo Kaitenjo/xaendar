@@ -25,7 +25,10 @@ import { findComponentPathsForStyleDependency, findFailedStyleModules } from '..
 import { findComponentPathsForTemplate } from '../../registry/template-registry/template-registry';
 import { clearTransformRegistry, registerTransformedFile } from '../../registry/transform-registry/transform-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { reloadCatalogs } from '../../utils/i18n-runtime/i18n-runtime.utils';
 import { createHotUpdateHook } from './hot-update';
+
+vi.mock('../../utils/i18n-runtime/i18n-runtime.utils', () => ({ reloadCatalogs: vi.fn() }));
 
 /**
  * `this` context the `hotUpdate` hook is invoked with.
@@ -93,6 +96,53 @@ function createOptions(modules: EnvironmentModuleNode[] = [baseModule], type: Ho
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+describe('createHotUpdateHook() of an application holding every locale', () => {
+  /**
+   * The path of a catalog.
+   */
+  const CATALOG = '/project/locale/it.json';
+
+  /**
+   * Builds the state of a dev server with two environments, whose graphs hold the same modules.
+   */
+  function createState() {
+    const createGraph = () => ({
+      idToModuleMap: new Map(['\0virtual:xaendar-i18n', '\0virtual:xaendar-i18n/messages-it', '\0virtual:xaendar-template:/a.html?signals=&lang.js', '/src/texts.ts', '/src/other.ts'].map(id => [id, { id }])),
+      invalidateModule: vi.fn()
+    });
+    const client = { moduleGraph: createGraph(), hot: { send: vi.fn() } };
+    const ssr = { moduleGraph: createGraph() };
+    const state = { ...CLIENT_STATE, logError: vi.fn(), server: { environments: { client, ssr } }, i18nRuntime: { files: new Set([CATALOG]), messageModules: new Set(['/src/texts.ts']) } } as unknown as XaendarPluginState;
+    return { state, client, ssr };
+  }
+
+  it('reads a catalog changed again and reloads the page, once what is made from it is invalidated in every environment', async () => {
+    const { state, client, ssr } = createState();
+    const hook = createHotUpdateHook(state);
+
+    expect(await hook.call(createContext({}), createOptions([], 'update', CATALOG))).toEqual([]);
+    expect(await hook.call(createContext({}, 'server'), createOptions([], 'update', CATALOG))).toEqual([]);
+
+    expect(reloadCatalogs).toHaveBeenCalledExactlyOnceWith(state, state.i18nRuntime);
+    for (const { moduleGraph } of [client, ssr]) {
+      expect(moduleGraph.invalidateModule.mock.calls.map(([{ id }]) => id)).toEqual(['\0virtual:xaendar-i18n', '\0virtual:xaendar-i18n/messages-it', '\0virtual:xaendar-template:/a.html?signals=&lang.js', '/src/texts.ts']);
+      expect(moduleGraph.invalidateModule).toHaveBeenCalledWith({ id: '/src/texts.ts' }, new Set(), 42, true);
+    }
+    expect(client.hot.send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
+  });
+
+  it('reports a catalog it cannot read in the terminal and over the page, which stays', async () => {
+    const { state, client } = createState();
+    vi.mocked(reloadCatalogs).mockImplementationOnce(() => { throw new Error('Cannot read it.json'); });
+
+    expect(await createHotUpdateHook(state).call(createContext({}), createOptions([], 'update', CATALOG))).toEqual([]);
+
+    expect(state.logError).toHaveBeenCalledWith('', 'Cannot read it.json');
+    expect(client.hot.send).toHaveBeenCalledExactlyOnceWith({ type: 'error', err: { message: 'Cannot read it.json', stack: '' } });
+    expect(client.moduleGraph.invalidateModule).not.toHaveBeenCalled();
+  });
 });
 
 describe('createHotUpdateHook(CLIENT_STATE)', () => {

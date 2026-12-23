@@ -1,5 +1,5 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { PackageJson } from 'type-fest';
 import ts from 'typescript';
 import { PluginOption, UserConfig } from 'vite';
@@ -32,6 +32,12 @@ export type ViteConfigOptions = {
    * `extension` entry) are type-checked with the types of Node, which they use: the package itself stays a browser one.
    */
   nodeTypes?: boolean,
+  /**
+   * A declaration file of the package (path relative to its directory) declaring the modules an application imports without
+   * a package of theirs, such as the ones a plugin writes: it is published as it is, next to the declarations of the main
+   * entry, which reference it.
+   */
+  ambientDeclarations?: string,
 }
 
 /**
@@ -130,6 +136,12 @@ export default function getViteConfig(name: string, dirName: string, options?: V
           for (const filePath of dts) {
             removeGlobalDeclarations(filePath, blocks);
           }
+        }
+
+        if (options?.ambientDeclarations) {
+          const file = basename(options.ambientDeclarations);
+          copyFileSync(resolve(dirName, options.ambientDeclarations), join(distDir, file));
+          writeFileSync(mainPath, `/// <reference path="./${file}" />\n${readFileSync(mainPath, 'utf-8').replace(/^\/\/\/ <reference path=.*\r?\n/gm, '')}`);
         }
       }
     })

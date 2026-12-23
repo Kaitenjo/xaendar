@@ -10,7 +10,7 @@ mkdirSync(join(root, 'locale'));
 const source = '{\n  "a": "A",\n  "b": "B"\n}\n';
 writeFileSync(join(root, 'locale', 'en.json'), source);
 writeFileSync(join(root, 'locale', 'it.json'), '{\n  "b": "Bi"\n}\n');
-const project: ProjectI18n = { sourceLocale: 'en', source: join(root, 'locale', 'en.json'), locales: { it: join(root, 'locale', 'it.json'), de: join(root, 'locale', 'de.json') }, missing: 'warning' };
+const project: ProjectI18n = { sourceLocale: 'en', source: join(root, 'locale', 'en.json'), locales: { it: join(root, 'locale', 'it.json'), de: join(root, 'locale', 'de.json') }, missing: 'warning', mode: 'build', url: 'prefix' };
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });

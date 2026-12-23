@@ -10,7 +10,17 @@ const MISSING = ['error', 'warning', 'ignore'];
 /**
  * The keys the `i18n` section may hold.
  */
-const KEYS = ['sourceLocale', 'locales', 'source', 'missing'];
+const KEYS = ['sourceLocale', 'locales', 'source', 'missing', 'mode', 'url'];
+
+/**
+ * What `mode` can be.
+ */
+const MODES = ['build', 'runtime'];
+
+/**
+ * What `url` can be, with the mode `runtime`.
+ */
+const URLS = ['prefix', 'none'];
 
 /**
  * What was read of each `xaendar.json`, keyed by its path, with the time it was changed.
@@ -27,7 +37,7 @@ const cache = new Map<string, { mtimeMs: number, project: ProjectI18n | undefine
  *
  * @example
  * readProjectI18n('/work/app/src/home/home.xd.component.html');
- * // { sourceLocale: 'en', source: '/work/app/locale/messages.en.json', locales: { it: '/work/app/locale/messages.it.json' }, missing: 'warning' }
+ * // { sourceLocale: 'en', source: '/work/app/locale/messages.en.json', locales: { it: '/work/app/locale/messages.it.json' }, missing: 'warning', mode: 'build', url: 'prefix' }
  *
  * @param templatePath - The absolute path of the template.
  * @returns The configuration, `undefined` when no `xaendar.json` holds the template, it has no `i18n` section or the section
@@ -120,9 +130,13 @@ function resolveSection(config: unknown, dir: string): ProjectI18n | undefined {
     return undefined;
   }
 
-  const { sourceLocale: written, locales: writtenLocales = {}, source: writtenSource, missing = 'warning' } = section as Record<string, unknown>;
+  const { sourceLocale: written, locales: writtenLocales = {}, source: writtenSource, missing = 'warning', mode = 'build', url } = section as Record<string, unknown>;
   const sourceLocale = typeof written === 'string' ? canonicalize(written) : undefined;
   if (sourceLocale === undefined || !MISSING.includes(missing as string) || typeof writtenLocales !== 'object' || writtenLocales === null || Array.isArray(writtenLocales)) {
+    return undefined;
+  }
+
+  if (!MODES.includes(mode as string) || (url !== undefined && (mode !== 'runtime' || !URLS.includes(url as string)))) {
     return undefined;
   }
 
@@ -143,5 +157,12 @@ function resolveSection(config: unknown, dir: string): ProjectI18n | undefined {
     locales[locale] = resolve(dir, path);
   }
 
-  return { sourceLocale, source: resolve(dir, source), locales, missing: missing as ProjectI18n['missing'] };
+  return {
+    sourceLocale,
+    source: resolve(dir, source),
+    locales,
+    missing: missing as ProjectI18n['missing'],
+    mode: mode as ProjectI18n['mode'],
+    url: (url ?? 'prefix') as ProjectI18n['url']
+  };
 }

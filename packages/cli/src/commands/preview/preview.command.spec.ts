@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { preview } from 'vite';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('vite', () => ({
   preview: vi.fn()
@@ -28,6 +31,7 @@ function appTypeOf(call: number): unknown {
   return plugins.at(-1)!.config!();
 }
 
+import type { LocaleBuildPlan } from '../../types/locale-build-plan.type';
 import { I18nCommandError } from '../../utils/i18n-tools/i18n-tools.utils';
 import { readBuildPlan } from '../../utils/i18n-build/i18n-build.utils';
 import { previewCommand } from './preview.command';
@@ -101,7 +105,7 @@ describe('previewCommand()', () => {
       sourceLocale: 'en',
       locales: ['en', 'it'],
       builds: [{ locale: 'en', base: '/app/en/', outDir: '/project/dist/en/client' }]
-    } as unknown as Awaited<ReturnType<typeof readBuildPlan>>;
+    } as unknown as LocaleBuildPlan;
 
     /**
      * The middlewares the plugin adds to the server of the preview, and the folder it serves.
@@ -124,11 +128,45 @@ describe('previewCommand()', () => {
     });
 
     it('answers the paths without file of a project of a single page with the page of their language', async () => {
-      vi.mocked(readBuildPlan).mockResolvedValue({ ...plan!, builds: [{ ...plan!.builds[0], outDir: '/project/dist/en' }] });
+      vi.mocked(readBuildPlan).mockResolvedValue({ ...plan, builds: [{ ...plan.builds[0], outDir: '/project/dist/en' }] });
 
       await previewCommand().parseAsync([], { from: 'user' });
 
       expect(configure()).toEqual({ middlewares: [expect.any(Function), expect.any(Function)], config: { appType: 'mpa', build: { outDir: '/project/dist' } } });
+    });
+
+    describe('in the mode runtime', () => {
+      const root = mkdtempSync(join(tmpdir(), 'xaendar-preview-'));
+      const runtime = { mode: 'runtime', url: 'prefix', root, clientDir: join(root, 'client'), base: '/app/', sourceLocale: 'en', locales: ['en', 'it'], i18n: { locale: 'en' } } as const;
+
+      afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+      it('serves the build of the browser, each language below its prefix and the files they share', async () => {
+        mkdirSync(join(root, 'client', 'assets'), { recursive: true });
+        writeFileSync(join(root, 'client', 'assets', 'app.js'), 'js');
+        vi.mocked(readBuildPlan).mockResolvedValue(runtime);
+
+        await previewCommand().parseAsync([], { from: 'user' });
+
+        const { middlewares, config } = configure();
+        expect(config).toEqual({ appType: 'mpa', build: { outDir: join(root, 'client') } });
+        const [serve] = middlewares as ((request: unknown, response: unknown, next: () => void) => void)[];
+        const request = { url: '/app/it/about', method: 'GET', headers: {} };
+        const next = vi.fn();
+        serve(request, {}, next);
+        // A project of a single page: the path without file is the page of its language
+        expect(request.url).toBe('/app/it/index.html');
+        serve({ url: '/app/assets/app.js', method: 'GET', headers: {} }, {}, next);
+        expect(next).toHaveBeenCalledTimes(2);
+      });
+
+      it('serves the languages sharing their URLs as a project without i18n', async () => {
+        vi.mocked(readBuildPlan).mockResolvedValue({ ...runtime, url: 'none' });
+
+        await previewCommand().parseAsync([], { from: 'user' });
+
+        expect(configure()).toEqual({ middlewares: [], config: { appType: 'spa' } });
+      });
     });
 
     it('prints what the user can fix as the error of the command', async () => {

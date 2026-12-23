@@ -9,7 +9,7 @@ import { describeMessage } from './message-description.utils';
 const root = mkdtempSync(join(tmpdir(), 'xd-message-description-'));
 mkdirSync(join(root, 'locale'));
 writeFileSync(join(root, 'locale', 'it.json'), JSON.stringify({ greeting: 'Ciao, {user_name}! <1>Apri</1>', 'with|bar': 'a|b' }));
-const project: ProjectI18n = { sourceLocale: 'en', source: join(root, 'locale', 'en.json'), locales: { it: join(root, 'locale', 'it.json'), de: join(root, 'locale', 'de.json'), fr: join(root, 'locale', 'fr.json') }, missing: 'warning' };
+const project: ProjectI18n = { sourceLocale: 'en', source: join(root, 'locale', 'en.json'), locales: { it: join(root, 'locale', 'it.json'), de: join(root, 'locale', 'de.json'), fr: join(root, 'locale', 'fr.json') }, missing: 'warning', mode: 'build', url: 'prefix' };
 writeFileSync(project.locales['fr'], JSON.stringify({}));
 
 const message: I18nMessage = {

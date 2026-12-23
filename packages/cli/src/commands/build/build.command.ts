@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import { buildLibraries } from '../../utils/build-libraries/build-libraries.utils';
 import { buildLocales } from '../../utils/build-project/build-project.utils';
+import { runI18nBuild } from '../../utils/i18n-build/i18n-build.utils';
 import { enterProject, isWorkspace } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
@@ -40,7 +41,7 @@ async function build(library: string | undefined, staticReport: boolean | undefi
       process.exit(1);
     }
 
-    await buildLibraries(project!, library);
+    await runI18nBuild(() => buildLibraries(project!, library));
   } else if (library === undefined) {
     await buildLocales(staticReport, locale);
   } else {

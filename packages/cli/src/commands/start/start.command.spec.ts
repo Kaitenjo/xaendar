@@ -102,6 +102,31 @@ describe('startCommand()', () => {
     });
   });
 
+  describe('with an i18n section in the mode runtime', () => {
+    beforeEach(() => {
+      mkdirSync(join(projectDir, 'locale'));
+      writeFileSync(join(projectDir, 'locale', 'messages.it.json'), JSON.stringify({ hello: 'Ciao' }));
+      configure({ i18n: { mode: 'runtime', url: 'none', sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } } });
+      vi.mocked(createServer).mockResolvedValue({ listen: vi.fn(), printUrls: vi.fn() } as unknown as Awaited<ReturnType<typeof createServer>>);
+    });
+
+    it('serves every language', async () => {
+      await startCommand().parseAsync([], { from: 'user' });
+
+      expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, expect.objectContaining({ mode: 'runtime', url: 'none', sourceLocale: 'en' }));
+    });
+
+    it('refuses --locale, starting nothing', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      await startCommand().parseAsync(['--locale', 'it'], { from: 'user' });
+
+      expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('✖  --locale it: the project speaks every language in one build'));
+      expect(process.exitCode).toBe(1);
+      expect(createServer).not.toHaveBeenCalled();
+    });
+  });
+
   it('fails, starting nothing, when --locale is given to a project without an i18n section', async () => {
     configure({});
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);

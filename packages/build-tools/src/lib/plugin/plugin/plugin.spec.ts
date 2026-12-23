@@ -202,14 +202,15 @@ describe('xaendarPlugin()', () => {
     expect((plugin.transformIndexHtml as unknown as (html: string) => string)('<html></html>')).toBe('<html lang="it" dir="ltr"></html>');
   });
 
-  it('makes a build holding every locale one of no locale: only the compiler extension reads the i18n option', () => {
-    const i18n = { mode: 'runtime', sourceLocale: 'en', catalogs: { it: { a: 'b' } } } as const;
-    const plugin = xaendarPlugin({ i18n });
+  it('makes a build holding every locale one of no locale, whose catalogs the config hook reads', () => {
+    const plugin = xaendarPlugin({ i18n: { mode: 'runtime', sourceLocale: 'en', catalogs: { it: { a: 'b' } } } });
 
     const [state] = vi.mocked(createTransformHook).mock.calls[0];
-    expect(state.extensionOptions).toEqual({ '@xaendar/i18n': i18n });
+    expect(state.extensionOptions).toEqual({ '@xaendar/i18n': {} });
     expect(state.i18n).toBeUndefined();
-    expect(plugin.transformIndexHtml).toBeUndefined();
+    expect(plugin.transformIndexHtml).toEqual(expect.any(Function));
+    expect(plugin.generateBundle).toEqual({ order: 'post', handler: expect.any(Function) });
+    expect(xaendarPlugin({ i18n: { locale: 'it' } }).generateBundle).toBeUndefined();
   });
 
   it('stores the i18n option as the options of the compiler extension @xaendar/i18n, none by default', () => {

@@ -1,3 +1,6 @@
+// The module of the languages the plugin writes for the application: a script declares it, which no import reaches
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference
+/// <reference path="./virtual.d.ts" />
 export { formatCurrency } from './utils/format-currency/format-currency.utils';
 export { formatDate } from './utils/format-date/format-date.utils';
 export { formatList } from './utils/format-list/format-list.utils';

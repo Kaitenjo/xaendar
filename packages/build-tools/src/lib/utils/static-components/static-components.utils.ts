@@ -3,11 +3,13 @@ import { getLanguageService, getTemplateUsage, NOT_IMPORTABLE, type TemplateUsag
 import { dirname } from 'node:path';
 import { createSourceFile, type Program, ScriptTarget, type SourceFile } from 'typescript';
 import { COMPONENT_TS_FILE_RE } from '../../costants/component-filename-regex';
+import { I18N_EXTENSION_NAME } from '../../costants/i18n-extension-name';
 import { getImportOrExtract } from '../../plugin/plugin-utils/plugin.utils';
 import type { ComponentNode } from '../../types/component-node.type';
 import type { StaticComponents } from '../../types/static-components.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { findCodeImports } from '../code-imports/code-imports.utils';
+import { createLocaleReader, describeLocaleRead, type LocaleReader } from '../locale-readers/locale-readers.utils';
 import { resolvePosixPath } from '../path/path.utils';
 import { isSerializableInput } from '../serializable-input/serializable-input.utils';
 
@@ -39,6 +41,10 @@ const TS_EXTENSION = /\.[cm]?tsx?$/;
  * component the browser may create, in such a block or because the code imports its module, creates every component
  * its template renders, at any depth.
  *
+ * In a build holding every locale, a component reading the one of the application is interactive too, in its class, in its
+ * template or through a module they import (see `createLocaleReader`): its text changes with the language, which nothing
+ * else of its code tells.
+ *
  * The components sharing a module or a template stay on the same side, since they are loaded and compiled as one.
  *
  * @param state - The state of the plugin.
@@ -50,10 +56,11 @@ export async function findStaticComponents(state: XaendarPluginState): Promise<S
   const browserFiles = projectFileNames.filter(fileName => !NOT_IMPORTABLE.test(fileName) && fileName.replace(TS_EXTENSION, '') !== entry);
   const imported = findCodeImports(browserFiles, path => host.readFile(path), compilerOptions);
 
+  const localeReader = state.i18nRuntime && createLocaleReader(path => host.readFile(path), compilerOptions);
   const nodes = new Map<string, ComponentNode>();
   const componentFiles = projectFileNames.filter(fileName => COMPONENT_TS_FILE_RE.test(fileName));
   for (let i = 0; i < componentFiles.length; i++) {
-    await readComponents(componentFiles[i], imported.has(componentFiles[i]), state, nodes);
+    await readComponents(componentFiles[i], imported.has(componentFiles[i]), state, nodes, localeReader);
   }
 
   propagate(nodes, () => getLanguageService(compilerOptions, projectFileNames).getProgram()!);
@@ -91,8 +98,9 @@ export function describeStaticComponents({ statics, interactive }: StaticCompone
  *   components, so they and everything they render stay in the bundle.
  * @param state - The state of the plugin.
  * @param nodes - The nodes, by tag name.
+ * @param localeReader - Tells what of the locale a module reads, in a build holding every locale.
  */
-async function readComponents(file: string, importedByCode: boolean, state: XaendarPluginState, nodes: Map<string, ComponentNode>): Promise<void> {
+async function readComponents(file: string, importedByCode: boolean, state: XaendarPluginState, nodes: Map<string, ComponentNode>, localeReader: LocaleReader | undefined): Promise<void> {
   const { compilerOptions, host } = state;
   const sourceFile = createSourceFile(file, host.readFile(file) ?? '', ScriptTarget.Latest, true);
   let metadatas: Map<string, ComponentMetadata> | undefined;
@@ -107,14 +115,14 @@ async function readComponents(file: string, importedByCode: boolean, state: Xaen
     for (const metadata of metadatas.values()) {
       const templatePath = metadata.templateUrl && resolvePosixPath(dirname(file), metadata.templateUrl);
       // A customized built-in element without a template renders nothing: its class is all it may need from the browser
-      const { logic, components, imports } = templatePath ? await readTemplate(templatePath, metadata, sourceFile, state) : NO_TEMPLATE;
+      const { logic, components, imports } = templatePath ? await readTemplate(templatePath, metadata, sourceFile, state, localeReader) : NO_TEMPLATE;
       nodes.set(metadata.selector, {
         metadata,
         file,
         templatePath,
         usages: components,
         imports,
-        logic: moduleLogic ?? findComponentLogic(metadata.typescriptNodes, compilerOptions) ?? logic,
+        logic: moduleLogic ?? findComponentLogic(metadata.typescriptNodes, compilerOptions) ?? logic ?? localeReader?.(file),
         created: importedByCode
       });
     }
@@ -128,10 +136,11 @@ async function readComponents(file: string, importedByCode: boolean, state: Xaen
  * @param metadata - The metadata of the component.
  * @param sourceFile - The file of the component.
  * @param state - The state of the plugin.
+ * @param localeReader - Tells what of the locale a module reads, in a build holding every locale.
  * @returns What it needs, and the modules it imports a directive or another symbol from: the build reports the errors of
  *   a template that cannot be read, which is interactive.
  */
-async function readTemplate(templatePath: string, metadata: ComponentMetadata, sourceFile: SourceFile, { compilerOptions, host, extensions, extensionOptions }: XaendarPluginState): Promise<TemplateRead> {
+async function readTemplate(templatePath: string, metadata: ComponentMetadata, sourceFile: SourceFile, { compilerOptions, host, extensions, extensionOptions }: XaendarPluginState, localeReader: LocaleReader | undefined): Promise<TemplateRead> {
   const source = host.readFile(templatePath);
   if (source === undefined) {
     return { logic: 'its template cannot be read', components: [], imports: [] };
@@ -146,10 +155,31 @@ async function readTemplate(templatePath: string, metadata: ComponentMetadata, s
     // What the extensions write is what the browser runs: a text a catalog translates there is a binding
     const transformed = transformTemplate(source, nodes, { extensions: extensions?.registry, extensionOptions });
     const usage = getTemplateUsage(transformed, metadatas, symbols, extractComponentMembers(sourceFile, metadata.typescriptNodes.klass, compilerOptions), extensions?.registry);
-    return { ...usage, imports: collectImportedModules(importNodes, metadatas, symbols) };
+    const imports = collectImportedModules(importNodes, metadatas, symbols);
+    const logic = usage.logic ?? (localeReader && findLocaleRead(importNodes, imports, localeReader));
+    return { ...usage, logic, imports };
   } catch {
     return { logic: 'its template cannot be read', components: [], imports: [] };
   }
+}
+
+/**
+ * Finds what a template reads of the locale of the application, through the functions it imports: the ones of
+ * `@xaendar/i18n`, or of a module of the project reading it.
+ *
+ * @param importNodes - The `@import` statements of the template.
+ * @param modules - The modules it imports a directive or another symbol from, not the components, which read it themselves.
+ * @param localeReader - Tells what of the locale a module reads.
+ * @returns What it reads, `undefined` when it reads nothing of it.
+ */
+function findLocaleRead(importNodes: readonly ImportNode[], modules: readonly string[], localeReader: LocaleReader): string | undefined {
+  const names = importNodes.filter(({ path }) => path === I18N_EXTENSION_NAME).flatMap(({ specifiers }) => specifiers.map(({ imported }) => imported));
+  let logic = describeLocaleRead(names);
+  for (let i = 0; !logic && i < modules.length; i++) {
+    logic = localeReader(modules[i]);
+  }
+
+  return logic;
 }
 
 /**

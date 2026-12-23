@@ -1,10 +1,13 @@
 import type { EnvironmentModuleNode, HookHandler, Plugin } from 'vite';
+import { RESOLVED_I18N_MODULE } from '../../costants/i18n-module';
 import { RESOLVED_TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
 import { findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
 import { findComponentsForImport } from '../../registry/import-registry/import-registry';
 import { findComponentPathsForStyleDependency, findFailedStyleModules } from '../../registry/style-registry/style-registry';
 import { findComponentPathsForTemplate } from '../../registry/template-registry/template-registry';
+import type { I18nRuntimeState } from '../../types/i18n-runtime-state.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { reloadCatalogs } from '../../utils/i18n-runtime/i18n-runtime.utils';
 
 /**
  * A stylesheet, which a style module that failed to load may need.
@@ -35,11 +38,24 @@ const STYLE_FILE = /\.(?:css|scss|sass|less)$/;
  * are handed to the `hotUpdate` of its strategy too: the one of the server rendering reloads the page when the browser
  * does not follow the file, such as a component the browser loads only to hydrate it, or never.
  *
+ * The catalog of an application holding every locale reloads the page, once everything compiled from the catalogs is
+ * invalidated (see {@link updateCatalogs}).
+ *
  * @param state - The shared plugin state, holding the dev server.
  * @returns The `hotUpdate` hook handler.
  */
 export function createHotUpdateHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['hotUpdate']>> {
   return function hotUpdate({ type, file, modules, timestamp }) {
+    const { i18nRuntime } = state;
+    if (i18nRuntime?.files.has(file)) {
+      // Once, for every environment: the first one the dev server calls the hook for
+      if (this.environment.name === 'client') {
+        updateCatalogs(state, i18nRuntime, timestamp);
+      }
+
+      return [];
+    }
+
     const strategy = state.strategies[this.environment.config.consumer];
     if (modules.length) {
       strategy.hotUpdate?.(file, this.environment, state.server!);
@@ -129,4 +145,39 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
 
     return [...updatedModules];
   };
+}
+
+/**
+ * Reads the catalogs again and reloads the page, once the modules made from them are invalidated in every environment: the
+ * ones of the locales, the templates, whose code follows what each language does of the elements of a message, and the
+ * modules whose messages are checked against them. A catalog that cannot be read is reported in the terminal and over the
+ * page, which keeps the ones read before.
+ *
+ * N.B. Only those modules, never the whole graph: the server would evaluate the application again, defining its elements
+ * twice.
+ *
+ * @param state - The shared plugin state, holding the dev server.
+ * @param runtime - The locales.
+ * @param timestamp - The time of the update.
+ */
+function updateCatalogs(state: XaendarPluginState, runtime: I18nRuntimeState, timestamp: number): void {
+  const { environments } = state.server!;
+  try {
+    reloadCatalogs(state, runtime);
+  } catch (error) {
+    const { message } = error as Error;
+    state.logError('', message);
+    environments.client.hot.send({ type: 'error', err: { message, stack: '' } });
+    return;
+  }
+
+  for (const { moduleGraph } of Object.values(environments)) {
+    for (const [id, module] of moduleGraph.idToModuleMap) {
+      if (id.startsWith(RESOLVED_I18N_MODULE) || id.startsWith(RESOLVED_TEMPLATE_MODULE_PREFIX) || runtime.messageModules.has(id)) {
+        moduleGraph.invalidateModule(module, new Set(), timestamp, true);
+      }
+    }
+  }
+
+  environments.client.hot.send({ type: 'full-reload' });
 }

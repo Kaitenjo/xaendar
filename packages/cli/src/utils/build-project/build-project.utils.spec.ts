@@ -1,8 +1,9 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { build, resolveConfig } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('node:fs/promises', () => ({
+  mkdir: vi.fn(),
   readFile: vi.fn(),
   writeFile: vi.fn()
 }));
@@ -36,6 +37,7 @@ import { resolve } from 'node:path';
 import { readXaendarConfig } from '../xaendar-config/xaendar-config.utils';
 import type { LocaleBuild } from '../../types/locale-build.type';
 import type { LocaleBuildPlan } from '../../types/locale-build-plan.type';
+import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
 import { readBuildPlan, writeLocaleManifest } from '../i18n-build/i18n-build.utils';
 import { buildLocales, buildProject } from './build-project.utils';
 
@@ -206,6 +208,44 @@ describe('buildProject() of a language', () => {
   });
 });
 
+/**
+ * Plans the build holding every language of a project.
+ *
+ * @param url - Whether the paths tell the language.
+ * @returns The plan.
+ */
+function createRuntimePlan(url: 'prefix' | 'none'): RuntimeBuildPlan {
+  return { mode: 'runtime', url, root: resolve('dist'), base: '/', sourceLocale: 'en', locales: ['en', 'it'], clientDir: resolve('dist/client'), i18n: { locale: 'en' } };
+}
+
+describe('buildProject() of every language', () => {
+  beforeEach(() => {
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server' } });
+    vi.mocked(build).mockResolvedValue({ output: [{ type: 'chunk', isEntry: true, fileName: 'entry-server.js' }] } as unknown as Awaited<ReturnType<typeof build>>);
+  });
+
+  it('builds the browser and the server once, with the base and the folders of the project, and copies the template of each language', async () => {
+    expect(await buildProject(true, createRuntimePlan('prefix'))).toBe(resolve('dist/server/entry-server.js'));
+
+    expect(createPlugins.mock.calls).toEqual([[true, { locale: 'en' }], [undefined, { locale: 'en' }]]);
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(build).toHaveBeenNthCalledWith(1, { plugins: PLUGINS });
+    expect(build).toHaveBeenNthCalledWith(2, {
+      plugins: PLUGINS,
+      build: { ssr: resolve('src/entry-server'), outDir: resolve('dist/server'), emptyOutDir: true, copyPublicDir: false, watch: null }
+    });
+    expect(vi.mocked(writeFile).mock.calls.map(([path]) => path)).toEqual([resolve('dist/server/en/index.html'), resolve('dist/server/it/index.html')]);
+    expect(vi.mocked(readFile).mock.calls.map(([path]) => path)).toEqual([resolve('dist/client/en/index.html'), resolve('dist/client/it/index.html')]);
+    expect(mkdir).toHaveBeenCalledWith(resolve('dist/server/it'), { recursive: true });
+  });
+
+  it('copies the one template of the languages sharing their URLs', async () => {
+    await buildProject(undefined, createRuntimePlan('none'));
+
+    expect(writeFile).toHaveBeenCalledExactlyOnceWith(resolve('dist/server/index.html'), Buffer.from(TEMPLATE));
+  });
+});
+
 describe('buildLocales()', () => {
   /**
    * Plans the builds of the languages given.
@@ -244,6 +284,23 @@ describe('buildLocales()', () => {
       '✔  it built'
     ]);
     expect(writeLocaleManifest).toHaveBeenCalledExactlyOnceWith(plan);
+  });
+
+  it('builds every language at once in the mode runtime, then writes the manifest', async () => {
+    const plan = createRuntimePlan('prefix');
+    vi.mocked(readBuildPlan).mockResolvedValue(plan);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    await buildLocales(true);
+
+    expect(createPlugins).toHaveBeenCalledExactlyOnceWith(true, { locale: 'en' });
+    expect(build).toHaveBeenCalledExactlyOnceWith({ plugins: PLUGINS });
+    expect(log.mock.calls.map(([message]) => message)).toEqual(['●  en, it: building into dist', '✔  2 languages built']);
+    expect(writeLocaleManifest).toHaveBeenCalledExactlyOnceWith(plan);
+
+    vi.mocked(readBuildPlan).mockResolvedValue({ ...plan, root: process.cwd() });
+    await buildLocales();
+    expect(log).toHaveBeenCalledWith('●  en, it: building into .');
   });
 
   it('names the current folder when a build goes there', async () => {

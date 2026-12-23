@@ -27,6 +27,16 @@ const SECTIONS: readonly unknown[] = [
   { sourceLocale: 'en', locales: { it: '/abs/it.json' } },
   { sourceLocale: 'en', missing: 'maybe' },
   { sourceLocale: 'en', extra: true },
+  { sourceLocale: 'en', mode: 'build' },
+  { sourceLocale: 'en', mode: 'runtime' },
+  { sourceLocale: 'en', mode: 'runtime', url: 'prefix' },
+  { sourceLocale: 'en', mode: 'runtime', url: 'none' },
+  { sourceLocale: 'en', mode: 'other' },
+  { sourceLocale: 'en', mode: null },
+  { sourceLocale: 'en', mode: 'runtime', url: 'cookie' },
+  { sourceLocale: 'en', mode: 'runtime', url: null },
+  { sourceLocale: 'en', mode: 'build', url: 'prefix' },
+  { sourceLocale: 'en', url: 'none' },
   { sourceLocale: 'en', locales: ['it'] },
   { sourceLocale: 4 },
   { locales: {} },
@@ -72,6 +82,6 @@ describe('the i18n section of xaendar.json for the CLI and for the editor', () =
 
     const editor = readProjectI18n(join(dir, 'src', 'app.xd.component.html'));
 
-    expect(editor).toEqual(cli && { sourceLocale: cli.sourceLocale, source: cli.source, locales: cli.locales, missing: cli.missing });
+    expect(editor).toEqual(cli && { sourceLocale: cli.sourceLocale, source: cli.source, locales: cli.locales, missing: cli.missing, mode: cli.mode, url: cli.url });
   });
 });

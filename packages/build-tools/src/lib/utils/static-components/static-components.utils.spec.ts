@@ -52,7 +52,7 @@ const component = (name: string, body = '', header = '', options = ''): string =
  * @param extensions - The compiler extensions of the project.
  * @param extensionOptions - Their options.
  */
-async function analyze(files: Record<string, string>, ssrEntry = 'entry-server', outside: readonly string[] = [], extensions?: LoadedCompilerExtensions, extensionOptions?: Readonly<Record<string, unknown>>) {
+async function analyze(files: Record<string, string>, ssrEntry = 'entry-server', outside: readonly string[] = [], extensions?: LoadedCompilerExtensions, extensionOptions?: Readonly<Record<string, unknown>>, i18nRuntime?: XaendarPluginState['i18nRuntime']) {
   const dir = `${root}/case-${counter++}`;
   const fileNames = new Array<string>();
   for (const [path, content] of Object.entries(files)) {
@@ -72,6 +72,7 @@ async function analyze(files: Record<string, string>, ssrEntry = 'entry-server',
     ssr: { entry: ssrEntry },
     extensions,
     extensionOptions,
+    i18nRuntime,
     host: { readFile: (path: string) => { try { return readFileSync(path, 'utf8'); } catch { return undefined; } } },
     logInfo
   } as unknown as XaendarPluginState;
@@ -325,6 +326,34 @@ describe('findStaticComponents', () => {
     expect(runtime.interactive.get('x-marked')).toBe('calls _translate of @xaendar/i18n, which an extension writes and may read a signal');
     expect(runtime.interactive.get('x-content')).toBe('calls _translate of @xaendar/i18n, which an extension writes and may read a signal');
     expect(runtime.statics).toEqual([]);
+  });
+
+  it('keeps a component reading the locale of an application holding every one, in its class, through a module or in its template', async () => {
+    const i18n = 'import { formatNumber, msg } from \'@xaendar/i18n\';';
+    const files = {
+      'getter.xd.component.ts': component('getter', 'public get title(): string { return msg(\'Hello\'); }', i18n),
+      'getter.html': '{ title }',
+      'through.xd.component.ts': component('through', 'public get price(): string { return toPrice(3); }', 'import { toPrice } from \'./price\';'),
+      'through.html': '{ price }',
+      'price.ts': `${i18n}\nexport const toPrice = (value: number) => formatNumber(value);`,
+      'template.xd.component.ts': component('template'),
+      'template.html': '@import { formatNumber } from \'@xaendar/i18n\'\n{ formatNumber(3) }',
+      'helper.xd.component.ts': component('helper'),
+      'helper.html': '@import { toPrice } from \'./price\'\n{ toPrice(3) }',
+      'plain.xd.component.ts': component('plain', 'public get year(): number { return thisYear(); }', 'import { thisYear } from \'./year\';'),
+      'plain.html': '@import { thisYear } from \'./year\'\n{ year }{ thisYear() }',
+      'year.ts': 'export const thisYear = (): number => 2030;',
+      'node_modules/@xaendar/i18n/index.d.ts': 'export declare function formatNumber(value: number): string;'
+    };
+    const outside = ['node_modules/@xaendar/i18n/index.d.ts'];
+    const all = ['x-getter', 'x-through', 'x-template', 'x-helper', 'x-plain'];
+
+    expect((await analyze(files, 'entry-server', outside)).result.statics).toEqual(all);
+
+    const { result } = await analyze(files, 'entry-server', outside, undefined, undefined, {} as XaendarPluginState['i18nRuntime']);
+    const reads = (name: string): string => `reads the locale of the application, through ${name} of @xaendar/i18n`;
+    expect(result.statics).toEqual(['x-plain']);
+    expect(result.interactive).toEqual(new Map([['x-getter', reads('formatNumber')], ['x-through', reads('formatNumber')], ['x-template', reads('formatNumber')], ['x-helper', reads('formatNumber')]]));
   });
 
   it('keeps a component rendering a component outside of the project', async () => {

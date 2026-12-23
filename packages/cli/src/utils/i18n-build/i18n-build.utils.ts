@@ -1,10 +1,12 @@
-import type { XaendarPluginOptions } from '@xaendar/build-tools';
+import { XaendarPluginError, type XaendarPluginOptions } from '@xaendar/build-tools';
 import { writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { resolveConfig } from 'vite';
 import type { I18nConfig } from '../../types/i18n-config.type';
+import type { I18nUrl } from '../../types/i18n-url.type';
 import type { LocaleBuild } from '../../types/locale-build.type';
 import type { LocaleBuildPlan } from '../../types/locale-build-plan.type';
+import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
 import { readCatalog } from '../i18n-catalog/i18n-catalog.utils';
 import { canonicalizeLocale } from '../i18n-config/i18n-config.utils';
 import { I18nCommandError } from '../i18n-tools/i18n-tools.utils';
@@ -32,6 +34,14 @@ export type LocaleManifest = {
    * The path the application is served from, the `base` of Vite as a path, below which each language has its folder.
    */
   readonly base: string;
+  /**
+   * `runtime` for one build holding every language, missing for a build for each.
+   */
+  readonly mode?: 'runtime';
+  /**
+   * Where the language of a page is read in the mode `runtime`, missing in the other, whose languages have a prefix.
+   */
+  readonly url?: I18nUrl;
 };
 
 /**
@@ -106,6 +116,25 @@ export function toLocaleOptions(config: I18nConfig, locale: string): NonNullable
 }
 
 /**
+ * Gives the options of the plugin for a build holding every language: the catalogs, read each time the plugin asks for them,
+ * so that the dev server follows their files, which the errors name.
+ *
+ * @param config - The `i18n` section of `xaendar.json`, in the mode `runtime`.
+ * @returns The `i18n` option of the plugin.
+ */
+export function toRuntimeOptions(config: I18nConfig): NonNullable<XaendarPluginOptions['i18n']> {
+  const { sourceLocale, locales, dir, url, missing } = config;
+  return {
+    mode: 'runtime',
+    sourceLocale,
+    catalogs: () => Object.fromEntries(Object.keys(locales).map(locale => [locale, Object.fromEntries(readCatalog(locales[locale], dir).entries)])),
+    files: locales,
+    url,
+    missing
+  };
+}
+
+/**
  * Finds the locales a command works on: the one asked for, or every one of the project.
  *
  * @param config - The `i18n` section of `xaendar.json`.
@@ -154,15 +183,59 @@ export function planLocaleBuilds(config: I18nConfig, paths: { readonly base: str
 }
 
 /**
+ * Plans the build of a project with `i18n` in the mode `runtime`: a single one, with the `base` and the folders of the
+ * project.
+ *
+ * @param config - The `i18n` section of `xaendar.json`.
+ * @param paths - The `base` and the folders of the builds of the project: the browser's, the server's when it renders there.
+ * @returns The plan.
+ * @throws An {@link I18nCommandError} when the folders of the builds have no common folder, or the `base` is relative and each
+ *   language is served below its own path.
+ */
+export function planRuntimeBuild(config: I18nConfig, paths: { readonly base: string, readonly clientDir: string, readonly serverDir?: string }): RuntimeBuildPlan {
+  const { base, clientDir, serverDir } = paths;
+  const { sourceLocale, url } = config;
+  if (url === 'prefix') {
+    toLocaleBase(base, sourceLocale);
+  }
+
+  return {
+    mode: 'runtime',
+    root: findBuildRoot(clientDir, serverDir, config.dir),
+    base,
+    sourceLocale,
+    locales: selectLocales(config, undefined),
+    url,
+    clientDir,
+    serverDir,
+    i18n: toRuntimeOptions(config)
+  };
+}
+
+/**
+ * Refuses a language asked for in the mode `runtime`, whose build and dev server hold them all.
+ *
+ * @param only - The tag the user gave to `--locale`, if any.
+ * @throws An {@link I18nCommandError} when there is one.
+ */
+function refuseLocale(only: string | undefined): void {
+  if (only !== undefined) {
+    throw new I18nCommandError(`--locale ${only}: the project speaks every language in one build ("mode": "runtime" in the i18n section of xaendar.json): run the command without --locale.`);
+  }
+}
+
+/**
  * Reads the plan of the builds of the project in the working directory: its `i18n` section, the `base` and the folder of
  * the build of the browser of its Vite configuration (in the mode of the build) and the one of the server of its
  * `xaendar.json`.
  *
  * @param only - The tag the user gave to `--locale`, if any.
- * @returns The plan, `undefined` for a project without `i18n` (which builds as it always did).
- * @throws An {@link I18nCommandError} as {@link planLocaleBuilds} does, or when `--locale` is given to a project without `i18n`.
+ * @returns The plan, of one build for each language or, in the mode `runtime`, of one holding them all, `undefined` for a
+ *   project without `i18n` (which builds as it always did).
+ * @throws An {@link I18nCommandError} as {@link planLocaleBuilds} and {@link planRuntimeBuild} do, or when `--locale` is given to
+ *   a project without `i18n` or in the mode `runtime`.
  */
-export async function readBuildPlan(only?: string): Promise<LocaleBuildPlan | undefined> {
+export async function readBuildPlan(only?: string): Promise<LocaleBuildPlan | RuntimeBuildPlan | undefined> {
   const config = readI18nConfig(process.cwd());
   if (!config) {
     if (only !== undefined) {
@@ -172,19 +245,26 @@ export async function readBuildPlan(only?: string): Promise<LocaleBuildPlan | un
     return undefined;
   }
 
+  const runtime = config.mode === 'runtime';
+  if (runtime) {
+    refuseLocale(only);
+  }
+
   const ssr = readXaendarConfig()?.ssr;
   const { root, base, build } = await resolveConfig({}, 'build', 'production');
-  return planLocaleBuilds(config, { base, clientDir: resolve(root, build.outDir), serverDir: ssr && resolveSsrPaths(ssr).outDir }, only);
+  const paths = { base, clientDir: resolve(root, build.outDir), serverDir: ssr && resolveSsrPaths(ssr).outDir };
+  return runtime ? planRuntimeBuild(config, paths) : planLocaleBuilds(config, paths, only);
 }
 
 /**
  * Reads the `i18n` option of the plugin for the dev server of the project in the working directory: the language asked for,
- * the source one by default, with its catalog. The dev server serves one language, at `/`; another is another start.
+ * the source one by default, with its catalog. The dev server serves one language, at `/`; another is another start. In the
+ * mode `runtime` it serves them all (see {@link toRuntimeOptions}).
  *
  * @param locale - The tag the user gave to `--locale`, if any.
  * @returns The option, `undefined` for a project without `i18n` (served as it always was).
  * @throws An {@link I18nCommandError} when the language is not one of the project, a catalog cannot be read, or a language
- *   is asked for in a project without `i18n`.
+ *   is asked for in a project without `i18n` or in the mode `runtime`.
  */
 export function readLocaleOptions(locale?: string): XaendarPluginOptions['i18n'] {
   const config = readI18nConfig(process.cwd());
@@ -196,6 +276,11 @@ export function readLocaleOptions(locale?: string): XaendarPluginOptions['i18n']
     return undefined;
   }
 
+  if (config.mode === 'runtime') {
+    refuseLocale(locale);
+    return toRuntimeOptions(config);
+  }
+
   return toLocaleOptions(config, selectLocales(config, locale ?? config.sourceLocale)[0]);
 }
 
@@ -205,15 +290,15 @@ export function readLocaleOptions(locale?: string): XaendarPluginOptions['i18n']
  * @param plan - The plan of the builds.
  * @returns A promise resolving once it is written.
  */
-export async function writeLocaleManifest(plan: LocaleBuildPlan): Promise<void> {
-  const manifest: LocaleManifest = { sourceLocale: plan.sourceLocale, locales: plan.locales, base: toBasePathname(plan.base) };
+export async function writeLocaleManifest(plan: LocaleBuildPlan | RuntimeBuildPlan): Promise<void> {
+  const manifest: LocaleManifest = { sourceLocale: plan.sourceLocale, locales: plan.locales, base: toBasePathname(plan.base), ...(plan.mode && { mode: plan.mode, url: plan.url }) };
   await writeFile(join(plan.root, LOCALE_MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
 /**
  * Runs a command of the builds, printing what its user can fix (a language that is not one of the project, a catalog that
- * cannot be read, folders of the builds with nothing in common) as the error of the command, `✖  <message>`, and setting
- * the exit code to `1`.
+ * cannot be read, folders of the builds with nothing in common, a compiler extension that cannot be loaded) as the error of
+ * the command, `✖  <message>`, and setting the exit code to `1`: the stack of Node or Vite would tell the user nothing.
  *
  * @param run - The command.
  * @returns A promise resolving once the command ends.
@@ -222,7 +307,7 @@ export async function runI18nBuild(run: () => Promise<void>): Promise<void> {
   try {
     await run();
   } catch (error) {
-    if (!(error instanceof I18nCommandError)) {
+    if (!(error instanceof I18nCommandError || error instanceof XaendarPluginError)) {
       throw error;
     }
 

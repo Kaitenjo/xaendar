@@ -1,3 +1,4 @@
+import type { I18nMode } from '../../../types/i18n-mode.type';
 import type { Style } from '../../../types/style.type';
 import type { WorkspaceLibrary } from '../../../types/workspace-library.type';
 import type { ProjectRendering } from './project-rendering.type';
@@ -25,9 +26,10 @@ export type ProjectContext = {
    */
   library?: WorkspaceLibrary;
   /**
-   * Whether the project is translated (`xd new --i18n`): its `xaendar.json` gets an `i18n` section and its catalogs, the
+   * How the project speaks its languages, when it is translated (`xd new --i18n [mode]`): its `xaendar.json` gets an `i18n` section and its catalogs, the
    * project `@xaendar/i18n`, a root template using messages, and, rendering on the server, a `server.ts` serving each
-   * language under its prefix.
+   * language under its prefix. In the mode `runtime` its `bootstrap.ts`, its `entry-server.ts`, its `server.ts` and its root
+   * component are the ones of an application holding every language, which its user changes in the page.
    */
-  i18n?: boolean;
+  i18n?: I18nMode;
 };

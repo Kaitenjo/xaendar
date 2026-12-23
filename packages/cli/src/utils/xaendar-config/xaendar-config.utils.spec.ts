@@ -180,7 +180,9 @@ describe('readI18nConfig()', () => {
       sourceLocale: 'en-US',
       source: join(projectDir, 'locale/messages.en-US.json'),
       locales: { it: join(projectDir, 'locale/messages.it.json'), 'pt-BR': join(projectDir, 'locale/pt.json') },
-      missing: 'warning'
+      missing: 'warning',
+      mode: 'build',
+      url: 'prefix'
     });
     expect(Object.keys(config!.locales)).toEqual(['it', 'pt-BR']);
   });
@@ -188,7 +190,7 @@ describe('readI18nConfig()', () => {
   it('keeps the source and the way a missing translation is reported the file gives', () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ i18n: { sourceLocale: 'en', source: 'i18n/source.json', missing: 'error' } }));
 
-    expect(readI18nConfig(projectDir)).toEqual({ dir: projectDir, sourceLocale: 'en', source: join(projectDir, 'i18n/source.json'), locales: {}, missing: 'error' });
+    expect(readI18nConfig(projectDir)).toEqual({ dir: projectDir, sourceLocale: 'en', source: join(projectDir, 'i18n/source.json'), locales: {}, missing: 'error', mode: 'build', url: 'prefix' });
   });
 
   it('reads nothing without the section, or without a xaendar.json', () => {

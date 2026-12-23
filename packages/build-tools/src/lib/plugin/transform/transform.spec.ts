@@ -1234,6 +1234,15 @@ describe('createTransformHook() with the module transforms of the compiler exten
     expect(await createTransformHook(createState()).call(createPluginContext(), 'const a = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS)).toEqual({ code: module.code, map: module.map });
   });
 
+  it('registers a module with messages in an application holding every locale, whose catalogs it is checked against', async () => {
+    const state = { ...createState(), i18nRuntime: { messageModules: new Set() } } as unknown as XaendarPluginState;
+    await createTransformHook(state).call(createPluginContext(), 'const a = 1;', '/src/foo/plain.ts', TRANSFORM_OPTIONS);
+    vi.mocked(transformModules).mockReturnValue(rewrite());
+    await createTransformHook(state).call(createPluginContext(), 'const a = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS);
+
+    expect([...state.i18nRuntime!.messageModules]).toEqual(['/src/foo/util.ts']);
+  });
+
   it('gives them for a module the component transform leaves out altogether', async () => {
     const module = rewrite();
     vi.mocked(transformModules).mockReturnValue(module);

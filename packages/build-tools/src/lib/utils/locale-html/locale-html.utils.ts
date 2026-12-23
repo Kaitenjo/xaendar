@@ -17,6 +17,11 @@ export type LocaleHtmlOptions = {
    * routes from. Without it the page keeps the `<base>` it has, if any.
    */
   readonly base?: string;
+  /**
+   * The URL of the module of the catalog of the page, which a build holding every locale loads with its scripts rather than
+   * after them: a `<link rel="modulepreload">` written before the first module script of the page, else first in its `<head>`.
+   */
+  readonly preload?: string;
 };
 
 /**
@@ -61,7 +66,7 @@ function writeAttribute(html: string, element: ScannedElement, name: string, val
 /**
  * Writes the language, the direction and the base of the page of a build in one locale: the `lang` and `dir` of its
  * `<html>` (replacing the ones it has), and, when given, the `href` of its `<base>` (replacing it, else a `<base>` written
- * first in its `<head>`). The elements are read as the HTML parser reads their start tags (see `scanElements`), so a
+ * first in its `<head>`), then the preload of the catalog. The elements are read as the HTML parser reads their start tags (see `scanElements`), so a
  * comment or a script mentioning them is never taken for one; the rest of the page is left as it is.
  *
  * @example
@@ -69,7 +74,7 @@ function writeAttribute(html: string, element: ScannedElement, name: string, val
  * // '<html lang="it" dir="ltr"><head><base href="/it/"></head></html>'
  *
  * @param html - The page, the `index.html` of the application.
- * @param options - The language, the direction and the base.
+ * @param options - The language, the direction, the base and the preload.
  * @returns The page. A page with no `<html>` has neither `lang` nor `dir`, one with neither `<head>` nor `<base>` no base.
  */
 export function writeLocaleHtml(html: string, options: LocaleHtmlOptions): string {
@@ -87,6 +92,14 @@ export function writeLocaleHtml(html: string, options: LocaleHtmlOptions): strin
       edits.push(writeAttribute(html, base, 'href', options.base));
     } else if (head) {
       edits.push({ start: head.end, end: head.end, text: `<base href="${escapeAttribute(options.base)}">` });
+    }
+  }
+
+  if (options.preload !== undefined) {
+    const script = elements.find(element => element.name === 'script' && element.attributes.get('type')?.value === 'module');
+    const index = script ? script.start : elements.find(element => element.name === 'head')?.end;
+    if (index !== undefined) {
+      edits.push({ start: index, end: index, text: `<link rel="modulepreload" crossorigin href="${escapeAttribute(options.preload)}">` });
     }
   }
 

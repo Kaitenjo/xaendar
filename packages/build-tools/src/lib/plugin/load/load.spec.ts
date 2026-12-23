@@ -100,6 +100,18 @@ beforeEach(() => {
 });
 
 describe('createLoadHook()', () => {
+  it('writes the modules of the locales of an application holding them all', async () => {
+    const state = createState({});
+    expect(await load(state, createPluginContext(), '\0virtual:xaendar-i18n')).toBeNull();
+
+    state.i18nRuntime = { sourceLocale: 'en', catalogs: new Map([['it', '{"a":"b"}']]) } as unknown as XaendarPluginState['i18nRuntime'];
+    expect(await load(state, createPluginContext(), '\0virtual:xaendar-i18n/messages-it')).toEqual({ code: 'export default JSON.parse("{\\"a\\":\\"b\\"}");\n', map: { mappings: '' }, moduleType: 'js' });
+    expect(await load(state, createPluginContext(), '/src/other.ts')).toBeNull();
+    // The page of the dev server loads again once a catalog changes
+    expect(await load(state, createPluginContext(), '\0virtual:xaendar-i18n')).toHaveProperty('code', expect.stringContaining('vite:beforeFullReload'));
+    expect(await load(state, createPluginContext('server'), '\0virtual:xaendar-i18n')).toHaveProperty('code', expect.not.stringContaining('vite:beforeFullReload'));
+  });
+
   it('ignores ids of other modules', async () => {
     const ctx = createPluginContext();
 

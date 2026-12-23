@@ -29,7 +29,8 @@ function toPort(value: string): number {
  * rest in a project rendered on the server, the root page for every path in any other. A project rendering each request on the server runs its `server.ts` instead (`npm run serve`).
  *
  * A project with an `i18n` section in its `xaendar.json` is served as its `server.ts` does, the folder of each language
- * below its prefix (`/it/`), `/` leading to the language the visitor prefers (see `previewLocales`).
+ * below its prefix (`/it/`), `/` leading to the language the visitor prefers (see `previewLocales`); as a project without
+ * `i18n` with `"url": "none"`, whose languages share their pages.
  *
  * @returns The command.
  */
@@ -41,7 +42,9 @@ export function previewCommand(): Command {
       enterProject();
       await runI18nBuild(async () => {
         // A project with i18n has a folder per language below the one the builds share, which is the folder served
-        const plan = await readBuildPlan();
+        const read = await readBuildPlan();
+        // Every language at the same URLs in one build: the project is served as one without i18n
+        const plan = read?.mode && read.url === 'none' ? undefined : read;
         const ssr = !!readXaendarConfig()?.ssr;
         // A project rendered on the server is served as its prerendered pages are: the page of each folder, its
         // 404.html for the rest; any other one as a single page, its index.html for every path. After the plugins,
@@ -52,13 +55,16 @@ export function previewCommand(): Command {
           plugins: [...createPlugins(), {
             name: 'xd-preview',
             enforce: 'post',
-            config: () => ({ appType, ...(plan && { build: { outDir: plan.root } }) }),
+            config: () => ({ appType, ...(plan && { build: { outDir: plan.mode ? plan.clientDir : plan.root } }) }),
             // The pages as a static host gives them, which the preview alone does not: the one of a route without its
             // slash, the 404.html of the folder for a path without page
             configurePreviewServer: ({ config, middlewares }) => {
               if (plan) {
-                const clientFolder = relative(join(plan.root, plan.sourceLocale), plan.builds[0].outDir);
-                middlewares.use(previewLocales({ root: plan.root, base: toBasePathname(plan.base), locales: plan.locales, sourceLocale: plan.sourceLocale, clientFolder, fallback: !ssr }));
+                const { locales, sourceLocale } = plan;
+                const folders = plan.mode
+                  ? { root: plan.clientDir, clientFolder: '', shared: true }
+                  : { root: plan.root, clientFolder: relative(join(plan.root, sourceLocale), plan.builds[0].outDir) };
+                middlewares.use(previewLocales({ ...folders, base: toBasePathname(plan.base), locales, sourceLocale, fallback: !ssr }));
               }
 
               if (appType === 'mpa') {

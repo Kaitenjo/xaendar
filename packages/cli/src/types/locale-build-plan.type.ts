@@ -5,6 +5,10 @@ import type { LocaleBuild } from './locale-build.type';
  */
 export type LocaleBuildPlan = {
   /**
+   * Never given: it tells the plan from the one of a build holding every language (see `RuntimeBuildPlan`).
+   */
+  readonly mode?: undefined;
+  /**
    * The folder the builds of the languages go below, `dist` for a project built into `dist/client` and `dist/server`.
    */
   readonly root: string;

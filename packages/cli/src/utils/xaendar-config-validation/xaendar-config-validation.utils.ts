@@ -100,6 +100,16 @@ const MISSING: ConfigRule = {
   expected: '"error", "warning" or "ignore"',
   test: value => value === 'error' || value === 'warning' || value === 'ignore'
 };
+const I18N_MODE: ConfigRule = {
+  kind: 'value',
+  expected: '"build" or "runtime"',
+  test: value => value === 'build' || value === 'runtime'
+};
+const I18N_URL: ConfigRule = {
+  kind: 'value',
+  expected: '"prefix" or "none"',
+  test: value => value === 'prefix' || value === 'none'
+};
 const URL_SANITIZATION: ConfigRule = {
   kind: 'value',
   expected: '"off", "warn" or "remove"',
@@ -152,7 +162,7 @@ const XAENDAR_CONFIG: ConfigRule = {
     i18n: {
       kind: 'object',
       closed: true,
-      fields: { sourceLocale: LOCALE, locales: { kind: 'record', each: CATALOG_PATH }, source: CATALOG_PATH, missing: MISSING }
+      fields: { sourceLocale: LOCALE, locales: { kind: 'record', each: CATALOG_PATH }, source: CATALOG_PATH, missing: MISSING, mode: I18N_MODE, url: I18N_URL }
     }
   }
 };

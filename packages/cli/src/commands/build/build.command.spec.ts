@@ -13,6 +13,7 @@ vi.mock('../../utils/xaendar-config/xaendar-config.utils', async importOriginal 
   enterProject: vi.fn()
 }));
 
+import { XaendarPluginError } from '@xaendar/build-tools';
 import { buildLibraries } from '../../utils/build-libraries/build-libraries.utils';
 import { buildLocales } from '../../utils/build-project/build-project.utils';
 import { enterProject } from '../../utils/xaendar-config/xaendar-config.utils';
@@ -90,6 +91,18 @@ describe('buildCommand()', () => {
 
     expect(vi.mocked(buildLibraries).mock.calls).toEqual([[WORKSPACE, undefined], [WORKSPACE, 'ui']]);
     expect(buildLocales).not.toHaveBeenCalled();
+  });
+
+  it('prints what keeps the libraries from being built, such as an extension that cannot be loaded, as the error of the command', async () => {
+    vi.mocked(enterProject).mockReturnValue(WORKSPACE);
+    vi.mocked(buildLibraries).mockRejectedValueOnce(new XaendarPluginError('Cannot load the extension ./missing.mjs'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await buildCommand().parseAsync([], { from: 'user' });
+
+    expect(error).toHaveBeenCalledExactlyOnceWith('✖  Cannot load the extension ./missing.mjs');
+    expect(process.exitCode).toBe(1);
+    process.exitCode = undefined;
   });
 
   it('exits on a library named outside of a workspace', async () => {

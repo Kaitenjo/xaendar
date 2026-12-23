@@ -18,6 +18,8 @@ vi.mock('../../utils/build-project/build-project.utils', () => ({
   buildProject: vi.fn()
 }));
 
+import type { LocaleBuild } from '../../types/locale-build.type';
+import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
 import { buildProject } from '../../utils/build-project/build-project.utils';
 import { prerenderCommand } from './prerender.command';
 
@@ -609,12 +611,13 @@ describe('prerenderCommand() of a project with i18n', () => {
    * Creates the builds the mock of `buildProject` gives for a language: its `index.html` and its entry.
    */
   function mockLocaleBuilds(): void {
-    vi.mocked(buildProject).mockImplementation(async (_report, locale) => {
-      const client = locale!.outDir;
-      const server = locale!.serverOutDir!;
+    vi.mocked(buildProject).mockImplementation(async (_report, build) => {
+      const locale = build as LocaleBuild;
+      const client = locale.outDir;
+      const server = locale.serverOutDir!;
       mkdirSync(client, { recursive: true });
       mkdirSync(server, { recursive: true });
-      writeFileSync(join(client, 'index.html'), `<html lang="${locale!.locale}"><body><!--xd-ssr--></body></html>`);
+      writeFileSync(join(client, 'index.html'), `<html lang="${locale.locale}"><body><!--xd-ssr--></body></html>`);
       writeFileSync(join(server, 'entry-server.js'), 'export function render(url) { return { html: `<app-root>${url}</app-root>`, status: url.endsWith("/missing") ? 404 : 200 }; }\nexport const routes = [];');
       return join(server, 'entry-server.js');
     });
@@ -706,18 +709,19 @@ describe('prerenderCommand() of a project with i18n', () => {
 
   it('renders the 404 page and the redirects of a language below its base, writing their files without the prefix', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true, redirects: '_redirects' }, i18n: I18N }));
-    vi.mocked(buildProject).mockImplementation(async (_report, locale) => {
-      mkdirSync(locale!.outDir, { recursive: true });
-      mkdirSync(locale!.serverOutDir!, { recursive: true });
-      writeFileSync(join(locale!.outDir, 'index.html'), '<body><!--xd-ssr--></body>');
-      writeFileSync(join(locale!.serverOutDir!, 'entry-server.js'), `
+    vi.mocked(buildProject).mockImplementation(async (_report, build) => {
+      const locale = build as LocaleBuild;
+      mkdirSync(locale.outDir, { recursive: true });
+      mkdirSync(locale.serverOutDir!, { recursive: true });
+      writeFileSync(join(locale.outDir, 'index.html'), '<body><!--xd-ssr--></body>');
+      writeFileSync(join(locale.serverOutDir!, 'entry-server.js'), `
         export const routes = [{ path: '' }, { path: 'old', redirectTo: '/about' }, { path: '**' }];
         export function render(url) {
           if (url === '/it/old') return { html: '', status: 302, location: '/it/' };
           if (url === '/it/') return { html: '<home-page></home-page>' };
           return { html: '<missing-page>' + url + '</missing-page>', status: 404 };
         }`);
-      return join(locale!.serverOutDir!, 'entry-server.js');
+      return join(locale.serverOutDir!, 'entry-server.js');
     });
 
     await prerenderCommand().parseAsync(['--locale', 'it'], { from: 'user' });
@@ -728,5 +732,106 @@ describe('prerenderCommand() of a project with i18n', () => {
       pages: { '/it/': { file: 'index.html' } },
       hidden: expect.arrayContaining(['404.html', '_redirects'])
     });
+  });
+});
+
+describe('prerenderCommand() of a project with i18n in the mode runtime', () => {
+  /**
+   * Writes the `xaendar.json` of a project speaking English and Italian, and the build the mock of `buildProject` gives.
+   *
+   * @param ssr - What its `ssr` section adds.
+   * @param url - Whether the paths tell the language.
+   */
+  function configure(ssr: object, url: 'prefix' | 'none' = 'prefix'): void {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({
+      ssr: { entry: 'src/entry-server', ...ssr },
+      i18n: { mode: 'runtime', url, sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } }
+    }));
+    vi.mocked(buildProject).mockImplementation(async (_report, build) => {
+      const { clientDir, serverDir, locales } = build as RuntimeBuildPlan;
+      for (const locale of url === 'prefix' ? locales : ['']) {
+        mkdirSync(join(clientDir, locale), { recursive: true });
+        writeFileSync(join(clientDir, locale, 'index.html'), `<body class="${locale}"><!--xd-ssr--></body>`);
+      }
+
+      writeFileSync(join(serverDir!, 'entry-server.js'), `
+        export const routes = [{ path: '' }, { path: 'about' }, { path: 'old', redirectTo: '/about' }, { path: '**' }];
+        export async function render(url, request, { locale, base }) {
+          const path = base ? url.slice(base.length) : url.slice(1);
+          if (path === 'old') return { html: '', status: 302, location: (base ?? '/') + 'about' };
+          return { html: '<p>' + [url, request, locale, base].join(' ') + '</p>', status: ['', 'about'].includes(path) ? 200 : 404 };
+        }`);
+      return join(serverDir!, 'entry-server.js');
+    });
+  }
+
+  /**
+   * Reads a page of the build of the browser.
+   *
+   * @param path - Its path from the build.
+   * @returns Its content.
+   */
+  function readPage(...path: string[]): string {
+    return readFileSync(join(projectDir, 'dist', 'client', ...path), 'utf-8');
+  }
+
+  beforeEach(() => {
+    vi.mocked(resolveConfig).mockResolvedValue({ root: join(projectDir, 'src'), base: '/app/', build: { outDir: '../dist/client' } } as unknown as Awaited<ReturnType<typeof resolveConfig>>);
+  });
+
+  it('builds once and renders the routes of each language in this process, given its locale and its base', async () => {
+    configure({ prerender: ['/', '/about'], sitemap: 'https://example.com' });
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(spawn).not.toHaveBeenCalled();
+    expect(buildProject).toHaveBeenCalledExactlyOnceWith(undefined, expect.objectContaining({ mode: 'runtime' }));
+    expect(readPage('en', 'index.html')).toBe('<body class="en"><p>/app/en/  en /app/en/</p></body>');
+    expect(readPage('it', 'index.html')).toBe('<body class="it"><p>/app/it/  it /app/it/</p></body>');
+    expect(readPage('it', 'about', 'index.html')).toBe('<body class="it"><p>/app/it/about  it /app/it/</p></body>');
+    expect(readManifest()).toEqual({
+      pages: {
+        '/app/en/': { file: 'en/index.html' },
+        '/app/en/about': { file: 'en/about/index.html' },
+        '/app/it/': { file: 'it/index.html' },
+        '/app/it/about': { file: 'it/about/index.html' }
+      },
+      hidden: []
+    });
+    expect(readPage('sitemap.xml').match(/<loc>.*?<\/loc>/g)).toEqual(['/en/', '/en/about', '/it/', '/it/about'].map(path => `<loc>https://example.com/app${path}</loc>`));
+    expect(readManifest('dist', 'i18n.json')).toEqual({ sourceLocale: 'en', locales: ['en', 'it'], base: '/app/', mode: 'runtime', url: 'prefix' });
+    expect(vi.mocked(console.log).mock.calls.map(([line]) => line as string).filter(line => line.startsWith('●'))).toEqual(['●  en: prerendering', '●  it: prerendering']);
+  });
+
+  it('writes the 404 page of each language in its folder, and the redirects of them all in one file', async () => {
+    configure({ prerender: true, redirects: '_redirects' });
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(readPage('en', '404.html')).toContain('/app/en/__xd-not-found__');
+    expect(readPage('it', '404.html')).toBe('<body class="it"><p>/app/it/__xd-not-found__  it /app/it/</p></body>');
+    expect(readPage('_redirects')).toBe('/app/en/old /app/en/about 302\n/app/it/old /app/it/about 302\n');
+    expect(readManifest()).toMatchObject({ hidden: ['_redirects', 'en/404.html', 'it/404.html'] });
+  });
+
+  it('writes the pages of the source language alone when the languages share their URLs, saying so', async () => {
+    configure({ prerender: ['/', '/about'] }, 'none');
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(readPage('index.html')).toBe('<body class=""><p>/  en </p></body>');
+    expect(readManifest()).toEqual({ pages: { '/': { file: 'index.html' }, '/about': { file: 'about/index.html' } }, hidden: [] });
+    expect(console.log).toHaveBeenCalledWith('●  en: prerendering this language only, the source one: every language has the same URLs ("url": "none"), the server or the browser renders the others');
+  });
+
+  it('refuses a language asked for, building nothing', async () => {
+    configure({});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await prerenderCommand().parseAsync(['--locale', 'it'], { from: 'user' });
+
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('--locale it: the project speaks every language in one build'));
+    expect(buildProject).not.toHaveBeenCalled();
+    process.exitCode = undefined;
   });
 });

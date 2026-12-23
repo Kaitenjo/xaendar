@@ -1,4 +1,6 @@
 import type { I18nMissing } from './i18n-missing.type';
+import type { I18nMode } from './i18n-mode.type';
+import type { I18nUrl } from './i18n-url.type';
 
 /**
  * The internationalization of a project, as the `i18n` section of its `xaendar.json` declares it. Every path is relative to
@@ -23,4 +25,13 @@ export type XaendarI18nConfig = {
    * What a message with no translation is: `warning` by default.
    */
   missing?: I18nMissing;
+  /**
+   * How the project speaks its languages: `build` by default, one build each, or `runtime`, one build for them all.
+   */
+  mode?: I18nMode;
+  /**
+   * Where the language of a page is read, with the mode `runtime` only: `prefix` by default, the first segment of its path
+   * (`/it/about`), or `none`, the same URL for every language.
+   */
+  url?: I18nUrl;
 };

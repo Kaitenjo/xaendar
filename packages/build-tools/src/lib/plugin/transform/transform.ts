@@ -55,6 +55,9 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
       return transformComponent.call(this, code, path, options);
     }
 
+    // Checked against the catalogs, which the dev server reads again when they change
+    state.i18nRuntime?.messageModules.add(path);
+
     const result = await transformComponent.call(this, module.code, path, options);
     if (typeof result === 'object' && result !== null && result.code !== undefined) {
       const { map } = result;

@@ -17,7 +17,7 @@ import { enterProject, readI18nConfig } from '../xaendar-config/xaendar-config.u
 import { runI18nCommand } from './i18n-command.utils';
 
 const PROJECT = { dir: '/app', configPath: '/app/xaendar.json', config: {} };
-const CONFIG = { dir: '/app', sourceLocale: 'en', source: '/app/locale/messages.en.json', locales: {}, missing: 'warning' } as const satisfies I18nConfig;
+const CONFIG = { dir: '/app', sourceLocale: 'en', source: '/app/locale/messages.en.json', locales: {}, missing: 'warning', mode: 'build', url: 'prefix' } as const satisfies I18nConfig;
 const TOOLS = {} as I18nTools;
 
 let error: MockInstance<typeof console.error>;

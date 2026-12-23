@@ -8,6 +8,7 @@ import type { XaendarPluginStrategy } from '../../types/plugin-strategy.type';
 import type { StyleCompileResult } from '../../types/style-compile-result.type';
 import { TemplateModuleRequest } from '../../types/template-module-request.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { generateI18nModule } from '../../utils/i18n-module/i18n-module.utils';
 import { findWorkspaceLibrary, markClientOnly } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { describeTemplateWarning, extractImportedComponentPaths, getImportOrExtract, getMetadataOrExtract, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules } from '../plugin-utils/plugin.utils';
 import { compileStyle } from '../style/compile-style';
@@ -29,6 +30,8 @@ import { minifyCss } from '../style/minify-css/minify-css.utils';
  * The warnings of a template about what the server cannot read are reported to the terminal, from the environment of
  * the server, and the names of its `exportparts` its components do not expose (see `getExportPartsWarnings`), from the
  * one of the browser: once per template.
+ *
+ * It also writes the modules of the locales of an application holding them all (see `generateI18nModule`).
  */
 export function createLoadHook(state: XaendarPluginState): LoadHook {
   return async function load(this, id) {
@@ -43,7 +46,8 @@ export function createLoadHook(state: XaendarPluginState): LoadHook {
       return loadTemplateModule(this, request, state.strategies[request.server ? 'server' : this.environment.config.consumer]);
     }
 
-    return null;
+    const code = state.i18nRuntime && generateI18nModule(id, state.i18nRuntime, !state.isBuild && this.environment.config.consumer === 'client');
+    return code === undefined ? null : { code, map: { mappings: '' }, moduleType: 'js' };
 }
 
 /**

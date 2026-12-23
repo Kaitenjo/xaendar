@@ -5,6 +5,10 @@ import type { XaendarPluginOptions } from '@xaendar/build-tools';
  */
 export type LocaleBuild = {
   /**
+   * Never given: it tells the build from the one holding every language (see `RuntimeBuildPlan`).
+   */
+  readonly mode?: undefined;
+  /**
    * The language, its canonical tag (`pt-BR`).
    */
   readonly locale: string;

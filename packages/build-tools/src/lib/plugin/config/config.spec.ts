@@ -8,6 +8,10 @@ vi.mock('@xaendar/compiler', async (importOriginal) => ({
   loadCompilerExtensions: vi.fn(async () => ({ extensions: [], registry: { isEmpty: true }, fingerprint: '', sources: [] }))
 }));
 
+vi.mock('../../utils/i18n-runtime/i18n-runtime.utils', () => ({ startI18nRuntime: vi.fn() }));
+
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
+import { startI18nRuntime } from '../../utils/i18n-runtime/i18n-runtime.utils';
 import { createConfigHook } from './config';
 
 /**
@@ -149,9 +153,21 @@ describe('createConfigHook() with compiler extensions', () => {
     await expect(run(createConfigHook({ security: {} }))).resolves.toBeDefined();
   });
 
-  it('fails when an extension cannot be loaded, with the message of the loader', async () => {
+  it('fails when an extension cannot be loaded, with the message of the loader in the error a command shows alone', async () => {
     vi.mocked(loadCompilerExtensions).mockRejectedValueOnce(new Error('Cannot load the compiler extension of x'));
 
-    await expect(run(createConfigHook({ security: {} }))).rejects.toThrow('Cannot load the compiler extension of x');
+    await expect(run(createConfigHook({ security: {} }))).rejects.toThrow(new XaendarPluginError('Cannot load the compiler extension of x'));
+  });
+
+  it('reads the catalogs of a build holding every locale, once the extensions are loaded', async () => {
+    vi.mocked(startI18nRuntime).mockClear();
+    vi.mocked(loadCompilerExtensions).mockResolvedValue({ ...loaded, extensions: [{ name: '@xaendar/i18n' }] } as unknown as LoadedCompilerExtensions);
+    const state: Parameters<typeof createConfigHook>[0] = { security: {}, extensionOptions: { '@xaendar/i18n': {} } };
+    const i18n = { mode: 'runtime', sourceLocale: 'en' } as const;
+
+    expect(((await run(createConfigHook(state, i18n))) as { define: Record<string, string> }).define['__XAENDAR_I18N__']).toBeUndefined();
+    await run(createConfigHook(state, { locale: 'it' }));
+
+    expect(startI18nRuntime).toHaveBeenCalledExactlyOnceWith(state, i18n, process.cwd());
   });
 });

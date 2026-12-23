@@ -29,14 +29,21 @@ describe('readProjectI18n', () => {
       sourceLocale: 'en-US',
       source: join(dir, 'locale', 'messages.en-US.json'),
       locales: { 'pt-BR': join(dir, 'locale', 'pt.json'), it: join(dir, 'locale', 'it.json') },
-      missing: 'warning'
+      missing: 'warning',
+      mode: 'build',
+      url: 'prefix'
     });
   });
 
   it('reads the source and the missing option, and a section with no language', () => {
     const { dir, project } = read({ ssr: { entry: 'x' }, i18n: { sourceLocale: 'en', source: 'i18n/en.json', missing: 'ignore' } });
 
-    expect(project).toEqual({ sourceLocale: 'en', source: join(dir, 'i18n', 'en.json'), locales: {}, missing: 'ignore' });
+    expect(project).toEqual({ sourceLocale: 'en', source: join(dir, 'i18n', 'en.json'), locales: {}, missing: 'ignore', mode: 'build', url: 'prefix' });
+  });
+
+  it('reads the mode and what the URLs tell', () => {
+    expect(read({ i18n: { sourceLocale: 'en', mode: 'runtime' } }).project).toMatchObject({ mode: 'runtime', url: 'prefix' });
+    expect(read({ i18n: { sourceLocale: 'en', mode: 'runtime', url: 'none' } }).project).toMatchObject({ mode: 'runtime', url: 'none' });
   });
 
   it.each([
@@ -53,6 +60,9 @@ describe('readProjectI18n', () => {
     ['a source language that is no text', { i18n: { sourceLocale: 1 } }],
     ['a source language that is no tag', { i18n: { sourceLocale: 'not a tag' } }],
     ['a missing option that is none of the ones allowed', { i18n: { sourceLocale: 'en', missing: 'skip' } }],
+    ['a mode that is none of the ones allowed', { i18n: { sourceLocale: 'en', mode: 'dynamic' } }],
+    ['a url that is none of the ones allowed', { i18n: { sourceLocale: 'en', mode: 'runtime', url: 'domain' } }],
+    ['a url out of the mode runtime', { i18n: { sourceLocale: 'en', url: 'prefix' } }],
     ['languages that are no object', { i18n: { sourceLocale: 'en', locales: 'it' } }],
     ['languages that are null', { i18n: { sourceLocale: 'en', locales: null } }],
     ['languages that are an array', { i18n: { sourceLocale: 'en', locales: [] } }],
