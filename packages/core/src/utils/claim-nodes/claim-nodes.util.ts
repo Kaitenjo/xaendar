@@ -8,6 +8,8 @@ import type { RenderElementNamespace } from '../../types/render-element-namespac
 import { setNodeStrategy, trackNode } from '../context/context.util';
 import { createNamespacedElement } from '../create-element/create-element.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
+import { DEVTOOLS } from '../devtools-hook/devtools-hook.util';
 import { _elementScope, _getScope } from '../element-scope/element-scope.util';
 import { deferElementHydration, waitedForTrigger } from '../hydration-triggers/hydration-triggers.util';
 import { _removeNode } from '../node-removal/node-removal.util';
@@ -441,6 +443,9 @@ export class ClaimNodes implements NodeStrategy {
   private _warn(detail: string): void {
     if (!this._quiet) {
       console.warn(`Xaendar: the server rendered in <${this._host}> ${detail}`);
+      if (DEV_MODE && DEVTOOLS.mismatch) {
+        DEVTOOLS.mismatch(this._host, detail);
+      }
     }
   }
 }

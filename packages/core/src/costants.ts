@@ -22,6 +22,10 @@ export const INTERNAL_APPLY_ATTRIBUTE_INPUTS = 'applyAttributeInputs';
  */
 export const INTERNAL_EVENTS = 'events';
 /**
+ * Internal metadata key holding the names of the queries of a component, written in development only, for the devtools.
+ */
+export const INTERNAL_QUERIES = 'queries';
+/**
  * Internal metadata key holding the selector a web component is registered with (see `WebComponent`).
  */
 export const INTERNAL_SELECTOR = 'selector';

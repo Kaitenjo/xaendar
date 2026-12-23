@@ -104,7 +104,7 @@ function apply<Value>(decorator: AccessorDecorator<CustomElement, QuerySignal<Va
     values.set(this, value);
   });
   const storage = { get(this: object) { return values.get(this); }, set };
-  const decorated = decorator(storage as never, {} as never)!;
+  const decorated = decorator(storage as never, { name: 'items', metadata: {} } as never)!;
   return { get: element => decorated.get!.call(element), set };
 }
 
@@ -960,6 +960,28 @@ describe('Query.contentTemplateAll decorator', () => {
     expect(columns).toEqual([{ template: { template: first, context }, attributes: { header: 'Name' } }, { template: { template: second, context }, attributes: {} }]);
     expect(signal.get()).toBe(columns);
     expect(read(Query.contentTemplateAll('other'), element)()).toEqual([]);
+  });
+});
+
+describe('the names of the queries', () => {
+  const names = (...accessors: string[]): unknown => {
+    const parent = {};
+    const metadata = Object.create(parent) as { readonly queries?: unknown };
+    accessors.forEach((name, index) => Query('b')({ get: vi.fn(), set: vi.fn() } as never, { name, metadata: index ? metadata : parent } as never));
+    return [(parent as { readonly queries?: unknown }).queries, metadata.queries];
+  };
+
+  it('are kept in the metadata of the class in development, the ones of its parent included', () => {
+    expect(names('first', 'items')).toEqual([['first'], ['first', 'items']]);
+  });
+
+  it('are left out in production', () => {
+    devMode.value = false;
+    try {
+      expect(names('first', 'items')).toEqual([undefined, undefined]);
+    } finally {
+      devMode.value = true;
+    }
   });
 });
 

@@ -116,6 +116,13 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(['*'], true, true, 'testing/index.ts'), TESTING_CODE)).toEqual(TESTING_CODE);
   });
 
+  it('holds nothing of the devtools in a build for production', async () => {
+    const code = ['DEVTOOLS', 'registerQuery', 'getSignalKind', 'getEffects'];
+    expect(found(await bundle(['*'], true, false), code)).toEqual([]);
+    expect(found(await bundle(['*'], true, true), code)).toEqual(['DEVTOOLS', 'registerQuery']);
+    expect(found(await bundle(['*'], true, true, 'devtools/index.ts'), code)).toEqual(['DEVTOOLS', 'getSignalKind', 'getEffects']);
+  }, 30_000);
+
   it('leaves the checks of the code and the explanations of the errors out of a build for production', async () => {
     const exports = ['WebComponent', 'HostAttribute', 'Attribute', 'Reflected', 'createComponent', '_await', '_for', '_if', '_setProperty'];
     expect(found(await bundle(exports, false, true), DEV_MESSAGES)).toEqual(DEV_MESSAGES);

@@ -151,7 +151,7 @@ describe('_ssrComponent', () => {
   it('passes the templates written among the children of a component before it renders, which an island cannot receive', () => {
     const template = vi.fn((out: ServerOutput, _context: unknown) => out.push('<b>row</b>'));
     class TemplatedElement extends CustomElement {
-      public row = (Query.contentTemplate('row') as unknown as (target: unknown) => { get(this: object): () => unknown })(accessorStorage()).get.call(this);
+      public row = (Query.contentTemplate('row') as unknown as (target: unknown, context: unknown) => { get(this: object): () => unknown })(accessorStorage(), { name: 'template', metadata: {} }).get.call(this);
     }
     customElements.define('x-templated', TemplatedElement);
     _defineServerRender(TemplatedElement, function (this: InstanceType<typeof CustomElement>, out: ServerOutput) {

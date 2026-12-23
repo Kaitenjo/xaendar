@@ -1,6 +1,8 @@
 import type { EffectOptions } from '../../signals/types/effect-options.type';
 import type { EffectCallback } from '../../types/effect-callback.type';
 import type { Effect } from '../../types/effect.type';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
+import { DEVTOOLS } from '../../utils/devtools-hook/devtools-hook.util';
 import { createEffectWatcher, nextEffectOrder } from '../../utils/effect-queue/effect-queue.util';
 
 /**
@@ -279,5 +281,5 @@ function defineEffectClass() {
  * @throws The exception thrown by the callback or by a hook of the effect.
  */
 function computeEffect(this: InstanceType<ReturnType<typeof defineEffectClass>>): void {
-  this.run();
+  DEV_MODE && DEVTOOLS.effect ? DEVTOOLS.effect(this, () => this.run()) : this.run();
 }

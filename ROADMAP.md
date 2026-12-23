@@ -661,10 +661,29 @@ chunk as it arrives, early hints and preload of the modules a page needs.
 
 **Today.** Nothing beyond the browser's own tools.
 
-**Missing.** A browser extension (or an overlay in development) showing the component tree through shadow roots, the
-inputs, models and signals of a selected element with their values, the dependency graph of a signal, the effects
-that ran on an update and why, DI providers, hydration state and mismatches, and a profiler of render times. Needs a
-development-only hook in `core` (guarded by `DEV_MODE`, so production code holds none of it).
+**Decided with the owner (2026-12-23).** A panel in the page first, added by `xd start` with nothing to install, then a
+browser extension showing the same panel. The first version holds the component tree with the members of the selected
+element (written from the panel), the graph and the updates of the signals, the providers of `@xaendar/di`, the
+hydration and the render times.
+
+**Design.**
+
+- What reads the application lives with it: `@xaendar/core/devtools` and `@xaendar/di/devtools`, entries sharing the
+  state of their package, no public API. The runtime calls the devtools through one object, under `DEV_MODE`: a build
+  for production holds none of it. The writes of the signals need no hook: the agent wraps `Signal.State.prototype.set`
+  while it records.
+- `@xaendar/devtools` holds the **agent** (in the page: walks the DOM through the shadow roots, answers the panel,
+  records; it imports neither `core` nor `di`, which the module of the dev server gives it, the copies of the project)
+  and the **panel**, an application of its own in an `<iframe>`, so that neither its components nor its signals are the
+  ones of the page inspected. They exchange plain messages: the extension relays the same ones.
+- With the panel closed the page pays nothing but the read of the hook: the tree is walked and the updates recorded
+  only while a panel listens. The mismatches of the hydration, which happen before it opens, are always kept.
+- `build-tools` adds the agent to the pages of the dev server and serves the panel; `"devtools": false` in `xaendar.json`
+  turns it off.
+
+**Steps.** ☑ 1 `@xaendar/core/devtools`; ☐ 2 `@xaendar/di/devtools`; ☐ 3 the agent and its messages; ☐ 4 the panel;
+☐ 5 `xd start`, the names of the signals of a module, the option; ☐ 6 the browser extension; ☐ 7 docs, plugin, a check in
+real browsers.
 
 ## 9. Signal utilities
 

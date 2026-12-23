@@ -2411,7 +2411,7 @@ describe('templates passed as content', () => {
    * Creates the query of a component holding the template passed to it as content under a name, as the accessor
    * `@Query.contentTemplate` decorates does.
    */
-  const queryTemplate = (element: object, name: string) => (core.Query.contentTemplate(name) as unknown as (target: unknown) => { get(this: object): unknown })(accessorStorage()).get.call(element);
+  const queryTemplate = (element: object, name: string) => (core.Query.contentTemplate(name) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown })(accessorStorage(), { name: 'template', metadata: {} }).get.call(element);
 
   it('renders on the server the template a component receives as content, reading the scope of the parent, and adopts it in the browser, keeping it reactive', async () => {
     /**
@@ -2454,7 +2454,7 @@ describe('templates passed as content', () => {
   });
 
   it('renders on the server all the templates a component receives under a name, with their attributes, and adopts them in the browser', async () => {
-    const queryAll = (element: object, name: string) => (core.Query.contentTemplateAll(name) as unknown as (target: unknown) => { get(this: object): unknown })(accessorStorage()).get.call(element);
+    const queryAll = (element: object, name: string) => (core.Query.contentTemplateAll(name) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown })(accessorStorage(), { name: 'template', metadata: {} }).get.call(element);
 
     /**
      * A table writing a header per column, from the attribute of its template, and a cell per row and column.

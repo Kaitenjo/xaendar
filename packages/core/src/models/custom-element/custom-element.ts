@@ -14,6 +14,7 @@ import { _getComponentRuntime } from '../../utils/component-runtime/component-ru
 import { _scope, addOwnCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup, renderComponent, resumeScope, suspendScope } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
+import { DEVTOOLS } from '../../utils/devtools-hook/devtools-hook.util';
 import { getWebComponentMetadata } from '../../utils/get-metadata/get-metadata.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { checkExposedFields, createHostDirectives } from '../../utils/host-directive-hooks/host-directive-hooks.util';
@@ -490,7 +491,7 @@ export class CustomElement extends HTMLElement {
         this._resume();
       }
     } else if (this.isConnected ? this._state !== 'rendered' : this._state !== 'destroyed') {
-      runConnection(() => this._connect());
+      runConnection(() => DEV_MODE && DEVTOOLS.connection ? DEVTOOLS.connection(this, () => this._connect()) : this._connect());
     }
   }
 

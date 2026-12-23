@@ -125,7 +125,7 @@ type ResourceNode = InstanceType<ReturnType<typeof defineResourceClass>>;
  * The prototype shared by every getter returned by {@link resource}: it extends `Function.prototype`, so that the getter
  * stays a function, and holds every method of the resources, created once instead of once per resource.
  */
-const RESOURCE_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
+export const RESOURCE_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
   get: {
     /**
      * Reads the value of the resource.

@@ -1,4 +1,5 @@
 import type { AccessorDecorator } from '@xaendar/types';
+import { INTERNAL_QUERIES } from '../../costants';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import { asQuerySignal, createQuerySignal, toMatcher, toRefMatcher } from '../../signals/query/query';
 import type { QueryContentOptions } from '../../signals/types/query-content-options.type';
@@ -11,6 +12,7 @@ import type { ContentTemplate } from '../../types/content-template.type';
 import type { RefQueryDecorator } from '../../types/query/ref-query-decorator.type';
 import type { SingleQueryDecorator } from '../../types/query/single-query-decorator.type';
 import type { TemplateRef } from '../../types/template-ref.type';
+import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { getContentTemplate, getContentTemplates, NO_CONTENT_TEMPLATES } from '../../utils/content-templates/content-templates.util';
 import { _queryElementRef } from '../../utils/element-refs/element-refs.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
@@ -354,17 +356,34 @@ export function queryContentTemplateAll<Params extends unknown[]>(element: Custo
  * @returns The accessor decorator.
  */
 function lazyQuery<Value, Class extends CustomElement = CustomElement>(create: (element: Class) => QuerySignal<Value>): AccessorDecorator<Class, QuerySignal<Value>> {
-  return target => ({
-    get(): QuerySignal<Value> {
-      let signal = target.get.call(this);
-      if (!signal) {
-        signal = create(this);
-        target.set.call(this, signal);
-      }
-
-      return signal;
+  return (target, context) => {
+    if (DEV_MODE) {
+      registerQuery(context);
     }
-  });
+
+    return {
+      get(): QuerySignal<Value> {
+        let signal = target.get.call(this);
+        if (!signal) {
+          signal = create(this);
+          target.set.call(this, signal);
+        }
+
+        return signal;
+      }
+    };
+  };
+}
+
+/**
+ * Keeps the name of a query in the metadata of its class, for the devtools: nothing else tells the accessor of a query
+ * from a getter of the application.
+ *
+ * @param context - The context of the decorator.
+ */
+function registerQuery({ metadata, name }: ClassAccessorDecoratorContext): void {
+  const { [INTERNAL_QUERIES]: queries = [] } = metadata as Partial<WebComponentMetadata>;
+  (metadata as Partial<WebComponentMetadata>)[INTERNAL_QUERIES] = queries.concat(name as string);
 }
 
 /**
