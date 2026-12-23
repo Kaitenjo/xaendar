@@ -40,7 +40,6 @@ destroys).
 | 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☐ |
 | 6 | [Streaming SSR](#6-streaming-ssr) | React (`renderToPipeableStream`), Vue, Angular (incremental hydration), Lit SSR (iterables) | P1 | ☐ |
 | 7 | [Devtools](#7-devtools) | React, Vue, Angular DevTools | P1 | ☐ |
-| 8 | [Global error handling](#8-global-error-handling) | Angular (`ErrorHandler`), Vue (`app.config.errorHandler`), React (`onUncaughtError`) | P1 | ☐ |
 | 9 | [Signal utilities](#9-signal-utilities) | Angular (`linkedSignal`, `toSignal`), Vue (`watch`, `shallowRef`), Lit (`@lit-labs/signals`) | P2 | ☐ |
 | 10 | [Transitions: View Transitions and list animations](#10-transitions-view-transitions-and-list-animations) | Vue (`<Transition>`, `<TransitionGroup>`), Angular (`animate.enter`/`leave`), React (`<ViewTransition>`) | P2 | ☐ |
 | 11 | [Component dev kit: overlay, virtual scroll, drag and drop](#11-component-dev-kit-overlay-virtual-scroll-drag-and-drop) | Angular CDK, Lit (`@lit-labs/virtualizer`), FAST | P2 | ☐ |
@@ -52,6 +51,9 @@ destroys).
 | 17 | [Storybook and documentation tooling](#17-storybook-and-documentation-tooling) | every peer (Storybook framework packages) | P3 | ☐ |
 | 18 | [PWA and service worker](#18-pwa-and-service-worker) | Angular (`@angular/service-worker`), Vue/React (through Vite PWA) | P3 | ☐ |
 | 19 | [UI component library](#19-ui-component-library) | Angular Material, FAST (Fluent UI), Stencil (Ionic), Lit (Material Web, Shoelace/Web Awesome) | P3 | ☐ |
+
+Item 8 (a global error handler) was dropped by the owner after an analysis found it superfluous: do not propose it again. The
+other items keep their numbers.
 
 P0: what an application meets at once and would otherwise rewrite by hand. P1: expected by teams choosing a framework.
 P2: quality of life and ecosystem. P3: large, optional, or better left to the ecosystem.
@@ -663,14 +665,6 @@ chunk as it arrives, early hints and preload of the modules a page needs.
 inputs, models and signals of a selected element with their values, the dependency graph of a signal, the effects
 that ran on an update and why, DI providers, hydration state and mismatches, and a profiler of render times. Needs a
 development-only hook in `core` (guarded by `DEV_MODE`, so production code holds none of it).
-
-## 8. Global error handling
-
-**Today.** `reportError` rethrows in a microtask; `@try` catches errors of its content.
-
-**Missing.** A configurable handler (`provideErrorHandler` or an option of the bootstrap) receiving every error of
-effects, event listeners, lifecycle hooks and hydration, with the component that threw; a server equivalent in
-`renderToString`; source of the template binding in the dev message.
 
 ## 9. Signal utilities
 
