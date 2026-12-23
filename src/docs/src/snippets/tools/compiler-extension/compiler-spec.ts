@@ -50,8 +50,8 @@ describe('@acme/shout', () => {
     const [node] = parseTemplate(source, registry) as ExtensionNode[];
     const editor = registry.getEditor('@acme/shout');
 
-    expect(editor?.hover?.(node, { templatePath: '/app/page.xd.component.html', source, offset: 2 })?.contents).toContain('@shout');
-    expect(editor?.hover?.(node, { templatePath: '/app/page.xd.component.html', source, offset: 12 })).toBeUndefined();
+    expect(editor?.hover?.(node, { templatePath: '/app/page.xd.component.html', source, offset: 2, registry })?.contents).toContain('@shout');
+    expect(editor?.hover?.(node, { templatePath: '/app/page.xd.component.html', source, offset: 12, registry })).toBeUndefined();
   });
 });
 
