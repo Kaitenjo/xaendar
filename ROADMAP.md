@@ -39,7 +39,7 @@ destroys).
 | 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☑ |
 | 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☐ |
 | 6 | [Streaming SSR](#6-streaming-ssr) | React (`renderToPipeableStream`), Vue, Angular (incremental hydration), Lit SSR (iterables) | P1 | ☐ |
-| 7 | [Devtools](#7-devtools) | React, Vue, Angular DevTools | P1 | ☐ |
+| 7 | [Devtools](#7-devtools) | React, Vue, Angular DevTools | P1 | ☑ |
 | 9 | [Signal utilities](#9-signal-utilities) | Angular (`linkedSignal`, `toSignal`), Vue (`watch`, `shallowRef`), Lit (`@lit-labs/signals`) | P2 | ☐ |
 | 10 | [Transitions: View Transitions and list animations](#10-transitions-view-transitions-and-list-animations) | Vue (`<Transition>`, `<TransitionGroup>`), Angular (`animate.enter`/`leave`), React (`<ViewTransition>`) | P2 | ☐ |
 | 11 | [Component dev kit: overlay, virtual scroll, drag and drop](#11-component-dev-kit-overlay-virtual-scroll-drag-and-drop) | Angular CDK, Lit (`@lit-labs/virtualizer`), FAST | P2 | ☐ |
@@ -659,7 +659,8 @@ chunk as it arrives, early hints and preload of the modules a page needs.
 
 ## 7. Devtools
 
-**Today.** Nothing beyond the browser's own tools.
+**Done.** `@xaendar/devtools`: the panel `xd start` adds to the page, which is a browser extension too, to load from the
+package. Left: publishing it on the stores of Chrome and Firefox.
 
 **Decided with the owner (2026-12-23).** A panel in the page first, added by `xd start` with nothing to install, then a
 browser extension showing the same panel. The first version holds the component tree with the members of the selected
@@ -683,8 +684,8 @@ hydration and the render times.
   turns it off.
 
 **Steps.** ☑ 1 `@xaendar/core/devtools`; ☑ 2 `@xaendar/di/devtools`; ☑ 3 the agent and its messages; ☑ 4 the panel;
-☑ 5 `xd start`, the names of the signals of a module, the option; ☑ 6 the browser extension; ☐ 7 docs, plugin, a check in
-real browsers.
+☑ 5 `xd start`, the names of the signals of a module, the option; ☑ 6 the browser extension; ☑ 7 docs, plugin, a check in
+real browsers (Chrome; Firefox only through the linter of its add-ons).
 
 ## 9. Signal utilities
 

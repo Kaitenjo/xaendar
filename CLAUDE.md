@@ -2,7 +2,7 @@
 
 Xaendar builds Web Components from a template language extending HTML5. No virtual DOM, no re-renders: the compiler turns each template into code creating its DOM nodes, and each binding (element, attribute, text) becomes an effect on the signals it reads at runtime. Template variables (`@for` item, `$index`, `@let`, `<template>` parameters) are plain values, not signals: when a scope's variables change, only the bindings the compiler found reading them rerun; a binding reading no signal is no effect at all.
 
-This monorepo holds the `@xaendar/*` packages. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/compiler/extension`, `@xaendar/compiler/testing`, `@xaendar/core/signals`, `@xaendar/core/testing`, `@xaendar/directives/testing`, `@xaendar/forms/testing`, `@xaendar/i18n/compiler`, `@xaendar/router/compiler`, `@xaendar/router/testing`, `@xaendar/ssr/dom`, `@xaendar/ssr/testing`), reused by `vitest.config.ts`: define aliases nowhere else.
+This monorepo holds the `@xaendar/*` packages. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/compiler/extension`, `@xaendar/compiler/testing`, `@xaendar/core/devtools`, `@xaendar/core/signals`, `@xaendar/core/testing`, `@xaendar/di/devtools`, `@xaendar/directives/testing`, `@xaendar/forms/testing`, `@xaendar/i18n/compiler`, `@xaendar/router/compiler`, `@xaendar/router/testing`, `@xaendar/ssr/dom`, `@xaendar/ssr/testing`), reused by `vitest.config.ts`: define aliases nowhere else.
 
 ## Roadmap
 
@@ -25,6 +25,8 @@ npx vitest -t "name of test"                                      # tests matchi
 npx vitest --project directives                                   # one Vitest project: packages or directives
 npm run lint               # eslint . (lint:fix to fix)
 npm start                  # the docs site (Vite, port 4200); npm run build:docs builds it
+npm run build:devtools      # the panel of the devtools (dist/@xaendar/devtools/panel), served by npm start
+npm test --prefix packages/devtools/panel   # the specs of its components
 npm test --prefix src/docs # the docs site's specs (happy-dom)
 ```
 
@@ -70,7 +72,8 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `ssr-compiler` | node | common, compiler, types; peer internals | template → server render code |
 | `language-core` | node | compiler; peer internals | language service |
 | `language-server` | not built | compiler, language-core, types | LSP server, bundled by the extension and the plugin |
-| `build-tools` | node | common, compiler, language-core, ssr-compiler, types | Vite plugin, `buildLibrary` |
+| `devtools` | browser; panel built by the CLI | types; peer core, optional peer di (types only) | the devtools `xd start` adds to the page: the agent reading the application and the panel, an application in a frame, which is the folder of the browser extension too |
+| `build-tools` | node | common, compiler, devtools (served), language-core, ssr-compiler, types | Vite plugin, `buildLibrary` |
 | `cli` | node | build-tools, common, compiler, language-core; peer internals; optional peer i18n (type-only, loaded at run time from the project) | the `xd` CLI |
 | `vscode-client` | extension | — | VS Code extension, launches `language-server` |
 

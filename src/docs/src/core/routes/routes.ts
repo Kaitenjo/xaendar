@@ -245,6 +245,7 @@ export const NAV: readonly NavSection[] = [
       link(page('tools/cli', 'xd new start build generate')),
       link(page('tools/build', 'vite plugin xaendarPlugin babel hmr')),
       link(page('tools/testing', 'test tests spec specs vitest happy-dom xd test createFixture fixture ComponentFixture whenStable destroyFixtures mock fake double provideRoot resetRoot interceptor httpResource defer getDeferBlocks setDeferBlockBehavior startRouter guardContext preloadParent checkRoutes checkLinks installFakeNavigation FakeNavigation browser chromium playwright userEvent e2e end-to-end keyboard press tab focus blur activeElement typeText clearText selectOption setChecked keydown input formHarness formFieldHarness')),
+      link(page('tools/devtools', 'devtools inspector inspect panel browser extension chrome firefox component tree signals effects updates profiler performance render times providers hydration mismatch $xd Alt+Shift+X')),
       group('ssr', [
         page('tools/ssr/overview', 'server side rendering ssr declarative shadow dom renderToString loadServerDom entry-server node'),
         page('tools/ssr/transfer-state', 'transfer state getTransferState data-xd-state data-xd-inputs inputs json resource key xaendar.resource httpResource http'),

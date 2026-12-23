@@ -183,7 +183,8 @@
       "reference/framework-comparison": "Framework comparison",
       "reference/changelog": "Changelog",
       "reference/coming-from-angular": "Coming from Angular",
-      "tools/internationalization": "Internationalization"
+      "tools/internationalization": "Internationalization",
+      "tools/devtools": "Devtools"
     }
   },
   "pages": {
@@ -5182,7 +5183,8 @@
           "p3": "In a project with an <code>i18n</code> section in <code>xaendar.json</code>, <code>xd build</code> builds the project once for each language, the source one and each key of <code>locales</code>, one after the other and stopping at the first error, with the messages of its catalog written in the code of the bundle. The layout of <code>dist</code> is written again in <code>dist/&lt;locale&gt;</code>: <code>dist/it/client</code> and <code>dist/it/server</code> with <code>ssr</code>, <code>dist/it</code> without. <code>dist/i18n.json</code>, at the root, lists the languages and the path they are served below. <code>--locale it</code> builds that language only, and its tag may be written in any case; it is an error when it is not one of the project, or when the project has no <code>i18n</code> section.",
           "p4": "Each language is built with the <code>base</code> of the project followed by its tag, <code>/it/</code>, which must be a path (<code>/</code>) or a URL, not a relative one: its files are served below that path, and the <code>index.html</code> of the build gets <code>&lt;base href&gt;</code> naming it, which the router reads, and the <code>lang</code> and <code>dir</code> of the language on <code>&lt;html&gt;</code> (<code>dir=\"rtl\"</code> for Arabic, Hebrew, Persian, Urdu and the other languages written from right to left). The pages the server renders carry them too, and <code>formatNumber()</code> and the other formatters follow the <code>lang</code> of the page, in the browser and on the server.",
           "p5": "<code>xd start</code> develops in one language, the source one unless <code>--locale</code> gives another (<code>xd start --locale it</code>), with its messages written as in the build. The dev server answers at <code>/</code>, with no prefix of the language and no <code>&lt;base&gt;</code>: it serves one language at a time, so restart it to see another. <code>--locale</code> in a project without an <code>i18n</code> section is an error.",
-          "p6": "With <code>\"mode\": \"runtime\"</code> in the <code>i18n</code> section, <code>xd build</code> builds the project once, in the folders of a project in one language, and <code>xd start</code> serves every language: <code>/</code> redirects to the one of the browser and each is served below its prefix, or with <code>\"url\": \"none\"</code> at the same URLs, in the one of the <code>locale</code> cookie or of the browser. A catalog that changes reloads the page. <code>--locale</code> is an error: there is no build of one language."
+          "p6": "With <code>\"mode\": \"runtime\"</code> in the <code>i18n</code> section, <code>xd build</code> builds the project once, in the folders of a project in one language, and <code>xd start</code> serves every language: <code>/</code> redirects to the one of the browser and each is served below its prefix, or with <code>\"url\": \"none\"</code> at the same URLs, in the one of the <code>locale</code> cookie or of the browser. A catalog that changes reloads the page. <code>--locale</code> is an error: there is no build of one language.",
+          "p7": "In development, <code>xd start</code> also adds the devtools to the page: the tree of the components, their signals, the updates and what they cost (see <a href=\"/en/tools/devtools\">Devtools</a>). <code>\"devtools\": false</code> in <code>xaendar.json</code> leaves them out."
         },
         "xdPrerender": {
           "title": "xd prerender",
@@ -5720,6 +5722,64 @@
         "extensions": {
           "title": "For authors of compiler extensions",
           "p1": "The keywords of the blocks (<code>@plural</code>, <code>@select</code>, <code>@one</code>, <code>@other</code>…) belong to the extension that declares them, for the whole registry of a project: an extension cannot declare a keyword another one holds, and loading both is an error that names them. <code>@xaendar/i18n/compiler</code> exports what a tool needs to read messages (<a href=\"/en/reference/api/i18n/compiler/extractMessages\"><code>extractMessages</code></a>, <a href=\"/en/reference/api/i18n/compiler/checkTranslation\"><code>checkTranslation</code></a>, <a href=\"/en/reference/api/i18n/compiler/toXliff\"><code>toXliff</code></a>…)."
+        }
+      },
+      "devtools": {
+        "eyebrow": "Developer tools",
+        "title": "Devtools",
+        "lead": "The devtools show what a running application is made of: the tree of its components, their signals and the effects reading them, what each update ran and cost, the providers of the dependency injection and the hydration. <code>xd start</code> adds them to the page: there is nothing to install.",
+        "open": {
+          "title": "Opening the panel",
+          "p1": "Click the <strong>Xd</strong> button at the bottom right of a page served by <code>xd start</code>, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd>. The panel opens at the bottom of the page; drag its upper edge to resize it. It is still open after a reload.",
+          "p2": "The panel is an application of its own in a frame, so its components and its signals are not the ones of the page. While it is closed the page is neither read nor measured.",
+          "callout": {
+            "heading": "In development only",
+            "body": "A build holds nothing of the devtools, nor of what they read in the runtime. To remove them from <code>xd start</code> too, write <code>\"devtools\": false</code> in <code>xaendar.json</code>."
+          }
+        },
+        "components": {
+          "title": "Components",
+          "p1": "The tree lists the components of the page, through their shadow roots, with the elements holding a directive and the names of their directives. Search by the name of a tag or of a directive, or click the first button of the panel and choose an element in the page. A component waiting to hydrate says so next to its name.",
+          "p2": "The element selected shows:",
+          "li1": "the members of its component and of each of its directives: inputs, models, signals, computed signals, queries, outputs and fields. Under a signal are the bindings and the effects reading it. A getter is named and never called;",
+          "li2": "its effects and bindings, each with the signals it read the last time it ran and their values. A signal declared at the top level of a module has the name of its constant;",
+          "li3": "with <code>@xaendar/di</code>, the providers an <code>inject()</code> of the element finds, from the nearest to the root. A provider another one hides is dimmed.",
+          "p3": "Click the value of an input, of a model or of a signal to write another one, as JSON: the page updates as when the application writes it. <strong>log</strong> writes a value in the console of the browser and keeps it in the variable <code>$xd</code>."
+        },
+        "updates": {
+          "title": "Updates",
+          "p1": "Click <strong>Record</strong>, use the page, then click <strong>Stop</strong>. Each update is a line, with how long it took. Select it to see what caused it (the signals written, with the value before and after) and what ran: the bindings, the effects and the components rendered, nested as they ran, each with its time.",
+          "p2": "<strong>By component</strong> adds up the whole recording: how many times each component rendered, how many of its effects ran and how long they took, without the components it renders. An effect that runs more than expected is found there.",
+          "callout": {
+            "heading": "The times are the ones of development",
+            "body": "In development the runtime checks more, and recording has a cost of its own: use the times to compare the parts of a page, not to know how fast the application is once built."
+          }
+        },
+        "hydration": {
+          "title": "Hydration",
+          "p1": "In a page rendered on the server, the tab lists the differences found between the HTML of the server and what the browser renders, also the ones found before the panel opened, and the components still waiting for their trigger. See <a href=\"/en/tools/ssr/hydration\">Hydration</a>."
+        },
+        "extension": {
+          "title": "In the developer tools of the browser",
+          "p1": "The same panel can be a tab of the developer tools of Chrome, Edge and Firefox, next to Elements and Console. The extension comes with <code>@xaendar/devtools</code>, which the project installs with the CLI, in <code>node_modules/@xaendar/devtools/panel</code>: load that folder.",
+          "li1": "Chrome and Edge: open <code>chrome://extensions</code>, turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and choose the folder.",
+          "li2": "Firefox (140 or later): open <code>about:debugging#/runtime/this-firefox</code>, click <strong>Load Temporary Add-on</strong> and choose the <code>manifest.json</code> of the folder. Firefox removes it when it closes.",
+          "p2": "Then open the developer tools on a page of <code>xd start</code> and choose the <strong>Xaendar</strong> tab. The extension runs only in the pages of <code>localhost</code> and <code>127.0.0.1</code>, asks for no other permission and sends nothing out of the browser."
+        },
+        "edgeCases": {
+          "title": "Edge cases and details",
+          "callout1": {
+            "heading": "No application answers",
+            "body": "The panel connects to an application started by <code>xd start</code> once it has called <code>loadSignals()</code>. With a Vite configuration of your own, without the CLI, turn on the <code>devtools</code> option of <a href=\"/en/reference/api/build-tools/xaendarPlugin\"><code>xaendarPlugin()</code></a>."
+          },
+          "callout2": {
+            "heading": "A page that forbids frames",
+            "body": "The panel is a frame of the same origin: a Content Security Policy sent by the dev server must allow it (<code>frame-src 'self'</code>). The extension does not need it."
+          },
+          "callout3": {
+            "heading": "Very large pages",
+            "body": "The tree shows the first elements of a page and says how many are left out. The recording, too, keeps the last updates only."
+          }
         }
       }
     },

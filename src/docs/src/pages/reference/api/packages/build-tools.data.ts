@@ -61,6 +61,12 @@ export const BUILD_TOOLS_API: ApiPackage = {
           group: 'options',
           signature: 'staticReport?: boolean',
           snippets: ['tools/ssr-static-report.txt']
+        },
+        {
+          name: 'devtools',
+          group: 'options',
+          signature: 'devtools?: boolean',
+          snippets: ['tools/devtools-off.json']
         }
       ],
       usage: [
@@ -69,7 +75,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         { key: 'errors', snippets: ['tools/plugin-errors.txt'] },
         { key: 'styles', snippets: [CSS_MINIFY, 'components/scss-error.txt'] }
       ],
-      guides: ['tools/build', 'installation', 'tools/cli', 'components/registration', 'tools/ssr/deployment', 'tools/compiler-extensions']
+      guides: ['tools/build', 'installation', 'tools/cli', 'tools/devtools', 'components/registration', 'tools/ssr/deployment', 'tools/compiler-extensions']
     },
     {
       name: 'XaendarPluginOptions',
@@ -93,6 +99,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         '    readonly origin?: string;',
         '  };',
         '  readonly staticReport?: boolean;',
+        '  readonly devtools?: boolean;',
         '};'
       ].join('\n'),
       members: [
@@ -135,9 +142,14 @@ export const BUILD_TOOLS_API: ApiPackage = {
           name: 'staticReport',
           group: 'options',
           signature: 'readonly staticReport?: boolean'
+        },
+        {
+          name: 'devtools',
+          group: 'options',
+          signature: 'readonly devtools?: boolean'
         }
       ],
-      guides: ['tools/build', 'components/registration', 'tools/ssr/static-components', 'tools/compiler-extensions']
+      guides: ['tools/build', 'tools/devtools', 'components/registration', 'tools/ssr/static-components', 'tools/compiler-extensions']
     },
     {
       name: 'I18nBuildOptions',

@@ -80,7 +80,7 @@ npm start
 | --- | --- |
 | `xd new <name>` | Scaffolds a project and installs its dependencies |
 | `xd generate component <selector>` (`xd g c`) | Generates a component: class, template, stylesheet and spec |
-| `xd start` | Starts the Vite dev server |
+| `xd start` | Starts the Vite dev server, with the devtools in the page |
 | `xd build` | Type-checks the templates and builds the project for production |
 | `xd test` | Runs the specs of the project with Vitest |
 
@@ -102,6 +102,7 @@ npm start
 | [`@xaendar/ssr-compiler`](packages/ssr-compiler) | Compiles templates into functions writing HTML on the server |
 | [`@xaendar/build-tools`](packages/build-tools) | Vite plugin that compiles templates and stylesheets and type-checks the project |
 | [`@xaendar/cli`](packages/cli) | The `xd` command line interface |
+| [`@xaendar/devtools`](packages/devtools) | The devtools `xd start` adds to the page, and the browser extension showing the same panel: component tree, signals, updates and what they cost, providers, hydration |
 | [`@xaendar/language-core`](packages/language-core) | Language service features: diagnostics, completions, hover, go to definition, semantic tokens |
 | [`@xaendar/language-server`](packages/language-server) | LSP server for `.xd.component.html` templates |
 | [`@xaendar/vscode-client`](packages/vscode-client) | VS Code extension that runs the language server |
