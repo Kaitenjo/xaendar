@@ -20292,7 +20292,7 @@ var LOGICAL_OPERATORS = /* @__PURE__ */ new Set([import_typescript2.SyntaxKind.B
 var MAX_EXPRESSION_DEPTH = 256;
 var TOO_DEEP_MESSAGE = `The expression nests more than ${MAX_EXPRESSION_DEPTH} operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component`;
 var visitDepth = 0;
-var templateOffsets = /* @__PURE__ */ new WeakMap();
+var TEMPLATE_OFFSET = /* @__PURE__ */ Symbol.for("xaendar.templateOffset");
 var SCANNER = (0, import_typescript2.createScanner)(import_typescript2.ScriptTarget.ESNext, true, import_typescript2.LanguageVariant.Standard);
 var HEAD_ENDS = /* @__PURE__ */ new Set([
   import_typescript2.SyntaxKind.DotToken,
@@ -20393,7 +20393,7 @@ function parseTemplateCode(prefix, text, suffix, templateOffset) {
     const sourceFile = (0, import_typescript2.createSourceFile)("template.ts", `${prefix}${text}${suffix}`, import_typescript2.ScriptTarget.ESNext, false);
     setParents(sourceFile);
     if (templateOffset !== void 0) {
-      templateOffsets.set(sourceFile, templateOffset - prefix.length);
+      sourceFile[TEMPLATE_OFFSET] = templateOffset - prefix.length;
     }
     return sourceFile;
   } catch (error) {
@@ -20431,8 +20431,7 @@ function getTemplateSpan(node) {
   const sourceFile = node.getSourceFile();
   return toTemplateSpan(sourceFile, node.getStart(sourceFile), node.getEnd());
 }
-function toTemplateSpan(sourceFile, start, end) {
-  const offset = templateOffsets.get(sourceFile);
+function toTemplateSpan({ [TEMPLATE_OFFSET]: offset }, start, end) {
   return offset === void 0 ? void 0 : { start: offset + start, end: offset + end };
 }
 function visitNode(node) {
