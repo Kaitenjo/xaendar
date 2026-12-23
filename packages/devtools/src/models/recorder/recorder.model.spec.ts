@@ -1,0 +1,114 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ProfileView, UpdateView } from '../../types/update-view.type';
+import { Recorder } from './recorder.model';
+
+await vi.hoisted(async () => {
+  const { loadSignals } = await import('@xaendar/signals');
+  loadSignals();
+});
+
+const core = await import('@xaendar/core/devtools');
+const updates = new Array<UpdateView>();
+let profile: readonly ProfileView[];
+const recorder = new Recorder(core, () => 'count', (update, costs) => {
+  updates.push(update);
+  profile = costs;
+});
+const { set } = Signal.State.prototype;
+const flush = () => new Promise<void>(resolve => setTimeout(resolve, 1));
+const about = (owner: string, label = '') => () => ({ owner, label });
+
+afterEach(() => {
+  recorder.stop();
+  Signal.State.prototype.set = set;
+  updates.length = 0;
+});
+
+describe('Recorder', () => {
+  it('records nothing until it starts, and gives the signals back once it stops', async () => {
+    const count = new Signal.State(0);
+    count.set(1);
+    recorder.stop();
+    recorder.start();
+    recorder.start();
+    expect(recorder.active).toBe(true);
+    expect(Signal.State.prototype.set).not.toBe(set);
+    count.set(2);
+    recorder.stop();
+    expect(recorder.active).toBe(false);
+    expect(Signal.State.prototype.set).toBe(set);
+    await flush();
+    expect(updates).toEqual([]);
+  });
+
+  it('records the writes changing a signal, a limited number', async () => {
+    const count = new Signal.State<unknown>(0);
+    recorder.start();
+    count.set(0);
+    count.set(1);
+    count.set('a');
+    await flush();
+    expect(updates).toMatchObject([{ id: 1, duration: 0, causes: [{ name: 'count', previous: '0', next: '1' }, { name: 'count', previous: '1', next: '"a"' }], work: [], more: 0 }]);
+
+    for (let i = 0; i < 100; i++) {
+      count.set(i);
+    }
+
+    await flush();
+    expect(updates[1].causes).toHaveLength(50);
+  });
+
+  it('times the runs, the ones each holds apart, and sums what each component cost', async () => {
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    recorder.start();
+    recorder.time('render', about('<x-a>'), () => {
+      now += 5;
+      recorder.time('render', about('<x-b>'), () => now += 3);
+      recorder.time('render', about('<x-waiting>'), () => undefined, () => false);
+    }, () => true);
+    recorder.time('effect', about('<x-b>', 'text'), () => now += 1);
+    expect(() => recorder.time('effect', about('<x-b>', 'title'), () => {
+      now += 1;
+      throw new Error('no');
+    })).toThrow('no');
+    await flush();
+    vi.restoreAllMocks();
+
+    expect(updates).toEqual([{
+      id: 1, at: 0, duration: 10, causes: [], more: 0,
+      work: [
+        { kind: 'render', owner: '<x-a>', label: '', depth: 0, total: 8, self: 5 },
+        { kind: 'render', owner: '<x-b>', label: '', depth: 1, total: 3, self: 3 },
+        { kind: 'effect', owner: '<x-b>', label: 'text', depth: 0, total: 1, self: 1 },
+        { kind: 'effect', owner: '<x-b>', label: 'title', depth: 0, total: 1, self: 1 }
+      ]
+    }]);
+    expect(profile).toEqual([{ owner: '<x-a>', renders: 1, runs: 0, time: 5 }, { owner: '<x-b>', renders: 1, runs: 2, time: 5 }]);
+  });
+
+  it('sends a part of the runs of a long update, counting them all', async () => {
+    recorder.start();
+    for (let i = 0; i < 250; i++) {
+      recorder.time('effect', about('<x-a>'), () => undefined);
+    }
+
+    await flush();
+    expect([updates[0].work.length, updates[0].more, profile[0].runs]).toEqual([200, 50, 250]);
+  });
+
+  it('leaves the signals to what wrapped them after it, passing the writes on', () => {
+    const count = new Signal.State(0);
+    recorder.start();
+    const wrapped = Signal.State.prototype.set;
+    const other = function(this: Signal.State, value: unknown): void {
+      wrapped.call(this, value);
+    };
+    Signal.State.prototype.set = other;
+    recorder.stop();
+    expect(Signal.State.prototype.set).toBe(other);
+    count.set(4);
+    expect(count.get()).toBe(4);
+  });
+});

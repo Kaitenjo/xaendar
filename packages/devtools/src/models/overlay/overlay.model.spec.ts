@@ -1,0 +1,221 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PanelMessage } from '../../types/panel-message.type';
+import { Overlay } from './overlay.model';
+
+const listener = { receive: vi.fn(), select: vi.fn() };
+const flush = () => new Promise<void>(resolve => setTimeout(resolve));
+
+let overlay: Overlay;
+let button: HTMLButtonElement;
+let panel: HTMLElement;
+let box: HTMLElement;
+let controller: AbortController;
+
+/**
+ * Sends the overlay a message as a window does.
+ */
+const send = (source: Window | null, data: unknown) => window.dispatchEvent(new MessageEvent('message', { data, source } as MessageEventInit));
+const tell = (source: Window | null, message: PanelMessage) => send(source, { source: 'xaendar-panel', message });
+
+/**
+ * The window of the frame of the panel.
+ */
+const frameWindow = (): Window => panel.querySelector('iframe')!.contentWindow!;
+
+// happy-dom loads no page in a frame, which has no window then: each frame is given one of its own
+const windows = new WeakMap<object, Window>();
+vi.spyOn(console, 'error').mockReturnValue();
+Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { get(this: object) {
+  const held = windows.get(this) ?? { postMessage: () => undefined } as unknown as Window;
+  windows.set(this, held);
+  return held;
+} });
+
+/**
+ * Creates the overlay, removing its listeners of the window after the test.
+ */
+function create(): Overlay {
+  const created = new Overlay('about:blank', () => listener);
+  button = created.element.shadowRoot!.querySelector('button')!;
+  panel = created.element.shadowRoot!.querySelector('section')!;
+  box = created.element.shadowRoot!.querySelector('.box')!;
+  return created;
+}
+
+beforeEach(() => {
+  controller = new AbortController();
+  const { addEventListener } = window;
+  vi.stubGlobal('addEventListener', (type: string, listener: EventListener, options: AddEventListenerOptions = {}) => {
+    addEventListener.call(window, type, listener, { ...options, signal: options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal });
+  });
+  overlay = create();
+  overlay.start();
+});
+
+afterEach(() => {
+  controller.abort();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  overlay.element.remove();
+  document.body.replaceChildren();
+  localStorage.clear();
+});
+
+describe('Overlay', () => {
+  it('adds a button to the page, which opens the panel in its frame, remembering it', () => {
+    expect(document.documentElement.lastElementChild).toBe(overlay.element);
+    expect([button.hidden, panel.hidden]).toEqual([false, true]);
+
+    button.click();
+    expect([button.hidden, panel.hidden, panel.querySelector('iframe')!.getAttribute('src')]).toEqual([true, false, 'about:blank']);
+    expect(JSON.parse(localStorage.getItem('xaendar-devtools')!)).toEqual({ open: true });
+
+    overlay.element.remove();
+    controller.abort();
+    controller = new AbortController();
+    overlay = create();
+    overlay.start();
+    expect(panel.hidden).toBe(false);
+  });
+
+  it('opens and closes the panel with the shortcut', () => {
+    const press = (init: KeyboardEventInit) => {
+      const event = new KeyboardEvent('keydown', { cancelable: true, ...init });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    expect(press({ code: 'KeyX' })).toBe(false);
+    expect(panel.hidden).toBe(true);
+    expect(press({ code: 'KeyX', altKey: true, shiftKey: true })).toBe(true);
+    expect(panel.hidden).toBe(false);
+    press({ code: 'KeyX', altKey: true, shiftKey: true });
+    expect([panel.hidden, panel.querySelector('iframe')]).toEqual([true, null]);
+  });
+
+  it('works without a storage', () => {
+    vi.stubGlobal('localStorage', undefined);
+    button.click();
+    expect(panel.hidden).toBe(false);
+  });
+
+  it('tells the page it started, for the panel of the extension', async () => {
+    const post = vi.spyOn(window, 'postMessage').mockReturnValue();
+    vi.stubGlobal('postMessage', post);
+    create().start();
+    expect(post).toHaveBeenCalledWith({ source: 'xaendar-agent', message: { type: 'ready' } }, location.origin);
+    await flush();
+  });
+
+  it('passes the messages of its own frame and of the window on, never the ones of another window nor of the application', () => {
+    button.click();
+    tell(frameWindow(), { type: 'connect' });
+    tell(window, { type: 'select', id: 1 });
+    expect(listener.receive.mock.calls).toEqual([[{ type: 'connect' }], [{ type: 'select', id: 1 }]]);
+
+    listener.receive.mockClear();
+    tell({} as Window, { type: 'connect' });
+    tell(null, { type: 'connect' });
+    send(window, null);
+    send(window, 'text');
+    send(window, { source: 'xaendar-agent', message: { type: 'connect' } });
+    expect(listener.receive).not.toHaveBeenCalled();
+  });
+
+  it('answers the panels connected, and tells the agent once the last one left', () => {
+    button.click();
+    const inFrame = vi.spyOn(frameWindow(), 'postMessage').mockReturnValue();
+    const inWindow = vi.spyOn(window, 'postMessage').mockReturnValue();
+    overlay.post({ type: 'ready' });
+    expect(inFrame).not.toHaveBeenCalled();
+
+    tell(frameWindow(), { type: 'connect' });
+    tell(window, { type: 'connect' });
+    overlay.post({ type: 'ready' });
+    expect(inFrame).toHaveBeenCalledExactlyOnceWith({ source: 'xaendar-agent', message: { type: 'ready' } }, location.origin);
+    expect(inWindow).toHaveBeenCalledOnce();
+
+    listener.receive.mockClear();
+    tell(window, { type: 'disconnect' });
+    tell(window, { type: 'disconnect' });
+    expect(listener.receive).not.toHaveBeenCalled();
+    tell(window, { type: 'close' });
+    expect(panel.hidden).toBe(false);
+    tell(frameWindow(), { type: 'close' });
+    expect(panel.hidden).toBe(true);
+    expect(listener.receive).toHaveBeenCalledExactlyOnceWith({ type: 'disconnect' });
+  });
+
+  it('shows where an element is, its name above it at the bottom of the window', () => {
+    const element = document.body.appendChild(document.createElement('p'));
+    const rect = vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({ left: 1, top: 2, width: 30.4, height: 40 } as DOMRect);
+    overlay.highlight(element);
+    expect([box.hidden, box.style.left, box.style.top, box.style.width, box.style.height, box.textContent, box.classList.contains('low')]).toEqual([false, '1px', '2px', '30.4px', '40px', '<p> 30 × 40', false]);
+
+    rect.mockReturnValue({ left: 1, top: innerHeight - 10, width: 30, height: 10 } as DOMRect);
+    overlay.highlight(element);
+    expect(box.classList.contains('low')).toBe(true);
+    overlay.highlight(undefined);
+    expect(box.hidden).toBe(true);
+  });
+
+  it('lets the user choose an element, whose click the application does not see', () => {
+    const element = document.body.appendChild(document.createElement('p'));
+    const clicked = vi.fn();
+    element.addEventListener('click', clicked);
+    element.addEventListener('pointerdown', clicked);
+    const fire = (target: Element, type: string) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, composed: true }));
+
+    overlay.pick(true);
+    fire(element, 'pointermove');
+    expect(box.textContent).toContain('<p>');
+    fire(button, 'pointermove');
+    expect(box.hidden).toBe(true);
+    fire(button, 'pointerdown');
+    overlay.element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(listener.select).not.toHaveBeenCalled();
+
+    fire(element, 'pointerdown');
+    fire(element, 'click');
+    expect(listener.select).toHaveBeenCalledExactlyOnceWith(element);
+    expect(clicked).not.toHaveBeenCalled();
+    fire(element, 'click');
+    expect(clicked).toHaveBeenCalledOnce();
+  });
+
+  it('stops the choice with Escape, telling the panels', () => {
+    const inWindow = vi.spyOn(window, 'postMessage').mockReturnValue();
+    tell(window, { type: 'connect' });
+    overlay.pick(true);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    expect(inWindow).not.toHaveBeenCalled();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(inWindow).toHaveBeenCalledExactlyOnceWith({ source: 'xaendar-agent', message: { type: 'picking', active: false } }, location.origin);
+  });
+
+  it('resizes the panel by its handle, within the window, remembering the height', () => {
+    button.click();
+    const handle = panel.querySelector<HTMLElement>('.handle')!;
+    handle.setPointerCapture = vi.fn();
+    const fire = (type: string, clientY = 0) => handle.dispatchEvent(new PointerEvent(type, { clientY, pointerId: 1 }));
+    fire('pointerdown');
+    expect(panel.classList.contains('dragging')).toBe(true);
+    fire('pointermove', innerHeight - 300);
+    expect(panel.style.height).toBe('300px');
+    fire('pointermove', innerHeight);
+    expect(panel.style.height).toBe('120px');
+    fire('pointermove', -100);
+    expect(panel.style.height).toBe(`${innerHeight - 40}px`);
+
+    vi.spyOn(panel, 'offsetHeight', 'get').mockReturnValue(300);
+    fire('lostpointercapture');
+    fire('pointermove', innerHeight - 200);
+    expect([panel.classList.contains('dragging'), panel.style.height]).toEqual([false, `${innerHeight - 40}px`]);
+    expect(JSON.parse(localStorage.getItem('xaendar-devtools')!)).toEqual({ open: true, height: 300 });
+    button.click();
+    button.click();
+    expect(panel.style.height).toBe('300px');
+  });
+});

@@ -57,6 +57,16 @@ const BLOCKS: Readonly<Record<string, string>> = {
 const LABEL_LENGTH = 80;
 
 /**
+ * Tells whether a node of the graph is an effect.
+ *
+ * @param node - The node.
+ * @returns `false` for a computed signal and for any other value.
+ */
+export function isEffect(node: unknown): node is Effect {
+  return node instanceof Signal.Computed && '_callback' in node;
+}
+
+/**
  * Describes an effect: what it updates, and the component it belongs to.
  *
  * @param effect - The effect.

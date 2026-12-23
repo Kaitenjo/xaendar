@@ -1,0 +1,85 @@
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from 'vitest';
+import { describeValue, readPath, toJson, toKey, toText } from './describe-value.util';
+
+await vi.hoisted(async () => {
+  const { loadSignals } = await import('@xaendar/signals');
+  loadSignals();
+});
+
+const core = await import('@xaendar/core/devtools');
+const { computed, signal } = await import('@xaendar/core/signals');
+
+class Cart {
+  public readonly items = [1, 2];
+  public get total(): number {
+    throw new Error('never read');
+  }
+}
+
+const describeAt = (value: unknown, ...expanded: string[][]) => describeValue(core, value, [], new Set(expanded.map(toKey)));
+
+describe('describeValue()', () => {
+  it('describes the values without members by their type', () => {
+    expect([1, 'a', true, 2n, Symbol('s'), null, undefined, Math.max, () => 1].map(value => {
+      const { type, text, expandable } = describeAt(value);
+      return [type, text, expandable];
+    })).toEqual([
+      ['number', '1', false], ['string', '"a"', false], ['boolean', 'true', false], ['bigint', '2n', false], ['symbol', 'Symbol(s)', false],
+      ['null', 'null', false], ['undefined', 'undefined', false], ['function', 'ƒ max()', false], ['function', 'ƒ ()', false]
+    ]);
+  });
+
+  it('describes an object by its class and its first members', () => {
+    expect([[1], new Map([[1, 2]]), new Set([1]), new Error('no'), new Date(0), new Date(NaN), document.createElement('p'), document, {}, Object.create(null), new Cart(), { a: 1, b: { c: 1 }, d: new Cart(), e: [], f: 1 }, signal(1)].map(value => toText(value, core)))
+      .toEqual(['Array(1)', 'Map(1)', 'Set(1)', 'Error: no', '1970-01-01T00:00:00.000Z', 'Invalid Date', '<p>', '#document', '{}', '{}', 'Cart { items: Array(2) }', '{ a: 1, b: {…}, d: Cart, e: Array(0), … }', '(signal)']);
+    expect(toText('a'.repeat(500), core)).toHaveLength(200);
+  });
+
+  it('gives the members of what is expanded alone, never calling a getter', () => {
+    const value = { get late() { throw new Error('never read'); }, cart: new Cart() };
+    expect(describeAt(value)).toEqual({ type: 'object', text: '{ late: (getter), cart: Cart }', expandable: true });
+    expect(describeAt(value, [], ['cart'])).toMatchObject({
+      more: 0,
+      entries: [{ name: 'late', value: { type: 'function', text: '(getter)', expandable: false } }, { name: 'cart', value: { entries: [{ name: 'items', value: { text: 'Array(2)' } }] } }]
+    });
+    expect(describeAt(new Map<unknown, number>([['a', 1], [{}, 2]]), []).entries!.map(({ name }) => name)).toEqual(['a', '#1']);
+    expect(describeAt(new Set(['a']), []).entries!.map(({ name }) => name)).toEqual(['0']);
+    expect(describeAt(document.body, [])).toEqual({ type: 'object', text: '<body>', expandable: false });
+  });
+
+  it('sends a part of the members of a long list', () => {
+    const { entries, more } = describeAt(Array.from({ length: 150 }, (_value, index) => index), []);
+    expect([entries!.length, more]).toEqual([100, 50]);
+  });
+
+  it('describes a signal by what it holds, and a computed one that throws by its error', () => {
+    expect(describeAt(signal(5))).toMatchObject({ type: 'number', text: '5' });
+    expect(describeAt(signal(signal(5)))).toEqual({ type: 'signal', text: '(signal)', expandable: false });
+    expect(describeAt(computed(() => { throw new Error('no'); }))).toEqual({ type: 'error', text: 'Error: no', expandable: false });
+    expect(describeAt({ count: signal(5) }, []).entries).toMatchObject([{ name: 'count', value: { text: '5' } }]);
+    expect(describeAt(new Error('no')).type).toBe('error');
+  });
+
+  it('does not fail on an object refusing to be read', () => {
+    const refusing = new Proxy({}, { ownKeys: () => { throw new Error('no'); } });
+    expect(describeAt(refusing)).toEqual({ type: 'object', text: '(unreadable)', expandable: false });
+  });
+});
+
+describe('readPath()', () => {
+  it('follows the members, through the signals', () => {
+    expect(readPath(core, signal({ list: signal([{ a: 1 }]) }), ['list', '0', 'a'])).toBe(1);
+    expect(readPath(core, { a: 1 }, ['a', 'b'])).toBeUndefined();
+    expect(readPath(core, { a: 1 }, ['c'])).toBeUndefined();
+  });
+});
+
+describe('toJson()', () => {
+  it('gives the JSON of what goes through it unchanged alone', () => {
+    const cycle: Record<string, unknown> = {};
+    cycle['self'] = cycle;
+    expect([1, 'a', true, null, [1, { a: [] }], Object.create(null)].map(toJson)).toEqual(['1', '"a"', 'true', 'null', '[1,{"a":[]}]', '{}']);
+    expect([undefined, NaN, 1n, () => 1, new Cart(), new Date(), cycle, { get a() { return 1; } }, { a: undefined }, Array(200).fill(1)].map(toJson)).toEqual(Array(10).fill(undefined));
+  });
+});

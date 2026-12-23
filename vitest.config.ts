@@ -33,16 +33,16 @@ export default defineConfig({
           test: {
             name: 'packages',
             include: ['packages/**/*.spec.ts'],
-            exclude: ['packages/directives/**', 'packages/forms/**', 'packages/router-directives/**', '**/node_modules/**']
+            exclude: ['packages/devtools/**', 'packages/directives/**', 'packages/forms/**', 'packages/router-directives/**', '**/node_modules/**']
           }
         },
         {
-          // the built-in directives, the forms and the router directives are written with decorators: Babel transpiles them, as the CLI does for a library
+          // the built-in directives, the forms, the router directives and the components the specs of the devtools inspect are written with decorators: Babel transpiles them, as the CLI does for a library
           extends: true,
           plugins: [createBabelPlugin()],
           test: {
             name: 'directives',
-            include: ['packages/directives/**/*.spec.ts', 'packages/forms/**/*.spec.ts', 'packages/router-directives/**/*.spec.ts']
+            include: ['packages/devtools/src/**/*.spec.ts', 'packages/directives/**/*.spec.ts', 'packages/forms/**/*.spec.ts', 'packages/router-directives/**/*.spec.ts']
           }
         }
       ],

@@ -11,6 +11,6 @@ export type { SignalKind } from '../types/devtools/signal-kind.type';
 export type { Effect } from '../types/effect.type';
 export { setDevtoolsHook } from '../utils/devtools-hook/devtools-hook.util';
 export { getAppliedDirectives, getLifecycleState, isComponent } from '../utils/inspect-component/inspect-component.util';
-export { describeEffect, getEffects } from '../utils/inspect-effects/inspect-effects.util';
+export { describeEffect, getEffects, isEffect } from '../utils/inspect-effects/inspect-effects.util';
 export { inspectMembers } from '../utils/inspect-members/inspect-members.util';
 export { getSignalKind, getSignalNode, isWritableSignal, readSignal, writeSignal } from '../utils/inspect-signal/inspect-signal.util';
