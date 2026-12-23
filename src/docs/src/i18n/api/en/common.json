@@ -171,6 +171,33 @@
       }
     }
   },
+  "matchLocale": {
+    "summary": "Finds the language of a site that answers a language tag.",
+    "description": "<p>The one written the same, whatever the case and with <code>_</code> read as <code>-</code>, else the first of the same language, whatever the region. It is the rule of <a href=\"/en/reference/api/common/negotiateLocale\"><code>negotiateLocale()</code></a> for one tag instead of a header: use it for the value of a cookie or of a setting.</p>",
+    "members": {
+      "tag": "<p>The language asked for, a BCP 47 tag.</p>",
+      "locales": "<p>The languages of the site.</p>"
+    },
+    "usage": {
+      "matching": {
+        "title": "Matching a tag",
+        "body": "<p><code>undefined</code> when the site has no such language: the default is yours to choose.</p>"
+      }
+    }
+  },
+  "getTextDirection": {
+    "summary": "Tells the direction a language is written in.",
+    "description": "<p>For the <code>dir</code> of a document: <code>rtl</code> for Arabic, Hebrew, Persian and the others written from right to left. It throws a <code>RangeError</code> for what is no language tag.</p>",
+    "members": {
+      "tag": "<p>The language, a BCP 47 tag.</p>"
+    },
+    "usage": {
+      "matching": {
+        "title": "The direction of a language",
+        "body": "<p>The region does not change it; the script written in the tag does.</p>"
+      }
+    }
+  },
   "toSameOriginPath": {
     "summary": "Returns the path of a URL, or of the target of an HTTP request, with its query string: resolved against any base, it stays on the origin of the base.",
     "description": "<p>A URL starting with slashes or backslashes is a path, whose first segment is never read as a host: <code>//evil.com/x</code> gives <code>/evil.com/x</code>. Any other URL is parsed as the browser parses it:</p><ul><li>the origin and the fragment are dropped;</li><li>the tabs and the line feeds are removed;</li><li>the backslashes are read as slashes;</li><li>the dot segments are resolved.</li></ul><p>The result always starts with a single slash, since a path starting with <code>//</code> would be read as a URL of another origin, and a URL that cannot be parsed gives <code>/</code>. The servers of the rendering on the server give <code>render(url)</code> the path of each request this way.</p>",

@@ -28,8 +28,8 @@ import { locale, setLocale } from '@xaendar/i18n';
 
 effect(() => console.log(locale())); // 'en'
 
-setLocale('it'); // logs 'it': the bindings reading \`locale\`, and the formatters, follow
-setLocale(undefined); // back to the lang of the document`
+await setLocale('it'); // logs 'it': the bindings reading \`locale\`, and the formatters, follow
+await setLocale(undefined); // back to the lang of the document`
 };
 
 /**
@@ -61,4 +61,18 @@ const close = msg({ id: 'dialog.close', meaning: 'verb', description: 'Button cl
 
 // A plural is written with pluralCategory, each form a message
 const items = pluralCategory(count) === 'one' ? msg\`One item\` : msg\`\${count} items\`;`
+};
+
+/**
+ * The snippet `bootstrap.ts` of a build holding every language, shown by the API reference of i18n.
+ */
+export const START_I18N: SourceFile = {
+  name: 'bootstrap.ts',
+  lang: 'ts',
+  code: `import { startI18n } from '@xaendar/i18n';
+import catalogs from 'virtual:xaendar-i18n';
+
+// In the language of the lang of the document
+await startI18n(catalogs);
+await import('./app/app.xd.component');`
 };

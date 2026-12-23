@@ -1,6 +1,6 @@
 import type { ApiPackage } from '../api.data';
 import { TYPED_LINK, TYPED_ROUTES } from '../../../patterns/router/router.snippets';
-import { BREADCRUMB, PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PRELOAD_KEEP, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTE_PROVIDERS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
+import { BREADCRUMB, PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PRELOAD_KEEP, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTE_PROVIDERS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, SWITCH_BASE, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -865,6 +865,35 @@ export const ROUTER_API: ApiPackage = {
       members: [
         { name: 'target', group: 'parameters', signature: 'target?: string | (() => Element | null | undefined)' }
       ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'withBases',
+      kind: 'function',
+      signature: 'function withBases(bases: Readonly<Record<string, string>>, enter?: (key: string, base: string) => void | Promise<void>): RouterFeature',
+      members: [
+        { name: 'bases', group: 'parameters', signature: 'bases: Readonly<Record<string, string>>' },
+        { name: 'enter', group: 'parameters', signature: 'enter?: (key: string, base: string) => void | Promise<void>' }
+      ],
+      usage: [{ key: 'languages', snippets: [SWITCH_BASE] }],
+      guides: ['patterns/router', 'tools/internationalization']
+    },
+    {
+      name: 'switchBase',
+      kind: 'function',
+      signature: 'function switchBase(router: Router, key: string, options?: SwitchBaseOptions): Promise<NavigationOutcome>',
+      members: [
+        { name: 'router', group: 'parameters', signature: 'router: Router' },
+        { name: 'key', group: 'parameters', signature: 'key: string' },
+        { name: 'options', group: 'parameters', signature: 'options?: SwitchBaseOptions' }
+      ],
+      usage: [{ key: 'languages', snippets: [SWITCH_BASE] }],
+      guides: ['patterns/router', 'tools/internationalization']
+    },
+    {
+      name: 'SwitchBaseOptions',
+      kind: 'type',
+      signature: 'type SwitchBaseOptions = Pick<NavigateOptions, \'replace\' | \'viewTransition\'>',
       guides: ['patterns/router']
     },
     {

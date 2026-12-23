@@ -171,6 +171,33 @@
       }
     }
   },
+  "matchLocale": {
+    "summary": "Trova la lingua di un sito che risponde a un tag di lingua.",
+    "description": "<p>Quella scritta allo stesso modo, in qualsiasi caso e con <code>_</code> letto come <code>-</code>, altrimenti la prima della stessa lingua, qualunque sia la regione. È la regola di <a href=\"/it/reference/api/common/negotiateLocale\"><code>negotiateLocale()</code></a> per un tag invece che per un header: usala per il valore di un cookie o di un’impostazione.</p>",
+    "members": {
+      "tag": "<p>La lingua chiesta, un tag BCP 47.</p>",
+      "locales": "<p>Le lingue del sito.</p>"
+    },
+    "usage": {
+      "matching": {
+        "title": "Cercare un tag",
+        "body": "<p><code>undefined</code> quando il sito non ha quella lingua: la lingua predefinita la scegli tu.</p>"
+      }
+    }
+  },
+  "getTextDirection": {
+    "summary": "Dice in quale direzione si scrive una lingua.",
+    "description": "<p>Per il <code>dir</code> di un documento: <code>rtl</code> per arabo, ebraico, persiano e le altre scritte da destra a sinistra. Lancia un <code>RangeError</code> per ciò che non è un tag di lingua.</p>",
+    "members": {
+      "tag": "<p>La lingua, un tag BCP 47.</p>"
+    },
+    "usage": {
+      "matching": {
+        "title": "La direzione di una lingua",
+        "body": "<p>La regione non la cambia; la scrittura indicata nel tag sì.</p>"
+      }
+    }
+  },
   "toSameOriginPath": {
     "summary": "Restituisce il percorso di un URL, o del target di una richiesta HTTP, con la sua query string: risolto rispetto a qualsiasi base, resta sull’origine della base.",
     "description": "<p>Un URL che inizia con barre o barre rovesciate è un percorso, il cui primo segmento non viene mai letto come host: <code>//evil.com/x</code> dà <code>/evil.com/x</code>. Ogni altro URL viene analizzato come lo analizza il browser:</p><ul><li>l’origine e il frammento vengono scartati;</li><li>le tabulazioni e gli a capo vengono rimossi;</li><li>le barre rovesciate vengono lette come barre;</li><li>i segmenti con i punti vengono risolti.</li></ul><p>Il risultato inizia sempre con una sola barra, perché un percorso che inizia con <code>//</code> verrebbe letto come un URL di un’altra origine, e un URL che non si può analizzare dà <code>/</code>. I server del rendering lato server danno così a <code>render(url)</code> il percorso di ogni richiesta.</p>",

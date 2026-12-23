@@ -1600,7 +1600,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
-    message: 'The i18n option of the plugin has the locale "x y", which is not a language tag',
+    message: 'The i18n option of the plugin has the locale "x y", which is not a language tag (a BCP 47 tag, such as "it" or "pt-BR")',
     page: 'tools/internationalization'
   },
   {
@@ -1671,6 +1671,81 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'CLI',
     message: '✖  The base of the project, "./", is relative: with i18n each language is served below its own path, give base of vite.config.ts a path (/) or a URL.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: '[Transform] The element ref #terms is declared by an element of a message, which a build holding every locale renders again when the language needs it: only the element and what it holds can read terms. Write the element out of the message to read it elsewhere',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'This msg is evaluated once, when its module is loaded: its text stays in the locale of that moment when the locale changes. Evaluate it where the text is read, in a function, a getter or a computed: const title = () => msg`…`',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'Cannot read locale/messages.it.json: The message "greeting" is not valid at column 27: …',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'virtual:xaendar-i18n, which <file> imports, holds the languages of a project speaking them all in one build: write "mode": "runtime" in the i18n section of its xaendar.json',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'The package @xaendar/i18n of the project, <file>, compiles no catalog, which the mode "runtime" of the i18n section of xaendar.json needs: install its latest version, `npm install @xaendar/i18n`',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'The base of the project, "./", is relative: each language is served below its own path, give base of vite.config.ts a path (/) or a URL, or set "url": "none" in the i18n section of xaendar.json',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Runtime',
+    message: 'setLocale: "x y" is not a language tag',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Runtime',
+    message: 'setLocale: the application has no locale for "fr": it has en, it',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Runtime',
+    message: 'The locale "x y" of the page is not a language tag (a BCP 47 tag, such as "it" or "pt-BR"): choose it among the ones of the application, with negotiateLocale of @xaendar/common',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Runtime',
+    message: '@xaendar/router: withBases() is given the base /it/ twice, for "it" and "en": the URL tells the variant by its base',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Runtime',
+    message: '@xaendar/router: withBases() needs the base of one variant of the application at least',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Runtime',
+    message: '@xaendar/router: switchBase() is given "fr", which is no key of the bases of withBases()',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  --locale it: the project speaks every language in one build ("mode": "runtime" in the i18n section of xaendar.json): run the command without --locale.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Invalid i18n.url in <path>: expected left out unless i18n.mode is "runtime": the builds of each language are always served below its prefix.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: 'error: option \'--i18n [mode]\' argument \'my-app\' is invalid. Give build (a build for each language) or runtime (one build holding every language), or write the name of the project before the option: xd new my-app --i18n.',
     page: 'tools/internationalization'
   }
 ];

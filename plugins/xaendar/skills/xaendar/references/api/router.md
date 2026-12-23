@@ -200,6 +200,7 @@ withViewTransitions(options?: { readonly onDemand?: boolean }): RouterFeature //
 withChunkReload(): RouterFeature                              // a lazy route failing to load (a deployment removed its file) loads the document at the destination; not for the first URL nor offline
 withPreloadCache(): RouterFeature                             // with withGuards(): the values of the routes declaring preloadKeep reused by back/forward to their history entry (see Preloads)
 withRouteProviders(): RouterFeature                           // the providers of the routes: an injector per route declaring providers (see Route providers)
+withBases(bases: Readonly<Record<string, string>>, enter?: (key: string, base: string) => void | Promise<void>): RouterFeature // one application under several bases, changed in place (see Bases)
 withServerPaths(...paths: readonly string[]): RouterFeature   // paths the server answers ('logout', 'auth/**'): loaded as documents, never routed
 const ROUTES: DIToken<readonly Route[]>
 ```
@@ -233,6 +234,18 @@ await provideRoot(provideRouter(routes, withGuards(), withRouteProviders()));
 - Guards and preloads: `context.inject` reads the route's providers, then the routes above, then the root; a `canMatch` guard the routes above only (its route is not matched yet). An error page reads the ones of the route declaring it; the one of `withErrorComponent()` none.
 - Server: each request its own values, disposed of with the page; nothing transferred (the browser creates them again). A resource held by a route service is neither awaited nor transferred: data the server page needs is a `preload`. A `{ token, value }` in the table is a module constant shared by every navigation and every request: mutable state in a class or a `factory`.
 - The initializers of a page class (`provideInitializer` in its `@Provide`) run before the outlet adopts the server-rendered element: they never read the route's values. The classes in `providers` are bundled with the table: a lazy page keeps its own services in its `@Provide`.
+
+### Bases: withBases, switchBase
+
+```ts
+provideRouter(routes, withBases({ en: '/en/', it: '/it/' }, setLocale)); // setLocale of @xaendar/i18n; catalogs.bases! in its runtime mode
+switchBase(router: Router, key: string, options?: SwitchBaseOptions): Promise<NavigationOutcome>
+type SwitchBaseOptions = Pick<NavigateOptions, 'replace' | 'viewTransition'>
+```
+
+- `/en/users` and `/it/users` are the path `/users` of the same routes, written without the base in the table, `navigate()` and `href()`. A link, `switchBase()` or back/forward to another base is a navigation in place: guards and preloads run as for that path (none when only the base changes: elements, scroll, focus and data stay), then `enter(key, base)` is awaited, then URL, page, base and `<base href>` change together. `enter` failing leaves everything as it was. It is not called on the server (the base is `RenderOptions.base`) nor for the first URL.
+- `switchBase` keeps path, query and fragment and adds a history entry (`replace: true` does not); `same-url` for the base shown (cancelling a switch in progress). `TypeError` for an unknown key or before the start.
+- `router.href()` reads a signal, so links follow. Values preloaded stay when only the base changes: `router.refresh()`. It includes `withGuards()`. A CSP with `base-uri` must allow `'self'`. A URL below none of the bases is out of the application.
 
 ### Router (class)
 
@@ -407,7 +420,7 @@ On the server, call `defineRouterOutlet()` after `loadServerDom()` (import `@xae
 installFakeNavigation(url?: string, state?: unknown): FakeNavigation & Disposable
 class FakeNavigation { history: FakeHistoryEntry[] /* url, state, key, id? (the key when absent: push and replace give a new one, traverse and reload keep it) */; index: number; intercepted; scrolls: string[]; currentEntry; canGoBack; entries(); back();
   navigate(url, options?); reload(options?); traverse(index, cancelable = false); traverseTo(key); dispatch(init: FakeNavigateInit) }
-startRouter(routes, options?: { url?, state?, features?: RouterFeature[], providers?: unknown[] }): Promise<RouterHarness>
+startRouter(routes, options?: { url?, base? /* the <base href>, '/en/': the first URL unless url is given */, state?, features?: RouterFeature[], providers?: unknown[] }): Promise<RouterHarness>
 // RouterHarness (Disposable): router, navigation, outlet, page<E>() /* the element the outlet shows */, navigate(target, options?) /* target checked as router.navigate's */, back(), settled()
 guardContext(context?: Partial<GuardContext>): GuardContext   // the context of a guard or preload called alone; path and query read from its url
 preloadParent(values?: Record<string, unknown>): () => Promise<Readonly<Record<string, unknown>>>   // the second argument of a preload called alone: preload(guardContext(...), preloadParent({ user }))

@@ -1,0 +1,11 @@
+dist/
+├─ i18n.json           # sourceLocale, locales, base, "mode": "runtime", "url": "prefix"
+├─ client/             # served at /
+│  ├─ assets/          # shared by every language, one messages-<locale>.js for each but the source one
+│  ├─ en/index.html    # lang="en", <base href="/en/">
+│  └─ it/index.html    # lang="it", <base href="/it/">
+└─ server/             # with ssr
+   ├─ entry-server.js  # one entry for every language
+   ├─ prerendered.json # the pages of every language: /en/, /it/
+   ├─ en/index.html    # the template of the pages of each language
+   └─ it/index.html

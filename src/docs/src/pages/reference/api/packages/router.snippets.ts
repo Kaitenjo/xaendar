@@ -992,3 +992,26 @@ defineRouterOutlet();
 // [router] /admin/users: canActivate of "/admin" → redirect "/login" (12 ms)
 // [router] /login: preload "providers" of "/login" → loaded (48 ms)`
 };
+
+/**
+ * The snippet `languages.ts` of an application served below a path for each language, shown by the API reference and the
+ * guide of the router.
+ */
+export const SWITCH_BASE: SourceFile = {
+  name: 'languages.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { provideRouter, switchBase, withBases } from '@xaendar/router';
+import { routes } from './app.routes';
+import { loadTexts } from './app.texts';
+
+// /en/users and /it/users are the page of one route, 'users'
+await provideRoot(provideRouter(routes, withBases({ en: '/en/', it: '/it/' }, async key => {
+  // Awaited before the URL and the page change: if it fails, everything stays as it was
+  await loadTexts(key);
+  document.documentElement.lang = key;
+})));
+
+// From /en/users?page=2 to /it/users?page=2, keeping the elements, the scroll and the focus
+await switchBase(router, 'it');`
+};

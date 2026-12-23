@@ -314,6 +314,31 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The catalog of the `i18n` option has no translation for a message of the code (a warning by default, an error with `missing: 'error'`; the text of the code stays). The invalid translation of a message of the code is always an error, as for a template: `The translation of the message "greeting" in the catalog of "it" is not valid:` followed by the problems.
 - **Fix:** Add the translation to the catalog, with the same placeholders (`{name}`) as the message, or choose another `missing`.
 
+### `` This msg is evaluated once, when its module is loaded: its text stays in the locale of that moment when the locale changes. Evaluate it where the text is read, in a function, a getter or a computed: const title = () => msg`…` ``
+
+- **Cause:** With "mode": "runtime". A warning: a msg in a constant of a module, or in a static field, keeps the text of the language the module was loaded in. A msg in a field of an instance has the same problem and is not reported.
+- **Fix:** Write a function, a getter or a computed evaluating the msg, and read it in the template.
+
+### `Cannot read locale/messages.it.json: The message "greeting" is not valid at column 27: …`
+
+- **Cause:** With "mode": "runtime". A translation of a catalog does not follow the format of the catalogs: a plural not closed, an element written by its tag (<b>) and not by its number (<1>). The build and the dev server stop, since the whole catalog is compiled.
+- **Fix:** Correct the text at the column given. xd extract-i18n checks every translation of the catalogs.
+
+### `virtual:xaendar-i18n, which <file> imports, holds the languages of a project speaking them all in one build: write "mode": "runtime" in the i18n section of its xaendar.json`
+
+- **Cause:** A module imports virtual:xaendar-i18n in a project without the i18n section, or whose mode is build: a build in one language has no catalogs to load.
+- **Fix:** Set "mode": "runtime" in the section, or remove the import and startI18n(). A project driving Vite itself gives mode: 'runtime' in the i18n option of xaendarPlugin().
+
+### `` The package @xaendar/i18n of the project, <file>, compiles no catalog, which the mode "runtime" of the i18n section of xaendar.json needs: install its latest version, `npm install @xaendar/i18n` ``
+
+- **Cause:** The version of @xaendar/i18n installed in the project is older than the runtime mode.
+- **Fix:** Update @xaendar/i18n with the other packages: npm install @xaendar/i18n@latest.
+
+### `The base of the project, "./", is relative: each language is served below its own path, give base of vite.config.ts a path (/) or a URL, or set "url": "none" in the i18n section of xaendar.json`
+
+- **Cause:** With mode: 'runtime' and url: 'prefix', in a project whose vite.config.ts uses xaendarPlugin() directly (xd build says the same in its own words): the paths of the languages, /en/ and /it/, need a base that is a path.
+- **Fix:** Set base: '/' (or the path or URL the application is served from), or give every language the same URLs with url: 'none'.
+
 ## CLI
 
 ### `Tag <Widget> is not a valid custom element name. Custom element names must: …`
@@ -523,7 +548,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `✖  Invalid i18n.locales["it"] in <path>: expected a path inside the folder of the project, as "locale/messages.it.json", not "../it.json".`
 
-- **Cause:** The `i18n` section of xaendar.json (`sourceLocale` required, `locales` the catalog of each other language, `source` the catalog of the messages, `missing`) holds something wrong, checked before any command reads the file: a key of `locales` that is not a language tag (`it_IT`), is the source language or is written twice once canonicalised (`pt-br` and `pt-BR`), a catalog that is not a `.json` path inside the folder of the project, two languages sharing a file, a `missing` that is not `error`, `warning` or `ignore`, or an unknown key (`Invalid i18n.other in <path>: expected one of sourceLocale, locales, source, missing.`).
+- **Cause:** The `i18n` section of xaendar.json (`sourceLocale` required, `locales` the catalog of each other language, `source` the catalog of the messages, `missing`) holds something wrong, checked before any command reads the file: a key of `locales` that is not a language tag (`it_IT`), is the source language or is written twice once canonicalised (`pt-br` and `pt-BR`), a catalog that is not a `.json` path inside the folder of the project, two languages sharing a file, a `missing` that is not `error`, `warning` or `ignore`, or an unknown key (`Invalid i18n.other in <path>: expected one of sourceLocale, locales, source, missing, mode, url.`).
 - **Fix:** `"i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } }`: a valid tag, different from `sourceLocale`, and a file of its own for each language.
 
 ### `✖  <path>/xaendar.json has no i18n section: add { "i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } } }.`
@@ -591,7 +616,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A project with the `i18n` section whose `base` of `vite.config.ts` is relative (`./`, empty): the base of each language is the one of the project followed by its tag, which needs a path or a URL.
 - **Fix:** Set `base: '/'` (or the path or URL the application is served from).
 
-### `The i18n option of the plugin has the locale "x y", which is not a language tag`
+### `The i18n option of the plugin has the locale "x y", which is not a language tag (a BCP 47 tag, such as "it" or "pt-BR")`
 
 - **Cause:** The `i18n` option of `xaendarPlugin()` with a `locale` that is not a BCP 47 tag, in a project driving Vite directly (`xd build` passes the canonical tag of `xaendar.json`).
 - **Fix:** Give a tag such as `it` or `pt-BR`.
@@ -600,3 +625,18 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** `xd prerender` runs each language in a process of its own and could not start the one of that language; a language failing prints its own error and the command stops there, with the exit code `1`, the languages after it not prerendered.
 - **Fix:** Fix the error printed above, then run `xd prerender`, or `xd prerender --locale <tag>` for that language.
+
+### `✖  --locale it: the project speaks every language in one build ("mode": "runtime" in the i18n section of xaendar.json): run the command without --locale.`
+
+- **Cause:** xd build, xd prerender or xd start with --locale in a project in the runtime mode, which has no build of one language.
+- **Fix:** Run the command without --locale; open /it/ to see a language.
+
+### `✖  Invalid i18n.url in <path>: expected left out unless i18n.mode is "runtime": the builds of each language are always served below its prefix.`
+
+- **Cause:** The i18n section has url without "mode": "runtime". A value of url other than "prefix" and "none", and one of mode other than "build" and "runtime", are refused with the same words.
+- **Fix:** Remove url, or add "mode": "runtime".
+
+### `error: option '--i18n [mode]' argument 'my-app' is invalid. Give build (a build for each language) or runtime (one build holding every language), or write the name of the project before the option: xd new my-app --i18n.`
+
+- **Cause:** xd new --i18n my-app: the word after --i18n is read as its mode.
+- **Fix:** Write the name first: xd new my-app --i18n, or xd new my-app --i18n runtime.

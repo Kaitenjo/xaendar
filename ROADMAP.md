@@ -36,7 +36,7 @@ destroys).
 | 1 | [Router](#1-router) | Angular, Vue, React (React Router), Stencil (router), Lit (`@lit-labs/router`) | P0 | ☑ |
 | 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ☑ |
 | 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ☑ |
-| 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☐ |
+| 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☑ |
 | 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☐ |
 | 6 | [Streaming SSR](#6-streaming-ssr) | React (`renderToPipeableStream`), Vue, Angular (incremental hydration), Lit SSR (iterables) | P1 | ☐ |
 | 7 | [Devtools](#7-devtools) | React, Vue, Angular DevTools | P1 | ☐ |
@@ -290,9 +290,10 @@ happy-dom, node and browser environments in one `vite.config.ts`; forcing a dela
 
 ## 4. Internationalization
 
-**Today.** Nothing in the packages (the docs site has its own `i18n/*.json`).
+**Today.** Done: `@xaendar/i18n`, its compiler extension, `xd extract-i18n` and `xd import-i18n`, a build per locale or one
+build changing language in place. The docs site keeps its own `i18n/*.json`.
 
-**Missing.** Messages marked in templates (an `i18n` attribute or a `@t` block) and in code, ICU plurals and selects,
+**What was missing.** Messages marked in templates (an `i18n` attribute or a `@t` block) and in code, ICU plurals and selects,
 extraction to XLIFF/JSON from the compiler, build-time locale bundles (one build per locale, zero runtime) and/or a
 runtime mode with a locale signal, formatting pipes for numbers, dates, currencies and lists over `Intl`, `dir`/`lang`
 handled with SSR, type-checking of the parameters of each message by the language service.
@@ -319,7 +320,7 @@ handled with SSR, type-checking of the parameters of each message by the languag
 - `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
   `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
 
-**Steps.** (Steps 1 to 7 and 9 are done, 8 is pending (see "Runtime mode (step 8): design notes" below): `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension; the build-time translation of the templates and of `msg` in code; `xd extract-i18n` and `xd import-i18n`, with the `i18n` section of `xaendar.json`; one build per locale, with `xd start --locale`, `lang`/`dir`, prerender, `server.ts`, `xd preview` and `xd new --i18n`; and the language service, the guide Internationalization, the API page of `@xaendar/i18n/compiler`, the error entries and the plugin of step 9.)
+**Steps.** (All done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension; the build-time translation of the templates and of `msg` in code; `xd extract-i18n` and `xd import-i18n`, with the `i18n` section of `xaendar.json`; one build per locale, with `xd start --locale`, `lang`/`dir`, prerender, `server.ts`, `xd preview` and `xd new --i18n`; the language service, the guide Internationalization, the API page of `@xaendar/i18n/compiler`, the error entries and the plugin of step 9; and the runtime mode.)
 
 1. ~~`@xaendar/i18n` with the formatters and the `locale` signal~~ (useful before any translation).
 2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~ (done in the compiler, moved into `@xaendar/i18n/compiler` by step 3(d))
@@ -332,8 +333,8 @@ handled with SSR, type-checking of the parameters of each message by the languag
 6. ~~`xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations (`findConflictingMessages`).~~ (done, see "Step 6: done" below)
 7. ~~One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
    prerender and `server.ts` per locale, `xd new --i18n`.~~ (done, see "Step 7: done" below)
-8. Runtime mode: bindings reading `locale`, precompiled catalogs loaded lazily, the locale of each request on the
-   server (URL prefix or `Accept-Language`) and its catalog transferred before hydration.
+8. ~~Runtime mode: bindings reading `locale`, precompiled catalogs loaded lazily, the locale of each request on the
+   server (URL prefix or `Accept-Language`) and its catalog loaded before hydration.~~ (done, see "Step 8: done" below)
 9. ~~Language service (completions, diagnostics of placeholders, hover with the id), the guide page and the API pages,
    the plugin.~~ (done, see "Step 9: done" below)
 
@@ -491,8 +492,7 @@ Left out: `hreflang` alternates and a sitemap per locale, the i18n guide and the
 runtime mode (8: a build per locale means a `locale` that never changes once loaded), `_redirects` of the whole site (each
 locale writes its own, in its client folder), the dev server serving several prefixes.
 
-**Step 9: done.** The language service, the guide, the API page, the error entries and the plugin of item 4; item 4 stays
-open for step 8.
+**Step 9: done.** The language service, the guide, the API page, the error entries and the plugin of item 4.
 
 - *Extension API (generic, `compiler.md`).* Three gaps forced additions to `CompilerExtension.editor`, none naming i18n:
   `element` (`hover`, `definition`, `semanticTokens` for the elements holding the data `element.attributes` took, which
@@ -530,28 +530,31 @@ open for step 8.
 - *Plugin*: `references/i18n.md` (workflow, syntax, configuration, editor, limits), linked from `SKILL.md`, whose i18n
   bits now point to it; the reviewer checks the pitfalls of a project with i18n; `server.cjs` rebuilt.
 
-**Runtime mode (step 8): design notes.** Facts from the code, no decisions.
+**Step 8: done.** The runtime mode, one build and one server process for every language. The decisions:
 
-- The `locale` signal is module state (`chosen` in `utils/locale`): a server rendering several locales at once shares one
-  value, so the locale the formatters, `pluralCategory` and the translated bindings read would have to come from a
-  per-request context. Today a bundle holds one locale and `__XAENDAR_I18N__` gives the server its value (it has no
-  `document`).
-- Two locale bundles cannot share a process: the server DOM (`@xaendar/ssr/dom`) keeps a registry of custom elements that
-  throws on a tag defined twice, which is why `server.ts` runs each locale in a worker thread and `xd prerender` in a
-  process of its own. A runtime mode renders every locale from one bundle, so it does not need that.
-- The router reads the `<base href>` of the page, not Vite's `base`, and the build writes `<base>/<locale>/` into it: a
-  single bundle serving `/it/` and `/en/` would need the prefix to come from the request (the base of `renderPage`) or from
-  the route, and the links the router writes (`href`, `@@routerLink`) follow that base.
-- The transform rewrites the AST of a template with the catalog of one locale (`buildTranslationNodes`: text, copies of the
-  original interpolations and elements with translated children, the branches of a plural by the labels of the
-  translation), so the generated code holds plain nodes. A message with nested elements is a tree the translation
-  reorders: its elements keep their attributes, bindings and listeners as the template wrote them and each
-  interpolation is a binding of its own, so what the transform would have to emit for such a message is a way to build
-  those nodes in the order a catalog message gives, at runtime, which the translated AST gives today at build time.
-  `@plural` already reads the `locale` signal when the build gives it no locale (`declareBlockSelector`), so the plural
-  categories would follow it.
-- `msg` is replaced by a template literal in each build, and the catalog format (`parseMessage`, `checkTranslation`) lives
-  in `@xaendar/i18n/compiler`, an entry for Node that the main entry never imports: nothing of it runs in the browser today.
+- `"mode": "runtime"` and `"url": "prefix" | "none"` of the `i18n` section choose it; the build per locale stays the default,
+  its output unchanged. Marking, catalogs and checks are the same in both.
+- The texts of the source language stay in the code; each other catalog is compiled at build time (`compileCatalog`, no
+  parser in the browser) into a module loaded when its language is shown. The application starts with `startI18n(catalogs)`
+  of `virtual:xaendar-i18n`, awaited before its modules are imported, and `setLocale` loads a catalog, then changes the
+  signal, `lang` and `dir` together.
+- An attribute and a `msg` become a call reading the message; the content of an element, a `@plural` and a `@select` become
+  nodes a template can write, so that the generators, the hydration and the analyses know nothing of messages. The elements
+  of a message are kept and moved when the language changes, as long as their parent stays the same.
+- The server reads the locale of the page it renders (`RenderOptions.locale`, an `AsyncLocalStorage`), not the shared signal.
+- With a prefix, the bases of the languages are one application of the router (`withBases()`, `switchBase()`), changed in
+  place; with `"none"`, the server reads the `locale` cookie, else `Accept-Language`, and `Vary` says so.
+
+The limits left open:
+
+- An element whose parent differs between two languages is created again; a ref declared in a message is readable only in its
+  element; without `moveBefore` an input that is moved loses the focus.
+- The values preloaded by a route stay in the old language when only the base changes (`router.refresh()`).
+- A text computed once (`msg` in a field of an instance) does not follow the language, and only the ones evaluated when a
+  module is loaded are reported.
+- With `ssr.staticComponents` a component showing a message or reading the locale is interactive.
+- `hreflang` alternates are not written, in either mode; a build per locale has a sitemap and a `_redirects` for each.
+- With `"url": "none"` only the source language is prerendered.
 
 **Step 4: done.** `@xaendar/i18n/compiler` adds the blocks `@plural` and `@select`, which are one message each, their
 branches the forms of the text, and which exist only for a project depending on the package (without it they are an

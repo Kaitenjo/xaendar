@@ -65,9 +65,10 @@ export const ROUTER_TESTING_API: ApiPackage = {
     {
       name: 'RouterHarnessOptions',
       kind: 'type',
-      signature: 'type RouterHarnessOptions = {\n  readonly url?: string;\n  readonly state?: unknown;\n  readonly features?: readonly RouterFeature[];\n  readonly providers?: readonly unknown[];\n};',
+      signature: 'type RouterHarnessOptions = {\n  readonly url?: string;\n  readonly base?: string;\n  readonly state?: unknown;\n  readonly features?: readonly RouterFeature[];\n  readonly providers?: readonly unknown[];\n};',
       members: [
         { name: 'url', group: 'properties', signature: 'readonly url?: string' },
+        { name: 'base', group: 'properties', signature: 'readonly base?: string' },
         { name: 'state', group: 'properties', signature: 'readonly state?: unknown' },
         { name: 'features', group: 'properties', signature: 'readonly features?: readonly RouterFeature[]' },
         { name: 'providers', group: 'properties', signature: 'readonly providers?: readonly unknown[]' }

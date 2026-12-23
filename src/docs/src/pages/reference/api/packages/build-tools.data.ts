@@ -42,7 +42,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         {
           name: 'i18n',
           group: 'options',
-          signature: 'i18n?: I18nBuildOptions'
+          signature: 'i18n?: I18nBuildOptions | I18nRuntimeOptions'
         },
         {
           name: 'styles',
@@ -85,7 +85,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         '    readonly rejectUnsafeBindings?: boolean;',
         '  };',
         '  readonly compilerExtensions?: readonly string[];',
-        '  readonly i18n?: I18nBuildOptions;',
+        '  readonly i18n?: I18nBuildOptions | I18nRuntimeOptions;',
         '  readonly styles?: readonly string[];',
         '  readonly ssr?: {',
         '    readonly entry: string;',
@@ -119,7 +119,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         {
           name: 'i18n',
           group: 'options',
-          signature: 'readonly i18n?: I18nBuildOptions'
+          signature: 'readonly i18n?: I18nBuildOptions | I18nRuntimeOptions'
         },
         {
           name: 'styles',
@@ -144,6 +144,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
       kind: 'type',
       signature: [
         'type I18nBuildOptions = {',
+        '  readonly mode?: undefined;',
         '  readonly locale: string;',
         '  readonly catalog?: Readonly<Record<string, string>>;',
         '  readonly missing?: \'error\' | \'warning\' | \'ignore\';',
@@ -166,7 +167,42 @@ export const BUILD_TOOLS_API: ApiPackage = {
           signature: 'readonly missing?: \'error\' | \'warning\' | \'ignore\''
         }
       ],
-      guides: ['tools/compiler-extensions']
+      guides: ['tools/internationalization', 'tools/compiler-extensions']
+    },
+    {
+      name: 'I18nRuntimeOptions',
+      kind: 'type',
+      signature: `type I18nRuntimeOptions = {
+  readonly mode: 'runtime';
+  readonly sourceLocale: string;
+  readonly catalogs?: I18nRuntimeCatalogs | (() => I18nRuntimeCatalogs);
+  readonly files?: Readonly<Record<string, string>>;
+  readonly url?: 'prefix' | 'none';
+  readonly missing?: 'error' | 'warning' | 'ignore';
+};`,
+      members: [
+        { name: 'mode', group: 'options', signature: 'readonly mode: \'runtime\'' },
+        { name: 'sourceLocale', group: 'options', signature: 'readonly sourceLocale: string' },
+        { name: 'catalogs', group: 'options', signature: 'readonly catalogs?: I18nRuntimeCatalogs | (() => I18nRuntimeCatalogs)' },
+        { name: 'files', group: 'options', signature: 'readonly files?: Readonly<Record<string, string>>' },
+        { name: 'url', group: 'options', signature: 'readonly url?: \'prefix\' | \'none\'' },
+        { name: 'missing', group: 'options', signature: 'readonly missing?: \'error\' | \'warning\' | \'ignore\'' }
+      ],
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'I18nRuntimeCatalogs',
+      kind: 'type',
+      signature: 'type I18nRuntimeCatalogs = Readonly<Record<string, Readonly<Record<string, string>>>>',
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'XaendarPluginError',
+      kind: 'class',
+      signature: `class XaendarPluginError extends Error {
+  constructor(message: string, options?: ErrorOptions);
+}`,
+      guides: ['tools/build']
     },
     {
       name: 'buildLibrary',

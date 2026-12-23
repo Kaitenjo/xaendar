@@ -82,7 +82,7 @@ export const SSR_API: ApiPackage = {
     {
       name: 'RenderOptions',
       kind: 'type',
-      signature: 'type RenderOptions = {\n  readonly url?: string;\n  readonly base?: string;\n  readonly state?: Readonly<Record<string, unknown>>;\n  readonly nonce?: string;\n  readonly signal?: AbortSignal;\n  readonly request?: Request;\n};',
+      signature: 'type RenderOptions = {\n  readonly url?: string;\n  readonly base?: string;\n  readonly locale?: string;\n  readonly state?: Readonly<Record<string, unknown>>;\n  readonly nonce?: string;\n  readonly signal?: AbortSignal;\n  readonly request?: Request;\n};',
       members: [
         {
           name: 'url',
@@ -94,6 +94,11 @@ export const SSR_API: ApiPackage = {
           name: 'base',
           group: 'properties',
           signature: 'readonly base?: string'
+        },
+        {
+          name: 'locale',
+          group: 'properties',
+          signature: 'readonly locale?: string'
         },
         {
           name: 'state',

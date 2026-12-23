@@ -867,5 +867,10 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 
 ### `[Transform] @xaendar/i18n reads no option "lang": its options are locale, catalog, missing, as in { locale: 'it', catalog: { greeting: 'Ciao, {INTERPOLATION}!' }, missing: 'warning' }`
 
-- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin. The options are not an object (`The options of @xaendar/i18n are an object: write …`), name an option it does not read, give a `locale` that is no BCP 47 tag (`The locale of @xaendar/i18n is a BCP 47 tag, a text such as 'it' or 'pt-BR'`), a `catalog` that is no object of texts by id (`The catalog of @xaendar/i18n is an object holding the translation of each message by its id`) or a `missing` other than `'error'`, `'warning'` and `'ignore'`.
+- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin. The options are not an object (`The options of @xaendar/i18n are an object: write …`), name an option it does not read, give a `locale` that is no BCP 47 tag (`The locale of @xaendar/i18n is a BCP 47 tag, a text such as 'it' or 'pt-BR'`), a `catalog` that is no object of texts by id (`The catalog of @xaendar/i18n is an object holding the translation of each message by its id`) or a `missing` other than `'error'`, `'warning'` and `'ignore'`. For a build holding every language the options are `mode`, `sourceLocale`, `catalogs`, `missing`: a `mode` other than `'runtime'` (`The mode of @xaendar/i18n is 'runtime', for a build holding every locale`) and `catalogs` that are no translations by locale (`The catalogs of @xaendar/i18n are an object holding, by locale, …`) are refused alike.
 - **Fix:** Write the options as the message shows.
+
+### `[Transform] The element ref #terms is declared by an element of a message, which a build holding every locale renders again when the language needs it: only the element and what it holds can read terms. Write the element out of the message to read it elsewhere`
+
+- **Cause:** With "mode": "runtime". A ref (#terms) on an element inside an i18n element is read outside of that element: the build in one language writes the element once, the runtime mode may create it again when the language changes.
+- **Fix:** Take the element out of the message, or read the ref only in the element and in what it holds.

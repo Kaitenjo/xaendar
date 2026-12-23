@@ -311,6 +311,36 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** Two resources of the page give the same key for different data: a constant key for params that vary, or one key shared by two loaders. The browser compares no params, so the key is left out of the page: every resource giving it loads again, showing `loading` over the server's HTML.
 - **Fix:** Build the key from the params (`` id => `user:${id}` ``), and give each kind of data a prefix of its own.
 
+### `setLocale: "x y" is not a language tag`
+
+- **Cause:** setLocale() of @xaendar/i18n was given a text that is no BCP 47 tag. Its promise is rejected with a RangeError and the language stays.
+- **Fix:** Give a tag such as 'it' or 'pt-BR', and handle the rejection of a tag that comes from outside (a setting, a cookie).
+
+### `setLocale: the application has no locale for "fr": it has en, it`
+
+- **Cause:** With "mode": "runtime", setLocale() was given a language that is neither the sourceLocale nor one of locales, nor of the same language as one of them. Its promise is rejected with a RangeError and the language stays.
+- **Fix:** Offer the languages of xaendar.json only, or add the language to locales with its catalog. matchLocale() of @xaendar/common tells whether one answers.
+
+### `The locale "x y" of the page is not a language tag (a BCP 47 tag, such as "it" or "pt-BR"): choose it among the ones of the application, with negotiateLocale of @xaendar/common`
+
+- **Cause:** renderPage() or renderToString() was given a locale that is no language tag, often one read from the request as it is.
+- **Fix:** Choose the locale with negotiateLocale() for the Accept-Language header, or matchLocale() for a cookie, among the languages of the application.
+
+### `@xaendar/router: withBases() is given the base /it/ twice, for "it" and "en": the URL tells the variant by its base`
+
+- **Cause:** Two keys of withBases() have the same path, so the router could not tell which one a URL shows.
+- **Fix:** Give each key a base of its own.
+
+### `@xaendar/router: withBases() needs the base of one variant of the application at least`
+
+- **Cause:** withBases() was given an empty object. Without any, as with catalogs.bases of a project whose "url" is "none", it is a TypeError of JavaScript: Cannot convert undefined or null to object.
+- **Fix:** Give the bases, or leave withBases() out when every language has the same URLs.
+
+### `@xaendar/router: switchBase() is given "fr", which is no key of the bases of withBases()`
+
+- **Cause:** switchBase() of a key withBases() was not given, of a router without withBases(), or before the router has started.
+- **Fix:** Add withBases() to provideRouter() with that key, and call switchBase() once the application is shown.
+
 ## Signals
 
 ### `Circular dependency detected while computing a Computed signal`

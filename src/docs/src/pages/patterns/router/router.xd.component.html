@@ -3,7 +3,7 @@
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
-@import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGES, MAIN, NAVIGATE, OUTCOMES, PRELOAD, PRELOAD_KEEP, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTE_PROVIDERS, ROUTES_TABLE, SERVER_CONFIG, SERVER_ENTRY, SERVER_STATUS, PAGE_HEAD, TITLES, UNSAVED_CHANGES, UNSAVED_CHANGES_PAGE, USER_PAGE, VIEW_TRANSITIONS } from '../../reference/api/packages/router.snippets.ts'
+@import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGES, MAIN, NAVIGATE, OUTCOMES, PRELOAD, PRELOAD_KEEP, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTE_PROVIDERS, ROUTES_TABLE, SERVER_CONFIG, SERVER_ENTRY, SERVER_STATUS, PAGE_HEAD, SWITCH_BASE, TITLES, UNSAVED_CHANGES, UNSAVED_CHANGES_PAGE, USER_PAGE, VIEW_TRANSITIONS } from '../../reference/api/packages/router.snippets.ts'
 @import { ROUTED_SPEC } from '../../reference/api/packages/router-testing.snippets.ts'
 @import { LANGUAGE_PREFIX, THREE_APIS, TYPED_LINK, TYPED_ROUTES } from './router.snippets.ts'
 
@@ -281,6 +281,8 @@
 <docs-code snippet="{LANGUAGE_PREFIX}" />
 <p @@htmlTranslation(key="pages.patterns.router.languages.p2") />
 <p @@htmlTranslation(key="pages.patterns.router.languages.p3") />
+<p @@htmlTranslation(key="pages.patterns.router.languages.p4") />
+<docs-code snippet="{SWITCH_BASE}" />
 
 <h2>
   { t(i18n.translations(), 'pages.patterns.router.testing.title') }

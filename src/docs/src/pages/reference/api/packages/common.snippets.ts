@@ -357,3 +357,18 @@ createServer((request, response) => {
   response.writeHead(302, { Location: \`/\${locale}/\`, Vary: 'Accept-Language' }).end();
 }).listen(3000);`
 };
+
+/**
+ * The snippet `locales.ts`, shown by the API reference of common.
+ */
+export const MATCH_LOCALE: SourceFile = {
+  name: 'locales.ts',
+  lang: 'ts',
+  code: `import { getTextDirection, matchLocale } from '@xaendar/common';
+
+matchLocale('it-IT', ['en', 'it']); // 'it'
+matchLocale('fr', ['en', 'it']); // undefined
+
+getTextDirection('ar-EG'); // 'rtl'
+getTextDirection('pt-BR'); // 'ltr'`
+};

@@ -51,6 +51,7 @@
     "description": "<p>Tutte opzionali: una tabella senza guard parte su <code>/</code> senza altro.</p>",
     "members": {
       "url": "<p>L’URL mostrato per primo, dalla radice dell’applicazione: <code>/</code> per default.</p>",
+      "base": "<p>Il <code>&lt;base href&gt;</code> del documento, <code>/en/</code> per esempio, per gli spec di un’applicazione servita sotto un percorso o di <a href=\"/it/reference/api/router/withBases\"><code>withBases()</code></a>. Il primo URL è allora la base, a meno che <code>url</code> ne dia uno. Il rilascio dell’harness rimette quello che c’era. Per default nessuno.</p>",
       "state": "<p>Lo stato della prima voce della cronologia, che dà <code>router.data()</code>.</p>",
       "features": "<p>Le feature del router, come l’applicazione le dà a <code>provideRouter</code>: <code>withGuards()</code> non appena una route dichiara una guard, un redirect o un preload.</p>",
       "providers": "<p>Gli altri provider della root: i servizi che le pagine e le guard iniettano, o i loro sostituti di test.</p>"

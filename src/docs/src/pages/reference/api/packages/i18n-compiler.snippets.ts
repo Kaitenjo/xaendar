@@ -49,3 +49,15 @@ const xml = toXliff(
 fromXliff(xml).targetLocale; // 'it'
 fromXliff(xml).units[0].target; // 'Ciao, {user_name}!'`
 };
+
+/**
+ * The snippet `compile-catalog.ts`, shown by the API reference of the compiler entry of i18n.
+ */
+export const COMPILE_CATALOG: SourceFile = {
+  name: 'compile-catalog.ts',
+  lang: 'ts',
+  code: `import { compileCatalog } from '@xaendar/i18n/compiler';
+
+compileCatalog({ title: 'Ciao', hello: 'Ciao, {name}! <1>Apri</1>', later: '' });
+// { title: 'Ciao', hello: ['Ciao, ', ['name'], '! ', [1, 'Apri']] }`
+};

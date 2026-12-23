@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, NEGOTIATE_LOCALE, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
+import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, MATCH_LOCALE, NEGOTIATE_LOCALE, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
 
 /**
  * The symbols of `@xaendar/common`.
@@ -150,6 +150,27 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       signature: 'function negotiateLocale(header: string | undefined, locales: readonly string[], fallback: string): string',
       usage: [{ key: 'redirecting', snippets: [NEGOTIATE_LOCALE] }],
       guides: ['tools/cli']
+    },
+    {
+      name: 'matchLocale',
+      kind: 'function',
+      signature: 'function matchLocale(tag: string, locales: readonly string[]): string | undefined',
+      members: [
+        { name: 'tag', group: 'parameters', signature: 'tag: string' },
+        { name: 'locales', group: 'parameters', signature: 'locales: readonly string[]' }
+      ],
+      usage: [{ key: 'matching', snippets: [MATCH_LOCALE] }],
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'getTextDirection',
+      kind: 'function',
+      signature: 'function getTextDirection(tag: string): \'ltr\' | \'rtl\'',
+      members: [
+        { name: 'tag', group: 'parameters', signature: 'tag: string' }
+      ],
+      usage: [{ key: 'matching', snippets: [MATCH_LOCALE] }],
+      guides: ['tools/internationalization']
     },
     {
       name: 'toSameOriginPath',

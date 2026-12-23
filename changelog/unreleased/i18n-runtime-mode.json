@@ -1,0 +1,16 @@
+{
+  "type": "feature",
+  "packages": [
+    "i18n",
+    "compiler",
+    "ssr-compiler",
+    "core",
+    "ssr",
+    "build-tools",
+    "cli",
+    "common",
+    "claude-plugin"
+  ],
+  "en": "One build may hold every language: with `\"mode\": \"runtime\"` in the `i18n` section of `xaendar.json`, `xd build` builds the project once and the language changes in place, the page keeping its state. `startI18n(catalogs)`, given the `virtual:xaendar-i18n` module, loads the catalog of the language of the page, the only one it downloads; `setLocale('it')` loads another, then changes the messages, the formatters and the `lang` and `dir` of the document together. `\"url\": \"prefix\"`, the default, serves each language below its path (`/it/about`), `\"none\"` at the same URLs. One server process renders every language, each page in the `locale` of `RenderOptions`; `xd start` serves them all, and `xd prerender` writes them in one go. `xd new my-app --i18n runtime` creates a project ready for it. `@xaendar/common` gains `matchLocale()` and `getTextDirection()`, and an extension of the compiler `createRuntimeCall()`.",
+  "it": "Una sola build può contenere tutte le lingue: con `\"mode\": \"runtime\"` nella sezione `i18n` di `xaendar.json`, `xd build` compila il progetto una volta e la lingua cambia sul posto, con la pagina che conserva il suo stato. `startI18n(catalogs)`, a cui si dà il modulo `virtual:xaendar-i18n`, carica il catalogo della lingua della pagina, l’unico che questa scarica; `setLocale('it')` ne carica un altro, poi cambia insieme i messaggi, i formattatori e il `lang` e il `dir` del documento. `\"url\": \"prefix\"`, il default, serve ogni lingua sotto il suo percorso (`/it/about`), `\"none\"` agli stessi URL. Un solo processo del server renderizza ogni lingua, ogni pagina nel `locale` di `RenderOptions`; `xd start` le serve tutte, e `xd prerender` le scrive in una volta. `xd new my-app --i18n runtime` crea un progetto già pronto. `@xaendar/common` ha in più `matchLocale()` e `getTextDirection()`, e un’estensione del compilatore `createRuntimeCall()`."
+}

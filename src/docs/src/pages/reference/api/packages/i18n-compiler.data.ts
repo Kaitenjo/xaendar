@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { CHECK, EXTRACT, XLIFF } from './i18n-compiler.snippets';
+import { CHECK, COMPILE_CATALOG, EXTRACT, XLIFF } from './i18n-compiler.snippets';
 
 /**
  * The symbols of `@xaendar/i18n/compiler`.
@@ -78,6 +78,16 @@ export const I18N_COMPILER_API: ApiPackage = {
         { name: 'translation', group: 'parameters', signature: 'translation: string' }
       ],
       usage: [{ key: 'check', snippets: [CHECK] }],
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'compileCatalog',
+      kind: 'function',
+      signature: 'function compileCatalog(catalog: Readonly<Record<string, string>>): CompiledCatalog',
+      members: [
+        { name: 'catalog', group: 'parameters', signature: 'catalog: Readonly<Record<string, string>>' }
+      ],
+      usage: [{ key: 'compile', snippets: [COMPILE_CATALOG] }],
       guides: ['tools/internationalization']
     },
     {
@@ -165,11 +175,57 @@ export const I18N_COMPILER_API: ApiPackage = {
     {
       name: 'I18nCatalogOptions',
       kind: 'type',
-      signature: `type I18nCatalogOptions = {
+      signature: 'type I18nCatalogOptions = I18nBuildModeOptions | I18nRuntimeModeOptions',
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'I18nBuildModeOptions',
+      kind: 'type',
+      signature: `type I18nBuildModeOptions = {
+  readonly mode?: undefined;
   readonly locale: string;
   readonly catalog?: Readonly<Record<string, string>>;
-  readonly missing?: 'error' | 'warning' | 'ignore';
+  readonly missing?: MissingTranslation;
 };`,
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'I18nRuntimeModeOptions',
+      kind: 'type',
+      signature: `type I18nRuntimeModeOptions = {
+  readonly mode: 'runtime';
+  readonly sourceLocale: string;
+  readonly catalogs?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly missing?: MissingTranslation;
+};`,
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'MissingTranslation',
+      kind: 'type',
+      signature: 'type MissingTranslation = \'error\' | \'warning\' | \'ignore\'',
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'CompiledCatalog',
+      kind: 'type',
+      signature: 'type CompiledCatalog = Readonly<Record<string, CompiledMessage>>',
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'CompiledMessage',
+      kind: 'type',
+      signature: 'type CompiledMessage = string | readonly CompiledPart[]',
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'CompiledPart',
+      kind: 'type',
+      signature: `type CompiledPart =
+  | string
+  | readonly [name: string]
+  | readonly [element: number, content?: CompiledMessage]
+  | readonly [selector: string, kind: 0 | 1, branches: Readonly<Record<string, CompiledMessage>>];`,
       guides: ['tools/internationalization']
     },
     {

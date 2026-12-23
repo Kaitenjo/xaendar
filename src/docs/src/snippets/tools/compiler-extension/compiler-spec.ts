@@ -5,6 +5,7 @@ import { compileServer } from '@xaendar/ssr-compiler';
 import { describe, expect, it } from 'vitest';
 import audit from './audit';
 import shout from './compiler';
+import loud from './runtime-call';
 
 describe('@acme/shout', () => {
   it('writes the same functions for the browser and for the server', async () => {
@@ -79,5 +80,18 @@ describe('@acme/audit', () => {
     expect(bound.diagnostics[0].message).toContain('audit on <button> takes a static label');
     expect(nested.diagnostics).toHaveLength(1);
     expect(nested.diagnostics[0].message).toContain('<div> is audited and holds an audited element');
+  });
+});
+
+describe('@acme/loud', () => {
+  it('calls its function on both sides, for a text and for an expression', async () => {
+    const { client, server, diagnostics } = await compileWith([loud], '<h1 title="Hi">{ name() }</h1>', { signals: ['name'], extensionOptions: { '@acme/loud': {} }, server: compileServer });
+
+    expect(diagnostics).toEqual([]);
+    for (const code of [client, server]) {
+      expect(code).toContain('import { loud } from \'@acme/loud/runtime\';');
+      expect(code).toContain('loud(\'Hi\')');
+      expect(code).toContain('loud(this.name())');
+    }
   });
 });

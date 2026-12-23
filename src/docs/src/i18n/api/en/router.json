@@ -630,6 +630,39 @@
       "paths": "<p>The paths, each written as the <code>path</code> of a route, from the root of the application and matched whole: static segments, <code>:name</code> for any one segment, <code>**</code> for every segment left.</p>"
     }
   },
+  "withBases": {
+    "summary": "Serves one application below several bases, one for each language for example, and changes base without loading a page.",
+    "description": "<p>Without it, a link to another base leaves the application. With it, <code>/en/users</code> and <code>/it/users</code> are the path <code>/users</code> of the same routes, and a navigation from one to the other, by a link, by <a href=\"/en/reference/api/router/switchBase\"><code>switchBase()</code></a> or by back and forward, happens in place: the guards and the preloads run as for a navigation to that path, then <code>enter</code> is awaited, then the URL, the page and the <code>&lt;base href&gt;</code> of the document change together. When only the base changes nothing runs again: the page keeps its elements, its scroll and its focus, and the values it preloaded, which <code>router.refresh()</code> loads again.</p><p><code>router.href()</code> writes the links with the base shown, so the ones of the page follow it. A URL below none of the bases is out of the application. On the server the base is the <code>base</code> of <a href=\"/en/reference/api/ssr/RenderOptions\"><code>RenderOptions</code></a> and <code>enter</code> is never called. It includes <a href=\"/en/reference/api/router/withGuards\"><code>withGuards()</code></a>. A <code>Content-Security-Policy</code> with <code>base-uri</code> must allow <code>'self'</code>.</p>",
+    "members": {
+      "bases": "<p>The bases, by a key of your choice, <code>/en/</code>: each given once. In a build of <code>@xaendar/i18n</code> holding every language they are <code>catalogs.bases</code>, and the keys the languages.</p>",
+      "enter": "<p>What the application does to become the one of a base, such as <code>setLocale</code> of <code>@xaendar/i18n</code>. When it fails the navigation fails, and URL, page and base stay. It is not called for the first URL, whose page is already the one of its base.</p>"
+    },
+    "usage": {
+      "languages": {
+        "title": "A base for each language",
+        "body": "<p>With <code>@xaendar/i18n</code> the second argument is <code>setLocale</code> alone.</p>"
+      }
+    }
+  },
+  "switchBase": {
+    "summary": "Shows the page of the router under another of the bases of <code>withBases()</code>, in place.",
+    "description": "<p>The path, the query and the fragment stay. It writes a new entry of the history, so back returns to the base before. The promise gives the outcome of the navigation, as <code>navigate()</code> does: <code>done</code>, <code>same-url</code> for the base already shown, which also cancels a switch still in progress.</p><p>It throws a <code>TypeError</code> for a key <code>withBases()</code> was not given, and before the router has started.</p>",
+    "members": {
+      "router": "<p>The router, injected as in any component: <code>@Inject(Router)</code>.</p>",
+      "key": "<p>The key of the base, a language for example.</p>",
+      "options": "<p>How the navigation is done.</p>"
+    },
+    "usage": {
+      "languages": {
+        "title": "Changing language",
+        "body": "<p>From a button or a menu; a link to <code>/it/users</code> does the same, and works without a script.</p>"
+      }
+    }
+  },
+  "SwitchBaseOptions": {
+    "summary": "The options of <code>switchBase()</code>.",
+    "description": "<p>The two of <a href=\"/en/reference/api/router/NavigateOptions\"><code>NavigateOptions</code></a> that make sense for the same page: <code>replace</code> replaces the entry of the history instead of adding one, <code>viewTransition</code> animates the change or not.</p>"
+  },
   "withChunkReload": {
     "summary": "Loads the document again when a lazy route fails to load, as after a deployment.",
     "description": "<p>After a deployment the pages left open still name the files of the previous build, which the server no longer has: the first navigation to a lazy route (<code>load</code>) fails, and keeps failing. With this feature the browser then loads the destination as a document, which brings the new build, instead of showing the error page or rejecting <code>router.navigate</code>.</p><p>Never for the first URL of a document, whose file missing right after a load would reload in a loop, nor offline (<code>navigator.onLine</code>), where the document would not load either: those fail as without the feature. What the page holds in memory is lost with the document: a form guarded by <code>canDeactivate</code> has let the navigation go before the route loads.</p>"

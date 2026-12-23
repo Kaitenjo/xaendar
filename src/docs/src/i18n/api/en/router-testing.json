@@ -51,6 +51,7 @@
     "description": "<p>All optional: a table without guards starts on <code>/</code> with nothing else.</p>",
     "members": {
       "url": "<p>The URL shown first, from the root of the application: <code>/</code> by default.</p>",
+      "base": "<p>The <code>&lt;base href&gt;</code> of the document, <code>/en/</code> for example, for the specs of an application served below a path or of <a href=\"/en/reference/api/router/withBases\"><code>withBases()</code></a>. The first URL is then the base, unless <code>url</code> gives one. Disposing of the harness puts back the one there was. Defaults to none.</p>",
       "state": "<p>The state of the first entry of the history, which <code>router.data()</code> gives.</p>",
       "features": "<p>The features of the router, as the application gives them to <code>provideRouter</code>: <code>withGuards()</code> as soon as a route declares a guard, a redirect or a preload.</p>",
       "providers": "<p>The other providers of the root: the services the pages and the guards inject, or their test doubles.</p>"

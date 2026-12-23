@@ -1,0 +1,5 @@
+<nav aria-label="Language" i18n.aria-label>
+  @for (language of languages; track language.tag) {
+    <button type="button" lang="{language.tag}" aria-pressed="{language.tag === locale()}" (click)="choose(language.tag)">{language.name}</button>
+  }
+</nav>

@@ -1,7 +1,7 @@
 {
   "i18nExtension": {
     "summary": "L’estensione del compilatore del pacchetto: <code>i18n</code> e <code>i18n.&lt;attributo&gt;</code> sugli elementi, i blocchi <code>@plural</code> e <code>@select</code>, il loro type check e i generatori, la traduzione di una build e le funzioni dell’editor.",
-    "description": "<p>È l’export predefinito del modulo che <code>xaendar.compilerExtension</code> del pacchetto indica, quindi installare <code>@xaendar/i18n</code> basta perché il compilatore la trovi; importala per costruire un registro in uno spec, <code>createRegistry([i18nExtension])</code>. Le sue opzioni, passate a <code>compile</code> come <code>extensionOptions</code> (o all’opzione <code>i18n</code> del plugin Vite), sono <code>{ locale, catalog?, missing? }</code>: la lingua della build, le traduzioni per id e cosa è una traduzione mancante.</p><p>Per l’editor aggiunge hover, vai alla definizione, token semantici, completamenti degli attributi e dei loro valori, e diagnostica dei messaggi e delle loro traduzioni, letti dalla sezione <code>i18n</code> di <code>xaendar.json</code> e dai cataloghi del progetto.</p>"
+    "description": "<p>È l’export predefinito del modulo che <code>xaendar.compilerExtension</code> del pacchetto indica, quindi installare <code>@xaendar/i18n</code> basta perché il compilatore la trovi; importala per costruire un registro in uno spec, <code>createRegistry([i18nExtension])</code>. Le sue opzioni, passate a <code>compile</code> come <code>extensionOptions</code> (o all’opzione <code>i18n</code> del plugin Vite), sono <a href=\"/it/reference/api/i18n/compiler/I18nCatalogOptions\"><code>I18nCatalogOptions</code></a>: una build in una lingua o una che le contiene tutte.</p><p>Per l’editor aggiunge hover, vai alla definizione, token semantici, completamenti degli attributi e dei loro valori, e diagnostica dei messaggi e delle loro traduzioni, letti dalla sezione <code>i18n</code> di <code>xaendar.json</code> e dai cataloghi del progetto.</p>"
   },
   "I18N_EXTENSION_NAME": {
     "summary": "Il nome dell’estensione, la chiave delle sue opzioni e dei dati che conserva sugli elementi.",
@@ -66,6 +66,19 @@
       }
     }
   },
+  "compileCatalog": {
+    "summary": "Compila il catalogo di una lingua in quello che il browser scarica.",
+    "description": "<p>Per gli strumenti di build: <code>xaendarPlugin()</code> la chiama per ogni lingua di una build che le contiene tutte. I messaggi sono analizzati qui una volta sola, quindi il browser non ha bisogno di un parser; una traduzione vuota viene tralasciata, e il suo messaggio mostra il testo del codice. Un messaggio non valido è un <a href=\"/it/reference/api/i18n/compiler/MessageSyntaxError\"><code>MessageSyntaxError</code></a>.</p>",
+    "members": {
+      "catalog": "<p>I testi per id, nel formato dei cataloghi.</p>"
+    },
+    "usage": {
+      "compile": {
+        "title": "Che cosa restituisce",
+        "body": "<p>Un testo resta un testo; uno con valori ed elementi diventa le sue parti.</p>"
+      }
+    }
+  },
   "toXliff": {
     "summary": "Scrive i messaggi come file XLIFF 2.0 per i traduttori di una lingua.",
     "description": "<p>Un’unità per messaggio, con significato, descrizione e posizioni come note. Un messaggio di testo, interpolazioni ed elementi usa codici inline (<code>&lt;ph&gt;</code>, <code>&lt;pc&gt;</code>), così uno strumento di traduzione li sposta come ogni segnaposto; un plurale o un select è il testo ICU di un’unità di tipo <code>xd:icu</code>, la cui validità la mantiene <code>checkTranslation</code>. Un’unità con target è <code>translated</code>, altrimenti <code>initial</code>.</p>",
@@ -112,8 +125,32 @@
     "description": "<p>Memorizzato in <code>ElementNode.extensions['@xaendar/i18n']</code>; lo legge <a href=\"/it/reference/api/i18n/compiler/getI18nData\"><code>getI18nData</code></a>.</p>"
   },
   "I18nCatalogOptions": {
-    "summary": "Le opzioni di una build in una lingua, per <code>extensionOptions</code>.",
-    "description": "<p><code>locale</code> è un tag BCP 47, <code>catalog</code> le traduzioni per id (assente nella lingua di partenza: non si cerca nulla) e <code>missing</code> cosa è un messaggio senza traduzione, <code>warning</code> per default. Ogni altra chiave è un errore.</p>"
+    "summary": "Le opzioni dell’estensione, per <code>extensionOptions</code>: una build in una lingua, o una che le contiene tutte.",
+    "description": "<p>Ogni altra chiave è un errore. Senza opzioni i messaggi tengono i testi del codice.</p>"
+  },
+  "I18nBuildModeOptions": {
+    "summary": "Le opzioni di una build in una lingua, i cui messaggi sono scritti già tradotti.",
+    "description": "<p><code>locale</code> è un tag BCP 47, <code>catalog</code> le traduzioni per id (assente nella lingua di partenza: non si cerca nulla) e <code>missing</code> cosa è un messaggio senza traduzione, <code>warning</code> per default.</p>"
+  },
+  "I18nRuntimeModeOptions": {
+    "summary": "Le opzioni di una build che contiene tutte le lingue, i cui messaggi seguono il locale.",
+    "description": "<p><code>sourceLocale</code> è la lingua in cui sono scritti i messaggi, <code>catalogs</code> le traduzioni per lingua e id, lette per controllarle e per sapere cosa il codice di un messaggio deve poter mostrare, e <code>missing</code> cosa è un messaggio senza traduzione in una di esse, <code>warning</code> per default. I cataloghi arrivano al browser a parte, compilati da <a href=\"/it/reference/api/i18n/compiler/compileCatalog\"><code>compileCatalog()</code></a>.</p>"
+  },
+  "MissingTranslation": {
+    "summary": "Cosa fa un messaggio senza traduzione, o con una vuota.",
+    "description": "<p><code>error</code> fa fallire la build, <code>warning</code> tiene il testo del codice e lo dice una volta, <code>ignore</code> lo tiene in silenzio.</p>"
+  },
+  "CompiledCatalog": {
+    "summary": "Le traduzioni di una lingua come il browser le scarica, per id di ogni messaggio.",
+    "description": "<p>Ciò che restituisce <a href=\"/it/reference/api/i18n/compiler/compileCatalog\"><code>compileCatalog()</code></a>, lo stesso tipo che <code>@xaendar/i18n</code> esporta.</p>"
+  },
+  "CompiledMessage": {
+    "summary": "Una traduzione pronta da mostrare: un testo, oppure le sue parti quando contiene valori, elementi o scelte.",
+    "description": "<p>Ciò che restituisce <a href=\"/it/reference/api/i18n/compiler/compileCatalog\"><code>compileCatalog()</code></a>, lo stesso tipo che <code>@xaendar/i18n</code> esporta.</p>"
+  },
+  "CompiledPart": {
+    "summary": "Una parte di una traduzione: un testo, il nome di un valore, il numero di un elemento con il suo contenuto, oppure un plurale (<code>0</code>) o un select (<code>1</code>) con i suoi rami.",
+    "description": "<p>Ciò che restituisce <a href=\"/it/reference/api/i18n/compiler/compileCatalog\"><code>compileCatalog()</code></a>, lo stesso tipo che <code>@xaendar/i18n</code> esporta.</p>"
   },
   "MessageNode": {
     "summary": "Una parte di un messaggio analizzato: testo, un segnaposto, un elemento o una scelta.",

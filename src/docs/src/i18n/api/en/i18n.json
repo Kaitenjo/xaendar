@@ -1,7 +1,7 @@
 {
   "locale": {
     "summary": "The locale of the application, a BCP 47 tag, as a read-only signal.",
-    "description": "<p>A tag in its canonical case (<code>'it'</code>, <code>'en-GB'</code>). Until <a href=\"/en/reference/api/i18n/setLocale\"><code>setLocale()</code></a> gives one it is the <code>lang</code> of the document, else the language of the browser, else <code>'en'</code>, read when the signal is first used, never when the module is loaded. The formatters read it unless they are given a <code>locale</code>, so a binding calling one formats again when it changes.</p>",
+    "description": "<p>A tag in its canonical case (<code>'it'</code>, <code>'en-GB'</code>). Until <a href=\"/en/reference/api/i18n/setLocale\"><code>setLocale()</code></a> gives one it is the <code>lang</code> of the document, else the language of the browser, else <code>'en'</code>, read when the signal is first used, never when the module is loaded. The formatters read it unless they are given a <code>locale</code>, so a binding calling one formats again when it changes.</p><p>After <a href=\"/en/reference/api/i18n/startI18n\"><code>startI18n()</code></a> it is always a language of the application. On the server it is the <code>locale</code> given to <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage()</code></a>, for that page only; a <code>computed</code> created when a module is loaded would keep the one of the first page: create it in a component.</p>",
     "usage": {
       "switching": {
         "title": "Switching the language",
@@ -10,8 +10,8 @@
     }
   },
   "setLocale": {
-    "summary": "Changes the locale of the application.",
-    "description": "<p>The bindings reading <a href=\"/en/reference/api/i18n/locale\"><code>locale</code></a>, and the formatters without a <code>locale</code> of their own, follow it. It changes the signal only: it does not write the <code>lang</code> of the document. It throws a <code>RangeError</code> for a tag that is no language tag, leaving the locale as it was.</p>",
+    "summary": "Changes the locale of the application, and in the runtime mode the language of its messages.",
+    "description": "<p>The bindings reading <a href=\"/en/reference/api/i18n/locale\"><code>locale</code></a>, and the formatters without a <code>locale</code> of their own, follow it.</p><p>After <a href=\"/en/reference/api/i18n/startI18n\"><code>startI18n()</code></a>, in a build holding every language, it takes the language of the application matching the tag (<code>it-IT</code> gives <code>it</code>), loads its catalog, then changes the messages, <code>locale</code> and the <code>lang</code> and <code>dir</code> of the document together. When it is called again before the catalog is loaded the last call wins, and the promise of the first resolves changing nothing. Without <code>startI18n()</code> it changes the signal only, before the promise returns.</p><p>The promise is rejected, and the language stays, with a <code>RangeError</code> for a tag that is no language tag or a language the application does not have, and with the error of a catalog that does not load: a later call tries again.</p>",
     "members": {
       "tag": "<p>A BCP 47 language tag (<code>'it'</code>, <code>'en-gb'</code>, written in any case), or <code>undefined</code> to go back to the locale of the environment.</p>"
     },
@@ -19,6 +19,20 @@
       "switching": {
         "title": "Switching the language",
         "body": "<p>The tag is kept in its canonical case; <code>undefined</code> goes back to the <code>lang</code> of the document.</p>"
+      }
+    }
+  },
+  "startI18n": {
+    "summary": "Starts the translation of a build holding every language: chooses the language and loads its catalog.",
+    "description": "<p>For <code>\"mode\": \"runtime\"</code> of the <code>i18n</code> section of <code>xaendar.json</code>. Wait for it before importing any module of the application, so that no message is read before its catalog is loaded.</p><p>In the browser the language is asked by the <code>locale</code> of the options, else by the <code>lang</code> of the document, else by the browser: the one of the application written the same, else the first of the same language (<code>it-CH</code> gives <code>it</code>), else the source one. Its catalog is loaded, and <a href=\"/en/reference/api/i18n/locale\"><code>locale</code></a> and the <code>lang</code> and <code>dir</code> of the document get it. On the server it loads the catalog of every language, once for all the pages, each rendered in the <code>locale</code> given to <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage()</code></a>.</p><p>The promise is rejected when a catalog does not load: the messages then show the texts of the code, and <code>setLocale()</code> tries again.</p>",
+    "members": {
+      "catalogs": "<p>The languages of the application: the default export of <code>virtual:xaendar-i18n</code>, the module the build writes from <code>xaendar.json</code>.</p>",
+      "options": "<p>The language to start with, one the visitor chose before, for example.</p>"
+    },
+    "usage": {
+      "bootstrap": {
+        "title": "Before the application",
+        "body": "<p>A static <code>import</code> of the component would run before the first line of the module: import it with <code>import()</code>, after the catalog.</p>"
       }
     }
   },
@@ -112,7 +126,7 @@
   },
   "msg": {
     "summary": "Marks a message of the code: the text of a template literal, which the build of a locale replaces with its translation.",
-    "description": "<p>Written as the tag of a template literal, <code>msg`Hello, ${name}!`</code> is the text with the values written in (<code>null</code> and <code>undefined</code> as an empty text, any other value with <code>String</code>), so a program works without any build step. With the <code>i18n</code> option of the Vite plugin and a catalog, the build replaces the whole expression with the translation, a template literal of the language of the build: the bundle holds that language and no call of <code>msg</code>. It never reads the <a href=\"/en/reference/api/i18n/locale\"><code>locale</code></a> signal.</p><p>The text is exact: its whitespace is not collapsed or trimmed, as the one of a template is. A message is only a text with its interpolations: a plural or a select is written with <a href=\"/en/reference/api/i18n/pluralCategory\"><code>pluralCategory</code></a>, each form a message. Called with an object, <code>msg</code> returns the tag with the options of the message.</p>",
+    "description": "<p>Written as the tag of a template literal, <code>msg`Hello, ${name}!`</code> is the text with the values written in (<code>null</code> and <code>undefined</code> as an empty text, any other value with <code>String</code>), so a program works without any build step. With the <code>i18n</code> option of the Vite plugin and a catalog, the build replaces the whole expression with the translation, a template literal of the language of the build: the bundle holds that language and no call of <code>msg</code>. With <code>mode: 'runtime'</code> it becomes a call reading the text of the language shown, so a binding evaluating it follows <a href=\"/en/reference/api/i18n/setLocale\"><code>setLocale()</code></a>; evaluated once, in a field or a constant, it keeps the text of that moment.</p><p>The text is exact: its whitespace is not collapsed or trimmed, as the one of a template is. A message is only a text with its interpolations: a plural or a select is written with <a href=\"/en/reference/api/i18n/pluralCategory\"><code>pluralCategory</code></a>, each form a message. Called with an object, <code>msg</code> returns the tag with the options of the message.</p>",
     "members": {
       "strings": "<p>The texts of the template literal.</p>",
       "values": "<p>Its interpolations.</p>",
@@ -141,5 +155,41 @@
       "Options": "<p>The options of the <code>Intl</code> formatter: <code>Intl.NumberFormatOptions</code>, <code>Intl.DateTimeFormatOptions</code>…</p>",
       "locale": "<p>The BCP 47 tag to format with. Without it the formatter reads the <a href=\"/en/reference/api/i18n/locale\"><code>locale</code></a> signal, so the binding calling it formats again when the locale changes.</p>"
     }
+  },
+  "I18nCatalogs": {
+    "summary": "The languages of an application whose build holds them all: the type of the default export of <code>virtual:xaendar-i18n</code>.",
+    "description": "<p>The plugin of <code>@xaendar/build-tools</code> writes the module <code>virtual:xaendar-i18n</code> from the <code>i18n</code> section of <code>xaendar.json</code>, when its <code>mode</code> is <code>runtime</code>. <code>@xaendar/i18n</code> declares the module, so a project importing the package needs no declaration of its own.</p>",
+    "members": {
+      "sourceLocale": "<p>The language the messages are written in, whose texts are in the code.</p>",
+      "locales": "<p>The other languages, each with the function loading its catalog: a page downloads only the one it shows.</p>",
+      "bases": "<p>The path each language is served below, <code>{ en: '/en/', it: '/it/' }</code>, for <a href=\"/en/reference/api/router/withBases\"><code>withBases()</code></a>. <code>undefined</code> with <code>\"url\": \"none\"</code>.</p>"
+    }
+  },
+  "StartI18nOptions": {
+    "summary": "The options of <code>startI18n()</code>.",
+    "description": "<p>All optional: without them the language comes from the page.</p>",
+    "members": {
+      "locale": "<p>The language to start with, such as the one remembered in <code>localStorage</code>. One the application does not have gives the source one.</p>"
+    }
+  },
+  "CompiledCatalog": {
+    "summary": "The translations of a language as the browser downloads them, by the id of each message.",
+    "description": "<p>Written by the build and read by the code it generates: an application never writes one. A test that needs one gives texts to <a href=\"/en/reference/api/i18n/compiler/compileCatalog\"><code>compileCatalog()</code></a>.</p>"
+  },
+  "CompiledMessage": {
+    "summary": "A translation ready to be shown: a text, or its parts when it holds values, elements or choices.",
+    "description": "<p>Written by the build and read by the code it generates: an application never writes one. A test that needs one gives texts to <a href=\"/en/reference/api/i18n/compiler/compileCatalog\"><code>compileCatalog()</code></a>.</p>"
+  },
+  "CompiledPart": {
+    "summary": "A part of a translation: a text, the name of a value, the number of an element with its content, or a plural (<code>0</code>) or a select (<code>1</code>) with its branches.",
+    "description": "<p>Written by the build and read by the code it generates: an application never writes one. A test that needs one gives texts to <a href=\"/en/reference/api/i18n/compiler/compileCatalog\"><code>compileCatalog()</code></a>.</p>"
+  },
+  "MessagePart": {
+    "summary": "A part of the message shown, an element, an interpolation or a text, with the key that keeps its nodes when the language changes.",
+    "description": "<p>For the code the compiler generates for a message holding elements or a plural, not for an application.</p>"
+  },
+  "MessageValues": {
+    "summary": "The values of the interpolations of a message, by name, each read when the message is shown.",
+    "description": "<p>For the code the compiler generates for a message holding elements or a plural, not for an application.</p>"
   }
 }
