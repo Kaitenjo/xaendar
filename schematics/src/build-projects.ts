@@ -139,6 +139,8 @@ function buildBrowser(projectPath: string): ReturnType<typeof viteBuild> {
  * Builds a Node package using tsup.
  *
  * - Entry point: `xaendar.entry` from package.json, defaults to `src/public-api.ts`.
+ * - Secondary entries: `xaendar.entries`, each a path of the `exports` of its own (`@xaendar/compiler/extension`), sharing
+ *   with the main one the chunks of the code both import, so that a module is evaluated once.
  * - Output: `dist/@xaendar/{projectName}` in the workspace root.
  * - If `noExternal` is set, all dependencies are bundled inline (self-contained executable).
  * - Declaration files are emitted unless `xaendar.dts` is explicitly `false`.
@@ -173,9 +175,12 @@ async function buildNode(projectName: string, projectPath: string, pkg: XaendarP
     };
   }
 
+  const secondaryEntries = Object.entries(pkg.xaendar?.entries ?? {}).map(([path, module]) => ({ path, name: path.replace(/^\.\//, ''), module }));
+
   await tsupBuild({
     entry: {
-      [projectName]: entryPath
+      [projectName]: entryPath,
+      ...Object.fromEntries(secondaryEntries.map(({ name, module }) => [name, resolve(projectPath, module).replace(/\\/g, '/')]))
     },
     minify: true,
     outDir: distDir,
@@ -187,10 +192,15 @@ async function buildNode(projectName: string, projectPath: string, pkg: XaendarP
     external: Object.keys(Object.assign({}, pkg.dependencies, pkg.peerDependencies)),
     tsconfig: resolve(projectsPath, '../tsconfig.json')
   });
-  return writePackageJsonForNodeProject(projectName, pkg, { types, outDir });
+  const entries = Object.fromEntries(secondaryEntries.map(({ path, name }) => [path, {
+    ...(dts ? { types: `./dist/${name}.d.ts` } : {}),
+    import: `./dist/${name}.js`,
+    require: `./dist/${name}.js`
+  }]));
+  return writePackageJsonForNodeProject(projectName, pkg, { types, outDir, entries });
 }
 
-function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackageJson, options: { types: { types: string } | object, outDir: string }): void {
+function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackageJson, options: { types: { types: string } | object, outDir: string, entries: Record<string, object> }): void {
   const executable = pkg.xaendar?.executable === true;
   let bin: Record<string, unknown> = {};
   if (executable) {
@@ -216,7 +226,8 @@ function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackage
         ...options.types,
         import: `./dist/${projectName}.js`,
         require: `./dist/${projectName}.js`
-      }
+      },
+      ...options.entries
     },
     main: `./dist/${projectName}.js`,
     ...options.types,

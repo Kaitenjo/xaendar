@@ -51,9 +51,10 @@ export type XaendarPackageJson = PackageJson & {
      */
     library?: boolean;
     /**
-     * The secondary entries of a library, by the path of the `exports` of its package they take, mapped to their module
-     * relative to the package root (`{ "./testing": "src/testing/index.ts" }`), forwarded to the `entries` of its
-     * library in `xaendar.json`. Read only with `library`.
+     * The secondary entries of a library or of a package for Node, by the path of the `exports` of its package they take,
+     * mapped to their module relative to the package root (`{ "./testing": "src/testing/index.ts" }`): forwarded to the
+     * `entries` of its library in `xaendar.json` with `library`, built beside the main entry with `target: 'node'`. A
+     * browser package gives them in its `vite.config.ts` instead.
      */
     entries?: Record<string, string>;
     /**
