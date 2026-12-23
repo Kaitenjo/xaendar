@@ -270,3 +270,28 @@ describe('the i18n option of the plugin for the messages in code', () => {
     await expect(transform('app', MODULE, 'client', { locale: 'it', catalog: {}, missing: 'error' })).rejects.toThrow('No translation of the message "title"');
   });
 });
+
+describe('the i18n option of the plugin for a build holding every locale', () => {
+  const TEMPLATE = '<h1 i18n="@@greeting" i18n.title="@@hint" title="Welcome">Hello</h1>';
+  const RUNTIME = { mode: 'runtime', sourceLocale: 'en' };
+
+  it.each(['client', 'server'] as const)('gives the extension its options: the template looks its texts up on the %s, with no locale of the build', async consumer => {
+    const { code, warn } = await build('app', TEMPLATE, consumer, { ...RUNTIME, catalogs: { it: { greeting: 'Ciao', hint: 'Benvenuto' } } });
+
+    expect(code).toContain('import { _translate } from \'@xaendar/i18n\';');
+    expect(code).toContain('_translate(\'hint\', \'Welcome\')');
+    expect(code).toContain('Hello');
+    expect(code).not.toContain('Benvenuto');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('warns once about each locale missing a translation', async () => {
+    const options = { ...RUNTIME, catalogs: { it: { greeting: 'Ciao' }, fr: { greeting: 'Salut', hint: 'Bienvenue' } } };
+    const client = await build('app', TEMPLATE, 'client', options);
+    const server = await build('app', TEMPLATE, 'server', options);
+
+    expect(client.warn).toHaveBeenCalledTimes(1);
+    expect(client.warn.mock.calls[0][0]).toContain('No translation of the message "hint" in the catalog of "it"');
+    expect(server.warn).not.toHaveBeenCalled();
+  });
+});

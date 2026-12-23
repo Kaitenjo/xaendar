@@ -1,6 +1,6 @@
 import { indent } from '@xaendar/common';
 import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model.js';
-import { getRuntimeImportLines } from '../../extension/utils/runtime-imports/runtime-imports.utils.js';
+import { getRuntimeHelperLines, getRuntimeImportLines } from '../../extension/utils/runtime-imports/runtime-imports.utils.js';
 import { ASTNode } from '../../parser/types/ast.type.js';
 import { ASTNodeType } from '../../parser/types/node.enum.js';
 import type { TemplateNode } from '../../parser/types/nodes/template-node.type.js';
@@ -256,7 +256,7 @@ export class Generator {
       // Only the symbols an expression reads are imported: a type, or a name only a type argument uses, is not a value at runtime
       const imports = symbols.filter(({ local }) => generatorContext.getImportedIdentifier(local)!.used).map(toRuntimeImport);
       // The constants of the module read the ones listing the variables the bindings read; the layout of the root scope is always one of them
-      const code = imports.concat(getRuntimeImportLines(this._ast, generatorContext.registry, 'client'), generatorContext.readsDeclarations, generatorContext.constantDeclarations, generatedCode);
+      const code = imports.concat(getRuntimeImportLines(this._ast, generatorContext.registry, 'client'), getRuntimeHelperLines(generatorContext), generatorContext.readsDeclarations, generatorContext.constantDeclarations, generatedCode);
       return (globalChecks ? globalChecks.slice(0, -1).concat(code, '', globalChecks[globalChecks.length - 1]) : code).join('\n');
     } catch (err) {
       throw catchErrorWithPrefix('Generator', this._input, err);

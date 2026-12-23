@@ -273,3 +273,34 @@ describe('findCodeMessages', () => {
     expect(findCodeMessages(code, 'a.ts', typescript).map(({ message, startsStatement }) => [message.text, startsStatement])).toEqual([['a', true], ['b', true], ['c', false], ['d', false], ['e', false], ['f', true], ['g', false]]);
   });
 });
+
+describe('findCodeMessages telling what runs when the module is loaded', () => {
+  /**
+   * The texts of the messages of a module that run once, when it is loaded.
+   */
+  const atLoad = (code: string) => findCodeMessages(`${IMPORT}${code}`, 'a.ts', typescript).filter(({ runsAtLoad }) => runsAtLoad).map(({ message }) => message.text);
+
+  it('tells the ones out of any function: a constant, what a statement of the module or a call reads', () => {
+    expect(atLoad('const a = msg`a`;\nif (x) { log(msg`b`); }\nexport default { title: msg`c` };')).toEqual(['a', 'b', 'c']);
+  });
+
+  it('tells none of what a function, an arrow, a method, an accessor or a constructor holds', () => {
+    expect(atLoad('function a(x = msg`a`) { return msg`b`; }\nconst b = () => msg`c`;\nconst c = function () { return msg`d`; };\nconst d = { e() { return msg`e`; }, get f() { return msg`f`; }, set f(v) { log(msg`g`); } };\nclass E { constructor() { log(msg`h`); } m() { return msg`i`; } get n() { return msg`j`; } }')).toEqual([]);
+  });
+
+  it('tells the static fields, the static blocks, the decorators and the computed names of a class, not the fields of its instances', () => {
+    expect(atLoad('@tag(msg`a`)\nclass A {\n  static b = msg`b`;\n  static { log(msg`c`); }\n  d = msg`d`;\n  @tag(msg`e`) e = msg`f`;\n  @tag(msg`g`) g() { return msg`h`; }\n  [msg`i`]() {}\n  [msg`j`] = 1;\n}')).toEqual(['a', 'b', 'c', 'e', 'g', 'i', 'j']);
+  });
+
+  it('tells none of a class a function declares, its static members run at each call', () => {
+    expect(atLoad('const make = () => class { static a = msg`a`; static { log(msg`b`); } };')).toEqual([]);
+  });
+});
+
+describe('findCodeMessages telling the interpolations that are lists', () => {
+  it('marks the expressions parted by commas, which the item of an array cannot hold as they are', () => {
+    const [site] = findCodeMessages(`${IMPORT}msg\`\${a, b} and \${(a, b)} and \${a + b}\`;`, 'a.ts', typescript);
+
+    expect(site.expressions.map(({ source, isSequence }) => [source, isSequence])).toEqual([['a, b', true], ['(a, b)', undefined], ['a + b', undefined]]);
+  });
+});

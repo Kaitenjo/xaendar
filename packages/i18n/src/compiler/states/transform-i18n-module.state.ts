@@ -1,10 +1,18 @@
-import type { ExtensionModuleTransformFunction } from '@xaendar/compiler/extension';
+import type { ExtensionModuleResult, ExtensionModuleTransformFunction, ExtensionWarning } from '@xaendar/compiler/extension';
 import MagicString from 'magic-string';
 import { I18N_PACKAGE_NAME } from '../constants/i18n-package-name.constant';
+import type { CodeMessageSite } from '../types/code-message-site.type';
+import type { I18nRuntimeModeOptions } from '../types/i18n-runtime-mode-options.type';
 import { readCatalogOptions } from '../utils/catalog-options/catalog-options.utils';
+import { writeCodeLookup } from '../utils/code-lookup/code-lookup.utils';
 import { findCodeMessages } from '../utils/code-messages/code-messages.utils';
 import { writeCodeTranslation } from '../utils/code-translation/code-translation.utils';
-import { findTranslation, parseTranslation } from '../utils/translation-lookup/translation-lookup.utils';
+import { checkTranslations, findTranslation, parseTranslation } from '../utils/translation-lookup/translation-lookup.utils';
+
+/**
+ * The function of the main entry giving the text of a message of code in the locale of the application.
+ */
+const LOOKUP = '_translateExact';
 
 /**
  * Writes the messages of a module as a catalog translates them (the `transformModule` function of the extension, which runs
@@ -19,6 +27,9 @@ import { findTranslation, parseTranslation } from '../utils/translation-lookup/t
  * what `missing` says is done; a translation `checkTranslation` finds problems with fails the build, naming them all, as the
  * one of a template does. The import of `msg` stays where it is, which the bundler drops once nothing uses it.
  *
+ * With the options of a build holding every locale (`mode: 'runtime'`) the messages are checked against every catalog and
+ * looked up while the page runs (see `lookUpMessages`).
+ *
  * The map of the module is the one `magic-string` writes for the replacements, from the code the extension was given.
  *
  * @param module - The code of the module and its file.
@@ -32,9 +43,13 @@ export const transformI18nModule: ExtensionModuleTransformFunction = ({ code, fi
     return undefined;
   }
 
-  const { locale, catalog, missing } = readCatalogOptions(options);
-
+  const read = readCatalogOptions(options);
   const sites = findCodeMessages(code, fileName, typescript);
+  if (read.mode === 'runtime') {
+    return lookUpMessages(sites, code, fileName, read, report);
+  }
+
+  const { locale, catalog, missing } = read;
   if (!catalog) {
     return undefined;
   }
@@ -52,5 +67,56 @@ export const transformI18nModule: ExtensionModuleTransformFunction = ({ code, fi
     }
   }
 
-  return replaced ? { code: result.toString(), map: result.generateMap({ source: fileName, includeContent: true, hires: true }) } : undefined;
+  return replaced ? toResult(result, fileName) : undefined;
 };
+
+/**
+ * Writes the messages of a module for a build holding every locale: each becomes the call looking its translation up in the
+ * catalog of the `locale` signal (see `writeCodeLookup`), so that what reads it follows the locale. The import of the
+ * function is written at the end of the module, where it changes the line of nothing.
+ *
+ * @param sites - The messages of the module.
+ * @param code - The code of the module.
+ * @param fileName - Its file.
+ * @param options - The options of the build.
+ * @param report - Reports a warning: a missing translation, and a message evaluated once, when the module is loaded.
+ * @returns The new code and its map, `undefined` for a module without messages.
+ * @throws If a message misses a translation with `missing: 'error'`, or a translation is not valid.
+ */
+function lookUpMessages(sites: readonly CodeMessageSite[], code: string, fileName: string, options: I18nRuntimeModeOptions, report: (warning: ExtensionWarning) => void): ExtensionModuleResult | undefined {
+  if (!sites.length) {
+    return undefined;
+  }
+
+  // A name the module writes nowhere, so that nothing in it hides the import
+  let name = LOOKUP;
+  while (code.includes(name)) {
+    name = `_${name}`;
+  }
+
+  const result = new MagicString(code);
+  for (let i = 0; i < sites.length; i++) {
+    const site = sites[i];
+    const { message, span, runsAtLoad } = site;
+    checkTranslations(message, options, 'code', report);
+    if (runsAtLoad) {
+      report({ message: 'This msg is evaluated once, when its module is loaded: its text stays in the locale of that moment when the locale changes. Evaluate it where the text is read, in a function, a getter or a computed: const title = () => msg`…`', span });
+    }
+
+    result.overwrite(span.start, span.end, writeCodeLookup(site, name));
+  }
+
+  result.append(`\nimport { ${name === LOOKUP ? LOOKUP : `${LOOKUP} as ${name}`} } from ${JSON.stringify(I18N_PACKAGE_NAME)};\n`);
+  return toResult(result, fileName);
+}
+
+/**
+ * Gives the code of a module with its replacements, and its map from the code the extension was given.
+ *
+ * @param result - The code.
+ * @param fileName - The file of the module.
+ * @returns The new code and its map.
+ */
+function toResult(result: MagicString, fileName: string): ExtensionModuleResult {
+  return { code: result.toString(), map: result.generateMap({ source: fileName, includeContent: true, hires: true }) };
+}

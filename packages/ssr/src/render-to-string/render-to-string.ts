@@ -1,4 +1,4 @@
-import { entries, isNonEmpty, keys, type RenderedPage } from '@xaendar/common';
+import { entries, getTextDirection, isNonEmpty, keys, type RenderedPage } from '@xaendar/common';
 import { _assertRequiredInputs, _RESOURCE_STATE_KEY, _stringifyState, _toPropertyName, _TRANSFER_STATE_ATTRIBUTE, _transferResource, _updateInput, type _ResourceEntry, type _ServerResource, type CustomElement } from '@xaendar/core';
 import type { Constructor, Dictionary } from '@xaendar/types';
 import type { RenderInputs } from '../types/render-inputs.type';
@@ -10,6 +10,7 @@ import { readBuildLocale } from '../utils/build-locale/build-locale.util';
 import { abandonOutput } from '../utils/abandon-output/abandon-output.util';
 import { _writeEventContract } from '../utils/event-contract/event-contract.util';
 import { disposeInjectors, startInjector } from '../utils/injector-start/injector-start.util';
+import { runInLocale, toPageLocale } from '../utils/page-locale/page-locale.util';
 import { _getServerRender } from '../utils/server-render-registry/server-render-registry.util';
 import { _createServerRuntime, _runOnServer } from '../utils/server-runtime/server-runtime.util';
 import { writeStyleElement } from '../utils/server-styles/server-styles.util';
@@ -70,7 +71,9 @@ const LEFT_OUT = '';
  * the URL and the base of `options`, the signal, then what the code of the page sets, read once the page is written. The
  * status is 200 unless the code sets one; in a bundle built for one locale (the `i18n` section of `xaendar.json`) the
  * `base` is the one the build is served from (`/it/`) unless `options` give another, and the `lang` and `dir` of the page are
- * the ones of the locale, which the code of the page may change; `@xaendar/router` sets it from the route of the URL (a redirection, a page not
+ * the ones of the locale, which the code of the page may change. A bundle holding every locale renders each page in the
+ * one `options` give, which `locale` of `@xaendar/i18n` then gives to all its code, `lang` and `dir` following it;
+ * `@xaendar/router` sets it from the route of the URL (a redirection, a page not
  * found, an error page, the `status` of the route), with the title of the route, its head and its transfer state, which
  * joins the one of `options`.
  *
@@ -101,12 +104,32 @@ const LEFT_OUT = '';
  *   required input, passes an input declaring an alias by the name of its property or a name that is not an input of
  *   the component nor one its host directives expose, when an input or a value of the
  *   transfer state cannot be written into the HTML or is set both by `options` and by the code of the page, such as a function, when that transfer state uses the
- *   key `xaendar.resource`, when an initializer of the root of the page
+ *   key `xaendar.resource`, when `options.locale` is not a language tag, when an initializer of the root of the page
  *   throws or rejects, or when the code of the component throws while it is rendered. With the reason of
  *   `options.signal` once it aborts, before the page is written: what the page awaits is left behind, and the parts
  *   waiting for it render nothing once it settles, as the ones of a page that failed.
  */
 export async function renderPage<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions): Promise<RenderedPage> {
+  const locale = options?.locale;
+  if (locale === undefined) {
+    return renderRequest(component, inputs, options);
+  }
+
+  const tag = toPageLocale(locale);
+  return runInLocale(tag, () => renderRequest(component, inputs, options, tag));
+}
+
+/**
+ * Renders a page (see {@link renderPage}), in its locale when it has one.
+ *
+ * @param component - The class of the component.
+ * @param inputs - The inputs to set.
+ * @param options - The options of the page.
+ * @param locale - The locale of the page in its canonical form, if any.
+ * @returns A promise resolving to the page.
+ * @throws As {@link renderPage}.
+ */
+async function renderRequest<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions, locale?: string): Promise<RenderedPage> {
   const state = options?.state;
   const nonce = options?.nonce;
   const signal = options?.signal;
@@ -114,8 +137,9 @@ export async function renderPage<Component extends CustomElement>(component: Con
   signal?.throwIfAborted();
   // A bundle built for one locale (the `i18n` of `xaendar.json`) is served from its base and writes its language and direction
   const built = readBuildLocale();
-  const page: ServerPage = { url: options?.url, base: options?.base ?? built?.base ?? '/', signal, request: options?.request, state: {}, lang: built?.locale, dir: built?.dir };
+  const page: ServerPage = { url: options?.url, base: options?.base ?? built?.base ?? '/', signal, request: options?.request, state: {}, lang: locale ?? built?.locale, dir: locale === undefined ? built?.dir : getTextDirection(locale) };
   const runtime = _createServerRuntime(state, nonce, page);
+  runtime.locale = locale;
   try {
     const written = writePage(component, inputs, state, nonce, runtime, page, signal);
     const html = await (signal ? untilAborted(written, signal) : written);

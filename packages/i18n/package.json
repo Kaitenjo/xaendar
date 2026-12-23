@@ -14,6 +14,9 @@
     "target": "browser",
     "compilerExtension": "./dist/compiler.js"
   },
+  "dependencies": {
+    "@xaendar/common": "1.5.2"
+  },
   "peerDependencies": {
     "@xaendar/compiler": "1.5.2",
     "@xaendar/core": "1.5.2",

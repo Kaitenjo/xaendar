@@ -1,5 +1,6 @@
 import type { ExtensionWarning } from '@xaendar/compiler/extension';
-import type { I18nCatalogOptions } from '../../types/i18n-catalog-options.type';
+import type { I18nBuildModeOptions } from '../../types/i18n-build-mode-options.type';
+import type { I18nRuntimeModeOptions } from '../../types/i18n-runtime-mode-options.type';
 import type { I18nMessage } from '../../types/i18n-message.type';
 import type { MessageNode } from '../../types/message-node.type';
 import { parseMessage } from '../message-parser/message-parser.utils';
@@ -24,7 +25,7 @@ type MessageOrigin = 'template' | 'code';
  * @returns The translation, `undefined` when there is none to apply.
  * @throws If the entry of the message is not a text, or it is missing and `missing` is `'error'` (the span of the message is the cause).
  */
-export function findTranslation(message: I18nMessage, options: Required<Pick<I18nCatalogOptions, 'catalog'>> & Pick<I18nCatalogOptions, 'locale' | 'missing'>, origin: MessageOrigin, report: (warning: ExtensionWarning) => void): string | undefined {
+export function findTranslation(message: I18nMessage, options: Required<Pick<I18nBuildModeOptions, 'catalog'>> & Pick<I18nBuildModeOptions, 'locale' | 'missing'>, origin: MessageOrigin, report: (warning: ExtensionWarning) => void): string | undefined {
   const { locale, catalog, missing = 'warning' } = options;
   const translation: unknown = Object.hasOwn(catalog, message.id) ? catalog[message.id] : undefined;
   if (translation !== undefined && typeof translation !== 'string') {
@@ -56,7 +57,7 @@ export function findTranslation(message: I18nMessage, options: Required<Pick<I18
  * @returns The parts of the translation.
  * @throws If the translation is not valid, naming every problem (the span of the message is the cause).
  */
-export function parseTranslation(message: I18nMessage, translation: string, locale: I18nCatalogOptions['locale']): readonly MessageNode[] {
+export function parseTranslation(message: I18nMessage, translation: string, locale: string): readonly MessageNode[] {
   const problems = checkTranslation(message.text, translation);
   if (problems.length) {
     const list = problems.map(({ message: problem, column }) => `- ${problem}${column === undefined ? '' : ` (column ${column})`}`).join('\n');
@@ -64,4 +65,23 @@ export function parseTranslation(message: I18nMessage, translation: string, loca
   }
 
   return parseMessage(translation, message.id);
+}
+
+/**
+ * Checks the translations of a message in every catalog of a build holding every locale: each one is found and read as a
+ * build in its locale does, so that one that is missing or not valid is told by the build, not by a page.
+ *
+ * @param message - The message.
+ * @param options - The options of the build: its catalogs, if any, and what to do with a missing translation.
+ * @param origin - Where the message is written.
+ * @param report - Reports a warning, with the span of the message.
+ * @throws As {@link findTranslation} and {@link parseTranslation}, naming the locale.
+ */
+export function checkTranslations(message: I18nMessage, { catalogs = {}, missing }: Pick<I18nRuntimeModeOptions, 'catalogs' | 'missing'>, origin: MessageOrigin, report: (warning: ExtensionWarning) => void): void {
+  for (const [locale, catalog] of Object.entries(catalogs)) {
+    const translation = findTranslation(message, { locale, catalog, missing }, origin, report);
+    if (translation !== undefined) {
+      parseTranslation(message, translation, locale);
+    }
+  }
 }

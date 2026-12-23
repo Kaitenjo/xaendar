@@ -1,8 +1,8 @@
 import type { ElementNode, ExtensionBranchNode, ExtensionNode, ExtensionTransformFunction, Span } from '@xaendar/compiler/extension';
-import type { I18nCatalogOptions } from '../types/i18n-catalog-options.type';
 import type { MessageChoice } from '../types/message-choice.type';
 import type { MessageSite } from '../types/message-site.type';
 import { readCatalogOptions } from '../utils/catalog-options/catalog-options.utils';
+import { translateAtRuntime } from '../utils/runtime-translation/runtime-translation.utils';
 import { orderBranches } from '../utils/i18n-block/i18n-block.utils';
 import { collectMessageSites, findMarkedAttribute } from '../utils/message-extraction/message-extraction.utils';
 import { tidyMessageText } from '../utils/message-text/message-text.utils';
@@ -30,6 +30,9 @@ import { findTranslation, parseTranslation } from '../utils/translation-lookup/t
  * content, a branch the one of the branch of the source it takes the place of, so the errors of the generators and the
  * code point at what the template writes.
  *
+ * With the options of a build holding every locale (`mode: 'runtime'`) the template is not translated: its messages are
+ * checked against every catalog, and the ones of the attributes looked up while the page runs (see `translateAtRuntime`).
+ *
  * @param ast - The nodes of the template, the compilation's own: they are changed, and returned.
  * @param context - The options of the extension, how to report a warning and the registry the template was parsed with.
  * @returns The nodes to generate.
@@ -37,8 +40,14 @@ import { findTranslation, parseTranslation } from '../utils/translation-lookup/t
  *   valid (the error carries the span of the marker of the message).
  */
 export const transformI18n: ExtensionTransformFunction = (ast, { options, report, registry }) => {
-  const { locale, catalog, missing = 'warning' } = readCatalogOptions(options);
+  const read = readCatalogOptions(options);
   const sites = collectMessageSites(ast, registry);
+  if (read.mode === 'runtime') {
+    translateAtRuntime(sites, read, report);
+    return ast;
+  }
+
+  const { locale, catalog, missing } = read;
   for (let i = 0; i < sites.length; i++) {
     const site = sites[i];
     const { message } = site;
@@ -67,7 +76,7 @@ export const transformI18n: ExtensionTransformFunction = (ast, { options, report
  * @param locale - The locale of the catalog.
  * @throws If the translation is not valid.
  */
-function translate(site: MessageSite, translation: string, locale: I18nCatalogOptions['locale']): void {
+function translate(site: MessageSite, translation: string, locale: string): void {
   const { message, owner, nodes } = site;
   const parsed = parseTranslation(message, translation, locale);
   if (message.kind === 'attribute') {

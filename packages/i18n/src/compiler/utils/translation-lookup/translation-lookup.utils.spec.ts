@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { I18nMessage } from '../../types/i18n-message.type';
-import { findTranslation, parseTranslation } from './translation-lookup.utils';
+import { checkTranslations, findTranslation, parseTranslation } from './translation-lookup.utils';
 
 const message: I18nMessage = { id: 'a', kind: 'code', text: 'Hello, {name}!', explicitId: true, placeholders: [{ name: 'name', kind: 'interpolation', expression: 'name' }], span: { start: 3, end: 9 } };
 
@@ -39,5 +39,28 @@ describe('parseTranslation', () => {
 
   it('fails one that is not, naming each problem with its column and the message', () => {
     expect(() => parseTranslation(message, 'Ciao, {nome}', 'it')).toThrow(/is not valid:\n- .*\(column 7\)\n- .*\nThe message is: Hello, \{name\}!\nIts translation is: Ciao, \{nome\}$/s);
+  });
+});
+
+describe('checkTranslations', () => {
+  it('checks the message in every catalog, naming the locale of what is missing', () => {
+    const report = vi.fn();
+
+    checkTranslations(message, { catalogs: { it: { a: 'Ciao, {name}!' }, fr: {}, de: { a: '' } } }, 'template', report);
+
+    expect(report.mock.calls.map(([{ message: text, span }]) => [/in the catalog of "(\w+)"/.exec(text)![1], span])).toEqual([['fr', message.span], ['de', message.span]]);
+  });
+
+  it('checks nothing without catalogs', () => {
+    const report = vi.fn();
+
+    checkTranslations(message, {}, 'code', report);
+
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('fails a missing translation when it says so, and one that is not valid', () => {
+    expect(() => checkTranslations(message, { catalogs: { it: { a: 'Ciao, {name}!' }, fr: {} }, missing: 'error' }, 'code', vi.fn())).toThrow('in the catalog of "fr"');
+    expect(() => checkTranslations(message, { catalogs: { it: { a: 'Ciao, {name}!' }, fr: { a: 'Salut' } }, missing: 'ignore' }, 'code', vi.fn())).toThrow(/"fr".*is not valid/s);
   });
 });

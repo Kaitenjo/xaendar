@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { createRegistry, type LoadedCompilerExtensions } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
+import { i18nExtension } from '@xaendar/i18n/compiler';
 
 vi.mock('@xaendar/language-core', async importOriginal => ({
   ...await importOriginal<typeof import('@xaendar/language-core')>(),
@@ -49,8 +50,9 @@ const component = (name: string, body = '', header = '', options = ''): string =
  * @param ssrEntry - The entry of the server.
  * @param outside - The files outside of the project.
  * @param extensions - The compiler extensions of the project.
+ * @param extensionOptions - Their options.
  */
-async function analyze(files: Record<string, string>, ssrEntry = 'entry-server', outside: readonly string[] = [], extensions?: LoadedCompilerExtensions) {
+async function analyze(files: Record<string, string>, ssrEntry = 'entry-server', outside: readonly string[] = [], extensions?: LoadedCompilerExtensions, extensionOptions?: Readonly<Record<string, unknown>>) {
   const dir = `${root}/case-${counter++}`;
   const fileNames = new Array<string>();
   for (const [path, content] of Object.entries(files)) {
@@ -69,6 +71,7 @@ async function analyze(files: Record<string, string>, ssrEntry = 'entry-server',
     root: dir,
     ssr: { entry: ssrEntry },
     extensions,
+    extensionOptions,
     host: { readFile: (path: string) => { try { return readFileSync(path, 'utf8'); } catch { return undefined; } } },
     logInfo
   } as unknown as XaendarPluginState;
@@ -304,6 +307,23 @@ describe('findStaticComponents', () => {
     expect(without.result.interactive.get('x-plain')).toBe('its template cannot be read');
     expect(result.statics).toEqual(['x-plain']);
     expect(result.interactive.has('x-reading')).toBe(true);
+  });
+
+  it('reads the templates as the extensions transform them: the text one looks up while the page runs needs the browser', async () => {
+    const extensions = { extensions: [i18nExtension], registry: createRegistry([i18nExtension]), fingerprint: 'x', sources: [] } as LoadedCompilerExtensions;
+    const files = {
+      'marked.xd.component.ts': component('marked'),
+      'marked.html': '<p i18n.title="@@hint" title="Hello">x</p>',
+      'content.xd.component.ts': component('content'),
+      'content.html': '<p i18n="@@hello">Hello</p>'
+    };
+    const analyzeWith = async (options: unknown) => (await analyze(files, 'entry-server', [], extensions, { '@xaendar/i18n': options })).result;
+
+    expect((await analyzeWith({ locale: 'it', catalog: { hint: 'Ciao', hello: 'Ciao' } })).statics).toEqual(['x-marked', 'x-content']);
+
+    const runtime = await analyzeWith({ mode: 'runtime', sourceLocale: 'en' });
+    expect(runtime.interactive.get('x-marked')).toBe('calls _translate of @xaendar/i18n, which an extension writes and may read a signal');
+    expect(runtime.statics).toEqual(['x-content']);
   });
 
   it('keeps a component rendering a component outside of the project', async () => {

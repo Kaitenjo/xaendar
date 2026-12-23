@@ -1,4 +1,5 @@
 import { toStringLiteral } from '../../../generator/utils/generator/generator.utils';
+import type { CompilerContext } from '../../../models/compiler-context/compiler-context.model';
 import type { ASTNode } from '../../../parser/types/ast.type';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import { visitNodes } from '../../../type-checker/utils/visit-nodes/visit-nodes.utils';
@@ -35,5 +36,27 @@ export function getRuntimeImportLines(ast: readonly ASTNode[], registry: Extensi
     }
   }, registry);
 
-  return registry.getRuntimeImports(target, used).map(({ module, names }) => `import { ${names.join(', ')} } from ${toStringLiteral(module)};`);
+  return registry.getRuntimeImports(target, used).map(({ module, names }) => toImportLine(module, names));
+}
+
+/**
+ * Writes the imports of the functions the code of a template calls besides the ones every template imports (see
+ * `CompilerContext.addRuntimeHelper`), once the code is generated.
+ *
+ * @param context - The root context of the template.
+ * @returns The import declarations, one per module: none for nearly every template.
+ */
+export function getRuntimeHelperLines(context: Pick<CompilerContext, 'runtimeHelpers'>): string[] {
+  return Array.from(context.runtimeHelpers, ([module, names]) => toImportLine(module, [...names]));
+}
+
+/**
+ * Writes the import of some names of a module.
+ *
+ * @param module - The module.
+ * @param names - The names.
+ * @returns The import declaration.
+ */
+function toImportLine(module: string, names: readonly string[]): string {
+  return `import { ${names.join(', ')} } from ${toStringLiteral(module)};`;
 }

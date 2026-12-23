@@ -1,4 +1,4 @@
-import { GeneratorContext, parseTemplate, type ContextCache, type ElementNode } from '@xaendar/compiler';
+import { createRuntimeCall, GeneratorContext, getRuntimeHelperLines, parseTemplate, type ContextCache, type ElementNode } from '@xaendar/compiler';
 import { describe, expect, it, vi } from 'vitest';
 import type { GenerateChildren } from '../../types/generate-children.type';
 import { toStatements } from '../../utils/server-code/server-code.utils';
@@ -12,13 +12,13 @@ const cache = {} as ContextCache;
 const generateChildren = vi.fn<GenerateChildren>((nodes, parent) => ({ pieces: nodes.length ? [{ html: `{children of ${parent.id}}` }] : [] }));
 
 /**
- * Generates the code of the first element of a template, returning its lines, the functions it calls, and the
+ * Generates the code of the first element of a template, or of its node, returning its lines, the functions it calls, and the
  * constants and the functions it declares in the module.
  */
-const generate = (source: string, context = new GeneratorContext(cache)) => {
+const generate = (source: string | ElementNode, context = new GeneratorContext(cache)) => {
   context.addSignalClassField('on');
   context.addSignalClassField('mode');
-  const { pieces, functionsToProcess } = generateServerElement(parseTemplate(source)[0] as ElementNode, { id: 'root' }, '0', context, generateChildren);
+  const { pieces, functionsToProcess } = generateServerElement(typeof source === 'string' ? parseTemplate(source)[0] as ElementNode : source, { id: 'root' }, '0', context, generateChildren);
   return { code: toStatements(pieces), functionsToProcess, constants: context.constantDeclarations, functions: context.functionDeclarations };
 };
 
@@ -158,6 +158,19 @@ describe('generateServerElement', () => {
 
     expect(generate('<x-meter size="3"></x-meter>', meter()).constants[0]).toContain('{ name: \'data-size\', value: \'3\', setter: _setAttributeInput }');
     expect(generate('<x-meter size></x-meter>', meter()).constants[0]).toContain('{ name: \'data-size\', value: \'\', setter: _setAttributeInput }');
+  });
+
+  it('writes the text an extension replaced a static value with into the attribute writing the input, its setter imported by the template', () => {
+    const context = new GeneratorContext(cache);
+    context.addImportedMetadata({ type: 'component', selector: 'x-meter', properties: new Map([['size', { name: 'size', attribute: 'data-size' }], ['label', { name: 'text' }]]) } as never);
+    const [element] = parseTemplate('<x-meter size="3" label="a"></x-meter>') as [ElementNode];
+    const call = createRuntimeCall({ module: '@acme/size', name: '_size' }, ['3'], element.span);
+    const { constants, functions } = generate({ ...element, attributes: element.attributes.map(attribute => ({ ...attribute, value: { ...call, replacesText: true as const } })) }, context);
+
+    expect(constants[0]).toContain('{ name: \'data-size\', value: x_meter0$data_size, setter: _setExpressionAttributeInput }');
+    expect(constants[0]).toContain('{ name: \'text\', value: x_meter0$text, setter: _setExpressionInput }');
+    expect(functions.join('\n')).toContain('return _size(3);');
+    expect(getRuntimeHelperLines(context)).toEqual(['import { _setExpressionAttributeInput } from \'@xaendar/core\';', 'import { _size } from \'@acme/size\';']);
   });
 
   it('writes an attribute written with attr. through the setters of the attributes, never the input of its name, and as HTML on a native element', () => {

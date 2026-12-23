@@ -1,4 +1,4 @@
-import { ASTNodeType, type ComponentMetadata, type ComponentOrDirectiveMetadata, extractComponentMembers, extractComponentsMetadataFromSourceFile, findComponentLogic, findModuleLogic, type ImportNode, parseTemplate, resolveTemplateImports, type SymbolImport } from '@xaendar/compiler';
+import { ASTNodeType, type ComponentMetadata, type ComponentOrDirectiveMetadata, extractComponentMembers, extractComponentsMetadataFromSourceFile, findComponentLogic, findModuleLogic, type ImportNode, parseTemplate, resolveTemplateImports, type SymbolImport, transformTemplate } from '@xaendar/compiler';
 import { getLanguageService, getTemplateUsage, NOT_IMPORTABLE, type TemplateUsage } from '@xaendar/language-core';
 import { dirname } from 'node:path';
 import { createSourceFile, type Program, ScriptTarget, type SourceFile } from 'typescript';
@@ -131,7 +131,7 @@ async function readComponents(file: string, importedByCode: boolean, state: Xaen
  * @returns What it needs, and the modules it imports a directive or another symbol from: the build reports the errors of
  *   a template that cannot be read, which is interactive.
  */
-async function readTemplate(templatePath: string, metadata: ComponentMetadata, sourceFile: SourceFile, { compilerOptions, host, extensions }: XaendarPluginState): Promise<TemplateRead> {
+async function readTemplate(templatePath: string, metadata: ComponentMetadata, sourceFile: SourceFile, { compilerOptions, host, extensions, extensionOptions }: XaendarPluginState): Promise<TemplateRead> {
   const source = host.readFile(templatePath);
   if (source === undefined) {
     return { logic: 'its template cannot be read', components: [], imports: [] };
@@ -143,7 +143,9 @@ async function readTemplate(templatePath: string, metadata: ComponentMetadata, s
     const { metadatas, symbols } = await resolveTemplateImports(importNodes, dirname(templatePath), {
       getImport: (imported, local, baseDir, path) => getImportOrExtract(imported, local, baseDir, path, compilerOptions)
     });
-    const usage = getTemplateUsage(nodes, metadatas, symbols, extractComponentMembers(sourceFile, metadata.typescriptNodes.klass, compilerOptions), extensions?.registry);
+    // What the extensions write is what the browser runs: a text a catalog translates there is a binding
+    const transformed = transformTemplate(source, nodes, { extensions: extensions?.registry, extensionOptions });
+    const usage = getTemplateUsage(transformed, metadatas, symbols, extractComponentMembers(sourceFile, metadata.typescriptNodes.klass, compilerOptions), extensions?.registry);
     return { ...usage, imports: collectImportedModules(importNodes, metadatas, symbols) };
   } catch {
     return { logic: 'its template cannot be read', components: [], imports: [] };

@@ -49,6 +49,10 @@ function tag(strings: TemplateStringsArray, ...values: unknown[]): string {
  * installed) replaces the whole expression with the translation of its catalog, so that the bundle holds the language and no
  * call of `msg`. `msg` never reads the `locale` signal.
  *
+ * A build holding every locale (`mode: 'runtime'`) replaces it with the lookup of its translation instead, which reads the
+ * `locale` signal: evaluate it where the text is read (a function, a getter, a `computed`), since one evaluated when its
+ * module is loaded keeps the language of that moment, which the build reports.
+ *
  * `null` and `undefined` are written as an empty text, any other value as `String(value)`. The text is exact: no whitespace
  * is collapsed or trimmed, as a template of a component does (a code string is exactly what is written). A message is only
  * its text with its interpolations: a plural or a select is written with `pluralCategory`.

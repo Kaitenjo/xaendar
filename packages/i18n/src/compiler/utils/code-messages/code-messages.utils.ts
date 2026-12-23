@@ -67,7 +67,7 @@ export function findCodeMessages(code: string, fileName: string, typescript: Ext
   }
 
   const bound = new Set([...tags, ...namespaces]);
-  const visit = (node: Node, shadowed: ReadonlySet<string>): void => {
+  const visit = (node: Node, shadowed: ReadonlySet<string>, atLoad: boolean): void => {
     // The imports and the re-exports of the package name `msg`, and a type never runs
     if (typescript.isImportDeclaration(node) || (typescript.isExportDeclaration(node) && node.moduleSpecifier) || (typescript.isTypeNode(node) && !typescript.isExpressionWithTypeArguments(node))) {
       return;
@@ -82,14 +82,14 @@ export function findCodeMessages(code: string, fileName: string, typescript: Ext
     if (typescript.isIdentifier(node) && bound.has(node.text) && !scope.has(node.text) && isReference(node, typescript)) {
       const tag = getTag(node, tags, typescript);
       if (tag) {
-        sites.push(readSite(tag, source, typescript));
+        sites.push(readSite(tag, atLoad, source, typescript));
       }
     }
 
-    typescript.forEachChild(node, child => visit(child, scope));
+    typescript.forEachChild(node, child => visit(child, scope, atLoad && !isDeferred(child, node, typescript)));
   };
 
-  visit(source, new Set());
+  visit(source, new Set(), true);
   let end = 0;
   for (let i = 0; i < sites.length; i++) {
     const { span } = sites[i];
@@ -101,6 +101,23 @@ export function findCodeMessages(code: string, fileName: string, typescript: Ext
   }
 
   return sites;
+}
+
+/**
+ * Tells whether a node runs later than the one holding it, not when that is evaluated: what a function, a method or an
+ * accessor holds, but for its decorators and its computed name, and the value of a field of an instance.
+ *
+ * @param node - The node.
+ * @param parent - The node holding it.
+ * @param typescript - TypeScript.
+ * @returns `true` when it does.
+ */
+function isDeferred(node: Node, parent: Node, typescript: ExtensionTypescript): boolean {
+  if (typescript.isPropertyDeclaration(parent)) {
+    return node === parent.initializer && !parent.modifiers?.some(({ kind }) => kind === typescript.SyntaxKind.StaticKeyword);
+  }
+
+  return typescript.isFunctionLike(parent) && !typescript.isDecorator(node) && node !== parent.name;
 }
 
 /**
@@ -125,12 +142,13 @@ function getTag(identifier: Identifier, tags: ReadonlySet<string>, typescript: E
  * Reads the message `msg` is the tag of, or fails when `msg` is used otherwise.
  *
  * @param tag - The expression naming `msg`.
+ * @param runsAtLoad - Whether it runs once, when the module is loaded.
  * @param source - The module.
  * @param typescript - TypeScript.
  * @returns The message with its site.
  * @throws If `msg` is not the tag of a template literal, nor the call of one with options.
  */
-function readSite(tag: Expression, source: SourceFile, typescript: ExtensionTypescript): CodeMessageSite {
+function readSite(tag: Expression, runsAtLoad: boolean, source: SourceFile, typescript: ExtensionTypescript): CodeMessageSite {
   const { parent } = tag;
   let call: CallExpression | undefined;
   let tagged: Node | undefined = parent;
@@ -144,20 +162,21 @@ function readSite(tag: Expression, source: SourceFile, typescript: ExtensionType
     throw new Error(`msg marks the text of a template literal, as a tag: write ${EXAMPLE} or ${OPTIONS_EXAMPLE}, never call it with a string nor use it as a value`, { cause: span });
   }
 
-  return toSite(tagged, call && readMsgOptions(call, source, typescript), source, typescript);
+  return toSite(tagged, runsAtLoad, call && readMsgOptions(call, source, typescript), source, typescript);
 }
 
 /**
  * Builds the message of a tagged template literal.
  *
  * @param tagged - The tagged template literal.
+ * @param runsAtLoad - Whether it runs once, when the module is loaded.
  * @param options - What its options give, none for the plain tag.
  * @param source - The module.
  * @param typescript - TypeScript.
  * @returns The message with its site.
  * @throws If the template literal has no text but interpolations.
  */
-function toSite(tagged: TaggedTemplateExpression, options: MsgOptionsRead | undefined, source: SourceFile, typescript: ExtensionTypescript): CodeMessageSite {
+function toSite(tagged: TaggedTemplateExpression, runsAtLoad: boolean, options: MsgOptionsRead | undefined, source: SourceFile, typescript: ExtensionTypescript): CodeMessageSite {
   const span: Span = { start: tagged.getStart(source), end: tagged.end };
   const { parts, expressions } = readTemplate(tagged.template);
   if (!parts.join('')) {
@@ -178,7 +197,7 @@ function toSite(tagged: TaggedTemplateExpression, options: MsgOptionsRead | unde
         placeholders.push({ name, kind: 'interpolation', expression: base });
       }
 
-      written.push({ name, source: expression.getText(source) });
+      written.push({ name, source: expression.getText(source), ...(isSequence(expression, typescript) && { isSequence: true }) });
       text += `{${name}}`;
     }
   }
@@ -199,7 +218,18 @@ function toSite(tagged: TaggedTemplateExpression, options: MsgOptionsRead | unde
     first = first.parent;
   }
 
-  return { message, span, expressions: written, startsStatement: typescript.isExpressionStatement(first) };
+  return { message, span, expressions: written, startsStatement: typescript.isExpressionStatement(first), ...(runsAtLoad && { runsAtLoad }) };
+}
+
+/**
+ * Tells whether an expression is a list of them parted by commas, `a, b`, whose value is the last one.
+ *
+ * @param expression - The expression.
+ * @param typescript - TypeScript.
+ * @returns `true` when it is.
+ */
+function isSequence(expression: Expression, typescript: ExtensionTypescript): boolean {
+  return typescript.isBinaryExpression(expression) && expression.operatorToken.kind === typescript.SyntaxKind.CommaToken;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { getTextDirection } from '../text-direction/text-direction.utils';
+import { getTextDirection } from '@xaendar/common';
 import type { LocaleHtmlOptions } from '../locale-html/locale-html.utils';
 
 /**

@@ -1,6 +1,7 @@
 import { matchesCustomElementPattern } from '@xaendar/internals';
 import { EMPTY_REGISTRY } from '../../costants/empty-registry.constant';
 import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model';
+import type { ExtensionRuntimeHelper } from '../../extension/types/extension-runtime-helper.type';
 import { SCOPE_HEADER } from '../../costants/scope-header.costant';
 import type { DeclaredIdentifier } from '../../generator/types/declared-identifier.type';
 import type { IdentifierKind } from '../../generator/types/identifier-kind.type';
@@ -65,6 +66,12 @@ export class CompilerContext {
   private readonly _unresolvableIdentifiers = new Map<string, IdentifierKind>();
 
   /**
+   * The names of the functions the code of the template calls, by the module it imports them from, besides the ones every
+   * template imports: held by the root scope (see {@link addRuntimeHelper}).
+   */
+  private readonly _runtimeHelpers = new Map<string, Set<string>>();
+
+  /**
    * The extensions of the compilation, set in the root scope.
    */
   private _registry: ExtensionRegistry | undefined;
@@ -86,6 +93,16 @@ export class CompilerContext {
    */
   public set registry(value: ExtensionRegistry) {
     this._registry = value;
+  }
+
+  /**
+   * The names of the functions the code of the template calls, by the module it imports them from, in the order they are
+   * first called (see {@link addRuntimeHelper}).
+   *
+   * @returns The names by module: filled in the root scope only.
+   */
+  public get runtimeHelpers(): ReadonlyMap<string, ReadonlySet<string>> {
+    return this._runtimeHelpers;
   }
 
   /**
@@ -269,6 +286,23 @@ export class CompilerContext {
    */
   public addImportedIdentifier(name: string, expression: string, kind: IdentifierKind = 'value'): void {
     this._importedIdentifiers.set(name, { expression, kind, used: false });
+  }
+
+  /**
+   * Registers a function of a module the code of the template calls, which it then imports, besides the ones every template
+   * imports: the one of a call an extension writes (see `createRuntimeCall`), or one only a few templates need.
+   *
+   * @param helper - The function.
+   */
+  public addRuntimeHelper(helper: ExtensionRuntimeHelper): void {
+    if (this.parent) {
+      this.parent.addRuntimeHelper(helper);
+      return;
+    }
+
+    const { module, name } = helper;
+    const names = this._runtimeHelpers.get(module);
+    names ? names.add(name) : this._runtimeHelpers.set(module, new Set([name]));
   }
 
   /**

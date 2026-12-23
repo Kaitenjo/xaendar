@@ -10,4 +10,8 @@ export type CodeExpression = {
    * The expression as the code writes it, which a translation puts where it writes the placeholder.
    */
   readonly source: string;
+  /**
+   * Set on expressions parted by commas (`${a, b}`), which an argument or the item of an array holds between parentheses.
+   */
+  readonly isSequence?: true;
 };

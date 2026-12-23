@@ -23,7 +23,7 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  * defines `__XAENDAR_DEV__` (`DEV_MODE` of core) too, `false` in the mode `production`, so that a build for production
  * leaves out the checks of development, `__XAENDAR_ORIGIN__` (the public origin of the site, read by `@xaendar/router`
  * for the head of a page) when the rendering on the server declares one, `__XAENDAR_I18N__` (the locale, direction and base
- * of the build, read by `@xaendar/i18n` and `@xaendar/ssr`) with the `i18n` option, and `__XAENDAR_SECURITY__` (`SECURITY` of core), the `security` of the project with
+ * of the build, read by `@xaendar/i18n` and `@xaendar/ssr`) with the `i18n` option of a build in one locale, and `__XAENDAR_SECURITY__` (`SECURITY` of core), the `security` of the project with
  * the trusted origins of its libraries (see `toRuntimeSecurity`), which the runtime applies to the `@HostAttribute`. When
  * the project belongs to a workspace, its libraries are imported from their sources: their names lead to their
  * entries (see `getLibraryAliases`). The compiled libraries the project depends on, found from the directory Vite is

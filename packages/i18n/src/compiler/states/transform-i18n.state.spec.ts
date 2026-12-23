@@ -279,3 +279,51 @@ describe('the transform of the i18n extension', () => {
     });
   });
 });
+
+describe('the transform of the i18n extension for a build holding every locale', () => {
+  const RUNTIME = { mode: 'runtime', sourceLocale: 'en' };
+
+  it('looks the marked attribute up in a binding of its own, on both sides, the others left as they are', async () => {
+    const { client, server, diagnostics } = await build('<h1 i18n.title="@@hint" title="It\'s <new>" lang="en">Hi</h1>', RUNTIME);
+
+    expect(diagnostics).toEqual([]);
+    expect(client).toContain('import { _translate } from \'@xaendar/i18n\';');
+    expect(client).toContain('return _translate(\'hint\', \'It\\\'s <new>\');');
+    expect(client).toMatch(/name: 'title',\s+value: h1\$0\$title,\s+setter: _setReactiveProperty,\s+update: _setExpressionProperty/);
+    expect(client).toContain('statics: [\'lang\', \'en\']');
+    expect(server).toContain('import { _translate } from \'@xaendar/i18n\';');
+    expect(server).toContain('_ssrAttribute(\'title\', _translate(\'hint\', \'It\\\'s <new>\'))');
+  });
+
+  it('compiles the content of an element, a @plural and a @select as without options', async () => {
+    const template = '<h1 i18n="@@a">Hello, { name() }! <b>x</b></h1>@plural (count(), \'@@b\') { @one { One } @other { Many } }@select (gender(), \'@@c\') { @case (\'f\') { She } @other { They } }';
+    const runtime = await build(template, RUNTIME);
+    const plain = await build(template);
+
+    expect(runtime.diagnostics).toEqual([]);
+    expect(runtime.client).toBe(plain.client);
+    expect(runtime.server).toBe(plain.server);
+  });
+
+  it('checks every message against every catalog, the ones that keep their text too', async () => {
+    const template = '<h1 i18n="@@a" i18n.title="@@t" title="Hi">Hello, { name() }!</h1>';
+    const catalogs = { it: { a: 'Ciao, {name}!', t: 'Ciao' }, fr: { a: 'Salut, {name}!' } };
+
+    const { diagnostics } = await build(template, { ...RUNTIME, catalogs });
+    expect(diagnostics.map(({ message }) => message)).toEqual([expect.stringContaining('No translation of the message "t" in the catalog of "fr": its text stays the one of the template')]);
+
+    const failing = await build(template, { ...RUNTIME, catalogs, missing: 'error' });
+    expect(failing.client).toBeUndefined();
+    expect(failing.diagnostics[0].message).toContain('No translation of the message "t" in the catalog of "fr"');
+
+    const invalid = await build(template, { ...RUNTIME, catalogs: { it: { a: 'Ciao, {nome}!', t: 'Ciao' } } });
+    expect(invalid.client).toBeUndefined();
+    expect(invalid.diagnostics[0].message).toContain('is not valid');
+  });
+
+  it('gives a component its input, and an input written by its attribute through it', () => {
+    const [element] = transformed('<x-card i18n.label="@@l" label="Hi"></x-card>', { mode: 'runtime', sourceLocale: 'en' }) as [ElementNode];
+
+    expect(element.attributes.find(({ name }) => name === 'label')!.value).toMatchObject({ type: ASTNodeType.Interpolation, replacesText: true });
+  });
+});

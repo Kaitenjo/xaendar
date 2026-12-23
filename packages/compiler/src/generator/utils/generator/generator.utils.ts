@@ -2,6 +2,7 @@ import { slice } from '@xaendar/common';
 import { Dictionary } from '@xaendar/types';
 import globals from 'globals';
 import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isIdentifier, isNonNullExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTaggedTemplateExpression, isTypeNode, Node, SyntaxKind } from 'typescript';
+import { getRuntimeHelper } from '../../../extension/utils/runtime-call/runtime-call.utils';
 import type { CompilerContext } from '../../../models/compiler-context/compiler-context.model';
 import { ElementNode } from '../../../parser/types/nodes/element-node.type';
 import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
@@ -253,6 +254,13 @@ function getKind(name: string, generatorContext: CompilerContext): IdentifierKin
  */
 function emitResolvedNode(node: Node, parent: Node, generatorContext: CompilerContext, options: Required<ResolveExpressionOptions>): EmittedNode {
   const span = getTemplateSpan(node);
+
+  // The function of a module an extension calls is itself, whatever the scopes and the component name alike
+  const helper = isIdentifier(node) ? getRuntimeHelper(node) : undefined;
+  if (helper) {
+    generatorContext.addRuntimeHelper(helper);
+    return { expression: helper.name, reactive: true, segments: [] };
+  }
 
   // Leaf Identifier that needs resolution
   if (isIdentifier(node) && needsResolution(node, parent, generatorContext, options)) {
@@ -566,7 +574,8 @@ function writeOnOneLine(text: string): string {
  * access expression, and it is not a global/builtin identifier. A local identifier
  * (class member, inherited ones included, or element ref) named like a global
  * shadows it, and so does a name the template imports: the global stays reachable as `window.name` or `globalThis.name`.
- * A global of the browser is resolved too when the options read it through `browserGlobals`.
+ * A global of the browser is resolved too when the options read it through `browserGlobals`, and the function of a module
+ * an extension calls (see `createRuntimeCall`) always is, so that its import is recorded.
  *
  * @param node - The identifier.
  * @param parent - The parent of the identifier.
@@ -575,6 +584,10 @@ function writeOnOneLine(text: string): string {
  * @returns Whether the identifier is resolved.
  */
 function needsResolution(node: Identifier, parent: Node, generatorContext: CompilerContext, options: Required<ResolveExpressionOptions>): boolean {
+  if (getRuntimeHelper(node)) {
+    return true;
+  }
+
   const { text } = node;
   const isLocal = generatorContext.hasSignalField(text)
     || generatorContext.hasShadowingMember(text)

@@ -32,3 +32,40 @@ describe('readCatalogOptions', () => {
     expect(() => readCatalogOptions({ locale: 'it', catalogs: {} })).toThrow('@xaendar/i18n reads no option "catalogs": its options are locale, catalog, missing');
   });
 });
+
+describe('readCatalogOptions with the mode of a build holding every locale', () => {
+  const RUNTIME = { mode: 'runtime', sourceLocale: 'en' };
+
+  it('reads the source locale, the catalogs and what to do with a missing translation', () => {
+    const catalogs = { it: { a: 'b' }, 'pt-BR': {} };
+
+    expect(readCatalogOptions({ ...RUNTIME, catalogs, missing: 'error' })).toEqual({ ...RUNTIME, catalogs, missing: 'error' });
+    expect(readCatalogOptions(RUNTIME)).toEqual({ ...RUNTIME, catalogs: undefined, missing: undefined });
+  });
+
+  it.each(['build', '', null, 1])('rejects the mode %j, telling how both builds are written', mode => {
+    expect(() => readCatalogOptions({ mode, locale: 'it' })).toThrow('The mode of @xaendar/i18n is \'runtime\', for a build holding every locale, as in { mode: \'runtime\', sourceLocale: \'en\'');
+  });
+
+  it('rejects a source locale that is missing or no tag', () => {
+    expect(() => readCatalogOptions({ mode: 'runtime' })).toThrow('The sourceLocale of @xaendar/i18n is a BCP 47 tag, a text such as \'it\' or \'pt-BR\': none is given, write { mode: \'runtime\'');
+    expect(() => readCatalogOptions({ mode: 'runtime', sourceLocale: 'e n' })).toThrow('"e n" is not one');
+  });
+
+  it('rejects catalogs that are not held by locale', () => {
+    for (const catalogs of [null, 'x', ['a'], 1]) {
+      expect(() => readCatalogOptions({ ...RUNTIME, catalogs })).toThrow('The catalogs of @xaendar/i18n are an object holding, by locale, the translation of each message by its id: write');
+    }
+
+    for (const catalogs of [{ it: {}, 'i t': {} }, { it: {}, 'i t': 'x' }]) {
+      expect(() => readCatalogOptions({ ...RUNTIME, catalogs })).toThrow('which the one of "i t" is not');
+    }
+
+    expect(() => readCatalogOptions({ ...RUNTIME, catalogs: { it: 'Ciao' } })).toThrow('which the one of "it" is not');
+  });
+
+  it('rejects another way of treating a missing translation, and the options of a build in one locale', () => {
+    expect(() => readCatalogOptions({ ...RUNTIME, missing: 'fail' })).toThrow('The missing option of @xaendar/i18n is one of \'error\', \'warning\', \'ignore\', as in { mode: \'runtime\'');
+    expect(() => readCatalogOptions({ ...RUNTIME, locale: 'it' })).toThrow('@xaendar/i18n reads no option "locale": its options are mode, sourceLocale, catalogs, missing');
+  });
+});

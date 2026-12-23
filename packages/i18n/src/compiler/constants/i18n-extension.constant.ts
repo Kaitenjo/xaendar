@@ -37,7 +37,8 @@ const PLURAL_CATEGORY_IMPORT = { module: '@xaendar/i18n', names: ['pluralCategor
  *
  * `extractMessages` reads the messages of the templates it parsed, and `extractCodeMessages` the ones of the modules that
  * write them with `msg`. A compilation given the options of the extension (`I18nCatalogOptions`) writes them as its catalog
- * translates them, in the templates (`transform`) and in the modules of the project (`transformModule`).
+ * translates them, in the templates (`transform`) and in the modules of the project (`transformModule`), or, with
+ * `mode: 'runtime'`, as lookups in the catalog of the `locale` signal.
  */
 export const i18nExtension = defineExtension({
   name: I18N_EXTENSION_NAME,

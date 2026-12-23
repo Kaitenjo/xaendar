@@ -32,6 +32,11 @@ export type ServerTryBlock = {
  */
 export type ServerRuntime = _ComponentRuntime & {
   /**
+   * The locale of the page (`RenderOptions.locale`), read from here where the runtime of the server has no
+   * `AsyncLocalStorage` (see `runInLocale`): `undefined` for a page given none.
+   */
+  locale?: string;
+  /**
    * Constructs a component without rendering it, its inputs set once: the server writes HTML once and has no document
    * to append it to.
    */

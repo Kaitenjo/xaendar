@@ -1,0 +1,28 @@
+import type { MissingTranslation } from './missing-translation.type';
+
+/**
+ * The options of the extension of `@xaendar/i18n` for a build holding every locale in one bundle: a message is compiled
+ * into the lookup of its translation in the catalog of the `locale` signal, which `startI18n` and `setLocale` load.
+ */
+export type I18nRuntimeModeOptions = {
+  /**
+   * Discriminant telling a build holding every locale.
+   */
+  readonly mode: 'runtime';
+  /**
+   * The locale the messages are written in, a BCP 47 tag (`en`): their texts stay in the code, shown in that locale and for
+   * a message without translation.
+   */
+  readonly sourceLocale: string;
+  /**
+   * The translations of each other locale, by id of message, in the format of the catalogs: only checked against the
+   * messages the compilation reads, never written in the code, which reads the compiled ones (see `compileCatalog`).
+   * Without it nothing is checked.
+   */
+  readonly catalogs?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /**
+   * What a message one of the catalogs has no translation for does, as in a build in one locale: it shows the text of the
+   * source in that locale. A translation that is not valid is always an error. Defaults to `'warning'`.
+   */
+  readonly missing?: MissingTranslation;
+};

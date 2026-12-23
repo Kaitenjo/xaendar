@@ -20,6 +20,19 @@ export type RenderOptions = {
    */
   readonly request?: Request;
   /**
+   * The locale of the page, a BCP 47 tag (`it`, `pt-BR`), for an application holding every language in one bundle: `locale`
+   * of `@xaendar/i18n` gives it to everything run for this page, its guards, its resources and its components, also after an
+   * `await`, whatever the locale of the pages rendered at the same time, chosen among the ones of the application. The
+   * `lang` and the `dir` of the page are the ones of the locale too, unless its code sets others.
+   *
+   * Give one the application has, as `negotiateLocale` of `@xaendar/common` does: it is what the `lang` says.
+   *
+   * After an `await` it is read with the `AsyncLocalStorage` of `node:async_hooks`, which `process.getBuiltinModule` gives.
+   * On a runtime without it, only the code the renderer runs reads the locale (the components, up to their first
+   * `await`), and what goes on after an `await` reads the one of the server.
+   */
+  readonly locale?: string;
+  /**
    * The transfer state of the page: values the server gives the browser, by key, such as the data the entry fetched to
    * render the page, so that the browser starts from them without fetching them again. The components read them with
    * `getTransferState(key)` on both sides. They are written into the page as JSON, which carries `undefined`, `NaN`,

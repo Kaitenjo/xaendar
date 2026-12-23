@@ -1,9 +1,13 @@
 /**
- * The `i18n` option of the plugin: the templates are compiled in one locale, every message they mark written as the
+ * The `i18n` option of the plugin for a build in one locale: the templates are compiled in one locale, every message they mark written as the
  * catalog translates it (the options of the compiler extension of `@xaendar/i18n`, `I18nCatalogOptions` of
- * `@xaendar/i18n/compiler`, given as they are). One build is one locale.
+ * `@xaendar/i18n/compiler`, given as they are). One build is one locale; `I18nRuntimeOptions` is a build holding every one.
  */
 export type I18nBuildOptions = {
+  /**
+   * Left out: a build in one locale is the default.
+   */
+  readonly mode?: undefined;
   /**
    * The locale of the build, a BCP 47 tag (`it`, `pt-BR`): the one the `@plural` blocks select the category of a number in.
    */

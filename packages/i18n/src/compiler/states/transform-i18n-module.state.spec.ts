@@ -293,3 +293,60 @@ describe('transformI18nModule', () => {
     });
   });
 });
+
+describe('the transform of the messages of code for a build holding every locale', () => {
+  const RUNTIME = { mode: 'runtime', sourceLocale: 'en' };
+  const HELPER = '\nimport { _translateExact } from "@xaendar/i18n";\n';
+
+  it('writes the call looking the message up, with its text and its interpolations, the import at the end of the module', () => {
+    const { result, warnings } = transform(`${IMPORT}const hi = (name) => msg({ id: 'hi' })\`Hello, \${name}!\`;\nconst save = () => msg({ id: 'save' })\`Save\`;`, RUNTIME);
+
+    expect(result!.code).toBe(`${IMPORT}const hi = (name) => _translateExact("hi", ["Hello, ",["name"],"!"], [name]);\nconst save = () => _translateExact("save", "Save");${HELPER}`);
+    expect(warnings).toEqual([]);
+  });
+
+  it('gives each interpolation once, in the order they are written, a repeated one and a list too', () => {
+    const { result } = transform(`${IMPORT}const f = () => msg({ id: 'a' })\`\${next()} \${next()} \${a, b}\`;`, RUNTIME);
+
+    expect(result!.code).toContain('[["next"]," ",["next"]," ",["INTERPOLATION"]], [next(), next(), (a, b)])');
+  });
+
+  it('keeps the whitespace and the escapes of the text as the code writes them', () => {
+    expect(transform(`${IMPORT}const f = () => msg({ id: 'a' })\`  It\\'s {here}\\n \`;`, RUNTIME).result!.code).toContain('_translateExact("a", "  It\'s {here}\\n ")');
+  });
+
+  it('names the import with a name the module has not', () => {
+    const { result } = transform(`${IMPORT}const _translateExact = 1, __translateExact = 2;\nconst f = () => msg({ id: 'a' })\`Save\`;`, RUNTIME);
+
+    expect(result!.code).toContain('___translateExact("a", "Save")');
+    expect(result!.code).toContain('import { _translateExact as ___translateExact } from "@xaendar/i18n";');
+  });
+
+  it('maps the code after a message to where it was written', () => {
+    const code = `${IMPORT}const f = () => msg({ id: 'a' })\`Save\`; const after = 1;`;
+    const { result } = transform(code, RUNTIME);
+
+    expect(original(result!.map!, result!.code, 'after')).toEqual({ line: 1, column: code.split('\n')[1].indexOf('after') });
+  });
+
+  it('warns of a message evaluated once when the module is loaded, at its span, and writes its lookup all the same', () => {
+    const code = `${IMPORT}const title = msg({ id: 'a' })\`Title\`;`;
+    const { result, warnings } = transform(code, RUNTIME);
+
+    expect(result!.code).toContain('const title = _translateExact("a", "Title");');
+    expect(warnings).toEqual([{ message: expect.stringContaining('This msg is evaluated once, when its module is loaded') as string, span: { start: code.indexOf('msg({'), end: code.length - 1 } }]);
+  });
+
+  it('checks each message against every catalog', () => {
+    const code = `${IMPORT}const f = (name) => msg({ id: 'a' })\`Hello, \${name}!\`;`;
+
+    expect(transform(code, { ...RUNTIME, catalogs: { it: { a: 'Ciao, {name}!' }, fr: {} } }).warnings.map(({ message }) => message)).toEqual([expect.stringContaining('No translation of the message "a" in the catalog of "fr": its text stays the one of the code')]);
+    expect(() => transform(code, { ...RUNTIME, catalogs: { fr: {} }, missing: 'error' })).toThrow('in the catalog of "fr"');
+    expect(() => transform(code, { ...RUNTIME, catalogs: { fr: { a: 'Salut, {nom}' } } })).toThrow('is not valid');
+  });
+
+  it('leaves a module without messages alone', () => {
+    expect(transform(`${IMPORT}const a = 1;`, RUNTIME).result).toBeUndefined();
+    expect(transform('const a = 1;', RUNTIME).result).toBeUndefined();
+  });
+});

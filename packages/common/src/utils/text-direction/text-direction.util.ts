@@ -3,13 +3,13 @@
  * (`Intl.Locale.prototype.getTextInfo`) is asked about: Arabic, Hebrew, Persian, Urdu, Pashto, Sindhi, Yiddish,
  * Dhivehi, Kurdish and Central Kurdish.
  */
-const RTL_LANGUAGES: ReadonlySet<string> = new Set(['ar', 'he', 'fa', 'ur', 'ps', 'sd', 'yi', 'dv', 'ku', 'ckb']);
+const RTL_LANGUAGES: ReadonlySet<string> = /* @__PURE__ */ new Set(['ar', 'he', 'fa', 'ur', 'ps', 'sd', 'yi', 'dv', 'ku', 'ckb']);
 
 /**
  * The scripts written from right to left: Arabic, Hebrew, Thaana, N'Ko and Syriac. A tag naming a script is read by it,
  * whatever its language (`ur-Latn` is left to right, `az-Arab` right to left).
  */
-const RTL_SCRIPTS: ReadonlySet<string> = new Set(['Arab', 'Hebr', 'Thaa', 'Nkoo', 'Syrc']);
+const RTL_SCRIPTS: ReadonlySet<string> = /* @__PURE__ */ new Set(['Arab', 'Hebr', 'Thaa', 'Nkoo', 'Syrc']);
 
 /**
  * What `Intl.Locale` gives of the direction of the text of a locale, in the form of the runtime: a `getTextInfo()`

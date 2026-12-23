@@ -24,4 +24,9 @@ export type CodeMessageSite = {
    * it starts with a backtick or a parenthesis, which would go on the statement before it when this one ends without `;`.
    */
   readonly startsStatement: boolean;
+  /**
+   * Set when the expression is evaluated once, when its module is loaded: out of any function, method and accessor, and of
+   * the initializer of a field of an instance. A static field and a static block are evaluated then.
+   */
+  readonly runsAtLoad?: true;
 };

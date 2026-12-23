@@ -1,10 +1,14 @@
 import { toKebabCase } from '@xaendar/common';
-import { INTERNAL_ATTRIBUTE_INPUTS } from '../../costants';
+import { COMPONENT, INTERNAL_ATTRIBUTE_INPUTS } from '../../costants';
+import { _bindSite } from '../../signals/effect/effect';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import type { SettableInputSignal } from '../../signals/types/settable-input-signal.type';
+import { untracked } from '../../signals/untracked';
+import type { _Context } from '../../types/context.type';
 import type { AttributeChangedCallback } from '../../types/property/attribute-changed-callback.type';
 import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
 import type { AttributeInput } from '../../types/property/attribute-input.type';
+import type { TemplateExpression } from '../../types/template-expression.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { _attributeValue } from '../write-attribute/write-attribute.util';
@@ -121,8 +125,46 @@ export function _applyAttributeInputs(klass: object): void {
  * @param attribute - The attribute, by its name, and the text of the template.
  */
 export function _setAttributeInput(_context: unknown, element: Element, attribute: RenderElementAttribute): void {
-  const { name, value } = attribute;
-  element.getAttribute(name) === value ? writeAttributeInput(element, name, value) : element.setAttribute(name, value as string);
+  writeInputText(element, attribute.name, attribute.value as string);
+}
+
+/**
+ * Writes into an input an attribute writes the text an expression gives, as {@link _setAttributeInput} does a static one,
+ * once: what an extension of the compiler puts in place of the text of a template, on the server, which reads every value
+ * once. It is the callback of the binding of {@link _setReactiveAttributeInput} too.
+ *
+ * @param context - The current template execution scope, which the expression reads.
+ * @param element - The element of the component.
+ * @param attribute - The attribute, by its name, and the expression of its text.
+ */
+export function _setExpressionAttributeInput(context: _Context, element: Element, attribute: RenderElementAttribute): void {
+  const text = String((attribute.value as TemplateExpression<unknown>).call(context[COMPONENT], context));
+  // Untracked: an input reflected on its attribute is read to tell its own reflection, which must not run the binding again
+  untracked(() => writeInputText(element, attribute.name, text));
+}
+
+/**
+ * Writes into an input an attribute writes the text an expression gives (see {@link _setExpressionAttributeInput}), again
+ * whenever a signal or a variable of the template it reads changes: a text a catalog translates, when the locale changes.
+ *
+ * @param context - The current template execution scope, which the expression reads and which disposes the binding.
+ * @param target - The element of the component.
+ * @param attribute - The attribute, by its name, the expression of its text, and the variables of the template it reads.
+ */
+export function _setReactiveAttributeInput(context: _Context, target: Element, attribute: RenderElementAttribute): void {
+  _bindSite(context, attribute, target, _setExpressionAttributeInput);
+}
+
+/**
+ * Writes a text into the attribute of an input: the attribute, whose change the component converts, or the input straight
+ * away when the attribute holds the text already (see {@link _setAttributeInput}).
+ *
+ * @param element - The element of the component.
+ * @param name - The name of the attribute.
+ * @param text - The text.
+ */
+function writeInputText(element: Element, name: string, text: string): void {
+  element.getAttribute(name) === text ? writeAttributeInput(element, name, text) : element.setAttribute(name, text);
 }
 
 /**

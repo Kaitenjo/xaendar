@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { loadSignals } from '@xaendar/signals';
 import { describe, expect, it, vi } from 'vitest';
-import { INTERNAL_ATTRIBUTE_INPUTS } from '../../costants';
+import { COMPONENT, INTERNAL_ATTRIBUTE_INPUTS } from '../../costants';
 import { input } from '../../signals/input/input';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
+import { signal } from '../../signals/signal/signal';
 import type { InputSignal } from '../../signals/types/input-signal.type';
+import type { _Context } from '../../types/context.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
-import { _applyAttributeInputs, _removeAttributeInput, _setAttributeInput, attributeNameOf, registerAttributeInput, toBooleanInput, toNumberInput, toStringInput } from './attribute-inputs.util';
+import { _applyAttributeInputs, _removeAttributeInput, _setAttributeInput, _setExpressionAttributeInput, _setReactiveAttributeInput, attributeNameOf, registerAttributeInput, toBooleanInput, toNumberInput, toStringInput } from './attribute-inputs.util';
 
 loadSignals();
 
@@ -191,5 +193,60 @@ describe('_setAttributeInput and _removeAttributeInput', () => {
     _removeAttributeInput(null, element, { name: 'size', value: '3' } as never);
     expect(element.hasAttribute('size')).toBe(false);
     expect(element.size()).toBe(0);
+  });
+});
+
+describe('_setExpressionAttributeInput and _setReactiveAttributeInput', () => {
+  const flush = () => new Promise<void>(resolve => setTimeout(resolve));
+
+  /**
+   * A scope of a template, whose component is `component`.
+   */
+  const scopeOf = (component: object) => {
+    const scope = new Array<unknown>(8);
+    scope[COMPONENT] = component;
+    return scope as unknown as _Context;
+  };
+
+  it('writes the text of the expression into the attribute, which the component converts, once', () => {
+    const { name } = define({ size: 0 }, { size: { property: 'size' } });
+    const element = document.createElement(name) as Element;
+    const component = { text: '3' };
+
+    _setExpressionAttributeInput(scopeOf(component), element, { name: 'size', value: function (this: typeof component) { return this.text; } } as never);
+    expect(element.getAttribute('size')).toBe('3');
+    expect(element.size()).toBe(3);
+  });
+
+  it('writes it again when a signal it reads changes, never when the input does, which the component may write', async () => {
+    const { name } = define({ label: '' }, { label: { property: 'label', reflects: true } });
+    const element = document.createElement(name) as Element;
+    const text = signal('Hello');
+    const read = vi.fn(() => text());
+
+    _setReactiveAttributeInput(scopeOf({}), element, { name: 'label', value: read } as never);
+    expect(element.label()).toBe('Hello');
+
+    (element.label as unknown as { set(value: unknown, symbol: symbol): void }).set('Mine', INPUT_SIGNAL_SET_SYMBOL);
+    await flush();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(element.label()).toBe('Mine');
+
+    text.set('Ciao');
+    await flush();
+    expect(element.getAttribute('label')).toBe('Ciao');
+    expect(element.label()).toBe('Ciao');
+  });
+
+  it('does not write the attribute the server wrote, whose text goes into the input straight away', () => {
+    const { name } = define({ label: '' }, { label: { property: 'label' } });
+    const element = document.createElement(name) as Element;
+    element.setAttribute('label', 'Ciao');
+    (element.label as unknown as { set(value: unknown, symbol: symbol): void }).set('', INPUT_SIGNAL_SET_SYMBOL);
+    const write = vi.spyOn(element, 'setAttribute');
+
+    _setReactiveAttributeInput(scopeOf({}), element, { name: 'label', value: () => 'Ciao' } as never);
+    expect(write).not.toHaveBeenCalled();
+    expect(element.label()).toBe('Ciao');
   });
 });

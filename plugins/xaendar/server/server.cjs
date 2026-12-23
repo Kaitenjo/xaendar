@@ -20204,7 +20204,7 @@ function getWellformedEdit(textEdit) {
 }
 
 // ../packages/language-server/src/lib/server/server.ts
-var import_node47 = __toESM(require_main3(), 1);
+var import_node48 = __toESM(require_main3(), 1);
 
 // ../packages/common/src/utils/case/case.util.ts
 function toKebabCase(str) {
@@ -20222,6 +20222,45 @@ function slice(value, start, end) {
 // ../packages/compiler/src/generator/utils/generator/generator.utils.ts
 var import_globals = __toESM(require_globals2(), 1);
 var import_typescript4 = __toESM(require_typescript(), 1);
+
+// ../packages/compiler/src/parser/types/node.enum.ts
+var ASTNodeType = /* @__PURE__ */ ((ASTNodeType2) => {
+  ASTNodeType2[ASTNodeType2["Element"] = 0] = "Element";
+  ASTNodeType2[ASTNodeType2["Attribute"] = 1] = "Attribute";
+  ASTNodeType2[ASTNodeType2["Event"] = 2] = "Event";
+  ASTNodeType2[ASTNodeType2["Text"] = 3] = "Text";
+  ASTNodeType2[ASTNodeType2["Interpolation"] = 4] = "Interpolation";
+  ASTNodeType2[ASTNodeType2["If"] = 5] = "If";
+  ASTNodeType2[ASTNodeType2["Else"] = 6] = "Else";
+  ASTNodeType2[ASTNodeType2["ElseIf"] = 7] = "ElseIf";
+  ASTNodeType2[ASTNodeType2["For"] = 8] = "For";
+  ASTNodeType2[ASTNodeType2["Switch"] = 9] = "Switch";
+  ASTNodeType2[ASTNodeType2["Case"] = 10] = "Case";
+  ASTNodeType2[ASTNodeType2["Import"] = 11] = "Import";
+  ASTNodeType2[ASTNodeType2["IfBinding"] = 12] = "IfBinding";
+  ASTNodeType2[ASTNodeType2["SwitchBinding"] = 13] = "SwitchBinding";
+  ASTNodeType2[ASTNodeType2["ConditionalBindingBranch"] = 14] = "ConditionalBindingBranch";
+  ASTNodeType2[ASTNodeType2["Directive"] = 15] = "Directive";
+  ASTNodeType2[ASTNodeType2["StructuralDirective"] = 16] = "StructuralDirective";
+  ASTNodeType2[ASTNodeType2["Template"] = 17] = "Template";
+  ASTNodeType2[ASTNodeType2["Render"] = 18] = "Render";
+  ASTNodeType2[ASTNodeType2["Let"] = 19] = "Let";
+  ASTNodeType2[ASTNodeType2["ClassBinding"] = 20] = "ClassBinding";
+  ASTNodeType2[ASTNodeType2["PartBinding"] = 21] = "PartBinding";
+  ASTNodeType2[ASTNodeType2["Hydrate"] = 22] = "Hydrate";
+  ASTNodeType2[ASTNodeType2["Client"] = 23] = "Client";
+  ASTNodeType2[ASTNodeType2["Placeholder"] = 24] = "Placeholder";
+  ASTNodeType2[ASTNodeType2["Try"] = 25] = "Try";
+  ASTNodeType2[ASTNodeType2["Catch"] = 26] = "Catch";
+  ASTNodeType2[ASTNodeType2["Defer"] = 27] = "Defer";
+  ASTNodeType2[ASTNodeType2["Loading"] = 28] = "Loading";
+  ASTNodeType2[ASTNodeType2["Error"] = 29] = "Error";
+  ASTNodeType2[ASTNodeType2["Empty"] = 30] = "Empty";
+  ASTNodeType2[ASTNodeType2["StyleBinding"] = 31] = "StyleBinding";
+  ASTNodeType2[ASTNodeType2["Await"] = 32] = "Await";
+  ASTNodeType2[ASTNodeType2["Extension"] = 33] = "Extension";
+  return ASTNodeType2;
+})(ASTNodeType || {});
 
 // ../packages/compiler/src/parser/utils/expression-validator/expression-validator.ts
 var import_typescript2 = __toESM(require_typescript(), 1);
@@ -20589,6 +20628,12 @@ function buildDisallowedMessage(node) {
   }
 }
 
+// ../packages/compiler/src/extension/utils/runtime-call/runtime-call.utils.ts
+var RUNTIME_HELPERS = /* @__PURE__ */ new WeakMap();
+function getRuntimeHelper(identifier) {
+  return RUNTIME_HELPERS.get(identifier);
+}
+
 // ../packages/compiler/src/utils/expression-reads/expression-reads.utils.ts
 var import_typescript3 = __toESM(require_typescript(), 1);
 function collectReads(expression) {
@@ -20668,6 +20713,11 @@ function getKind(name, generatorContext) {
 }
 function emitResolvedNode(node, parent, generatorContext, options) {
   const span = getTemplateSpan(node);
+  const helper = (0, import_typescript4.isIdentifier)(node) ? getRuntimeHelper(node) : void 0;
+  if (helper) {
+    generatorContext.addRuntimeHelper(helper);
+    return { expression: helper.name, reactive: true, segments: [] };
+  }
   if ((0, import_typescript4.isIdentifier)(node) && needsResolution(node, parent, generatorContext, options)) {
     const text = node.text;
     generatorContext.assertSingleTemplate(text, span);
@@ -20805,6 +20855,9 @@ function writeOnOneLine(text) {
   });
 }
 function needsResolution(node, parent, generatorContext, options) {
+  if (getRuntimeHelper(node)) {
+    return true;
+  }
   const { text } = node;
   const isLocal = generatorContext.hasSignalField(text) || generatorContext.hasShadowingMember(text) || generatorContext.hasUnresolvableIdentifier(text) || generatorContext.hasIdentifier(text) || !!generatorContext.getImportedIdentifier(text);
   const isBrowserGlobal = !!options.browserGlobals && BROWSER_GLOBAL_IDENTIFIERS.has(text);
@@ -20846,45 +20899,6 @@ function mapDefaultOptions(options) {
 function isConstantExpression(expression) {
   return !collectReads(expression).length;
 }
-
-// ../packages/compiler/src/parser/types/node.enum.ts
-var ASTNodeType = /* @__PURE__ */ ((ASTNodeType2) => {
-  ASTNodeType2[ASTNodeType2["Element"] = 0] = "Element";
-  ASTNodeType2[ASTNodeType2["Attribute"] = 1] = "Attribute";
-  ASTNodeType2[ASTNodeType2["Event"] = 2] = "Event";
-  ASTNodeType2[ASTNodeType2["Text"] = 3] = "Text";
-  ASTNodeType2[ASTNodeType2["Interpolation"] = 4] = "Interpolation";
-  ASTNodeType2[ASTNodeType2["If"] = 5] = "If";
-  ASTNodeType2[ASTNodeType2["Else"] = 6] = "Else";
-  ASTNodeType2[ASTNodeType2["ElseIf"] = 7] = "ElseIf";
-  ASTNodeType2[ASTNodeType2["For"] = 8] = "For";
-  ASTNodeType2[ASTNodeType2["Switch"] = 9] = "Switch";
-  ASTNodeType2[ASTNodeType2["Case"] = 10] = "Case";
-  ASTNodeType2[ASTNodeType2["Import"] = 11] = "Import";
-  ASTNodeType2[ASTNodeType2["IfBinding"] = 12] = "IfBinding";
-  ASTNodeType2[ASTNodeType2["SwitchBinding"] = 13] = "SwitchBinding";
-  ASTNodeType2[ASTNodeType2["ConditionalBindingBranch"] = 14] = "ConditionalBindingBranch";
-  ASTNodeType2[ASTNodeType2["Directive"] = 15] = "Directive";
-  ASTNodeType2[ASTNodeType2["StructuralDirective"] = 16] = "StructuralDirective";
-  ASTNodeType2[ASTNodeType2["Template"] = 17] = "Template";
-  ASTNodeType2[ASTNodeType2["Render"] = 18] = "Render";
-  ASTNodeType2[ASTNodeType2["Let"] = 19] = "Let";
-  ASTNodeType2[ASTNodeType2["ClassBinding"] = 20] = "ClassBinding";
-  ASTNodeType2[ASTNodeType2["PartBinding"] = 21] = "PartBinding";
-  ASTNodeType2[ASTNodeType2["Hydrate"] = 22] = "Hydrate";
-  ASTNodeType2[ASTNodeType2["Client"] = 23] = "Client";
-  ASTNodeType2[ASTNodeType2["Placeholder"] = 24] = "Placeholder";
-  ASTNodeType2[ASTNodeType2["Try"] = 25] = "Try";
-  ASTNodeType2[ASTNodeType2["Catch"] = 26] = "Catch";
-  ASTNodeType2[ASTNodeType2["Defer"] = 27] = "Defer";
-  ASTNodeType2[ASTNodeType2["Loading"] = 28] = "Loading";
-  ASTNodeType2[ASTNodeType2["Error"] = 29] = "Error";
-  ASTNodeType2[ASTNodeType2["Empty"] = 30] = "Empty";
-  ASTNodeType2[ASTNodeType2["StyleBinding"] = 31] = "StyleBinding";
-  ASTNodeType2[ASTNodeType2["Await"] = 32] = "Await";
-  ASTNodeType2[ASTNodeType2["Extension"] = 33] = "Extension";
-  return ASTNodeType2;
-})(ASTNodeType || {});
 
 // ../packages/compiler/src/extension/utils/node-scopes/node-scopes.utils.ts
 function getNodeScopes(node, registry) {
@@ -22098,6 +22112,11 @@ var CompilerContext = class {
    */
   _unresolvableIdentifiers = /* @__PURE__ */ new Map();
   /**
+   * The names of the functions the code of the template calls, by the module it imports them from, besides the ones every
+   * template imports: held by the root scope (see {@link addRuntimeHelper}).
+   */
+  _runtimeHelpers = /* @__PURE__ */ new Map();
+  /**
    * The extensions of the compilation, set in the root scope.
    */
   _registry;
@@ -22117,6 +22136,15 @@ var CompilerContext = class {
    */
   set registry(value) {
     this._registry = value;
+  }
+  /**
+   * The names of the functions the code of the template calls, by the module it imports them from, in the order they are
+   * first called (see {@link addRuntimeHelper}).
+   *
+   * @returns The names by module: filled in the root scope only.
+   */
+  get runtimeHelpers() {
+    return this._runtimeHelpers;
   }
   /**
    * The number of identifiers declared in this scope taking a slot of its runtime scope, not in its ancestor scopes: the
@@ -22271,6 +22299,21 @@ var CompilerContext = class {
    */
   addImportedIdentifier(name, expression, kind = "value") {
     this._importedIdentifiers.set(name, { expression, kind, used: false });
+  }
+  /**
+   * Registers a function of a module the code of the template calls, which it then imports, besides the ones every template
+   * imports: the one of a call an extension writes (see `createRuntimeCall`), or one only a few templates need.
+   *
+   * @param helper - The function.
+   */
+  addRuntimeHelper(helper) {
+    if (this.parent) {
+      this.parent.addRuntimeHelper(helper);
+      return;
+    }
+    const { module: module2, name } = helper;
+    const names = this._runtimeHelpers.get(module2);
+    names ? names.add(name) : this._runtimeHelpers.set(module2, /* @__PURE__ */ new Set([name]));
   }
   /**
    * Registers a class member named like a global identifier, which it shadows in the template.
@@ -38062,7 +38105,7 @@ var import_typescript47 = __toESM(require_typescript(), 1);
 var import_promises = require("fs/promises");
 var import_node_path17 = require("path");
 var import_node_url2 = require("url");
-var import_node46 = __toESM(require_main3(), 1);
+var import_node47 = __toESM(require_main3(), 1);
 
 // ../packages/language-server/src/lib/project-extensions/project-extensions.ts
 var import_node_path15 = require("path");
@@ -38330,7 +38373,7 @@ var Debouncer = class {
 
 // ../packages/language-server/src/lib/utils/lsp/lsp.utils.ts
 var import_typescript49 = __toESM(require_typescript(), 1);
-var import_node45 = __toESM(require_main3(), 1);
+var import_node46 = __toESM(require_main3(), 1);
 
 // ../node_modules/vscode-uri/lib/esm/index.mjs
 var t = { 975(t2) {
@@ -38681,13 +38724,13 @@ function getDocument(fileName, getOpenDocument) {
 function toSeverity(category) {
   switch (category) {
     case import_typescript49.DiagnosticCategory.Error:
-      return import_node45.DiagnosticSeverity.Error;
+      return import_node46.DiagnosticSeverity.Error;
     case import_typescript49.DiagnosticCategory.Warning:
-      return import_node45.DiagnosticSeverity.Warning;
+      return import_node46.DiagnosticSeverity.Warning;
     case import_typescript49.DiagnosticCategory.Suggestion:
-      return import_node45.DiagnosticSeverity.Hint;
+      return import_node46.DiagnosticSeverity.Hint;
     default:
-      return import_node45.DiagnosticSeverity.Information;
+      return import_node46.DiagnosticSeverity.Information;
   }
 }
 function toCompletionItemKind(kind) {
@@ -38695,30 +38738,30 @@ function toCompletionItemKind(kind) {
     case import_typescript49.ScriptElementKind.memberVariableElement:
     case import_typescript49.ScriptElementKind.memberGetAccessorElement:
     case import_typescript49.ScriptElementKind.memberSetAccessorElement:
-      return import_node45.CompletionItemKind.Field;
+      return import_node46.CompletionItemKind.Field;
     case import_typescript49.ScriptElementKind.memberFunctionElement:
-      return import_node45.CompletionItemKind.Method;
+      return import_node46.CompletionItemKind.Method;
     case import_typescript49.ScriptElementKind.functionElement:
-      return import_node45.CompletionItemKind.Function;
+      return import_node46.CompletionItemKind.Function;
     case import_typescript49.ScriptElementKind.variableElement:
     case import_typescript49.ScriptElementKind.letElement:
     case import_typescript49.ScriptElementKind.constElement:
-      return import_node45.CompletionItemKind.Variable;
+      return import_node46.CompletionItemKind.Variable;
     case import_typescript49.ScriptElementKind.classElement:
-      return import_node45.CompletionItemKind.Class;
+      return import_node46.CompletionItemKind.Class;
     case import_typescript49.ScriptElementKind.directory:
-      return import_node45.CompletionItemKind.Folder;
+      return import_node46.CompletionItemKind.Folder;
     case import_typescript49.ScriptElementKind.scriptElement:
-      return import_node45.CompletionItemKind.File;
+      return import_node46.CompletionItemKind.File;
     case "event":
-      return import_node45.CompletionItemKind.Event;
+      return import_node46.CompletionItemKind.Event;
     case "component":
-      return import_node45.CompletionItemKind.Class;
+      return import_node46.CompletionItemKind.Class;
     case "directive":
     case import_typescript49.ScriptElementKind.keyword:
-      return import_node45.CompletionItemKind.Keyword;
+      return import_node46.CompletionItemKind.Keyword;
     default:
-      return import_node45.CompletionItemKind.Text;
+      return import_node46.CompletionItemKind.Text;
   }
 }
 
@@ -38731,15 +38774,15 @@ var PROJECT_CONFIG_FILE = /^[jt]sconfig.*\.json$/;
 var DECORATOR_FILE = /\.(html|css|scss|sass|less)$/;
 var WATCHERS = [
   // The client reports a folder created, moved or deleted alone, not the files it holds
-  { globPattern: "**/*", kind: import_node46.WatchKind.Create | import_node46.WatchKind.Delete },
-  { globPattern: "**/*.ts", kind: import_node46.WatchKind.Change },
-  { globPattern: "**/*.{html,css,scss,sass,less}", kind: import_node46.WatchKind.Change },
-  { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: import_node46.WatchKind.Change },
+  { globPattern: "**/*", kind: import_node47.WatchKind.Create | import_node47.WatchKind.Delete },
+  { globPattern: "**/*.ts", kind: import_node47.WatchKind.Change },
+  { globPattern: "**/*.{html,css,scss,sass,less}", kind: import_node47.WatchKind.Change },
+  { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: import_node47.WatchKind.Change },
   // The extensions of the compiler a project depends on
-  { globPattern: "**/package.json", kind: import_node46.WatchKind.Change },
-  { globPattern: "**/package-lock.json", kind: import_node46.WatchKind.Change },
-  { globPattern: "**/tsconfig*.json", kind: import_node46.WatchKind.Change },
-  { globPattern: "**/jsconfig*.json", kind: import_node46.WatchKind.Change }
+  { globPattern: "**/package.json", kind: import_node47.WatchKind.Change },
+  { globPattern: "**/package-lock.json", kind: import_node47.WatchKind.Change },
+  { globPattern: "**/tsconfig*.json", kind: import_node47.WatchKind.Change },
+  { globPattern: "**/jsconfig*.json", kind: import_node47.WatchKind.Change }
 ];
 var VALIDATION_DELAY = 250;
 var DEFAULT_PRINT_WIDTH = 120;
@@ -38852,11 +38895,11 @@ var XaendarLanguageServer = class {
     this._reportsWorkspaceFolders = !!capabilities?.workspace?.workspaceFolders;
     return {
       capabilities: {
-        textDocumentSync: import_node46.TextDocumentSyncKind.Incremental,
+        textDocumentSync: import_node47.TextDocumentSyncKind.Incremental,
         definitionProvider: true,
         hoverProvider: true,
         completionProvider: { triggerCharacters: [".", "(", "<", "@", "*", "/"] },
-        codeActionProvider: { codeActionKinds: [import_node46.CodeActionKind.QuickFix, import_node46.CodeActionKind.SourceOrganizeImports] },
+        codeActionProvider: { codeActionKinds: [import_node47.CodeActionKind.QuickFix, import_node47.CodeActionKind.SourceOrganizeImports] },
         documentFormattingProvider: true,
         semanticTokensProvider: {
           legend: { tokenTypes: [...TEMPLATE_SEMANTIC_TOKEN_TYPES], tokenModifiers: [...TEMPLATE_SEMANTIC_TOKEN_MODIFIERS] },
@@ -38876,7 +38919,7 @@ var XaendarLanguageServer = class {
         this._connection.workspace.onDidChangeWorkspaceFolders((event) => this.onDidChangeWorkspaceFolders(event).catch((error) => this._logError(error)));
       }
       if (this._watchesFiles) {
-        await this._connection.client.register(import_node46.DidChangeWatchedFilesNotification.type, { watchers: WATCHERS });
+        await this._connection.client.register(import_node47.DidChangeWatchedFilesNotification.type, { watchers: WATCHERS });
       }
       await this._registry.build(this._workspaceRoots);
     } finally {
@@ -38989,7 +39032,7 @@ var XaendarLanguageServer = class {
         this._scheduleOpenComponentsValidation();
         continue;
       }
-      if (type === import_node46.FileChangeType.Deleted) {
+      if (type === import_node47.FileChangeType.Deleted) {
         this._registry.remove(fileName);
       }
       await this._onTypeScriptFileChanged(fileName);
@@ -39028,7 +39071,7 @@ var XaendarLanguageServer = class {
     }
     const analysis = await this._getCurrentAnalysis(document2);
     const hover = analysis && getTemplateHover(analysis, document2.offsetAt(position), this._reportExtensionError);
-    return hover ? { contents: { kind: import_node46.MarkupKind.Markdown, value: hover.contents }, range: toRange(document2, hover.span) } : null;
+    return hover ? { contents: { kind: import_node47.MarkupKind.Markdown, value: hover.contents }, range: toRange(document2, hover.span) } : null;
   }
   /**
    * Proposes the changes of the imports of a template: removing the unused import under the cursor (quick fix), and
@@ -39047,19 +39090,19 @@ var XaendarLanguageServer = class {
     const source = document2.getText();
     const analysis = (await this._getAnalysis(document2))?.analysis;
     const actions = new Array();
-    const unused = analysis?.source === source && isWantedKind(import_node46.CodeActionKind.QuickFix, only) ? findUnusedImports(analysis) : void 0;
+    const unused = analysis?.source === source && isWantedKind(import_node47.CodeActionKind.QuickFix, only) ? findUnusedImports(analysis) : void 0;
     if (unused) {
       const [start, end] = [document2.offsetAt(range.start), document2.offsetAt(range.end)];
       for (let i2 = 0; i2 < unused.length; i2++) {
         const change = start <= unused[i2].span.end && end >= unused[i2].span.start ? removeTemplateImport(source, unused[i2]) : void 0;
         if (change) {
-          actions.push({ title: `Remove unused import '${unused[i2].name}'`, kind: import_node46.CodeActionKind.QuickFix, isPreferred: true, edit: { changes: { [document2.uri]: [{ range: toRange(document2, change.span), newText: change.newText }] } } });
+          actions.push({ title: `Remove unused import '${unused[i2].name}'`, kind: import_node47.CodeActionKind.QuickFix, isPreferred: true, edit: { changes: { [document2.uri]: [{ range: toRange(document2, change.span), newText: change.newText }] } } });
         }
       }
     }
-    const organization = isWantedKind(import_node46.CodeActionKind.SourceOrganizeImports, only) ? organizeTemplateImports(source, analysis) : void 0;
+    const organization = isWantedKind(import_node47.CodeActionKind.SourceOrganizeImports, only) ? organizeTemplateImports(source, analysis) : void 0;
     if (organization) {
-      actions.push({ title: "Organize imports", kind: import_node46.CodeActionKind.SourceOrganizeImports, edit: { changes: { [document2.uri]: [{ range: toRange(document2, organization.span), newText: organization.newText }] } } });
+      actions.push({ title: "Organize imports", kind: import_node47.CodeActionKind.SourceOrganizeImports, edit: { changes: { [document2.uri]: [{ range: toRange(document2, organization.span), newText: organization.newText }] } } });
     }
     return actions;
   }
@@ -39105,7 +39148,7 @@ var XaendarLanguageServer = class {
    * @returns The semantic tokens, encoded.
    */
   async onSemanticTokens({ textDocument }) {
-    const builder = new import_node46.SemanticTokensBuilder();
+    const builder = new import_node47.SemanticTokensBuilder();
     const document2 = this._documents.get(textDocument.uri);
     const analysis = document2 && await this._getCurrentAnalysis(document2);
     const tokens = analysis ? getTemplateSemanticTokens(analysis, this._reportExtensionError) : [];
@@ -39188,7 +39231,7 @@ var XaendarLanguageServer = class {
       diagnostics: getTemplateDiagnostics(result, this._reportExtensionError).map(({ span, message, category, code, unnecessary }) => {
         const diagnostic = { range: toRange(document2, span), message, severity: toSeverity(category), code, source: "xaendar" };
         if (unnecessary) {
-          diagnostic.tags = [import_node46.DiagnosticTag.Unnecessary];
+          diagnostic.tags = [import_node47.DiagnosticTag.Unnecessary];
         }
         return diagnostic;
       })
@@ -39212,7 +39255,7 @@ var XaendarLanguageServer = class {
     await this._connection.sendDiagnostics({
       uri,
       version,
-      diagnostics: diagnostics.map(({ span, message, warning }) => ({ range: toRange(document2, span), message, severity: warning ? import_node46.DiagnosticSeverity.Warning : import_node46.DiagnosticSeverity.Error, source: "xaendar" }))
+      diagnostics: diagnostics.map(({ span, message, warning }) => ({ range: toRange(document2, span), message, severity: warning ? import_node47.DiagnosticSeverity.Warning : import_node47.DiagnosticSeverity.Error, source: "xaendar" }))
     });
   }
   /**
@@ -39265,8 +39308,8 @@ var XaendarLanguageServer = class {
       this._watchedExtensionFiles.add(added[i2]);
     }
     try {
-      await this._connection.client.register(import_node46.DidChangeWatchedFilesNotification.type, {
-        watchers: added.map((file) => ({ globPattern: { baseUri: (0, import_node_url2.pathToFileURL)((0, import_node_path17.dirname)(file)).href, pattern: (0, import_node_path17.basename)(file) }, kind: import_node46.WatchKind.Create | import_node46.WatchKind.Change | import_node46.WatchKind.Delete }))
+      await this._connection.client.register(import_node47.DidChangeWatchedFilesNotification.type, {
+        watchers: added.map((file) => ({ globPattern: { baseUri: (0, import_node_url2.pathToFileURL)((0, import_node_path17.dirname)(file)).href, pattern: (0, import_node_path17.basename)(file) }, kind: import_node47.WatchKind.Create | import_node47.WatchKind.Change | import_node47.WatchKind.Delete }))
       });
     } catch (error) {
       this._logError(error);
@@ -39312,7 +39355,7 @@ var XaendarLanguageServer = class {
         item.textEdit = { range: toRange(document2, replacementSpan), newText: snippet ?? name };
       }
       if (snippet) {
-        item.insertTextFormat = import_node46.InsertTextFormat.Snippet;
+        item.insertTextFormat = import_node47.InsertTextFormat.Snippet;
       }
       if (retrigger) {
         item.command = { title: "Suggest", command: "editor.action.triggerSuggest" };
@@ -39373,11 +39416,11 @@ var XaendarLanguageServer = class {
    * @param type - The change.
    */
   async _onFolderChanged(path, type) {
-    if (type === import_node46.FileChangeType.Deleted) {
+    if (type === import_node47.FileChangeType.Deleted) {
       if (this._registry.removeFolder(path)) {
         this._scheduleOpenTemplatesValidation();
       }
-    } else if (type === import_node46.FileChangeType.Created && this._isIndexed(path) && await isDirectory(path)) {
+    } else if (type === import_node47.FileChangeType.Created && this._isIndexed(path) && await isDirectory(path)) {
       await this._registry.indexFolder(path);
       this._scheduleOpenTemplatesValidation();
     }
@@ -39434,7 +39477,7 @@ function isWantedKind(kind, only) {
 }
 
 // ../packages/language-server/src/lib/server/server.ts
-new XaendarLanguageServer((0, import_node47.createConnection)(import_node47.ProposedFeatures.all), new import_node47.TextDocuments(TextDocument)).listen();
+new XaendarLanguageServer((0, import_node48.createConnection)(import_node48.ProposedFeatures.all), new import_node48.TextDocuments(TextDocument)).listen();
 /*! Bundled license information:
 
 is-extglob/index.js:

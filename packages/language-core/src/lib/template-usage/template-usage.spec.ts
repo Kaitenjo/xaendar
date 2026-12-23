@@ -1,4 +1,4 @@
-import { type ComponentMetadata, type ComponentOrDirectiveMetadata, createRegistry, parseTemplate, type SymbolImport } from '@xaendar/compiler';
+import { type ASTNode, type AttributeNode, type ComponentMetadata, type ComponentOrDirectiveMetadata, createRegistry, createRuntimeCall, type ElementNode, parseTemplate, type SymbolImport } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
 import { describe, expect, it } from 'vitest';
 import { getTemplateUsage } from './template-usage';
@@ -187,6 +187,17 @@ describe('getTemplateUsage with extensions', () => {
     it('finds the logic of what the node holds', () => {
       expect(usage('@shout (\'a\') { <b (click)="go()"></b> }').logic).toBe('listens to (click)');
     });
+  });
+
+  it('finds the call of a function an extension writes, which may read a signal, in an attribute or in the content', () => {
+    const nodes = parseTemplate('<p title="a"></p>') as [ElementNode];
+    const [paragraph] = nodes;
+    const call = (args: readonly string[]) => createRuntimeCall({ module: '@acme/texts', name: '_text' }, args, paragraph.span);
+    const withTitle = (value: AttributeNode['value']): ASTNode[] => [{ ...paragraph, attributes: [{ ...paragraph.attributes[0], value }] }];
+
+    expect(getTemplateUsage(nodes, [], [], members, registry).logic).toBeUndefined();
+    expect(getTemplateUsage(withTitle(call(['1'])), [], [], members, registry).logic).toBe('calls _text of @acme/texts, which an extension writes and may read a signal');
+    expect(getTemplateUsage([call([])], [], [], members, registry).logic).toBe('calls _text of @acme/texts, which an extension writes and may read a signal');
   });
 
   describe('the components', () => {

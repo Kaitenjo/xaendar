@@ -33,11 +33,17 @@ function qualityOf(parameters: readonly string[]): number {
  * Finds the locale a language tag asks for among the ones offered: the one written the same, in any case, else the first
  * one of the same language (`pt-PT` is served by `pt-BR`, `pt` by `pt-BR`, `pt-BR` by `pt`).
  *
- * @param tag - The tag a client prefers.
+ * @example
+ * ```ts
+ * matchLocale('it-IT', ['en', 'it']); // 'it'
+ * matchLocale('fr', ['en', 'it']); // undefined
+ * ```
+ *
+ * @param tag - The tag asked for, in any case, with `-` or `_` between its subtags.
  * @param locales - The locales offered.
- * @returns The locale, `undefined` when none is of the language of the tag.
+ * @returns One of `locales`, `undefined` when none is of the language of the tag.
  */
-function findLocale(tag: string, locales: readonly string[]): string | undefined {
+export function matchLocale(tag: string, locales: readonly string[]): string | undefined {
   const lower = tag.toLowerCase().replaceAll('_', '-');
   return locales.find(locale => locale.toLowerCase() === lower) ?? locales.find(locale => languageOf(locale) === languageOf(lower));
 }
@@ -73,7 +79,7 @@ export function negotiateLocale(header: string | undefined, locales: readonly st
     .sort((a, b) => b.quality - a.quality || a.index - b.index);
   for (let i = 0; i < preferences.length; i++) {
     const { tag } = preferences[i];
-    const locale = tag === '*' ? fallback : findLocale(tag, locales);
+    const locale = tag === '*' ? fallback : matchLocale(tag, locales);
     if (locale !== undefined) {
       return locale;
     }

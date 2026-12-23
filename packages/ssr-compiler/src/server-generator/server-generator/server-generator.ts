@@ -1,5 +1,5 @@
 import { indent } from '@xaendar/common';
-import { assertImportableSymbol, ASTNodeType, createRegistry, createScope, declareScope, declareTemplateParameters, formatErrorWithPrefix, GeneratorContext, getRuntimeAlias, getRuntimeImportLines, getTextSeparators, isLastRenderedChild, namesScope, ROOT_NODE, toRuntimeImport, type ASTNode, type ComponentOrDirectiveMetadata, type ContextCache, type ElementNamespace, type ExtensionRegistry, type GeneratorFunctionToProcess, type SymbolImport, type TemplateNode } from '@xaendar/compiler';
+import { assertImportableSymbol, ASTNodeType, createRegistry, createScope, declareScope, declareTemplateParameters, formatErrorWithPrefix, GeneratorContext, getRuntimeAlias, getRuntimeHelperLines, getRuntimeImportLines, getTextSeparators, isLastRenderedChild, namesScope, ROOT_NODE, toRuntimeImport, type ASTNode, type ComponentOrDirectiveMetadata, type ContextCache, type ElementNamespace, type ExtensionRegistry, type GeneratorFunctionToProcess, type SymbolImport, type TemplateNode } from '@xaendar/compiler';
 import { SSR_MARKERS } from '../../costants/ssr-markers.constants';
 import { generateServerAwait } from '../states/generate-server-await/generate-server-await.state';
 import { generateServerClient } from '../states/generate-server-client/generate-server-client.state';
@@ -183,7 +183,7 @@ export class ServerGenerator {
 
       // Only the symbols an expression reads are imported: a type, or a name only a type argument uses, is not a value at runtime
       const symbolImports = symbols.filter(({ local }) => generatorContext.getImportedIdentifier(local)!.used).map(toRuntimeImport);
-      return RUNTIME_IMPORTS.concat(getRuntimeImportLines(this._ast, this._registry, 'server'), symbolImports, generatorContext.constantDeclarations, code).join('\n');
+      return RUNTIME_IMPORTS.concat(getRuntimeImportLines(this._ast, this._registry, 'server'), getRuntimeHelperLines(generatorContext), symbolImports, generatorContext.constantDeclarations, code).join('\n');
     } catch (error) {
       throw formatErrorWithPrefix('Server generator', this._input, error);
     }

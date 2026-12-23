@@ -90,6 +90,8 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
   // The project tsconfig is resolved from the directory Vite is launched from, the one of a library from its folder.
   const tsConfig = loadTsConfig(options.library ? resolve(options.library.root) : process.cwd());
   const libraries = resolveWorkspaceLibraries(options.library ? [options.library] : options.libraries, process.cwd());
+  // A build holding every locale is made for none: only the compiler extension reads its options
+  const localeBuild = options.i18n?.mode === undefined ? options.i18n : undefined;
   let logger: Logger | undefined;
 
   const logError = (error: unknown, prefix: string): void => {
@@ -116,7 +118,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     // The libraries are built with the extensions of the workspace, listed once for all of them
     compilerExtensionNames: options.library?.compilerExtensions ?? options.compilerExtensions ?? [],
     extensionOptions: options.i18n && { [I18N_EXTENSION_NAME]: options.i18n },
-    i18n: options.i18n,
+    i18n: localeBuild,
     staticReport: options.staticReport ?? false,
     setLogger: value => logger = value,
     logInfo: message => (logger ?? console).info(message),
@@ -136,7 +138,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     resolveId: createResolveIdHook(),
     load: createLoadHook(state),
     transform: createTransformHook(state),
-    transformIndexHtml: options.i18n ? createTransformIndexHtmlHook(state) : undefined,
+    transformIndexHtml: localeBuild ? createTransformIndexHtmlHook(state) : undefined,
     buildEnd: createBuildEndHook(state),
     watchChange: createWatchChangeHook(state),
     hotUpdate: createHotUpdateHook(state),

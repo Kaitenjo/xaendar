@@ -1,6 +1,7 @@
 import type { CompileOptions } from '@xaendar/compiler';
 import type { BuildLibraryOptions } from './build-library-options.type';
 import type { I18nBuildOptions } from './i18n-build-options.type';
+import type { I18nRuntimeOptions } from './i18n-runtime-options.type';
 import type { XaendarLibraryOptions } from './xaendar-library-options.type';
 
 /**
@@ -41,8 +42,11 @@ export type XaendarPluginOptions = {
    * `index.html` gets the `lang` and the `dir` of the locale on `<html>` and, when Vite's `base` is not `/`, a
    * `<base href>` (the router reads it), and the code reads the locale of the build (`locale` of `@xaendar/i18n`, the
    * `lang`, `dir` and `base` of the pages the server renders). Defaults to none: the templates keep their own texts.
+   *
+   * With `mode: 'runtime'` (see `I18nRuntimeOptions`) the build holds every locale instead: the messages are looked up while
+   * the application runs, and neither the page nor the code is given a locale.
    */
-  readonly i18n?: I18nBuildOptions;
+  readonly i18n?: I18nBuildOptions | I18nRuntimeOptions;
   /**
    * The stylesheets of the project (`.css`, `.scss`, `.sass` or `.less`), absolute or relative to the root of Vite: every
    * component of the project rendering a template adopts them, in their order, before its own. The components of the

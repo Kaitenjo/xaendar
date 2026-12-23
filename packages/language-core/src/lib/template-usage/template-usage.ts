@@ -1,4 +1,4 @@
-import { type ASTNode, ASTNodeType, type AttributeNode, type CaseNode, createRegistry, getElementSelector, type ComponentMembers, type ComponentMetadata, type ComponentOrDirectiveMetadata, type ConditionalBindingNode, type ElementNode, type ExtensionRegistry, forEachExpressionChild, getForVariables, getNodeScopes, isBrowserOnlyGlobal, type SymbolImport, validateExpression, walkTemplate } from '@xaendar/compiler';
+import { type ASTNode, ASTNodeType, type AttributeNode, type CaseNode, createRegistry, getElementSelector, type ComponentMembers, type ComponentMetadata, type ComponentOrDirectiveMetadata, type ConditionalBindingNode, type ElementNode, type ExtensionRegistry, forEachExpressionChild, getForVariables, getNodeScopes, getRuntimeHelper, isBrowserOnlyGlobal, type SymbolImport, validateExpression, walkTemplate } from '@xaendar/compiler';
 import { type Expression, type Identifier, isCallExpression, isIdentifier, isPropertyAccessExpression, isPropertyAssignment, type Node } from 'typescript';
 import type { ComponentUsage } from '../types/component-usage.type';
 import type { TemplateUsage } from '../types/template-usage.type';
@@ -10,7 +10,8 @@ import type { TemplateUsage } from '../types/template-usage.type';
  * What the analysis cannot prove counts: any call reading a value may read a signal, and so may any variable of the
  * template (the ones of a `@for`, a `@let`, the parameters of a template), whose value may come from one.
  *
- * @param ast - The top-level nodes of the template.
+ * @param ast - The top-level nodes of the template, as its extensions transform them (see `transformTemplate`): what they
+ *   write is what the browser runs.
  * @param metadatas - The metadata of the components and directives the template imports.
  * @param symbols - The other symbols the template imports.
  * @param members - The members of the component that change how its template is compiled.
@@ -122,7 +123,8 @@ function findTemplateLogic(ast: readonly ASTNode[], metadatas: readonly Componen
 }
 
 /**
- * Finds what an expression reads that only the browser knows: a signal of a module, which the rest of the page writes, or
+ * Finds what an expression reads that only the browser knows: a signal of a module, which the rest of the page writes, the
+ * function of a module an extension calls (see `createRuntimeCall`), which may read one, or
  * a global only the browser has, guarded by `typeof` too, since it gives another value there.
  *
  * @param expression - The expression.
@@ -132,8 +134,12 @@ function findTemplateLogic(ast: readonly ASTNode[], metadatas: readonly Componen
  */
 function findExpressionLogic(expression: Expression, reactive: ReadonlySet<string>, isGlobal: (name: string) => boolean): string | undefined {
   let logic: string | undefined;
-  visitReads(expression, ({ text }) => {
-    if (reactive.has(text)) {
+  visitReads(expression, identifier => {
+    const { text } = identifier;
+    const helper = getRuntimeHelper(identifier);
+    if (helper) {
+      logic ??= `calls ${text} of ${helper.module}, which an extension writes and may read a signal`;
+    } else if (reactive.has(text)) {
       logic ??= `reads the signal ${text} of a module`;
     } else if (isBrowserOnlyGlobal(text) && isGlobal(text)) {
       logic ??= `reads the global ${text}`;

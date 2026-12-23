@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getTextDirection } from './text-direction.utils';
+import { getTextDirection } from './text-direction.util';
 
 afterEach(() => vi.unstubAllGlobals());
 

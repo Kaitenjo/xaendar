@@ -5,14 +5,14 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Bundles a module importing the given code of the package as the plugin of `@xaendar/build-tools` bundles an
- * application, without comments, which may name what the code left out.
+ * application (for the browser, unless told), without comments, which may name what the code left out.
  */
-async function bundle(code: string): Promise<string> {
+async function bundle(code: string, server = false): Promise<string> {
   const entry = resolve(import.meta.dirname, 'public-api.ts');
   const output = await build({
     configFile: false,
     logLevel: 'silent',
-    define: { __XAENDAR_SERVER__: 'false', __XAENDAR_HYDRATION__: 'true', __XAENDAR_DEV__: 'false' },
+    define: { __XAENDAR_SERVER__: String(server), __XAENDAR_HYDRATION__: 'true', __XAENDAR_DEV__: 'false' },
     resolve: { tsconfigPaths: true },
     plugins: [{
       name: 'entry',
@@ -82,5 +82,31 @@ describe('the main entry of @xaendar/i18n', () => {
 
     expect([...reached].some(file => file.includes('/compiler/'))).toBe(false);
     expect(reached.size).toBeGreaterThan(5);
+  });
+});
+
+describe('the bundle of an application holding every locale', () => {
+  it('holds nothing of the catalogs for one using only the formatters, or built for one locale', async () => {
+    const formatters = await bundle(`import { formatNumber, locale, setLocale } from '@xaendar/i18n'; console.log(formatNumber(1), locale(), setLocale('it'));`);
+
+    for (const unused of ['_translate', 'LOADED_CATALOGS', 'startI18n', 'sourceLocale', 'documentElement.dir', 'xaendar.locale']) {
+      expect(formatters).not.toContain(unused);
+    }
+  });
+
+  it('holds the lookups its code calls, and no parser of the format of the catalogs', async () => {
+    const code = await bundle(`import { startI18n, _translate } from '@xaendar/i18n'; startI18n({ sourceLocale: 'en', locales: {} }).then(() => console.log(_translate('a', 'A')));`);
+
+    expect(code).toContain('LOADED_CATALOGS');
+    expect(code).not.toContain('_translateExact');
+    expect(code).not.toContain('MessageSyntaxError');
+    // The locale of a request is only for the server
+    expect(code).not.toContain('xaendar.locale');
+  });
+
+  it('holds the locale of a request in the one of the server', async () => {
+    const code = await bundle(`import { locale } from '@xaendar/i18n'; console.log(locale());`, true);
+
+    expect(code).toContain('xaendar.locale');
   });
 });

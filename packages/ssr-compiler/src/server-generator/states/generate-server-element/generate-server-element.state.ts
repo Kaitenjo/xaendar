@@ -356,8 +356,9 @@ function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner, targ
     }
 
     // A static value of an input an attribute writes goes into the attribute, which the component converts, as on the client
-    if (typeof value === 'string' && input?.attribute !== undefined && !input.exposed) {
-      return toObjectLiteral([`name: ${toStringLiteral(input.attribute)}`, `value: ${toStringLiteral(value)}`, 'setter: _setAttributeInput']);
+    const attributeInput = (typeof value === 'string' || value.replacesText) && input?.attribute !== undefined && !input.exposed ? input.attribute : undefined;
+    if (attributeInput !== undefined && typeof value === 'string') {
+      return toObjectLiteral([`name: ${toStringLiteral(attributeInput)}`, `value: ${toStringLiteral(value)}`, 'setter: _setAttributeInput']);
     }
 
     const property = attribute ?? (input && !input.exposed ? input.name : name);
@@ -365,6 +366,12 @@ function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner, targ
     const kind = input ? input.exposed ? 'ExposedInput' : 'Input' : attribute === undefined ? 'Property' : 'Attribute';
     if (typeof value === 'string') {
       return toObjectLiteral([`name: '${property}'`, `value: ${toStringLiteral(value)}`, `setter: _set${kind}`]);
+    }
+
+    // The text an extension replaced the static one with goes there too: only the templates holding one import the setter
+    if (attributeInput !== undefined && typeof value !== 'string') {
+      generatorContext.addRuntimeHelper({ module: '@xaendar/core', name: '_setExpressionAttributeInput' });
+      return toObjectLiteral([`name: ${toStringLiteral(attributeInput)}`, `value: ${declareElementExpression(owner, toRoleName(attributeInput), value.expression)}`, 'setter: _setExpressionAttributeInput']);
     }
 
     const role = metadata?.type === 'directive' ? `${toRoleName(target!.slice(2))}_${toRoleName(property)}` : toRoleName(attribute === undefined ? property : name);

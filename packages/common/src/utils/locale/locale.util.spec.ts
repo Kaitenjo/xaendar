@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { negotiateLocale } from './locale.util';
+import { matchLocale, negotiateLocale } from './locale.util';
 
 describe('negotiateLocale', () => {
   const locales = ['en', 'it', 'pt-BR', 'zh'];
@@ -70,5 +70,21 @@ describe('negotiateLocale', () => {
 
     expect(negotiateLocale(many, locales, 'en')).toBe('en');
     expect(negotiateLocale(`${Array.from({ length: 63 }, (_, index) => `x${index}`).join(',')},it`, locales, 'en')).toBe('it');
+  });
+});
+
+describe('matchLocale', () => {
+  const locales = ['en', 'pt-BR', 'pt-PT', 'zh'];
+
+  it.each([['en', 'en'], ['EN', 'en'], ['pt-pt', 'pt-PT'], ['pt_PT', 'pt-PT']])('gives the locale written as %s, without case', (tag, locale) => {
+    expect(matchLocale(tag, locales)).toBe(locale);
+  });
+
+  it.each([['en-GB', 'en'], ['pt', 'pt-BR'], ['pt-AO', 'pt-BR'], ['zh-Hant-TW', 'zh']])('gives the first locale of the language of %s', (tag, locale) => {
+    expect(matchLocale(tag, locales)).toBe(locale);
+  });
+
+  it.each(['fr', 'e', ''])('gives nothing for %j, whose language none is in', tag => {
+    expect(matchLocale(tag, locales)).toBeUndefined();
   });
 });

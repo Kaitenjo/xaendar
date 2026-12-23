@@ -7,5 +7,12 @@ export { formatRelativeTime } from './utils/format-relative-time/format-relative
 export { locale, setLocale } from './utils/locale/locale.utils';
 export { msg } from './utils/msg/msg.utils';
 export { pluralCategory } from './utils/plural-category/plural-category.utils';
+export { startI18n } from './utils/start-i18n/start-i18n.utils';
+export { _translate, _translateExact } from './utils/translate/translate.utils';
+export type { CompiledCatalog } from './types/compiled-catalog.type';
+export type { CompiledMessage } from './types/compiled-message.type';
+export type { CompiledPart } from './types/compiled-part.type';
 export type { FormatOptions } from './types/format-options.type';
+export type { I18nCatalogs } from './types/i18n-catalogs.type';
 export type { MsgOptions } from './types/msg-options.type';
+export type { StartI18nOptions } from './types/start-i18n-options.type';
