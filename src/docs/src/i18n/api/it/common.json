@@ -161,6 +161,16 @@
       }
     }
   },
+  "negotiateLocale": {
+    "summary": "Sceglie la lingua da servire dall’header <code>Accept-Language</code> di una richiesta, tra quelle in cui un sito è compilato.",
+    "description": "<p>L’header viene letto come lo manda un browser: un elenco di tag di lingua, ciascuno con una qualità da <code>0</code> a <code>1</code> (<code>1</code> se non ne ha), dove <code>0</code> significa che la lingua è rifiutata. Il risultato è la prima di <code>locales</code> che corrisponde a un tag, provando i tag per qualità, dalla più alta, e nell’ordine dell’header a parità di qualità:</p><ul><li>un tag corrisponde alla lingua scritta allo stesso modo, senza distinguere maiuscole e con <code>_</code> letto come <code>-</code>, prima di una lingua dello stesso idioma (<code>pt-PT</code> dà <code>pt-BR</code> se è l’unica compilata);</li><li>poi la prima lingua dello stesso idioma, qualunque sia la regione o la scrittura (<code>zh-Hant</code> dà <code>zh</code>);</li><li><code>*</code> dà <code>fallback</code>, e così un header mancante o vuoto, tag che non sono nessuna delle lingue e qualità non valide, che vengono saltati;</li><li>vengono letti al massimo i primi 64 tag.</li></ul><p>Lo usano il server generato da <code>xd new --ssr --i18n</code> e <code>xd preview</code> per reindirizzare <code>/</code> a <code>/&lt;locale&gt;/</code>.</p>",
+    "usage": {
+      "redirecting": {
+        "title": "Reindirizzare la radice a una lingua",
+        "body": "<p>La risposta dipende dall’header, quindi porta <code>Vary: Accept-Language</code>.</p>"
+      }
+    }
+  },
   "toSameOriginPath": {
     "summary": "Restituisce il percorso di un URL, o del target di una richiesta HTTP, con la sua query string: risolto rispetto a qualsiasi base, resta sull’origine della base.",
     "description": "<p>Un URL che inizia con barre o barre rovesciate è un percorso, il cui primo segmento non viene mai letto come host: <code>//evil.com/x</code> dà <code>/evil.com/x</code>. Ogni altro URL viene analizzato come lo analizza il browser:</p><ul><li>l’origine e il frammento vengono scartati;</li><li>le tabulazioni e gli a capo vengono rimossi;</li><li>le barre rovesciate vengono lette come barre;</li><li>i segmenti con i punti vengono risolti.</li></ul><p>Il risultato inizia sempre con una sola barra, perché un percorso che inizia con <code>//</code> verrebbe letto come un URL di un’altra origine, e un URL che non si può analizzare dà <code>/</code>. I server del rendering lato server danno così a <code>render(url)</code> il percorso di ogni richiesta.</p>",

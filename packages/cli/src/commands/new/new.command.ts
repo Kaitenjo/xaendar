@@ -17,7 +17,10 @@ import { buildStructure } from './structure/structure';
  * checked again once it is answered (see `createProjectDirectory`). With
  * `--ssr`, the project renders its pages on the server, with a server of its
  * own and the entry rendering a page; with `--routing`, it gets the router,
- * its table of routes and a home page.
+ * its table of routes and a home page; with `--i18n`, it is built in each of
+ * its languages (English and Italian), with `@xaendar/i18n`, their catalogs and
+ * a template using messages, and, with `--ssr`, a server serving each language
+ * under its prefix.
  *
  * @returns The configured `new` {@link Command} instance ready to be
  *   added to the root program.
@@ -30,7 +33,8 @@ export function newCommand(): Command {
     .option('-s, --style <style>', `Stylesheet format of the components (${STYLES.join(', ')})`)
     .option('--ssr', 'Render the pages on the server, with Declarative Shadow DOM')
     .option('--routing', 'Add the router: the table of the routes, a home page and the outlet showing it')
-    .action(async (name: string, options: { path?: string, style?: string, ssr?: boolean, routing?: boolean }) => {
+    .option('--i18n', 'Translate the project: its languages in xaendar.json, their catalogs, @xaendar/i18n and a template with messages')
+    .action(async (name: string, options: { path?: string, style?: string, ssr?: boolean, routing?: boolean, i18n?: boolean }) => {
       const workingDirectory = options.path || process.cwd();
       const projectDirectory = resolve(workingDirectory, name);
 
@@ -45,7 +49,7 @@ export function newCommand(): Command {
       const rendering = options.routing
         ? options.ssr ? ROUTED_SERVER_RENDERING : ROUTED_CLIENT_RENDERING
         : options.ssr ? SERVER_RENDERING : CLIENT_RENDERING;
-      createFiles(buildStructure({ name, style, rendering }), projectDirectory, style);
+      createFiles(buildStructure({ name, style, rendering, i18n: options.i18n }), projectDirectory, style);
       execSync('npm i', { stdio: 'inherit', cwd: projectDirectory });
     });
 }

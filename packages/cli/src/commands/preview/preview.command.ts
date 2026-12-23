@@ -1,7 +1,9 @@
-import { resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { Command, InvalidArgumentError } from 'commander';
 import { preview } from 'vite';
+import { readBuildPlan, runI18nBuild, toBasePathname } from '../../utils/i18n-build/i18n-build.utils';
 import { createPlugins } from '../../utils/plugins';
+import { previewLocales } from '../../utils/preview-locales/preview-locales.utils';
 import { previewPages } from '../../utils/preview-pages/preview-pages.utils';
 import { enterProject, readXaendarConfig } from '../../utils/xaendar-config/xaendar-config.utils';
 
@@ -26,6 +28,9 @@ function toPort(value: string): number {
  * `xd prerender` wrote, to try them before deploying: the page of each route prerendered and the `404.html` for the
  * rest in a project rendered on the server, the root page for every path in any other. A project rendering each request on the server runs its `server.ts` instead (`npm run serve`).
  *
+ * A project with an `i18n` section in its `xaendar.json` is served as its `server.ts` does, the folder of each language
+ * below its prefix (`/it/`), `/` leading to the language the visitor prefers (see `previewLocales`).
+ *
  * @returns The command.
  */
 export function previewCommand(): Command {
@@ -34,26 +39,37 @@ export function previewCommand(): Command {
     .option('-p, --port <port>', 'the port to listen on (4173 by default)', toPort)
     .action(async ({ port }: { readonly port?: number }) => {
       enterProject();
-      // A project rendered on the server is served as its prerendered pages are: the page of each folder, its
-      // 404.html for the rest; any other one as a single page, its index.html for every path. After the plugins,
-      // which leave the pages of the first to the server
-      const appType = readXaendarConfig()?.ssr ? 'mpa' : 'spa';
-      const server = await preview({
-        plugins: [...createPlugins(), {
-          name: 'xd-preview',
-          enforce: 'post',
-          config: () => ({ appType }),
-          // The pages as a static host gives them, which the preview alone does not: the one of a route without its
-          // slash, the 404.html of the folder for a path without page
-          configurePreviewServer: ({ config, middlewares }) => {
-            if (appType === 'mpa') {
-              middlewares.use(previewPages(resolve(config.root, config.build.outDir)));
-            }
-          }
-        }],
-        preview: port === undefined ? {} : { port, strictPort: true }
-      });
+      await runI18nBuild(async () => {
+        // A project with i18n has a folder per language below the one the builds share, which is the folder served
+        const plan = await readBuildPlan();
+        const ssr = !!readXaendarConfig()?.ssr;
+        // A project rendered on the server is served as its prerendered pages are: the page of each folder, its
+        // 404.html for the rest; any other one as a single page, its index.html for every path. After the plugins,
+        // which leave the pages of the first to the server. With i18n the paths of each language are led to its
+        // folder, so that the answer to the ones without file is the one of the language
+        const appType = ssr || plan ? 'mpa' : 'spa';
+        const server = await preview({
+          plugins: [...createPlugins(), {
+            name: 'xd-preview',
+            enforce: 'post',
+            config: () => ({ appType, ...(plan && { build: { outDir: plan.root } }) }),
+            // The pages as a static host gives them, which the preview alone does not: the one of a route without its
+            // slash, the 404.html of the folder for a path without page
+            configurePreviewServer: ({ config, middlewares }) => {
+              if (plan) {
+                const clientFolder = relative(join(plan.root, plan.sourceLocale), plan.builds[0].outDir);
+                middlewares.use(previewLocales({ root: plan.root, base: toBasePathname(plan.base), locales: plan.locales, sourceLocale: plan.sourceLocale, clientFolder, fallback: !ssr }));
+              }
 
-      server.printUrls();
+              if (appType === 'mpa') {
+                middlewares.use(previewPages(resolve(config.root, config.build.outDir)));
+              }
+            }
+          }],
+          preview: port === undefined ? {} : { port, strictPort: true }
+        });
+
+        server.printUrls();
+      });
     });
 }

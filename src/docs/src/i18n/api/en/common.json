@@ -161,6 +161,16 @@
       }
     }
   },
+  "negotiateLocale": {
+    "summary": "Chooses the language to serve from the <code>Accept-Language</code> header of a request, among the ones a site is built in.",
+    "description": "<p>The header is read as a browser sends it: a list of language tags, each with a quality from <code>0</code> to <code>1</code> (<code>1</code> when it has none), a <code>0</code> meaning the language is refused. The result is the first of <code>locales</code> that matches a tag, trying the tags by quality, from the highest, and in the order of the header for the same quality:</p><ul><li>a tag matches the locale spelled the same, whatever the case and with <code>_</code> read as <code>-</code>, before a locale of the same language (<code>pt-PT</code> gives <code>pt-BR</code> when only that one is built);</li><li>then the first locale of the same language, whatever the region or the script (<code>zh-Hant</code> gives <code>zh</code>);</li><li><code>*</code> gives <code>fallback</code>, and so do a missing or empty header, tags that are none of the locales and invalid qualities, which are skipped;</li><li>at most the first 64 tags are read.</li></ul><p>The server that <code>xd new --ssr --i18n</code> writes and <code>xd preview</code> use it to redirect <code>/</code> to <code>/&lt;locale&gt;/</code>.</p>",
+    "usage": {
+      "redirecting": {
+        "title": "Redirecting the root to a language",
+        "body": "<p>The answer depends on the header, so it carries <code>Vary: Accept-Language</code>.</p>"
+      }
+    }
+  },
   "toSameOriginPath": {
     "summary": "Returns the path of a URL, or of the target of an HTTP request, with its query string: resolved against any base, it stays on the origin of the base.",
     "description": "<p>A URL starting with slashes or backslashes is a path, whose first segment is never read as a host: <code>//evil.com/x</code> gives <code>/evil.com/x</code>. Any other URL is parsed as the browser parses it:</p><ul><li>the origin and the fragment are dropped;</li><li>the tabs and the line feeds are removed;</li><li>the backslashes are read as slashes;</li><li>the dot segments are resolved.</li></ul><p>The result always starts with a single slash, since a path starting with <code>//</code> would be read as a URL of another origin, and a URL that cannot be parsed gives <code>/</code>. The servers of the rendering on the server give <code>render(url)</code> the path of each request this way.</p>",

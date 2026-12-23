@@ -24,4 +24,10 @@ export type ProjectContext = {
    * from its sources and renders its example component.
    */
   library?: WorkspaceLibrary;
+  /**
+   * Whether the project is translated (`xd new --i18n`): its `xaendar.json` gets an `i18n` section and its catalogs, the
+   * project `@xaendar/i18n`, a root template using messages, and, rendering on the server, a `server.ts` serving each
+   * language under its prefix.
+   */
+  i18n?: boolean;
 };

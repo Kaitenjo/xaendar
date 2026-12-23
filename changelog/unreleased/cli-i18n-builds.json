@@ -1,0 +1,13 @@
+{
+  "type": "feature",
+  "packages": [
+    "cli",
+    "build-tools",
+    "i18n",
+    "ssr",
+    "common",
+    "claude-plugin"
+  ],
+  "en": "A project with an `i18n` section in `xaendar.json` is built once for each language: `xd build` writes `dist/<locale>` (`dist/it/client`, `dist/it/server` with `ssr`) with the messages of its catalog in the bundle, under the `base` `/it/`, and the `lang` and `dir` of the language (`rtl` for Arabic, Hebrew, Persian and the other right-to-left languages) on the `<html>` of its pages, written by the server too, so that `formatNumber()` and the other formatters follow it on both sides; `--locale it` builds one language only. `xd start --locale it` develops in one language (the source one by default), at `/`. `xd prerender` renders each language into its own folder, `xd preview` and the `server.ts` of `xd new --ssr --i18n` serve each one under its prefix, `/` redirecting to the language of the `Accept-Language` header (`negotiateLocale()` of `@xaendar/common`) and an unknown prefix answering `404`. `xd new --i18n` creates a project translated into English and Italian, with its catalogs and a template using `i18n` and `@plural`. Without the `i18n` section nothing changes.",
+  "it": "Un progetto con una sezione `i18n` in `xaendar.json` viene compilato una volta per ogni lingua: `xd build` scrive `dist/<locale>` (`dist/it/client`, `dist/it/server` con `ssr`) con i messaggi del suo catalogo nel bundle, sotto il `base` `/it/`, e il `lang` e il `dir` della lingua (`rtl` per arabo, ebraico, persiano e le altre lingue da destra a sinistra) sull’`<html>` delle sue pagine, scritti anche dal server, così `formatNumber()` e gli altri formatter la seguono da entrambe le parti; `--locale it` compila una lingua sola. `xd start --locale it` sviluppa in una lingua (quella sorgente per default), a `/`. `xd prerender` renderizza ogni lingua nella propria cartella, `xd preview` e il `server.ts` di `xd new --ssr --i18n` servono ognuna sotto il suo prefisso, con `/` che reindirizza alla lingua dell’header `Accept-Language` (`negotiateLocale()` di `@xaendar/common`) e un prefisso sconosciuto che risponde `404`. `xd new --i18n` crea un progetto tradotto in inglese e italiano, con i suoi cataloghi e un template che usa `i18n` e `@plural`. Senza la sezione `i18n` non cambia nulla."
+}

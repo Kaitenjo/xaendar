@@ -1,12 +1,16 @@
 import { fillPageTemplate, isRedirectPage, type RenderedPage, toRenderedPage, toSameOriginPath, writeRedirectPage } from '@xaendar/common';
 import { Command } from 'commander';
+import { spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolveConfig } from 'vite';
+import type { LocaleBuild } from '../../types/locale-build.type';
+import type { XaendarSsrConfig } from '../../types/xaendar-ssr-config.type';
 import { buildProject } from '../../utils/build-project/build-project.utils';
 import { writeContentSecurityPolicy } from '../../utils/content-security-policy/content-security-policy.utils';
+import { readBuildPlan, runI18nBuild, toBasePathname, writeLocaleManifest } from '../../utils/i18n-build/i18n-build.utils';
 import { findUnwritableRedirect, type PrerenderedRedirect, REDIRECT_FILES, writeRedirects, writeSitemap } from '../../utils/prerender-manifests/prerender-manifests.utils';
 import { findPrerenderPaths, type PrerenderParams } from '../../utils/prerender-paths/prerender-paths.utils';
 import { enterProject, readXaendarConfig, resolveSsrPaths, SSR_OUTLET } from '../../utils/xaendar-config/xaendar-config.utils';
@@ -21,7 +25,8 @@ export function prerenderCommand(): Command {
   return new Command('prerender')
     .alias('p')
     .description('Build the project and render its routes into HTML files')
-    .action(async () => await prerender());
+    .option('--locale <tag>', 'In a project with i18n, prerender this language only, which xaendar.json lists (default: every language)')
+    .action(async ({ locale }: { readonly locale?: string }) => await prerender(locale));
 }
 
 /**
@@ -110,14 +115,22 @@ type ServerEntry = {
  * `Set-Cookie`, left out with a warning since every visitor would get the cookie, and never serves the other files it
  * wrote. A command stopped before writes none: the server then renders every page.
  *
+ * In a project with an `i18n` section in its `xaendar.json` it does so for each language (see `planLocaleBuilds`), the
+ * source one and each of `locales`, into `<dist>/<locale>`, each in a process of its own (`xd prerender --locale <tag>`: the
+ * server bundles of two languages cannot share the server DOM, whose registry of custom elements one process holds once),
+ * stopping at the first that fails; `--locale` prerenders that language only, in this process. Each build renders its
+ * routes below its `base`, the router reading `/it/about` for the route `/about`: the pages are written without the prefix in
+ * the build of the language, `prerendered.json` names them with it, as the server of the application receives them.
+ *
  * Exits the process with code `1`, writing no page, when the project does not render on the server, its `index.html`
  * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files (`/index.html`,
  * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx, a redirect
  * `_redirects` cannot hold is met, or a route names a file the command writes.
  *
+ * @param only - The language to prerender, the tag the user gave to `--locale`, every one by default.
  * @returns A promise resolving once every route is written.
  */
-async function prerender(): Promise<void> {
+async function prerender(only?: string): Promise<void> {
   enterProject();
   const ssr = readXaendarConfig()?.ssr;
   if (!ssr) {
@@ -125,12 +138,67 @@ async function prerender(): Promise<void> {
     process.exit(1);
   }
 
-  // The entry of the server, as Vite names it: `.mjs` in a package not declaring "type": "module"
-  const builtEntry = (await buildProject())!;
+  await runI18nBuild(async () => {
+    const plan = await readBuildPlan(only);
+    if (!plan) {
+      await prerenderBuild(ssr);
+      return;
+    }
 
-  // In the mode of the build, whose configuration may name another folder
-  const { root, build } = await resolveConfig({}, 'build', 'production');
-  const clientDir = resolve(root, build.outDir);
+    for (let i = 0; i < plan.builds.length; i++) {
+      if (only !== undefined) {
+        console.log(`●  ${plan.builds[i].locale}: prerendering`);
+        await prerenderBuild(ssr, plan.builds[i]);
+      } else if (await prerenderInProcess(plan.builds[i].locale) !== 0) {
+        process.exitCode = 1;
+        return;
+      }
+    }
+
+    await writeLocaleManifest(plan);
+  });
+}
+
+/**
+ * Prerenders a language of the project in a process of its own, the one running `xd prerender --locale <tag>`.
+ *
+ * @param locale - The tag of the language.
+ * @returns A promise resolving to the exit code of the process, `1` for one that ends on a signal or cannot be started.
+ */
+function prerenderInProcess(locale: string): Promise<number> {
+  return new Promise(done => {
+    const child = spawn(process.execPath, [...process.execArgv, process.argv[1], 'prerender', '--locale', locale], { stdio: 'inherit' });
+    child.on('error', error => {
+      console.error(`✖  Cannot prerender ${locale}: ${error.message}`);
+      done(1);
+    });
+    child.on('exit', code => done(code ?? 1));
+  });
+}
+
+/**
+ * Builds the project and renders its routes, as {@link prerender} describes, in one language of a project with `i18n`
+ * or, without one, in none.
+ *
+ * @param ssr - The rendering on the server of the project.
+ * @param locale - The build of the language, `undefined` for a project without `i18n`.
+ * @returns A promise resolving once every route is written.
+ */
+async function prerenderBuild(ssr: XaendarSsrConfig, locale?: LocaleBuild): Promise<void> {
+  // The entry of the server, as Vite names it: `.mjs` in a package not declaring "type": "module"
+  const builtEntry = (await buildProject(undefined, locale))!;
+
+  // In the mode of the build, whose configuration may name another folder; below the root of the language for one
+  let clientDir: string;
+  if (locale) {
+    clientDir = locale.outDir;
+  } else {
+    const { root, build } = await resolveConfig({}, 'build', 'production');
+    clientDir = resolve(root, build.outDir);
+  }
+
+  // What the router reads the paths of its routes from: the files are written without it, the routes rendered with it
+  const localePrefix = locale ? toBasePathname(locale.base).slice(0, -1) : '';
   const templatePath = resolve(clientDir, 'index.html');
   const template = await readFile(templatePath, 'utf-8');
   if (!template.includes(SSR_OUTLET)) {
@@ -218,7 +286,9 @@ async function prerender(): Promise<void> {
   for (let i = 0; i < routes.length; i++) {
     const route = routes[i];
     const file = files[i];
-    const page = toRenderedPage(await render(route));
+    // What the server of the application is asked for: below the base of the language
+    const url = `${localePrefix}${route}`;
+    const page = toRenderedPage(await render(url));
     const status = page.status ?? 200;
     if (status >= 500) {
       console.error(`✖  The route ${route} answers ${status}: fix the error of its page.`);
@@ -232,7 +302,7 @@ async function prerender(): Promise<void> {
     if (isRedirectPage(page)) {
       if (ssr.redirects) {
         // The host answers it: no page sending there is written
-        const redirect = { from: new URL(route, 'http://localhost').pathname, to: page.location, status };
+        const redirect = { from: new URL(url, 'http://localhost').pathname, to: page.location, status };
         if (ssr.redirects === '_redirects' && findUnwritableRedirect([redirect])) {
           console.error(`✖  The redirect of the route ${route} to ${JSON.stringify(page.location)} cannot be a line of _redirects: it holds a space or a line break, or its path reads there as a pattern (*, :name). Encode the URL it redirects to, or leave the route out.`);
           process.exit(1);
@@ -246,7 +316,7 @@ async function prerender(): Promise<void> {
         }
       }
     } else if (status < 400) {
-      listedPages.push(route);
+      listedPages.push(url);
     }
 
     await writePage(file, template, page, ssr.csp);
@@ -254,7 +324,7 @@ async function prerender(): Promise<void> {
     if (isRedirectPage(page) || status < 200 || status >= 300) {
       manifest.hidden.push(toManifestPath(clientDir, file));
     } else {
-      manifest.pages[route] = toPrerenderedPage(route, toManifestPath(clientDir, file), page);
+      manifest.pages[url] = toPrerenderedPage(route, toManifestPath(clientDir, file), page);
     }
   }
 
@@ -276,7 +346,7 @@ async function prerender(): Promise<void> {
   for (const prefix of notFound) {
     const folder = toSameOriginPath(prefix || '/').replace(/\/$/, '');
     const file = resolve(clientDir, `.${toFilePath(folder || '/')}`, '404.html');
-    const page = toRenderedPage(await render(`${folder}${NOT_FOUND_PATH}`));
+    const page = toRenderedPage(await render(`${localePrefix}${folder}${NOT_FOUND_PATH}`));
     if (page.status === 404) {
       await writePage(file, template, page, ssr.csp);
       manifest.hidden.push(toManifestPath(clientDir, file));
@@ -287,7 +357,7 @@ async function prerender(): Promise<void> {
   }
 
   // Written last: a command stopped before leaves none, and the server renders every page
-  const manifestFile = resolve(resolveSsrPaths(ssr).outDir, 'prerendered.json');
+  const manifestFile = resolve(locale?.serverOutDir ?? resolveSsrPaths(ssr).outDir, 'prerendered.json');
   await writeFile(manifestFile, JSON.stringify(manifest, null, 2));
   console.log(`✔  ${Object.keys(manifest.pages).length} page(s) → ${manifestFile}`);
 }

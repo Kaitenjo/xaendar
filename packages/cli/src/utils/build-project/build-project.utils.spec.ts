@@ -12,10 +12,19 @@ vi.mock('vite', () => ({
   resolveConfig: vi.fn()
 }));
 
-const { PLUGINS } = vi.hoisted(() => ({ PLUGINS: [{ name: 'babel' }, { name: 'xaendar' }] }));
+const { PLUGINS, createPlugins } = vi.hoisted(() => {
+  const plugins = [{ name: 'babel' }, { name: 'xaendar' }];
+  return { PLUGINS: plugins, createPlugins: vi.fn(() => plugins) };
+});
 
 vi.mock('../plugins', () => ({
-  createPlugins: () => PLUGINS
+  createPlugins
+}));
+
+vi.mock('../i18n-build/i18n-build.utils', async importOriginal => ({
+  ...await importOriginal<typeof import('../i18n-build/i18n-build.utils')>(),
+  readBuildPlan: vi.fn(),
+  writeLocaleManifest: vi.fn()
 }));
 
 vi.mock('../xaendar-config/xaendar-config.utils', async importOriginal => ({
@@ -25,7 +34,10 @@ vi.mock('../xaendar-config/xaendar-config.utils', async importOriginal => ({
 
 import { resolve } from 'node:path';
 import { readXaendarConfig } from '../xaendar-config/xaendar-config.utils';
-import { buildProject } from './build-project.utils';
+import type { LocaleBuild } from '../../types/locale-build.type';
+import type { LocaleBuildPlan } from '../../types/locale-build-plan.type';
+import { readBuildPlan, writeLocaleManifest } from '../i18n-build/i18n-build.utils';
+import { buildLocales, buildProject } from './build-project.utils';
 
 /**
  * The `index.html` of the build of the browser.
@@ -37,6 +49,8 @@ beforeEach(() => {
   vi.mocked(build).mockResolvedValue(undefined as unknown as Awaited<ReturnType<typeof build>>);
   vi.mocked(resolveConfig).mockResolvedValue({ root: resolve('src'), build: { outDir: '../dist/client' } } as Awaited<ReturnType<typeof resolveConfig>>);
   vi.mocked(readFile).mockResolvedValue(Buffer.from(TEMPLATE));
+  createPlugins.mockReturnValue(PLUGINS);
+  vi.mocked(readXaendarConfig).mockReturnValue(undefined);
 });
 
 afterEach(() => {
@@ -137,5 +151,118 @@ describe('buildProject()', () => {
 
     vi.mocked(build).mockResolvedValueOnce(undefined as unknown as Awaited<ReturnType<typeof build>>).mockResolvedValueOnce({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
     expect(await buildProject()).toBeUndefined();
+  });
+});
+
+/**
+ * Creates the build of a language of a project rendering on the server.
+ *
+ * @param locale - The language.
+ * @param serverOutDir - The folder of its build of the server, `undefined` for a project not rendering there.
+ * @returns The build.
+ */
+function createLocaleBuild(locale: string, serverOutDir: string | undefined = resolve(`dist/${locale}/server`)): LocaleBuild {
+  return { locale, base: `/${locale}/`, outDir: resolve(`dist/${locale}/client`), serverOutDir, i18n: { locale } };
+}
+
+describe('buildProject() of a language', () => {
+  it('builds the browser into the folder of the language under its base, compiling in it', async () => {
+    const locale = createLocaleBuild('it', undefined);
+
+    expect(await buildProject(true, locale)).toBeUndefined();
+
+    expect(createPlugins).toHaveBeenCalledExactlyOnceWith(true, { locale: 'it' });
+    expect(build).toHaveBeenCalledExactlyOnceWith({ plugins: PLUGINS, base: '/it/', build: { outDir: resolve('dist/it/client') } });
+    expect(resolveConfig).not.toHaveBeenCalled();
+  });
+
+  it('builds the server into the folder of the language, and copies the template of its own build of the browser', async () => {
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server' } });
+    vi.mocked(build).mockResolvedValueOnce(undefined as unknown as Awaited<ReturnType<typeof build>>).mockResolvedValueOnce({
+      output: [{ type: 'chunk', isEntry: true, fileName: 'entry-server.js' }]
+    } as unknown as Awaited<ReturnType<typeof build>>);
+
+    expect(await buildProject(undefined, createLocaleBuild('it'))).toBe(resolve('dist/it/server/entry-server.js'));
+
+    expect(createPlugins).toHaveBeenLastCalledWith(undefined, { locale: 'it' });
+    expect(build).toHaveBeenNthCalledWith(2, {
+      plugins: PLUGINS,
+      base: '/it/',
+      build: { ssr: resolve('src/entry-server'), outDir: resolve('dist/it/server'), emptyOutDir: true, copyPublicDir: false, watch: null }
+    });
+    expect(readFile).toHaveBeenCalledWith(resolve('dist/it/client/index.html'));
+    expect(writeFile).toHaveBeenCalledWith(resolve('dist/it/server/index.html'), Buffer.from(TEMPLATE));
+  });
+
+  it('refuses a folder of the build of the server holding the one of the browser', async () => {
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server' } });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation((() => { throw new Error('exit'); }) as () => never);
+
+    await expect(buildProject(undefined, { ...createLocaleBuild('it'), serverOutDir: resolve('dist/it') })).rejects.toThrow('exit');
+
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('holds the one of the browser'));
+    expect(build).not.toHaveBeenCalled();
+  });
+});
+
+describe('buildLocales()', () => {
+  /**
+   * Plans the builds of the languages given.
+   *
+   * @param locales - The languages.
+   * @returns The plan.
+   */
+  function createPlan(...locales: string[]): LocaleBuildPlan {
+    return { root: resolve('dist'), base: '/', sourceLocale: 'en', locales: ['en', 'it'], builds: locales.map(locale => createLocaleBuild(locale, undefined)) };
+  }
+
+  it('builds a project without i18n as it always did', async () => {
+    vi.mocked(readBuildPlan).mockResolvedValue(undefined);
+
+    await buildLocales(true);
+
+    expect(build).toHaveBeenCalledExactlyOnceWith({ plugins: PLUGINS });
+    expect(writeLocaleManifest).not.toHaveBeenCalled();
+  });
+
+  it('builds each language one after the other, reports each, then writes the manifest', async () => {
+    const plan = createPlan('en', 'it');
+    vi.mocked(readBuildPlan).mockResolvedValue(plan);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    await buildLocales(false, 'it');
+
+    expect(readBuildPlan).toHaveBeenCalledWith('it');
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(build).toHaveBeenNthCalledWith(1, expect.objectContaining({ base: '/en/' }));
+    expect(build).toHaveBeenNthCalledWith(2, expect.objectContaining({ base: '/it/' }));
+    expect(log.mock.calls.map(([message]) => message)).toEqual([
+      `●  en: building into ${resolve('dist/en/client').replace(`${process.cwd()}/`, '')} (base /en/)`,
+      '✔  en built',
+      `●  it: building into ${resolve('dist/it/client').replace(`${process.cwd()}/`, '')} (base /it/)`,
+      '✔  it built'
+    ]);
+    expect(writeLocaleManifest).toHaveBeenCalledExactlyOnceWith(plan);
+  });
+
+  it('names the current folder when a build goes there', async () => {
+    vi.mocked(readBuildPlan).mockResolvedValue({ ...createPlan('en'), builds: [{ ...createLocaleBuild('en', undefined), outDir: process.cwd() }] });
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    await buildLocales();
+
+    expect(log).toHaveBeenCalledWith('●  en: building into . (base /en/)');
+  });
+
+  it('stops at the first language failing, writing no manifest', async () => {
+    vi.mocked(readBuildPlan).mockResolvedValue(createPlan('en', 'it'));
+    vi.mocked(build).mockRejectedValueOnce(new Error('type check failed'));
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    await expect(buildLocales()).rejects.toThrow('type check failed');
+
+    expect(build).toHaveBeenCalledTimes(1);
+    expect(writeLocaleManifest).not.toHaveBeenCalled();
   });
 });

@@ -319,7 +319,7 @@ handled with SSR, type-checking of the parameters of each message by the languag
 - `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
   `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
 
-**Steps.** (Steps 1 to 6 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension; the build-time translation of the templates and of `msg` in code; `xd extract-i18n` and `xd import-i18n`, with the `i18n` section of `xaendar.json`. The i18n guide page waits for step 9.)
+**Steps.** (Steps 1 to 7 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension; the build-time translation of the templates and of `msg` in code; `xd extract-i18n` and `xd import-i18n`, with the `i18n` section of `xaendar.json`; one build per locale, with `xd start --locale`, `lang`/`dir`, prerender, `server.ts`, `xd preview` and `xd new --i18n`. The i18n guide page waits for step 9.)
 
 1. ~~`@xaendar/i18n` with the formatters and the `locale` signal~~ (useful before any translation).
 2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~ (done in the compiler, moved into `@xaendar/i18n/compiler` by step 3(d))
@@ -330,8 +330,8 @@ handled with SSR, type-checking of the parameters of each message by the languag
    generators writing the source message.~~ (done, see "Step 4: done" below)
 5. ~~compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.~~ (done: (a) the templates, (b) `msg` in code, see "Step 5 (a)" and "Step 5 (b): done" below)
 6. ~~`xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations (`findConflictingMessages`).~~ (done, see "Step 6: done" below)
-7. One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
-   prerender and `server.ts` per locale, `xd new --i18n`.
+7. ~~One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
+   prerender and `server.ts` per locale, `xd new --i18n`.~~ (done, see "Step 7: done" below)
 8. Runtime mode: bindings reading `locale`, precompiled catalogs loaded lazily, the locale of each request on the
    server (URL prefix or `Accept-Language`) and its catalog transferred before hydration.
 9. Language service (completions, diagnostics of placeholders, hover with the id), the guide page and the API pages,
@@ -462,6 +462,34 @@ back after `checkTranslation`. The CLI loads the `@xaendar/i18n/compiler` the pr
 dependency). Docs: the CLI page of the site (en/it), the rules of `cli` and `i18n`, the plugin (`SKILL.md`, `api/i18n.md`,
 `errors/build.md`) and a changelog fragment. Left out: the error entries of the site and the i18n guide (step 9), the
 JSON schema of `xaendar.json` and the language-core readers of the section.
+
+**Step 7: done.** A project with an `i18n` section in `xaendar.json` builds one bundle per locale (the source one and every
+key of `locales`). `xd build` plans them (`planLocaleBuilds`): the common folder of Vite's `outDir` and `ssr.outDir`
+(`dist`) holds `dist/<locale>/<the layout of dist today>` (`client`, `server`), each built through the plugin with
+`i18n: { locale, catalog, missing }` (the catalog read as `extract-i18n` reads it, a missing file being empty) and the Vite
+`base` `<base>/<locale>/`, one after the other, stopping at the first error, `●  it: building into … / ✔  it built` for
+each, `dist/i18n.json` (`sourceLocale`, `locales`, `base`) written last; `--locale <tag>` (any case) builds one. A project
+without the section builds as before, byte for byte. The router reads the `<base href>` of the page, not Vite's `base`
+(and `renderPage` the `base` of its option on the server): the plugin writes `<base href>`, `lang` and `dir` into the
+`index.html` of each build (`transformIndexHtml`) and defines `__XAENDAR_I18N__` (`{ locale, dir, base }`), which
+`renderPage` defaults its `base`, `lang` and `dir` from and `locale` of `@xaendar/i18n` reads first (the server has no
+`document`), so `formatNumber` agrees on the server and in the browser. `dir` is `new Intl.Locale(tag).getTextInfo?.().direction
+?? textInfo?.direction`, else a table of the right-to-left scripts and languages. `xd start [--locale <tag>]` develops in
+one locale (the source one by default), at `/`, with no prefix (documented); `--locale` without the section is an error.
+`xd prerender` prerenders each locale into `dist/<locale>`, each in a process of its own (`xd prerender --locale <tag>`):
+two server bundles cannot share the server DOM, whose registry throws on a tag defined twice; its pages are rendered at
+`/<locale>/…`, written without the prefix, named with it in `prerendered.json`. `xd preview` and the `server.ts` of `xd new
+--ssr --i18n` serve each locale under its prefix: `/` redirects (302, `Vary: Accept-Language`) to the locale of
+`negotiateLocale` (new in `@xaendar/common`: the language subtag and exact tags, q-values, ties in header order, `*` and
+anything unreadable the `sourceLocale`), `/it` to `/it/` (308), anything outside of a locale is a 404; `server.ts` imports
+each locale's server bundle on its first request and keeps it, in a worker thread of its own for the same reason, and
+keeps everything else of the generated server (files, prerendered pages, headers, the 500 fallback). `xd new --i18n`
+(with `--ssr` and `--routing`) writes the section (`en`, `it`), `@xaendar/i18n`, the two empty catalogs and a root template
+with an `i18n` heading and a `@plural`. Docs: the CLI and SSR deployment pages of the site (en/it), the API of
+`negotiateLocale`, the rules of `cli`, `build-tools`, `i18n`, `ssr` and `common`, the plugin and a changelog fragment.
+Left out: `hreflang` alternates and a sitemap per locale, the i18n guide and the site's error entries (step 9), the
+runtime mode (8: a build per locale means a `locale` that never changes once loaded), `_redirects` of the whole site (each
+locale writes its own, in its client folder), the dev server serving several prefixes.
 
 **Step 4: done.** `@xaendar/i18n/compiler` adds the blocks `@plural` and `@select`, which are one message each, their
 branches the forms of the text, and which exist only for a project depending on the package (without it they are an

@@ -3,6 +3,7 @@ import type { HookHandler, Plugin, UserConfig } from 'vite';
 import { I18N_EXTENSION_NAME } from '../../costants/i18n-extension-name';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { findLibraryBuildLibraries, getPackageLibrariesConfig } from '../../utils/package-libraries/package-libraries.utils';
+import { resolveLocaleBuild } from '../../utils/locale-build/locale-build.utils';
 import { toRuntimeSecurity } from '../../utils/runtime-security/runtime-security.utils';
 import { getLibraryAliases } from '../../utils/workspace-libraries/workspace-libraries.utils';
 
@@ -21,7 +22,8 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  * on the server: without, the bundle leaves out the code adopting the nodes of the server and replaying the events. It
  * defines `__XAENDAR_DEV__` (`DEV_MODE` of core) too, `false` in the mode `production`, so that a build for production
  * leaves out the checks of development, `__XAENDAR_ORIGIN__` (the public origin of the site, read by `@xaendar/router`
- * for the head of a page) when the rendering on the server declares one, and `__XAENDAR_SECURITY__` (`SECURITY` of core), the `security` of the project with
+ * for the head of a page) when the rendering on the server declares one, `__XAENDAR_I18N__` (the locale, direction and base
+ * of the build, read by `@xaendar/i18n` and `@xaendar/ssr`) with the `i18n` option, and `__XAENDAR_SECURITY__` (`SECURITY` of core), the `security` of the project with
  * the trusted origins of its libraries (see `toRuntimeSecurity`), which the runtime applies to the `@HostAttribute`. When
  * the project belongs to a workspace, its libraries are imported from their sources: their names lead to their
  * entries (see `getLibraryAliases`). The compiled libraries the project depends on, found from the directory Vite is
@@ -36,16 +38,23 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  * @param state - The shared plugin state, with the rendering on the server, the security, the libraries of the workspace
  *   and the library built, whose `packageLibraries` are set.
  * @returns The `config` hook handler.
- * @throws If a trusted origin of the security is not an origin, a compiler extension cannot be loaded (see
+ * @throws If a trusted origin of the security is not an origin, the locale of the `i18n` option is no language tag, a compiler extension cannot be loaded (see
  *   `loadCompilerExtensions`), or the options of one that is not loaded are given.
  */
-export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries' | 'compilerExtensionNames' | 'extensions' | 'extensionOptions'>): NonNullable<HookHandler<Plugin['config']>> {
-  return async function config(_config, { mode }) {
+export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries' | 'compilerExtensionNames' | 'extensions' | 'extensionOptions' | 'i18n' | 'localeHtml'>): NonNullable<HookHandler<Plugin['config']>> {
+  return async function config(userConfig, { mode }) {
     state.packageLibraries = state.library ? findLibraryBuildLibraries(state.library) : findPackageLibraries(process.cwd());
     // The extensions listed in `xaendar.json` are resolved from where it is, the directory the commands run from
     state.extensions = await loadCompilerExtensions(state.library?.root ?? process.cwd(), { compilerExtensions: state.compilerExtensionNames, configDir: process.cwd() });
     assertExtensionOptions(state.extensionOptions, state.extensions);
     const config: UserConfig = { define: { __XAENDAR_DEV__: mode === 'production' ? 'false' : 'true', __XAENDAR_HYDRATION__: state.ssr ? 'true' : 'false', __XAENDAR_SECURITY__: toRuntimeSecurity(state.security) } };
+    if (state.i18n) {
+      // The build is one locale: its code, on the server too, reads it from the flag; the page gets its lang, dir and base
+      const { html, flag } = resolveLocaleBuild(state.i18n.locale, userConfig.base);
+      state.localeHtml = html;
+      config.define!.__XAENDAR_I18N__ = JSON.stringify(flag);
+    }
+
     if (state.ssr?.origin) {
       config.define!.__XAENDAR_ORIGIN__ = JSON.stringify(state.ssr.origin);
     }

@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { createServer } from 'vite';
+import { readLocaleOptions, runI18nBuild } from '../../utils/i18n-build/i18n-build.utils';
 import { createPlugins } from '../../utils/plugins';
 import { enterProject } from '../../utils/xaendar-config/xaendar-config.utils';
 
@@ -8,19 +9,26 @@ import { enterProject } from '../../utils/xaendar-config/xaendar-config.utils';
  * (see `createPlugins`), from the folder of the project (see `enterProject`). Once it listens, it prints its addresses,
  * as Vite does: the port of the configuration may be taken, another one then serving the project.
  *
+ * In a project with an `i18n` section in its `xaendar.json` it serves one language, the source one or the one `--locale`
+ * gives, with its messages written in the templates, at `/` (no prefix: the `base` is the one of the project); another language
+ * is another start. Without the section `--locale` is an error.
+ *
  * @returns The configured `start` {@link Command} instance ready to be added to the root program.
  */
 export function startCommand(): Command {
   return new Command('start')
     .alias('s')
     .description('Start the project')
-    .action(async () => {
+    .option('--locale <tag>', 'In a project with i18n, serve this language, which xaendar.json lists (default: the source language)')
+    .action(async ({ locale }: { readonly locale?: string }) => {
       enterProject();
-      const server = await createServer({
-        plugins: createPlugins()
-      });
+      await runI18nBuild(async () => {
+        const server = await createServer({
+          plugins: createPlugins(undefined, readLocaleOptions(locale))
+        });
 
-      await server.listen();
-      server.printUrls();
+        await server.listen();
+        server.printUrls();
+      });
     });
 }

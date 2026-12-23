@@ -37,8 +37,10 @@ export type XaendarPluginOptions = {
    * Compiles the templates in one locale (see `I18nBuildOptions`): every message they mark with `i18n`, `i18n.<attribute>`,
    * `@plural` and `@select` is written as the catalog translates it, and the `@plural` blocks select the plural category
    * of the locale of the build. It needs `@xaendar/i18n`, whose compiler extension does it: the build fails without it.
-   * The type-check and the editor read the templates as they are written. Defaults to none: the templates keep their own
-   * texts.
+   * The type-check and the editor read the templates as they are written. It also makes the build one of a language: the
+   * `index.html` gets the `lang` and the `dir` of the locale on `<html>` and, when Vite's `base` is not `/`, a
+   * `<base href>` (the router reads it), and the code reads the locale of the build (`locale` of `@xaendar/i18n`, the
+   * `lang`, `dir` and `base` of the pages the server renders). Defaults to none: the templates keep their own texts.
    */
   readonly i18n?: I18nBuildOptions;
   /**

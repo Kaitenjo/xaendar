@@ -1,8 +1,14 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { resolveConfig } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('node:child_process', () => ({
+  spawn: vi.fn()
+}));
 
 vi.mock('vite', () => ({
   resolveConfig: vi.fn()
@@ -592,6 +598,135 @@ describe('prerenderCommand()', () => {
       expect(readManifest('build', 'server', 'prerendered.json')).toEqual({ pages: {}, hidden: [] });
       expect(existsSync(join(projectDir, 'dist', 'server', 'prerendered.json'))).toBe(false);
       expect(console.log).toHaveBeenCalledWith(`✔  0 page(s) → ${join(projectDir, 'build', 'server', 'prerendered.json')}`);
+    });
+  });
+});
+
+describe('prerenderCommand() of a project with i18n', () => {
+  const I18N = { sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } };
+
+  /**
+   * Creates the builds the mock of `buildProject` gives for a language: its `index.html` and its entry.
+   */
+  function mockLocaleBuilds(): void {
+    vi.mocked(buildProject).mockImplementation(async (_report, locale) => {
+      const client = locale!.outDir;
+      const server = locale!.serverOutDir!;
+      mkdirSync(client, { recursive: true });
+      mkdirSync(server, { recursive: true });
+      writeFileSync(join(client, 'index.html'), `<html lang="${locale!.locale}"><body><!--xd-ssr--></body></html>`);
+      writeFileSync(join(server, 'entry-server.js'), 'export function render(url) { return { html: `<app-root>${url}</app-root>`, status: url.endsWith("/missing") ? 404 : 200 }; }\nexport const routes = [];');
+      return join(server, 'entry-server.js');
+    });
+  }
+
+  beforeEach(() => {
+    vi.mocked(resolveConfig).mockResolvedValue({ root: join(projectDir, 'src'), base: '/', build: { outDir: '../dist/client' } } as unknown as Awaited<ReturnType<typeof resolveConfig>>);
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/about'] }, i18n: I18N }));
+    vi.mocked(spawn).mockReset();
+    mockLocaleBuilds();
+  });
+
+  /**
+   * Makes the processes the command starts end.
+   *
+   * @param codes - The exit code of each, in order; `'error'` makes one fail to start, `null` ends it on a signal.
+   */
+  function mockChildren(...codes: (number | null | 'error')[]): void {
+    for (let i = 0; i < codes.length; i++) {
+      vi.mocked(spawn).mockImplementationOnce((() => {
+        const child = new EventEmitter();
+        queueMicrotask(() => codes[i] === 'error' ? child.emit('error', new Error('spawn failed')) : child.emit('exit', codes[i]));
+        return child;
+      }) as unknown as typeof spawn);
+    }
+  }
+
+  it('prerenders one language in this process, below its base, writing its pages without the prefix and naming them with it', async () => {
+    await prerenderCommand().parseAsync(['--locale', 'IT'], { from: 'user' });
+
+    expect(spawn).not.toHaveBeenCalled();
+    expect(buildProject).toHaveBeenCalledExactlyOnceWith(undefined, expect.objectContaining({ locale: 'it', base: '/it/' }));
+    expect(readFileSync(join(projectDir, 'dist', 'it', 'client', 'index.html'), 'utf-8')).toBe('<html lang="it"><body><app-root>/it/</app-root></body></html>');
+    expect(readFileSync(join(projectDir, 'dist', 'it', 'client', 'about', 'index.html'), 'utf-8')).toBe('<html lang="it"><body><app-root>/it/about</app-root></body></html>');
+    expect(readManifest('dist', 'it', 'server', 'prerendered.json')).toEqual({
+      pages: { '/it/': { file: 'index.html' }, '/it/about': { file: 'about/index.html' } },
+      hidden: []
+    });
+    // One language alone: the other builds are not touched
+    expect(existsSync(join(projectDir, 'dist', 'en'))).toBe(false);
+    expect(existsSync(join(projectDir, 'dist', 'i18n.json'))).toBe(true);
+  });
+
+  it('names the sitemap pages with the prefix of the language', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/about'], sitemap: 'https://example.com' }, i18n: I18N }));
+
+    await prerenderCommand().parseAsync(['--locale', 'it'], { from: 'user' });
+
+    expect(readFileSync(join(projectDir, 'dist', 'it', 'client', 'sitemap.xml'), 'utf-8')).toContain('https://example.com/it/about');
+  });
+
+  it('prerenders every language, one process each, then writes the manifest of the languages', async () => {
+    mockChildren(0, 0);
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(buildProject).not.toHaveBeenCalled();
+    expect(spawn).toHaveBeenCalledTimes(2);
+    const [command, args, options] = vi.mocked(spawn).mock.calls[0] as unknown as [string, string[], unknown];
+    expect(command).toBe(process.execPath);
+    expect(args.slice(-3)).toEqual(['prerender', '--locale', 'en']);
+    expect(vi.mocked(spawn).mock.calls[1][1]).toEqual(expect.arrayContaining(['--locale', 'it']));
+    expect(options).toEqual({ stdio: 'inherit' });
+    expect(readManifest('dist', 'i18n.json')).toEqual({ sourceLocale: 'en', locales: ['en', 'it'], base: '/' });
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it.each([[1], [null], ['error' as const]])('stops at the first language failing (%s), writing no manifest of the languages', async code => {
+    mockChildren(code, 0);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(existsSync(join(projectDir, 'dist', 'i18n.json'))).toBe(false);
+    expect(process.exitCode).toBe(1);
+    process.exitCode = undefined;
+  });
+
+  it('refuses a language of no project', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await prerenderCommand().parseAsync(['--locale', 'de'], { from: 'user' });
+
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('de is not a language of the project'));
+    expect(buildProject).not.toHaveBeenCalled();
+    process.exitCode = undefined;
+  });
+
+  it('renders the 404 page and the redirects of a language below its base, writing their files without the prefix', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true, redirects: '_redirects' }, i18n: I18N }));
+    vi.mocked(buildProject).mockImplementation(async (_report, locale) => {
+      mkdirSync(locale!.outDir, { recursive: true });
+      mkdirSync(locale!.serverOutDir!, { recursive: true });
+      writeFileSync(join(locale!.outDir, 'index.html'), '<body><!--xd-ssr--></body>');
+      writeFileSync(join(locale!.serverOutDir!, 'entry-server.js'), `
+        export const routes = [{ path: '' }, { path: 'old', redirectTo: '/about' }, { path: '**' }];
+        export function render(url) {
+          if (url === '/it/old') return { html: '', status: 302, location: '/it/' };
+          if (url === '/it/') return { html: '<home-page></home-page>' };
+          return { html: '<missing-page>' + url + '</missing-page>', status: 404 };
+        }`);
+      return join(locale!.serverOutDir!, 'entry-server.js');
+    });
+
+    await prerenderCommand().parseAsync(['--locale', 'it'], { from: 'user' });
+
+    expect(readFileSync(join(projectDir, 'dist', 'it', 'client', '404.html'), 'utf-8')).toBe('<body><missing-page>/it/__xd-not-found__</missing-page></body>');
+    expect(readFileSync(join(projectDir, 'dist', 'it', 'client', '_redirects'), 'utf-8')).toContain('/it/old /it/ 302');
+    expect(readManifest('dist', 'it', 'server', 'prerendered.json')).toEqual({
+      pages: { '/it/': { file: 'index.html' } },
+      hidden: expect.arrayContaining(['404.html', '_redirects'])
     });
   });
 });

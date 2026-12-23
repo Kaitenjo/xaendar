@@ -3,6 +3,7 @@ import type { CompilerOptions } from 'typescript';
 import type { Environment, Logger, ViteDevServer } from 'vite';
 import type { NodeCompilerHost } from '../models/node-compiler-host/node-compiler-host.model';
 import type { TypeCheckQueue } from '../models/type-check-queue/type-check-queue.model';
+import type { LocaleHtmlOptions } from '../utils/locale-html/locale-html.utils';
 import type { LibraryBuild } from './library-build.type';
 import type { XaendarPluginStrategy } from './plugin-strategy.type';
 import type { StaticComponents } from './static-components.type';
@@ -104,6 +105,15 @@ export type XaendarPluginState = {
    * `undefined` when none is given: the `i18n` option of the plugin is the one of `@xaendar/i18n`.
    */
   extensionOptions?: Readonly<Record<string, unknown>>;
+  /**
+   * The `i18n` option of the plugin: the locale the build compiles in, `undefined` for a build in no locale.
+   */
+  i18n?: XaendarPluginOptions['i18n'];
+  /**
+   * What the page of a build in one locale gets (`lang`, `dir` and, below the root, `<base href>`), set when Vite is
+   * configured from the `i18n` option and the `base` of the configuration; `undefined` without the option.
+   */
+  localeHtml?: LocaleHtmlOptions;
   /**
    * What the build found out about the components of a project rendering on the server, `undefined` anywhere else.
    */

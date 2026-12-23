@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../utils/build-project/build-project.utils', () => ({
-  buildProject: vi.fn()
+  buildLocales: vi.fn()
 }));
 
 vi.mock('../../utils/build-libraries/build-libraries.utils', () => ({
@@ -14,7 +14,7 @@ vi.mock('../../utils/xaendar-config/xaendar-config.utils', async importOriginal 
 }));
 
 import { buildLibraries } from '../../utils/build-libraries/build-libraries.utils';
-import { buildProject } from '../../utils/build-project/build-project.utils';
+import { buildLocales } from '../../utils/build-project/build-project.utils';
 import { enterProject } from '../../utils/xaendar-config/xaendar-config.utils';
 import { buildCommand } from './build.command';
 
@@ -45,7 +45,7 @@ describe('buildCommand()', () => {
 
     await buildCommand().parseAsync([], { from: 'user' });
 
-    expect(buildProject).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(buildLocales).toHaveBeenCalledExactlyOnceWith(undefined, undefined);
     expect(buildLibraries).not.toHaveBeenCalled();
   });
 
@@ -54,14 +54,32 @@ describe('buildCommand()', () => {
 
     await buildCommand().parseAsync([], { from: 'user' });
 
-    expect(buildProject).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(buildLocales).toHaveBeenCalledExactlyOnceWith(undefined, undefined);
     expect(buildLibraries).not.toHaveBeenCalled();
   });
 
   it('asks for the report of the components with --static-report', async () => {
     await buildCommand().parseAsync(['--static-report'], { from: 'user' });
 
-    expect(buildProject).toHaveBeenCalledExactlyOnceWith(true);
+    expect(buildLocales).toHaveBeenCalledExactlyOnceWith(true, undefined);
+  });
+
+  it('builds one language of the project with --locale', async () => {
+    await buildCommand().parseAsync(['--locale', 'it'], { from: 'user' });
+
+    expect(buildLocales).toHaveBeenCalledExactlyOnceWith(undefined, 'it');
+  });
+
+  it('exits on a language asked for in a workspace, which builds its libraries in none', async () => {
+    vi.mocked(enterProject).mockReturnValue(WORKSPACE);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(buildCommand().parseAsync(['--locale', 'it'], { from: 'user' })).rejects.toThrow('process.exit');
+    expect(error).toHaveBeenCalledWith('✖  --locale it builds a project in one of its languages: the libraries of a workspace are built in none.');
+    expect(buildLibraries).not.toHaveBeenCalled();
   });
 
   it('builds the libraries of a workspace, or the one named', async () => {
@@ -71,7 +89,7 @@ describe('buildCommand()', () => {
     await buildCommand().parseAsync(['ui'], { from: 'user' });
 
     expect(vi.mocked(buildLibraries).mock.calls).toEqual([[WORKSPACE, undefined], [WORKSPACE, 'ui']]);
-    expect(buildProject).not.toHaveBeenCalled();
+    expect(buildLocales).not.toHaveBeenCalled();
   });
 
   it('exits on a library named outside of a workspace', async () => {
@@ -82,6 +100,6 @@ describe('buildCommand()', () => {
 
     await expect(buildCommand().parseAsync(['ui'], { from: 'user' })).rejects.toThrow('process.exit');
     expect(error).toHaveBeenCalledWith(`✖  No workspace holds ${process.cwd()}: xd build ui builds a library of a workspace.`);
-    expect(buildProject).not.toHaveBeenCalled();
+    expect(buildLocales).not.toHaveBeenCalled();
   });
 });

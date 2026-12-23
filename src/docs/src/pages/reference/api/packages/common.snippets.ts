@@ -339,3 +339,21 @@ createServer(async (request, response) => {
   response.end(fillPageTemplate(template, '<!--xd-ssr-->', page));
 }).listen(3000);`
 };
+
+/**
+ * The snippet `server.ts` redirecting `/` to a language, shown by the API reference of common.
+ */
+export const NEGOTIATE_LOCALE: SourceFile = {
+  name: 'server.ts',
+  lang: 'ts',
+  code: `import { negotiateLocale } from '@xaendar/common';
+import { createServer } from 'node:http';
+
+const LOCALES = ['en', 'it', 'pt-BR'];
+
+createServer((request, response) => {
+  // Accept-Language: pt-PT, it;q=0.8, en;q=0.5 gives 'pt-BR': the language of a region falls back to one of the same language
+  const locale = negotiateLocale(request.headers['accept-language'], LOCALES, 'en');
+  response.writeHead(302, { Location: \`/\${locale}/\`, Vary: 'Accept-Language' }).end();
+}).listen(3000);`
+};

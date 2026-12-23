@@ -24,18 +24,24 @@
 <docs-code snippet="tools/xaendar-json.json" />
 <p @@htmlTranslation(key="pages.tools.cli.xdNew.p4") />
 <p @@htmlTranslation(key="pages.tools.cli.xdNew.p5") />
+<p @@htmlTranslation(key="pages.tools.cli.xdNew.p6") />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.cli.xdStartAndXd.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.cli.xdStartAndXd.p1") />
 <p @@htmlTranslation(key="pages.tools.cli.xdStartAndXd.p2") />
+<p @@htmlTranslation(key="pages.tools.cli.xdStartAndXd.p3") />
+<docs-code snippet="tools/i18n-build-layout.txt" />
+<p @@htmlTranslation(key="pages.tools.cli.xdStartAndXd.p4") />
+<p @@htmlTranslation(key="pages.tools.cli.xdStartAndXd.p5") />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.cli.xdPrerender.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.cli.xdPrerender.p1") />
 <p @@htmlTranslation(key="pages.tools.cli.xdPrerender.p2") />
+<p @@htmlTranslation(key="pages.tools.cli.xdPrerender.p3") />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.cli.xdTest.title') }
@@ -130,7 +136,8 @@
           <code>-p, --path</code>,
           <code>-s, --style</code>,
           <code>--ssr</code>,
-          <code>--routing</code>
+          <code>--routing</code>,
+          <code>--i18n</code>
         </td>
         <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td2") />
       </tr>
@@ -139,10 +146,10 @@
           <code>xd start</code>,
           <code>xd s</code>
         </td>
-        <td>—</td>
         <td>
-          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td3') }
+          <code>--locale</code>
         </td>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td3") />
       </tr>
       <tr>
         <td>
@@ -150,21 +157,20 @@
           <code>xd b</code>
         </td>
         <td>
-          <code>--static-report</code>
+          <code>--static-report</code>,
+          <code>--locale</code>
         </td>
-        <td>
-          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td4') }
-        </td>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td4") />
       </tr>
       <tr>
         <td>
           <code>xd prerender</code>,
           <code>xd p</code>
         </td>
-        <td>—</td>
         <td>
-          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td9') }
+          <code>--locale</code>
         </td>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td9") />
       </tr>
       <tr>
         <td>
@@ -173,9 +179,7 @@
         <td>
           <code>-p, --port</code>
         </td>
-        <td>
-          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td14') }
-        </td>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td14") />
       </tr>
       <tr>
         <td>

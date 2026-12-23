@@ -91,6 +91,71 @@ describe('buildStructure()', () => {
     expect(content('index.html', children)).toContain('<!--xd-ssr-->');
   });
 
+  describe('of a project with i18n', () => {
+    /**
+     * Builds the structure of a project with i18n.
+     *
+     * @param rendering - Where it renders its pages.
+     * @returns Its entries, its folder `src` and a reader of the files.
+     */
+    function build(rendering: typeof CLIENT_RENDERING) {
+      vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ version: '1.2.3' }));
+      const entries = buildStructure({ name: 'my-app', style: 'css', rendering, i18n: true });
+      const srcEntry = entries.find((entry) => entry.name === 'src');
+      const children: Entry[] = srcEntry && 'children' in srcEntry ? srcEntry.children ?? [] : [];
+      const content = (name: string, list: Entry[] = entries) => (list.find((entry) => entry.name === name) as { content: string }).content;
+      return { entries, children, content };
+    }
+
+    it('declares its languages and depends on @xaendar/i18n, whose compiler extension builds each of them', () => {
+      const { content } = build(CLIENT_RENDERING);
+
+      expect(JSON.parse(content('xaendar.json')).i18n).toEqual({ sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } });
+      expect(content('package.json')).toContain('"@xaendar/i18n": "^1.2.3"');
+    });
+
+    it('holds the empty catalog of each language, and a root template marking messages', () => {
+      const { entries, children } = build(CLIENT_RENDERING);
+
+      expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'locale', 'src']);
+      expect(entries.find((entry) => entry.name === 'locale')).toEqual({
+        type: 'directory',
+        name: 'locale',
+        children: [
+          { type: 'file', name: 'messages.en.json', content: '{}\n' },
+          { type: 'file', name: 'messages.it.json', content: '{}\n' }
+        ]
+      });
+      const template = children.find((entry) => entry.name === 'my-app-root/my-app-root.xd.component.html') as { content: string };
+      expect(template.content).toContain('<h1 i18n="Title of the welcome page">Welcome to Xaendar!</h1>');
+      expect(template.content).toContain('@plural (unread');
+      expect(template.content).not.toContain('xd-router-outlet');
+    });
+
+    it('keeps the outlet of the router in the root template', () => {
+      const { children, content } = build(ROUTED_CLIENT_RENDERING);
+
+      expect(content('my-app-root/my-app-root.xd.component.html', children)).toContain('<xd-router-outlet />');
+    });
+
+    it('serves each language under its prefix when it renders on the server', () => {
+      const { entries, content } = build(ROUTED_SERVER_RENDERING);
+
+      expect(content('server.ts')).toContain('negotiateLocale');
+      expect(content('server.ts')).toContain('const DIST = resolve(import.meta.dirname, \'dist\');');
+      expect(content('server.ts')).toContain('const FALLBACK = \'<my-app-root></my-app-root>\';');
+      expect(entries.filter((entry) => entry.name === 'server.ts')).toHaveLength(1);
+    });
+
+    it('leaves the server of a project without i18n as it is', () => {
+      vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ version: '1.2.3' }));
+      const entries = buildStructure({ name: 'my-app', style: 'css', rendering: SERVER_RENDERING });
+
+      expect((entries.find((entry) => entry.name === 'server.ts') as { content: string }).content).not.toContain('negotiateLocale');
+      expect(entries.some((entry) => entry.name === 'locale')).toBe(false);
+    });
+  });
+
   it('adds the library to the project of a new workspace, which renders its example component', () => {
     vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ version: '1.2.3' }));
     const library = { name: '@acme/ui', folder: 'ui', ssr: true };

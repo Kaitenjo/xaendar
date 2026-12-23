@@ -43,6 +43,14 @@ describe('createPlugins()', () => {
     expect(xaendarPlugin).toHaveBeenCalledWith(expect.objectContaining({ staticReport: true }));
   });
 
+  it('tells the xaendar plugin the locale to compile in, none by default', () => {
+    createPlugins(undefined, { locale: 'it', catalog: { a: 'b' }, missing: 'error' });
+    createPlugins();
+
+    expect(vi.mocked(xaendarPlugin).mock.calls[0][0]!.i18n).toEqual({ locale: 'it', catalog: { a: 'b' }, missing: 'error' });
+    expect(vi.mocked(xaendarPlugin).mock.calls[1][0]!.i18n).toBeUndefined();
+  });
+
   it('passes the custom elements declared in the xaendar.json of the project to the xaendar plugin', () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app', customElements: ['sl-*'] }));
     createPlugins();

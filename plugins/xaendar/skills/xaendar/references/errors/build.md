@@ -565,3 +565,38 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** `xd import-i18n` of a file whose `trgLang` is not a key of `locales`. Other messages of the command, each with the file: `The file has no valid trgLang … give it with --locale`, `Not an XLIFF 2.0 file` (a 1.2 file says so), `"<id>" is not a message of the project: skipped` and `The source of "<id>" is no longer "…"` (warnings), `"it_IT" is not a language tag` and `<file> holds no message: run xd extract-i18n first`.
 - **Fix:** Add the language to `locales`, or pass `--locale it`; ask for XLIFF 2.0 files (XLIFF 1.2 is not read).
+
+### `✖  --locale de: de is not a language of the project, whose xaendar.json builds en, it.`
+
+- **Cause:** `xd build`, `xd prerender` or `xd start` with a `--locale` that is neither the `sourceLocale` nor a key of `locales` of the `i18n` section (the tag is read in any case, `IT` is `it`). Nothing is built.
+- **Fix:** Give one of the languages listed, or add the language to `locales`.
+
+### `✖  --locale it: xaendar.json has no i18n section, so the project is built in no language: add { "i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } } }.`
+
+- **Cause:** `--locale` given to `xd build`, `xd prerender` or `xd start` in a project without the `i18n` section (`served in no language` for `xd start`).
+- **Fix:** Add the section, or leave `--locale` out.
+
+### `✖  --locale it builds a project in one of its languages: the libraries of a workspace are built in none.`
+
+- **Cause:** `xd build --locale it` in a workspace (`libs` in xaendar.json): a library is built once, whatever the languages of an application.
+- **Fix:** Build the libraries without `--locale`.
+
+### `✖  The folder of the build, <path>, is the project or outside of it: with i18n each language is built into its own folder in it, give build.outDir of vite.config.ts a folder of the project, as dist.`
+
+- **Cause:** A project with the `i18n` section whose build folder is the project itself or outside of it: each language is built into `<folder>/<locale>`, which would write into the project. With `ssr`, `The folders of the build of the browser, <path>, and of the server, <path>, share no folder of the project` is the same check on `outDir` of Vite and `ssr.outDir`.
+- **Fix:** Use folders of a common folder of the project, as `dist/client` and `dist/server` (the defaults of `xd new --ssr`).
+
+### `✖  The base of the project, "./", is relative: with i18n each language is served below its own path, give base of vite.config.ts a path (/) or a URL.`
+
+- **Cause:** A project with the `i18n` section whose `base` of `vite.config.ts` is relative (`./`, empty): the base of each language is the one of the project followed by its tag, which needs a path or a URL.
+- **Fix:** Set `base: '/'` (or the path or URL the application is served from).
+
+### `The i18n option of the plugin has the locale "x y", which is not a language tag`
+
+- **Cause:** The `i18n` option of `xaendarPlugin()` with a `locale` that is not a BCP 47 tag, in a project driving Vite directly (`xd build` passes the canonical tag of `xaendar.json`).
+- **Fix:** Give a tag such as `it` or `pt-BR`.
+
+### `✖  Cannot prerender it: <message>`
+
+- **Cause:** `xd prerender` runs each language in a process of its own and could not start the one of that language; a language failing prints its own error and the command stops there, with the exit code `1`, the languages after it not prerendered.
+- **Fix:** Fix the error printed above, then run `xd prerender`, or `xd prerender --locale <tag>` for that language.

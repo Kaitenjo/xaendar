@@ -10,3 +10,6 @@ xd new my-app --style scss
 
 # With the router: the table of the routes, a first page and the outlet showing it (with --ssr too)
 xd new my-app --routing
+
+# Built in each of its languages: the i18n section of xaendar.json, their catalogs and @xaendar/i18n (with --ssr too)
+xd new my-app --i18n

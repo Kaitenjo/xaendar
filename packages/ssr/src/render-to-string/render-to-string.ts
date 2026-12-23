@@ -6,6 +6,7 @@ import type { RenderOptions } from '../types/render-options.type';
 import type { ServerOutput } from '../types/server-output.type';
 import type { ServerPage } from '../types/server-page.type';
 import type { ServerRuntime } from '../types/server-runtime.type';
+import { readBuildLocale } from '../utils/build-locale/build-locale.util';
 import { abandonOutput } from '../utils/abandon-output/abandon-output.util';
 import { _writeEventContract } from '../utils/event-contract/event-contract.util';
 import { disposeInjectors, startInjector } from '../utils/injector-start/injector-start.util';
@@ -67,7 +68,9 @@ const LEFT_OUT = '';
  *
  * The document of the page holds its request and its response (see `ServerPage`) under `Symbol.for('xaendar.page')`:
  * the URL and the base of `options`, the signal, then what the code of the page sets, read once the page is written. The
- * status is 200 unless the code sets one; `@xaendar/router` sets it from the route of the URL (a redirection, a page not
+ * status is 200 unless the code sets one; in a bundle built for one locale (the `i18n` section of `xaendar.json`) the
+ * `base` is the one the build is served from (`/it/`) unless `options` give another, and the `lang` and `dir` of the page are
+ * the ones of the locale, which the code of the page may change; `@xaendar/router` sets it from the route of the URL (a redirection, a page not
  * found, an error page, the `status` of the route), with the title of the route, its head and its transfer state, which
  * joins the one of `options`.
  *
@@ -109,7 +112,9 @@ export async function renderPage<Component extends CustomElement>(component: Con
   const signal = options?.signal;
   // An aborted request runs no code of the components
   signal?.throwIfAborted();
-  const page: ServerPage = { url: options?.url, base: options?.base ?? '/', signal, request: options?.request, state: {} };
+  // A bundle built for one locale (the `i18n` of `xaendar.json`) is served from its base and writes its language and direction
+  const built = readBuildLocale();
+  const page: ServerPage = { url: options?.url, base: options?.base ?? built?.base ?? '/', signal, request: options?.request, state: {}, lang: built?.locale, dir: built?.dir };
   const runtime = _createServerRuntime(state, nonce, page);
   try {
     const written = writePage(component, inputs, state, nonce, runtime, page, signal);

@@ -892,6 +892,27 @@ describe('renderToString', () => {
       }
     });
 
+    it('gives the page of a bundle built for one locale its base, language and direction, which the options and the code of the page may replace', async () => {
+      const { provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
+      const pages = new Array<unknown>();
+      provideRoot([provideInitializer(owner => {
+        const page = (owner as unknown as Record<symbol, ServerPage>)[Symbol.for('xaendar.page')];
+        pages.push([page.base, page.lang, page.dir]);
+      })]);
+      vi.stubGlobal('__XAENDAR_I18N__', { locale: 'ar', dir: 'rtl', base: '/ar/' });
+
+      try {
+        const built = await ssr.renderPage(GreetingElement, undefined, { url: '/ar/cart' });
+        await ssr.renderPage(GreetingElement, undefined, { url: '/shop/cart', base: '/shop/' });
+
+        expect(pages).toEqual([['/ar/', 'ar', 'rtl'], ['/shop/', 'ar', 'rtl']]);
+        expect([built.lang, built.dir]).toEqual(['ar', 'rtl']);
+      } finally {
+        vi.unstubAllGlobals();
+        resetRoot();
+      }
+    });
+
     it('rejects a key of the transfer state set by both the options and the code of the page', async () => {
       const { provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
       provideRoot([provideInitializer(owner => {

@@ -47,6 +47,48 @@ describe('locale', () => {
   });
 });
 
+describe('locale of a build in one locale', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is the locale the build was made for, before the lang of the document and the language of the browser', async () => {
+    vi.stubGlobal('__XAENDAR_I18N__', { locale: 'pt-BR', dir: 'ltr', base: '/pt-BR/' });
+    vi.stubGlobal('document', { documentElement: { lang: 'en' } });
+    vi.stubGlobal('navigator', { language: 'fr' });
+
+    expect((await load()).locale()).toBe('pt-BR');
+  });
+
+  it('is the locale of the build on the server, which renders no document', async () => {
+    vi.stubGlobal('__XAENDAR_I18N__', { locale: 'it' });
+    vi.stubGlobal('document', undefined);
+    vi.stubGlobal('navigator', { language: 'en-US' });
+
+    expect((await load()).locale()).toBe('it');
+  });
+
+  it('gives way to setLocale, and comes back with undefined', async () => {
+    vi.stubGlobal('__XAENDAR_I18N__', { locale: 'it' });
+    const { locale, setLocale } = await load();
+
+    setLocale('de');
+    expect(locale()).toBe('de');
+    setLocale(undefined);
+    expect(locale()).toBe('it');
+  });
+
+  it('is ignored when it holds no tag, or nothing defines it', async () => {
+    vi.stubGlobal('navigator', { language: 'fr' });
+    vi.stubGlobal('__XAENDAR_I18N__', undefined);
+    expect((await load()).locale()).toBe('fr');
+
+    vi.stubGlobal('__XAENDAR_I18N__', null);
+    expect((await load()).locale()).toBe('fr');
+
+    vi.stubGlobal('__XAENDAR_I18N__', { locale: 'not_a_tag' });
+    expect((await load()).locale()).toBe('fr');
+  });
+});
+
 describe('setLocale', () => {
   it('changes the locale, in its canonical case, which an effect reading it follows', async () => {
     vi.stubGlobal('navigator', undefined);

@@ -192,6 +192,16 @@ describe('xaendarPlugin()', () => {
     expect(vi.mocked(createTransformHook).mock.calls[2][0].compilerExtensionNames).toEqual(['@acme/ext']);
   });
 
+  it('transforms the index.html only for a build in a locale, which the config hook describes in the state', () => {
+    expect(xaendarPlugin().transformIndexHtml).toBeUndefined();
+    const plugin = xaendarPlugin({ i18n: { locale: 'it' } });
+    const state = vi.mocked(createTransformHook).mock.calls.at(-1)![0];
+
+    expect(state.i18n).toEqual({ locale: 'it' });
+    state.localeHtml = { lang: 'it', dir: 'ltr' };
+    expect((plugin.transformIndexHtml as unknown as (html: string) => string)('<html></html>')).toBe('<html lang="it" dir="ltr"></html>');
+  });
+
   it('stores the i18n option as the options of the compiler extension @xaendar/i18n, none by default', () => {
     const i18n = { locale: 'it', catalog: { a: 'b' } };
     xaendarPlugin({ i18n });

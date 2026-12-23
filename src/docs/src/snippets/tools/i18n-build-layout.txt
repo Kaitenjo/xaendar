@@ -1,0 +1,14 @@
+$ xd build
+●  en: building into dist/en/client (base /en/)
+✔  en built
+●  it: building into dist/it/client (base /it/)
+✔  it built
+
+dist/
+├─ i18n.json         # sourceLocale, locales, base
+├─ en/
+│  ├─ client/        # served at /en/
+│  └─ server/        # entry-server.js and the template, with ssr
+└─ it/
+   ├─ client/        # served at /it/
+   └─ server/

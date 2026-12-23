@@ -244,6 +244,18 @@ describe('newCommand()', () => {
     expect(buildStructure).toHaveBeenCalledWith({ name: 'my-app', style: 'css', rendering });
   });
 
+  it.each([
+    [['--i18n'], CLIENT_RENDERING],
+    [['--i18n', '--ssr'], SERVER_RENDERING],
+    [['--i18n', '--ssr', '--routing'], ROUTED_SERVER_RENDERING]
+  ])('translates the project with %j', async (flags, rendering) => {
+    const command = newCommand();
+
+    await command.parseAsync(['my-app', ...flags], { from: 'user' });
+
+    expect(buildStructure).toHaveBeenCalledWith({ name: 'my-app', style: 'css', rendering, i18n: true });
+  });
+
   it('writes file entries returned by buildStructure to disk', async () => {
     vi.mocked(buildStructure).mockReturnValue([
       { type: 'file', name: 'package.json', content: '{}' }

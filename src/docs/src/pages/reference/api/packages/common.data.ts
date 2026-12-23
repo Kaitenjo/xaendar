@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
+import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, NEGOTIATE_LOCALE, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
 
 /**
  * The symbols of `@xaendar/common`.
@@ -143,6 +143,13 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       kind: 'function',
       signature: 'function slice(value: string, start?: number, end?: number): string',
       usage: [{ key: 'keepingAPart', snippets: [SLICE] }]
+    },
+    {
+      name: 'negotiateLocale',
+      kind: 'function',
+      signature: 'function negotiateLocale(header: string | undefined, locales: readonly string[], fallback: string): string',
+      usage: [{ key: 'redirecting', snippets: [NEGOTIATE_LOCALE] }],
+      guides: ['tools/cli']
     },
     {
       name: 'toSameOriginPath',

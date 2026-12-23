@@ -13,6 +13,11 @@ vi.mock('../../utils/plugins', () => ({
 
 vi.mock('../../utils/xaendar-config/xaendar-config.utils', () => ({ enterProject, readXaendarConfig }));
 
+vi.mock('../../utils/i18n-build/i18n-build.utils', async importOriginal => ({
+  ...await importOriginal<typeof import('../../utils/i18n-build/i18n-build.utils')>(),
+  readBuildPlan: vi.fn()
+}));
+
 /**
  * The plugin setting how the paths without a file are answered, called as Vite calls it.
  */
@@ -23,12 +28,16 @@ function appTypeOf(call: number): unknown {
   return plugins.at(-1)!.config!();
 }
 
+import { I18nCommandError } from '../../utils/i18n-tools/i18n-tools.utils';
+import { readBuildPlan } from '../../utils/i18n-build/i18n-build.utils';
 import { previewCommand } from './preview.command';
 
 const printUrls = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(readBuildPlan).mockResolvedValue(undefined);
+  readXaendarConfig.mockReturnValue(undefined);
   vi.mocked(preview).mockResolvedValue({ printUrls } as unknown as Awaited<ReturnType<typeof preview>>);
 });
 
@@ -83,5 +92,54 @@ describe('previewCommand()', () => {
     }
 
     expect(preview).not.toHaveBeenCalled();
+  });
+
+  describe('of a project with i18n', () => {
+    const plan = {
+      root: '/project/dist',
+      base: 'https://cdn.example.com/app/',
+      sourceLocale: 'en',
+      locales: ['en', 'it'],
+      builds: [{ locale: 'en', base: '/app/en/', outDir: '/project/dist/en/client' }]
+    } as unknown as Awaited<ReturnType<typeof readBuildPlan>>;
+
+    /**
+     * The middlewares the plugin adds to the server of the preview, and the folder it serves.
+     */
+    function configure(): { middlewares: unknown[], config: unknown } {
+      const plugin = (vi.mocked(preview).mock.calls[0][0]!.plugins as unknown as { config: () => unknown, configurePreviewServer: (server: unknown) => void }[]).at(-1)!;
+      const use = vi.fn();
+      plugin.configurePreviewServer({ config: { root: '/project/src', build: { outDir: '/project/dist' } }, middlewares: { use } });
+      return { middlewares: use.mock.calls.map(([middleware]) => middleware as unknown), config: plugin.config() };
+    }
+
+    it('serves the folder holding the languages, each below its prefix, then the pages of a project rendered on the server', async () => {
+      vi.mocked(readBuildPlan).mockResolvedValue(plan);
+      readXaendarConfig.mockReturnValue({ ssr: { entry: 'src/entry-server' } });
+
+      await previewCommand().parseAsync([], { from: 'user' });
+
+      expect(configure()).toEqual({ middlewares: [expect.any(Function), expect.any(Function)], config: { appType: 'mpa', build: { outDir: '/project/dist' } } });
+      expect(printUrls).toHaveBeenCalledOnce();
+    });
+
+    it('answers the paths without file of a project of a single page with the page of their language', async () => {
+      vi.mocked(readBuildPlan).mockResolvedValue({ ...plan!, builds: [{ ...plan!.builds[0], outDir: '/project/dist/en' }] });
+
+      await previewCommand().parseAsync([], { from: 'user' });
+
+      expect(configure()).toEqual({ middlewares: [expect.any(Function), expect.any(Function)], config: { appType: 'mpa', build: { outDir: '/project/dist' } } });
+    });
+
+    it('prints what the user can fix as the error of the command', async () => {
+      vi.mocked(readBuildPlan).mockRejectedValue(new I18nCommandError('no catalog'));
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      await previewCommand().parseAsync([], { from: 'user' });
+
+      expect(error).toHaveBeenCalledWith('✖  no catalog');
+      expect(preview).not.toHaveBeenCalled();
+      process.exitCode = undefined;
+    });
   });
 });

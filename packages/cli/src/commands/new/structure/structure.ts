@@ -6,7 +6,11 @@ import { addLibraryPaths, addLibraryToConfig, LIBRARIES_FOLDER } from '../../../
 import { buildLibraryStructure } from '../../generate/library/library-structure/library-structure';
 import { workspaceRootHtml } from '../../generate/library/templates/workspace-root-html/workspace-root-html';
 import { bootstrapTs } from '../templates/bootstrap-ts/bootstrap-ts';
+import { serializeCatalog } from '../../../utils/i18n-catalog/i18n-catalog.utils';
 import { gitignore } from '../templates/gitignore/gitignore';
+import { i18nRootHtml } from '../templates/i18n-root-html/i18n-root-html';
+import { i18nServerTs } from '../templates/i18n-server-ts/i18n-server-ts';
+import { NEW_SOURCE_LOCALE, NEW_TRANSLATION, newI18nConfig } from '../templates/i18n-config/i18n-config';
 import { indexHtml } from '../templates/index-html/index-html';
 import { mainTs } from '../templates/main-ts/main-ts';
 import { packageJson } from '../templates/package-json/package-json';
@@ -15,6 +19,7 @@ import { tsconfigJson } from '../templates/tsconfig-json/tsconfig-json';
 import { viteConfigTs } from '../templates/vite-config-ts/vite-config-ts';
 import { xaendarJson } from '../templates/xaendar-json/xaendar-json';
 import type { ProjectContext } from '../types/project-context.type';
+import type { ProjectRendering } from '../types/project-rendering.type';
 
 /**
  * Reads the current Xaendar version from the CLI's own `package.json`.
@@ -84,6 +89,10 @@ function findCliPackageJsonPath(): string {
  * project with a router its table, `src/app.routes.ts`, its home page, and the `bootstrap.ts` and the root template
  * of its rendering.
  *
+ * A project with `i18n` (`xd new --i18n`) also declares its languages in `xaendar.json` (English, translated into Italian), holds
+ * their empty catalogs in `locale`, depends on `@xaendar/i18n`, and its root template marks messages, with an `i18n` element and a
+ * `@plural`; rendering on the server, its `server.ts` serves each language under its prefix (see `i18nServerTs`).
+ *
  * The project of a new workspace (`xd generate library`) also gets its library, in `libraries/<folder>`: `xaendar.json`
  * declares it in its `libs`, `tsconfig.json` leads the name of its package to its sources, and the root component
  * renders its example component.
@@ -94,10 +103,12 @@ function findCliPackageJsonPath(): string {
  */
 export function buildStructure(context: ProjectContext): Entry[] {
   const version = readCliVersion();
-  const { name, style, rendering, library } = context;
+  const { name, style, library, i18n } = context;
+  // A project with i18n depends on @xaendar/i18n, whose compiler extension the build of each language needs
+  const rendering: ProjectRendering = i18n ? { ...context.rendering, packages: [...context.rendering.packages ?? [], '@xaendar/i18n'] } : context.rendering;
   const componentName = `${name}-root`;
 
-  let xaendar = xaendarJson(name, style, rendering);
+  let xaendar = xaendarJson(name, style, rendering, i18n ? newI18nConfig() : undefined);
   let tsconfig = tsconfigJson(rendering);
   if (library) {
     xaendar = addLibraryToConfig(xaendar, library);
@@ -162,8 +173,18 @@ export function buildStructure(context: ProjectContext): Entry[] {
   const rootFiles = rendering.rootFiles?.(componentName);
   if (rootFiles?.length) {
     for (let i = 0; i < rootFiles.length; i++) {
-      entries.push(rootFiles[i]);
+      // The server of a project with i18n serves each language under its own prefix
+      entries.push(i18n && rootFiles[i].name === 'server.ts' ? { type: 'file', name: 'server.ts', content: i18nServerTs(componentName) } : rootFiles[i]);
     }
+  }
+
+  if (i18n) {
+    // Both catalogs start empty: `xd extract-i18n` fills the one of the source language, the translators the other
+    entries.push({
+      type: 'directory',
+      name: 'locale',
+      children: [NEW_SOURCE_LOCALE, NEW_TRANSLATION.locale].map(locale => ({ type: 'file', name: `messages.${locale}.json`, content: serializeCatalog(new Map()) }))
+    });
   }
 
   const sourceFiles = rendering.sourceFiles?.(componentName);
@@ -173,7 +194,10 @@ export function buildStructure(context: ProjectContext): Entry[] {
     }
   }
 
-  if (rendering.rootTemplate) {
+  if (i18n) {
+    // Written after the root component is generated, in place of its template: the one of a project with a router holds its outlet
+    sources.push({ type: 'file', name: `${componentName}/${componentName}.xd.component.html`, content: i18nRootHtml(componentName, !!rendering.rootTemplate) });
+  } else if (rendering.rootTemplate) {
     // Written after the root component is generated, in place of its template
     sources.push({ type: 'file', name: `${componentName}/${componentName}.xd.component.html`, content: rendering.rootTemplate(componentName) });
   }

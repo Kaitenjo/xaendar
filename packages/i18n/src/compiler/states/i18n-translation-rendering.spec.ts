@@ -19,6 +19,7 @@ const { loadServerHtml, observeHydration } = await import('@xaendar/ssr/testing'
 const { i18nExtension } = await import('../constants/i18n-extension.constant');
 const { pluralCategory } = await import('../../utils/plural-category/plural-category.utils');
 const { setLocale } = await import('../../utils/locale/locale.utils');
+const { formatNumber } = await import('../../utils/format-number/format-number.utils');
 const { CustomElement } = core;
 const { renderToString, _defineServerRender } = ssr;
 
@@ -47,6 +48,7 @@ class Page extends CustomElement {
   public total = signal(10);
   public name = signal('Ada');
   public clicks = 0;
+  public format = (value: number): string => formatNumber(value);
 
   public go(): void {
     this.clicks++;
@@ -201,5 +203,58 @@ describe('a @plural compiled for a locale', () => {
     served.host.count.set(21);
     await flush();
     expect(served.root.textContent).toBe('21 товар');
+  });
+});
+
+describe('a build in one locale', () => {
+  const template = '<p>{ format(1234.5) }</p>';
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.documentElement.removeAttribute('lang');
+  });
+
+  /**
+   * Makes `locale()` detect again: it caches what it detected until the locale is set.
+   */
+  function detectAgain(): void {
+    setLocale('en');
+    setLocale(undefined);
+  }
+
+  it('formats on the server with the locale of the build, which has no document, and in the browser with the lang of its page, the same text hydrating', async () => {
+    // The server: no document to read the lang of, the build gives the locale
+    vi.stubGlobal('__XAENDAR_I18N__', { locale: 'de', dir: 'ltr', base: '/de/' });
+    vi.stubGlobal('document', undefined);
+    vi.stubGlobal('navigator', { language: 'en-US' });
+    detectAgain();
+    const { Server, define } = await register(template, 'de', {});
+    const html = await renderToString(Server);
+    vi.unstubAllGlobals();
+
+    // The browser: the page of the build says it with its lang, whatever the language of the browser
+    document.documentElement.lang = 'de';
+    detectAgain();
+    const host = loadServerHtml(html.replaceAll('server-', 'client-')) as Page;
+    const report = observeHydration(host.shadowRoot!);
+    define();
+    await flush();
+    const alone = await mount(template, 'de', {});
+
+    expect(html).toContain('1.234,5');
+    expect(host.shadowRoot!.querySelector('p')!.textContent).toBe('1.234,5');
+    expect(alone.shadowRoot!.querySelector('p')!.textContent).toBe('1.234,5');
+    expect(report()).toEqual({ mismatches: [], errors: [] });
+  });
+
+  it('formats in the language of the page without the build, and follows setLocale', async () => {
+    document.documentElement.lang = 'de';
+    detectAgain();
+    const alone = await mount(template, 'de', {});
+
+    expect(alone.shadowRoot!.querySelector('p')!.textContent).toBe('1.234,5');
+    setLocale('en');
+    await flush();
+    expect(alone.shadowRoot!.querySelector('p')!.textContent).toBe('1,234.5');
   });
 });

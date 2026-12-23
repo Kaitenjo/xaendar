@@ -16,6 +16,7 @@ import { createConfigureServerHook } from '../configure-server/configure-server'
 import { createHotUpdateHook } from '../hot-update/hot-update';
 import { createLoadHook } from '../load/load';
 import { createResolveIdHook } from '../resolve-id/resolve-id';
+import { createTransformIndexHtmlHook } from '../transform-index-html/transform-index-html';
 import { createTransformHook } from '../transform/transform';
 import { createWatchChangeHook } from '../watch-change/watch-change';
 
@@ -115,6 +116,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     // The libraries are built with the extensions of the workspace, listed once for all of them
     compilerExtensionNames: options.library?.compilerExtensions ?? options.compilerExtensions ?? [],
     extensionOptions: options.i18n && { [I18N_EXTENSION_NAME]: options.i18n },
+    i18n: options.i18n,
     staticReport: options.staticReport ?? false,
     setLogger: value => logger = value,
     logInfo: message => (logger ?? console).info(message),
@@ -134,6 +136,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     resolveId: createResolveIdHook(),
     load: createLoadHook(state),
     transform: createTransformHook(state),
+    transformIndexHtml: options.i18n ? createTransformIndexHtmlHook(state) : undefined,
     buildEnd: createBuildEndHook(state),
     watchChange: createWatchChangeHook(state),
     hotUpdate: createHotUpdateHook(state),

@@ -12,12 +12,14 @@ import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xae
  * of Vite into the `node_modules` of the project (see `createCachePlugin`).
  *
  * @param staticReport - Whether the build tells what keeps each interactive component in the bundle of the browser.
+ * @param i18n - The locale to compile in, with its catalog (the `i18n` option of the plugin), for a project with `i18n` in its
+ *   `xaendar.json`: one build, or the dev server of `xd start --locale`, is one language.
  * @returns The plugins, in the order they must run.
  */
-export function createPlugins(staticReport?: boolean): PluginOption[] {
+export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOptions['i18n']): PluginOption[] {
   return [
     createBabelPlugin(),
-    xaendarPlugin({ ...readPluginOptions(), staticReport }),
+    xaendarPlugin({ ...readPluginOptions(), staticReport, ...(i18n && { i18n }) }),
     createCachePlugin()
   ];
 }

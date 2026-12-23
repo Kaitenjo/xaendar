@@ -50,6 +50,27 @@ describe('createConfigHook()', () => {
     expect(await run(createConfigHook({ security: {}, ssr: { entry: 'entry-server.ts' }, libraries: [LIBRARY] }))).toMatchObject({ appType: 'custom', resolve: { alias: expect.any(Array) } });
   });
 
+  it('defines the locale, the direction and the base of a build in a locale, and describes its page', async () => {
+    const state = { security: {}, i18n: { locale: 'ar' } } as Parameters<typeof createConfigHook>[0];
+    const hook = createConfigHook(state) as unknown as (config: object, env: { mode: string }) => Promise<{ define: Record<string, string> }>;
+
+    expect((await hook({ base: '/app/ar/' }, { mode: 'production' })).define['__XAENDAR_I18N__']).toBe('{"locale":"ar","dir":"rtl","base":"/app/ar/"}');
+    expect(state.localeHtml).toEqual({ lang: 'ar', dir: 'rtl', base: '/app/ar/' });
+    expect((await hook({}, { mode: 'development' })).define['__XAENDAR_I18N__']).toBe('{"locale":"ar","dir":"rtl","base":"/"}');
+    expect(state.localeHtml).toEqual({ lang: 'ar', dir: 'rtl', base: undefined });
+  });
+
+  it('defines no locale without the i18n option', async () => {
+    const state = { security: {} } as Parameters<typeof createConfigHook>[0];
+
+    expect(((await run(createConfigHook(state))) as { define: Record<string, string> }).define['__XAENDAR_I18N__']).toBeUndefined();
+    expect(state.localeHtml).toBeUndefined();
+  });
+
+  it('fails for a locale that is no language tag', async () => {
+    await expect(run(createConfigHook({ security: {}, i18n: { locale: 'not_a_tag' } }))).rejects.toThrow('The i18n option of the plugin has the locale "not_a_tag"');
+  });
+
   it('sets nothing else otherwise', async () => {
     expect(await run(createConfigHook({ security: {}, libraries: [] }))).toEqual({ define: { __XAENDAR_DEV__: 'true', __XAENDAR_HYDRATION__: 'false', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
   });
