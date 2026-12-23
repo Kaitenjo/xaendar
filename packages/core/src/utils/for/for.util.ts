@@ -107,13 +107,7 @@ export function _runFor(context: _Context, _target: unknown, config: ForConfig):
   let value = config.items.call(component, context);
   let items = _forItems(value);
   for (let renders = 1; ; renders++) {
-    // The track expression reads the item, the index and the implicit variables as the body does: as values
-    const count = items.length;
-    const newKeys = new Array<string | number>(count);
-    for (let i = 0; i < count; i++) {
-      newKeys[i] = config.track.call(component, context, items[i], i, i === 0, i === count - 1, i % 2 === 0, i % 2 !== 0, count);
-    }
-
+    const newKeys = readKeys(config, context, items);
     const rendered = items;
     untracked(() => context[container + CONTENT] ? updateItems(context, config, container, rendered, newKeys) : renderItems(context, config, container, rendered, newKeys));
     /*
@@ -132,10 +126,38 @@ export function _runFor(context: _Context, _target: unknown, config: ForConfig):
       return;
     }
 
+    /*
+      Items built at each read (a method returning new objects) differ from the ones rendered though nothing changed: they
+      differ from the ones of another read as well. Their keys tell then whether there is something to render: without
+      this check such a @for would render until it throws
+    */
+    if (sameItems(newKeys, readKeys(config, context, items)) && !sameItems(items, _forItems(untracked(() => config.items.call(component, context))))) {
+      return;
+    }
+
     if (renders === MAX_BLOCK_RENDERS) {
       throw new Error(DEV_MODE ? `A @for rendered ${MAX_BLOCK_RENDERS} times in a row: its rows keep changing its items` : '@for: endless renders');
     }
   }
+}
+
+/**
+ * Reads the key of each item. The track expression reads the item, the index and the implicit variables as the body does:
+ * as values.
+ *
+ * @param config - The `@for`.
+ * @param context - The context holding it.
+ * @param items - The items.
+ * @returns The keys.
+ */
+function readKeys(config: ForConfig, context: _Context, items: readonly unknown[]): Array<string | number> {
+  const count = items.length;
+  const keys = new Array<string | number>(count);
+  for (let i = 0; i < count; i++) {
+    keys[i] = config.track.call(context[COMPONENT], context, items[i], i, i === 0, i === count - 1, i % 2 === 0, i % 2 !== 0, count);
+  }
+
+  return keys;
 }
 
 /**

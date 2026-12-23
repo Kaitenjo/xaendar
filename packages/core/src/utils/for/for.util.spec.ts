@@ -244,6 +244,27 @@ describe('_for with rows writing its items', () => {
     expect(items).toHaveBeenCalledTimes(4);
   });
 
+  it('renders once the items built at each read, whose keys are the ones rendered, and again when their keys change', async () => {
+    const names = signal(['a']);
+    const parent = document.createElement('ul');
+    const forFn = vi.fn((parentNode: HTMLElement, parentContext: Context, list: unknown[], index: number, reference: Node | null) => {
+      const itemContext = itemScope(parentContext);
+      renderItem(parentNode, itemContext, (list[index] as { name: string }).name, reference);
+      if (names().length === 2) {
+        names.set(['a', 'b', 'c']);
+      }
+
+      return itemContext;
+    });
+    _for(parent, createRoot(), null, { items: () => names().map(name => ({ name })), track: (_context, item) => (item as { name: string }).name, block: forFn, slot: HEADER });
+    expect(forFn).toHaveBeenCalledTimes(1);
+
+    names.set(['a', 'b']);
+    await flush();
+    expect(Array.from(parent.querySelectorAll('li')).map(li => li.textContent)).toEqual(['a', 'b', 'c']);
+    expect(forFn).toHaveBeenCalledTimes(3);
+  });
+
   it('throws once its rows keep changing its items', () => {
     const list = signal<number[]>([0]);
     expect(() => writingFor(() => list(), item => list.set([(item as number) + 1])))
