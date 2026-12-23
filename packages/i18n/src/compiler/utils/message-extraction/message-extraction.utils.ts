@@ -126,7 +126,7 @@ function collectElementSites(element: ElementNode, sites: MessageSite[]): void {
 function extractTextMessage(element: ElementNode, marker: I18nMarker): MessageSite {
   const builder = new MessageBuilder();
   builder.addNodes(element.children);
-  return { message: toMessage('text', tidyMessageText(builder.text), marker, builder.placeholders), owner: element, nodes: builder.nodes };
+  return { message: toMessage('text', tidyMessageText(builder.text), marker, builder.placeholders), source: builder.text, owner: element, nodes: builder.nodes };
 }
 
 /**
@@ -138,8 +138,8 @@ function extractTextMessage(element: ElementNode, marker: I18nMarker): MessageSi
  */
 function extractAttributeMessage(element: ElementNode, marker: I18nAttributeMarker): MessageSite {
   // The parser ensured it: the element writes a static attribute with a value
-  const { value } = findMarkedAttribute(element, marker.attribute);
-  return { message: { ...toMessage('attribute', tidyMessageText(escapeMessageText(value as string)), marker, []), attribute: marker.attribute }, owner: element, nodes: new Map() };
+  const source = escapeMessageText(findMarkedAttribute(element, marker.attribute).value as string);
+  return { message: { ...toMessage('attribute', tidyMessageText(source), marker, []), attribute: marker.attribute }, source, owner: element, nodes: new Map() };
 }
 
 /**
@@ -159,10 +159,10 @@ function collectBlockSite(node: ExtensionNode, sites: MessageSite[]): void {
   // The selector is the first placeholder: a branch writing the same expression shares it, and a translation may write it
   // where the source does not, so it has an interpolation of its own
   const name = builder.nameOf(selector.text, { type: ASTNodeType.Interpolation, expression: selector.expression, span: selector.span });
-  const forms = orderBranches(node).map(({ branch, selector: form }) => `${form} {${builder.collect(branch.children)}}`);
-  const text = `{${name}, ${node.kind}, ${forms.join(' ')}}`;
+  const branches = orderBranches(node).map(({ branch, selector: form }) => ({ form, text: builder.collect(branch.children) }));
+  const write = (tidy: (text: string) => string): string => `{${name}, ${node.kind}, ${branches.map(({ form, text }) => `${form} {${tidy(text)}}`).join(' ')}}`;
   const marker = getBlockMarker(node) ?? { span: { start: node.span.start, end: node.parameters[node.parameters.length - 1].span.end } };
-  sites.push({ message: toMessage(node.kind as 'plural' | 'select', text, marker, builder.placeholders), owner: node, nodes: builder.nodes });
+  sites.push({ message: toMessage(node.kind as 'plural' | 'select', write(tidyMessageText), marker, builder.placeholders), source: write(text => text), owner: node, nodes: builder.nodes });
 }
 
 /**
@@ -217,12 +217,12 @@ class MessageBuilder {
    * the placeholders and the numbers of the elements go on from the ones before it.
    *
    * @param nodes - The text, the interpolations and the elements of the branch.
-   * @returns The text of the branch, tidied.
+   * @returns The text of the branch, as it is written.
    */
   public collect(nodes: readonly ASTNode[]): string {
     this.text = '';
     this.addNodes(nodes);
-    return tidyMessageText(this.text);
+    return this.text;
   }
 
   /**

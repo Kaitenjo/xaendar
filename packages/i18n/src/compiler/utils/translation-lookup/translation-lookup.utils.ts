@@ -75,13 +75,17 @@ export function parseTranslation(message: I18nMessage, translation: string, loca
  * @param options - The options of the build: its catalogs, if any, and what to do with a missing translation.
  * @param origin - Where the message is written.
  * @param report - Reports a warning, with the span of the message.
+ * @returns The parts of each translation there is.
  * @throws As {@link findTranslation} and {@link parseTranslation}, naming the locale.
  */
-export function checkTranslations(message: I18nMessage, { catalogs = {}, missing }: Pick<I18nRuntimeModeOptions, 'catalogs' | 'missing'>, origin: MessageOrigin, report: (warning: ExtensionWarning) => void): void {
+export function checkTranslations(message: I18nMessage, { catalogs = {}, missing }: Pick<I18nRuntimeModeOptions, 'catalogs' | 'missing'>, origin: MessageOrigin, report: (warning: ExtensionWarning) => void): Array<readonly MessageNode[]> {
+  const translations = new Array<readonly MessageNode[]>();
   for (const [locale, catalog] of Object.entries(catalogs)) {
     const translation = findTranslation(message, { locale, catalog, missing }, origin, report);
     if (translation !== undefined) {
-      parseTranslation(message, translation, locale);
+      translations.push(parseTranslation(message, translation, locale));
     }
   }
+
+  return translations;
 }

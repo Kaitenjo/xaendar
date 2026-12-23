@@ -15,9 +15,10 @@ export type I18nRuntimeModeOptions = {
    */
   readonly sourceLocale: string;
   /**
-   * The translations of each other locale, by id of message, in the format of the catalogs: only checked against the
-   * messages the compilation reads, never written in the code, which reads the compiled ones (see `compileCatalog`).
-   * Without it nothing is checked.
+   * The translations of each other locale, by id of message, in the format of the catalogs: checked against the
+   * messages the compilation reads, and read for the elements each language nests in another one, never written in the
+   * code, which reads the compiled ones (see `compileCatalog`): give the ones the application loads. Without it nothing is
+   * checked, and an element a language nests elsewhere than the source shows its text alone there.
    */
   readonly catalogs?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /**

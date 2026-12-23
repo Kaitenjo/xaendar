@@ -20267,7 +20267,19 @@ var import_typescript2 = __toESM(require_typescript(), 1);
 
 // ../packages/compiler/src/utils/expression-children/expression-children.utils.ts
 var import_typescript = __toESM(require_typescript(), 1);
+
+// ../packages/compiler/src/utils/runtime-expression/runtime-expression.utils.ts
+var RUNTIME_EXPRESSIONS = /* @__PURE__ */ new WeakMap();
+function getRuntimeExpression(identifier) {
+  return RUNTIME_EXPRESSIONS.get(identifier);
+}
+
+// ../packages/compiler/src/utils/expression-children/expression-children.utils.ts
 function forEachExpressionChild(node, callback) {
+  if ((0, import_typescript.isIdentifier)(node)) {
+    const held = getRuntimeExpression(node);
+    return held && callback(held.expression);
+  }
   return (0, import_typescript.isAsExpression)(node) ? callback(node.expression) : (0, import_typescript.forEachChild)(node, callback);
 }
 
@@ -20628,12 +20640,6 @@ function buildDisallowedMessage(node) {
   }
 }
 
-// ../packages/compiler/src/extension/utils/runtime-call/runtime-call.utils.ts
-var RUNTIME_HELPERS = /* @__PURE__ */ new WeakMap();
-function getRuntimeHelper(identifier) {
-  return RUNTIME_HELPERS.get(identifier);
-}
-
 // ../packages/compiler/src/utils/expression-reads/expression-reads.utils.ts
 var import_typescript3 = __toESM(require_typescript(), 1);
 function collectReads(expression) {
@@ -20643,10 +20649,16 @@ function collectReads(expression) {
 }
 function collectReadsOf(node, parent, reads) {
   const isMemberName3 = ((0, import_typescript3.isPropertyAccessExpression)(parent) || (0, import_typescript3.isPropertyAssignment)(parent)) && parent.name === node;
-  if ((0, import_typescript3.isIdentifier)(node) && !isMemberName3) {
+  if ((0, import_typescript3.isIdentifier)(node) && !isMemberName3 && !getRuntimeExpression(node)) {
     reads.push(node);
   }
   forEachExpressionChild(node, (child) => collectReadsOf(child, node, reads));
+}
+
+// ../packages/compiler/src/extension/utils/runtime-call/runtime-call.utils.ts
+var RUNTIME_HELPERS = /* @__PURE__ */ new WeakMap();
+function getRuntimeHelper(identifier) {
+  return RUNTIME_HELPERS.get(identifier);
 }
 
 // ../packages/compiler/src/generator/utils/generator/generator.utils.ts
@@ -20667,6 +20679,7 @@ var LINE_LITERALS = /* @__PURE__ */ new Set([
 var LINE_BREAK2 = /[\r\n]/;
 var LINE_TERMINATOR = /[\r\n\u2028\u2029]/;
 var LITERAL_LINE_BREAKS = /(\\0)(?=(?:\\(?:\r\n|[\r\n\u2028\u2029]))+\d)|\\(?:\r\n|[^])|\r\n?|\n/g;
+var DEFERRED_PREFIX = "() => ";
 var ROOT_NODE = "root";
 function isBrowserOnlyGlobal(name) {
   return BROWSER_GLOBAL_IDENTIFIERS.has(name) && (!Object.hasOwn(import_globals.default.node, name) || USER_AGENT_GLOBALS.has(name));
@@ -20717,6 +20730,12 @@ function emitResolvedNode(node, parent, generatorContext, options) {
   if (helper) {
     generatorContext.addRuntimeHelper(helper);
     return { expression: helper.name, reactive: true, segments: [] };
+  }
+  const held = (0, import_typescript4.isIdentifier)(node) ? getRuntimeExpression(node) : void 0;
+  if (held) {
+    const segments = new Array();
+    const resolved = resolveExpression(held.expression, generatorContext, options, segments);
+    return held.deferred ? { ...resolved, expression: `${DEFERRED_PREFIX}${resolved.expression}`, segments: shiftSegments(segments, DEFERRED_PREFIX.length) } : { ...resolved, segments };
   }
   if ((0, import_typescript4.isIdentifier)(node) && needsResolution(node, parent, generatorContext, options)) {
     const text = node.text;
@@ -20855,7 +20874,7 @@ function writeOnOneLine(text) {
   });
 }
 function needsResolution(node, parent, generatorContext, options) {
-  if (getRuntimeHelper(node)) {
+  if (getRuntimeHelper(node) || getRuntimeExpression(node)) {
     return true;
   }
   const { text } = node;

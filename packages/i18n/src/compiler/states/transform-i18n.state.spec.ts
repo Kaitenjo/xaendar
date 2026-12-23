@@ -295,14 +295,111 @@ describe('the transform of the i18n extension for a build holding every locale',
     expect(server).toContain('_ssrAttribute(\'title\', _translate(\'hint\', \'It\\\'s <new>\'))');
   });
 
-  it('compiles the content of an element, a @plural and a @select as without options', async () => {
-    const template = '<h1 i18n="@@a">Hello, { name() }! <b>x</b></h1>@plural (count(), \'@@b\') { @one { One } @other { Many } }@select (gender(), \'@@c\') { @case (\'f\') { She } @other { They } }';
-    const runtime = await build(template, RUNTIME);
-    const plain = await build(template);
+  it('writes a message without elements as one binding, its values in the order of the template', async () => {
+    const { client, server, diagnostics } = await build('<h1 i18n="@@a">Hello,  { name() }!\n { a().b } it\'s { name() }</h1><p i18n="@@b">It\'s "on"</p>', RUNTIME);
+    const call = '_translate(\'a\', ["Hello,  ",["name"],"!\\n ",["INTERPOLATION"]," it\'s ",["name"]], [this.name(), this.a().b, this.name()])';
 
-    expect(runtime.diagnostics).toEqual([]);
-    expect(runtime.client).toBe(plain.client);
-    expect(runtime.server).toBe(plain.server);
+    expect(diagnostics).toEqual([]);
+    expect(client!.match(/_translate\('a'.*\)/g)).toEqual([call]);
+    expect(client).toContain('return _translate(\'b\', \'It\\\'s "on"\');');
+    expect(client!.match(/const .*\$binding = /g)).toHaveLength(2);
+    expect(server).toContain(`_escapeText(${call})`);
+  });
+
+  it('writes a @plural and a @select without elements as one binding, evaluating a value only for the text holding it', async () => {
+    const { client, diagnostics } = await build('@plural (count(), \'@@b\') { @case (0) { None } @one { One } @other { { count() } of { { a: total() }.a } } }, @select (gender(), \'@@c\') { @case (\'f\') { She } @other { They } }', RUNTIME);
+
+    expect(diagnostics).toEqual([]);
+    expect(client).toContain('return _translateChoice(\'b\', [["count",0,{"=0":"None","one":"One","other":[["count"]," of ",["INTERPOLATION"]]}]], this.count(), { \'count\': () => this.count(), \'INTERPOLATION\': () => ({ a: this.total() }.a) });');
+    expect(client).toContain('return _translateChoice(\'c\', [["gender",1,{"f":"She","other":"They"}]], this.gender());');
+    // The category is read by the function
+    expect(client!.match(/import .* from '@xaendar\/i18n';/g)).toEqual(['import { _translateChoice } from \'@xaendar/i18n\';']);
+    expect(client).not.toContain('_switch(');
+  });
+
+  it('writes a message with elements as a @for over its parts, whose rows hold the elements of the template', async () => {
+    const { client, server, diagnostics } = await build('<p i18n="@@a">See <a href="/" (click)="open_()">the { name() }</a></p>', RUNTIME);
+
+    expect(diagnostics).toEqual([]);
+    expect(client).toContain('return _messageParts(\'a\', \'["See ",[1,["the ",["name"]]]]\');');
+    expect(client).toContain('return _partText(_read(context, 0, 5), { \'name\': () => this.name() });');
+    expect(client).toContain('condition: [1]');
+    expect(client).toContain('statics: [\'href\', \'/\']');
+    expect(client!.match(/_for\(/g)).toHaveLength(1);
+    expect(server).toContain('_forItems(_messageParts(\'a\', \'["See ",[1,["the ",["name"]]]]\'))');
+  });
+
+  it('holds a place for an element and an interpolation wherever a language writes it', async () => {
+    const template = '<p i18n="@@a">{ a() } <a href="/">x</a> <b>y</b></p>';
+    const alone = await build(template, RUNTIME);
+    const nested = await build(template, { ...RUNTIME, catalogs: { it: { a: '<1>x <2>y {a}</2></1>' }, fr: { a: '{a}<2>y</2><1>x</1>' } } });
+
+    expect(alone.client!.match(/tagName: '[ab]'/g)).toHaveLength(2);
+    expect(alone.client).not.toContain('_contentParts');
+    expect(nested.diagnostics).toEqual([]);
+    expect(nested.client).toContain('return _contentParts(_read(context, 1, 5));');
+    // <b> at the top and inside <a>, whose interpolation is only there
+    expect(nested.client!.match(/tagName: '[ab]'/g)).toEqual(['tagName: \'a\'', 'tagName: \'b\'', 'tagName: \'b\'']);
+    expect(nested.client!.match(/'a': \(\) => this\.a\(\)/g)).toHaveLength(1);
+  });
+
+  it('gives its variables names no expression of the message reads', async () => {
+    const { client, diagnostics } = await build('<p i18n="@@a">See <a title="{ __part }">{ __part$index }</a></p>', RUNTIME);
+
+    expect(diagnostics).toEqual([]);
+    expect(client).toContain('variables: [\'___part\']');
+    expect(client).toContain('this.__part;');
+    expect(client).toContain('() => this.__part$index');
+  });
+
+  it('puts the node where the block is, with its span, and the one of what each node replaces', () => {
+    const template = '<i>a</i>@if (a()) { @plural (count()) { @one { <b>x</b> } @other { <b>y</b> z } } }<p i18n>See { a() } <u>c</u></p>';
+    const [, condition, paragraph] = transformed(template, { mode: 'runtime', sourceLocale: 'en', missing: 'ignore' }) as [ElementNode, Extract<ASTNode, { type: ASTNodeType.If }>, ElementNode];
+    const [block] = condition.children as [Extract<ASTNode, { type: ASTNodeType.For }>];
+    const [content] = paragraph.children as [Extract<ASTNode, { type: ASTNodeType.For }>];
+
+    expect(block.type).toBe(ASTNodeType.For);
+    expect(block).not.toHaveProperty('extension');
+    expect(template.slice(block.span.start, block.span.end)).toMatch(/^@plural .*\}$/);
+    expect(template.slice(content.span.start, content.span.end)).toBe('See { a() } <u>c</u>');
+    const [{ children: cases }] = content.children as [Extract<ASTNode, { type: ASTNodeType.Switch }>];
+    expect(cases.map(({ condition: values, children: [child] }) => [values, template.slice(child.span.start, child.span.end)])).toEqual([
+      [['1'], '<u>c</u>'],
+      [['\'a\''], 'a() }'],
+      [null, 'See { a() } <u>c</u>']
+    ]);
+  });
+
+  it('points at the expression of the template an error of the generators is about', async () => {
+    const template = '<template row()>a</template><template row()>b</template><p i18n="@@a">Rows: { row }</p>';
+    const { diagnostics } = await build(template, RUNTIME);
+
+    expect(diagnostics[0].message).toContain('Template "row" is declared more than once');
+    expect(template.slice(diagnostics[0].span!.start, diagnostics[0].span!.end)).toBe('row');
+  });
+
+  describe('an element ref declared in a message', () => {
+    it('is read by the element and by what it holds, whatever the other scopes declare', async () => {
+      const template = '<p i18n="@@a">See <input #field (input)="set_(field.value)" (blur)="field.focus()" /></p>@if (a()) { <input #field />{ field.value }{ other }<i (click)="field.focus()" (blur)="b()"></i> }';
+
+      expect((await build(template, RUNTIME)).diagnostics).toEqual([]);
+      // Out of the scope of the message, a member of the component
+      expect((await build('@if (a()) { <p i18n="@@a">See <input #field /></p> }{ field }', RUNTIME)).client).toContain('return this.field;');
+    });
+
+    it.each([
+      ['an expression', '<p i18n="@@a">See <input #field /></p>{ field.value }', 'field'],
+      ['an event', '<p i18n="@@a">See <input #field /></p><b (click)="field.focus()"></b>', 'field.focus'],
+      ['another element of the message', '<p i18n="@@a">See <input #field /> <b>{ field.value }</b></p>', 'field'],
+      ['the message', '@plural (count(), \'@@b\') { @other { <input #field /> { field.value } } }', 'field']
+    ])('cannot be read by %s, which renders apart from it', async (_name, template, read) => {
+      const { client, diagnostics } = await build(template, RUNTIME);
+
+      expect((await build(template)).diagnostics).toEqual([]);
+      expect(client).toBeUndefined();
+      expect(diagnostics[0].message).toContain('The element ref #field is declared by an element of a message, which a build holding every locale renders again');
+      expect(template.slice(diagnostics[0].span!.start, diagnostics[0].span!.end)).toBe(read);
+    });
   });
 
   it('checks every message against every catalog, the ones that keep their text too', async () => {

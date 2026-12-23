@@ -1,5 +1,6 @@
-import { type ASTNode, type AttributeNode, type ComponentMetadata, type ComponentOrDirectiveMetadata, createRegistry, createRuntimeCall, type ElementNode, parseTemplate, type SymbolImport } from '@xaendar/compiler';
+import { type ASTNode, type AttributeNode, type ComponentMetadata, type ComponentOrDirectiveMetadata, createRegistry, createRuntimeCall, type ElementNode, parseTemplate, type SymbolImport, transformTemplate } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
+import { i18nExtension } from '@xaendar/i18n/compiler';
 import { describe, expect, it } from 'vitest';
 import { getTemplateUsage } from './template-usage';
 
@@ -198,6 +199,16 @@ describe('getTemplateUsage with extensions', () => {
     expect(getTemplateUsage(nodes, [], [], members, registry).logic).toBeUndefined();
     expect(getTemplateUsage(withTitle(call(['1'])), [], [], members, registry).logic).toBe('calls _text of @acme/texts, which an extension writes and may read a signal');
     expect(getTemplateUsage([call([])], [], [], members, registry).logic).toBe('calls _text of @acme/texts, which an extension writes and may read a signal');
+  });
+
+  it('finds what the messages of a build holding every locale render: each component once, as one the browser renders again', () => {
+    const i18n = createRegistry([i18nExtension]);
+    const template = '<p i18n="@@a">See <x-child label="{ name() }"></x-child> and <b>it</b></p>@plural (count(), \'@@b\') { @one { <x-child></x-child> } @other { many } }';
+    const read = (options: unknown) => getTemplateUsage(transformTemplate(template, parseTemplate(template, i18n), { extensions: i18n, extensionOptions: { '@xaendar/i18n': options } }), [child], [], { reactiveMembers: ['name'], shadowingMembers: [] }, i18n);
+
+    const { logic, components } = read({ mode: 'runtime', sourceLocale: 'en' });
+    expect(logic).toMatch(/^calls _\w+ of @xaendar\/i18n, which an extension writes and may read a signal$/);
+    expect(components.map(({ component, dynamic, reactiveInputs }) => [component, dynamic, reactiveInputs])).toEqual([[child, true, true], [child, true, false]]);
   });
 
   describe('the components', () => {

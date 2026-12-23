@@ -7,6 +7,8 @@ import { ASTNodeType } from '../../../parser/types/node.enum';
 import { validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { ComponentPropertyMetadata } from '../../../type-checker/models/component-property-metadata/component-property-metadata.model';
 import type { ContextCache } from '../../../types/context-cache.type';
+import { forEachExpressionChild } from '../../../utils/expression-children/expression-children.utils';
+import { collectReads } from '../../../utils/expression-reads/expression-reads.utils';
 import { walkTemplate } from '../../../utils/template-walker/template-walker.utils';
 import { createRegistry } from '../create-registry/create-registry.utils';
 import { defineExtension } from '../define-extension/define-extension.utils';
@@ -128,5 +130,65 @@ describe('the code of a template holding the call of an extension', () => {
 
     expect(code).toContain('import { _setExpressionAttributeInput } from \'@xaendar/core\';');
     expect(code).toContain('setter: _setExpressionAttributeInput');
+  });
+});
+
+/**
+ * An extension giving each interpolation of the template to `_shout`, in the place of `__0` in the argument its options
+ * write.
+ */
+const holding = defineExtension({
+  name: '@acme/holding',
+  apiVersion: EXTENSION_API_VERSION,
+  transform: (ast, { options }) => {
+    const { arg, deferred } = options as { arg: string, deferred?: boolean };
+    const hold = (nodes: ASTNode[]): void => {
+      for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i];
+        if (node.type === ASTNodeType.Interpolation) {
+          nodes[i] = createRuntimeCall({ module: '@acme/shout/runtime', name: '_shout' }, [arg], node.span, { __0: { expression: node.expression, deferred } });
+        } else if ('children' in node) {
+          hold(node.children as ASTNode[]);
+        }
+      }
+    };
+    hold(ast);
+    return ast;
+  }
+});
+
+describe('the expressions of the template a call holds', () => {
+  const buildHolding = (template: string, arg: string, deferred?: boolean) =>
+    compile(template, { signals: ['count', '__1'], cache, extensions: createRegistry([holding]), extensionOptions: { '@acme/holding': { arg, deferred } } });
+
+  it.each<[string, string, string, boolean | undefined, string]>([
+    ['the value of the expression', '{ user().name }', '__0', false, '_shout(this.user().name)'],
+    ['inside what the argument writes', '{ count() }', '[1, __0, { a: __0 }]', undefined, '_shout([1, this.count(), { a: this.count() }])'],
+    ['a function evaluating it', '{ count() }', '{ \'a\': __0 }', true, '_shout({ \'a\': () => this.count() })'],
+    ['a function giving an object', '{ { a: count() } }', '__0', true, '_shout(() => ({ a: this.count() }))'],
+    ['the names given alone', '{ a }', '[__0, __1, a.__0]', undefined, '_shout([this.a, this.__1, this.a.__0])'],
+    ['a constant', '{ 1 }', '__0', undefined, '_shout(1)']
+  ])('writes %s', async (_name, template, arg, deferred, expected) => {
+    expect(await buildHolding(template, arg, deferred)).toContain(`return ${expected};`);
+  });
+
+  it('reads the variables of the template the expression does', async () => {
+    const code = await buildHolding('@for (item of items; track item) { <p>{ item } { $index }</p> }', '{ a: __0 }', true);
+
+    expect(code).toContain('return _shout({ a: () => _read(context, 0, 5) });');
+    expect(code).toMatch(/return _shout\(\{ a: \(\) => _read\(context, 0, \d\) \}\);[^]*return _shout\(\{ a: \(\) => _read\(context, 0, \d\) \}\);/);
+    expect(code).toContain('used: [\'item\', \'$index\']');
+  });
+
+  it('keeps the place of the expression in the template, for the errors and the source map', () => {
+    const { node } = validateExpression('a + b');
+    const { expression } = createRuntimeCall({ module: 'm', name: '_shout' }, ['[__0]'], SPAN, { __0: { expression: node } });
+    const reads = collectReads(expression);
+
+    expect(reads.map(({ text }) => text)).toEqual(['_shout', 'a', 'b']);
+    const children = new Array<string>();
+    forEachExpressionChild(node, child => void children.push(child.getText()));
+    expect(children).toEqual(['a', '+', 'b']);
+    expect(reads[1].parent).toBe(node);
   });
 });

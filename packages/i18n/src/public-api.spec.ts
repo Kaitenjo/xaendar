@@ -89,7 +89,7 @@ describe('the bundle of an application holding every locale', () => {
   it('holds nothing of the catalogs for one using only the formatters, or built for one locale', async () => {
     const formatters = await bundle(`import { formatNumber, locale, setLocale } from '@xaendar/i18n'; console.log(formatNumber(1), locale(), setLocale('it'));`);
 
-    for (const unused of ['_translate', 'LOADED_CATALOGS', 'startI18n', 'sourceLocale', 'documentElement.dir', 'xaendar.locale']) {
+    for (const unused of ['_translate', '_messageParts', '_choiceParts', '_partText', 'NO_PARTS', 'LOADED_CATALOGS', 'startI18n', 'sourceLocale', 'documentElement.dir', 'xaendar.locale']) {
       expect(formatters).not.toContain(unused);
     }
   });
@@ -102,6 +102,18 @@ describe('the bundle of an application holding every locale', () => {
     expect(code).not.toContain('MessageSyntaxError');
     // The locale of a request is only for the server
     expect(code).not.toContain('xaendar.locale');
+  });
+
+  it('holds the categories of the numbers only when a message has a plural or a select', async () => {
+    const start = 'startI18n({ sourceLocale: \'en\', locales: {} });';
+    const elements = await bundle(`import { startI18n, _translate, _messageParts, _contentParts, _partText } from '@xaendar/i18n'; ${start} console.log(_translate, _messageParts, _contentParts, _partText);`);
+    const plurals = await bundle(`import { startI18n, _translateChoice } from '@xaendar/i18n'; ${start} console.log(_translateChoice);`);
+
+    expect(elements).toContain('JSON.parse');
+    expect(elements).not.toContain('Intl.PluralRules');
+    expect(plurals).toContain('Intl.PluralRules');
+    // The parts are for the messages holding elements
+    expect(plurals).not.toContain('JSON.parse');
   });
 
   it('holds the locale of a request in the one of the server', async () => {

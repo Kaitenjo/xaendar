@@ -20,6 +20,11 @@ describe('compileCatalog', () => {
     expect(compiled('{gender, select, female {Lei} other {Loro}}')).toEqual([['gender', 1, { female: 'Lei', other: 'Loro' }]]);
   });
 
+  it('names an exact value of a plural as its number is written, which the browser looks up, and no key of a select', () => {
+    expect(compiled('{n, plural, =1.0 {Uno} =-02 {Due} other {n}}')).toEqual([['n', 0, { '=1': 'Uno', '=-2': 'Due', other: 'n' }]]);
+    expect(compiled('{n, select, 1 {Uno} other {n}}')).toEqual([['n', 1, { '1': 'Uno', other: 'n' }]]);
+  });
+
   it('writes the text a template renders, its whitespace collapsed and none at the ends of the message and of its branches', () => {
     expect(compiled('  <1> a \n b </1> c ')).toEqual([[1, ' a b '], ' c']);
     expect(compiled(' {n, plural, one { Uno  solo } other { {n} }} ')).toEqual([['n', 0, { one: 'Uno solo', other: [['n']] }]]);

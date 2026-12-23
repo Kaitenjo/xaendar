@@ -323,7 +323,8 @@ describe('findStaticComponents', () => {
 
     const runtime = await analyzeWith({ mode: 'runtime', sourceLocale: 'en' });
     expect(runtime.interactive.get('x-marked')).toBe('calls _translate of @xaendar/i18n, which an extension writes and may read a signal');
-    expect(runtime.statics).toEqual(['x-content']);
+    expect(runtime.interactive.get('x-content')).toBe('calls _translate of @xaendar/i18n, which an extension writes and may read a signal');
+    expect(runtime.statics).toEqual([]);
   });
 
   it('keeps a component rendering a component outside of the project', async () => {

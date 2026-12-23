@@ -46,6 +46,7 @@ export type * from './extension/types/extension-node-context.type';
 export type * from './extension/types/extension-node-parts.type';
 export type * from './extension/types/extension-parameters-mode.type';
 export type * from './extension/types/extension-parser-function.type';
+export type * from './extension/types/extension-runtime-expression.type';
 export type * from './extension/types/extension-runtime-helper.type';
 export type * from './extension/types/extension-runtime-import.type';
 export type * from './extension/types/extension-runtime-imports.type';

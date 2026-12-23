@@ -103,7 +103,8 @@ function compileParts(nodes: readonly MessageNode[], id: string, exact: boolean)
       }
 
       default:
-        return [node.selector, node.kind === 'plural' ? 0 : 1, Object.fromEntries(node.branches.map(({ selector, nodes: content }) => [selector, compileMessage(content, id, exact)]))];
+        // The browser looks an exact value up by its number: `=1.0` is `=1`
+        return [node.selector, node.kind === 'plural' ? 0 : 1, Object.fromEntries(node.branches.map(({ selector, nodes: content }) => [node.kind === 'plural' && selector.startsWith('=') ? `=${Number(selector.slice(1))}` : selector, compileMessage(content, id, exact)]))];
     }
   });
 }

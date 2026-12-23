@@ -1,8 +1,10 @@
-import { createRuntimeCall, toStringLiteral, type ElementNode, type ExtensionWarning } from '@xaendar/compiler/extension';
+import { createRuntimeCall, toStringLiteral, type ASTNode, type ElementNode, type ExtensionNode, type ExtensionRegistry, type ExtensionWarning } from '@xaendar/compiler/extension';
 import { I18N_PACKAGE_NAME } from '../../constants/i18n-package-name.constant';
 import type { I18nRuntimeModeOptions } from '../../types/i18n-runtime-mode-options.type';
 import type { MessageSite } from '../../types/message-site.type';
 import { findMarkedAttribute } from '../message-extraction/message-extraction.utils';
+import { trackMessageRefs } from '../message-refs/message-refs.utils';
+import { buildRuntimeNode } from '../runtime-nodes/runtime-nodes.utils';
 import { checkTranslations } from '../translation-lookup/translation-lookup.utils';
 
 /**
@@ -17,22 +19,51 @@ const TRANSLATE = { module: I18N_PACKAGE_NAME, name: '_translate' } as const;
  * - the static value of an attribute marked with `i18n.<attribute>` becomes the call of `_translate`, which gives the text
  *   of the catalog of the `locale` signal, or the one the template writes: a binding, on both sides, which changes the
  *   attribute in place when the locale changes;
- * - the content of an element marked with `i18n`, a `@plural` and a `@select` are compiled as without options, with the text
- *   of the template, whatever the locale.
+ * - the content of an element marked with `i18n`, a `@plural` and a `@select` become a node following the `locale` signal
+ *   (see `buildRuntimeNode`): an interpolation for a text, else a `@for` over the parts of the message, which keeps the
+ *   elements and moves them where the language writes them.
  *
- * @param sites - The messages of the template (see `collectMessageSites`), whose nodes are changed.
+ * @param ast - The nodes of the template, which are changed.
+ * @param sites - The messages of the template (see `collectMessageSites`).
  * @param options - The options of the build.
  * @param report - Reports a warning, with the span of the message.
- * @throws If a message misses a translation with `missing: 'error'`, or a translation is not valid, naming the locale.
+ * @param registry - The extensions the template was parsed with.
+ * @throws If a message misses a translation with `missing: 'error'`, a translation is not valid, naming the locale, or the
+ *   element ref of an element of a message is read out of it.
  */
-export function translateAtRuntime(sites: readonly MessageSite[], options: I18nRuntimeModeOptions, report: (warning: ExtensionWarning) => void): void {
+export function translateAtRuntime(ast: readonly ASTNode[], sites: readonly MessageSite[], options: I18nRuntimeModeOptions, report: (warning: ExtensionWarning) => void, registry: ExtensionRegistry): void {
+  const assertRefs = trackMessageRefs(ast, sites, registry);
   for (let i = 0; i < sites.length; i++) {
-    const { message, owner } = sites[i];
-    checkTranslations(message, options, 'template', report);
+    const site = sites[i];
+    const { message, owner } = site;
+    const translations = checkTranslations(message, options, 'template', report);
     if (message.kind === 'attribute') {
       const attribute = findMarkedAttribute(owner as ElementNode, message.attribute!);
       // The text as the template writes it, which the page shows without a translation
       attribute.value = { ...createRuntimeCall(TRANSLATE, [toStringLiteral(message.id), toStringLiteral(attribute.value as string)], attribute.span), replacesText: true };
+    } else if (message.kind === 'text') {
+      const element = owner as ElementNode;
+      const { children } = element;
+      element.children = [buildRuntimeNode(site, translations, { start: children[0].span.start, end: children[children.length - 1].span.end }, registry)];
+    } else {
+      replaceNode(owner as ExtensionNode, buildRuntimeNode(site, translations, owner.span, registry));
     }
   }
+
+  assertRefs();
+}
+
+/**
+ * Puts a node in the place of another one, wherever the template holds it.
+ *
+ * @param node - The node replaced: it becomes the other one.
+ * @param replacement - The node to put there.
+ */
+function replaceNode(node: ExtensionNode, replacement: ASTNode): void {
+  const keys = Object.keys(node) as Array<keyof ExtensionNode>;
+  for (let i = 0; i < keys.length; i++) {
+    delete node[keys[i]];
+  }
+
+  Object.assign(node, replacement);
 }

@@ -11,6 +11,11 @@ export type MessageSite = {
    */
   readonly message: I18nMessage;
   /**
+   * The text of the message with its whitespace as the template writes it, which is what the template renders without a
+   * translation (`I18nMessage.text` is tidied for the catalogs).
+   */
+  readonly source: string;
+  /**
    * What holds the message: the element whose content or attribute it is, or the block it is.
    */
   readonly owner: ElementNode | ExtensionNode;

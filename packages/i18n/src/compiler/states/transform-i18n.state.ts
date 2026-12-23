@@ -31,7 +31,8 @@ import { findTranslation, parseTranslation } from '../utils/translation-lookup/t
  * code point at what the template writes.
  *
  * With the options of a build holding every locale (`mode: 'runtime'`) the template is not translated: its messages are
- * checked against every catalog, and the ones of the attributes looked up while the page runs (see `translateAtRuntime`).
+ * checked against every catalog and looked up while the page runs, in the locale of the application (see
+ * `translateAtRuntime`).
  *
  * @param ast - The nodes of the template, the compilation's own: they are changed, and returned.
  * @param context - The options of the extension, how to report a warning and the registry the template was parsed with.
@@ -43,7 +44,7 @@ export const transformI18n: ExtensionTransformFunction = (ast, { options, report
   const read = readCatalogOptions(options);
   const sites = collectMessageSites(ast, registry);
   if (read.mode === 'runtime') {
-    translateAtRuntime(sites, read, report);
+    translateAtRuntime(ast, sites, read, report, registry);
     return ast;
   }
 

@@ -10,6 +10,7 @@ import type { LineMapping } from '../../../type-checker/types/line-mapping.type'
 import type { Span } from '../../../types/span.type';
 import { forEachExpressionChild } from '../../../utils/expression-children/expression-children.utils';
 import { collectReads } from '../../../utils/expression-reads/expression-reads.utils';
+import { getRuntimeExpression } from '../../../utils/runtime-expression/runtime-expression.utils';
 import type { EmittedNode } from '../../types/emitted-node.type';
 import type { IdentifierKind } from '../../types/identifier-kind.type';
 import { ResolveExpressionOptions } from '../../types/resolve-expresion-options.type';
@@ -75,6 +76,11 @@ const LINE_TERMINATOR = /[\r\n\u2028\u2029]/;
  * nothing after it, and a line break.
  */
 const LITERAL_LINE_BREAKS = /(\\0)(?=(?:\\(?:\r\n|[\r\n\u2028\u2029]))+\d)|\\(?:\r\n|[^])|\r\n?|\n/g;
+
+/**
+ * What makes of an expression the function an extension is given instead of its value (see `ExtensionRuntimeExpression`).
+ */
+const DEFERRED_PREFIX = '() => ';
 
 export const ROOT_NODE = 'root';
 
@@ -260,6 +266,16 @@ function emitResolvedNode(node: Node, parent: Node, generatorContext: CompilerCo
   if (helper) {
     generatorContext.addRuntimeHelper(helper);
     return { expression: helper.name, reactive: true, segments: [] };
+  }
+
+  // A name standing for an expression of the template is that expression, in a function when its evaluation is deferred
+  const held = isIdentifier(node) ? getRuntimeExpression(node) : undefined;
+  if (held) {
+    const segments = new Array<LineMapping>();
+    const resolved = resolveExpression(held.expression, generatorContext, options, segments);
+    return held.deferred
+      ? { ...resolved, expression: `${DEFERRED_PREFIX}${resolved.expression}`, segments: shiftSegments(segments, DEFERRED_PREFIX.length) }
+      : { ...resolved, segments };
   }
 
   // Leaf Identifier that needs resolution
@@ -575,7 +591,8 @@ function writeOnOneLine(text: string): string {
  * (class member, inherited ones included, or element ref) named like a global
  * shadows it, and so does a name the template imports: the global stays reachable as `window.name` or `globalThis.name`.
  * A global of the browser is resolved too when the options read it through `browserGlobals`, and the function of a module
- * an extension calls (see `createRuntimeCall`) always is, so that its import is recorded.
+ * an extension calls (see `createRuntimeCall`) always is, so that its import is recorded, and so is a name standing for
+ * an expression of the template in its arguments.
  *
  * @param node - The identifier.
  * @param parent - The parent of the identifier.
@@ -584,7 +601,7 @@ function writeOnOneLine(text: string): string {
  * @returns Whether the identifier is resolved.
  */
 function needsResolution(node: Identifier, parent: Node, generatorContext: CompilerContext, options: Required<ResolveExpressionOptions>): boolean {
-  if (getRuntimeHelper(node)) {
+  if (getRuntimeHelper(node) || getRuntimeExpression(node)) {
     return true;
   }
 
