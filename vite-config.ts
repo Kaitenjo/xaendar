@@ -171,6 +171,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
           '@xaendar/core/signals',
           '@xaendar/core/testing',
           '@xaendar/di',
+          '@xaendar/di/devtools',
           '@xaendar/internals',
           '@xaendar/signals',
           '@xaendar/types',

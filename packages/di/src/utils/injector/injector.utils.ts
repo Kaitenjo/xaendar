@@ -1,6 +1,7 @@
 import { DIToken } from '../../models/di-token/di-token.model';
 import type { GivenProvider } from '../../types/given-provider.type';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
+import type { InspectedProvider } from '../../types/inspected-provider.type';
 import type { InjectOptions } from '../../types/inject-options.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { InjectorLink } from '../../types/injector-link.type';
@@ -10,6 +11,7 @@ import type { MergeInjectOptions } from '../../types/merge-inject-options.type';
 import type { OptionalInjectOptions } from '../../types/optional-inject-options.type';
 import type { ProvideOptions } from '../../types/provide-options.type';
 import type { ProviderFields } from '../../types/provider-fields.type';
+import type { ProviderLevel } from '../../types/provider-level.type';
 import type { ProviderRecord } from '../../types/provider-record.type';
 import type { ProvidersOf } from '../../types/providers-of.type';
 import type { Token } from '../../types/token.type';
@@ -2335,4 +2337,124 @@ function describe(node: InjectionNode): string {
   }
 
   return nodeType === DOCUMENT_NODE ? 'the document' : nodeType === 0 ? 'an injector out of the DOM' : 'the node';
+}
+
+/**
+ * Lists the providers an injection from a node finds, for the devtools: a level per element declaring some, from the
+ * node up, the injectors out of the DOM given to it after its own, the root last. Nothing is created: a provider whose
+ * value no injection asked for is listed without one. The factory of a `DIToken` and a class declared
+ * `@ProvideIn('root')`, which nothing lists, appear at the root once their value exists.
+ *
+ * @param node - The node.
+ * @returns The levels giving at least one provider.
+ */
+export function inspectProviders(node: Node): ProviderLevel[] {
+  const levels = new Array<ProviderLevel>();
+  const known = new Set<Token<unknown>>();
+  const injectors = new Set<InjectionNode>();
+  let top = node as InjectionNode;
+  for (let current: InjectionNode | null = top; current && !isDocument(current); current = parentOf(current)) {
+    top = current;
+    inspectLevel(levels, 'element', current, current, known);
+    // An injector given to two nodes is read once, for the nearer one
+    for (let injector = current[LINKED]?.injector; injector instanceof OutOfDomInjector && !injectors.has(injector); injector = injector.parentNode) {
+      injectors.add(injector);
+      inspectLevel(levels, 'injector', current, injector, known);
+    }
+  }
+
+  const root = rootOf(top);
+  const values = rootValues.get(root);
+  const given = rootProviders ?? [];
+  const created = [...values?.keys() ?? []].filter(token => indexOfToken(given, token) === -1);
+  // Each of them has a provider at the root, which created its value
+  const providers = [...given.map((provider, index) => inspectProvider(given, index, readRootValue(given, index, values), known)), ...created.map(token => toInspected(token, rootProviderOf(token)!, false, known.has(token), valueAtRoot(token, values)))];
+  if (providers.length) {
+    levels.push({ kind: 'root', node: root as unknown as Node, providers });
+  }
+
+  return levels;
+}
+
+/**
+ * Adds the level of a node or of an injector out of the DOM, when it has providers.
+ *
+ * @param levels - The levels.
+ * @param kind - What the level is.
+ * @param node - The element shown.
+ * @param injector - What holds the values: the element, or the injector.
+ * @param known - The tokens the levels below give, which get the ones of this level.
+ */
+function inspectLevel(levels: ProviderLevel[], kind: 'element' | 'injector', node: InjectionNode, injector: InjectionNode, known: Set<Token<unknown>>): void {
+  const providers = providersOf(injector);
+  if (providers?.length) {
+    const state = holdsOne(providers) ? [injector[STATE]] : injector[STATE] as readonly unknown[] | undefined;
+    levels.push({ kind, node: node as unknown as Node, providers: providers.map((_provider, index) => inspectProvider(providers, index, state?.[index], known)) });
+    providers.forEach(provider => known.add(tokenOf(provider)));
+  }
+}
+
+/**
+ * Describes a provider of a list.
+ *
+ * @param providers - The list.
+ * @param index - The index of the provider.
+ * @param value - What the level keeps for it.
+ * @param known - The tokens the levels below give.
+ * @returns The description.
+ */
+function inspectProvider(providers: readonly GivenProvider[], index: number, value: unknown, known: ReadonlySet<Token<unknown>>): InspectedProvider {
+  const provider = providers[index];
+  const token = tokenOf(provider);
+  const multi = isMultiple(provider, token);
+  return toInspected(token, provider, multi, known.has(token) || (!multi && indexOfToken(providers, token) !== index), value);
+}
+
+/**
+ * Gives the value the root keeps for a provider given to it: its element of the array, for a multiple token.
+ *
+ * @param providers - The providers given to the root.
+ * @param index - The index of the provider.
+ * @param values - The values of the root, `undefined` when none exists.
+ * @returns The value, `undefined` when it does not exist.
+ */
+function readRootValue(providers: readonly GivenProvider[], index: number, values: ReadonlyMap<Token<unknown>, unknown> | undefined): unknown {
+  const token = tokenOf(providers[index]);
+  const value = valueAtRoot(token, values);
+  if (!isMultiple(providers[index], token)) {
+    return value;
+  }
+
+  const elements = value instanceof PartialElements ? value.elements : value;
+  // The elements of the array are the providers of the token, in their order
+  return Array.isArray(elements) ? (elements as readonly unknown[])[countOfToken(providers.slice(0, index), token)] : NOT_CREATED;
+}
+
+/**
+ * Gives the value the root keeps for a token, as a node keeps its own ones.
+ *
+ * @param token - The token.
+ * @param values - The values of the root, `undefined` when none exists.
+ * @returns The value, {@link NOT_CREATED} when it does not exist, {@link UNDEFINED} when it is `undefined`.
+ */
+function valueAtRoot(token: Token<unknown>, values: ReadonlyMap<Token<unknown>, unknown> | undefined): unknown {
+  const value = values?.get(token);
+  return value === undefined && values?.has(token) ? UNDEFINED : value ?? NOT_CREATED;
+}
+
+/**
+ * Describes a provider.
+ *
+ * @param token - Its token.
+ * @param provider - The provider.
+ * @param multi - Whether it gives one element of an array.
+ * @param hidden - Whether another one is found before it.
+ * @param value - What the level keeps for it.
+ * @returns The description.
+ */
+function toInspected(token: Token<unknown>, provider: GivenProvider | ProviderRecord, multi: boolean, hidden: boolean, value: unknown): InspectedProvider {
+  const kind = typeof provider === 'function' || 'class' in provider ? 'class' : 'existing' in provider ? 'existing' : 'value' in provider ? 'value' : 'factory';
+  const created = value !== undefined && value !== NOT_CREATED && value !== CREATING;
+  // The value given exists before any injection asks for it
+  return { token: token instanceof DIToken ? token.description : token.name, kind, multi, hidden, created: created || kind === 'value', value: kind === 'value' ? (provider as ProviderFields).value : created && value !== UNDEFINED ? value : undefined };
 }

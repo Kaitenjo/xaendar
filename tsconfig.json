@@ -28,6 +28,7 @@
       "@xaendar/compiler/extension": ["./packages/compiler/src/extension-api"],
       "@xaendar/compiler/testing": ["./packages/compiler/src/testing/index"],
       "@xaendar/di": ["./packages/di/src/public-api"],
+      "@xaendar/di/devtools": ["./packages/di/src/devtools/index"],
       "@xaendar/directives": ["./packages/directives/src/public-api"],
       "@xaendar/directives/testing": ["./packages/directives/src/testing/index"],
       "@xaendar/forms": ["./packages/forms/src/public-api"],
