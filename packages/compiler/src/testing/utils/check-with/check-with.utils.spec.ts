@@ -65,6 +65,13 @@ describe('checkWith', () => {
     expect(context.project.program.getSourceFiles().length).toBeGreaterThan(0);
   }, TIMEOUT);
 
+  it('reads a member named as a global, as the build does', async () => {
+    const check = `${IMPORT}<a @@link(to="{ name }")></a>`;
+
+    expect((await checkWith([], check, { files, members: 'name = \'/users\' as const;' })).diagnostics).toEqual([]);
+    expect((await checkWith([], check, { files, members: 'name = \'/x\' as const;' })).diagnostics).toEqual([expect.objectContaining({ severity: 'error', message: expect.stringContaining('/x') })]);
+  }, TIMEOUT);
+
   it('finds the value of an argument in the program, with its type', async () => {
     const types = new Array<string | undefined>();
     await checkWith([extension((argument, { getValueNode, project: { checker } }) => {

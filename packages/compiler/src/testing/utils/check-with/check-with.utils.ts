@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import * as typescript from 'typescript';
@@ -12,9 +12,11 @@ import { ASTNodeType } from '../../../parser/types/node.enum';
 import type { TypeCheckResult } from '../../../type-checker/types/type-checker-result.type';
 import type { TypeCheckTolerantResult } from '../../../type-checker/types/type-checker-tolerant-result.type';
 import { resolveTemplateSpan, toTemplateMessage } from '../../../type-checker/utils/mapping-resolver/mapping-resolver.utils';
+import type { ClassDeclarationWithName } from '../../../types/typescript-decorator-nodes/class-declaration-with-name.type';
 import type { ComponentOrDirectiveMetadata } from '../../../types/component-or-directive-metadata.type';
 import type { ImportedSymbol } from '../../../types/imported-symbol.type';
 import type { Span } from '../../../types/span.type';
+import { extractComponentMembers } from '../../../utils/extract-component-members/extract-component-members.utils';
 import { readLibraryMetadata } from '../../../utils/package-libraries/package-libraries.utils';
 import { extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile } from '../../../utils/metadata/metadata.utils';
 import { resolveExportedClass, resolveModulePath } from '../../../utils/resolve-declaration/resolve-declaration.utils';
@@ -67,7 +69,7 @@ export async function checkWith(extensions: readonly CompilerExtension[], templa
     };
 
     const sources = Object.entries(files).map(([path, text]) => write(path, text)).filter(path => /\.tsx?$/.test(path) && !path.includes('/node_modules/'));
-    write('component.ts', `export class Component {\n${members}\n}\n`);
+    const component = write('component.ts', `export class Component {\n${members}\n}\n`);
     const tsOptions: typescript.CompilerOptions = {
       strict: true,
       noEmit: true,
@@ -80,7 +82,7 @@ export async function checkWith(extensions: readonly CompilerExtension[], templa
       paths: { '@xaendar/core': [write('core-stub.ts', CORE_STUB)], ...compilerOptions.paths }
     };
 
-    const { errors, ...result } = await typeCheck(template, root, tsOptions, registry);
+    const { errors, ...result } = await typeCheck(template, component, tsOptions, registry);
     const shim = write('component.typecheck.ts', `import { Component } from './component';\ndeclare const root: Component;\n${result.text}`);
     const program = typescript.createProgram([shim, ...sources], tsOptions);
     const context = { templatePath: `${root}/component.html`, source: template, registry, project: createExtensionProject(typescript, () => program) };
@@ -110,17 +112,20 @@ export async function checkWith(extensions: readonly CompilerExtension[], templa
  * Type-checks a template, the modules it imports read from the project.
  *
  * @param template - The source of the template.
- * @param root - The folder of the project, the template is in.
+ * @param component - The path of the module of the component, in the folder of the template.
  * @param options - The options of TypeScript.
  * @param registry - The extensions.
  * @returns The type-check code, with the errors of the nodes failing.
  */
-async function typeCheck(template: string, root: string, options: typescript.CompilerOptions, registry: ExtensionRegistry): Promise<TypeCheckTolerantResult> {
+async function typeCheck(template: string, component: string, options: typescript.CompilerOptions, registry: ExtensionRegistry): Promise<TypeCheckTolerantResult> {
   const nodes = parseTemplate(template, registry);
-  const { metadatas, symbols } = await resolveTemplateImports(nodes.filter(node => node.type === ASTNodeType.Import), root, {
+  const { metadatas, symbols } = await resolveTemplateImports(nodes.filter(node => node.type === ASTNodeType.Import), dirname(component), {
     getImport: (imported, _local, baseDir, path) => getImport(imported, baseDir, path, options)
   });
-  return await typeCheckTemplateTolerant(template, nodes, metadatas, [], [], symbols, [], undefined, true, true, registry);
+  // As the build and the editor read them: a member hides a global of the same name (`name`, `status`)
+  const file = typescript.createSourceFile(component, readFileSync(component, 'utf-8'), typescript.ScriptTarget.ESNext, true);
+  const { shadowingMembers, reactiveMembers } = extractComponentMembers(file, file.statements[0] as ClassDeclarationWithName, options, registry);
+  return await typeCheckTemplateTolerant(template, nodes, metadatas, shadowingMembers, [], symbols, reactiveMembers, undefined, true, true, registry);
 }
 
 /**
