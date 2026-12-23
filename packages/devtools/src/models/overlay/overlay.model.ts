@@ -86,7 +86,7 @@ export class Overlay implements AgentHost {
    * @param _url - The page of the panel.
    * @param _listener - The agent.
    */
-  constructor(private readonly _url: string, private readonly _listener: () => OverlayListener) {
+  constructor(private readonly _url: string, private readonly _listener: OverlayListener) {
     const style = document.createElement('style');
     style.textContent = STYLES;
     const handle = document.createElement('div');
@@ -188,7 +188,7 @@ export class Overlay implements AgentHost {
       if (element) {
         stop(event);
         this._endPick();
-        this._listener().select(element);
+        this._listener.select(element);
       }
     }, options);
     addEventListener('keydown', event => {
@@ -231,7 +231,7 @@ export class Overlay implements AgentHost {
         this._connected.add(source as Window);
       }
 
-      this._listener().receive(message);
+      this._listener.receive(message);
     }
   }
 
@@ -242,7 +242,7 @@ export class Overlay implements AgentHost {
    */
   private _leave(panel: Window): void {
     if (this._connected.delete(panel) && !this._connected.size) {
-      this._listener().receive({ type: 'disconnect' });
+      this._listener.receive({ type: 'disconnect' });
     }
   }
 

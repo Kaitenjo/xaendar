@@ -1,0 +1,58 @@
+@import { RovingFocusDirective } from '@xaendar/directives'
+@import { XdtHydrationComponent } from '../../components/xdt-hydration/xdt-hydration.xd.component.ts'
+@import { XdtInspectorComponent } from '../../components/xdt-inspector/xdt-inspector.xd.component.ts'
+@import { XdtTreeComponent } from '../../components/xdt-tree/xdt-tree.xd.component.ts'
+@import { XdtUpdatesComponent } from '../../components/xdt-updates/xdt-updates.xd.component.ts'
+
+<header class="bar">
+  <button class="action" type="button" class.action--on="{store.picking()}" aria-pressed="{String(store.picking())}"
+    title="Choose an element in the page" (click)="togglePicking()">
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+      <path d="M13 6V3.5A1.5 1.5 0 0 0 11.5 2h-8A1.5 1.5 0 0 0 2 3.5v8A1.5 1.5 0 0 0 3.5 13H6M7.5 7.5l6 2.3-2.6 1.1-1.1 2.6z"
+        fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
+    </svg>
+    <span class="sr">Choose an element in the page</span>
+  </button>
+  <div class="tabs" role="tablist" @@rovingFocus(orientation="horizontal")>
+    @for (tab of tabs; track tab.id) {
+      <button class="tab" type="button" role="tab" class.tab--on="{store.tab() === tab.id}"
+        aria-selected="{String(store.tab() === tab.id)}" (click)="store.tab.set(tab.id)">
+        { tab.label }
+        @if (tab.id === 'hydration' && store.mismatches().length) {
+          <span class="count">{ store.mismatches().length }</span>
+        }
+      </button>
+    }
+  </div>
+  @if (store.recording()) {
+    <span class="recording" role="status">Recording</span>
+  }
+  @if (closable) {
+    <button class="action close" type="button" title="Close (Alt+Shift+X)" (click)="close()">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+      </svg>
+      <span class="sr">Close</span>
+    </button>
+  }
+</header>
+<main class="view">
+  @if (!store.connected()) {
+    <p class="empty" role="status">No Xaendar application in development answers on this page. Start it with <code>xd start</code>.</p>
+  } @else {
+    @switch (store.tab()) {
+      @case ('components') {
+        <div class="split">
+          <xdt-tree class="pane" />
+          <xdt-inspector class="pane" />
+        </div>
+      }
+      @case ('updates') {
+        <xdt-updates class="pane" />
+      }
+      @case ('hydration') {
+        <xdt-hydration class="pane" />
+      }
+    }
+  }
+</main>

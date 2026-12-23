@@ -1,0 +1,13 @@
+{
+  "name": "@xaendar/devtools-panel",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+  "description": "The panel of the devtools, built into the package @xaendar/devtools and into the browser extension",
+  "scripts": {
+    "build": "npm run xd build",
+    "pretest": "tsc --noEmit -p tsconfig.json",
+    "test": "npm run xd test",
+    "xd": "tsx --tsconfig ../../../tsconfig.json --import ../../../vitest.polyfills.ts ../../cli/src/index.ts"
+  }
+}

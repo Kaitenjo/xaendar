@@ -673,7 +673,8 @@ hydration and the render times.
   for production holds none of it. The writes of the signals need no hook: the agent wraps `Signal.State.prototype.set`
   while it records.
 - `@xaendar/devtools` holds the **agent** (in the page: walks the DOM through the shadow roots, answers the panel,
-  records; it imports neither `core` nor `di`, which the module of the dev server gives it, the copies of the project)
+  records; it imports neither `core` nor `di`: the module of the dev server gives it how to load the copies of the project,
+  which it does once a panel connects, never before the application calls `loadSignals()`)
   and the **panel**, an application of its own in an `<iframe>`, so that neither its components nor its signals are the
   ones of the page inspected. They exchange plain messages: the extension relays the same ones.
 - With the panel closed the page pays nothing but the read of the hook: the tree is walked and the updates recorded
@@ -681,7 +682,7 @@ hydration and the render times.
 - `build-tools` adds the agent to the pages of the dev server and serves the panel; `"devtools": false` in `xaendar.json`
   turns it off.
 
-**Steps.** ☑ 1 `@xaendar/core/devtools`; ☑ 2 `@xaendar/di/devtools`; ☑ 3 the agent and its messages; ☐ 4 the panel;
+**Steps.** ☑ 1 `@xaendar/core/devtools`; ☑ 2 `@xaendar/di/devtools`; ☑ 3 the agent and its messages; ☑ 4 the panel;
 ☐ 5 `xd start`, the names of the signals of a module, the option; ☐ 6 the browser extension; ☐ 7 docs, plugin, a check in
 real browsers.
 

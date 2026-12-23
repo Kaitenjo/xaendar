@@ -42,7 +42,9 @@ export default defineConfig({
           plugins: [createBabelPlugin()],
           test: {
             name: 'directives',
-            include: ['packages/devtools/src/**/*.spec.ts', 'packages/directives/**/*.spec.ts', 'packages/forms/**/*.spec.ts', 'packages/router-directives/**/*.spec.ts']
+            include: ['packages/devtools/**/*.spec.ts', 'packages/directives/**/*.spec.ts', 'packages/forms/**/*.spec.ts', 'packages/router-directives/**/*.spec.ts'],
+            // the specs of the components of the panel, whose templates the CLI compiles, run with `xd test`
+            exclude: ['packages/devtools/panel/**/*.component.spec.ts', '**/node_modules/**']
           }
         }
       ],
@@ -52,9 +54,10 @@ export default defineConfig({
         /*
           the build configurations of the packages are not library code; the directives written with decorators run in
           their specs, but Babel gives each `accessor` a setter that `@Property` replaces, never called, which v8 counts
-          as uncovered lines of their source
+          as uncovered lines of their source; the panel of the devtools is an application, whose components and entry run with
+          the specs of its own
         */
-        exclude: ['packages/**/*.spec.ts', 'packages/*/vite.config.ts', 'packages/directives/src/directives/**/*.directive.ts', 'packages/forms/src/directives/**/*.directive.ts', 'packages/router-directives/src/directives/**/*.directive.ts'],
+        exclude: ['packages/**/*.spec.ts', 'packages/*/vite.config.ts', 'packages/devtools/panel/vite.config.ts', 'packages/devtools/panel/src/*.ts', 'packages/devtools/panel/**/*.component.ts', 'packages/directives/src/directives/**/*.directive.ts', 'packages/forms/src/directives/**/*.directive.ts', 'packages/router-directives/src/directives/**/*.directive.ts'],
         thresholds: {
           lines: 100,
           functions: 100,

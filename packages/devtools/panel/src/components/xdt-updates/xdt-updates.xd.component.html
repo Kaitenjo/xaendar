@@ -1,0 +1,63 @@
+<section class="list" aria-label="Updates">
+  <div class="bar">
+    <button class="record" type="button" aria-pressed="{String(store.recording())}" (click)="store.toggleRecording()">{ store.recording() ? 'Stop' : 'Record' }</button>
+    <button type="button" disabled="{!store.updates().length}" (click)="clear()">Clear</button>
+    <button type="button" aria-pressed="{String(!update())}" disabled="{!store.updates().length}" (click)="selected.set(undefined)">By component</button>
+  </div>
+  @for (item of store.updates(); track item.id) {
+    <button class="update" type="button" aria-pressed="{String(selected() === item.id)}" (click)="selected.set(item.id)">
+      <span class="time">{ formatTime(item.at) }</span>
+      <span class="summary">{ summaryOf(item) }</span>
+      <span class="time">{ formatDuration(item.duration) }</span>
+      <span class="measure" style.width="{`${toBar(item.duration, longest())}%`}" />
+    </button>
+  } @empty {
+    <p class="empty">{ store.recording() ? 'Nothing was updated yet.' : 'Record, then use the page: each update shows the signals that caused it, the effects that ran and how long they took.' }</p>
+  }
+</section>
+<section class="detail" aria-label="Detail">
+  @if (update()) {
+    @let shown = update()!;
+    <h2>Update { shown.id } <span class="muted">{ formatDuration(shown.duration) }</span></h2>
+    <h3>Caused by</h3>
+    @for (cause of shown.causes; track $index) {
+      <p class="line cause" title="{`${cause.previous} → ${cause.next}`}">{ cause.name } <span class="muted">{ cause.previous } → { cause.next }</span></p>
+    } @empty {
+      <p class="muted">No signal was written: elements were added to the page, or what the update runs was already waiting.</p>
+    }
+    <h3>What ran</h3>
+    @for (run of shown.work; track $index) {
+      <p class="line run" style.--depth="{run.depth}">
+        <span>{ titleOf(run) }</span>
+        <span class="muted">{ formatDuration(run.total) }{ run.total - run.self > 0.005 ? `, ${formatDuration(run.self)} its own` : '' }</span>
+      </p>
+    } @empty {
+      <p class="muted">Nothing read what was written.</p>
+    }
+    @if (shown.more) {
+      <p class="muted">{ shown.more } more runs are not shown.</p>
+    }
+  } @else if (profile().length) {
+    <table>
+      <caption>What each component cost, without the ones it renders</caption>
+      <thead>
+        <tr>
+          <th scope="col">Component</th>
+          <th scope="col">Renders</th>
+          <th scope="col">Effects run</th>
+          <th scope="col">Time</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (cost of profile(); track cost.owner) {
+          <tr>
+            <td>{ cost.owner || '(no component)' }</td>
+            <td>{ cost.renders }</td>
+            <td>{ cost.runs }</td>
+            <td>{ formatDuration(cost.time) }</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>

@@ -1,0 +1,69 @@
+@import { XdtValueComponent } from '../xdt-value/xdt-value.xd.component.ts'
+
+@for (node of nodes(); track node.id) {
+  <header class="head">
+    <h1>&lt;{ node.name }&gt;</h1>
+    <button class="log" type="button" title="Log the element in the console, kept as $xd" (click)="logElement()">Log the element</button>
+  </header>
+  @for (owner of node.owners; track $index) {
+    @let ownerIndex = $index;
+    <section aria-label="{owner.name}">
+      <h2>{ owner.name } <span class="badge">{ owner.kind }</span></h2>
+      @for (member of owner.members; track member.name) {
+        <div class="member">
+          @if (member.value) {
+            <xdt-value name="{member.name}" value="{member.value!}" path="{[String(ownerIndex), member.name]}" json="{member.json}">
+              <span class="badge">{ member.alias ? `${member.kind} as ${member.alias}` : member.kind }</span>
+            </xdt-value>
+          } @else {
+            <p class="event">{ member.name } <span class="badge">{ member.kind }</span></p>
+          }
+          @if (member.readers.length) {
+            <p class="readers">read by { member.readers.join(', ') }</p>
+          }
+        </div>
+      } @empty {
+        <p class="empty">No members.</p>
+      }
+    </section>
+  } @empty {
+    <p class="empty">The element is no component of Xaendar and has no directives.</p>
+  }
+  @if (node.effects.length) {
+    <section aria-label="Effects">
+      <h2>Effects <span class="badge">{ node.effects.length }</span></h2>
+      @for (effect of node.effects; track $index) {
+        <div class="member">
+          <p class="event">{ effect.label } <span class="badge">{ effect.kind }</span></p>
+          @for (row of sourcesOf(effect); track $index) {
+            <p class="source" style.--depth="{row.depth}">{ row.source.name } <span class="muted">{ row.source.value.text }</span></p>
+          }
+        </div>
+      }
+    </section>
+  }
+  @if (node.providers) {
+    <section aria-label="Providers">
+      <h2>Providers</h2>
+      @for (level of node.providers!; track $index) {
+        @let levelIndex = $index;
+        <h3>{ level.name }</h3>
+        @for (provider of level.providers; track $index) {
+          <div class="member" class.member--hidden="{provider.hidden}">
+            @if (provider.value) {
+              <xdt-value name="{provider.token}" value="{provider.value!}" path="{['providers', String(levelIndex), String($index)]}">
+                <span class="badge">{ notesOf(provider) }</span>
+              </xdt-value>
+            } @else {
+              <p class="event">{ provider.token } <span class="badge">{ notesOf(provider) }</span></p>
+            }
+          </div>
+        }
+      } @empty {
+        <p class="empty">No provider above the element.</p>
+      }
+    </section>
+  }
+} @empty {
+  <p class="empty">Select a component in the tree, or choose an element in the page.</p>
+}

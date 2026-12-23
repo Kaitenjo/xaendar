@@ -36,7 +36,7 @@ Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { get(this: 
  * Creates the overlay, removing its listeners of the window after the test.
  */
 function create(): Overlay {
-  const created = new Overlay('about:blank', () => listener);
+  const created = new Overlay('about:blank', listener);
   button = created.element.shadowRoot!.querySelector('button')!;
   panel = created.element.shadowRoot!.querySelector('section')!;
   box = created.element.shadowRoot!.querySelector('.box')!;

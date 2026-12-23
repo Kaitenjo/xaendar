@@ -1,11 +1,11 @@
-import type { CustomElement, Effect } from '@xaendar/core/devtools';
+import type { CustomElement, DevtoolsHook, Effect } from '@xaendar/core/devtools';
 import type { ProviderLevel } from '@xaendar/di/devtools';
 import type { AgentHost } from '../../types/agent-host.type';
 import type { AgentMessage } from '../../types/agent-message.type';
 import type { InspectedNode, MemberView, OwnerView, ProviderLevelView } from '../../types/inspected-node.type';
 import type { MismatchView } from '../../types/mismatch-view.type';
 import type { PanelMessage, ValuePath } from '../../types/panel-message.type';
-import type { CoreRuntime, DiRuntime } from '../../types/runtime.type';
+import type { CoreRuntime, DiRuntime, Runtime } from '../../types/runtime.type';
 import { describeValue, readPath, toJson, toKey } from '../../utils/describe-value/describe-value.util';
 import { describeReaders, describeSources, nameOwner } from '../../utils/effect-views/effect-views.util';
 import { SignalNames } from '../../utils/signal-names/signal-names.util';
@@ -24,11 +24,6 @@ const REFRESH_DELAY = 100;
 const POLL_DELAY = 1000;
 
 /**
- * How many differences found by the hydration are kept.
- */
-const MAX_MISMATCHES = 200;
-
-/**
  * The name shown for a signal nothing names.
  */
 const UNNAMED = '(signal)';
@@ -40,6 +35,14 @@ const UNNAMED = '(signal)';
  * the tree is walked nor the effects are listened to.
  */
 export class Agent {
+  /**
+   * What reads the components and the signals.
+   */
+  private readonly _core: CoreRuntime;
+  /**
+   * What reads the injectors, `undefined` without `@xaendar/di`.
+   */
+  private readonly _di: DiRuntime | undefined;
   /**
    * The identifiers of the elements.
    */
@@ -60,10 +63,6 @@ export class Agent {
    * The updates.
    */
   private readonly _recorder: Recorder;
-  /**
-   * The differences the hydration found.
-   */
-  private readonly _mismatches = new Array<MismatchView>();
   /**
    * The places of the values whose members the panel shows.
    */
@@ -90,14 +89,16 @@ export class Agent {
   private _refreshing: ReturnType<typeof setTimeout> | undefined;
 
   /**
-   * @param _core - The runtime of the application.
-   * @param _di - The injectors of the application, `undefined` without `@xaendar/di`.
+   * @param runtime - The runtime of the application.
    * @param _host - The page.
+   * @param _hook - What the devtools listen to, which the runtime reads.
+   * @param _mismatches - The differences the hydration found, filled as it finds them.
    */
-  constructor(private readonly _core: CoreRuntime, private readonly _di: DiRuntime | undefined, private readonly _host: AgentHost) {
-    this._names = new SignalNames(_core);
-    this._recorder = new Recorder(_core, node => this._nameSignal(node), (update, profile) => this._host.post({ type: 'update', update, profile }));
-    this._listen();
+  constructor([core, di]: Runtime, private readonly _host: AgentHost, private readonly _hook: DevtoolsHook, private readonly _mismatches: readonly MismatchView[]) {
+    this._core = core;
+    this._di = di;
+    this._names = new SignalNames(core);
+    this._recorder = new Recorder(core, node => this._nameSignal(node), (update, profile) => this._host.post({ type: 'update', update, profile }));
   }
 
   /**
@@ -205,14 +206,8 @@ export class Agent {
    * Listens to the runtime: to the effects and the connections only with a panel connected.
    */
   private _listen(): void {
-    this._core.setDevtoolsHook({
-      mismatch: (host, detail) => {
-        if (this._mismatches.length < MAX_MISMATCHES) {
-          this._mismatches.push({ host, detail });
-          this._scheduleRefresh();
-        }
-      },
-      ...(this._poll && {
+    Object.assign(this._hook, this._poll
+      ? {
         effect: (effect, run) => {
           this._scheduleRefresh();
           this._recorder.active ? this._recorder.time('effect', () => ({ owner: this._nameOwnerOf(effect), label: this._core.describeEffect(effect).label }), run) : run();
@@ -221,17 +216,15 @@ export class Agent {
           this._scheduleRefresh();
           this._recorder.active ? this._recorder.time('render', () => ({ owner: nameOwner(component), label: '' }), run, () => this._core.getLifecycleState(component) === 'rendered') : run();
         }
-      })
-    });
+      } satisfies DevtoolsHook
+      : { effect: undefined, connection: undefined });
   }
 
   /**
-   * Updates the panel soon, once for any number of activities. Nothing happens with no panel connected.
+   * Updates the panel soon, once for any number of activities.
    */
   private _scheduleRefresh(): void {
-    if (this._poll) {
-      this._refreshing ??= setTimeout(() => this._refresh(), REFRESH_DELAY);
-    }
+    this._refreshing ??= setTimeout(() => this._refresh(), REFRESH_DELAY);
   }
 
   /**

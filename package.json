@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build:claude-plugin": "npm run build:schematics && npm run build-claude-plugin --prefix schematics",
+    "build:devtools": "npm run build --prefix packages/devtools/panel",
     "build:docs": "npm run build --prefix src/docs",
     "build:projects": "npm run build-projects --prefix schematics",
     "build:schematics": "npm run build --prefix schematics",

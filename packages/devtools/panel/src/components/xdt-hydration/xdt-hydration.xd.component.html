@@ -1,0 +1,16 @@
+<section aria-label="Differences">
+  <h2>Differences <span class="badge">{ store.mismatches().length }</span></h2>
+  @for (mismatch of store.mismatches(); track $index) {
+    <p class="line"><b>&lt;{ mismatch.host }&gt;</b> { mismatch.detail }</p>
+  } @empty {
+    <p class="muted">The HTML of the server is the one the browser renders, or the page was not rendered on a server.</p>
+  }
+</section>
+<section aria-label="Waiting">
+  <h2>Waiting to hydrate <span class="badge">{ waiting().length }</span></h2>
+  @for (node of waiting(); track node.id) {
+    <p><button type="button" (click)="store.show(node.id)" (mouseenter)="highlight(node.id)" (mouseleave)="highlight()">&lt;{ node.name }&gt;</button></p>
+  } @empty {
+    <p class="muted">No component shows the HTML of the server waiting for its trigger.</p>
+  }
+</section>

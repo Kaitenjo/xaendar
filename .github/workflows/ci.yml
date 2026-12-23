@@ -67,6 +67,10 @@ jobs:
       - name: Test the documentation site
         run: npm test --prefix src/docs
 
+      # The specs of its components, whose templates the CLI compiles; the ones of its modules run with the packages
+      - name: Test the panel of the devtools
+        run: npm test --prefix packages/devtools/panel
+
       # The builds the release runs, so that a package failing to bundle fails here and not halfway through a release
       - name: Build the packages
         run: npm run build:projects

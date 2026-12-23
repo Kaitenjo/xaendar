@@ -1,30 +1,80 @@
 // @vitest-environment happy-dom
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import type { AgentMessage } from '../../types/agent-message.type';
+import type { InspectedNode } from '../../types/inspected-node.type';
+import type { PanelMessage } from '../../types/panel-message.type';
+import type { Runtime } from '../../types/runtime.type';
 import { DEVTOOLS_GLOBAL, type DevtoolsGlobal, startDevtools } from './start-devtools.util';
 
-await vi.hoisted(async () => {
+const page = globalThis as unknown as Record<string, DevtoolsGlobal | undefined>;
+const messages = new Array<AgentMessage>();
+addEventListener('message', ({ data }) => {
+  const { source, message } = data as { source: string, message: AgentMessage };
+  if (source === 'xaendar-agent') {
+    messages.push(message);
+  }
+});
+
+/**
+ * Sends a message as the panel of the extension does, through the window.
+ */
+const send = (message: PanelMessage): boolean => window.dispatchEvent(new MessageEvent('message', { data: { source: 'xaendar-panel', message }, source: window } as unknown as MessageEventInit));
+
+it('starts once per page, and loads the runtime once a panel connects and the application installed the signals', async () => {
+  const { promise: evaluated, resolve: evaluate } = Promise.withResolvers<void>();
+  const load = vi.fn(async (): Promise<Runtime> => {
+    await evaluated;
+    return [await import('@xaendar/core/devtools')];
+  });
+  startDevtools(load, { panel: '/panel/' });
+  startDevtools(load, { panel: '/panel/' });
+  expect(Array.from(document.documentElement.children).filter(({ shadowRoot }) => shadowRoot)).toHaveLength(1);
+
+  send({ type: 'connect' });
+  await new Promise(resolve => setTimeout(resolve, 60));
+  expect(load).not.toHaveBeenCalled();
+
+  // The application starts: the differences of its hydration are kept, up to a limit, and its signals named
   const { loadSignals } = await import('@xaendar/signals');
   loadSignals();
-});
+  const { signal } = await import('@xaendar/core/signals');
+  const { _defineRender, _scope, CustomElement } = await import('@xaendar/core');
+  const { HEADER } = await import('../../../../core/src/costants');
+  const early = signal(1);
+  const late = signal(2);
+  page[DEVTOOLS_GLOBAL]!.names('state', { early });
+  for (let i = 0; i < 300; i++) {
+    page[DEVTOOLS_GLOBAL]!.hook.mismatch!('x-a', String(i));
+  }
 
-const core = await import('@xaendar/core/devtools');
-const page = globalThis as unknown as Record<string, DevtoolsGlobal | undefined>;
+  evaluate();
+  class Reader extends CustomElement {
+    constructor() {
+      super();
+      this.effect(() => void (early() + late()));
+    }
+  }
 
-afterEach(() => {
-  core.setDevtoolsHook({});
-  delete page[DEVTOOLS_GLOBAL];
-});
+  _defineRender(Reader as never, () => _scope(null, { size: HEADER, nodes: HEADER } as never));
+  customElements.define('x-start-reader', Reader);
+  const element = document.body.appendChild(document.createElement('x-start-reader'));
+  await vi.waitFor(() => expect(messages.find(({ type }) => type === 'mismatches')).toMatchObject({ mismatches: { length: 200 } }));
+  expect(load).toHaveBeenCalledOnce();
 
-it('starts the devtools once per page, whose modules name their signals', async () => {
-  startDevtools(core, undefined, { panel: '/panel/' });
-  startDevtools(core, undefined, { panel: '/panel/' });
-  const hosts = Array.from(document.documentElement.children).filter(({ shadowRoot }) => shadowRoot);
-  expect(hosts).toHaveLength(1);
-  expect(() => page[DEVTOOLS_GLOBAL]!.names('src/state.ts', { count: new Signal.State(1) })).not.toThrow();
+  page[DEVTOOLS_GLOBAL]!.names('state', { late });
+  const id = await vi.waitFor(() => {
+    const tree = messages.findLast((message): message is Extract<AgentMessage, { type: 'tree' }> => message.type === 'tree')!;
+    return tree.nodes.find(({ name }) => name === element.localName)!.id;
+  });
+  send({ type: 'select', id });
+  const inspected = await vi.waitFor(() => messages.findLast((message): message is { type: 'inspected', node: InspectedNode } => message.type === 'inspected' && !!message.node)!.node);
+  expect(inspected.effects[0].sources.map(({ name }) => name)).toEqual(['state.early', 'state.late']);
 
-  // The agent answers through the window, as for the panel of the extension
-  const tree = new Promise<unknown>(resolve => addEventListener('message', ({ data }) => (data as { message?: { type: string } }).message?.type === 'tree' && resolve(data)));
-  window.dispatchEvent(new MessageEvent('message', { data: { source: 'xaendar-panel', message: { type: 'connect' } }, source: window } as unknown as MessageEventInit));
-  await expect(tree).resolves.toEqual({ source: 'xaendar-agent', message: { type: 'tree', nodes: [], more: 0 } });
-  window.dispatchEvent(new MessageEvent('message', { data: { source: 'xaendar-panel', message: { type: 'disconnect' } }, source: window } as unknown as MessageEventInit));
+  // An element chosen in the page is selected
+  send({ type: 'pick', active: true });
+  await vi.waitFor(() => expect(messages).toContainEqual({ type: 'picking', active: true }));
+  messages.length = 0;
+  document.body.click();
+  await vi.waitFor(() => expect(messages).toContainEqual({ type: 'inspected' }));
+  send({ type: 'disconnect' });
 });

@@ -2,18 +2,23 @@
 import { compile, type ContextCache } from '@xaendar/compiler';
 import { DIToken, inject, Provide, provideRoot, resetRoot } from '@xaendar/di';
 import type { Output } from '@xaendar/core';
+import type { DevtoolsHook } from '@xaendar/core/devtools';
 import type { InputSignal } from '@xaendar/core/signals';
 import * as di from '@xaendar/di/devtools';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentHost } from '../../types/agent-host.type';
 import type { AgentMessage } from '../../types/agent-message.type';
 import type { InspectedNode } from '../../types/inspected-node.type';
+import type { MismatchView } from '../../types/mismatch-view.type';
 import type { PanelMessage } from '../../types/panel-message.type';
 import { Agent } from './agent.model';
 
-await vi.hoisted(async () => {
+const { hook } = await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
   loadSignals();
+  const hook = {} as DevtoolsHook;
+  Object.assign(globalThis, { __XAENDAR_DEVTOOLS__: { hook } });
+  return { hook };
 });
 
 const core = await import('@xaendar/core');
@@ -104,6 +109,7 @@ const node = (): InspectedNode => last('inspected')!.node!;
 const member = (name: string, owner = 0) => node().owners[owner].members.find(member => member.name === name);
 const wait = (delay = 0) => new Promise<void>(resolve => setTimeout(resolve, delay));
 
+const mismatches = new Array<MismatchView>();
 let agent: Agent;
 let shell: Shell;
 let counter: Counter;
@@ -119,13 +125,12 @@ beforeEach(async () => {
   shell = document.body.appendChild(document.createElement('x-agent-shell')) as Shell;
   counter = shell.shadowRoot!.querySelector('x-agent-counter') as Counter;
   await wait();
-  agent = new Agent(runtime, di, host);
+  agent = new Agent([runtime, di], host, hook, mismatches);
   agent.receive({ type: 'connect' });
 });
 
 afterEach(() => {
   agent.receive({ type: 'disconnect' });
-  runtime.setDevtoolsHook({});
   document.body.replaceChildren();
   resetRoot();
   messages.length = 0;
@@ -182,7 +187,7 @@ describe('Agent', () => {
     expect(node().providers![0].providers[1]).not.toHaveProperty('value');
 
     agent.receive({ type: 'disconnect' });
-    agent = new Agent(runtime, undefined, host);
+    agent = new Agent([runtime], host, hook, mismatches);
     agent.receive({ type: 'connect' });
     select('x-agent-counter');
     expect(node()).not.toHaveProperty('providers');
@@ -303,23 +308,14 @@ describe('Agent', () => {
     expect(last('inspected')!.node).toBeUndefined();
   });
 
-  it('keeps the differences the hydration found before a panel connected, up to a limit', () => {
+  it('sends the differences the hydration found, and listens to the runtime only with a panel connected', async () => {
+    mismatches.push({ host: 'x-a', detail: 'text' });
+    await vi.waitFor(() => expect(last('mismatches')!.mismatches).toEqual([{ host: 'x-a', detail: 'text' }]), { timeout: 3000 });
+    expect(hook).toEqual({ effect: expect.any(Function), connection: expect.any(Function) });
+
     agent.receive({ type: 'disconnect' });
-    let hook: Parameters<typeof runtime.setDevtoolsHook>[0] = {};
-    agent = new Agent({ ...runtime, setDevtoolsHook: given => hook = given } as typeof runtime, di, host);
-    const { effect, connection, mismatch } = hook;
-    expect([effect, connection]).toEqual([undefined, undefined]);
-    mismatch!('x-a', 'text');
-    messages.length = 0;
-    agent.receive({ type: 'connect' });
-    expect(last('mismatches')!.mismatches).toEqual([{ host: 'x-a', detail: 'text' }]);
-
-    for (let i = 0; i < 300; i++) {
-      mismatch!('x-b', String(i));
-    }
-
-    agent.receive({ type: 'connect' });
-    expect(last('mismatches')!.mismatches).toHaveLength(200);
+    expect(hook).toEqual({ effect: undefined, connection: undefined });
+    mismatches.length = 0;
   });
 
   it('records the updates while the panel asks for it', async () => {

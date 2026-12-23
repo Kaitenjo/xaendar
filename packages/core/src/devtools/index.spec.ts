@@ -2,12 +2,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HEADER, INSTALL_HOST_DIRECTIVES } from '../costants';
 import type { CustomElement as CustomElementType } from '../models/custom-element/custom-element';
+import type { DevtoolsHook } from '../types/devtools/devtools-hook.type';
 import type { Effect } from '../types/effect.type';
 import type { NodeStrategy } from '../types/node-strategy.type';
 
-await vi.hoisted(async () => {
+// The devtools give the page what they listen to before the runtime is evaluated
+const { hook } = await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
   loadSignals();
+  const hook = {} as DevtoolsHook;
+  Object.assign(globalThis, { __XAENDAR_DEVTOOLS__: { hook } });
+  return { hook };
 });
 
 const { computed, resource, signal } = await import('../signals/index');
@@ -21,7 +26,7 @@ const { bindWhen } = await import('../utils/when-binding/when-binding.util');
 const { createFixture, destroyFixtures } = await import('../utils/component-fixture/component-fixture.util');
 const { createEffect } = await import('../models/effect/effect');
 const { claimShadowRoot } = await import('../utils/claim-nodes/claim-nodes.util');
-const { describeEffect, getAppliedDirectives, getEffects, getLifecycleState, getSignalKind, getSignalNode, inspectMembers, isComponent, isWritableSignal, readSignal, setDevtoolsHook, writeSignal } = await import('./index');
+const { describeEffect, getAppliedDirectives, getEffects, getLifecycleState, getSignalKind, getSignalNode, inspectMembers, isComponent, isWritableSignal, readSignal, writeSignal } = await import('./index');
 
 type Class = abstract new (...args: never[]) => object;
 
@@ -128,8 +133,10 @@ customElements.define('x-devtools-bare', Bare);
 
 const names = (effects: Effect[]): string[] => effects.map(effect => describeEffect(effect).label);
 
+const NO_HOOK: DevtoolsHook = { effect: undefined, connection: undefined, mismatch: undefined };
+
 afterEach(() => {
-  setDevtoolsHook({});
+  Object.assign(hook, NO_HOOK);
   destroyFixtures();
 });
 
@@ -208,7 +215,7 @@ describe('@xaendar/core/devtools', () => {
   it('describes an effect of no component, a long one cut, and the one of a resource', () => {
     const effect = createEffect(() => void 'a text long enough for its source to be cut where the label of an effect ends, well after eighty characters');
     const run = vi.fn((_effect: Effect, start: () => void) => start());
-    setDevtoolsHook({ effect: run });
+    hook.effect = run;
     const loading = resource(() => 1, async () => 1, { owner: { effect: ((fn: () => void, options: object) => createEffect(fn, options)) as never } });
     loading();
 
@@ -221,7 +228,7 @@ describe('@xaendar/core/devtools', () => {
     const element = document.createElement('i');
     const scope = _scope(null, { size: HEADER, nodes: HEADER } as never);
     const run = vi.fn((_effect: Effect, start: () => void) => start());
-    setDevtoolsHook({ effect: run });
+    hook.effect = run;
     _bindEffect(scope, () => { count(); }, scope, { element });
 
     expect(describeEffect(run.mock.calls[0][0])).toEqual({ kind: 'binding', label: 'binding', owner: undefined, node: element });
@@ -237,18 +244,18 @@ describe('@xaendar/core/devtools', () => {
     expect(getAppliedDirectives(document.body)).toEqual([]);
   });
 
-  it('calls the hook in place of the runs of the effects and of the connections, until it is set again', async () => {
+  it('calls the hook in place of the runs of the effects and of the connections, until they are removed', async () => {
     const calls = new Array<string>();
-    setDevtoolsHook({
+    Object.assign(hook, {
       effect: (_effect, run) => { calls.push('effect'); run(); },
       connection: (component, run) => { calls.push(`connect ${component.localName}`); run(); calls.push('connected'); }
-    });
+    } satisfies DevtoolsHook);
     const { element } = createFixture(Counter as never) as unknown as { element: Counter };
     expect(calls[0]).toBe('connect x-devtools-counter');
     expect(calls.at(-1)).toBe('connected');
     expect(calls.filter(call => call === 'effect').length).toBeGreaterThan(5);
 
-    setDevtoolsHook({});
+    Object.assign(hook, NO_HOOK);
     calls.length = 0;
     element.count.set(2);
     await Promise.resolve();
@@ -259,7 +266,7 @@ describe('@xaendar/core/devtools', () => {
   it('tells what the server rendered differently', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const mismatch = vi.fn();
-    setDevtoolsHook({ mismatch });
+    hook.mismatch = mismatch;
     const host = document.createElement('x-other');
     host.attachShadow({ mode: 'open' }).innerHTML = '<u></u>';
     claimShadowRoot(host.shadowRoot!).end(host.shadowRoot!, _scope(null, { size: HEADER, nodes: HEADER } as never));

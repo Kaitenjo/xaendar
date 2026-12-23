@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "vite/client",
+      "node"
+    ],
+    "strict": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "paths": {
+      "@xaendar/common": ["../../common/src/public-api"],
+      "@xaendar/core": ["../../core/src/public-api"],
+      "@xaendar/core/devtools": ["../../core/src/devtools/index"],
+      "@xaendar/core/signals": ["../../core/src/signals/index"],
+      "@xaendar/core/testing": ["../../core/src/testing/index"],
+      "@xaendar/di": ["../../di/src/public-api"],
+      "@xaendar/di/devtools": ["../../di/src/devtools/index"],
+      "@xaendar/directives": ["../../directives/src/public-api"],
+      "@xaendar/internals": ["../../internals/src/public-api"],
+      "@xaendar/signals": ["../../signals/src/public-api"],
+      "@xaendar/types": ["../../types/src/public-api"]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "../../core/src/globals.d.ts",
+    "../../core/src/window.d.ts",
+    "../../directives/src/globals.d.ts"
+  ]
+}
