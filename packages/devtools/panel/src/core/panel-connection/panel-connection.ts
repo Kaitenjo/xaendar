@@ -1,36 +1,7 @@
+import type { ExtensionApi, PanelPort } from '../../../../extension/chrome.type';
 import type { AgentMessage } from '../../../../src/types/agent-message.type';
 import type { Envelope } from '../../../../src/types/envelope.type';
 import type { PanelMessage } from '../../../../src/types/panel-message.type';
-
-/**
- * A port of the browser extension, as far as the panel uses one.
- */
-type Port = {
-  /**
-   * Sends a message.
-   *
-   * @param message - The message.
-   */
-  postMessage(message: unknown): void;
-  /**
-   * The messages received.
-   */
-  readonly onMessage: { addListener(listener: (message: AgentMessage) => void): void };
-};
-
-/**
- * The API of the browser extension, there in its panel alone.
- */
-type ExtensionApi = {
-  /**
-   * The devtools of the browser.
-   */
-  readonly devtools?: { readonly inspectedWindow: { readonly tabId: number } };
-  /**
-   * The messages.
-   */
-  readonly runtime: { connect(info: { readonly name: string }): Port };
-};
 
 /**
  * What the panel tells the agent through the connection.
@@ -47,6 +18,10 @@ export type Receiver = {
    * @param message - The message.
    */
   receive(message: AgentMessage): void;
+  /**
+   * Forgets the page: the tab left it.
+   */
+  leave(): void;
 };
 
 /**
@@ -66,9 +41,8 @@ export function isExtension(): boolean {
  * @returns What it created.
  */
 export function connectPanel<Store extends Receiver>(create: (send: Send) => Store): Store {
-  const store = isExtension() ? connectTab(create, extensionApi()!) : connectParent(create);
-  store.receive({ type: 'ready' });
-  return store;
+  const api = extensionApi();
+  return api?.devtools ? connectTab(create, api.runtime, api.devtools.inspectedWindow) : connectParent(create);
 }
 
 /**
@@ -84,20 +58,38 @@ function connectParent<Store extends Receiver>(create: (send: Send) => Store): S
       store.receive(data.message as AgentMessage);
     }
   });
+  store.receive({ type: 'ready' });
   return store;
 }
 
 /**
- * Connects the panel to the tab inspected, through the background of the extension.
+ * Connects the panel to the tab inspected, whose page connects to it through the script the extension runs there: once it
+ * hears that the panel opened, and at each page the tab loads after. The connections of the other tabs are left out.
  *
  * @param create - Creates what reads the messages.
- * @param api - The API of the extension.
+ * @param runtime - The messages of the extension.
+ * @param inspected - The tab.
  * @returns What it created.
  */
-function connectTab<Store extends Receiver>(create: (send: Send) => Store, api: ExtensionApi): Store {
-  const port = api.runtime.connect({ name: `panel:${api.devtools!.inspectedWindow.tabId}` });
-  const store = create(message => port.postMessage(message));
-  port.onMessage.addListener(message => store.receive(message));
+function connectTab<Store extends Receiver>(create: (send: Send) => Store, runtime: ExtensionApi['runtime'], inspected: NonNullable<ExtensionApi['devtools']>['inspectedWindow']): Store {
+  let page: PanelPort | undefined;
+  const store = create(message => page?.postMessage(message));
+  runtime.onConnect.addListener(port => {
+    if (port.sender?.tab?.id !== inspected.tabId) {
+      return;
+    }
+
+    page = port;
+    port.onMessage.addListener(message => store.receive(message));
+    port.onDisconnect.addListener(() => {
+      // The next page of the tab may be connected already
+      if (page === port) {
+        page = undefined;
+        store.leave();
+      }
+    });
+  });
+  inspected.eval(`postMessage(${JSON.stringify({ source: 'xaendar-extension' } satisfies Envelope)}, location.origin)`);
   return store;
 }
 

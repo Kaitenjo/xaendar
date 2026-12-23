@@ -134,6 +134,14 @@ export class PanelStore {
   }
 
   /**
+   * Forgets the page: the tab the browser extension inspects left it.
+   */
+  public leave(): void {
+    this._connected.set(false);
+    this._recording.set(false);
+  }
+
+  /**
    * Starts or stops recording. A recording starts empty.
    */
   public toggleRecording(): void {

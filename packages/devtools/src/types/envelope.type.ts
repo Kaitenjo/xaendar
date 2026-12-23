@@ -6,4 +6,8 @@ import type { PanelMessage } from './panel-message.type';
  */
 export type Envelope =
   | { readonly source: 'xaendar-agent', readonly message: AgentMessage }
-  | { readonly source: 'xaendar-panel', readonly message: PanelMessage };
+  | { readonly source: 'xaendar-panel', readonly message: PanelMessage }
+  /**
+   * The panel of the browser extension opened: the script of the extension in the page connects to it.
+   */
+  | { readonly source: 'xaendar-extension', readonly message?: undefined };

@@ -683,7 +683,7 @@ hydration and the render times.
   turns it off.
 
 **Steps.** ☑ 1 `@xaendar/core/devtools`; ☑ 2 `@xaendar/di/devtools`; ☑ 3 the agent and its messages; ☑ 4 the panel;
-☐ 5 `xd start`, the names of the signals of a module, the option; ☐ 6 the browser extension; ☐ 7 docs, plugin, a check in
+☑ 5 `xd start`, the names of the signals of a module, the option; ☑ 6 the browser extension; ☐ 7 docs, plugin, a check in
 real browsers.
 
 ## 9. Signal utilities

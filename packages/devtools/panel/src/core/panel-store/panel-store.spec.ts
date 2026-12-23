@@ -68,3 +68,10 @@ it('selects an element and shows it', () => {
   expect(store.tab()).toBe('components');
   expect(send).toHaveBeenCalledWith({ type: 'select', id: 3 });
 });
+
+it('is no longer connected once the tab leaves the page', () => {
+  store.receive({ type: 'tree', nodes: [], more: 0 });
+  store.receive({ type: 'recording', active: true });
+  store.leave();
+  expect([store.connected(), store.recording()]).toEqual([false, false]);
+});
