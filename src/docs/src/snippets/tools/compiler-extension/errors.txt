@@ -16,6 +16,12 @@ Error: Cannot load the compiler extension of @acme/shout (dependency), /projects
 # A kind of node registered without one of its stages
 Error: The compiler extension of @acme/shout (dependency), /projects/shop/node_modules/@acme/shout/dist/compiler.js, is not valid: Extension "@acme/shout" registers the node "shout" without a type-check: add typeCheck.shout
 
+# A directive described without the module and the class that tell it from another one
+Error: The compiler extension of @acme/icons (dependency), /projects/shop/node_modules/@acme/icons/dist/compiler.js, is not valid: Extension "@acme/icons" describes a directive without the module and the name of its class, which tell it from another one with the same selector: write directives: [{ module: '@acme/links', name: 'LinkDirective', check(argument, context) { … } }]
+
+# The signals of a package written with another shape
+Error: The signals of @acme/store, xaendar.signals of its package.json, are not an object: write the names the module exports, e.g. { "functions": ["store"], "types": ["Store"] }
+
 # Two extensions of a project that cannot be used together
 Error: The compiler extensions of the project cannot be used together: Extension "@acme/other" declares the keyword @shout, which the extension "@acme/shout" declares already: a keyword belongs to one extension
 

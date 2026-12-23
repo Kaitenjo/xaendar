@@ -1,0 +1,11 @@
+{
+  "name": "@acme/store",
+  "version": "1.0.0",
+  "type": "module",
+  "xaendar": {
+    "signals": {
+      "functions": ["store"],
+      "types": ["Store"]
+    }
+  }
+}

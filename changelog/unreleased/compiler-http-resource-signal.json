@@ -1,6 +1,6 @@
 {
   "type": "feature",
-  "packages": ["compiler"],
+  "packages": ["compiler", "http"],
   "en": "A member created by `httpResource()` of `@xaendar/http` is read as a signal, as one created by `resource()`: `@if (user())` narrows it and the bindings reading it follow its changes.",
   "it": "Un membro creato da `httpResource()` di `@xaendar/http` è letto come un signal, come uno creato da `resource()`: `@if (user())` lo restringe e i binding che lo leggono seguono i suoi cambiamenti."
 }

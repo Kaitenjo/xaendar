@@ -119,6 +119,11 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** x and attr.x on the same element (or one in a conditional binding) when x is not an input: both write the attribute. On a custom element of another library it reads "it is not a component imported in the template". Two names differing only by the case of their ASCII letters (lang and LANG, Lang and attr.lang) write one attribute too, since the parser of the browser reads the name of an attribute in any case: the message then names both as written, `Attribute "LANG" is written more than once on <x-card>: the parser of the browser reads the name of an attribute in any case, so lang="…" and LANG="…" write the same attribute of the element`.
 - **Fix:** Keep one of them.
 
+### `No route matches "/usres/42". Did you mean "/users/:id"?`
+
+- **Cause:** The `to` of `@@routerLink` or `@@prefetch` matches no route of the table registered (`Register`). The closest path is written only when it is a typing mistake away; a computed part reads `${number}`. `router.navigate('/usres/42')` in code gives the error of TypeScript instead, whose type names `No route matches "/usres/42"`.
+- **Fix:** Fix the target, or add the route to the table. Never widen the target to `string` nor cast it.
+
 ### `Type 'string' does not satisfy the expected type 'number'.`
 
 - **Cause:** A static value, always a string, bound to an input of another type (a static value is checked as its literal, so a union of literals takes the values it lists).

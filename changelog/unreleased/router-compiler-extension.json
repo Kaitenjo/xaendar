@@ -1,0 +1,12 @@
+{
+  "type": "feature",
+  "packages": [
+    "router",
+    "router-directives",
+    "build-tools",
+    "language-server",
+    "claude-plugin"
+  ],
+  "en": "The links and the table of `@xaendar/router` are checked by the tools with nothing to configure, once the application registers its table (`Register`): the package ships a compiler extension (`@xaendar/router/compiler`). A `to` of `@@routerLink` or `@@prefetch` matching no route gives one readable error with the closest path, `No route matches \"/usres/42\". Did you mean \"/users/:id\"?`, in the editor and in the build; the editor completes the paths of the table, shows on a target its route, its parameters and its component, and goes to its `path`. `xd build` and `xd start` warn about the mistakes `checkRoutes` finds in the tables written with `defineRoutes`: a route another one hides, segments after a `**`, a `redirectTo` reading a parameter its path does not give. Nothing is added to the bundle of the application.",
+  "it": "I link e la tabella di `@xaendar/router` sono controllati dagli strumenti senza nulla da configurare, una volta che l’applicazione registra la sua tabella (`Register`): il pacchetto contiene un’estensione del compilatore (`@xaendar/router/compiler`). Un `to` di `@@routerLink` o `@@prefetch` che non corrisponde a nessuna route dà un solo errore leggibile con il path più vicino, `No route matches \"/usres/42\". Did you mean \"/users/:id\"?`, nell’editor e nella build; l’editor completa i path della tabella, mostra su una destinazione la sua route, i suoi parametri e il suo componente, e porta al suo `path`. `xd build` e `xd start` avvisano degli errori che `checkRoutes` trova nelle tabelle scritte con `defineRoutes`: una route nascosta da un’altra, segmenti dopo un `**`, un `redirectTo` che legge un parametro che il suo path non dà. Al bundle dell’applicazione non si aggiunge nulla."
+}

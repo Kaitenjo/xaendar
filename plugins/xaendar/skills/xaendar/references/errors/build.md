@@ -264,6 +264,26 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The registry of an extension is rejected: `…is not valid: <reason>` names the one extension. The reasons: a node without a parser (`without a parser: declare a block of this kind in lexer.blocks, or add parser.<kind>`), a type-check (`add typeCheck.<kind>`) or a generator for the browser (`add clientGenerator.<kind>`); a keyword that is not lower case letters or that the compiler uses (`@if`, `@for`, `@else`…: name it `@myif`); an attribute name that is not lower case letters, digits and `-` or that the compiler uses (`class`, `style`, `part`, `attr`, `is`); a block reading a lexer state it does not declare (`add it to lexer.states`); a state named with a colon; `runtimeImports` without a module; an object that is no extension (no `name` or `apiVersion`).
 - **Fix:** Do what the message says. Every kind of node needs a parser (a declared block, or `parser.<kind>`), `typeCheck.<kind>`, `clientGenerator.<kind>` and `serverGenerator.<kind>`.
 
+### `Error: The compiler extension of @acme/icons (dependency), <path>, is not valid: Extension "@acme/icons" describes a directive without the module and the name of its class, which tell it from another one with the same selector: write directives: [{ module: '@acme/links', name: 'LinkDirective', check(argument, context) { … } }]`
+
+- **Cause:** An entry of `directives` lacks `module` or `name`. Told the same way: `directives` that is not a list, an entry with neither `check` nor `editor` (`with nothing`), a `check` that is not a function, a directive described twice.
+- **Fix:** One entry per directive: the package the templates import it from, the name of its class, and a `check`, an `editor` or both.
+
+### `Error: The compiler extension of @acme/icons (dependency), <path>, is not valid: Extension "@acme/icons" gives a module check that is not a function: write checkModule(module, context) { context.report({ message, span, severity: 'error' }); }`
+
+- **Cause:** `checkModule` is not a function, or `checkModuleImports` is given without it. `gives checkModuleImports that is not a list of modules` is the list itself being wrong.
+- **Fix:** Write the function; list in `checkModuleImports` the modules a script imports to be checked, or leave it out.
+
+### `Error: The signals of @acme/store, xaendar.signals of its package.json, are not an object: write the names the module exports, e.g. { "functions": ["store"], "types": ["Store"] }`
+
+- **Cause:** A dependency declares `xaendar.signals` with another shape: a list, `functions` or `types` not a list of names (`have "functions" that is not a list of names`), no name (`name nothing`). `signalModules` of an extension is checked alike (`declares signals of no module` when `module` is missing).
+- **Fix:** `"signals": { "functions": ["store"], "types": ["Store"] }`, the names of the exports of the main entry.
+
+### `The compiler extension "@acme/icons" failed while checking the module: <message>`
+
+- **Cause:** The `checkModule` of an extension threw on a script; a `check` of `directives` says `failed while checking the arguments of a directive`. A mistake of the extension: the build fails, the editor logs it and goes on without.
+- **Fix:** Update or report the extension; one the project writes tells a problem with `context.report()`, never a throw.
+
 ### `Error: The compiler extensions of the project cannot be used together: Extension "@acme/other" declares the keyword @shout, which the extension "@acme/shout" declares already: a keyword belongs to one extension`
 
 - **Cause:** Each extension is valid alone, but two of the project clash: the same keyword (`declares the keyword @shout, which … declares already`) or the same reserved attribute (`reserves the attribute "audit", which the extension … reserves already: an attribute belongs to one extension`).
@@ -640,3 +660,8 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** xd new --i18n my-app: the word after --i18n is read as its mode.
 - **Fix:** Write the name first: xd new my-app --i18n, or xd new my-app --i18n runtime.
+
+### `"/users/new": never reached, the route "/users/:id" before it matches every path it would`
+
+- **Cause:** A warning of `xd build` and `xd start` on a table written with `defineRoutes` (`src/app.routes.ts [Ln 5, Col 11]`), with the rules of `checkRoutes`. The others: `"/users/:name": the same path as a route before it, which always matches first`; `"/docs/**/intro": the segments after "**" are never read, "**" takes the rest of the path`; `"/old/:id": its redirectTo "/users/:user" reads ":user", which its path does not give`.
+- **Fix:** Move the specific route before the general one (or give the general one a `canMatch`), remove the duplicate, end the path at `**`, name in `redirectTo` the parameters of the path.

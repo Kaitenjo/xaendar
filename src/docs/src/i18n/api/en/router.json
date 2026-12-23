@@ -129,7 +129,7 @@
     "usage": {
       "checked": {
         "title": "In the templates",
-        "body": "<p>The compiler type-checks a static attribute value as its literal and infers the <code>const</code> type parameter of a directive from it: <code>&lt;a @@routerLink(to=\"/user/42\")&gt;</code> is an error of the template, as the call would be.</p>"
+        "body": "<p>The compiler type-checks a static attribute value as its literal and infers the <code>const</code> type parameter of a directive from it: <code>&lt;a @@routerLink(to=\"/user/42\")&gt;</code> is an error of the template, as the call would be. In a template the message is a sentence of its own, with the closest path: <code>No route matches \"/user/42\". Did you mean \"/users/:id\"?</code></p>"
       },
       "limits": {
         "title": "What is not checked",

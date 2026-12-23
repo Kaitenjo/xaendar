@@ -145,7 +145,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      ☑ `rel=preload` and the other attributes of a link, ☑ absolute URLs without writing the origin: `origin` and `url`); ☑ the history as signals
      (`canGoBack(router)` within the base, `back(router, fallback)`).
    - **Out of the runtime.** ☑ Checking the table (`checkRoutes` of `@xaendar/router/testing`: routes no path reaches after a
-     `**` or a `:name`, the same path twice, a `redirectTo` reading what its path does not give; a lint rule with item 16); ☑ `xd generate page` (the component and its route in the table) and `xd generate guard`, and
+     `**` or a `:name`, the same path twice, a `redirectTo` reading what its path does not give; the build and the dev server
+     warn of the same in a `defineRoutes` table, through the compiler extension of the router); ☑ `xd generate page` (the component and its route in the table) and `xd generate guard`, and
      routing in `xd new` (`--routing`); ☑ a redirect manifest for the host (`ssr.redirects`) and a sitemap (`ssr.sitemap`) from `xd prerender`; ☑ a testing harness over
      `FakeNavigation` (`startRouter`: the routes mounted with their providers, navigating and waiting; `guardContext` for the spec of a
      guard); ☑ a recipe for the language prefix (the Router guide of the site, the Routing patterns of the plugin: no helper, a
@@ -162,7 +163,9 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      `xd new --routing`), `navigate`, `href`, `prefetch`, `back`, `isActive` and the `to` of `@@routerLink` and
      `@@prefetch` refuse a target no route matches (`RouteTarget`), and `RouteParams<Path>` types the `params` of the
      guards, preloads and titles typed with the path of their route. The compiler checks a static value as its literal
-     and infers a `const` type parameter from it, nothing of the router in it.
+     and infers a `const` type parameter from it, nothing of the router in it: the readable error with the closest path, the
+     completion of the paths, hover and go to definition come from the compiler extension of `@xaendar/router`
+     (`@xaendar/router/compiler`, item 4).
    - ☑ `providers` of a route: `withRouteProviders()` gives each route declaring `providers` an injector out of the
      DOM (`createInjector` of `@xaendar/di`), linked to the outlet showing it (`provideOn`) and read by its guards and
      preloads (`canMatch` the routes above only); its values live while the route stays matched and are disposed of
@@ -445,6 +448,10 @@ all its stages.
   (`compiler.md` is the one describing extensions; the others link to it) and the changelog (one fragment for the mechanism,
   one for the `i18n` attribute) are updated. The i18n guide page, the i18n entries of the error
   encyclopedia of the site and the API page of `@xaendar/i18n/compiler` were left for step 9, which did them.
+  **After (e), done:** extensions that add no syntax: `directives` (the arguments of the directives of a package: `check`,
+  `editor`, on the TypeScript project of the host), `checkModule` (the scripts of the project) and the signals of a package
+  (`signalModules`, or `xaendar.signals` of its `package.json`), with `checkWith` and `checkModuleWith` for their specs.
+  `@xaendar/router/compiler` uses the first two for its links and its table, `@xaendar/http` declares `httpResource`.
 
 **Step 6: done.** `xd extract-i18n [--format json|xliff] [--check] [--clean]` and `xd import-i18n <file.xlf>... [--locale <tag>]`
 in `@xaendar/cli`, and the `i18n` section of `xaendar.json`: `sourceLocale` (required), `locales` (language → catalog, a

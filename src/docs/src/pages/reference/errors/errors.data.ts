@@ -1747,5 +1747,50 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'CLI',
     message: 'error: option \'--i18n [mode]\' argument \'my-app\' is invalid. Give build (a build for each language) or runtime (one build holding every language), or write the name of the project before the option: xd new my-app --i18n.',
     page: 'tools/internationalization'
+  },
+  {
+    phase: 'TypeChecker',
+    message: 'No route matches "/usres/42". Did you mean "/users/:id"?',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Build',
+    message: '"/users/new": never reached, the route "/users/:id" before it matches every path it would',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Build',
+    message: '"/users/:name": the same path as a route before it, which always matches first',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Build',
+    message: '"/docs/**/intro": the segments after "**" are never read, "**" takes the rest of the path',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Build',
+    message: '"/old/:id": its redirectTo "/users/:user" reads ":user", which its path does not give',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Build',
+    message: 'The compiler extension of @acme/icons (dependency), <path>, is not valid: Extension "@acme/icons" describes a directive without the module and the name of its class, which tell it from another one with the same selector: write directives: [{ module: \'@acme/links\', name: \'LinkDirective\', check(argument, context) { … } }]',
+    page: 'tools/compiler-extensions'
+  },
+  {
+    phase: 'Build',
+    message: 'The compiler extension of @acme/icons (dependency), <path>, is not valid: Extension "@acme/icons" gives a module check that is not a function: write checkModule(module, context) { context.report({ message, span, severity: \'error\' }); }',
+    page: 'tools/compiler-extensions'
+  },
+  {
+    phase: 'Build',
+    message: 'The signals of @acme/store, xaendar.signals of its package.json, are not an object: write the names the module exports, e.g. { "functions": ["store"], "types": ["Store"] }',
+    page: 'tools/compiler-extensions'
+  },
+  {
+    phase: 'Build',
+    message: 'The compiler extension "@acme/icons" failed while checking the module: <message>',
+    page: 'tools/compiler-extensions'
   }
 ];
