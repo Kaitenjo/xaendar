@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "An `xd` installed globally runs the commands of a project with the CLI the project installs, when it has one: the version its packages are made for, and the copy of the compiler its extensions (`@xaendar/i18n`) work with, instead of failing or writing code that breaks in the browser.",
+  "it": "Un `xd` installato globalmente esegue i comandi di un progetto con la CLI che il progetto installa, quando ne ha una: la versione per cui sono fatti i suoi pacchetti, e la copia del compilatore con cui lavorano le sue estensioni (`@xaendar/i18n`), invece di fallire o di scrivere codice che si rompe nel browser."
+}

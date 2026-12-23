@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { generateI18nModule } from './i18n-module.utils';
 
 /**
@@ -21,32 +21,6 @@ describe('generateI18nModule()', () => {
     expect(Object.keys(locales)).toEqual(['it', 'pt-BR']);
     expect(locales['pt-BR']()).toBe('virtual:xaendar-i18n/messages-pt-BR');
     expect(bases).toEqual({ en: '/en/', it: '/it/', 'pt-BR': '/pt-BR/' });
-  });
-
-  it('makes the dev server load the page again whatever listens to its navigations', async () => {
-    expect(generateI18nModule('\0virtual:xaendar-i18n', RUNTIME)).not.toContain('import.meta.hot');
-
-    const hot = { on: vi.fn() };
-    const navigation = new EventTarget();
-    const router = vi.fn();
-    vi.stubGlobal('navigation', navigation);
-    vi.stubGlobal('hot', hot);
-    await evaluate(generateI18nModule('\0virtual:xaendar-i18n', RUNTIME, true)!.replaceAll('import.meta.hot', 'globalThis.hot'));
-    // The router starts after the module is evaluated, and shows its routes until the dev server reloads the page
-    navigation.addEventListener('navigate', router);
-    const navigate = (navigationType: string): boolean => navigation.dispatchEvent(Object.assign(new Event('navigate'), { navigationType }));
-    navigate('reload');
-    expect(router).toHaveBeenCalledTimes(1);
-
-    const [name, listener] = hot.on.mock.calls[0] as [string, () => void];
-    listener();
-    navigate('reload');
-    expect(name).toBe('vite:beforeFullReload');
-    expect(router).toHaveBeenCalledTimes(1);
-
-    navigate('push');
-    expect(router).toHaveBeenCalledTimes(2);
-    vi.unstubAllGlobals();
   });
 
   it('writes no base when the URLs do not tell the locale', async () => {

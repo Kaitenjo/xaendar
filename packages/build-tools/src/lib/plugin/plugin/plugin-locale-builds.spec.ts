@@ -105,7 +105,7 @@ async function buildLocale(i18n: NonNullable<XaendarPluginOptions['i18n']>, base
   const ctx = { addWatchFile: vi.fn(), error: (message: string) => { throw new Error(message); }, warn: vi.fn(), environment: { name: 'client', config: { consumer: 'client' } } } as unknown as PluginContext;
   const id = `\0${createTemplateModuleSpecifier(template, [])}`;
   const { code } = await createLoadHook(state).call(ctx, id, { rawId: id, attributes: {} }) as { code: string };
-  const html = (createTransformIndexHtmlHook(state) as unknown as (html: string) => string)(INDEX);
+  const html = (createTransformIndexHtmlHook(state) as unknown as (html: string, context: object) => string)(INDEX, { path: '/index.html' });
   return { code, html, define: config.define };
 }
 

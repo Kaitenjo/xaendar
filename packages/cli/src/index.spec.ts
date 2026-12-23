@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('node:fs', () => ({
@@ -69,6 +70,12 @@ vi.mock('./commands/import-i18n/import-i18n.command', () => ({
   importI18nCommand: importI18nCommandMock
 }));
 
+const findProjectCliMock = vi.fn<(current: string) => string | undefined>();
+
+vi.mock('./utils/project-cli/project-cli.utils', () => ({
+  findProjectCli: findProjectCliMock
+}));
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ version: '1.2.3' }));
@@ -116,6 +123,15 @@ describe('CLI entry point', () => {
 
     expect(programMock.parseAsync).toHaveBeenCalledExactlyOnceWith();
     expect(catchMock).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+  });
+
+  it('leaves the command to the CLI of the project, when it has one of its own', async () => {
+    findProjectCliMock.mockReturnValueOnce(resolve(import.meta.dirname, 'types/xaendar-config.type.ts'));
+    await vi.resetModules();
+    await import('./index');
+
+    expect(findProjectCliMock).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/index\.ts$/));
+    expect(programMock.parseAsync).not.toHaveBeenCalled();
   });
 
   describe('a command that fails', () => {

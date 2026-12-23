@@ -38,6 +38,7 @@ import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategi
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
 import { clearStyleRegistry, findFailedStyleModules } from '../../registry/style-registry/style-registry';
 import { createStyleModuleSpecifier, createTemplateModuleSpecifier, getImportOrExtract, getMetadataOrExtract } from '../plugin-utils/plugin.utils';
+import { RELOAD_MODULE_CODE } from '../../costants/reload-module';
 import { createLoadHook } from './load';
 
 /**
@@ -107,9 +108,10 @@ describe('createLoadHook()', () => {
     state.i18nRuntime = { sourceLocale: 'en', catalogs: new Map([['it', '{"a":"b"}']]) } as unknown as XaendarPluginState['i18nRuntime'];
     expect(await load(state, createPluginContext(), '\0virtual:xaendar-i18n/messages-it')).toEqual({ code: 'export default JSON.parse("{\\"a\\":\\"b\\"}");\n', map: { mappings: '' }, moduleType: 'js' });
     expect(await load(state, createPluginContext(), '/src/other.ts')).toBeNull();
-    // The page of the dev server loads again once a catalog changes
-    expect(await load(state, createPluginContext(), '\0virtual:xaendar-i18n')).toHaveProperty('code', expect.stringContaining('vite:beforeFullReload'));
-    expect(await load(state, createPluginContext('server'), '\0virtual:xaendar-i18n')).toHaveProperty('code', expect.not.stringContaining('vite:beforeFullReload'));
+  });
+
+  it('writes the module the pages of the dev server load first', async () => {
+    expect(await load(createState({}), createPluginContext(), '\0virtual:xaendar-reload')).toEqual({ code: RELOAD_MODULE_CODE, map: { mappings: '' }, moduleType: 'js' });
   });
 
   it('ignores ids of other modules', async () => {

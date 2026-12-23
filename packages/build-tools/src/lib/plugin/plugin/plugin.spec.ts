@@ -192,14 +192,13 @@ describe('xaendarPlugin()', () => {
     expect(vi.mocked(createTransformHook).mock.calls[2][0].compilerExtensionNames).toEqual(['@acme/ext']);
   });
 
-  it('transforms the index.html only for a build in a locale, which the config hook describes in the state', () => {
-    expect(xaendarPlugin().transformIndexHtml).toBeUndefined();
+  it('transforms the index.html, into the one of the locale the config hook describes in the state', () => {
     const plugin = xaendarPlugin({ i18n: { locale: 'it' } });
     const state = vi.mocked(createTransformHook).mock.calls.at(-1)![0];
 
     expect(state.i18n).toEqual({ locale: 'it' });
     state.localeHtml = { lang: 'it', dir: 'ltr' };
-    expect((plugin.transformIndexHtml as unknown as (html: string) => string)('<html></html>')).toBe('<html lang="it" dir="ltr"></html>');
+    expect((plugin.transformIndexHtml as unknown as (html: string, context: object) => string)('<html></html>', { path: '/index.html' })).toBe('<html lang="it" dir="ltr"></html>');
   });
 
   it('makes a build holding every locale one of no locale, whose catalogs the config hook reads', () => {
@@ -208,7 +207,6 @@ describe('xaendarPlugin()', () => {
     const [state] = vi.mocked(createTransformHook).mock.calls[0];
     expect(state.extensionOptions).toEqual({ '@xaendar/i18n': {} });
     expect(state.i18n).toBeUndefined();
-    expect(plugin.transformIndexHtml).toEqual(expect.any(Function));
     expect(plugin.generateBundle).toEqual({ order: 'post', handler: expect.any(Function) });
     expect(xaendarPlugin({ i18n: { locale: 'it' } }).generateBundle).toBeUndefined();
   });

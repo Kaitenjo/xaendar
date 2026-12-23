@@ -1,5 +1,6 @@
 import type { HookHandler, Plugin } from 'vite';
 import { CATALOG_MODULE_PREFIX, I18N_MODULE } from '../../costants/i18n-module';
+import { RELOAD_MODULE, RESOLVED_RELOAD_MODULE } from '../../costants/reload-module';
 import { STYLE_MODULE_PREFIX } from '../../costants/style-module-prefix';
 import { TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -52,8 +53,8 @@ import { parseTemplateModuleId } from '../plugin-utils/plugin.utils';
  */
 export function createResolveIdHook(state: Pick<XaendarPluginState, 'i18nRuntime'>): NonNullable<HookHandler<Plugin['resolveId']>> {
   return function resolveId(source, importer) {
-    if (source.startsWith(TEMPLATE_MODULE_PREFIX) || source.startsWith(STYLE_MODULE_PREFIX)) {
-      return `\0${source}`;
+    if (source.startsWith(TEMPLATE_MODULE_PREFIX) || source.startsWith(STYLE_MODULE_PREFIX) || source === RELOAD_MODULE || source === RESOLVED_RELOAD_MODULE) {
+      return source.startsWith('\0') ? source : `\0${source}`;
     }
 
     if (source === I18N_MODULE || source.startsWith(CATALOG_MODULE_PREFIX)) {

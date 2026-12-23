@@ -14,6 +14,11 @@ describe('createResolveIdHook()', () => {
     expect(resolveId('virtual:xaendar-style?path=%2Ffoo.css&lang.js')).toBe('\0virtual:xaendar-style?path=%2Ffoo.css&lang.js');
   });
 
+  it('resolves the module the pages of the dev server load first, asked for by its URL', () => {
+    expect(resolveId('virtual:xaendar-reload')).toBe('\0virtual:xaendar-reload');
+    expect(resolveId('\0virtual:xaendar-reload')).toBe('\0virtual:xaendar-reload');
+  });
+
   it('resolves what a template module imports as imported by the template', async () => {
     expect(await resolveId('@acme/format', '\0virtual:xaendar-template:/src/foo.html?signals=&lang.js')).toEqual({ id: '/src/foo.html:@acme/format' });
     expect(resolve).toHaveBeenCalledWith('@acme/format', '/src/foo.html', { skipSelf: true });

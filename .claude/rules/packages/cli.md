@@ -7,6 +7,7 @@ paths:
 
 The `xd` CLI (`commander`, `src/commands/`).
 
+- `src/index.ts` leaves the command to the CLI installed in the project (`findProjectCli`, as `@xaendar/cli` resolves from the working folder) when it is not the one running, a global `xd`: the extension a project installs (`@xaendar/i18n`) works only with the copy of the compiler it resolves itself, whose `WeakMap`s hold what its nodes stand for.
 - `start`, `build`, `test`, `prerender` first `chdir` into the project holding the working directory (`enterProject`), as npm runs a script, so they work from any of its folders, a workspace library included.
 - `new` and `generate library` check the folder of the project (`checkProjectDirectory`: empty or missing, the closest part of its path that exists a folder; a link is read itself, so one leading nowhere is no missing folder) before asking anything, then check it again and create it with its missing parents (`createProjectDirectory`): it may have been filled while the style was asked. Whether the user may write in a folder is never asked with `access()`, which answers for the real user without its capabilities and refused folders the command can write in: only the file system tells, when the folder is read or created, its message printed after `Cannot create project:`.
 - A folder is created with its missing parents one at a time (`createDirectory`, the loop of `createProjectDirectory`), never with `recursive`, which never returns under a folder refusing new ones (`/proc`).
