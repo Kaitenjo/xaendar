@@ -9,6 +9,11 @@ import { andThen } from '../maybe-async/maybe-async.utils';
 export const NO_MATCH: RouteMatch = /* @__PURE__ */ Object.freeze({ records: Object.freeze([]), params: Object.freeze({}) });
 
 /**
+ * A target starting with a dot segment, `./` or `../`: relative to the path shown.
+ */
+export const DOT_SEGMENT = /^\.\.?(?:[/?#]|$)/;
+
+/**
  * What the browser percent-encodes in the path of an URL: a space, a control, a character out of ASCII, `"`, `<`, `>`,
  * a backtick, `{`, `}`, and `^` and `|`, which a browser encodes and Node does not.
  */

@@ -21,6 +21,7 @@
       "@xaendar/core": ["./packages/core/src/public-api"],
       "@xaendar/core/signals": ["./packages/core/src/signals/index"],
       "@xaendar/core/testing": ["./packages/core/src/testing/index"],
+      "@xaendar/router/compiler": ["./packages/router/src/compiler/index"],
       "@xaendar/router/testing": ["./packages/router/src/testing/index"],
       "@xaendar/compiler": ["./packages/compiler/src/public-api"],
       "@xaendar/compiler/extension": ["./packages/compiler/src/extension-api"],

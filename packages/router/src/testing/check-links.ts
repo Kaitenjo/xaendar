@@ -1,8 +1,7 @@
 import { compileRoutes, type RouteRecord } from '../models/route-record/route-record.model';
-import { DOT_SEGMENT } from '../models/router/router.model';
 import type { Route } from '../types/route.type';
 import type { RouteMatch } from '../types/route-match.type';
-import { matchGuarded, Redirection } from '../utils/match/match.utils';
+import { DOT_SEGMENT, matchGuarded, Redirection } from '../utils/match/match.utils';
 
 /**
  * A link {@link checkLinks} found leading to no page of a table of routes.

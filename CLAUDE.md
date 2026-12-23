@@ -2,7 +2,7 @@
 
 Xaendar builds Web Components from a template language extending HTML5. No virtual DOM, no re-renders: the compiler turns each template into code creating its DOM nodes, and each binding (element, attribute, text) becomes an effect on the signals it reads at runtime. Template variables (`@for` item, `$index`, `@let`, `<template>` parameters) are plain values, not signals: when a scope's variables change, only the bindings the compiler found reading them rerun; a binding reading no signal is no effect at all.
 
-This monorepo holds the `@xaendar/*` packages. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/compiler/extension`, `@xaendar/compiler/testing`, `@xaendar/core/signals`, `@xaendar/core/testing`, `@xaendar/directives/testing`, `@xaendar/forms/testing`, `@xaendar/i18n/compiler`, `@xaendar/router/testing`, `@xaendar/ssr/dom`, `@xaendar/ssr/testing`), reused by `vitest.config.ts`: define aliases nowhere else.
+This monorepo holds the `@xaendar/*` packages. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/compiler/extension`, `@xaendar/compiler/testing`, `@xaendar/core/signals`, `@xaendar/core/testing`, `@xaendar/directives/testing`, `@xaendar/forms/testing`, `@xaendar/i18n/compiler`, `@xaendar/router/compiler`, `@xaendar/router/testing`, `@xaendar/ssr/dom`, `@xaendar/ssr/testing`), reused by `vitest.config.ts`: define aliases nowhere else.
 
 ## Roadmap
 
@@ -59,7 +59,7 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `signals` | browser | common, types | TC39 Signals polyfill (`loadSignals()`) |
 | `core` | browser | common, signals, types; peer internals | components, directives, decorators, template runtime |
 | `di` | browser | types | dependency injection for any web component: `DIToken`, `@Provide`, `@Inject`, `inject()`, values looked up the tree through the shadow roots |
-| `router` | browser | di | router on the Navigation API: routes as data, `provideRouter`, `Router` (the URL as signals, `navigate` with hidden `data`, `force`, query handling), `<xd-router-outlet>` |
+| `router` | browser; entry `@xaendar/router/compiler` for Node | di; optional peer compiler (that entry only) | router on the Navigation API: routes as data, `provideRouter`, `Router` (the URL as signals, `navigate` with hidden `data`, `force`, query handling), `<xd-router-outlet>`; its compiler extension (completions, hover, definition and readable errors on the `to` of `@@routerLink` and `@@prefetch`, warnings on a table of routes) |
 | `directives` | library | types; peer core, internals | `@@animation`, `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap` |
 | `forms` | library | peer core | `FormAssociatedDirective`, `FormFieldDirective`, validators |
 | `router-directives` | library | peer core, di, router | `@@routerLink`: the link to a route (`href` with the base and the query, active class, `aria-current`, the options of `navigate`) and `@@prefetch` (the page of a link loaded before it is followed), apart so that neither `router` nor `directives` depends on the other's packages |

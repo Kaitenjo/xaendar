@@ -1,7 +1,7 @@
 import { inject, type InjectOptions, type Token } from '@xaendar/di';
 import type { ActiveTarget, RouteTarget } from '../../types/route-path.type';
 import { rescue } from '../../utils/maybe-async/maybe-async.utils';
-import { encodePath, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
+import { DOT_SEGMENT, encodePath, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
 import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
 import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
@@ -520,11 +520,6 @@ export const PAGE = Symbol.for('xaendar.page');
 function samePending(a: PendingNavigation | null, b: PendingNavigation | null): boolean {
   return a?.url === b?.url && a?.navigationType === b?.navigationType;
 }
-
-/**
- * A target starting with a dot segment, `./` or `../`: relative to the path shown.
- */
-export const DOT_SEGMENT = /^\.\.?(?:[/?#]|$)/;
 
 /**
  * The state before the router starts, and on the server for now: the root of the application, matching nothing.

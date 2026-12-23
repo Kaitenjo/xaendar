@@ -1,5 +1,10 @@
 {
   "extends": "../../tsconfig.typecheck.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ]
+  },
   "include": [
     "src",
     "../signals/src/globals.d.ts"
