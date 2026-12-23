@@ -1,5 +1,6 @@
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import type { XaendarConfig } from '../../types/xaendar-config.type';
+import { canonicalizeLocale, findI18nConfigProblem, isCatalogPath } from '../i18n-config/i18n-config.utils';
 import { DEFAULT_LIBRARY_ENTRY } from '../library/library.utils';
 import { isRedirectFormat, isSiteUrl, REDIRECT_FILES } from '../prerender-manifests/prerender-manifests.utils';
 import { isStyle, STYLES } from '../style/style';
@@ -7,12 +8,13 @@ import { isStyle, STYLES } from '../style/style';
 /**
  * What a field of `xaendar.json` may hold:
  * - `value`: a value its test accepts, described by `expected` in the error, which the object holding it may require;
- * - `object`: an object, whose fields follow their rules (the fields no rule names are left as they are);
+ * - `object`: an object, whose fields follow their rules (the fields no rule names are left as they are, unless it is
+ *   `closed`, which rejects them);
  * - `record`: an object keyed by any name, each value following the rule of `each`.
  */
 type ConfigRule =
   | { readonly kind: 'value', readonly expected: string, readonly test: (value: unknown) => boolean, readonly required?: boolean }
-  | { readonly kind: 'object', readonly fields: Readonly<Record<string, ConfigRule>> }
+  | { readonly kind: 'object', readonly fields: Readonly<Record<string, ConfigRule>>, readonly closed?: boolean }
   | { readonly kind: 'record', readonly each: ConfigRule };
 
 /**
@@ -81,6 +83,23 @@ const STYLE: ConfigRule = {
   expected: `one of ${STYLES.map(style => `"${style}"`).join(', ')}`,
   test: value => typeof value === 'string' && isStyle(value)
 };
+// The language of the messages of the code, and the path of a catalog (a JSON file, relative to the project)
+const LOCALE: ConfigRule = {
+  kind: 'value',
+  expected: 'a BCP 47 language tag, as "en" or "pt-BR"',
+  test: value => typeof value === 'string' && canonicalizeLocale(value) !== undefined,
+  required: true
+};
+const CATALOG_PATH: ConfigRule = {
+  kind: 'value',
+  expected: 'the path of a JSON file relative to the folder of xaendar.json, as "locale/messages.it.json"',
+  test: isCatalogPath
+};
+const MISSING: ConfigRule = {
+  kind: 'value',
+  expected: '"error", "warning" or "ignore"',
+  test: value => value === 'error' || value === 'warning' || value === 'ignore'
+};
 const URL_SANITIZATION: ConfigRule = {
   kind: 'value',
   expected: '"off", "warn" or "remove"',
@@ -129,6 +148,11 @@ const XAENDAR_CONFIG: ConfigRule = {
     generate: {
       kind: 'object',
       fields: { components: { kind: 'object', fields: { style: STYLE } } }
+    },
+    i18n: {
+      kind: 'object',
+      closed: true,
+      fields: { sourceLocale: LOCALE, locales: { kind: 'record', each: CATALOG_PATH }, source: CATALOG_PATH, missing: MISSING }
     }
   }
 };
@@ -149,6 +173,7 @@ const XAENDAR_CONFIG: ConfigRule = {
 export function validateXaendarConfig(config: unknown, path: string): XaendarConfig {
   checkField(config, XAENDAR_CONFIG, '', path);
   checkSecondaryEntries(config as XaendarConfig, path);
+  checkI18n(config as XaendarConfig, path);
   return config as XaendarConfig;
 }
 
@@ -191,6 +216,23 @@ function checkSecondaryEntries({ libs = {} }: XaendarConfig, path: string): void
 }
 
 /**
+ * Checks the `i18n` section of a `xaendar.json`, whose fields hold values of their types: the tags of the languages are valid
+ * and written once, none is the source language, and the catalogs are different files inside the folder of the project (see
+ * `findI18nConfigProblem`).
+ *
+ * Exits the process with code `1` at the first field that is not right, naming it and the file.
+ *
+ * @param config - The content of the file, its fields of their types.
+ * @param path - The path of the file.
+ */
+function checkI18n({ i18n }: XaendarConfig, path: string): void {
+  const problem = i18n && findI18nConfigProblem(i18n, dirname(path));
+  if (problem) {
+    exitOnField('Invalid', problem.field, problem.expected, path);
+  }
+}
+
+/**
  * Checks a value of `xaendar.json` against its rule, and the values it holds against theirs.
  *
  * @param value - The value.
@@ -218,6 +260,13 @@ function checkField(value: unknown, rule: ConfigRule, field: string, path: strin
     }
 
     return;
+  }
+
+  if (rule.closed) {
+    const unknown = Object.keys(object).find(key => !Object.hasOwn(rule.fields, key));
+    if (unknown !== undefined) {
+      exitOnField('Invalid', [field, unknown].filter(Boolean).join('.'), `one of ${Object.keys(rule.fields).join(', ')}`, path);
+    }
   }
 
   for (const key of Object.keys(rule.fields)) {

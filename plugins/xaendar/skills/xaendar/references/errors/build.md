@@ -520,3 +520,48 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** `styles` inside an entry of `libs`.
 - **Fix:** Remove it: list the shared stylesheet in the `styleUrl` of the components of the library, or `@use` it in Sass. The project's `styles` never reach the components of a library.
+
+### `✖  Invalid i18n.locales["it"] in <path>: expected a path inside the folder of the project, as "locale/messages.it.json", not "../it.json".`
+
+- **Cause:** The `i18n` section of xaendar.json (`sourceLocale` required, `locales` the catalog of each other language, `source` the catalog of the messages, `missing`) holds something wrong, checked before any command reads the file: a key of `locales` that is not a language tag (`it_IT`), is the source language or is written twice once canonicalised (`pt-br` and `pt-BR`), a catalog that is not a `.json` path inside the folder of the project, two languages sharing a file, a `missing` that is not `error`, `warning` or `ignore`, or an unknown key (`Invalid i18n.other in <path>: expected one of sourceLocale, locales, source, missing.`).
+- **Fix:** `"i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } }`: a valid tag, different from `sourceLocale`, and a file of its own for each language.
+
+### `✖  <path>/xaendar.json has no i18n section: add { "i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } } }.`
+
+- **Cause:** `xd extract-i18n` or `xd import-i18n` in a project whose xaendar.json has no `i18n` section. (`✖  No xaendar.json found: run the command inside a project.` is the same outside of any project.)
+- **Fix:** Add the section with the language of the messages and the catalog of each language to translate into.
+
+### `✖  @xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with "npm install @xaendar/i18n".`
+
+- **Cause:** `xd extract-i18n` or `xd import-i18n` in a project that does not depend on `@xaendar/i18n`: the CLI loads the compiler extension of the project (its `@xaendar/i18n/compiler`), it has no copy of its own. `Cannot load @xaendar/i18n, <file>: …` is the module failing to load.
+- **Fix:** Install the package, from the folder of the project (or of the workspace), and run the command again.
+
+### `✖  <file> is not a catalog: expected a JSON object of the id of each message and its translation, as { "home.title": "Ciao" }.`
+
+- **Cause:** A catalog of `i18n` (the source one or the one of a language) that is not JSON (`Cannot read <file>: …`), is not an object, or holds a translation that is not a string (`… the translation of "<id>" is not a string`). A catalog that does not exist yet is an empty one.
+- **Fix:** Write it as an object of strings, or delete the file so that `xd extract-i18n` writes it again.
+
+### `<file>:<line>: error: The translation of "home.title" is not valid (unknown-placeholder, column 8): …`
+
+- **Cause:** `xd extract-i18n` (or `xd import-i18n`, which then leaves the translation out) found a translation that does not match its message: it writes a placeholder or an element the message does not have, leaves out one the message has, has a syntax error in the format of the catalogs, or a plural or select that does not fit. Always an error, whatever `missing` says. The line is the one of the id in the catalog.
+- **Fix:** Correct the translation as the message says (the kinds are the ones of `checkTranslation`: see references/api/i18n.md).
+
+### `<file>: warning: No translation of "home.title": Hello, {user_name}!`
+
+- **Cause:** The catalog of a language has no translation (absent or empty) for a message of the project: a warning, an error with `"missing": "error"` in the `i18n` section, nothing with `"ignore"`. Also `"old" is no longer a message of the project`: a translation of a message the project does not have any more.
+- **Fix:** Translate the message; remove the old ones with `xd extract-i18n --clean`.
+
+### `✖  2 errors: nothing was written, since the catalog would miss messages`
+
+- **Cause:** `xd extract-i18n` could not read a template or a module (a template error, a `msg` misused, a marker that is not valid), or two different messages share an id (`The id "home.title" is used by different messages`): printed above as `<file>:<line>: error: …`. Nothing is written, and `--clean` removes nothing, so that no translation is lost.
+- **Fix:** Fix what is printed above, or give the messages of the clash different ids.
+
+### `<file>: error: Out of date: run xd extract-i18n to update it`
+
+- **Cause:** `xd extract-i18n --check` (which writes nothing) found the catalog of the source language, an XLIFF file (`run xd extract-i18n --format xliff`) or, with `--clean`, a catalog holding translations of messages the project no longer has, different from what the command would write. Exit code `1`.
+- **Fix:** Run the command without `--check`, and commit the files.
+
+### `<file>: error: "xx" is not one of the languages of the project (it, pt-BR): add it to i18n.locales of xaendar.json, or give another language with --locale`
+
+- **Cause:** `xd import-i18n` of a file whose `trgLang` is not a key of `locales`. Other messages of the command, each with the file: `The file has no valid trgLang … give it with --locale`, `Not an XLIFF 2.0 file` (a 1.2 file says so), `"<id>" is not a message of the project: skipped` and `The source of "<id>" is no longer "…"` (warnings), `"it_IT" is not a language tag` and `<file> holds no message: run xd extract-i18n first`.
+- **Fix:** Add the language to `locales`, or pass `--locale it`; ask for XLIFF 2.0 files (XLIFF 1.2 is not read).

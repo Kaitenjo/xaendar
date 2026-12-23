@@ -1,0 +1,4 @@
+{
+  "cart.total": "{count, plural, one {One item, <1>{total}</1>} other {{count} items, <1>{total}</1>}}",
+  "home.title": "Hello, {user_name}!"
+}

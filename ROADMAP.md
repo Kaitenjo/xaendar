@@ -319,7 +319,7 @@ handled with SSR, type-checking of the parameters of each message by the languag
 - `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
   `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
 
-**Steps.** (Steps 1 to 5 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension; the build-time translation of the templates and of `msg` in code. The i18n guide page waits for step 9.)
+**Steps.** (Steps 1 to 6 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension; the build-time translation of the templates and of `msg` in code; `xd extract-i18n` and `xd import-i18n`, with the `i18n` section of `xaendar.json`. The i18n guide page waits for step 9.)
 
 1. ~~`@xaendar/i18n` with the formatters and the `locale` signal~~ (useful before any translation).
 2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~ (done in the compiler, moved into `@xaendar/i18n/compiler` by step 3(d))
@@ -329,7 +329,7 @@ handled with SSR, type-checking of the parameters of each message by the languag
 4. ~~compiler extension of `@xaendar/i18n`: `@plural`, `@select` parsed, type-checked, their ids and placeholders; both
    generators writing the source message.~~ (done, see "Step 4: done" below)
 5. ~~compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.~~ (done: (a) the templates, (b) `msg` in code, see "Step 5 (a)" and "Step 5 (b): done" below)
-6. `xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations (`findConflictingMessages`).
+6. ~~`xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations (`findConflictingMessages`).~~ (done, see "Step 6: done" below)
 7. One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
    prerender and `server.ts` per locale, `xd new --i18n`.
 8. Runtime mode: bindings reading `locale`, precompiled catalogs loaded lazily, the locale of each request on the
@@ -444,6 +444,24 @@ all its stages.
   (`compiler.md` is the one describing extensions; the others link to it) and the changelog (one fragment for the mechanism,
   one for the `i18n` attribute) are updated. Left out for step 9: the i18n guide page, the i18n entries of the error
   encyclopedia of the site, and the API page of `@xaendar/i18n/compiler`.
+
+**Step 6: done.** `xd extract-i18n [--format json|xliff] [--check] [--clean]` and `xd import-i18n <file.xlf>... [--locale <tag>]`
+in `@xaendar/cli`, and the `i18n` section of `xaendar.json`: `sourceLocale` (required), `locales` (language → catalog, a
+`.json` path inside the project, valid tags different from the source, one file each), `source` (default
+`locale/messages.<sourceLocale>.json`), `missing` (`'error' | 'warning' | 'ignore'`, default `'warning'`), unknown keys
+rejected by `validateXaendarConfig`; `readI18nConfig(dir)` reads it resolved (step 7 reads it too). The catalogs are JSON
+objects id → message in the format of the catalogs, sorted by id. The extraction reads the files of `tsconfig.json`:
+the `templateUrl` of each component (with the extensions of the project) and the modules importing `@xaendar/i18n`; an
+error of a template or a module, or an id used by different messages, is printed with its file and line and nothing is
+written (a catalog missing messages would drop translations). It then writes the source catalog and checks each language
+(invalid translations are always errors, missing ones follow `missing`, unused ones are warnings, `--clean` removes them),
+`--check` writes nothing and fails on any file out of date (for CI), `--format xliff` writes a `<catalog>.xlf` (XLIFF 2.0:
+`toXliff`/`fromXliff` of `@xaendar/i18n/compiler`, `{name}` as `<ph>`, elements as `<pc>`, a plural or a select as a unit
+`xd:icu`, the meaning, description and places as notes) per language for the translators, and `import-i18n` merges them
+back after `checkTranslation`. The CLI loads the `@xaendar/i18n/compiler` the project installed (optional peer, no static
+dependency). Docs: the CLI page of the site (en/it), the rules of `cli` and `i18n`, the plugin (`SKILL.md`, `api/i18n.md`,
+`errors/build.md`) and a changelog fragment. Left out: the error entries of the site and the i18n guide (step 9), the
+JSON schema of `xaendar.json` and the language-core readers of the section.
 
 **Step 4: done.** `@xaendar/i18n/compiler` adds the blocks `@plural` and `@select`, which are one message each, their
 branches the forms of the text, and which exist only for a project depending on the package (without it they are an

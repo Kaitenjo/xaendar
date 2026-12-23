@@ -1,5 +1,6 @@
 import type { XaendarPluginOptions } from '@xaendar/build-tools';
 import type { Style } from './style.type';
+import type { XaendarI18nConfig } from './xaendar-i18n-config.type';
 import type { XaendarLibraryConfig } from './xaendar-library-config.type';
 import type { XaendarSsrConfig } from './xaendar-ssr-config.type';
 
@@ -47,4 +48,9 @@ export type XaendarConfig = {
    * `less`), `css` by default.
    */
   generate?: { components?: { style?: Style } };
+  /**
+   * The internationalization of the project, which `xd extract-i18n` and `xd import-i18n` read (see `readI18nConfig`): the
+   * language of its messages, the catalogs of the languages it is translated into, and what a message with no translation is.
+   */
+  i18n?: XaendarI18nConfig;
 };

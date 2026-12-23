@@ -43,6 +43,28 @@
 <p @@htmlTranslation(key="pages.tools.cli.xdTest.p1") />
 
 <h2>
+  { t(i18n.translations(), 'pages.tools.cli.xdExtractI18n.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.cli.xdExtractI18n.p1") />
+<docs-code snippet="tools/xaendar-json-i18n.json" filename="xaendar.json" />
+<p @@htmlTranslation(key="pages.tools.cli.xdExtractI18n.p2") />
+<p @@htmlTranslation(key="pages.tools.cli.xdExtractI18n.p3") />
+<docs-code snippet="tools/i18n-catalog.json" filename="locale/messages.en.json" />
+<p @@htmlTranslation(key="pages.tools.cli.xdExtractI18n.p4") />
+<docs-code snippet="tools/extract-i18n-output.txt" />
+<p @@htmlTranslation(key="pages.tools.cli.xdExtractI18n.p5") />
+<docs-code snippet="tools/extract-i18n-command.sh" />
+<p @@htmlTranslation(key="pages.tools.cli.xdExtractI18n.p6") />
+<docs-code snippet="tools/xliff-example.xlf" filename="locale/messages.it.xlf" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.cli.xdImportI18n.title') }
+</h2>
+<docs-code snippet="tools/import-i18n-command.sh" />
+<p @@htmlTranslation(key="pages.tools.cli.xdImportI18n.p1") />
+<p @@htmlTranslation(key="pages.tools.cli.xdImportI18n.p2") />
+
+<h2>
   { t(i18n.translations(), 'pages.tools.cli.xdComponent.title') }
 </h2>
 <docs-code snippet="tools/component-command.sh" />
@@ -193,6 +215,26 @@
         </td>
         <td>
           { t(i18n.translations(), 'pages.tools.cli.commandSummary.td13') }
+        </td>
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td15") />
+        <td>
+          <code>--format</code>,
+          <code>--check</code>,
+          <code>--clean</code>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td16') }
+        </td>
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td17") />
+        <td>
+          <code>--locale</code>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td18') }
         </td>
       </tr>
       <tr>

@@ -1,0 +1,31 @@
+import type { I18nProblem } from '../../types/i18n-problem.type';
+import { getLine } from '../source-position/source-position.utils';
+
+/**
+ * Writes a problem as a line: the file and its line first, as the compilers do, then its severity and what is wrong.
+ *
+ * @example
+ * formatProblem({ file: 'src/home.xd.component.html', line: 3, severity: 'error', message: 'The id "a" is used twice' });
+ * // 'src/home.xd.component.html:3: error: The id "a" is used twice'
+ *
+ * @param problem - The problem.
+ * @returns The line.
+ */
+export function formatProblem({ file, line, severity, message }: I18nProblem): string {
+  return `${file}${line === undefined ? '' : `:${line}`}: ${severity}: ${message}`;
+}
+
+/**
+ * Turns what the reading of a file threw into a problem of the file: the error of a template carries its span (`span` and
+ * `detail`), and the one of a module the span of what is wrong as `cause`, which tell the line.
+ *
+ * @param error - What was thrown.
+ * @param file - The file, relative to the project.
+ * @param text - The text of the file the error is about, whose offsets the span holds.
+ * @returns The problem, an error.
+ */
+export function describeFileError(error: unknown, file: string, text: string): I18nProblem {
+  const { message, cause, span, detail } = (error instanceof Error ? error : new Error(String(error))) as Error & { span?: { start?: unknown }, detail?: unknown };
+  const at = [span, cause].find((value): value is { start: number } => typeof (value as { start?: unknown } | undefined)?.start === 'number');
+  return { file, line: at && getLine(text, at.start), severity: 'error', message: typeof detail === 'string' ? detail : message };
+}

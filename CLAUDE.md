@@ -64,14 +64,14 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `forms` | library | peer core | `FormAssociatedDirective`, `FormFieldDirective`, validators |
 | `router-directives` | library | peer core, di, router | `@@routerLink`: the link to a route (`href` with the base and the query, active class, `aria-current`, the options of `navigate`) and `@@prefetch` (the page of a link loaded before it is followed), apart so that neither `router` nor `directives` depends on the other's packages |
 | `http` | browser | peer core, di | `httpResource` (a `resource` fetching a request), `HttpClient` with interceptors given through DI (`provideHttp`, `withInterceptors`), on the server the origin of the site and the cookies of the page forwarded, the responses transferred to the browser |
-| `i18n` | browser; entry `@xaendar/i18n/compiler` for Node | peer core; optional peer compiler (that entry only) | the locale as a signal (`locale`, `setLocale`) and formatters over `Intl` (`formatNumber`, `formatCurrency`, `formatPercent`, `formatDate`, `formatRelativeTime`, `formatList`, `pluralCategory`) that follow it; its compiler extension (the `i18n` attribute marking messages, `extractMessages`); the catalogs and builds per locale come with item 4 of the roadmap |
+| `i18n` | browser; entry `@xaendar/i18n/compiler` for Node | peer core; optional peer compiler (that entry only) | the locale as a signal (`locale`, `setLocale`) and formatters over `Intl` (`formatNumber`, `formatCurrency`, `formatPercent`, `formatDate`, `formatRelativeTime`, `formatList`, `pluralCategory`) that follow it; its compiler extension (the `i18n` attribute marking messages, `extractMessages`, `toXliff`/`fromXliff`), whose catalogs `xd extract-i18n` and `xd import-i18n` write and read; the builds per locale come with item 4 of the roadmap |
 | `ssr` | browser (run by Node) | common, types; exact peer core, internals | runtime of the server rendering |
 | `compiler` | node | common, types; peer internals | template → render code + type-check |
 | `ssr-compiler` | node | common, compiler, types; peer internals | template → server render code |
 | `language-core` | node | compiler; peer internals | language service |
 | `language-server` | not built | compiler, language-core, types | LSP server, bundled by the extension and the plugin |
 | `build-tools` | node | common, compiler, language-core, ssr-compiler, types | Vite plugin, `buildLibrary` |
-| `cli` | node | build-tools, common; peer internals | the `xd` CLI |
+| `cli` | node | build-tools, common, compiler, language-core; peer internals; optional peer i18n (type-only, loaded at run time from the project) | the `xd` CLI |
 | `vscode-client` | extension | — | VS Code extension, launches `language-server` |
 
 ### Rendering on the server

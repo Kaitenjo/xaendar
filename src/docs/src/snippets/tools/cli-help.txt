@@ -4,14 +4,24 @@ Usage: xd [options] [command]
 Xaendar CLI
 
 Options:
-  -V, --version         output the version number
-  -h, --help            display help for command
+  -V, --version                     output the version number
+  -h, --help                        display help for command
 
 Commands:
-  generate|g            Generate Xaendar building blocks
-  new [options] <name>  Scaffold a new Xaendar project
-  start|s               Start the project
-  build|b               Build the project
-  prerender|p           Build the project and render its routes into HTML files
-  test|t                Run the tests of the project
-  help [command]        display help for command
+  generate|g                        Generate Xaendar building blocks
+  add|a                             Add Xaendar building blocks to the project
+  new [options] <name>              Scaffold a new Xaendar project
+  start|s                           Start the project
+  build|b [options] [library]       Build the project, or the libraries of a
+                                    workspace
+  prerender|p                       Build the project and render its routes into
+                                    HTML files
+  preview [options]                 Serve the build of the project, as a static
+                                    host does
+  test|t                            Run the tests of the project
+  extract-i18n [options]            Extract the messages of the templates and of
+                                    the code into the catalog, and check the
+                                    translations
+  import-i18n [options] <files...>  Merge the translations of XLIFF 2.0 files
+                                    into the catalogs of the languages
+  help [command]                    display help for command

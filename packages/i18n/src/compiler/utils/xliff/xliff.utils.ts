@@ -1,0 +1,322 @@
+import type { MessageNode } from '../../types/message-node.type';
+import type { XliffDocument } from '../../types/xliff-document.type';
+import type { XliffOptions } from '../../types/xliff-options.type';
+import type { XliffUnit } from '../../types/xliff-unit.type';
+import type { XmlElement } from '../../types/xml-element.type';
+import { parseMessage } from '../message-parser/message-parser.utils';
+import { escapeMessageText } from '../message-text/message-text.utils';
+import { escapeXmlAttribute, escapeXmlText, parseXml } from '../xml/xml.utils';
+
+/**
+ * The namespace of XLIFF 2.0, which the root element declares.
+ */
+const XLIFF_NAMESPACE = 'urn:oasis:names:tc:xliff:document:2.0';
+
+/**
+ * The `type` of a unit whose message is an ICU message with a plural or a select, written as text with its braces and its
+ * escapes: the readers of the file give it back as it is, instead of reading its text and its inline codes.
+ */
+const ICU_UNIT_TYPE = 'xd:icu';
+
+/**
+ * The `subType` of the `<ph>` standing for an element with no content, `<1/>`, which the one of an interpolation, `{name}`,
+ * is told from.
+ */
+const ELEMENT_SUB_TYPE = 'xd:element';
+
+/**
+ * What the notes of a unit are, by their `category`.
+ */
+const NOTE_CATEGORIES = ['description', 'meaning', 'location'] as const;
+
+/**
+ * Writes the messages of a catalog as an XLIFF 2.0 file, the format the tools of translation exchange.
+ *
+ * A message is a unit with one segment: the `<source>` is the message, the `<target>` its translation when it has one (the
+ * segment is then `state="translated"`, else `initial`). A message made of text, interpolations and elements is written with
+ * the inline codes of XLIFF: `{name}` is `<ph id="name" equiv="name" disp="{name}"/>`, `<1>…</1>` is `<pc id="1">…</pc>`
+ * and `<1/>` is a `<ph>` of the sub type `xd:element`; a placeholder written again in the message is a `<ph copyOf="…"/>`.
+ * A message with a plural or a select (ICU MessageFormat) is kept as text, with its braces and its escapes, XML-escaped, and
+ * its unit is of the type `xd:icu`. The meaning, the description and the places of a message are the notes of its unit.
+ * `fromXliff` reads it all back: the file round-trips every message, escapes included.
+ *
+ * @example
+ * toXliff([{ id: 'hello', source: 'Hello, {name}!', target: 'Ciao, {name}!', description: 'Greeting' }], { sourceLocale: 'en', targetLocale: 'it' });
+ * // <unit id="hello"><notes><note category="description">Greeting</note></notes><segment state="translated">
+ * //   <source xml:space="preserve">Hello, <ph id="name" equiv="name" disp="{name}"/>!</source> …
+ *
+ * @param units - The messages.
+ * @param options - The languages of the file.
+ * @returns The file, ending with a line break.
+ * @throws A `MessageSyntaxError` when a message of text, interpolations and elements (the `source` of the unit tells it) is not
+ *   written in the format of the catalogs, an `Error` when its target holds a plural or a select its source has not.
+ */
+export function toXliff(units: readonly XliffUnit[], options: XliffOptions): string {
+  const lines = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    `<xliff xmlns="${XLIFF_NAMESPACE}" version="2.0" srcLang="${escapeXmlAttribute(options.sourceLocale)}" trgLang="${escapeXmlAttribute(options.targetLocale)}">`,
+    `  <file id="f1"${options.original === undefined ? '' : ` original="${escapeXmlAttribute(options.original)}"`}>`
+  ];
+  for (let i = 0; i < units.length; i++) {
+    lines.push(...writeUnit(units[i]));
+  }
+
+  lines.push('  </file>', '</xliff>', '');
+  return lines.join('\n');
+}
+
+/**
+ * Reads an XLIFF 2.0 file: the messages with their translations, back in the format of the catalogs, whoever wrote it (this
+ * module or a tool of translation). A unit of type `xd:icu` gives its text as it is; any other gives its text, with the
+ * characters the catalogs escape escaped, and its inline codes as placeholders: a `<ph>` as `{id}` (or `<id/>` of the sub type
+ * `xd:element`), a `<pc>` as `<id>…</id>`, the id being the `copyOf` of a copy, a `<cp hex>` as its character, a `<mrk>` as
+ * its content. A segmented unit gives the segments one after the other, its target only when every segment has one. The
+ * elements of the other modules (matches, glossary…), the ignorables and the notes of other categories are skipped.
+ *
+ * The file is read as XML safely: a document type declaration is refused, so no entity is declared or expanded and nothing is
+ * read but the text (see `parseXml`).
+ *
+ * @param xml - The file.
+ * @returns The languages and the messages.
+ * @throws An `Error` naming what is wrong and where when the file is not well formed XML, is not XLIFF 2.0 (a file of 1.2 is
+ *   told so), has no `srcLang`, a unit without an `id` or a source, or an inline element that has no place in a message.
+ */
+export function fromXliff(xml: string): XliffDocument {
+  const root = parseXml(xml);
+  if (root.name !== 'xliff') {
+    throw new Error(`Not an XLIFF file: the root element is <${root.name}>, not <xliff>`);
+  }
+
+  const version = root.attributes.version;
+  if (version === undefined || !version.startsWith('2.')) {
+    throw new Error(`Not an XLIFF 2.0 file: its version is ${version === undefined ? 'missing' : `"${version}"`}. Export the file as XLIFF 2.0 (<xliff version="2.0" srcLang="en" trgLang="it">)`);
+  }
+
+  const sourceLocale = root.attributes.srcLang;
+  if (!sourceLocale) {
+    throw new Error('The XLIFF file has no srcLang: <xliff version="2.0" srcLang="en" trgLang="it">');
+  }
+
+  return { sourceLocale, targetLocale: root.attributes.trgLang, units: collectUnits(root).map(readUnit) };
+}
+
+/**
+ * Writes a unit, indented.
+ *
+ * @param unit - The message.
+ * @returns Its lines.
+ */
+function writeUnit({ id, source, target, meaning, description, locations = [] }: XliffUnit): string[] {
+  const raw = isIcuText(source);
+  const lines = [`    <unit id="${escapeXmlAttribute(id)}"${raw ? ` type="${ICU_UNIT_TYPE}"` : ''}>`];
+  const notes = [
+    ...(description === undefined ? [] : [['description', description]]),
+    ...(meaning === undefined ? [] : [['meaning', meaning]]),
+    ...locations.map(location => ['location', location])
+  ];
+  if (notes.length) {
+    lines.push('      <notes>', ...notes.map(([category, text]) => `        <note category="${category}">${escapeXmlText(text, false)}</note>`), '      </notes>');
+  }
+
+  const translated = target !== undefined && target !== '';
+  lines.push(`      <segment state="${translated ? 'translated' : 'initial'}">`, `        <source xml:space="preserve">${writeContent(id, source, raw)}</source>`);
+  if (translated) {
+    lines.push(`        <target xml:space="preserve">${writeContent(id, target, raw)}</target>`);
+  }
+
+  lines.push('      </segment>', '    </unit>');
+  return lines;
+}
+
+/**
+ * Tells whether a message is written as text in the file: it holds a plural or a select, or is not in the format of the
+ * catalogs, which its inline codes could not tell.
+ *
+ * @param text - The source of a unit.
+ * @returns `true` for a message the file keeps as it is.
+ */
+function isIcuText(text: string): boolean {
+  try {
+    return parseMessage(text).some(node => node.kind === 'plural' || node.kind === 'select');
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Writes the content of a `<source>` or a `<target>`.
+ *
+ * @param id - The id of the unit, which the errors name.
+ * @param text - The message.
+ * @param raw - Whether the unit keeps its messages as text.
+ * @returns The content, escaped.
+ */
+function writeContent(id: string, text: string, raw: boolean): string {
+  return raw ? escapeXmlText(text, true) : writeNodes(id, parseMessage(text, id), new Map());
+}
+
+/**
+ * Writes the nodes of a message as the inline codes of XLIFF.
+ *
+ * @param id - The id of the unit, which the errors name.
+ * @param nodes - The nodes.
+ * @param written - How many times each placeholder was written so far, shared by the whole content.
+ * @returns The content, escaped.
+ */
+function writeNodes(id: string, nodes: readonly MessageNode[], written: Map<string, number>): string {
+  let content = '';
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    if (node.kind === 'text') {
+      content += escapeXmlText(node.value, true);
+    } else if (node.kind === 'argument') {
+      content += `<ph${writeCode(node.name, written)} equiv="${escapeXmlAttribute(node.name)}" disp="${escapeXmlAttribute(`{${node.name}}`)}"/>`;
+    } else if (node.kind === 'element' && node.empty) {
+      content += `<ph${writeCode(node.name, written)} equiv="${escapeXmlAttribute(node.name)}" disp="${escapeXmlAttribute(`<${node.name}/>`)}" subType="${ELEMENT_SUB_TYPE}"/>`;
+    } else if (node.kind === 'element') {
+      content += `<pc${writeCode(node.name, written)} dispStart="${escapeXmlAttribute(`<${node.name}>`)}" dispEnd="${escapeXmlAttribute(`</${node.name}>`)}">${writeNodes(id, node.children, written)}</pc>`;
+    } else {
+      throw new Error(`The target of "${id}" holds a ${node.kind} its source has not: a translation keeps the form of its message`);
+    }
+  }
+
+  return content;
+}
+
+/**
+ * Writes the `id` of an inline code, and its `copyOf` when the message wrote the placeholder before: the id is then made
+ * unique, as XLIFF requires.
+ *
+ * @param name - The name of the placeholder.
+ * @param written - How many times each placeholder was written so far.
+ * @returns The attributes.
+ */
+function writeCode(name: string, written: Map<string, number>): string {
+  const count = (written.get(name) ?? 0) + 1;
+  written.set(name, count);
+  return count === 1 ? ` id="${escapeXmlAttribute(name)}"` : ` id="${escapeXmlAttribute(`${name}_copy${count}`)}" copyOf="${escapeXmlAttribute(name)}"`;
+}
+
+/**
+ * Finds the units of a file, in the order they are written, whatever the `<file>` and the `<group>` that hold them.
+ *
+ * @param element - The `<xliff>` element, a `<file>` or a `<group>`.
+ * @param units - The units found so far.
+ * @returns The `<unit>` elements.
+ */
+function collectUnits(element: XmlElement, units: XmlElement[] = []): XmlElement[] {
+  const children = childElements(element);
+  for (let i = 0; i < children.length; i++) {
+    if (children[i].name === 'unit') {
+      units.push(children[i]);
+    } else if (children[i].name === 'file' || children[i].name === 'group') {
+      collectUnits(children[i], units);
+    }
+  }
+
+  return units;
+}
+
+/**
+ * Reads a unit.
+ *
+ * @param unit - The `<unit>` element.
+ * @returns The message.
+ * @throws If it has no id or no source, or holds an inline element a message has no place for.
+ */
+function readUnit(unit: XmlElement): XliffUnit {
+  const id = unit.attributes.id;
+  if (!id) {
+    throw new Error('A <unit> of the XLIFF file has no id: <unit id="home.title">');
+  }
+
+  const raw = unit.attributes.type === ICU_UNIT_TYPE;
+  const segments = childElements(unit).filter(({ name }) => name === 'segment');
+  const sources = segments.map(segment => childElements(segment).find(({ name }) => name === 'source'));
+  if (!sources.length || sources.some(source => !source)) {
+    throw new Error(`The unit "${id}" of the XLIFF file has no <source>: <segment><source>Hello</source></segment>`);
+  }
+
+  const targets = segments.map(segment => childElements(segment).find(({ name }) => name === 'target'));
+  const read: { id: string, source: string, target?: string, meaning?: string, description?: string, locations?: string[] } = {
+    id,
+    source: sources.map(source => readContent(id, source!, raw)).join('')
+  };
+  if (targets.every(target => target)) {
+    read.target = targets.map(target => readContent(id, target!, raw)).join('');
+  }
+
+  const locations = new Array<string>();
+  const notes = childElements(unit).filter(({ name }) => name === 'notes').flatMap(childElements).filter(({ name }) => name === 'note');
+  for (let i = 0; i < notes.length; i++) {
+    const category = notes[i].attributes.category;
+    const text = notes[i].children.filter((child): child is string => typeof child === 'string').join('');
+    if (category === 'location') {
+      locations.push(text);
+    } else if (NOTE_CATEGORIES.includes(category as typeof NOTE_CATEGORIES[number])) {
+      read[category as 'description' | 'meaning'] = text;
+    }
+  }
+
+  if (locations.length) {
+    read.locations = locations;
+  }
+
+  return read;
+}
+
+/**
+ * Lists the elements an element holds.
+ *
+ * @param element - The element.
+ * @returns Its children that are elements.
+ */
+function childElements(element: XmlElement): XmlElement[] {
+  return element.children.filter((child): child is XmlElement => typeof child !== 'string');
+}
+
+/**
+ * Reads the content of a `<source>` or a `<target>` as a message of the catalogs.
+ *
+ * @param id - The id of the unit, which the errors name.
+ * @param element - The element.
+ * @param raw - Whether the unit keeps its messages as text.
+ * @returns The message.
+ * @throws If it holds an element a message has no place for.
+ */
+function readContent(id: string, element: XmlElement, raw: boolean): string {
+  let message = '';
+  for (let i = 0; i < element.children.length; i++) {
+    const child = element.children[i];
+    if (typeof child === 'string') {
+      message += raw ? child : escapeMessageText(child);
+    } else if (child.name === 'cp') {
+      const codePoint = Number.parseInt(child.attributes.hex ?? '', 16);
+      if (!(codePoint >= 0 && codePoint <= 0x10FFFF)) {
+        throw new Error(`A <cp> in the ${element.name} of the unit "${id}" has no valid hex: <cp hex="0001"/>`);
+      }
+
+      const character = String.fromCodePoint(codePoint);
+      message += raw ? character : escapeMessageText(character);
+    } else if (raw) {
+      throw new Error(`The ${element.name} of the unit "${id}" holds <${child.name}>, but the message is an ICU message, which a unit of type "${ICU_UNIT_TYPE}" keeps as text: write its text only`);
+    } else if (child.name === 'mrk') {
+      message += readContent(id, child, raw);
+    } else if (child.name === 'ph' || child.name === 'pc') {
+      const name = child.attributes.copyOf ?? child.attributes.id;
+      if (!name) {
+        throw new Error(`A <${child.name}> in the ${element.name} of the unit "${id}" has no id: <ph id="name" equiv="name" disp="{name}"/>`);
+      }
+
+      if (child.name === 'pc') {
+        message += `<${name}>${readContent(id, child, raw)}</${name}>`;
+      } else {
+        message += child.attributes.subType === ELEMENT_SUB_TYPE ? `<${name}/>` : `{${name}}`;
+      }
+    } else {
+      throw new Error(`The ${element.name} of the unit "${id}" holds <${child.name}>, which a message has no place for: only text, <ph>, <pc>, <cp> and <mrk>`);
+    }
+  }
+
+  return message;
+}

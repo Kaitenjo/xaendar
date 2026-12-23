@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { addCommand } from './commands/add/add.command';
 import { buildCommand } from './commands/build/build.command';
+import { extractI18nCommand } from './commands/extract-i18n/extract-i18n.command';
 import { generateCommand } from './commands/generate/generate.command';
+import { importI18nCommand } from './commands/import-i18n/import-i18n.command';
 import { newCommand } from './commands/new/new.command';
 import { previewCommand } from './commands/preview/preview.command';
 import { prerenderCommand } from './commands/prerender/prerender.command';
@@ -26,6 +28,8 @@ program.addCommand(buildCommand());
 program.addCommand(prerenderCommand());
 program.addCommand(previewCommand());
 program.addCommand(testCommand());
+program.addCommand(extractI18nCommand());
+program.addCommand(importI18nCommand());
 
 /**
  * The system calls of the file system a failure names (`syscall`): the ones taking a path, and the ones of the working

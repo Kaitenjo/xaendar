@@ -1,0 +1,117 @@
+import { isAbsolute, relative, resolve } from 'node:path';
+import type { I18nConfig } from '../../types/i18n-config.type';
+import type { XaendarI18nConfig } from '../../types/xaendar-i18n-config.type';
+
+/**
+ * Writes a tag of a language in its canonical form (`pt-br` is `pt-BR`).
+ *
+ * @param tag - The tag.
+ * @returns The canonical tag, `undefined` when it is not a valid BCP 47 tag.
+ */
+export function canonicalizeLocale(tag: string): string | undefined {
+  try {
+    return Intl.getCanonicalLocales(tag)[0];
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Gives the path of the catalog of the messages of a project when its `xaendar.json` names none.
+ *
+ * @param sourceLocale - The language of the messages.
+ * @returns The path, relative to the folder of the project.
+ */
+export function getDefaultSourcePath(sourceLocale: string): string {
+  return `locale/messages.${sourceLocale}.json`;
+}
+
+/**
+ * Tells whether a path is one of a catalog: a JSON file, so that no command writes over another kind of file.
+ *
+ * @param value - The value.
+ * @returns `true` for a string that is not empty and ends with `.json`.
+ */
+export function isCatalogPath(value: unknown): value is string {
+  return typeof value === 'string' && value.length > '.json'.length && value.endsWith('.json');
+}
+
+/**
+ * Tells whether a path relative to a folder stays inside of it.
+ *
+ * @param dir - The folder.
+ * @param path - The path, relative to it.
+ * @returns `false` for an absolute path or one leaving the folder.
+ */
+function isInside(dir: string, path: string): boolean {
+  return !isAbsolute(path) && !relative(dir, resolve(dir, path)).split(/[\\/]/).includes('..');
+}
+
+/**
+ * Looks for what is wrong in the `i18n` section of a `xaendar.json` whose fields hold values of their types (see
+ * `validateXaendarConfig`): a tag that is not valid, the source language among the translated ones, a language twice
+ * (`it` and `IT` are one), a path outside of the folder of the project, a file two catalogs share.
+ *
+ * @param i18n - The section.
+ * @param dir - The folder of the file.
+ * @returns The field and what it must be, `undefined` when the section is right.
+ */
+export function findI18nConfigProblem(i18n: XaendarI18nConfig, dir: string): { field: string, expected: string } | undefined {
+  const sourceLocale = canonicalizeLocale(i18n.sourceLocale);
+  const source = i18n.source ?? getDefaultSourcePath(sourceLocale!);
+  if (!isInside(dir, source)) {
+    return { field: 'i18n.source', expected: `a path inside the folder of the project, as "locale/messages.${sourceLocale}.json", not "${source}"` };
+  }
+
+  const files = new Map<string, string>([[resolve(dir, source), 'i18n.source']]);
+  const seen = new Map<string, string>();
+  const entries = Object.entries(i18n.locales ?? {});
+  for (let i = 0; i < entries.length; i++) {
+    const [tag, path] = entries[i];
+    const field = `i18n.locales[${JSON.stringify(tag)}]`;
+    const locale = canonicalizeLocale(tag);
+    if (locale === undefined) {
+      return { field, expected: `a key that is a BCP 47 language tag, as "it" or "pt-BR", not "${tag}"` };
+    }
+
+    if (locale === sourceLocale) {
+      return { field, expected: `a language other than the source one, "${locale}": its messages are the ones of the code, written to i18n.source` };
+    }
+
+    if (seen.has(locale)) {
+      return { field, expected: `a language written once, "${locale}" is also ${seen.get(locale)}` };
+    }
+
+    if (!isInside(dir, path)) {
+      return { field, expected: `a path inside the folder of the project, as "locale/messages.${locale}.json", not "${path}"` };
+    }
+
+    const file = resolve(dir, path);
+    if (files.has(file)) {
+      return { field, expected: `a file of its own, "${path}" is the one of ${files.get(file)}` };
+    }
+
+    seen.set(locale, field);
+    files.set(file, field);
+  }
+
+  return undefined;
+}
+
+/**
+ * Reads the `i18n` section of a `xaendar.json` checked by `validateXaendarConfig`: the tags in their canonical form, the
+ * paths absolute, the defaults filled in.
+ *
+ * @param i18n - The section.
+ * @param dir - The folder of the file.
+ * @returns The configuration.
+ */
+export function resolveI18nConfig(i18n: XaendarI18nConfig, dir: string): I18nConfig {
+  const sourceLocale = canonicalizeLocale(i18n.sourceLocale)!;
+  const locales: Record<string, string> = {};
+  for (const [tag, path] of Object.entries(i18n.locales ?? {})) {
+    locales[canonicalizeLocale(tag)!] = resolve(dir, path);
+  }
+
+  return { dir, sourceLocale, source: resolve(dir, i18n.source ?? getDefaultSourcePath(sourceLocale)), locales, missing: i18n.missing ?? 'warning' };
+}

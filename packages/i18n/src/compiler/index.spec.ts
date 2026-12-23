@@ -11,7 +11,7 @@ describe('@xaendar/i18n/compiler', () => {
   });
 
   it('exports what the tools reading the messages of the templates and of the code use', () => {
-    expect(Object.keys(entry).sort()).toEqual(['I18N_EXTENSION_NAME', 'MessageSyntaxError', 'checkTranslation', 'default', 'extractCodeMessages', 'extractMessages', 'findConflictingMessages', 'getI18nData', 'i18nExtension', 'parseMessage']);
+    expect(Object.keys(entry).sort()).toEqual(['I18N_EXTENSION_NAME', 'MessageSyntaxError', 'checkTranslation', 'default', 'extractCodeMessages', 'extractMessages', 'findConflictingMessages', 'fromXliff', 'getI18nData', 'i18nExtension', 'parseMessage', 'toXliff']);
   });
 
   it('imports no value of typescript, which the tool running the extension gives it', () => {

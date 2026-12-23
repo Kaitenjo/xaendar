@@ -5172,6 +5172,20 @@
           "title": "xd test",
           "p1": "<code>xd test</code> (o <code>xd t</code>) esegue le spec del progetto con Vitest, i plugin della build e happy-dom, o Chromium quando il <code>vite.config.ts</code> dichiara un blocco <code>test.browser</code>: la guida <a href=\"/it/tools/testing\">Test</a> spiega come eseguirle e scriverle."
         },
+        "xdExtractI18n": {
+          "title": "xd extract-i18n",
+          "p1": "<code>xd extract-i18n</code> raccoglie i messaggi del progetto, quelli che i template marcano con <code>i18n</code>, <code>@plural</code> e <code>@select</code> e quelli del codice scritti con <code>msg</code>, nel catalogo della lingua di partenza, e controlla le traduzioni delle altre. Richiede <code>@xaendar/i18n</code> installato, il pacchetto che fornisce i messaggi, e la sezione <code>i18n</code> di <code>xaendar.json</code>:",
+          "p2": "<code>sourceLocale</code> è la lingua in cui sono scritti i messaggi. <code>locales</code> associa ogni altra lingua al suo catalogo, un file <code>.json</code> dentro la cartella del progetto: un tag di lingua valido e diverso da quello di partenza, scritto una sola volta, e un file proprio per ogni lingua. <code>source</code> è il catalogo dei messaggi, per impostazione predefinita <code>locale/messages.&lt;sourceLocale&gt;.json</code>. <code>missing</code> dice cos'è un messaggio senza traduzione: <code>'warning'</code> (il valore predefinito), <code>'error'</code> o <code>'ignore'</code>. Qualsiasi altra chiave è un errore che nomina il campo, come per il resto di <code>xaendar.json</code>.",
+          "p3": "Un catalogo è un oggetto JSON con l'id di ogni messaggio e il suo testo, ordinato per id. Il comando scrive quello della lingua di partenza e non modifica mai gli altri, a meno che non si passi <code>--clean</code>, che rimuove le traduzioni dei messaggi che il progetto non ha più. Legge i template dei componenti dei file inclusi da <code>tsconfig.json</code> e i moduli di quei file che importano <code>@xaendar/i18n</code>. Ogni messaggio è scritto come lo legge l'estensione del compilatore, <code>{name}</code> per un'interpolazione, <code>&lt;1&gt;…&lt;/1&gt;</code> per un elemento e un plural o un select come un unico messaggio ICU:",
+          "p4": "Per ogni lingua segnala poi cosa non va nel suo catalogo: i messaggi senza traduzione (come dice <code>missing</code>), le traduzioni di messaggi che non esistono più e le traduzioni non valide, che sono sempre un errore: un segnaposto o un elemento che il messaggio non ha, oppure che ha e la traduzione non riporta. Non viene scritto nulla quando un template o un modulo non si legge, o quando due messaggi diversi condividono un id, perché al catalogo mancherebbero dei messaggi; gli errori sono stampati con il loro file e la riga.",
+          "p5": "<code>--check</code> non scrive nulla e fallisce quando un file non è quello che il comando scriverebbe, ciò che serve a un passo di CI; <code>--clean</code> rimuove le traduzioni inutilizzate; <code>--format xliff</code> scrive anche, accanto al catalogo di ogni lingua, un file XLIFF 2.0 (<code>messages.it.xlf</code>) con i messaggi di partenza, il loro significato, la descrizione e i punti in cui compaiono, e le loro traduzioni, da consegnare a chi traduce. Una traduzione non valida ne resta fuori. Il codice di uscita è <code>1</code> quando viene stampato un errore, <code>0</code> altrimenti.",
+          "p6": "Un file XLIFF del comando, in cui <code>{name}</code> è un <code>&lt;ph&gt;</code>, un elemento un <code>&lt;pc&gt;</code> (o un <code>&lt;ph&gt;</code> se non ha contenuto), e un plural o un select il testo del messaggio ICU, con l'unità di tipo <code>xd:icu</code>:"
+        },
+        "xdImportI18n": {
+          "title": "xd import-i18n",
+          "p1": "<code>xd import-i18n</code> unisce le traduzioni di uno o più file XLIFF 2.0, come li restituisce chi traduce, nei cataloghi delle lingue. Il <code>trgLang</code> di un file indica la sua lingua, che deve essere una di <code>locales</code>, a meno che <code>--locale</code> non la indichi. Una traduzione viene importata solo se il messaggio è nel catalogo di partenza (prima si esegue <code>xd extract-i18n</code>) ed è valida: un id sconosciuto viene saltato con un avviso, un testo di partenza cambiato dopo l'esportazione è pure un avviso, e una traduzione non valida è un errore e non viene importata. I cataloghi sono scritti ordinati, solo se qualcosa è cambiato.",
+          "p2": "Il comando fallisce, con codice di uscita <code>1</code>, per un file che non si legge o non è XLIFF 2.0 (uno 1.2 lo dice), o la cui lingua non è del progetto, importando comunque gli altri file."
+        },
         "xdComponent": {
           "title": "xd generate component",
           "p1": "Il comando crea una cartella con il nome del componente, con la classe, il template, il foglio di stile e una spec. Il nome viene usato come selettore, quindi deve essere un nome valido per un custom element; la classe prende lo stesso nome in PascalCase. Il foglio di stile ha il formato del progetto: il comando lo legge dal <code>xaendar.json</code> più vicino, risalendo dalla cartella di destinazione (<code>--path</code> o quella corrente), e scrive <code>user-card.xd.component.scss</code> per <code>scss</code>, con uno <code>styleUrl</code> che punta a esso. Senza <code>xaendar.json</code>, o senza il formato al suo interno, il foglio di stile è un file <code>.css</code>; un formato che la CLI non conosce ferma il comando.",
@@ -5207,7 +5221,11 @@
           "td11": "Crea il componente di una pagina e aggiunge la sua route alla tabella delle route.",
           "td12": "<code>xd generate guard &lt;nome&gt;</code>, <code>xd g gd</code>",
           "td13": "Crea una guard del router e la sua spec.",
-          "td14": "Serve la build del browser come fa un host statico."
+          "td14": "Serve la build del browser come fa un host statico.",
+          "td15": "<code>xd extract-i18n</code>",
+          "td16": "Scrive il catalogo della lingua di partenza dai messaggi dei template e del codice, e controlla le traduzioni delle altre lingue.",
+          "td17": "<code>xd import-i18n &lt;files...&gt;</code>",
+          "td18": "Unisce le traduzioni di file XLIFF 2.0 nei cataloghi delle lingue."
         },
         "xdPage": {
           "title": "xd generate page",

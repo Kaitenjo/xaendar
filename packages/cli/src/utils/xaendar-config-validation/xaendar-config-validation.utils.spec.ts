@@ -31,12 +31,15 @@ describe('validateXaendarConfig()', () => {
       styles: ['src/theme.css'],
       ssr: { entry: 'src/entry-server', prerender: [], origin: 'https://example.com', sitemap: 'https://example.com', redirects: '_redirects', csp: "default-src 'self'", outDir: 'dist/server', staticComponents: true },
       libs: { '@acme/ui': { root: 'libraries/ui', entry: 'src/index.ts', entries: { './testing': 'src/testing/index.ts' }, outDir: 'dist/ui', ssr: true, customElements: [], strictEvents: true } },
-      generate: { components: { style: 'scss' } }
+      generate: { components: { style: 'scss' } },
+      i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it.json', 'pt-BR': 'locale/messages.pt.json' }, source: 'locale/messages.json', missing: 'error' }
     };
 
     expect(validateXaendarConfig(config, PATH)).toBe(config);
     expect(validateXaendarConfig({ ssr: { entry: 'src/entry-server', prerender: true } }, PATH)).toEqual({ ssr: { entry: 'src/entry-server', prerender: true } });
     expect(validateXaendarConfig({ ssr: { entry: 'src/entry-server' }, libs: {}, generate: {} }, PATH)).toEqual({ ssr: { entry: 'src/entry-server' }, libs: {}, generate: {} });
+    expect(validateXaendarConfig({ i18n: { sourceLocale: 'en' } }, PATH)).toEqual({ i18n: { sourceLocale: 'en' } });
+    expect(validateXaendarConfig({ i18n: { sourceLocale: 'en', locales: {}, missing: 'ignore' } }, PATH)).toEqual({ i18n: { sourceLocale: 'en', locales: {}, missing: 'ignore' } });
     expect(error).not.toHaveBeenCalled();
   });
 
@@ -75,7 +78,24 @@ describe('validateXaendarConfig()', () => {
     [{ libs: { '@acme/ui': { root: 'libraries/ui', entries: { './testing': '' } } } }, 'Invalid libs["@acme/ui"].entries["./testing"]', 'a string that is not empty'],
     [{ generate: { components: { style: 1 } } }, 'Invalid generate.components.style', 'one of "css", "scss", "sass", "less"'],
     [{ generate: { components: { style: 'stylus' } } }, 'Invalid generate.components.style', 'one of "css", "scss", "sass", "less"'],
-    [{ generate: { components: null } }, 'Invalid generate.components', 'an object']
+    [{ generate: { components: null } }, 'Invalid generate.components', 'an object'],
+    [{ i18n: 'en' }, 'Invalid i18n', 'an object'],
+    [{ i18n: { sourceLocale: 'en_US' } }, 'Invalid i18n.sourceLocale', 'a BCP 47 language tag, as "en" or "pt-BR"'],
+    [{ i18n: { sourceLocale: 1 } }, 'Invalid i18n.sourceLocale', 'a BCP 47 language tag, as "en" or "pt-BR"'],
+    [{ i18n: { sourceLocale: 'en', locales: ['it'] } }, 'Invalid i18n.locales', 'an object'],
+    [{ i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it' } } }, 'Invalid i18n.locales["it"]', 'the path of a JSON file relative to the folder of xaendar.json, as "locale/messages.it.json"'],
+    [{ i18n: { sourceLocale: 'en', locales: { it: '.json' } } }, 'Invalid i18n.locales["it"]', 'the path of a JSON file relative to the folder of xaendar.json, as "locale/messages.it.json"'],
+    [{ i18n: { sourceLocale: 'en', source: 4 } }, 'Invalid i18n.source', 'the path of a JSON file relative to the folder of xaendar.json, as "locale/messages.it.json"'],
+    [{ i18n: { sourceLocale: 'en', missing: 'warn' } }, 'Invalid i18n.missing', '"error", "warning" or "ignore"'],
+    [{ i18n: { sourceLocale: 'en', other: 1 } }, 'Invalid i18n.other', 'one of sourceLocale, locales, source, missing'],
+    [{ i18n: { sourceLocale: 'en', locales: { it_IT: 'locale/messages.it.json' } } }, 'Invalid i18n.locales["it_IT"]', 'a key that is a BCP 47 language tag, as "it" or "pt-BR", not "it_IT"'],
+    [{ i18n: { sourceLocale: 'en-us', locales: { 'en-US': 'locale/messages.it.json' } } }, 'Invalid i18n.locales["en-US"]', 'a language other than the source one, "en-US": its messages are the ones of the code, written to i18n.source'],
+    [{ i18n: { sourceLocale: 'en', locales: { it: 'locale/a.json', IT: 'locale/b.json' } } }, 'Invalid i18n.locales["IT"]', 'a language written once, "it" is also i18n.locales["it"]'],
+    [{ i18n: { sourceLocale: 'en', locales: { it: '../messages.it.json' } } }, 'Invalid i18n.locales["it"]', 'a path inside the folder of the project, as "locale/messages.it.json", not "../messages.it.json"'],
+    [{ i18n: { sourceLocale: 'en', locales: { it: '/etc/messages.it.json' } } }, 'Invalid i18n.locales["it"]', 'a path inside the folder of the project, as "locale/messages.it.json", not "/etc/messages.it.json"'],
+    [{ i18n: { sourceLocale: 'en', source: '../messages.json' } }, 'Invalid i18n.source', 'a path inside the folder of the project, as "locale/messages.en.json", not "../messages.json"'],
+    [{ i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it.json', fr: './locale/../locale/messages.it.json' } } }, 'Invalid i18n.locales["fr"]', 'a file of its own, "./locale/../locale/messages.it.json" is the one of i18n.locales["it"]'],
+    [{ i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.en.json' } } }, 'Invalid i18n.locales["it"]', 'a file of its own, "locale/messages.en.json" is the one of i18n.source']
   ])('exits on %j, a field holding a value of another type, or one its field does not take', (config, problem, expected) => {
     expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
     expect(error).toHaveBeenCalledExactlyOnceWith(`✖  ${problem} in ${PATH}: expected ${expected}.`);
@@ -83,6 +103,7 @@ describe('validateXaendarConfig()', () => {
 
   it.each([
     [{ ssr: {} }, 'ssr.entry', 'the path of a module, without its extension'],
+    [{ i18n: {} }, 'i18n.sourceLocale', 'a BCP 47 language tag, as "en" or "pt-BR"'],
     [{ libs: { '@acme/ui': { entry: 'src/index.ts' } } }, 'libs["@acme/ui"].root', 'a string that is not empty']
   ])('exits on %j, missing a field it requires', (config, field, expected) => {
     expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
