@@ -1,4 +1,4 @@
-import type { ResourceOwner } from '@xaendar/reactivity';
+import type { EffectOwner } from '@xaendar/reactivity';
 
 /**
  * The options of `httpResource`.
@@ -11,7 +11,7 @@ export type HttpResourceOptions<Value> = {
    * loads once the owner is connected, through the `HttpClient` of its document, and the server waits for it before
    * writing the component. Without one it loads at once, in the browser only, with the client of `document`.
    */
-  readonly owner?: ResourceOwner;
+  readonly owner?: EffectOwner;
   /**
    * The value while the resource has none, as for `resource()`.
    */

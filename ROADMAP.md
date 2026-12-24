@@ -40,7 +40,7 @@ destroys).
 | 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☑ |
 | 6 | [Streaming SSR](#6-streaming-ssr) | React (`renderToPipeableStream`), Vue, Angular (incremental hydration), Lit SSR (iterables) | P1 | ☑ |
 | 7 | [Devtools](#7-devtools) | React, Vue, Angular DevTools | P1 | ☑ |
-| 9 | [Signal utilities](#9-signal-utilities) | Angular (`linkedSignal`, `toSignal`), Vue (`watch`, `shallowRef`), Lit (`@lit-labs/signals`) | P2 | ☐ |
+| 9 | [Signal utilities](#9-signal-utilities) | Angular (`linkedSignal`, `toSignal`), Vue (`watch`, `shallowRef`), Lit (`@lit-labs/signals`) | P2 | ☑ |
 | 10 | [Transitions: View Transitions and list animations](#10-transitions-view-transitions-and-list-animations) | Vue (`<Transition>`, `<TransitionGroup>`), Angular (`animate.enter`/`leave`), React (`<ViewTransition>`) | P2 | ☐ |
 | 11 | [Component dev kit: overlay, virtual scroll, drag and drop](#11-component-dev-kit-overlay-virtual-scroll-drag-and-drop) | Angular CDK, Lit (`@lit-labs/virtualizer`), FAST | P2 | ☐ |
 | 12 | [Design tokens and theming](#12-design-tokens-and-theming) | FAST (`DesignToken`), Stencil/Lit (CSS parts and properties) | P2 | ☐ |
@@ -706,14 +706,17 @@ real browsers (Chrome; Firefox only through the linter of its add-ons).
 
 ## 9. Signal utilities
 
-**Today.** `signal`, `computed` (writable too), `effect`, `untracked`, `resource` in `@xaendar/reactivity`, which knows
-nothing of the components (`core`, `http` and `i18n` are built on it, `@xaendar/core/signals` exports it again); inputs,
-models, queries in `core`. The utilities below go into `@xaendar/reactivity`, so that they serve without components too.
+**Done, in `@xaendar/reactivity`** (exported again by `@xaendar/core/signals`), so that they serve without components:
 
-**Missing, to evaluate one by one:** `linkedSignal` (a writable state reset when a source changes; `computed`
-writable may already cover it, document it if so), `watch`/`effect` with explicit sources and old value, debounced
-and throttled signals, conversions from and to `Promise`, `AsyncIterable`, `EventTarget` and Observables
-(`toSignal`, `fromEvent`), a small store pattern or helper for shared state with devtools support.
+- ☑ `watch(source | sources, callback, { owner, immediate, equals })`: explicit sources, the previous value, `onCleanup`.
+- ☑ `debounced` and `throttled` signals.
+- ☑ Conversions: `fromEvent` (`EventTarget`), `fromObservable` (RxJS or the native ones, without a dependency),
+  `fromAsyncIterable` (generators, streams), `fromExternal` (the stores of other libraries, `ResizeObserver`).
+- They follow their source only while something live reads them (`watched`/`unwatched` of the TC39 signals): no owner to
+  give, no leak when a component leaves the page, nothing on the server.
+
+**Left out, already covered:** `linkedSignal` (a writable `computed`), a signal of a `Promise` (`resource`), a store helper
+(a module exporting signals, which the devtools name), `toObservable` (three lines over `watch`, in the guide).
 
 ## 10. Transitions: View Transitions and list animations
 

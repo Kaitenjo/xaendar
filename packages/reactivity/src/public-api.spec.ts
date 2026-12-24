@@ -38,6 +38,13 @@ describe('the bundle of @xaendar/reactivity', () => {
     expect(found(await bundle(['resource']), code)).toEqual(['EffectNode', 'RESOURCE_PROTOTYPE', 'ResourceNode']);
   });
 
+  it('leaves the signals following other sources out of an application creating none, watch() included', async () => {
+    const code = ['EffectNode', 'LiveClass', 'liveSignal', 'COMPUTED_PROTOTYPE', 'setTimeout', 'addEventListener', 'asyncIterator', 'unsubscribe'];
+    expect(found(await bundle(['signal', 'untracked', 'watch']), code)).toEqual(['EffectNode']);
+    expect(found(await bundle(['signal', 'computed', 'effect', 'resource']), code)).toEqual(['EffectNode', 'COMPUTED_PROTOTYPE']);
+    expect(found(await bundle(['fromEvent']), code)).toEqual(['LiveClass', 'liveSignal', 'COMPUTED_PROTOTYPE', 'addEventListener']);
+  });
+
   it('leaves the values a server loaded for the resources out of an application not rendered on one, and their rendering out of every browser', async () => {
     const code = ['adoptResource', 'keyOf', '_serveResource', '_transferResource'];
     expect(found(await bundle(['resource', '_setReactivityHost'], true), code)).toEqual(['adoptResource', 'keyOf']);

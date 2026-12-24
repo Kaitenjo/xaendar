@@ -111,6 +111,7 @@
       "signals/options": "Opzioni dei signal",
       "signals/advanced": "Avanzato: Signal.subtle",
       "signals/shared-state": "Stato condiviso",
+      "signals/utilities": "Osservare, attendere, convertire",
       "signals/standalone": "Signal senza componenti",
       "components/anatomy": "Anatomia di un componente",
       "components/registration": "Selettori e registrazione",
@@ -3008,7 +3009,8 @@
           "td22": "<code>@Model</code> e <code>@Model.required</code> su un accessor tipizzato <code>ModelSignal</code>: <code>set</code> e <code>update</code> inviano l’evento di cambiamento, <code>valueChange</code>",
           "td23": "La stessa sintassi, <code>[(value)]=\"signal\"</code>, con il signal indicato senza chiamata, su componenti e direttive. I campi nativi non hanno model: vedi <a href=\"/it/patterns/forms\">Form</a>.",
           "td24": "Gli stessi eventi di tasto: il tasto dopo l’evento, <code>(keyup.escape)</code>, i modificatori <code>alt</code>, <code>control</code>, <code>meta</code> e <code>shift</code> prima di esso, che devono corrispondere esattamente, e <code>code</code> per <code>event.code</code>; anche in <code>@HostListener('document:keydown.escape')</code>. Vedi <a href=\"/it/templates/events\">Gestione degli eventi</a>.",
-          "td25": "Lo stesso prefisso, senza parentesi quadre: <code>attr.title=\"{ hint() }\"</code> scrive l’attributo, mai l’input con lo stesso nome. <code>null</code> non esprime un’opinione, e l’attributo viene fuso con gli host binding delle direttive e del componente, vincendo il template. Vedi <a href=\"/it/templates/binding\">Binding</a>."
+          "td25": "Lo stesso prefisso, senza parentesi quadre: <code>attr.title=\"{ hint() }\"</code> scrive l’attributo, mai l’input con lo stesso nome. <code>null</code> non esprime un’opinione, e l’attributo viene fuso con gli host binding delle direttive e del componente, vincendo il template. Vedi <a href=\"/it/templates/binding\">Binding</a>.",
+          "td26": "<code>computed</code> con <code>writable: true</code>, <code>fromObservable</code>, <code>debounced</code>: vedi <a href=\"/it/signals/utilities\">Osservare, attendere, convertire</a>"
         },
         "whatWorksDifferently": {
           "title": "Cosa funziona diversamente",
@@ -3476,6 +3478,75 @@
           }
         }
       },
+      "utilities": {
+        "eyebrow": "Signal",
+        "title": "Osservare, attendere, convertire",
+        "lead": "Ciò che resta intorno ai signal: una callback con il vecchio e il nuovo valore, un valore che aspetta che i cambiamenti si calmino, e signal creati da ciò che signal non è: eventi, observable, stream, store di altre librerie.",
+        "watching": {
+          "title": "Osservare un valore",
+          "p1": "<a href=\"/it/reference/api/core/signals/watch\"><code>watch</code></a> chiama una funzione con il nuovo e il precedente valore ogni volta che la sua sorgente cambia. Solo la sorgente è tracciata: ciò che la callback legge non lo è, mentre un effetto ne dipenderebbe. In un componente o in una direttiva passale <code>owner: this</code>, così si ferma con lui.",
+          "example1": "Un prezzo e il suo valore precedente",
+          "p2": "La callback viene chiamata dal primo cambiamento in poi, oppure anche con il primo valore con <code>immediate: true</code>. Un array osserva più sorgenti insieme. Ciò che riceve <code>onCleanup</code> viene eseguito prima della chiamata successiva e quando l’osservazione si ferma:"
+        },
+        "waiting": {
+          "title": "Aspettare che i cambiamenti si calmino",
+          "p1": "<a href=\"/it/reference/api/core/signals/debounced\"><code>debounced</code></a> segue un signal quando non cambia da un po’, <a href=\"/it/reference/api/core/signals/throttled\"><code>throttled</code></a> al massimo una volta per intervallo, il primo cambiamento subito. Entrambi ricevono un signal o una funzione che legge dei signal.",
+          "example1": "Scrivi in fretta nel campo",
+          "p2": "L’uso tipico è una ricerca che interroga il server solo quando si smette di scrivere:"
+        },
+        "outside": {
+          "title": "Eventi",
+          "p1": "<a href=\"/it/reference/api/core/signals/fromEvent\"><code>fromEvent</code></a> dà l’ultimo evento di un target oppure, con una funzione che lo legge, un valore di cui gli eventi annunciano i cambiamenti. Ascolta solo finché qualcosa nella pagina legge il signal: non c’è un listener da togliere, né un owner da indicare.",
+          "example1": "La finestra, seguita finché il componente è nella pagina",
+          "p2": "Il target è una funzione, <code>() =&gt; window</code>, chiamata solo quando il signal comincia ad ascoltare: il server, che non ha una finestra, non la chiama mai. La funzione che legge il valore invece lì viene eseguita: falle restituire qualcosa."
+        },
+        "observables": {
+          "title": "Observable, compresi quelli di RxJS",
+          "p1": "<a href=\"/it/reference/api/core/signals/fromObservable\"><code>fromObservable</code></a> dà l’ultimo valore di un observable: qualunque oggetto con un <code>subscribe</code>, come quelli di RxJS e quelli del browser. Xaendar non dipende da RxJS. Il signal si sottoscrive finché qualcosa lo legge e annulla la sottoscrizione quando nessuno lo fa più.",
+          "p2": "Per il verso opposto basta <code>watch</code>:"
+        },
+        "iterables": {
+          "title": "Stream e generatori asincroni",
+          "p1": "<a href=\"/it/reference/api/core/signals/fromAsyncIterable\"><code>fromAsyncIterable</code></a> chiama una funzione che dà un iterabile asincrono, e contiene l’ultimo valore che ha dato. Passa il suo <code>abortSignal</code> alla richiesta: viene annullato quando nessuno legge più il signal, o quando cambia un signal che la funzione ha letto."
+        },
+        "stores": {
+          "title": "Tutto il resto",
+          "p1": "<a href=\"/it/reference/api/core/signals/fromExternal\"><code>fromExternal</code></a> è ciò di cui sono fatti gli altri: una funzione che comincia ad ascoltare e restituisce ciò che la ferma, e una che legge il valore attuale."
+        },
+        "others": {
+          "title": "Che cosa c’è già",
+          "p1": "Alcune esigenze per cui altri framework hanno una funzione sono già coperte da ciò che conosci:",
+          "th1": "Ti serve",
+          "th2": "Usa",
+          "computedNeed": "Uno stato azzerato quando un altro signal cambia (<code>linkedSignal</code>)",
+          "computedUse": "<a href=\"/it/reference/api/core/signals/computed\"><code>computed(fn, { writable: true })</code></a>",
+          "resourceNeed": "Il valore di una promise, ricaricato quando un signal cambia",
+          "resourceUse": "<a href=\"/it/reference/api/core/signals/resource\"><code>resource</code></a>, con il suo stato, il suo errore e il suo annullamento",
+          "storeNeed": "Uno stato condiviso da più componenti",
+          "storeUse": "<a href=\"/it/signals/shared-state\">Un modulo che esporta signal</a>",
+          "effectNeed": "Codice rieseguito ogni volta che cambia qualcosa che ha letto",
+          "effectUse": "<a href=\"/it/reference/api/core/signals/effect\"><code>effect</code></a>"
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "callout1": {
+            "heading": "Un signal che nessuno legge non segue nulla",
+            "body": "I signal di questa pagina lavorano finché li legge un binding di un componente nella pagina, o un effetto. Leggerne uno in un gestore di eventi non avvia nulla: <code>fromEvent</code> con una funzione e <code>fromExternal</code> leggono il valore attuale, <code>debounced</code> e <code>throttled</code> danno quello della loro sorgente, gli altri l’ultimo ricevuto."
+          },
+          "callout2": {
+            "heading": "Partono un istante dopo",
+            "body": "Un signal comincia a seguire la sua sorgente in un microtask dopo la prima lettura: il primo valore di un observable che ne dà uno subito, come un <code>BehaviorSubject</code>, arriva allora, prima che il browser disegni. Fino ad allora il signal ha il suo valore <code>initial</code>."
+          },
+          "callout3": {
+            "heading": "Errori",
+            "body": "Leggere il signal lancia l’errore della sua sorgente, come fa un signal derivato, finché la sorgente non dà un altro valore. In un template intercettalo con <code>@try</code>. Un signal che nessuno legge più dimentica l’errore, e alla lettura successiva segue di nuovo la sua sorgente."
+          },
+          "callout4": {
+            "heading": "Un oggetto modificato sul posto",
+            "body": "Chi legge viene avvisato solo quando il valore è un altro (<code>Object.is</code>). Una funzione che restituisce lo stesso oggetto dopo averlo modificato non avvisa nessuno: restituisci una copia, o la proprietà che ti serve."
+          }
+        }
+      },
       "standalone": {
         "eyebrow": "Signal",
         "title": "Signal senza componenti",
@@ -3486,7 +3557,7 @@
         },
         "content": {
           "title": "Che cosa contiene",
-          "p1": "Esporta <a href=\"/it/reference/api/core/signals/signal\"><code>signal</code></a>, <a href=\"/it/reference/api/core/signals/computed\"><code>computed</code></a>, <a href=\"/it/reference/api/core/signals/effect\"><code>effect</code></a>, <a href=\"/it/reference/api/core/signals/untracked\"><code>untracked</code></a>, <a href=\"/it/reference/api/core/signals/resource\"><code>resource</code></a> e i loro tipi. Alla proposta aggiungono la lettura con una chiamata (<code>count()</code> al posto di <code>count.get()</code>), <code>update</code>, i signal derivati scrivibili, gli effetti e i valori asincroni.",
+          "p1": "Esporta <a href=\"/it/reference/api/core/signals/signal\"><code>signal</code></a>, <a href=\"/it/reference/api/core/signals/computed\"><code>computed</code></a>, <a href=\"/it/reference/api/core/signals/effect\"><code>effect</code></a>, <a href=\"/it/reference/api/core/signals/untracked\"><code>untracked</code></a>, <a href=\"/it/reference/api/core/signals/resource\"><code>resource</code></a> e i loro tipi, con le funzioni per <a href=\"/it/signals/utilities\">osservare, attendere e convertire</a>. Alla proposta aggiungono la lettura con una chiamata (<code>count()</code> al posto di <code>count.get()</code>), <code>update</code>, i signal derivati scrivibili, gli effetti e i valori asincroni.",
           "p2": "<code>@xaendar/core/signals</code> esporta le stesse funzioni, non delle copie, insieme ai tipi degli input, dei model e delle query dei componenti. Un’applicazione fatta di componenti Xaendar continua a importare da lì; un signal creato con uno dei due pacchetti funziona con l’altro."
         },
         "elements": {

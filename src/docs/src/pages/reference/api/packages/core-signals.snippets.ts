@@ -1,6 +1,23 @@
 import type { SourceFile } from '../../../../core/sources/source-files.utils';
 
 /**
+ * The snippet `from-event.ts`, shown by the API reference of core-signals.
+ */
+export const API_FROM_EVENT: SourceFile = {
+  name: 'from-event.ts',
+  lang: 'ts',
+  code: `import { fromEvent } from '@xaendar/core/signals';
+
+// A value the events tell the changes of
+const online = fromEvent(() => window, ['online', 'offline'], () => globalThis.navigator?.onLine ?? true);
+const query = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+const dark = fromEvent(() => query!, 'change', () => query?.matches ?? false);
+
+// The last event: MessageEvent | undefined
+const message = fromEvent(socket, 'message');`
+};
+
+/**
  * The snippet `computed-equals.ts`, shown by the API reference of core-signals.
  */
 export const COMPUTED_EQUALS: SourceFile = {

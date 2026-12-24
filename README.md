@@ -89,7 +89,7 @@ npm start
 | Package | Description |
 | --- | --- |
 | [`@xaendar/core`](packages/core) | Runtime: `CustomElement`, the decorators, directives, queries and the template runtime. The signals live in `@xaendar/core/signals` |
-| [`@xaendar/reactivity`](packages/reactivity) | The signals without the components: `signal`, `computed`, `effect`, `untracked` and `resource`, read by calling them, on the TC39 `Signal`. `@xaendar/core/signals` exports them too |
+| [`@xaendar/reactivity`](packages/reactivity) | The signals without the components: `signal`, `computed`, `effect`, `watch`, `untracked` and `resource`, `debounced` and `throttled`, and the signals made from events, observables, streams and stores, read by calling them, on the TC39 `Signal`. `@xaendar/core/signals` exports them too |
 | [`@xaendar/signals`](packages/signals) | Signal polyfill based on the TC39 proposal, installed with `loadSignals()` |
 | [`@xaendar/di`](packages/di) | Dependency injection for any web component: `DIToken`, `@Provide`, `@Inject`, `inject()`, values looked up the tree through the shadow roots, a root per document (and per page on the server) |
 | [`@xaendar/router`](packages/router) | Router on the Navigation API, independent of core: routes as data (nested, lazy), the URL as signals (`params()`, `query()`, `data()`), `navigate` with hidden data, `force` and query handling, `<xd-router-outlet>`, and the compiler extension (`@xaendar/router/compiler`) that completes and checks the targets of the links and warns about the table |

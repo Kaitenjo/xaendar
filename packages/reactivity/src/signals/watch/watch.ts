@@ -1,0 +1,101 @@
+import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
+import { effect } from '../effect/effect';
+import type { WatchCallback } from '../types/watch-callback.type';
+import type { WatchOptions } from '../types/watch-options.type';
+import type { WatchedValues } from '../types/watched-values.type';
+import { untracked } from '../untracked';
+
+/**
+ * Calls a function with the new and the previous value whenever what a source reads changes. Only the source is tracked:
+ * the callback reads any other signal without depending on it, which an `effect()` would.
+ *
+ * It runs as an effect: in a microtask, once however many changes came before it, and not when the value is back to the
+ * previous one meanwhile.
+ *
+ * @example
+ * ```ts
+ * watch(() => this.productId(), (id, previous) => track('product', { id, previous, page: this.page() }), { owner: this });
+ * ```
+ *
+ * @template Value - The type of the value.
+ * @template Immediate - Whether the callback runs with the first value too.
+ * @param source - The signal, or a function reading signals.
+ * @param callback - Receives the value, the previous one and `onCleanup`, untracked.
+ * @param options - The owner, `immediate` and the equality of the values.
+ * @returns What stops the watch, calling the last cleanup.
+ */
+export function watch<Value, Immediate extends boolean = false>(source: NoArgsFunction<Value>, callback: WatchCallback<Value, Immediate extends true ? Value | undefined : Value>, options?: WatchOptions<Value, Immediate>): NoArgsVoidFunction;
+/**
+ * Watches several sources together, whose values the callback receives in an array (see the first overload).
+ *
+ * @template Sources - The type of the sources.
+ * @template Immediate - Whether the callback runs with the first values too.
+ * @param sources - The signals, or the functions reading signals.
+ * @param callback - Receives the values, the previous ones and `onCleanup`, untracked.
+ * @param options - The owner, `immediate` and the equality of the values.
+ * @returns What stops the watch, calling the last cleanup.
+ */
+export function watch<const Sources extends readonly NoArgsFunction<unknown>[], Immediate extends boolean = false>(sources: Sources, callback: WatchCallback<WatchedValues<Sources>, Immediate extends true ? WatchedValues<Sources> | undefined : WatchedValues<Sources>>, options?: WatchOptions<WatchedValues<Sources>, Immediate>): NoArgsVoidFunction;
+/**
+ * Watches one source or several (see the overloads).
+ *
+ * @param source - The source, or the sources.
+ * @param callback - Receives the value, the previous one and `onCleanup`.
+ * @param options - The options.
+ * @returns What stops the watch.
+ */
+export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<unknown>[], callback: WatchCallback<any>, options?: WatchOptions<any>): NoArgsVoidFunction {
+  const read = typeof source === 'function' ? source : () => source.map(item => item());
+  const equals = options?.equals ?? (typeof source === 'function' ? Object.is : sameValues);
+  let started = false;
+  let previous: unknown;
+  let cleanups: NoArgsVoidFunction[] = [];
+
+  const clean = (): NoArgsVoidFunction[] => {
+    const last = cleanups;
+    cleanups = [];
+    for (let i = 0; i < last.length; i++) {
+      last[i]();
+    }
+
+    return cleanups;
+  };
+  const run = (): void => {
+    const value = read();
+    untracked(() => {
+      if (started ? equals(value, previous) : !options?.immediate) {
+        // The first value only starts the watch
+        previous = started ? previous : value;
+        started = true;
+        return;
+      }
+
+      const old = previous;
+      started = true;
+      previous = value;
+      const current = clean();
+      // Given once the run is over, by a callback that awaited: called at once
+      callback(value, old, cleanup => current === cleanups ? current.push(cleanup) : cleanup());
+    });
+  };
+  const hooks = {
+    // An owner inserted again after its destruction starts anew
+    onCleanup: () => {
+      started = false;
+      previous = undefined;
+      clean();
+    }
+  };
+  return options?.owner ? options.owner.effect(run, hooks) : effect(run, hooks);
+}
+
+/**
+ * Tells whether two arrays hold the same values, by `Object.is`.
+ *
+ * @param values - The values.
+ * @param previous - The previous ones, as many.
+ * @returns `true` when they do.
+ */
+function sameValues(values: readonly unknown[], previous: readonly unknown[]): boolean {
+  return values.every((value, index) => Object.is(value, previous[index]));
+}

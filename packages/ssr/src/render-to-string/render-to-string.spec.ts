@@ -15,7 +15,7 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
-const { effect: standaloneEffect, resource, signal } = await import('@xaendar/core/signals');
+const { debounced, effect: standaloneEffect, fromEvent, fromObservable, resource, signal, watch } = await import('@xaendar/core/signals');
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { Attribute, createComponent, CustomDirective, CustomElement, HostAttribute, Property, Reflected, StructuralDirective, _defineDirective, _getComponentRuntime, getTransferState } = core;
 const { _defineServerRender } = ssr;
@@ -1703,6 +1703,29 @@ describe('renderToString', () => {
     it('records the events a customized built-in element without a template listens to on its element', async () => {
       expect(await ssr.renderToString(CopyButtonElement)).toMatch(/<\/button><script>\(.*"click".*<\/script>$/s);
     });
+  });
+
+  it('gives the current value of the signals of other sources, following none of them', async () => {
+    const subscribe = vi.fn();
+    const callback = vi.fn();
+    class SourcesCard extends CustomElement {
+      public readonly text = signal('ada');
+      public readonly settled = debounced(this.text, 100);
+      public readonly width = fromEvent(subscribe, 'resize', () => 0);
+      public readonly messages = fromObservable({ subscribe }, { initial: 'none' });
+
+      public onInit(): void {
+        watch(this.text, callback, { owner: this, immediate: true });
+        watch(this.text, callback, { immediate: true });
+      }
+    }
+    customElements.define('sources-card', SourcesCard);
+    _defineServerRender(SourcesCard, await compile('<p>{ settled() } { width() } { messages() }</p>'));
+
+    expect(await renderToString(SourcesCard)).toContain('<p><!---->ada<!----> <!---->0<!----> <!---->none</p>');
+    await new Promise(resolve => setTimeout(resolve));
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(callback).not.toHaveBeenCalled();
   });
 
   describe('resources', () => {

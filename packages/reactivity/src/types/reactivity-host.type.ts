@@ -1,6 +1,6 @@
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import type { EffectOptions } from '../signals/types/effect-options.type';
-import type { ResourceOwner } from '../signals/types/resource.type';
+import type { EffectOwner } from '../signals/types/effect-owner.type';
 import type { _ResourceEntry, _ServerResource } from './server-resource.type';
 
 /**
@@ -17,7 +17,7 @@ export type _ReactivityHost = {
    * Takes a resource created with an owner, in place of the effect the owner would run it with, and returns what disposes
    * it for good: a server, where effects never run, starts it and waits for it (see `_serveResource`).
    */
-  readonly resource?: (resource: _ServerResource, owner: ResourceOwner) => NoArgsVoidFunction;
+  readonly resource?: (resource: _ServerResource, owner: EffectOwner) => NoArgsVoidFunction;
   /**
    * Gives a resource holding a `key`, at its first run in a browser, the value a server loaded for it.
    *
@@ -28,5 +28,5 @@ export type _ReactivityHost = {
    *   and the resource loads by itself.
    * @returns The value, `pending` for one still to come, `undefined` when there is none: the resource calls its loader.
    */
-  readonly adoptResource?: (owner: ResourceOwner, readKey: () => string | undefined, settle: (entry: _ResourceEntry | undefined) => void) => _ResourceEntry | 'pending' | undefined;
+  readonly adoptResource?: (owner: EffectOwner, readKey: () => string | undefined, settle: (entry: _ResourceEntry | undefined) => void) => _ResourceEntry | 'pending' | undefined;
 };

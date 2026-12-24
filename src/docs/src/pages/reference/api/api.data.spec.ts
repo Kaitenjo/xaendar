@@ -251,7 +251,7 @@ describe('searchSymbols', () => {
   });
 
   it('ranks the exact name first, then the names starting with the query, shorter first', () => {
-    const names = searchSymbols('signal', 20).map(entry => entry.symbol.name);
+    const names = searchSymbols('signal', 60).map(entry => entry.symbol.name);
     expect(names.slice(0, 2).sort()).toEqual(['Signal', 'signal']);
     expect(names.indexOf('SignalEqual')).toBeLessThan(names.indexOf('InputSignal'));
   });

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { effect, resource, signal, type ResourceLoaderContext, type ResourceOwner } from '@xaendar/reactivity';
+import { effect, resource, signal, type EffectOwner, type ResourceLoaderContext } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CustomElement } from '../../models/custom-element/custom-element';
@@ -105,14 +105,14 @@ describe('adoptResource', () => {
   /**
    * An owner whose effects run at once, as a component started.
    */
-  function startedOwner(): ResourceOwner {
+  function startedOwner(): EffectOwner {
     return { effect: (fn, options) => effect(fn, options) };
   }
 
   /**
    * Creates resources while their owner hydrates, as a component adopting the HTML of the server.
    */
-  function hydrating<Created>(owner: ResourceOwner, create: () => Created): Created {
+  function hydrating<Created>(owner: EffectOwner, create: () => Created): Created {
     // Created by the first component, which sets it as the host of the resources
     _getComponentRuntime();
     startHydration(owner);

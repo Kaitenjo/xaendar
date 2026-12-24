@@ -111,6 +111,7 @@
       "signals/options": "Signal options",
       "signals/advanced": "Advanced: Signal.subtle",
       "signals/shared-state": "Sharing state",
+      "signals/utilities": "Watching, waiting, converting",
       "signals/standalone": "Signals without components",
       "components/anatomy": "Anatomy of a component",
       "components/registration": "Selectors and registration",
@@ -3008,7 +3009,8 @@
           "td22": "<code>@Model</code> and <code>@Model.required</code> on an accessor typed <code>ModelSignal</code>: <code>set</code> and <code>update</code> dispatch the event of change, <code>valueChange</code>",
           "td23": "The same syntax, <code>[(value)]=\"signal\"</code>, with the signal named without call, on components and directives. Native fields have no model: see <a href=\"/en/patterns/forms\">Forms</a>.",
           "td24": "The same key events: the key after the event, <code>(keyup.escape)</code>, the modifiers <code>alt</code>, <code>control</code>, <code>meta</code> and <code>shift</code> before it, matched exactly, and <code>code</code> for <code>event.code</code>; in <code>@HostListener('document:keydown.escape')</code> too. See <a href=\"/en/templates/events\">Event listeners</a>.",
-          "td25": "The same prefix, without brackets: <code>attr.title=\"{ hint() }\"</code> writes the attribute, never the input of the same name. <code>null</code> is no opinion, and the attribute is merged with the host bindings of the directives and of the component, the template winning. See <a href=\"/en/templates/binding\">Binding</a>."
+          "td25": "The same prefix, without brackets: <code>attr.title=\"{ hint() }\"</code> writes the attribute, never the input of the same name. <code>null</code> is no opinion, and the attribute is merged with the host bindings of the directives and of the component, the template winning. See <a href=\"/en/templates/binding\">Binding</a>.",
+          "td26": "<code>computed</code> with <code>writable: true</code>, <code>fromObservable</code>, <code>debounced</code>: see <a href=\"/en/signals/utilities\">Watching, waiting, converting</a>"
         },
         "whatWorksDifferently": {
           "title": "What works differently",
@@ -3476,6 +3478,75 @@
           }
         }
       },
+      "utilities": {
+        "eyebrow": "Signals",
+        "title": "Watching, waiting, converting",
+        "lead": "What is left around signals: a callback with the old and the new value, a value that waits for the changes to calm down, and signals made from what is not one: events, observables, streams, the stores of other libraries.",
+        "watching": {
+          "title": "Watching a value",
+          "p1": "<a href=\"/en/reference/api/core/signals/watch\"><code>watch</code></a> calls a function with the new and the previous value whenever its source changes. The source alone is tracked: what the callback reads is not, while an effect would depend on it. Give it <code>owner: this</code> in a component or a directive, so that it stops with it.",
+          "example1": "A price and its previous value",
+          "p2": "The callback runs from the first change on, or with the first value too with <code>immediate: true</code>. An array watches several sources together. What <code>onCleanup</code> receives runs before the next call and once the watch stops:"
+        },
+        "waiting": {
+          "title": "Waiting for the changes to calm down",
+          "p1": "<a href=\"/en/reference/api/core/signals/debounced\"><code>debounced</code></a> follows a signal once it has not changed for a while, <a href=\"/en/reference/api/core/signals/throttled\"><code>throttled</code></a> at most once per interval, the first change at once. Both take a signal or a function reading signals.",
+          "example1": "Type quickly in the field",
+          "p2": "The typical use is a search asking the server only once the typing stops:"
+        },
+        "outside": {
+          "title": "Events",
+          "p1": "<a href=\"/en/reference/api/core/signals/fromEvent\"><code>fromEvent</code></a> gives the last event of a target or, with a function reading it, a value the events tell the changes of. It listens only while something in the page reads the signal: there is no listener to remove, and no owner to give.",
+          "example1": "The window, followed while the component is in the page",
+          "p2": "The target is a function, <code>() =&gt; window</code>, called only when the signal starts listening: the server, which has no window, never calls it. The function reading the value does run there: give it something to return."
+        },
+        "observables": {
+          "title": "Observables, RxJS included",
+          "p1": "<a href=\"/en/reference/api/core/signals/fromObservable\"><code>fromObservable</code></a> gives the last value of an observable: any object with a <code>subscribe</code>, as the ones of RxJS and the ones of the browser. Xaendar does not depend on RxJS. The signal subscribes while something reads it and unsubscribes when nothing does.",
+          "p2": "The other way round needs nothing more than <code>watch</code>:"
+        },
+        "iterables": {
+          "title": "Streams and async generators",
+          "p1": "<a href=\"/en/reference/api/core/signals/fromAsyncIterable\"><code>fromAsyncIterable</code></a> calls a function giving an asynchronous iterable, and holds the last value it gave. Give its <code>abortSignal</code> to the request: it is aborted when nothing reads the signal any more, or when a signal the function read changes."
+        },
+        "stores": {
+          "title": "Anything else",
+          "p1": "<a href=\"/en/reference/api/core/signals/fromExternal\"><code>fromExternal</code></a> is what the others are made of: a function that starts listening and returns what stops it, and one that reads the current value."
+        },
+        "others": {
+          "title": "What is already there",
+          "p1": "Some needs that other frameworks have a function for are met by what you already know:",
+          "th1": "You need",
+          "th2": "Use",
+          "computedNeed": "A state reset when another signal changes (<code>linkedSignal</code>)",
+          "computedUse": "<a href=\"/en/reference/api/core/signals/computed\"><code>computed(fn, { writable: true })</code></a>",
+          "resourceNeed": "The value of a promise, loaded again when a signal changes",
+          "resourceUse": "<a href=\"/en/reference/api/core/signals/resource\"><code>resource</code></a>, with its status, its error and its abort",
+          "storeNeed": "A state shared by several components",
+          "storeUse": "<a href=\"/en/signals/shared-state\">A module exporting signals</a>",
+          "effectNeed": "Code running again whenever anything it read changes",
+          "effectUse": "<a href=\"/en/reference/api/core/signals/effect\"><code>effect</code></a>"
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "callout1": {
+            "heading": "A signal nothing reads follows nothing",
+            "body": "The signals of this page work while a binding of a component in the page, or an effect, reads them. Reading one in an event handler starts nothing: <code>fromEvent</code> with a function and <code>fromExternal</code> read the current value, <code>debounced</code> and <code>throttled</code> give the one of their source, the others the last one they received."
+          },
+          "callout2": {
+            "heading": "They start a moment later",
+            "body": "A signal starts following its source in a microtask after its first read: the first value of an observable that gives one at once, as a <code>BehaviorSubject</code>, comes then, before the browser paints. Until then the signal has its <code>initial</code> value."
+          },
+          "callout3": {
+            "heading": "Errors",
+            "body": "Reading the signal throws the error of its source, as a computed signal does, until the source gives another value. In a template, catch it with <code>@try</code>. A signal nothing reads any more forgets the error and follows its source anew at the next read."
+          },
+          "callout4": {
+            "heading": "An object changed in place",
+            "body": "The readers are told only when the value is another one (<code>Object.is</code>). A function returning the same object after changing it tells nothing: return a copy, or the property you need."
+          }
+        }
+      },
       "standalone": {
         "eyebrow": "Signals",
         "title": "Signals without components",
@@ -3486,7 +3557,7 @@
         },
         "content": {
           "title": "What it holds",
-          "p1": "It exports <a href=\"/en/reference/api/core/signals/signal\"><code>signal</code></a>, <a href=\"/en/reference/api/core/signals/computed\"><code>computed</code></a>, <a href=\"/en/reference/api/core/signals/effect\"><code>effect</code></a>, <a href=\"/en/reference/api/core/signals/untracked\"><code>untracked</code></a>, <a href=\"/en/reference/api/core/signals/resource\"><code>resource</code></a> and their types. They add to the proposal the reading by a call (<code>count()</code> instead of <code>count.get()</code>), <code>update</code>, the computed signals that can be written, the effects and the asynchronous values.",
+          "p1": "It exports <a href=\"/en/reference/api/core/signals/signal\"><code>signal</code></a>, <a href=\"/en/reference/api/core/signals/computed\"><code>computed</code></a>, <a href=\"/en/reference/api/core/signals/effect\"><code>effect</code></a>, <a href=\"/en/reference/api/core/signals/untracked\"><code>untracked</code></a>, <a href=\"/en/reference/api/core/signals/resource\"><code>resource</code></a> and their types, with the functions <a href=\"/en/signals/utilities\">watching, waiting and converting</a>. They add to the proposal the reading by a call (<code>count()</code> instead of <code>count.get()</code>), <code>update</code>, the computed signals that can be written, the effects and the asynchronous values.",
           "p2": "<code>@xaendar/core/signals</code> exports the same functions, not copies of them, with the types of the inputs, of the models and of the queries of the components. An application made of Xaendar components keeps importing from there; a signal created with one of the two packages works with the other."
         },
         "elements": {

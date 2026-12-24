@@ -172,6 +172,24 @@ describe('extractComponentMembers', () => {
       expect(members).toEqual(['a', 'b', 'c', 'd']);
     });
 
+    it.each(['@xaendar/reactivity', '@xaendar/core/signals'])('detects the signals %s makes from other sources, not what watch() returns', name => {
+      const members = setup(`
+        import { debounced, fromAsyncIterable, fromEvent, fromExternal, fromObservable, signal, throttled, watch } from '${name}';
+        class Cmp {
+          a = signal('');
+          b = debounced(this.a, 300);
+          c = throttled(this.a, 300);
+          d = fromExternal(subscribe, read);
+          e = fromEvent(() => window, 'resize');
+          f = fromObservable(messages$);
+          g = fromAsyncIterable(() => prices());
+          h = watch(this.a, () => {});
+        }
+      `);
+
+      expect(members).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    });
+
     it('ignores the exports of the signals module that are neither signal functions nor signal types', () => {
       const members = setup(`
         import { effect, untracked, EffectOptions, QueryOptions, signal as createSignal, InputSignal as Input } from '@xaendar/core/signals';

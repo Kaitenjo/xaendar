@@ -5,8 +5,9 @@ import { COMPUTED_THIS } from '../../../signals/computed/computed.snippets';
 import { INFINITE_LOOP } from '../../../signals/effects/effects.snippets';
 import { SIGNAL_API } from '../../../signals/overview/overview.snippets';
 import { MEMBERS, STORE } from '../../../signals/shared-state/shared-state.snippets';
+import { EXTERNAL, ITERABLE, RXJS, SEARCH, WATCH_CLEANUP } from '../../../signals/utilities/utilities.snippets';
 import type { ApiPackage } from '../api.data';
-import { COMPUTED_EQUALS, COMPUTED_MEMBER, COMPUTED_WRITABLE, EFFECT_BATCHING, EFFECT_CLEANUP, EFFECT_COMPONENT, INPUT_LOCAL_COPY, MODEL_WRITE, QUERY_CONTENT_DESCENDANTS, QUERY_ELEMENT, QUERY_SIGNAL_READ, QUERY_TARGET_NATIVE, RESOURCE_COMPONENT, RESOURCE_STANDALONE, RESOURCE_TEMPLATE, SIGNAL_COMPONENT, SIGNAL_EQUALS, SIGNAL_IDENTITY, SIGNAL_WATCHED, UNTRACKED_CALL, UNTRACKED_READ } from './core-signals.snippets';
+import { API_FROM_EVENT, COMPUTED_EQUALS, COMPUTED_MEMBER, COMPUTED_WRITABLE, EFFECT_BATCHING, EFFECT_CLEANUP, EFFECT_COMPONENT, INPUT_LOCAL_COPY, MODEL_WRITE, QUERY_CONTENT_DESCENDANTS, QUERY_ELEMENT, QUERY_SIGNAL_READ, QUERY_TARGET_NATIVE, RESOURCE_COMPONENT, RESOURCE_STANDALONE, RESOURCE_TEMPLATE, SIGNAL_COMPONENT, SIGNAL_EQUALS, SIGNAL_IDENTITY, SIGNAL_WATCHED, UNTRACKED_CALL, UNTRACKED_READ } from './core-signals.snippets';
 import { QUERY_READ } from './core.snippets';
 
 /**
@@ -159,7 +160,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
         {
           name: 'owner',
           group: 'options',
-          signature: 'readonly owner?: ResourceOwner',
+          signature: 'readonly owner?: EffectOwner',
           snippets: [RESOURCE_COMPONENT]
         },
         {
@@ -190,6 +191,179 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
         { key: 'standalone', snippets: [RESOURCE_STANDALONE] }
       ],
       guides: ['patterns/async-data', 'signals/effects']
+    },
+    {
+      name: 'watch',
+      kind: 'function',
+      alsoFrom: 'signals/standalone',
+      signature: `function watch<Value, Immediate extends boolean = false>(source: () => Value, callback: WatchCallback<Value, Immediate extends true ? Value | undefined : Value>, options?: WatchOptions<Value, Immediate>): () => void;
+function watch<const Sources extends readonly (() => unknown)[], Immediate extends boolean = false>(sources: Sources, callback: WatchCallback<WatchedValues<Sources>, Immediate extends true ? WatchedValues<Sources> | undefined : WatchedValues<Sources>>, options?: WatchOptions<WatchedValues<Sources>, Immediate>): () => void;`,
+      members: [
+        {
+          name: 'source',
+          group: 'parameters',
+          signature: 'source: () => Value | readonly (() => unknown)[]'
+        },
+        {
+          name: 'callback',
+          group: 'parameters',
+          signature: 'callback: WatchCallback<Value, Previous>'
+        },
+        {
+          name: 'owner',
+          group: 'options',
+          signature: 'readonly owner?: EffectOwner'
+        },
+        {
+          name: 'immediate',
+          group: 'options',
+          signature: 'readonly immediate?: Immediate'
+        },
+        {
+          name: 'equals',
+          group: 'options',
+          signature: 'readonly equals?: (value: Value, previous: Value) => boolean'
+        }
+      ],
+      usage: [
+        { key: 'cleanup', snippets: [WATCH_CLEANUP] }
+      ],
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'debounced',
+      kind: 'function',
+      alsoFrom: 'signals/standalone',
+      signature: 'function debounced<Value>(source: () => Value, delay: number): Computed<Value>',
+      members: [
+        {
+          name: 'source',
+          group: 'parameters',
+          signature: 'source: () => Value'
+        },
+        {
+          name: 'delay',
+          group: 'parameters',
+          signature: 'delay: number'
+        }
+      ],
+      usage: [
+        { key: 'search', snippets: [SEARCH] }
+      ],
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'throttled',
+      kind: 'function',
+      alsoFrom: 'signals/standalone',
+      signature: 'function throttled<Value>(source: () => Value, interval: number): Computed<Value>',
+      members: [
+        {
+          name: 'source',
+          group: 'parameters',
+          signature: 'source: () => Value'
+        },
+        {
+          name: 'interval',
+          group: 'parameters',
+          signature: 'interval: number'
+        }
+      ],
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'fromEvent',
+      kind: 'function',
+      alsoFrom: 'signals/standalone',
+      signature: `function fromEvent<Target extends EventTarget, Type extends EventName<Target>, Value>(target: Target | (() => Target), type: Type | readonly Type[], read: () => Value): Computed<Value>;
+function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(target: Target | (() => Target), type: Type | readonly Type[]): Computed<EventOf<Target, Type> | undefined>;`,
+      members: [
+        {
+          name: 'target',
+          group: 'parameters',
+          signature: 'target: Target | (() => Target)'
+        },
+        {
+          name: 'type',
+          group: 'parameters',
+          signature: 'type: Type | readonly Type[]'
+        },
+        {
+          name: 'read',
+          group: 'parameters',
+          signature: 'read: () => Value'
+        }
+      ],
+      usage: [
+        { key: 'window', snippets: [API_FROM_EVENT] }
+      ],
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'fromObservable',
+      kind: 'function',
+      alsoFrom: 'signals/standalone',
+      signature: 'function fromObservable<Source extends ObservableLike, Initial = undefined>(source: Source | (() => Source | undefined), options?: SourceOptions<Initial>): Computed<ObservedValue<Source> | Initial>',
+      members: [
+        {
+          name: 'source',
+          group: 'parameters',
+          signature: 'source: Source | (() => Source | undefined)'
+        },
+        {
+          name: 'initial',
+          group: 'options',
+          signature: 'readonly initial: Initial'
+        }
+      ],
+      usage: [
+        { key: 'rxjs', snippets: [RXJS] }
+      ],
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'fromAsyncIterable',
+      kind: 'function',
+      alsoFrom: 'signals/standalone',
+      signature: 'function fromAsyncIterable<Value, Initial = undefined>(source: (context: IterableContext) => AsyncIterable<Value> | undefined, options?: SourceOptions<Initial>): Computed<Value | Initial>',
+      members: [
+        {
+          name: 'source',
+          group: 'parameters',
+          signature: 'source: (context: IterableContext) => AsyncIterable<Value> | undefined'
+        },
+        {
+          name: 'initial',
+          group: 'options',
+          signature: 'readonly initial: Initial'
+        }
+      ],
+      usage: [
+        { key: 'request', snippets: [ITERABLE] }
+      ],
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'fromExternal',
+      kind: 'function',
+      alsoFrom: 'signals/standalone',
+      signature: 'function fromExternal<Value>(subscribe: (changed: () => void) => (() => void) | void, read: () => Value): Computed<Value>',
+      members: [
+        {
+          name: 'subscribe',
+          group: 'parameters',
+          signature: 'subscribe: (changed: () => void) => (() => void) | void'
+        },
+        {
+          name: 'read',
+          group: 'parameters',
+          signature: 'read: () => Value'
+        }
+      ],
+      usage: [
+        { key: 'stores', snippets: [EXTERNAL] }
+      ],
+      guides: ['signals/utilities']
     },
     {
       name: 'Signal',
@@ -426,7 +600,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
       kind: 'type',
       alsoFrom: 'signals/standalone',
       signature: `type ResourceOptions<Params, Value> = {
-  readonly owner?: ResourceOwner;
+  readonly owner?: EffectOwner;
   readonly defaultValue?: NoInfer<Value>;
   readonly equals?: (a: Params, b: Params) => boolean;
   readonly key?: string | ((params: Params) => string | undefined);
@@ -436,7 +610,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
         {
           name: 'owner',
           group: 'properties',
-          signature: 'readonly owner?: ResourceOwner'
+          signature: 'readonly owner?: EffectOwner'
         },
         {
           name: 'defaultValue',
@@ -462,10 +636,10 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
       guides: ['patterns/async-data', 'tools/ssr/transfer-state', 'tools/ssr/streaming']
     },
     {
-      name: 'ResourceOwner',
+      name: 'EffectOwner',
       kind: 'type',
       alsoFrom: 'signals/standalone',
-      signature: `type ResourceOwner = {
+      signature: `type EffectOwner = {
   effect(fn: () => void, options?: EffectOptions): () => void;
 }`,
       members: [
@@ -475,7 +649,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
           signature: 'effect(fn: () => void, options?: EffectOptions): () => void'
         }
       ],
-      guides: ['patterns/async-data']
+      guides: ['patterns/async-data', 'signals/utilities']
     },
     {
       name: 'InputSignal',
@@ -586,6 +760,134 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
         }
       ],
       guides: ['signals/effects']
+    },
+    {
+      name: 'WatchCallback',
+      kind: 'type',
+      alsoFrom: 'signals/standalone',
+      signature: 'type WatchCallback<Value, Previous = Value> = (value: Value, previous: Previous, onCleanup: (cleanup: () => void) => void) => void',
+      members: [
+        {
+          name: 'value',
+          group: 'parameters',
+          signature: 'value: Value'
+        },
+        {
+          name: 'previous',
+          group: 'parameters',
+          signature: 'previous: Previous'
+        },
+        {
+          name: 'onCleanup',
+          group: 'parameters',
+          signature: 'onCleanup: (cleanup: () => void) => void'
+        }
+      ],
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'WatchOptions',
+      kind: 'type',
+      alsoFrom: 'signals/standalone',
+      signature: `type WatchOptions<Value, Immediate extends boolean = boolean> = {
+  readonly owner?: EffectOwner;
+  readonly immediate?: Immediate;
+  readonly equals?: (value: Value, previous: Value) => boolean;
+}`,
+      members: [
+        {
+          name: 'owner',
+          group: 'properties',
+          signature: 'readonly owner?: EffectOwner'
+        },
+        {
+          name: 'immediate',
+          group: 'properties',
+          signature: 'readonly immediate?: Immediate'
+        },
+        {
+          name: 'equals',
+          group: 'properties',
+          signature: 'readonly equals?: (value: Value, previous: Value) => boolean'
+        }
+      ],
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'WatchedValues',
+      kind: 'type',
+      alsoFrom: 'signals/standalone',
+      signature: 'type WatchedValues<Sources extends readonly (() => unknown)[]> = { -readonly [Index in keyof Sources]: ReturnType<Sources[Index]> }',
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'SourceOptions',
+      kind: 'type',
+      alsoFrom: 'signals/standalone',
+      signature: `type SourceOptions<Initial> = {
+  readonly initial: Initial;
+}`,
+      members: [
+        {
+          name: 'initial',
+          group: 'properties',
+          signature: 'readonly initial: Initial'
+        }
+      ],
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'IterableContext',
+      kind: 'type',
+      alsoFrom: 'signals/standalone',
+      signature: `type IterableContext = {
+  readonly abortSignal: AbortSignal;
+}`,
+      members: [
+        {
+          name: 'abortSignal',
+          group: 'properties',
+          signature: 'readonly abortSignal: AbortSignal'
+        }
+      ],
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'ObservableLike',
+      kind: 'type',
+      alsoFrom: 'signals/standalone',
+      signature: `type ObservableLike = {
+  subscribe(observer: any, options?: any): unknown;
+}`,
+      members: [
+        {
+          name: 'subscribe',
+          group: 'methods',
+          signature: 'subscribe(observer: any, options?: any): unknown'
+        }
+      ],
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'ObservedValue',
+      kind: 'type',
+      alsoFrom: 'signals/standalone',
+      signature: 'type ObservedValue<Source extends ObservableLike>',
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'EventName',
+      kind: 'type',
+      alsoFrom: 'signals/standalone',
+      signature: 'type EventName<Target>',
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'EventOf',
+      kind: 'type',
+      alsoFrom: 'signals/standalone',
+      signature: 'type EventOf<Target, Type extends string>',
+      guides: ['signals/utilities']
     },
     {
       name: 'InputSignalOptions',

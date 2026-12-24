@@ -1,0 +1,117 @@
+import type { SourceFile } from '../../../core/sources/source-files.utils';
+
+/**
+ * The snippet `watch-cleanup.ts`, shown by the page signals/utilities and the API reference of core-signals.
+ */
+export const WATCH_CLEANUP: SourceFile = {
+  name: 'watch-cleanup.ts',
+  lang: 'ts',
+  code: `watch([this.latitude, this.longitude], ([latitude, longitude], previous, onCleanup) => {
+  const marker = map.addMarker(latitude, longitude);
+  // Before the next run, and once the component is destroyed
+  onCleanup(() => marker.remove());
+}, { owner: this, immediate: true });`
+};
+
+/**
+ * The snippet `search.ts`, shown by the page signals/utilities and the API reference of core-signals.
+ */
+export const SEARCH: SourceFile = {
+  name: 'search.ts',
+  lang: 'ts',
+  code: `/**
+ * The text of the field.
+ */
+public readonly text = signal('');
+/**
+ * The text once the typing stopped.
+ */
+private readonly _query = debounced(this.text, 300);
+/**
+ * The results, requested once per pause in the typing.
+ */
+public readonly results = resource(
+  () => this._query() || undefined,
+  ({ params, abortSignal }) => search(params, abortSignal),
+  { owner: this }
+);`
+};
+
+/**
+ * The snippet `chat.ts`, shown by the page signals/utilities and the API reference of core-signals.
+ */
+export const RXJS: SourceFile = {
+  name: 'chat.ts',
+  lang: 'ts',
+  code: `import { fromObservable, signal } from '@xaendar/core/signals';
+import { interval } from 'rxjs';
+
+const room = signal('general');
+
+// An observable: subscribed while something reads the signal
+const seconds = fromObservable(interval(1000), { initial: 0 });
+
+// A function giving one: another room unsubscribes the previous observable
+const messages = fromObservable(() => chat.messagesOf(room()), { initial: [] });
+
+// The observables of the browser, where it has them
+const clicks = fromObservable(document.body.when('click'));`
+};
+
+/**
+ * The snippet `to-rxjs.ts`, shown by the page signals/utilities and the API reference of core-signals.
+ */
+export const TO_RXJS: SourceFile = {
+  name: 'to-rxjs.ts',
+  lang: 'ts',
+  code: `import { watch, type ReadonlySignal } from '@xaendar/core/signals';
+import { Observable } from 'rxjs';
+
+/**
+ * The other way round: what \`watch\` returns is what unsubscribing calls.
+ */
+export function toObservable<Value>(source: ReadonlySignal<Value>): Observable<Value> {
+  return new Observable(subscriber => watch(source, value => subscriber.next(value), { immediate: true }));
+}`
+};
+
+/**
+ * The snippet `prices.ts`, shown by the page signals/utilities and the API reference of core-signals.
+ */
+export const ITERABLE: SourceFile = {
+  name: 'prices.ts',
+  lang: 'ts',
+  code: `import { fromAsyncIterable } from '@xaendar/core/signals';
+
+/**
+ * Reads the prices the server sends, one per line, until the request is aborted.
+ */
+async function* prices(symbol: string, signal: AbortSignal): AsyncGenerator<number> {
+  const response = await fetch(\`/api/prices/\${symbol}\`, { signal });
+  for await (const line of response.body!.pipeThrough(new TextDecoderStream()).pipeThrough(splitLines())) {
+    yield Number(line);
+  }
+}
+
+// Another symbol aborts the request, and starts another one
+const price = fromAsyncIterable(({ abortSignal }) => prices(symbol(), abortSignal));`
+};
+
+/**
+ * The snippet `external.ts`, shown by the page signals/utilities and the API reference of core-signals.
+ */
+export const EXTERNAL: SourceFile = {
+  name: 'external.ts',
+  lang: 'ts',
+  code: `import { fromExternal } from '@xaendar/core/signals';
+
+// A store of another library
+const cart = fromExternal(changed => store.subscribe(changed), () => store.getState().cart);
+
+// An observer of the browser
+const height = fromExternal(changed => {
+  const observer = new ResizeObserver(changed);
+  observer.observe(panel);
+  return () => observer.disconnect();
+}, () => panel.offsetHeight);`
+};

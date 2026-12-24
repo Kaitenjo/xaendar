@@ -1,0 +1,70 @@
+import type { LiveNode } from '../../types/live-node.type';
+import { connect, deliver, liveSignal } from '../../utils/live-signal/live-signal.util';
+import type { Computed } from '../types/computed.type';
+import type { IterableContext } from '../types/iterable-context.type';
+import type { SourceOptions } from '../types/source-options.type';
+import { untracked } from '../untracked';
+
+/**
+ * Creates a read-only signal of the last value of an asynchronous iterable: an async generator, a `ReadableStream`, the
+ * events a server sends.
+ *
+ * It iterates only while something live reads it, a binding of a component in the page or an effect: `source` is called
+ * then, and again whenever a signal it reads changes, the previous iteration stopped. Once nothing reads the signal the
+ * iteration stops, the last value kept: it needs no owner, and never iterates on the server.
+ *
+ * @example
+ * ```ts
+ * const price = fromAsyncIterable(({ abortSignal }) => prices(symbol(), abortSignal), { initial: 0 });
+ * ```
+ *
+ * @template Value - The type of the values.
+ * @template Initial - The type of the value until the first one.
+ * @param source - Gives a new iterable, `undefined` for none, and receives the `AbortSignal` telling that its iteration
+ *   is over.
+ * @param options - The value until the first one, `undefined` by default.
+ * @returns The signal. Reading it throws the error of the iteration, until another one starts.
+ */
+export function fromAsyncIterable<Value, Initial = undefined>(source: (context: IterableContext) => AsyncIterable<Value> | undefined, options?: SourceOptions<Initial>): Computed<Value | Initial> {
+  return liveSignal<Value | Initial>(node => connect(node, abortSignal => {
+    const iterable = source({ abortSignal });
+    if (iterable) {
+      untracked(() => iterate(node, iterable, abortSignal));
+    }
+  }), undefined, options?.initial as Initial);
+}
+
+/**
+ * Gives a signal the values of an iterable.
+ *
+ * @param node - The node of the signal.
+ * @param iterable - The iterable.
+ * @param abortSignal - Stops the iteration once aborted.
+ */
+async function iterate(node: LiveNode, iterable: AsyncIterable<unknown>, abortSignal: AbortSignal): Promise<void> {
+  try {
+    const iterator = iterable[Symbol.asyncIterator]();
+    // Not a `for await`, which would close the iterator only at its next value
+    abortSignal.addEventListener('abort', () => void close(iterator));
+    for (let next = await iterator.next(); !next.done && !abortSignal.aborted; next = await iterator.next()) {
+      deliver(node, next.value);
+    }
+  } catch (error) {
+    if (!abortSignal.aborted) {
+      deliver(node, error, true);
+    }
+  }
+}
+
+/**
+ * Closes an iterator nothing reads any more, whose errors concern nobody.
+ *
+ * @param iterator - The iterator.
+ */
+async function close(iterator: AsyncIterator<unknown>): Promise<void> {
+  try {
+    await iterator.return?.();
+  } catch {
+    // The iteration is over
+  }
+}

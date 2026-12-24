@@ -1,0 +1,120 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { SignalEventsComponent } from '../../../examples/signals/utilities/events/events.xd.component.ts'
+@import { SignalWaitingComponent } from '../../../examples/signals/utilities/waiting/waiting.xd.component.ts'
+@import { SignalWatchComponent } from '../../../examples/signals/utilities/watch/watch.xd.component.ts'
+@import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
+@import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+@import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
+@import { EXTERNAL, ITERABLE, RXJS, SEARCH, TO_RXJS, WATCH_CLEANUP } from './utilities.snippets.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.signals.utilities.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.signals.utilities.title') }
+</h1>
+<p @@htmlTranslation(key="pages.signals.utilities.lead") class="lead" />
+
+<h2>
+  { t(i18n.translations(), 'pages.signals.utilities.watching.title') }
+</h2>
+<p @@htmlTranslation(key="pages.signals.utilities.watching.p1") />
+<docs-example name="signals/utilities/watch" heading="{i18n.translations().pages.signals.utilities.watching.example1}">
+  <ex-signal-watch />
+</docs-example>
+<p @@htmlTranslation(key="pages.signals.utilities.watching.p2") />
+<docs-code snippet="{WATCH_CLEANUP}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.signals.utilities.waiting.title') }
+</h2>
+<p @@htmlTranslation(key="pages.signals.utilities.waiting.p1") />
+<docs-example name="signals/utilities/waiting" heading="{i18n.translations().pages.signals.utilities.waiting.example1}">
+  <ex-signal-waiting />
+</docs-example>
+<p @@htmlTranslation(key="pages.signals.utilities.waiting.p2") />
+<docs-code snippet="{SEARCH}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.signals.utilities.outside.title') }
+</h2>
+<p @@htmlTranslation(key="pages.signals.utilities.outside.p1") />
+<docs-example name="signals/utilities/events" heading="{i18n.translations().pages.signals.utilities.outside.example1}">
+  <ex-signal-events />
+</docs-example>
+<p @@htmlTranslation(key="pages.signals.utilities.outside.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.signals.utilities.observables.title') }
+</h2>
+<p @@htmlTranslation(key="pages.signals.utilities.observables.p1") />
+<docs-code snippet="{RXJS}" />
+<p @@htmlTranslation(key="pages.signals.utilities.observables.p2") />
+<docs-code snippet="{TO_RXJS}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.signals.utilities.iterables.title') }
+</h2>
+<p @@htmlTranslation(key="pages.signals.utilities.iterables.p1") />
+<docs-code snippet="{ITERABLE}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.signals.utilities.stores.title') }
+</h2>
+<p @@htmlTranslation(key="pages.signals.utilities.stores.p1") />
+<docs-code snippet="{EXTERNAL}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.signals.utilities.others.title') }
+</h2>
+<p @@htmlTranslation(key="pages.signals.utilities.others.p1") />
+<div class="table-wrap">
+  <table class="summary">
+    <thead>
+      <tr>
+        <th>
+          { t(i18n.translations(), 'pages.signals.utilities.others.th1') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.signals.utilities.others.th2') }
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td @@htmlTranslation(key="pages.signals.utilities.others.computedNeed") />
+        <td @@htmlTranslation(key="pages.signals.utilities.others.computedUse") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.signals.utilities.others.resourceNeed") />
+        <td @@htmlTranslation(key="pages.signals.utilities.others.resourceUse") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.signals.utilities.others.storeNeed") />
+        <td @@htmlTranslation(key="pages.signals.utilities.others.storeUse") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.signals.utilities.others.effectNeed") />
+        <td @@htmlTranslation(key="pages.signals.utilities.others.effectUse") />
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<section class="edge-cases">
+  <h2>
+    { t(i18n.translations(), 'pages.signals.utilities.edgeCases.title') }
+  </h2>
+  <docs-callout kind="edge">
+    <docs-callout-item @@htmlTranslation(key="pages.signals.utilities.edgeCases.callout1.body")
+      heading="{i18n.translations().pages.signals.utilities.edgeCases.callout1.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.signals.utilities.edgeCases.callout2.body")
+      heading="{i18n.translations().pages.signals.utilities.edgeCases.callout2.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.signals.utilities.edgeCases.callout3.body")
+      heading="{i18n.translations().pages.signals.utilities.edgeCases.callout3.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.signals.utilities.edgeCases.callout4.body")
+      heading="{i18n.translations().pages.signals.utilities.edgeCases.callout4.heading}" />
+  </docs-callout>
+</section>

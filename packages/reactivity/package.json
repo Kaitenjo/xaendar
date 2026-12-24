@@ -9,7 +9,7 @@
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/reactivity"
   },
-  "description": "Signals read by calling them, on the TC39 Signals: signal, computed, effect, untracked and resource, usable without the components of Xaendar",
+  "description": "Signals read by calling them, on the TC39 Signals: signal, computed, effect, watch, untracked and resource, with the ones made from events, observables and streams, usable without the components of Xaendar",
   "xaendar": {
     "target": "browser"
   },

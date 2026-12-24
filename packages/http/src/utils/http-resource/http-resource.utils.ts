@@ -1,5 +1,5 @@
 import { inject } from '@xaendar/di';
-import { resource, type Resource, type ResourceOwner } from '@xaendar/reactivity';
+import { resource, type EffectOwner, type Resource } from '@xaendar/reactivity';
 import { HttpClient, SEND } from '../../models/http-client/http-client.model';
 import { HttpError } from '../../models/http-error/http-error.model';
 import type { HttpRequest } from '../../types/http-request.type';
@@ -138,7 +138,7 @@ function digest(text: string): string {
  * @param owner - The owner of the resource.
  * @returns The owner when it is a node (a component), the element of a directive, else the document of the browser.
  */
-function nodeOf(owner: ResourceOwner | undefined): Node {
+function nodeOf(owner: EffectOwner | undefined): Node {
   if (owner && 'nodeType' in owner) {
     return owner as unknown as Node;
   }

@@ -171,6 +171,7 @@ export const NAV: readonly NavSection[] = [
         page('signals/options', 'equals watched unwatched frozen'),
         page('signals/advanced', 'watcher introspect subtle tc39 devMode'),
         page('signals/shared-state', 'store service module singleton dependency injection'),
+        page('signals/utilities', 'watch debounced throttled debounce throttle fromEvent fromObservable rxjs observable fromAsyncIterable stream fromExternal store linkedSignal toSignal'),
         page('signals/standalone', 'reactivity package without components framework vanilla custom element node')
       ]),
       group('components', [

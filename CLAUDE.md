@@ -60,7 +60,7 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `common` | browser | — | utilities for packages and applications (`Stack`, `SmallSet`, object, array, case and string helpers, `toSameOriginPath`) |
 | `internals` | browser | — | logic several packages apply alike (styling and HTML rules, key events, models, custom element names, host directive checks); not a public API |
 | `signals` | browser | common, types | TC39 Signals polyfill (`loadSignals()`) |
-| `reactivity` | browser | signals, types | `signal`, `computed`, `effect`, `untracked`, `resource`: the TC39 signals read by calling them, without components; `@xaendar/core/signals` exports them again |
+| `reactivity` | browser | signals, types | `signal`, `computed`, `effect`, `watch`, `untracked`, `resource`, `debounced`, `throttled` and the signals of events, observables and streams (`from…`): the TC39 signals read by calling them, without components; `@xaendar/core/signals` exports them again |
 | `core` | browser | common, signals, types; exact peer internals, reactivity | components, directives, decorators, template runtime |
 | `di` | browser | types | dependency injection for any web component: `DIToken`, `@Provide`, `@Inject`, `inject()`, values looked up the tree through the shadow roots |
 | `router` | browser; entry `@xaendar/router/compiler` for Node | di; peer signals (its global); optional peer compiler (that entry only) | router on the Navigation API: routes as data, `provideRouter`, `Router` (the URL as signals, `navigate` with hidden `data`, `force`, query handling), `<xd-router-outlet>`; its compiler extension (completions, hover, definition and readable errors on the `to` of `@@routerLink` and `@@prefetch`, warnings on a table of routes) |

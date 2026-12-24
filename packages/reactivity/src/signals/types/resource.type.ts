@@ -1,5 +1,4 @@
-import type { NoArgsVoidFunction } from '@xaendar/types';
-import type { EffectOptions } from './effect-options.type';
+import type { EffectOwner } from './effect-owner.type';
 
 /**
  * Where a {@link Resource} stands:
@@ -41,21 +40,6 @@ export type ResourceLoaderContext<Params> = {
 export type ResourceLoader<Params, Value> = (context: ResourceLoaderContext<Params>) => Value | PromiseLike<Value>;
 
 /**
- * What owns a {@link Resource}: a component or a custom directive, whose `effect` runs the resource, so that it starts
- * once it is connected and is disposed when it is destroyed.
- */
-export type ResourceOwner = {
-  /**
-   * Creates an effect bound to the lifecycle of the owner.
-   *
-   * @param fn - The function to run.
-   * @param options - The hooks of the effect.
-   * @returns What disposes the effect ahead of the owner.
-   */
-  effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction;
-};
-
-/**
  * The options of {@link resource}.
  *
  * @template Params - The type of the params.
@@ -67,7 +51,7 @@ export type ResourceOptions<Params, Value> = {
    * connected, its inputs set, before `onInit`, and is aborted and disposed when the owner is destroyed. Without one the
    * resource loads at once and lives until it is disposed (`[Symbol.dispose]()`), as an `effect()` does.
    */
-  readonly owner?: ResourceOwner;
+  readonly owner?: EffectOwner;
   /**
    * The value of the resource while it has none: `idle`, `loading`, or `error` before any value. Defaults to `undefined`.
    * The type of the value comes from the loader, never from it: `[]` is not a `never[]`.

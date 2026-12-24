@@ -7,7 +7,8 @@ import { effect } from '../effect/effect';
 import { NODE } from '../node/node.symbol';
 import { signal } from '../signal/signal';
 import type { EffectOptions } from '../types/effect-options.type';
-import type { ReadonlyResource, Resource, ResourceLoaderContext, ResourceOwner } from '../types/resource.type';
+import type { EffectOwner } from '../types/effect-owner.type';
+import type { ReadonlyResource, Resource, ResourceLoaderContext } from '../types/resource.type';
 import { _serveResource, _transferResource, resource } from './resource';
 
 loadSignals();
@@ -621,8 +622,8 @@ describe('resource rendered on the server', () => {
   });
 
   it('is given to the host of a server with its owner, which starts it, waits for it and reads its entry', async () => {
-    const taken = new Array<[_ServerResource, ResourceOwner]>();
-    setReactivityHost({ effect: () => () => undefined, resource: (served: _ServerResource, owner: ResourceOwner) => {
+    const taken = new Array<[_ServerResource, EffectOwner]>();
+    setReactivityHost({ effect: () => () => undefined, resource: (served: _ServerResource, owner: EffectOwner) => {
       taken.push([served, owner]);
       return () => served.onCleanup();
     } });
@@ -676,7 +677,7 @@ describe('resource adopting the value of a server', () => {
   /**
    * An owner whose effects run at once, as a component started.
    */
-  const owner: ResourceOwner = { effect: (fn, options) => effect(fn, options) };
+  const owner: EffectOwner = { effect: (fn, options) => effect(fn, options) };
 
   /**
    * Creates a resource while a host gives the values a server loaded, by key.
@@ -685,7 +686,7 @@ describe('resource adopting the value of a server', () => {
    */
   function adopting(values: Record<string, _ResourceEntry | 'pending'>, create: () => Resource<string | undefined>) {
     let settle!: (entry: _ResourceEntry | undefined) => void;
-    const adoptResource = vi.fn((_owner: ResourceOwner, readKey: () => string | undefined, told: typeof settle) => {
+    const adoptResource = vi.fn((_owner: EffectOwner, readKey: () => string | undefined, told: typeof settle) => {
       settle = told;
       return values[readKey()!];
     });

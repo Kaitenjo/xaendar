@@ -2,7 +2,7 @@
 
 ## `@xaendar/core/signals`
 
-`signal`, `computed`, `effect`, `untracked`, `resource`, `EffectOptions` and their types (`Signal`, `ReadonlySignal`, `Computed`, `WritableComputed`, `Resource…`) are the ones of `@xaendar/reactivity`, a package without components (`npm install @xaendar/reactivity @xaendar/signals`, `loadSignals()` once before the first signal; a module creating one as it is imported, a store or `@xaendar/i18n`, is loaded after it with `await import()`). Import them from `@xaendar/core/signals` in an application of Xaendar components, from `@xaendar/reactivity` in code that has none: a page without a framework, a custom element written by hand (keep what `effect()` returns and call it in `disconnectedCallback`, dispose of a resource with `[Symbol.dispose]()`), a package for any framework. The same functions, so the signals of one work with the other; keep every `@xaendar/*` package at one version, two copies do not work together. The types of inputs, models and queries (`InputSignal`, `ModelSignal`, `QuerySignal`, `QueryOptions`…) are only in `@xaendar/core/signals`. `@xaendar/di`, `@xaendar/router`, `@xaendar/http` and `@xaendar/i18n` need no components either.
+`signal`, `computed`, `effect`, `watch`, `untracked`, `resource`, `debounced`, `throttled`, the `from…` functions, `EffectOptions` and their types (`Signal`, `ReadonlySignal`, `Computed`, `WritableComputed`, `Resource…`) are the ones of `@xaendar/reactivity`, a package without components (`npm install @xaendar/reactivity @xaendar/signals`, `loadSignals()` once before the first signal; a module creating one as it is imported, a store or `@xaendar/i18n`, is loaded after it with `await import()`). Import them from `@xaendar/core/signals` in an application of Xaendar components, from `@xaendar/reactivity` in code that has none: a page without a framework, a custom element written by hand (keep what `effect()` returns and call it in `disconnectedCallback`, dispose of a resource with `[Symbol.dispose]()`), a package for any framework. The same functions, so the signals of one work with the other; keep every `@xaendar/*` package at one version, two copies do not work together. The types of inputs, models and queries (`InputSignal`, `ModelSignal`, `QuerySignal`, `QueryOptions`…) are only in `@xaendar/core/signals`. `@xaendar/di`, `@xaendar/router`, `@xaendar/http` and `@xaendar/i18n` need no components either.
 
 ### signal (function)
 
@@ -54,7 +54,36 @@ interface Resource<V> extends ReadonlyResource<V> { reload(): boolean; set(value
 ResourceStatus = 'idle' | 'loading' | 'reloading' | 'resolved' | 'error' | 'local'
 ```
 
-`loading` resets the value to the default; `reloading` (`reload()`, same params) keeps it; `error` keeps the last value, the error in `error()`; `local` after `set`/`update` (an optimistic update, aborting the run). `reload()` returns `false` when idle, not started (owner not connected), disposed or after params threw. `asReadonly()` returns the same resource typed read-only. Recognized as signal members by the template compiler (`resource`, `Resource`, `ReadonlyResource`), so `@if (user())` narrows; `hasValue()` narrows in code. Also `ResourceLoader`, `ResourceLoaderContext` (`params`, `abortSignal`), `ResourceOptions`, `ResourceOwner` (`{ effect(fn, options?) }`).
+`loading` resets the value to the default; `reloading` (`reload()`, same params) keeps it; `error` keeps the last value, the error in `error()`; `local` after `set`/`update` (an optimistic update, aborting the run). `reload()` returns `false` when idle, not started (owner not connected), disposed or after params threw. `asReadonly()` returns the same resource typed read-only. Recognized as signal members by the template compiler (`resource`, `Resource`, `ReadonlyResource`), so `@if (user())` narrows; `hasValue()` narrows in code. Also `ResourceLoader`, `ResourceLoaderContext` (`params`, `abortSignal`), `ResourceOptions`, `EffectOwner` (`{ effect(fn, options?) }`, the owner of a `resource` or a `watch`). Types of the functions above: `WatchCallback`, `WatchOptions`, `WatchedValues`, `SourceOptions`, `IterableContext`, `ObservableLike`, `ObservedValue`, `EventName`, `EventOf`.
+
+### watch (function)
+
+```ts
+watch<T>(source: () => T, callback: (value: T, previous: T, onCleanup: (fn: () => void) => void) => void, { owner?, immediate?, equals? }?): () => void
+watch([a, b], ([a, b], [previousA, previousB], onCleanup) => …, options?): () => void
+```
+
+An effect with explicit sources: only the source is tracked, the callback reads any signal without depending on it. It runs in a microtask after a change (not when the value is back to the previous one), with the first value too when `immediate: true` (`previous` is then `T | undefined`). `onCleanup` runs before the next call and when the watch stops. In a component or directive pass `{ owner: this }`; without an owner call what it returns. Nothing on the server. To derive a state use `computed`, not a `watch` writing a signal.
+
+### debounced, throttled (function)
+
+```ts
+debounced<T>(source: () => T, delay: number): Computed<T>
+throttled<T>(source: () => T, interval: number): Computed<T>
+```
+
+A signal following another one (or a function reading signals) once it has not changed for `delay` ms, or at most once per `interval` ms (first change at once, last one never lost). A search: `resource(() => this._query() || undefined, …)` with `_query = debounced(this.text, 300)`.
+
+### fromEvent, fromObservable, fromAsyncIterable, fromExternal (function)
+
+```ts
+fromEvent(target | () => target, type | types[], read?: () => T): Computed<T> // without read: the last event, undefined at first
+fromObservable(source | () => source | undefined, { initial? }?): Computed<T | Initial> // RxJS or native Observable, no dependency
+fromAsyncIterable(({ abortSignal }) => AsyncIterable<T> | undefined, { initial? }?): Computed<T | Initial>
+fromExternal(subscribe: (changed: () => void) => (() => void) | void, read: () => T): Computed<T> // stores of other libraries, ResizeObserver…
+```
+
+These and `debounced`/`throttled` follow their source only while something live reads them (a binding of a component in the page, an effect), from a microtask after the first read: no `owner`, no unsubscribing, nothing on the server. Unread, `read` functions give the current value, `debounced`/`throttled` the one of their source, the others the last one received. `source` functions are tracked: another observable or iteration when a signal they read changes, the previous one closed. Reading throws the source's error (`@try` in a template) until another value comes. Pass `() => window` (never called on the server) and guard what `read` uses, which does run there: `fromEvent(() => window, 'resize', () => globalThis.innerWidth ?? 0)`. `read` must return another value after a change: an object mutated in place tells nobody. To RxJS: `new Observable(s => watch(sig, v => s.next(v), { immediate: true }))`. For one asynchronous value use `resource`.
 
 ### Signal (type)
 

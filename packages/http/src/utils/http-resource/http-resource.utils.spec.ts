@@ -1,5 +1,5 @@
 import { inject, resetRoot } from '@xaendar/di';
-import type { ResourceLoader, ResourceOptions, ResourceOwner } from '@xaendar/reactivity';
+import type { EffectOwner, ResourceLoader, ResourceOptions } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { HttpClient } from '../../models/http-client/http-client.model';
@@ -63,14 +63,14 @@ function documentOf(page?: ServerPage): TestDocument {
  * An owner running its effects at once, as a component connected: a node of the document given, or a directive holding
  * its element.
  */
-function ownerOf(document: TestDocument, kind: 'component' | 'directive' = 'component'): ResourceOwner {
-  const effect: ResourceOwner['effect'] = (fn, options) => {
+function ownerOf(document: TestDocument, kind: 'component' | 'directive' = 'component'): EffectOwner {
+  const effect: EffectOwner['effect'] = (fn, options) => {
     const dispose = signals.effect(fn, options);
     disposers.push(dispose);
     return dispose;
   };
   const element = { nodeType: 1, parentNode: document };
-  return kind === 'component' ? Object.assign(element, { effect }) : { element, effect } as ResourceOwner;
+  return kind === 'component' ? Object.assign(element, { effect }) : { element, effect } as EffectOwner;
 }
 
 /**

@@ -1,0 +1,13 @@
+@import { ButtonComponent } from '../../../shared/button/button.xd.component.ts'
+
+<p>
+  Price:
+  <strong>{ price() } { currency() }</strong>
+</p>
+<ex-button (click)="raise()">Raise the price (watched)</ex-button>
+<ex-button (click)="switchCurrency()">Switch currency (not watched)</ex-button>
+<ol>
+  @for (change of changes(); track change.id) {
+    <li>{ change.text }</li>
+  }
+</ol>

@@ -90,8 +90,8 @@
         "body": "<p><code>update</code> di un <a href=\"/it/reference/api/core/signals/Signal\"><code>Signal</code></a> legge il valore attuale con <code>untracked</code>: un effetto può usarlo per aggiungere elementi a un signal senza dipendere da quel signal.</p>"
       },
       "polyfill": {
-        "title": "Letto quando il modulo viene valutato",
-        "body": "<p><code>untracked</code> viene preso dal <code>Signal.subtle</code> globale appena <code>@xaendar/core/signals</code> viene valutato: importare il modulo prima che <a href=\"/it/reference/api/signals/loadSignals\"><code>loadSignals()</code></a> sia stata eseguita fallisce subito. Chiamala prima, poi carica il resto dell’applicazione con <code>await import()</code>, come mostra <a href=\"/it/installation\">Installazione</a>.</p>"
+        "title": "Prima loadSignals()",
+        "body": "<p><code>untracked</code> usa il <code>Signal.subtle</code> globale quando viene chiamata: chiamarla prima che <a href=\"/it/reference/api/signals/loadSignals\"><code>loadSignals()</code></a> sia stata eseguita fallisce. Un modulo che la chiama, o che crea un signal, mentre viene importato va caricato dopo con <code>await import()</code>, come mostra <a href=\"/it/installation\">Installazione</a>.</p>"
       }
     }
   },
@@ -123,6 +123,102 @@
       "standalone": {
         "title": "Senza owner",
         "body": "<p>Senza <code>owner</code> la risorsa carica subito e vive fino a <code>[Symbol.dispose]()</code>, come un <code>effect()</code>: in un servizio, eliminala insieme al servizio.</p>"
+      }
+    }
+  },
+  "watch": {
+    "summary": "Chiama una funzione con il nuovo e il precedente valore ogni volta che una sorgente cambia.",
+    "description": "<p>Un <a href=\"/it/reference/api/core/signals/effect\"><code>effect</code></a> con una sorgente esplicita: è tracciato solo ciò che legge la sorgente, mentre la callback legge qualunque signal senza dipenderne. Viene eseguito in un microtask, una volta sola per quanti cambiamenti ci siano stati, e non quando il valore è tornato quello precedente.</p><p>Restituisce una funzione che lo ferma, e che chiama le ultime pulizie. Con un <code>owner</code> si ferma con il componente o la direttiva; senza, vive finché quella funzione non viene chiamata. Sul server non fa nulla.</p>",
+    "members": {
+      "source": "<p>Il signal, una funzione che legge dei signal, o un loro array osservato insieme: la callback riceve allora un array di valori.</p>",
+      "callback": "<p>Una <a href=\"/it/reference/api/core/signals/WatchCallback\"><code>WatchCallback</code></a>: riceve il valore, il precedente e <code>onCleanup</code>.</p>",
+      "owner": "<p>Il componente o la direttiva a cui appartiene (<code>this</code>).</p>",
+      "immediate": "<p>Chiama la callback anche con il primo valore, con il precedente <code>undefined</code>. <code>false</code> per impostazione predefinita.</p>",
+      "equals": "<p>Dice se un valore è quello precedente. Per impostazione predefinita <code>Object.is</code>, su ogni valore di un array di sorgenti.</p>"
+    },
+    "usage": {
+      "cleanup": {
+        "title": "Più sorgenti, e una pulizia",
+        "body": "<p>Ciò che riceve <code>onCleanup</code> viene eseguito prima della chiamata successiva, e quando l’osservazione si ferma. Se arriva dopo, come da una callback che ha atteso qualcosa, viene eseguito subito.</p>"
+      }
+    }
+  },
+  "debounced": {
+    "summary": "Un signal che ne segue un altro quando non cambia da un po’.",
+    "description": "<p>Ogni cambiamento della sorgente fa ripartire l’attesa; quando finisce, il signal prende l’ultimo valore. Lavora solo finché lo legge qualcosa di vivo, un binding di un componente nella pagina o un effetto, partendo in un microtask: non ha bisogno di un owner, e sul server non fa nulla. Nel frattempo ha il valore della sua sorgente.</p>",
+    "members": {
+      "source": "<p>Il signal, o una funzione che legge dei signal.</p>",
+      "delay": "<p>Per quanto tempo la sorgente deve restare uguale, in millisecondi.</p>"
+    },
+    "usage": {
+      "search": {
+        "title": "Una ricerca mentre si scrive",
+        "body": "<p>Una <a href=\"/it/reference/api/core/signals/resource\"><code>resource</code></a> che lo legge interroga il server una volta per ogni pausa nella scrittura.</p>"
+      }
+    }
+  },
+  "throttled": {
+    "summary": "Un signal che ne segue un altro al massimo una volta per intervallo.",
+    "description": "<p>Prende subito il primo cambiamento, poi l’ultimo di ogni intervallo: il valore finale della sorgente non va mai perso. Lavora solo finché lo legge qualcosa di vivo, un binding di un componente nella pagina o un effetto, partendo in un microtask: non ha bisogno di un owner, e sul server non fa nulla. Nel frattempo ha il valore della sua sorgente.</p>",
+    "members": {
+      "source": "<p>Il signal, o una funzione che legge dei signal.</p>",
+      "interval": "<p>Il tempo minimo tra due cambiamenti, in millisecondi.</p>"
+    }
+  },
+  "fromEvent": {
+    "summary": "Un signal dell’ultimo evento di un target, o di un valore di cui i suoi eventi annunciano i cambiamenti.",
+    "description": "<p>Lavora solo finché lo legge qualcosa di vivo, un binding di un componente nella pagina o un effetto, partendo in un microtask: non ha bisogno di un owner, e sul server non fa nulla.</p><p>Con <code>read</code>, leggere il signal mentre non ascolta la chiama, così il valore è sempre quello attuale, anche sul server. Senza, il signal conserva l’ultimo evento, <code>undefined</code> fino al primo.</p>",
+    "members": {
+      "target": "<p>Il target, o una funzione che lo dà, chiamata solo quando il signal comincia ad ascoltare: mai sul server, quindi lì <code>() =&gt; window</code> è sicura.</p>",
+      "type": "<p>Il nome dell’evento, o più di uno. Il tipo dell’evento viene letto dalla proprietà <code>on…</code> del target.</p>",
+      "read": "<p>Dà il valore, senza tracciamento: all’inizio, dopo ogni evento, e a ogni lettura mentre il signal non ascolta. Viene eseguita anche sul server.</p>"
+    },
+    "usage": {
+      "window": {
+        "title": "Valori ed eventi",
+        "body": "<p>Fai dare a <code>read</code> un valore per il server, che non ha una finestra.</p>"
+      }
+    }
+  },
+  "fromObservable": {
+    "summary": "Un signal dell’ultimo valore di un observable, di RxJS o del browser.",
+    "description": "<p>Lavora solo finché lo legge qualcosa di vivo, un binding di un componente nella pagina o un effetto, partendo in un microtask: non ha bisogno di un owner, e sul server non fa nulla.</p><p>Si sottoscrive allora, e annulla la sottoscrizione quando nessuno lo legge più, conservando l’ultimo valore. Leggerlo lancia l’errore dell’observable, finché non arriva un altro valore o non viene sottoscritto di nuovo; un observable che termina conserva il suo ultimo valore. Va bene qualunque oggetto con un <code>subscribe</code>: RxJS non è una dipendenza.</p>",
+    "members": {
+      "source": "<p>L’observable, o una funzione che lo dà: un altro ogni volta che cambia un signal che legge, con il precedente annullato, <code>undefined</code> per nessuno.</p>",
+      "initial": "<p>Il valore fino al primo, <code>undefined</code> per impostazione predefinita.</p>"
+    },
+    "usage": {
+      "rxjs": {
+        "title": "Con RxJS",
+        "body": "<p>Il verso opposto, un signal come observable, è descritto in <a href=\"/it/signals/utilities\">Osservare, attendere, convertire</a>.</p>"
+      }
+    }
+  },
+  "fromAsyncIterable": {
+    "summary": "Un signal dell’ultimo valore di un iterabile asincrono: un generatore asincrono, uno stream.",
+    "description": "<p>Lavora solo finché lo legge qualcosa di vivo, un binding di un componente nella pagina o un effetto, partendo in un microtask: non ha bisogno di un owner, e sul server non fa nulla.</p><p>La funzione viene chiamata allora, e di nuovo ogni volta che cambia un signal che legge. Quando nessuno legge più il signal l’iterazione viene chiusa, il suo <code>abortSignal</code> annullato e l’ultimo valore conservato; letto di nuovo, ne avvia un’altra. Leggerlo lancia l’errore dell’iterazione. Per un valore solo usa <a href=\"/it/reference/api/core/signals/resource\"><code>resource</code></a>.</p>",
+    "members": {
+      "source": "<p>Dà un nuovo iterabile a ogni chiamata, <code>undefined</code> per nessuno, e riceve un <a href=\"/it/reference/api/core/signals/IterableContext\"><code>IterableContext</code></a>.</p>",
+      "initial": "<p>Il valore fino al primo, <code>undefined</code> per impostazione predefinita.</p>"
+    },
+    "usage": {
+      "request": {
+        "title": "Annullare la richiesta",
+        "body": "<p>Passa l’<code>abortSignal</code> alla richiesta che l’iterabile legge: chiudere un generatore non ferma ciò che sta aspettando.</p>"
+      }
+    }
+  },
+  "fromExternal": {
+    "summary": "Un signal di un valore che vive altrove, e che avvisa quando cambia.",
+    "description": "<p>Per gli store di altre librerie e gli observer del browser. Lavora solo finché lo legge qualcosa di vivo, un binding di un componente nella pagina o un effetto, partendo in un microtask: non ha bisogno di un owner, e sul server non fa nulla. Fino ad allora ogni lettura chiama <code>read</code>.</p>",
+    "members": {
+      "subscribe": "<p>Comincia ad ascoltare, chiama la funzione che riceve dopo ogni cambiamento, e restituisce ciò che la ferma.</p>",
+      "read": "<p>Dà il valore attuale, senza tracciamento. Chi legge viene avvisato solo quando è un altro (<code>Object.is</code>): un oggetto modificato sul posto non avvisa nessuno.</p>"
+    },
+    "usage": {
+      "stores": {
+        "title": "Uno store, un observer",
+        "body": "<p>Un errore lanciato da una delle due funzioni viene lanciato dalla lettura del signal.</p>"
       }
     }
   },
@@ -229,9 +325,9 @@
       "stream": "<p>Se una pagina renderizzata con <code>renderToStream()</code> viene inviata senza attendere il primo caricamento.</p>"
     }
   },
-  "ResourceOwner": {
-    "summary": "Ciò a cui può appartenere una risorsa: un componente o una direttiva.",
-    "description": "<p>Qualunque oggetto con l'<code>effect</code> di <a href=\"/it/reference/api/core/CustomElement\"><code>CustomElement</code></a> e <a href=\"/it/reference/api/core/CustomDirective\"><code>CustomDirective</code></a>: la risorsa crea il suo effetto attraverso di esso, che la lega al ciclo di vita dell'elemento.</p>",
+  "EffectOwner": {
+    "summary": "Ciò a cui può appartenere una risorsa o un <code>watch</code>: un componente o una direttiva.",
+    "description": "<p>Qualunque oggetto con l'<code>effect</code> di <a href=\"/it/reference/api/core/CustomElement\"><code>CustomElement</code></a> e <a href=\"/it/reference/api/core/CustomDirective\"><code>CustomDirective</code></a>: ciò che gli appartiene gira come uno dei suoi effetti, che partono e si fermano con l'elemento.</p>",
     "members": {
       "effect": "<p>Crea un effetto legato al ciclo di vita dell'owner, restituendo ciò che lo elimina prima.</p>"
     }
@@ -319,6 +415,61 @@
       "onAfterRun": "<p>Viene chiamata dopo ogni esecuzione, anche quando la funzione dell’effetto lancia un errore.</p>",
       "onCleanup": "<p>Viene chiamata quando l’effetto viene eliminato, non tra un’esecuzione e l’altra.</p>"
     }
+  },
+  "WatchCallback": {
+    "summary": "Ciò che <code>watch</code> chiama con ogni nuovo valore.",
+    "description": "<p>Chiamata da <a href=\"/it/reference/api/core/signals/watch\"><code>watch</code></a>, senza tracciamento.</p>",
+    "members": {
+      "value": "<p>Il valore.</p>",
+      "previous": "<p>Il precedente, <code>undefined</code> alla chiamata chiesta da <code>immediate</code>.</p>",
+      "onCleanup": "<p>Riceve una funzione chiamata prima della chiamata successiva, e quando l’osservazione si ferma.</p>"
+    }
+  },
+  "WatchOptions": {
+    "summary": "Le opzioni di <code>watch</code>.",
+    "description": "<p>Il terzo argomento di <a href=\"/it/reference/api/core/signals/watch\"><code>watch</code></a>. Tutte le proprietà sono facoltative.</p>",
+    "members": {
+      "owner": "<p>Il componente o la direttiva a cui appartiene (<code>this</code>).</p>",
+      "immediate": "<p>Chiama la callback anche con il primo valore, con il precedente <code>undefined</code>. <code>false</code> per impostazione predefinita.</p>",
+      "equals": "<p>Dice se un valore è quello precedente. Per impostazione predefinita <code>Object.is</code>, su ogni valore di un array di sorgenti.</p>"
+    }
+  },
+  "WatchedValues": {
+    "summary": "I valori di più sorgenti osservate insieme.",
+    "description": "<p>L’array che la callback di <a href=\"/it/reference/api/core/signals/watch\"><code>watch</code></a> riceve per un array di sorgenti, nel loro ordine.</p>"
+  },
+  "SourceOptions": {
+    "summary": "Le opzioni di <code>fromObservable</code> e <code>fromAsyncIterable</code>.",
+    "description": "<p>Il secondo argomento di <a href=\"/it/reference/api/core/signals/fromObservable\"><code>fromObservable</code></a> e <a href=\"/it/reference/api/core/signals/fromAsyncIterable\"><code>fromAsyncIterable</code></a>.</p>",
+    "members": {
+      "initial": "<p>Il valore fino al primo, <code>undefined</code> per impostazione predefinita.</p>"
+    }
+  },
+  "IterableContext": {
+    "summary": "Ciò che riceve la funzione di <code>fromAsyncIterable</code>.",
+    "description": "<p>L’argomento della funzione data a <a href=\"/it/reference/api/core/signals/fromAsyncIterable\"><code>fromAsyncIterable</code></a>.</p>",
+    "members": {
+      "abortSignal": "<p>Annullato quando l’iterazione è finita: nessuno legge più il signal, o è cambiato un signal che la funzione ha letto.</p>"
+    }
+  },
+  "ObservableLike": {
+    "summary": "Ciò che accetta <code>fromObservable</code>: un oggetto con un <code>subscribe</code>.",
+    "description": "<p>Gli observable di RxJS e delle librerie simili, e quelli del browser.</p>",
+    "members": {
+      "subscribe": "<p>Avvia un observer, un oggetto con <code>next</code> ed <code>error</code>, e restituisce una sottoscrizione (<code>unsubscribe()</code>) o una funzione che lo ferma. Quelli del browser non restituiscono nulla: si fermano con il <code>signal</code> delle opzioni.</p>"
+    }
+  },
+  "ObservedValue": {
+    "summary": "Il tipo dei valori di un observable.",
+    "description": "<p>Letto da ciò che accetta il suo <code>subscribe</code>, da <a href=\"/it/reference/api/core/signals/fromObservable\"><code>fromObservable</code></a>.</p>"
+  },
+  "EventName": {
+    "summary": "I nomi degli eventi di un target.",
+    "description": "<p>Suggeriti dall’editor a partire dalle proprietà <code>on…</code> del target. È accettato qualunque altro nome, come quello di un evento personalizzato.</p>"
+  },
+  "EventOf": {
+    "summary": "Il tipo di un evento di un target.",
+    "description": "<p>Letto dalla proprietà <code>on…</code> del target, come <code>MessageEvent</code> da <code>onmessage</code>: <code>Event</code> quando non ne ha una.</p>"
   },
   "InputSignalOptions": {
     "summary": "Le opzioni di un input: le opzioni di un signal, più <code>transform</code>, che converte i valori legati dai template.",

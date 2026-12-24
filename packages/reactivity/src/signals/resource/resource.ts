@@ -6,7 +6,8 @@ import { getReactivityHost } from '../../utils/reactivity-host/reactivity-host.u
 import { trackResourceRun } from '../../utils/resource-testing/resource-testing.util';
 import { effect } from '../effect/effect';
 import { NODE } from '../node/node.symbol';
-import type { ReadonlyResource, Resource, ResourceLoader, ResourceOptions, ResourceOwner, ResourceStatus } from '../types/resource.type';
+import type { EffectOwner } from '../types/effect-owner.type';
+import type { ReadonlyResource, Resource, ResourceLoader, ResourceOptions, ResourceStatus } from '../types/resource.type';
 
 /**
  * The options of the version signal of every resource: never equal, so that each change of the resource tells its
@@ -17,7 +18,7 @@ const VERSION = { equals: (): boolean => false };
 /**
  * The owner of a resource created without one: the standalone `effect()`, which lives until it is disposed.
  */
-const STANDALONE: ResourceOwner = { effect };
+const STANDALONE: EffectOwner = { effect };
 
 /**
  * The class of the resources, defined by the first resource created (see {@link defineResourceClass}).

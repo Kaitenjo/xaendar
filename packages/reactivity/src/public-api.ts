@@ -1,11 +1,18 @@
 export { createEffect as _createEffect, _runBinding } from './models/effect/effect';
 export { computed } from './signals/computed/computed';
+export { debounced } from './signals/debounced/debounced';
 export { effect } from './signals/effect/effect';
+export { fromAsyncIterable } from './signals/from-async-iterable/from-async-iterable';
+export { fromEvent } from './signals/from-event/from-event';
+export { fromExternal } from './signals/from-external/from-external';
+export { fromObservable } from './signals/from-observable/from-observable';
 export { NODE as _NODE } from './signals/node/node.symbol';
 export { RESOURCE_PROTOTYPE as _RESOURCE_PROTOTYPE, _serveResource, _streamedKeyOf, _toServerResource, _transferResource, resource } from './signals/resource/resource';
 export { signal } from './signals/signal/signal';
 export type * from './signals/types';
+export { throttled } from './signals/throttled/throttled';
 export { untracked } from './signals/untracked';
+export { watch } from './signals/watch/watch';
 export type { EffectCallback as _EffectCallback } from './types/effect-callback.type';
 export type { Effect as _Effect } from './types/effect.type';
 export type { _ReactivityHost } from './types/reactivity-host.type';
