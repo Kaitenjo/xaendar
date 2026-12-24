@@ -2,11 +2,12 @@
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { AnimatedListComponent } from '../../../examples/directives/animations/animated-list/animated-list.xd.component.ts'
 @import { AnimatedPanelComponent } from '../../../examples/directives/animations/animated-panel/animated-panel.xd.component.ts'
+@import { SharedColorComponent } from '../../../examples/directives/animations/shared-color/shared-color.xd.component.ts'
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { LEAVE_HANDLER_DIRECTIVE, SLIDE_ROW } from './animations.snippets.ts'
+@import { LEAVE_HANDLER_DIRECTIVE, SLIDE_ROW, VIEW_TRANSITION } from './animations.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.directives.animations.eyebrow') }
@@ -60,6 +61,20 @@
 </ul>
 <p @@htmlTranslation(key="pages.directives.animations.leaving.p2") />
 <docs-code snippet="{LEAVE_HANDLER_DIRECTIVE}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.directives.animations.viewTransitions.title') }
+</h2>
+<p @@htmlTranslation(key="pages.directives.animations.viewTransitions.p1") />
+<docs-code snippet="{VIEW_TRANSITION}" />
+<p @@htmlTranslation(key="pages.directives.animations.viewTransitions.p2") />
+<docs-example name="directives/animations/shared-color"
+  heading="{i18n.translations().pages.directives.animations.viewTransitions.example1}">
+  <ex-shared-color />
+</docs-example>
+<p @@htmlTranslation(key="pages.directives.animations.viewTransitions.p3") />
+<docs-code snippet="directives/view-transitions.css" />
+<p @@htmlTranslation(key="pages.directives.animations.viewTransitions.p4") />
 
 <section class="edge-cases">
   <h2>

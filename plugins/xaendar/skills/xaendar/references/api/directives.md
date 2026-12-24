@@ -35,6 +35,20 @@ type ElementAnimation = string | ((element: HTMLElement) => Promise<unknown> | v
 
 The `enter` and the `leave` of `@@animation`: a CSS class, or a function animating the element.
 
+### SharedElementDirective (`@@sharedElement`)
+
+```html
+<img @@sharedElement(name="{`photo-${photo.id}`}") src="{photo.thumbnail}" alt="">
+<!-- in the detail, another component -->
+<img @@sharedElement(name="{`photo-${id()}`}") src="{photo().url}" alt="">
+```
+
+Gives the element a name for the view transitions of the document: the browser moves and resizes the element of the old view into the one of the new view with the same name. Browsers ignore a `view-transition-name` declared in a shadow root (stylesheet or `style`): never write it in a component. It animates nothing by itself: change the signal in `document.startViewTransition(() => this.opened.set(id))` (enough for a plain fade of an `@if`/`@switch` too, the blocks render before the browser reads the new view), or navigate with `withViewTransitions()`.
+
+- `name`: any text or number; `null`, `undefined`, `''`: no name. Once among the elements shown together, else the browser skips the transition (console error): a list staying beside the detail gives `null` to the item it opened. Name what moves, not every row of a long list.
+- Styled by the document's stylesheet, not the component's: `::view-transition-group(*.xd-shared-element)` for all, `::view-transition-group(photo-3)` for one; add `animation: none` for `prefers-reduced-motion: reduce`.
+- Adds the part `xd-shared-element` to the element and to the `exportparts` of the hosts around it: an `exportparts` bound to an expression must list it.
+
 ### ClassDirective (`@@class`)
 
 ```html

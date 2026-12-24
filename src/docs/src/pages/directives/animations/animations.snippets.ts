@@ -50,3 +50,15 @@ export function slideRow(element: HTMLElement, { x, y }: MoveOffset): Animation 
   return element.animate({ translate: [\`\${x}px \${y}px\`, '0px 0px'] }, { duration, easing: 'ease-out' });
 }`
 };
+
+/**
+ * The snippet `tabs.component.ts`, shown by the page directives/animations.
+ */
+export const VIEW_TRANSITION: SourceFile = {
+  name: 'tabs.component.ts',
+  lang: 'ts',
+  code: `public select(tab: string): void {
+  // The @switch reading the signal has rendered by the time the browser looks at the new view
+  document.startViewTransition(() => this.tab.set(tab));
+}`
+};

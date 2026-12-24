@@ -1,0 +1,18 @@
+/* In the stylesheet of the document: the pictures of a transition are out of every shadow root */
+::view-transition-group(*.xd-shared-element) {
+  animation-duration: 0.35s;
+}
+
+/* A single element, by its name */
+::view-transition-group(photo-3) {
+  animation-timing-function: ease-in-out;
+}
+
+/* The browser animates anyway: honoring the setting of the system is up to the stylesheet */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

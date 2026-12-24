@@ -5,6 +5,7 @@ export { FocusTrapDirective } from './directives/focus-trap/focus-trap.directive
 export { InnerHtmlDirective } from './directives/inner-html/inner-html.directive';
 export { PortalDirective } from './directives/portal/portal.directive';
 export { RovingFocusDirective } from './directives/roving-focus/roving-focus.directive';
+export { SharedElementDirective } from './directives/shared-element/shared-element.directive';
 export { StyleDirective } from './directives/style/style.directive';
 export type { ElementAnimation } from './types/element-animation.type';
 export type { ElementClasses } from './types/element-classes.type';

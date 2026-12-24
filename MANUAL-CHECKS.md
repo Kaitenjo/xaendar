@@ -131,3 +131,13 @@ Il percorso è coperto a pezzi (spec di http, di `resource()` e di `renderToStri
 - [ ] Dopo un aggiornamento di happy-dom: i due bug aggirati (`connectedCallback` chiamato due volte su un elemento
       renderizzato, `activeElement` che lancia per un host focalizzato dentro un altro shadow root) sono ancora lì? Se
       sono corretti, le guardie si possono togliere; le spec di `@xaendar/ssr/testing` restano verdi.
+
+## 11. Transizioni: item 10 della roadmap
+
+- [ ] Safari e Firefox (qui provato solo Chromium): nella pagina Animations, un colore della tavolozza cresce fino al
+      dettaglio e torna al suo posto, invece di sfumare; con due clic veloci non resta niente di bloccato. La regola del
+      documento (`::part(…)` con `var()` in `view-transition-name`) è la parte da guardare.
+- [ ] Safari e Firefox: nella lista della stessa pagina, «Move the last to the top» fa scorrere le righe; premuto più
+      volte di seguito, ripartono da dove si trovano. In un browser senza `moveBefore` una riga che contiene componenti
+      li ricrea quando si sposta, come prima.
+- [ ] Con il movimento ridotto del sistema attivo, righe e tavolozza cambiano subito, senza animazione.

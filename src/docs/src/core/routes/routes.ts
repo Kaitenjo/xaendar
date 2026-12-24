@@ -216,7 +216,7 @@ export const NAV: readonly NavSection[] = [
         page('directives/custom', 'CustomDirective attribute directive @@'),
         page('directives/structural', 'StructuralDirective shouldRender async *'),
         page('directives/conditional', 'conditional directive if switch'),
-        page('directives/animations', 'animation animate enter leave transition keyframes onLeave fade inert reduced motion'),
+        page('directives/animations', 'animation animate enter leave transition keyframes onLeave fade inert reduced motion move flip slide rows view transition shared element sharedElement'),
         page('directives/class', 'class ClassDirective ngClass classes object list set toggle'),
         page('directives/style', 'style StyleDirective ngStyle styles object unit custom property'),
         page('directives/inner-html', 'innerHTML InnerHtmlDirective html markdown sanitize sanitizeHtml trustHtml trusted types csp'),
