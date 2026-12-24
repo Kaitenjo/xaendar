@@ -209,6 +209,7 @@ describe('xaendarPlugin()', () => {
     expect(state.i18n).toBeUndefined();
     expect(plugin.generateBundle).toEqual({ order: 'post', handler: expect.any(Function) });
     expect(xaendarPlugin({ i18n: { locale: 'it' } }).generateBundle).toBeUndefined();
+    expect(xaendarPlugin({ ssr: { entry: 'src/entry-server' } }).generateBundle).toEqual({ order: 'post', handler: expect.any(Function) });
   });
 
   it('stores the i18n option as the options of the compiler extension @xaendar/i18n, none by default', () => {

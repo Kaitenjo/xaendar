@@ -48,6 +48,7 @@ const createComponent: NonNullable<_ComponentRuntime['createComponent']> = (_own
 export function _createServerRuntime(state: RenderOptions['state'], nonce?: string, page?: ServerPage): ServerRuntime {
   const runtime: ServerRuntime = {
     events: new Set(),
+    modules: new Set(),
     nonce,
     styles: { blocks: null },
     parent: new ServerDocument(page),

@@ -273,6 +273,19 @@
       }
     }
   },
+  "getEarlyHints": {
+    "summary": "Legge, dal template di un’applicazione, i file che ogni pagina carica, come header <code>Link</code> di una risposta <code>103 Early Hints</code>.",
+    "description": "<p>Sono i fogli di stile, gli script modulo e i preload (<code>preload</code>, <code>modulepreload</code>) del template, nel loro ordine, ognuno una volta. Quelli con un URL relativo restano fuori, perché un browser li risolve rispetto all’URL della richiesta e non al <code>&lt;base href&gt;</code>, e così i fogli di stile con un <code>media</code>. Il template è lo stesso per ogni richiesta: leggili una volta, all’avvio del server.</p>",
+    "members": {
+      "template": "<p>L’HTML del template, <code>index.html</code> una volta compilato.</p>"
+    },
+    "usage": {
+      "hints": {
+        "title": "Inviare gli early hints",
+        "body": "<p>Il browser carica i file mentre il server sta ancora renderizzando la pagina. Dietro un proxy che parla HTTP/2 o HTTP/3 con il browser e inoltra il <code>103</code>; altrove vengono ignorati, o presi male da un vecchio client.</p>"
+      }
+    }
+  },
   "writeRedirectPage": {
     "summary": "Scrive il documento che un host statico serve al posto di una pagina che reindirizza.",
     "description": "<p>Un host statico non ha una risposta propria per ogni pagina: il documento va subito all'URL con un meta <code>refresh</code>, indica ai motori di ricerca la pagina da indicizzare con un link canonical (e chiede di non indicizzare sé stesso), e offre un link da seguire. Non contiene script, quindi nessuna Content Security Policy lo blocca. <code>xd prerender</code> lo scrive per le pagine che reindirizzano.</p>"

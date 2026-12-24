@@ -3,7 +3,7 @@
 @import { DocsCalloutComponent } from '../../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../../ui/docs-code/docs-code.xd.component.ts'
 @import { SERVER_CONFIG } from '../../../reference/api/packages/router.snippets.ts'
-@import { SSR_VITE_CONFIG } from './deployment.snippets.ts'
+@import { EARLY_HINTS, SSR_VITE_CONFIG } from './deployment.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.tools.ssr.deployment.eyebrow') }
@@ -31,6 +31,14 @@
 <p @@htmlTranslation(key="pages.tools.ssr.deployment.production.p2") />
 <p @@htmlTranslation(key="pages.tools.ssr.deployment.production.p3") />
 <p @@htmlTranslation(key="pages.tools.ssr.deployment.production.p4") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.ssr.deployment.preload.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.ssr.deployment.preload.p1") />
+<p @@htmlTranslation(key="pages.tools.ssr.deployment.preload.p2") />
+<docs-code snippet="{EARLY_HINTS}" />
+<p @@htmlTranslation(key="pages.tools.ssr.deployment.preload.p3") />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.ssr.deployment.prerender.title') }

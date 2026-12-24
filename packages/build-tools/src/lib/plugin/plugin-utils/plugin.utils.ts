@@ -355,10 +355,12 @@ export function generateServerStyleModule(cssText: string | undefined): string {
  * @param styleModuleSpecifiers - The import specifiers of the compiled style modules (see
  *   {@link createStyleModuleSpecifier}), in the order the stylesheets are adopted: the styles of the project, then the
  *   ones of the component. Registered as one array, each module imported once per file.
+ * @param clientFiles - The URLs of the files the browser loads to hydrate the component, which the registration of the
+ *   server names (see `getClientModuleFiles`).
  * @throws When no class named `className` is found, or none of them has the static block applying
  *   its decorators — meaning the babel decorators plugin didn't run before xaendarPlugin().
  */
-export function injectTemplate(code: MagicString, sourceFile: SourceFile, moduleImports: Map<string, string>, className: string, templateModuleSpecifier: string, registration: RenderRegistration, styleModuleSpecifiers?: readonly string[]): void {
+export function injectTemplate(code: MagicString, sourceFile: SourceFile, moduleImports: Map<string, string>, className: string, templateModuleSpecifier: string, registration: RenderRegistration, styleModuleSpecifiers?: readonly string[], clientFiles?: readonly string[]): void {
   const classes = findClassesByName(sourceFile, className);
   if (!classes?.length) {
     throw `Could not find class "${className}" in the transpiled output.`;
@@ -375,7 +377,7 @@ export function injectTemplate(code: MagicString, sourceFile: SourceFile, module
   const first = !moduleImports.has(module);
   const renderLocal = insertModuleImport(code, moduleImports, 'render', `__${className}_${renderName}`, templateModuleSpecifier);
   const styleNames = styleModuleSpecifiers?.map((specifier, index) => insertModuleImport(code, moduleImports, styleExport, `__${className}_${styleExport}${index ? index : ''}`, specifier));
-  insertRenderRegistration(code, sourceFile, registrationBlock, define, renderLocal, styleNames);
+  insertRenderRegistration(code, sourceFile, registrationBlock, define, renderLocal, styleNames, clientFiles);
   if (first) {
     moduleImports.set(module, define);
     insertRequiredImports(code, define, module);
@@ -850,9 +852,11 @@ function insertModuleImport(s: MagicString, moduleImports: Map<string, string>, 
  * @param define - The runtime function registering them, `_defineRender` or `_defineServerRender`.
  * @param renderName - The local binding of the render function.
  * @param styleNames - The local bindings of the stylesheets, in their order, if the component has any.
+ * @param clientFiles - The URLs of the files the browser loads to hydrate the component, if known.
  */
-function insertRenderRegistration(s: MagicString, sourceFile: SourceFile, registrationBlock: ClassStaticBlockDeclaration, define: string, renderName: string, styleNames?: readonly string[]): void {
-  const args = `this, ${renderName}${styleNames?.length ? `, [${styleNames.join(', ')}]` : ''}`;
+function insertRenderRegistration(s: MagicString, sourceFile: SourceFile, registrationBlock: ClassStaticBlockDeclaration, define: string, renderName: string, styleNames?: readonly string[], clientFiles?: readonly string[]): void {
+  const styles = styleNames?.length ? `[${styleNames.join(', ')}]` : clientFiles && 'undefined';
+  const args = `this, ${renderName}${styles ? `, ${styles}` : ''}${clientFiles ? `, ${JSON.stringify(clientFiles)}` : ''}`;
 
   s.appendLeft(registrationBlock.getStart(sourceFile), `static { ${define}(${args}); }\n\n  `);
 }

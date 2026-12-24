@@ -142,7 +142,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     load: createLoadHook(state),
     transform: createTransformHook(state),
     transformIndexHtml: createTransformIndexHtmlHook(state),
-    generateBundle: options.i18n && !localeBuild ? { order: 'post', handler: createGenerateBundleHook(state) } : undefined,
+    generateBundle: options.ssr || options.i18n && !localeBuild ? { order: 'post', handler: createGenerateBundleHook(state) } : undefined,
     buildEnd: createBuildEndHook(state),
     watchChange: createWatchChangeHook(state),
     hotUpdate: createHotUpdateHook(state),

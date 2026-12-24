@@ -38,7 +38,7 @@ destroys).
 | 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ☑ |
 | 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☑ |
 | 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☑ |
-| 6 | [Streaming SSR](#6-streaming-ssr) | React (`renderToPipeableStream`), Vue, Angular (incremental hydration), Lit SSR (iterables) | P1 | ☐ |
+| 6 | [Streaming SSR](#6-streaming-ssr) | React (`renderToPipeableStream`), Vue, Angular (incremental hydration), Lit SSR (iterables) | P1 | ☑ |
 | 7 | [Devtools](#7-devtools) | React, Vue, Angular DevTools | P1 | ☑ |
 | 9 | [Signal utilities](#9-signal-utilities) | Angular (`linkedSignal`, `toSignal`), Vue (`watch`, `shallowRef`), Lit (`@lit-labs/signals`) | P2 | ☐ |
 | 10 | [Transitions: View Transitions and list animations](#10-transitions-view-transitions-and-list-animations) | Vue (`<Transition>`, `<TransitionGroup>`), Angular (`animate.enter`/`leave`), React (`<ViewTransition>`) | P2 | ☐ |
@@ -670,8 +670,9 @@ the document, for Node and for the Fetch API; the generated entry and servers an
 - The browser never loads a value the server is loading: an empty entry in the transfer state makes the resource wait
   for its part, and the end of the page makes it load what never came.
 - `renderPage` and `xd prerender` write whole pages.
-
-**Missing.** Preload of the modules a page needs, early hints.
+- The head preloads the modules of the components rendered, known from the build of the browser, but the ones of a
+  `@hydrate`. Early hints are a helper (`getEarlyHints`), never sent by the generated servers: they need HTTP/2 up to the
+  browser.
 
 ## 7. Devtools
 

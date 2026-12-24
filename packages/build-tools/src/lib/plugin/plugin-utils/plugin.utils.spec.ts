@@ -465,6 +465,17 @@ describe('injectTemplate()', () => {
     expect(result).not.toContain('_defineRender');
   });
 
+  it('names the files the browser hydrates the component with, after its stylesheets, if any', () => {
+    const register = (styles?: string[]) => {
+      const s = new MagicString(jsSource);
+      injectTemplate(s, createSourceFile('component.js', jsSource, ScriptTarget.Latest, true, ScriptKind.JS), new Map(), 'Foo', specifier, SERVER_STRATEGY.registration, styles, ['/assets/foo.js']);
+      return s.toString();
+    };
+
+    expect(register([styleSpecifier])).toContain('static { _defineServerRender(this, __Foo_render, [__Foo_css], ["/assets/foo.js"]); }');
+    expect(register()).toContain('static { _defineServerRender(this, __Foo_render, undefined, ["/assets/foo.js"]); }');
+  });
+
   it('registers both renders of a component in the specs of the browser, each package imported once per file, the render of the server under its own name', () => {
     const source = [
       'class Foo {',

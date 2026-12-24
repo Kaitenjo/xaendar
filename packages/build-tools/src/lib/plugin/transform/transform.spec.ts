@@ -645,7 +645,7 @@ describe('createTransformHook()', () => {
 
     expect(createStyleModuleSpecifier).not.toHaveBeenCalled();
     expect(registerStyleDependency).not.toHaveBeenCalled();
-    expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, undefined);
+    expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, undefined, undefined);
   });
 
   it('only type-checks the template, leaving the render function to the template module', async () => {
@@ -687,7 +687,7 @@ describe('createTransformHook()', () => {
     expect(compile).toHaveBeenCalledWith('template source', expect.objectContaining({ customElements: ['sl-*'], ssr: true, strictEvents: false, security: undefined }));
     expect(findWebComponentErrors).toHaveBeenCalledWith(expect.anything(), true, true, expect.anything());
     // A library shares its styles with its own stylesheets: the ones of the project never reach it
-    expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, undefined);
+    expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, undefined, undefined);
   });
 
   it('rejects in a library not rendering on the server what only the server reads, whatever the project does', async () => {
@@ -752,7 +752,7 @@ describe('createTransformHook()', () => {
     expect(registerStyleDependency).toHaveBeenCalledWith(expect.not.stringContaining('\\'), COMPONENT_PATH);
     expect(state.host.readFile).not.toHaveBeenCalledWith(stylePath);
     expect(ctx.addWatchFile).not.toHaveBeenCalledWith(stylePath);
-    expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, ['style-module']);
+    expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, ['style-module'], undefined);
   });
 
   it('imports the styles of the project before the ones of a component of the project, and none for a component without styleUrl', async () => {
@@ -764,7 +764,7 @@ describe('createTransformHook()', () => {
     await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     const folder = dirname(COMPONENT_PATH);
-    expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, [`style:${resolvePosixPath('/project', 'src/base.css')}`, `style:${resolvePosixPath(folder, './a.css')}`, `style:${resolvePosixPath(folder, './b.css')}`]);
+    expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, [`style:${resolvePosixPath('/project', 'src/base.css')}`, `style:${resolvePosixPath(folder, './a.css')}`, `style:${resolvePosixPath(folder, './b.css')}`], undefined);
   });
 
   it('injects the modules compiled for the server with the strategy of the server, type-checking nothing', async () => {
@@ -773,7 +773,7 @@ describe('createTransformHook()', () => {
 
     const result = await createTransformHook(createState()).call(createPluginContext('server'), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
-    expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', SERVER_STRATEGY.registration, ['style-module']);
+    expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', SERVER_STRATEGY.registration, ['style-module'], undefined);
     expect(compile).not.toHaveBeenCalled();
     expect(collectFileDiagnostics).not.toHaveBeenCalled();
     expect(registerRealFile).not.toHaveBeenCalled();
@@ -802,7 +802,7 @@ describe('createTransformHook()', () => {
       const templatePath = resolvePosixPath(dirname(COMPONENT_PATH), './foo.xd.component.html');
       const stylePaths = [resolvePosixPath('/project', 'src/base.css'), resolvePosixPath(dirname(COMPONENT_PATH), './foo.css')];
       expect(injectTemplate).toHaveBeenCalledTimes(2);
-      expect(injectTemplate).toHaveBeenNthCalledWith(1, expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', `template:${templatePath}:count:name`, CLIENT_STRATEGY.registration, stylePaths.map(path => `style:${path}`));
+      expect(injectTemplate).toHaveBeenNthCalledWith(1, expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', `template:${templatePath}:count:name`, CLIENT_STRATEGY.registration, stylePaths.map(path => `style:${path}`), undefined);
       expect(injectTemplate).toHaveBeenNthCalledWith(2, expect.anything(), expect.anything(), vi.mocked(injectTemplate).mock.calls[0][2], 'FooComponent', `template:${templatePath}:count:name:server`, SPEC_SERVER_REGISTRATION, stylePaths.map(path => `style:${path}:server`));
       // The browser type-checks the template once, as anywhere else
       expect(compile).toHaveBeenCalledOnce();
@@ -843,7 +843,7 @@ describe('createTransformHook()', () => {
 
       await createTransformHook({ ...createState(), ssr: { entry: '/src/entry-server.ts' }, specServerRender: true }).call(createPluginContext('server'), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
-      expect(injectTemplate).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', expect.not.stringMatching(/:server$/), SERVER_STRATEGY.registration, undefined);
+      expect(injectTemplate).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', expect.not.stringMatching(/:server$/), SERVER_STRATEGY.registration, undefined, undefined);
     });
   });
 
@@ -1094,8 +1094,8 @@ describe('createTransformHook()', () => {
 
     const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
-    expect(injectTemplate).toHaveBeenNthCalledWith(1, expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, undefined);
-    expect(injectTemplate).toHaveBeenNthCalledWith(2, expect.anything(), expect.anything(), expect.any(Map), 'BarComponent', 'template-module', CLIENT_STRATEGY.registration, undefined);
+    expect(injectTemplate).toHaveBeenNthCalledWith(1, expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, undefined, undefined);
+    expect(injectTemplate).toHaveBeenNthCalledWith(2, expect.anything(), expect.anything(), expect.any(Map), 'BarComponent', 'template-module', CLIENT_STRATEGY.registration, undefined, undefined);
     expect(vi.mocked(injectTemplate).mock.calls[0][2]).toBe(vi.mocked(injectTemplate).mock.calls[1][2]);
     expect(result).toEqual({ code: 'original code', map: expect.anything() });
   });

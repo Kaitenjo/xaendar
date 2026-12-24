@@ -287,22 +287,20 @@ describe('renderToStream()', () => {
     expect(await readAll(deep.stream!)).toEqual([]);
 
     // Its error too
-    const failing = Promise.withResolvers<string>();
-    class Failing extends CustomElement {
-      public readonly text = resource(() => 1, () => failing.promise, { owner: this, key: 'text' });
-
-      public check(): string {
-        throw new Error('refused');
-      }
-    }
+    const failing = Promise.withResolvers<never>();
+    class Failing extends CustomElement { }
     class Broken extends Deep { }
-    await define('failing', Failing, '<p>{ check() }</p>', ['text']);
+    customElements.define(tag('failing'), Failing);
+    // As an asynchronous structural directive, which fails once the page is over
+    _defineServerRender(Failing, out => {
+      out.push(failing.promise);
+    });
     await define('broken', Broken, `@await (user) {<${tag('failing')}></${tag('failing')}>}`, ['user'], [tag('failing')]);
     const third = new AbortController();
     const broken = await renderToStream(Broken, undefined, { signal: third.signal });
     await new Promise(resolve => setTimeout(resolve, 5));
     third.abort();
-    failing.resolve('Text');
+    failing.reject(new Error('refused'));
     expect(await readAll(broken.stream!)).toEqual([]);
     await new Promise(resolve => setTimeout(resolve, 5));
     expect(console.error).not.toHaveBeenCalled();

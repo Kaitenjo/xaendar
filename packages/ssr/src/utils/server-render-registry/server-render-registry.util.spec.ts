@@ -36,4 +36,13 @@ describe('server render registry', () => {
     expect(_getServerRender(Layered)).toEqual({ render, css: 'a{}\nb{}' });
     expect(_getServerRender(Bare)).toEqual({ render });
   });
+
+  it('keeps the files the browser hydrates the component with', () => {
+    class Page { }
+    const render = () => undefined;
+
+    _defineServerRender(Page, render, undefined, ['/page.js']);
+
+    expect(_getServerRender(Page)).toEqual({ render, modules: ['/page.js'] });
+  });
 });

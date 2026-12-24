@@ -83,6 +83,11 @@ export type ServerRuntime = _ComponentRuntime & {
    */
   readonly events: Set<string>;
   /**
+   * The URLs of the modules the browser needs to hydrate the components of the page, collected while they render: the
+   * head of the page preloads them. Not the ones of the content of a `@hydrate`, loaded once a trigger fires.
+   */
+  readonly modules: Set<string>;
+  /**
    * The nonce of the `Content-Security-Policy` of the response, written on the script of the event contract and on the
    * `<style>` elements of the page, if any.
    */

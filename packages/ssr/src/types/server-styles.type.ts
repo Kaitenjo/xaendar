@@ -14,4 +14,10 @@ export type ServerStyles = {
    * rule (`3.0`): the part joins a shadow root holding rules of its own. `undefined` for a tree.
    */
   readonly part?: number;
+  /**
+   * Whether the elements are the content of a `@hydrate`, which the browser leaves as it is until a trigger fires: the
+   * page preloads none of the modules it needs (see `ServerRuntime.modules`). The parts of the content rendered later,
+   * and the shadow roots in it, keep it, since each one renders with these styles.
+   */
+  readonly inert?: boolean;
 };

@@ -1,3 +1,4 @@
+import { EARLY_HINTS } from '../../../tools/ssr/deployment/deployment.snippets';
 import { STREAM_SERVER } from '../../../tools/ssr/streaming/streaming.snippets';
 import type { ApiPackage } from '../api.data';
 import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, MATCH_LOCALE, NEGOTIATE_LOCALE, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
@@ -277,6 +278,16 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       signature: 'function streamPageTemplate(template: string, outlet: string, page: RenderedPage): ReadableStream<Uint8Array<ArrayBuffer>>',
       usage: [{ key: 'serving', snippets: [STREAM_SERVER] }],
       guides: ['tools/ssr/streaming', 'tools/ssr/deployment']
+    },
+    {
+      name: 'getEarlyHints',
+      kind: 'function',
+      signature: 'function getEarlyHints(template: string): string[]',
+      members: [
+        { name: 'template', group: 'parameters', signature: 'template: string' }
+      ],
+      usage: [{ key: 'hints', snippets: [EARLY_HINTS] }],
+      guides: ['tools/ssr/deployment']
     },
     {
       name: 'writeRedirectPage',

@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "ssr",
+    "build-tools"
+  ],
+  "en": "A page rendered on the server preloads the modules of the components it shows, so the browser loads them all at once instead of discovering them one after the other. The components inside a `@hydrate` are left out until their trigger fires.",
+  "it": "Una pagina renderizzata sul server precarica i moduli dei componenti che mostra, così il browser li carica tutti insieme invece di scoprirli uno dopo l'altro. I componenti dentro un `@hydrate` restano fuori finché non scatta il loro trigger."
+}

@@ -273,6 +273,19 @@
       }
     }
   },
+  "getEarlyHints": {
+    "summary": "Reads, from the template of an application, the files every page loads, as the <code>Link</code> headers of an answer <code>103 Early Hints</code>.",
+    "description": "<p>They are the style sheets, the module scripts and the preloads (<code>preload</code>, <code>modulepreload</code>) of the template, in their order, each once. The ones with a relative URL are left out, since a browser resolves them against the URL of the request and not against the <code>&lt;base href&gt;</code>, and so are the style sheets with a <code>media</code>. The template is the same for every request: read them once, as the server starts.</p>",
+    "members": {
+      "template": "<p>The HTML of the template, <code>index.html</code> once built.</p>"
+    },
+    "usage": {
+      "hints": {
+        "title": "Sending early hints",
+        "body": "<p>The browser loads the files while the server still renders the page. Behind a proxy that speaks HTTP/2 or HTTP/3 with the browser and passes the <code>103</code> on; elsewhere they are ignored, or taken badly by an old client.</p>"
+      }
+    }
+  },
   "writeRedirectPage": {
     "summary": "Writes the document a static host serves in place of a page redirecting.",
     "description": "<p>A static host has no response of its own for a page: the document goes to the URL at once by a <code>refresh</code> meta element, tells the search engines the page to index by a canonical link (and not to index itself), and gives a link to follow. It holds no script, so no Content Security Policy blocks it. <code>xd prerender</code> writes it for the pages redirecting.</p>"

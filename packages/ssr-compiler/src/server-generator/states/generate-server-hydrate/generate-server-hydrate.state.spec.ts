@@ -12,7 +12,7 @@ describe('generateServerHydrate', () => {
 
     expect(pieces).toEqual([
       { html: '<!--xd-h-->' },
-      { statement: 'ul0__hydrate2.call(this, out, context);' },
+      { statement: '_ssrHydrate(out, context, ul0__hydrate2);' },
       { html: '<!--/xd-h-->' }
     ]);
     expect([...functionsToProcess!.keys()]).toEqual(['ul0__hydrate2']);
@@ -24,7 +24,7 @@ describe('generateServerHydrate', () => {
 
     const { pieces, functionsToProcess } = generateServerHydrate(node, { id: 'ul0', tag: 'ul', end: true }, '2', new GeneratorContext(cache), undefined, true);
 
-    expect(pieces).toEqual([{ html: '<!--xd-h-->' }, { statement: 'ul0__hydrate2.call(this, out, context);' }]);
+    expect(pieces).toEqual([{ html: '<!--xd-h-->' }, { statement: '_ssrHydrate(out, context, ul0__hydrate2);' }]);
     expect(functionsToProcess!.get('ul0__hydrate2')!.fn.parent).toEqual({ id: 'ul0__hydrate2', tag: 'ul', end: true });
   });
 });

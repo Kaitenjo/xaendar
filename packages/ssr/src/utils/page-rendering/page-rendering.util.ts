@@ -12,6 +12,7 @@ import { readBuildLocale } from '../build-locale/build-locale.util';
 import { _writeEventContract } from '../event-contract/event-contract.util';
 import { flatten } from '../flatten/flatten.util';
 import { disposeInjectors, startInjector } from '../injector-start/injector-start.util';
+import { addModulePreloads } from '../module-preloads/module-preloads.util';
 import { runInLocale, toPageLocale } from '../page-locale/page-locale.util';
 import { streamParts } from '../page-stream/page-stream.util';
 import { writeResourceState, writeStateScript } from '../resource-state/resource-state.util';
@@ -72,7 +73,7 @@ async function renderRequest<Component extends CustomElement>(component: Constru
     const written = writePage(component, inputs, state, nonce, runtime, page, signal, finish);
     const result = await (signal ? untilAborted(written, signal) : written);
     ({ stream } = result);
-    return { html: result.html, status: page.status ?? 200, location: page.location, headers: page.headers, title: page.title, lang: page.lang, dir: page.dir, links: page.links, meta: page.meta, jsonLd: page.jsonLd, ...stream && { stream } };
+    return { html: result.html, status: page.status ?? 200, location: page.location, headers: page.headers, title: page.title, lang: page.lang, dir: page.dir, links: addModulePreloads(page.links, runtime.modules), meta: page.meta, jsonLd: page.jsonLd, ...stream && { stream } };
   } finally {
     // Else once its last part is sent
     stream || finish();

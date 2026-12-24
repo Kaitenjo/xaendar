@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { getClientModuleFiles } from '../../registry/client-module-registry/client-module-registry';
 import { createGenerateBundleHook } from './generate-bundle';
 
 /**
@@ -42,5 +43,19 @@ describe('createGenerateBundleHook()', () => {
 
   it('leaves the page alone when the URLs do not tell the locale', () => {
     expect(run(undefined)).toEqual({ files: ['assets/index-x.js', 'assets/messages-ar-x.js', 'assets/style.css', 'index.html'], emitted: [] });
+  });
+
+  it('keeps the files of the modules of the browser for the build of the server, only with the rendering on the server', () => {
+    const generate = (state: object, consumer: string, fileName: string) => {
+      const bundle = { [fileName]: { type: 'chunk', fileName, imports: [], dynamicImports: [], isEntry: false, modules: { '/src/page.ts': { code: 'page' } } } };
+      const hook = createGenerateBundleHook(state as XaendarPluginState) as unknown as (this: object, options: object, bundle: object) => void;
+      hook.call({ environment: { config: { base: '/app/', consumer } } }, {}, bundle);
+      return getClientModuleFiles('/src/page.ts');
+    };
+    const ssr = { entry: 'src/entry-server' };
+
+    expect(generate({}, 'client', 'a.js')).toBeUndefined();
+    expect(generate({ ssr }, 'client', 'b.js')).toEqual(['/app/b.js']);
+    expect(generate({ ssr }, 'server', 'c.js')).toEqual(['/app/b.js']);
   });
 });

@@ -12,4 +12,9 @@ export type ServerRenderDefinition = {
    * The CSS of the stylesheet of the component, written in a `<style>` of its shadow root, if it declares any style.
    */
   readonly css?: string;
+  /**
+   * The URLs of the files the browser loads to hydrate the component, as the build of the browser named them, if the
+   * pages do not load them all by themselves.
+   */
+  readonly modules?: readonly string[];
 };

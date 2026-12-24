@@ -414,6 +414,7 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
  */
 export function _renderComponent<Component extends CustomElement>(out: ServerOutput, tagName: string, is: string | undefined, Component: Constructor<Component>, definition: ServerRenderDefinition | undefined, bind: Function<[element: Component], string | undefined>, scope?: ElementScope): Component {
   const submits = collectEvents(Component, definition);
+  definition?.modules && collectModules(definition.modules);
   const element = scope ? constructInRegistry(Component, scope.registry) : new Component();
   placeInTree(element, (_getComponentRuntime() as Partial<ServerRuntime>).parent ?? null);
 
@@ -448,6 +449,21 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
   // A page over (failed, aborted) writes nothing: the component is not connected after its providers were disposed of
   out.push(Promise.resolve(waiting).then(() => (runtime as Partial<ServerRuntime>).ended ? [] : renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => connectComponent(output, tagName, Component, definition, element, serializedInputs, scope !== undefined))))));
   return element;
+}
+
+/**
+ * Collects the modules the browser needs to hydrate a component, for the head of the page, unless the component is in the
+ * content of a `@hydrate` (see `ServerRuntime.modules`).
+ *
+ * @param modules - The URLs of the modules.
+ */
+function collectModules(modules: readonly string[]): void {
+  const runtime = _getComponentRuntime() as Partial<ServerRuntime>;
+  if (runtime.modules && !runtime.styles!.inert) {
+    for (let i = 0; i < modules.length; i++) {
+      runtime.modules.add(modules[i]);
+    }
+  }
 }
 
 /**
@@ -569,7 +585,7 @@ function renderShadowRoot(out: ServerOutput, element: CustomElement, definition:
   }
 
   // Written in its place once the template is rendered, with the rules of its elements
-  const styles: ServerStyles = { blocks: null };
+  const styles: ServerStyles = { blocks: null, inert: runtime.styles.inert };
   const slot = out.push('') - 1;
   _renderInTree(styles, element.shadowRoot as unknown as ServerShadowRoot, () => definition.render.call(element, out));
   out[slot] = writeShadowStyles(out.slice(slot + 1), styles, nonce);

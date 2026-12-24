@@ -49,6 +49,11 @@ Runtime of the server rendering: `renderPage` (`RenderedPage` of `@xaendar/commo
 - A page redirecting streams nothing. The status, the headers and the head are read before the first part.
 - Specs: `render-to-stream.spec.ts` (what is written) and `hydration/streaming.spec.ts` (both generators in happy-dom: `document.readyState` mocked as `loading`, `createSwap` called by hand since the scripts of the HTML do not run). Never tested in happy-dom alone: a change is tried in Chromium too, hydrating before, amid and after the parts.
 
+## Modules of a page
+
+- `_defineServerRender(class, render, css?, modules?)`: `modules` are the URLs of the files of the browser's build a component needs, which `build-tools` writes (`client-module-registry`). `_renderComponent` collects them (`collectModules`) into `ServerRuntime.modules`, and `renderPage` adds them to `page.links` as `modulepreload` (`utils/module-preloads`), once the page is written: the ones of a later part come after the head, and are not sent.
+- `_ssrHydrate` renders the content of a `@hydrate` with the styles of its tree marked `inert` (the same map of rules, the object another): nothing in it is collected. `ServerStyles` holds the flag because every part rendered later already captures its styles, and each shadow root takes it from the tree around.
+
 ## Inline styles
 
 No `style` attribute is written in a page: `writeStartTag` moves it into a rule of the current tree's `ServerStyles` (`ServerRuntime.styles`: the shadow root rendering, swapped by `_renderInTree`; for the page around the root, written before it), the element holding `data-xd-style="<index>"`; equal blocks share a rule. Outside a page (helpers called by themselves) no runtime has `styles`: the attribute stays.
