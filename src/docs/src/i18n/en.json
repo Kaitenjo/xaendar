@@ -155,6 +155,7 @@
       "directives/inner-html": "Inner HTML",
       "directives/component-outlet": "Component outlet",
       "directives/portal": "Portals and overlays",
+      "directives/virtual-rows": "Long lists",
       "directives/focus": "Focus management",
       "dependency-injection/overview": "Overview",
       "dependency-injection/providers": "Providers",
@@ -1800,8 +1801,17 @@
           "title": "Above the page, without moving anything",
           "p1": "An element with the <code>popover</code> attribute, opened by a button with <code>popovertarget</code> or by <code>showPopover()</code>, and a <code>&lt;dialog&gt;</code> opened with <code>showModal()</code>, go into the <em>top layer</em>: above everything, whatever the <code>overflow</code> and the <code>z-index</code> of the elements holding them. They stay where the template renders them, in the shadow root of the component: its rules, its bindings and its listeners work as usual, and the server renders them in their place.",
           "example1": "A menu opened from a box that clips its content",
-          "p2": "The menu is a popover inside a box with <code>overflow: hidden</code>: open, it is not clipped. <code>popover=\"auto\"</code>, the default, closes it on Escape and on a click outside, and the buttons inside it close it with <code>popovertargetaction=\"hide\"</code>.",
-          "p3": "<em>Anchor positioning</em> places it below its button with CSS only: the button declares <code>anchor-name: --actions</code>, the menu <code>position-anchor: --actions</code> with <code>top: anchor(bottom)</code>. Chromium browsers and Safari 26 support it; elsewhere the popover still opens above the page, placed by its own CSS. For a toast or a notification added by code, <code>createComponent</code> with <code>target: document.body</code> mounts a component anywhere, bound to the life of the component creating it."
+          "p2": "The menu is a popover inside a box with <code>overflow: hidden</code>: open, it is not clipped. <code>popover=\"auto\"</code>, the default, closes it on Escape and on a click outside, and the buttons inside it close it with <code>popovertargetaction=\"hide\"</code>. A tooltip is the same with <code>popover=\"hint\"</code>, which leaves an open menu open.",
+          "p3": "<em>Anchor positioning</em> places it with CSS only. The button opening a popover is already its anchor: <code>position-area: block-end span-inline-end</code> puts the menu below it, aligned with its start, and <code>position-try-fallbacks: flip-block</code> above it when there is no room below. Current browsers all support it; in an older one the popover still opens above the page, placed by its own CSS. For a toast or a notification added by code, <code>createComponent</code> with <code>target: document.body</code> mounts a component anywhere, bound to the life of the component creating it."
+        },
+        "dialog": {
+          "title": "A dialog that answers: openDialog",
+          "p1": "A <code>&lt;dialog&gt;</code> written in the template is enough when the component showing it also handles it. To ask something from the code and wait for the answer, <code>openDialog</code> of <code>@xaendar/directives</code> shows a component in a modal <code>&lt;dialog&gt;</code> and gives a promise of its answer: the value the component dispatches with its <code>closed</code> event, with its type.",
+          "example1": "A dialog asking to confirm",
+          "li1": "Closed by the user, with Escape or, with <code>closedBy: 'any'</code>, a click outside, it answers <code>undefined</code>. With <code>closedBy: 'none'</code> only the component closes it.",
+          "li2": "The options are the ones of <a href=\"/en/components/dynamic-creation\"><code>createComponent</code></a>, without the target: <code>properties</code>, <code>events</code>, <code>directives</code>. Destroying the <code>owner</code> closes the dialog, without an answer.",
+          "li3": "<code>label</code> is the name the screen readers give the dialog, <code>dialogClass</code> its class.",
+          "p2": "The browser keeps the focus inside the dialog, makes the rest of the page inert and gives the focus back to the button. The dialog is at the end of the body, so the stylesheet of the document styles it; a transition of its exit is waited for before it is removed."
         },
         "portal": {
           "title": "Rendering a part elsewhere: @@portal",
@@ -1841,10 +1851,12 @@
           "td2": "Above the page in the top layer, closed on Escape and outside clicks, without moving.",
           "td3": "<code>&lt;dialog&gt;</code>, <code>showModal()</code>",
           "td4": "A modal in the top layer, with the rest of the page inert.",
-          "td5": "<code>anchor-name</code>, <code>position-anchor</code>",
-          "td6": "Places a popover next to its anchor with CSS.",
+          "td5": "<code>position-area</code>, <code>position-try-fallbacks</code>",
+          "td6": "Places a popover next to the button opening it with CSS.",
           "td7": "<code>@@portal</code>, <code>@@portal(target=\"#id\")</code>",
-          "td8": "Renders the element at the end of the body, or of a target, keeping its template and its styles."
+          "td8": "Renders the element at the end of the body, or of a target, keeping its template and its styles.",
+          "td9": "<code>openDialog(Component, { owner: this })</code>",
+          "td10": "Shows a component in a modal and waits for its answer."
         }
       },
       "focus": {
@@ -1906,6 +1918,72 @@
           "td6": "A native modal: keeps the focus and makes the rest of the page inert.",
           "td7": "<code>rovingFocusHarness</code>, <code>focusTrapHarness</code> of <code>@xaendar/directives/testing</code>",
           "td8": "Read and drive the group or the trap in a spec, as the user does."
+        }
+      },
+      "virtualRows": {
+        "eyebrow": "Directives",
+        "title": "Long lists",
+        "lead": "A list of a hundred thousand rows makes the browser create a hundred thousand elements, though a screen shows twenty. <code>virtualRows</code> and <code>@@virtualRows</code> of <code>@xaendar/directives</code> render only the rows in view and a few around them, and keep the room of the others, so that the scrollbar is the one of the whole list.",
+        "fixed": {
+          "title": "Rows all alike",
+          "p1": "<code>virtualRows</code>, in the component, takes the items and the height of a row. The template applies <code>@@virtualRows</code> to the element holding the rows, and its <code>@for</code> goes over <code>rows()</code>, the items in view, instead of the whole list.",
+          "example1": "A hundred thousand people",
+          "li1": "<code>size</code> is the height of a row in pixels, the gap after it included: give it in the stylesheet too.",
+          "li2": "What scrolls is the element itself, as here, the nearest one around it with <code>overflow</code>, or the page: nothing has to be told.",
+          "li3": "<code>rows.scrollTo(index)</code> goes to any row, rendered or not. Its options are the ones of <code>scrollIntoView</code>: <code>block</code> (<code>start</code>, <code>center</code>, <code>end</code>, <code>nearest</code>) and <code>behavior</code>.",
+          "li4": "<code>rows.start()</code> is the position of the first row rendered and <code>rows.total()</code> the number of the items: with them <code>aria-posinset</code> and <code>aria-setsize</code> tell a screen reader where a row is in the whole list.",
+          "p2": "The items can change at any time: filtering, sorting and adding write the signal, as for any list. When items are added or removed above the rows in view, those rows stay where they are."
+        },
+        "measured": {
+          "title": "Rows of different heights",
+          "p1": "With <code>measure: true</code>, <code>size</code> is the height expected of a row not shown yet: each one is measured as it is shown, and again when it changes, as an image that loads or a text that wraps. The rows in view do not move while the ones above them turn out higher or lower.",
+          "example1": "A log opened at its last message",
+          "p2": "<code>scrollTo</code> can be called before the list is shown, which opens it at that row, and right after adding an item, before it is rendered. The row stays where it was brought while the ones around it change height, as images that load, until the user scrolls: a chat stays at its last message.",
+          "p3": "The heights are kept by item. When a reload replaces the items by new objects, <code>track</code> says which one is which, with the key of the <code>@for</code>: <code>track: message =&gt; message.id</code>."
+        },
+        "options": {
+          "title": "Options",
+          "li1": "<code>size</code>: the height of a row, exact or expected.",
+          "li2": "<code>measure</code>: whether the rows have different heights. <code>false</code> by default, which costs nothing to measure.",
+          "li3": "<code>track</code>: the key of an item, by default the item itself.",
+          "li4": "<code>overscan</code>: the rows rendered above and below the ones in view, 5 by default. More of them leave less blank on a fast scroll.",
+          "li5": "<code>initial</code>: the rows rendered before the list is laid out, 20 by default. They are the ones the server writes."
+        },
+        "table": {
+          "title": "Tables",
+          "p1": "In a table the element holding the rows is the <code>&lt;tbody&gt;</code>. The columns take the width of the rows in view: <code>table-layout: fixed</code> keeps them still while scrolling.",
+          "p2": "<code>aria-rowcount</code> and <code>aria-rowindex</code> count every row of the table, the one of the header included."
+        },
+        "css": {
+          "title": "When CSS is enough",
+          "p1": "Up to several hundred rows, or a couple of thousand simple ones, the page can hold them all: <code>content-visibility: auto</code> makes the browser skip the layout and the paint of the ones out of view. The search of the browser still finds them, and there is nothing to import. Use <code>virtualRows</code> when creating the rows is what takes long."
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "callout1": {
+            "heading": "The search of the browser",
+            "body": "The rows out of view are not in the page: <kbd>Ctrl</kbd>+<kbd>F</kbd> does not find them, nor does printing show them. Offer a search over the items."
+          },
+          "callout2": {
+            "heading": "The state of a row",
+            "body": "A row going out of view is destroyed, and created again when it is back: what it has to remember, such as a field being written, belongs to the item. A row holding the focus gives it to the list."
+          },
+          "callout3": {
+            "heading": "Animations of the rows",
+            "body": "<code>enter</code> and <code>leave</code> of <code>@@animation</code> on the rows would run at each scroll: keep them for lists rendered whole."
+          },
+          "callout4": {
+            "heading": "One element per row",
+            "body": "The element holds only the rows, one element for each item, one under the other. Its <code>::before</code> and <code>::after</code> keep the room of the others, so the stylesheet cannot use them. Grids of cards and horizontal lists are not covered."
+          },
+          "callout5": {
+            "heading": "On the server",
+            "body": "The server writes the first rows, without the room of the others: the scrollbar takes its size once the page is hydrated."
+          },
+          "callout6": {
+            "heading": "Millions of rows",
+            "body": "Browsers limit how high an element can be, Firefox to about 17 million pixels: over 400,000 rows of 40 pixels the last ones cannot be reached there. Split such a list into pages."
+          }
         }
       }
     },
@@ -2652,7 +2730,7 @@
         "anInventory": {
           "title": "An inventory",
           "example1": "Add, remove, edit, filter, sort",
-          "p1": "<code>items</code> is never mutated: adding, inserting and removing all write a new array, as signals compare values with <code>Object.is</code>, explained in <a href=\"/en/signals/overview\">Signals</a>. The <code>@for</code> tracks <code>item.id</code>: when the array changes, the rows of the items still present are kept and moved, and only the new ones are created. Insert an item at random, or sort the list: the existing rows move, untouched.",
+          "p1": "<code>items</code> is never mutated: adding, inserting and removing all write a new array, as signals compare values with <code>Object.is</code>, explained in <a href=\"/en/signals/overview\">Signals</a>. The <code>@for</code> tracks <code>item.id</code>: when the array changes, the rows of the items still present are kept and moved, and only the new ones are created. Insert an item at random, or sort the list: the existing rows move, untouched. With thousands of items, <a href=\"/en/directives/virtual-rows\">Long lists</a> renders only the rows in view.",
           "p2": "<code>visible</code> filters and sorts the items in a computed signal, and the template only renders it; the original order stays in <code>items</code>. The ids come from a counter and are never reused, so the keys stay unique even after removals.",
           "p3": "The quantity of each item is a signal of its own. The <strong>+</strong> and <strong>−</strong> buttons update it in place: the array does not change, no row is touched, and only the cell and the total, a computed signal reading every quantity, are written.",
           "p4": "The form is read with <code>FormData</code> and cleared with <code>form.reset()</code>: the field has no bound value, so restoring its initial value empties it, with no directive needed. See <a href=\"/en/patterns/forms\">Forms</a> for fields driven by the state."

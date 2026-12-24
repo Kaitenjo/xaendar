@@ -21,7 +21,7 @@ true: tick an item, or update its notes, in the same branch that implements it.
 So that no session proposes it again: components and directives (host directives, structural directives, scoped
 registries, customized built-ins), signals (TC39 polyfill, `computed` writable, models, queries), a compiled template
 language (`@if`, `@for` with `track`, `@switch`, `@let`, `@defer`, `@try`, reusable templates, `@import lazy`), DI
-(`@xaendar/di`), forms (`FormAssociatedDirective`, `FormFieldDirective`, validators), directives (`@@animation`, `@@sharedElement`,
+(`@xaendar/di`), forms (`FormAssociatedDirective`, `FormFieldDirective`, validators), directives (`@@animation`, `@@sharedElement`, `@@virtualRows`, `openDialog`,
 `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`), SSR with
 hydration (delayed, progressive, islands, event replay, transfer state, `@client`, static components), prerendering,
 the Vite plugin with HMR, `buildLibrary` (with JSX/Vue element types and its own manifest), the `xd` CLI, the language
@@ -42,7 +42,7 @@ destroys).
 | 7 | [Devtools](#7-devtools) | React, Vue, Angular DevTools | P1 | ☑ |
 | 9 | [Signal utilities](#9-signal-utilities) | Angular (`linkedSignal`, `toSignal`), Vue (`watch`, `shallowRef`), Lit (`@lit-labs/signals`) | P2 | ☑ |
 | 10 | [Transitions: View Transitions and list animations](#10-transitions-view-transitions-and-list-animations) | Vue (`<Transition>`, `<TransitionGroup>`), Angular (`animate.enter`/`leave`), React (`<ViewTransition>`) | P2 | ☑ |
-| 11 | [Component dev kit: overlay, virtual scroll, drag and drop](#11-component-dev-kit-overlay-virtual-scroll-drag-and-drop) | Angular CDK, Lit (`@lit-labs/virtualizer`), FAST | P2 | ☐ |
+| 11 | [Component dev kit: overlays and virtual lists](#11-component-dev-kit-overlays-and-virtual-lists) | Angular CDK, Lit (`@lit-labs/virtualizer`), FAST | P2 | ☑ |
 | 12 | [Design tokens and theming](#12-design-tokens-and-theming) | FAST (`DesignToken`), Stencil/Lit (CSS parts and properties) | P2 | ☐ |
 | 13 | [Keep-alive of views](#13-keep-alive-of-views) | Vue (`<KeepAlive>`), Angular (`RouteReuseStrategy`), React (`<Activity>`) | P3 | ☐ |
 | 14 | [Server functions and full-stack meta-framework](#14-server-functions-and-full-stack-meta-framework) | React (Server Functions, Next.js), Vue (Nuxt), Angular (Analog), Lit/Stencil (none) | P3 | ☐ |
@@ -731,14 +731,16 @@ real browsers (Chrome; Firefox only through the linter of its add-ons).
 
 **Left out.** Animating the size of the rows, and the elements beside an `@if` that takes or leaves room.
 
-## 11. Component dev kit: overlay, virtual scroll, drag and drop
+## 11. Component dev kit: overlays and virtual lists
 
-**Today.** `@@portal`, `@@focusTrap`, `@@rovingFocus`.
+**Done.** `virtualRows` with `@@virtualRows` (fixed and measured rows, tables, `scrollTo`, the first rows from the server)
+and `openDialog` (a component in a modal `<dialog>`, answering with its `closed` event), in `@xaendar/directives` beside
+`@@portal`, `@@focusTrap` and `@@rovingFocus`: no package of its own. Menus and tooltips are the platform's, `popover` with
+CSS anchor positioning: the Portals and overlays page explains it.
 
-**Missing.** Overlay positioning on the Popover API and CSS anchor positioning (with fallback), a dialog service,
-virtual scrolling of `@for` (fixed and measured row heights, SSR of the first window), drag and drop with keyboard
-support, `@@clickOutside`, live announcer (`aria-live`), media-query and resize signals, a11y utilities. A
-`@xaendar/cdk` package, unstyled.
+**Left out.** Drag and drop, dropped by the owner. A directive placing overlays and `@@clickOutside`, which the platform
+covers in every current browser. Signals of media queries, made with `fromExternal`. Virtual grids of cards and
+horizontal lists.
 
 ## 12. Design tokens and theming
 

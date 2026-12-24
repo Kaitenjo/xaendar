@@ -141,3 +141,15 @@ Il percorso è coperto a pezzi (spec di http, di `resource()` e di `renderToStri
       volte di seguito, ripartono da dove si trovano. In un browser senza `moveBefore` una riga che contiene componenti
       li ricrea quando si sposta, come prima.
 - [ ] Con il movimento ridotto del sistema attivo, righe e tavolozza cambiano subito, senza animazione.
+
+## 12. Liste lunghe e dialoghi: item 11 della roadmap
+
+- [ ] Safari e Firefox (qui provato solo Chromium): nella pagina Long lists, scorrendo in fretta e con la barra non restano
+      vuoti e le righe non saltano, anche nel registro con altezze diverse risalendo piano; «Go to» porta alla riga
+      giusta; il registro si apre sull'ultimo messaggio.
+- [ ] iPhone e iPad: nel registro, risalendo con lo scorrimento per inerzia, le righe misurate non interrompono
+      l'inerzia né saltano (la correzione avviene con `scrollBy` durante lo scorrimento).
+- [ ] VoiceOver o NVDA: la lista annuncia la posizione di una riga sul totale (`aria-posinset`, `aria-setsize`).
+- [ ] Safari e Firefox: nella pagina Portals and overlays, il menu si apre sotto il suo bottone, e sopra quando sotto non
+      c'è posto; il dialogo di conferma si chiude con Esc e, dove `closedby` è supportato, con un click fuori, e il focus
+      torna al bottone.

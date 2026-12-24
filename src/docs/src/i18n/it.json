@@ -155,6 +155,7 @@
       "directives/inner-html": "Inner HTML",
       "directives/component-outlet": "Component outlet",
       "directives/portal": "Portali e overlay",
+      "directives/virtual-rows": "Liste lunghe",
       "directives/focus": "Gestione del focus",
       "dependency-injection/overview": "Panoramica",
       "dependency-injection/providers": "Provider",
@@ -1800,8 +1801,17 @@
           "title": "Sopra la pagina, senza spostare nulla",
           "p1": "Un elemento con l'attributo <code>popover</code>, aperto da un bottone con <code>popovertarget</code> o da <code>showPopover()</code>, e un <code>&lt;dialog&gt;</code> aperto con <code>showModal()</code>, vanno nel <em>top layer</em>: sopra tutto, qualunque siano <code>overflow</code> e <code>z-index</code> degli elementi che li contengono. Restano dove il template li renderizza, nello shadow root del componente: le sue regole, i suoi binding e i suoi listener funzionano come sempre, e il server li renderizza al loro posto.",
           "example1": "Un menu aperto da un contenitore che taglia il contenuto",
-          "p2": "Il menu è un popover dentro un contenitore con <code>overflow: hidden</code>: aperto, non viene tagliato. <code>popover=\"auto\"</code>, il valore predefinito, lo chiude con Esc e con un click fuori, e i bottoni al suo interno lo chiudono con <code>popovertargetaction=\"hide\"</code>.",
-          "p3": "L'<em>anchor positioning</em> lo posiziona sotto il suo bottone solo con il CSS: il bottone dichiara <code>anchor-name: --actions</code>, il menu <code>position-anchor: --actions</code> con <code>top: anchor(bottom)</code>. Lo supportano i browser Chromium e Safari 26; altrove il popover si apre comunque sopra la pagina, posizionato dal suo CSS. Per un toast o una notifica aggiunti da codice, <code>createComponent</code> con <code>target: document.body</code> monta un componente ovunque, legato alla vita del componente che lo crea."
+          "p2": "Il menu è un popover dentro un contenitore con <code>overflow: hidden</code>: aperto, non viene tagliato. <code>popover=\"auto\"</code>, il valore predefinito, lo chiude con Esc e con un click fuori, e i bottoni al suo interno lo chiudono con <code>popovertargetaction=\"hide\"</code>. Un tooltip è la stessa cosa con <code>popover=\"hint\"</code>, che lascia aperto un menu aperto.",
+          "p3": "L'<em>anchor positioning</em> lo posiziona solo con il CSS. Il bottone che apre un popover è già la sua ancora: <code>position-area: block-end span-inline-end</code> mette il menu sotto di lui, allineato al suo inizio, e <code>position-try-fallbacks: flip-block</code> sopra di lui quando sotto non c'è posto. I browser attuali lo supportano tutti; in uno più vecchio il popover si apre comunque sopra la pagina, posizionato dal suo CSS. Per un toast o una notifica aggiunti da codice, <code>createComponent</code> con <code>target: document.body</code> monta un componente ovunque, legato alla vita del componente che lo crea."
+        },
+        "dialog": {
+          "title": "Un dialogo che risponde: openDialog",
+          "p1": "Un <code>&lt;dialog&gt;</code> scritto nel template basta quando il componente che lo mostra lo gestisce anche. Per chiedere qualcosa dal codice e aspettare la risposta, <code>openDialog</code> di <code>@xaendar/directives</code> mostra un componente in un <code>&lt;dialog&gt;</code> modale e dà una promise della sua risposta: il valore che il componente emette con il suo evento <code>closed</code>, con il suo tipo.",
+          "example1": "Un dialogo che chiede conferma",
+          "li1": "Chiuso dall'utente, con Esc o, con <code>closedBy: 'any'</code>, con un click fuori, risponde <code>undefined</code>. Con <code>closedBy: 'none'</code> lo chiude solo il componente.",
+          "li2": "Le opzioni sono quelle di <a href=\"/it/components/dynamic-creation\"><code>createComponent</code></a>, senza il target: <code>properties</code>, <code>events</code>, <code>directives</code>. Distruggere l'<code>owner</code> chiude il dialogo, senza risposta.",
+          "li3": "<code>label</code> è il nome che i lettori di schermo danno al dialogo, <code>dialogClass</code> la sua classe.",
+          "p2": "Il browser trattiene il focus nel dialogo, rende inerte il resto della pagina e restituisce il focus al bottone. Il dialogo sta in fondo al body, quindi a dargli lo stile è il foglio del documento; una transizione alla sua uscita viene attesa prima di toglierlo."
         },
         "portal": {
           "title": "Renderizzare una parte altrove: @@portal",
@@ -1841,10 +1851,12 @@
           "td2": "Sopra la pagina nel top layer, chiuso con Esc e con i click fuori, senza spostare nulla.",
           "td3": "<code>&lt;dialog&gt;</code>, <code>showModal()</code>",
           "td4": "Una modale nel top layer, con il resto della pagina inerte.",
-          "td5": "<code>anchor-name</code>, <code>position-anchor</code>",
-          "td6": "Posiziona un popover accanto alla sua ancora con il CSS.",
+          "td5": "<code>position-area</code>, <code>position-try-fallbacks</code>",
+          "td6": "Posiziona un popover accanto al bottone che lo apre con il CSS.",
           "td7": "<code>@@portal</code>, <code>@@portal(target=\"#id\")</code>",
-          "td8": "Renderizza l'elemento in fondo al body, o a un target, mantenendo il suo template e i suoi stili."
+          "td8": "Renderizza l'elemento in fondo al body, o a un target, mantenendo il suo template e i suoi stili.",
+          "td9": "<code>openDialog(Componente, { owner: this })</code>",
+          "td10": "Mostra un componente in una modale e ne aspetta la risposta."
         }
       },
       "focus": {
@@ -1906,6 +1918,72 @@
           "td6": "Un modale nativo: tiene il focus e rende inerte il resto della pagina.",
           "td7": "<code>rovingFocusHarness</code>, <code>focusTrapHarness</code> di <code>@xaendar/directives/testing</code>",
           "td8": "Leggere e pilotare il gruppo o la trappola in una spec, come fa l'utente."
+        }
+      },
+      "virtualRows": {
+        "eyebrow": "Direttive",
+        "title": "Liste lunghe",
+        "lead": "Una lista di centomila righe fa creare al browser centomila elementi, anche se uno schermo ne mostra venti. <code>virtualRows</code> e <code>@@virtualRows</code> di <code>@xaendar/directives</code> renderizzano solo le righe in vista e qualcuna intorno, e tengono lo spazio delle altre, così la barra di scorrimento è quella della lista intera.",
+        "fixed": {
+          "title": "Righe tutte uguali",
+          "p1": "<code>virtualRows</code>, nel componente, riceve gli elementi e l’altezza di una riga. Il template applica <code>@@virtualRows</code> all’elemento che contiene le righe, e il suo <code>@for</code> scorre <code>rows()</code>, gli elementi in vista, invece della lista intera.",
+          "example1": "Centomila persone",
+          "li1": "<code>size</code> è l’altezza di una riga in pixel, compreso lo spazio che la segue: dalla anche nel foglio di stile.",
+          "li2": "A scorrere è l’elemento stesso, come qui, il più vicino intorno a lui con <code>overflow</code>, o la pagina: non c’è niente da indicare.",
+          "li3": "<code>rows.scrollTo(index)</code> va a qualunque riga, renderizzata o no. Le sue opzioni sono quelle di <code>scrollIntoView</code>: <code>block</code> (<code>start</code>, <code>center</code>, <code>end</code>, <code>nearest</code>) e <code>behavior</code>.",
+          "li4": "<code>rows.start()</code> è la posizione della prima riga renderizzata e <code>rows.total()</code> il numero degli elementi: con questi <code>aria-posinset</code> e <code>aria-setsize</code> dicono a un lettore di schermo dove si trova una riga nella lista intera.",
+          "p2": "Gli elementi possono cambiare in ogni momento: filtrare, ordinare e aggiungere scrivono il signal, come per qualunque lista. Quando si aggiungono o si tolgono elementi sopra le righe in vista, quelle righe restano dove sono."
+        },
+        "measured": {
+          "title": "Righe di altezze diverse",
+          "p1": "Con <code>measure: true</code>, <code>size</code> è l’altezza prevista per una riga non ancora mostrata: ognuna viene misurata quando compare, e di nuovo quando cambia, come un’immagine che si carica o un testo che va a capo. Le righe in vista non si muovono mentre quelle sopra risultano più alte o più basse.",
+          "example1": "Un registro aperto sull’ultimo messaggio",
+          "p2": "<code>scrollTo</code> si può chiamare prima che la lista sia mostrata, e la apre su quella riga, e subito dopo aver aggiunto un elemento, prima che sia renderizzato. La riga resta dove è stata portata mentre quelle intorno cambiano altezza, come per le immagini che si caricano, finché l’utente non scorre: una chat resta sull’ultimo messaggio.",
+          "p3": "Le altezze sono conservate per elemento. Quando un ricaricamento sostituisce gli elementi con oggetti nuovi, <code>track</code> dice qual è quale, con la chiave del <code>@for</code>: <code>track: message =&gt; message.id</code>."
+        },
+        "options": {
+          "title": "Opzioni",
+          "li1": "<code>size</code>: l’altezza di una riga, esatta o prevista.",
+          "li2": "<code>measure</code>: se le righe hanno altezze diverse. <code>false</code> se non indicato, e allora non si misura niente.",
+          "li3": "<code>track</code>: la chiave di un elemento, se non indicata l’elemento stesso.",
+          "li4": "<code>overscan</code>: le righe renderizzate sopra e sotto quelle in vista, 5 se non indicato. Con più righe si vede meno vuoto scorrendo in fretta.",
+          "li5": "<code>initial</code>: le righe renderizzate prima che la lista abbia un layout, 20 se non indicato. Sono quelle che scrive il server."
+        },
+        "table": {
+          "title": "Tabelle",
+          "p1": "In una tabella l’elemento che contiene le righe è il <code>&lt;tbody&gt;</code>. Le colonne prendono la larghezza dalle righe in vista: <code>table-layout: fixed</code> le tiene ferme mentre si scorre.",
+          "p2": "<code>aria-rowcount</code> e <code>aria-rowindex</code> contano ogni riga della tabella, compresa quella dell’intestazione."
+        },
+        "css": {
+          "title": "Quando basta il CSS",
+          "p1": "Fino a parecchie centinaia di righe, o a un paio di migliaia se sono semplici, la pagina può contenerle tutte: <code>content-visibility: auto</code> fa saltare al browser il layout e il disegno di quelle fuori vista. La ricerca del browser le trova ancora, e non c’è niente da importare. Usa <code>virtualRows</code> quando è la creazione delle righe a richiedere tempo."
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "callout1": {
+            "heading": "La ricerca del browser",
+            "body": "Le righe fuori vista non sono nella pagina: <kbd>Ctrl</kbd>+<kbd>F</kbd> non le trova, e la stampa non le mostra. Offri una ricerca sugli elementi."
+          },
+          "callout2": {
+            "heading": "Lo stato di una riga",
+            "body": "Una riga che esce dalla vista viene distrutta, e ricreata quando torna: ciò che deve ricordare, come un campo in corso di scrittura, appartiene all’elemento. Una riga che ha il focus lo cede alla lista."
+          },
+          "callout3": {
+            "heading": "Animazioni delle righe",
+            "body": "<code>enter</code> e <code>leave</code> di <code>@@animation</code> sulle righe partirebbero a ogni scorrimento: tienili per le liste renderizzate per intero."
+          },
+          "callout4": {
+            "heading": "Un elemento per riga",
+            "body": "L’elemento contiene solo le righe, un elemento per ogni voce, una sotto l’altra. I suoi <code>::before</code> e <code>::after</code> tengono lo spazio delle altre, quindi il foglio di stile non può usarli. Griglie di schede e liste orizzontali non sono coperte."
+          },
+          "callout5": {
+            "heading": "Sul server",
+            "body": "Il server scrive le prime righe, senza lo spazio delle altre: la barra di scorrimento prende la sua misura una volta idratata la pagina."
+          },
+          "callout6": {
+            "heading": "Milioni di righe",
+            "body": "I browser limitano l’altezza di un elemento, Firefox a circa 17 milioni di pixel: oltre le 400.000 righe da 40 pixel lì le ultime non si raggiungono. Dividi in pagine una lista così."
+          }
         }
       }
     },
@@ -2652,7 +2730,7 @@
         "anInventory": {
           "title": "Un inventario",
           "example1": "Aggiungere, rimuovere, modificare, filtrare, ordinare",
-          "p1": "<code>items</code> non viene mai mutato: aggiungere, inserire e rimuovere scrivono tutti un nuovo array, dato che i signal confrontano i valori con <code>Object.is</code>, come spiegato in <a href=\"/it/signals/overview\">Signal</a>. Il <code>@for</code> traccia <code>item.id</code>: quando l’array cambia, le righe degli elementi ancora presenti vengono mantenute e spostate, e solo quelle nuove vengono create. Inserisci un elemento a caso, o ordina la lista: le righe esistenti si spostano, intatte.",
+          "p1": "<code>items</code> non viene mai mutato: aggiungere, inserire e rimuovere scrivono tutti un nuovo array, dato che i signal confrontano i valori con <code>Object.is</code>, come spiegato in <a href=\"/it/signals/overview\">Signal</a>. Il <code>@for</code> traccia <code>item.id</code>: quando l’array cambia, le righe degli elementi ancora presenti vengono mantenute e spostate, e solo quelle nuove vengono create. Inserisci un elemento a caso, o ordina la lista: le righe esistenti si spostano, intatte. Con migliaia di elementi, <a href=\"/it/directives/virtual-rows\">Liste lunghe</a> renderizza solo le righe in vista.",
           "p2": "<code>visible</code> filtra e ordina gli elementi in un computed, e il template si limita a renderizzarlo; l’ordine originale resta in <code>items</code>. Gli id vengono da un contatore e non vengono mai riusati, quindi le chiavi restano uniche anche dopo le rimozioni.",
           "p3": "La quantità di ogni elemento è un signal a sé. I pulsanti <strong>+</strong> e <strong>−</strong> la aggiornano sul posto: l’array non cambia, nessuna riga viene toccata, e vengono scritti solo la cella e il totale, un computed che legge ogni quantità.",
           "p4": "Il form viene letto con <code>FormData</code> e svuotato con <code>form.reset()</code>: il campo non ha un valore legato, quindi ripristinarne il valore iniziale lo svuota, senza bisogno di direttive. Vedi <a href=\"/it/patterns/forms\">Form</a> per i campi guidati dallo stato."

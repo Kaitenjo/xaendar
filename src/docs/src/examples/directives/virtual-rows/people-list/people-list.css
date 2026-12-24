@@ -1,0 +1,28 @@
+form {
+  display: flex;
+  gap: 0.5rem;
+  align-items: end;
+  margin-bottom: 0.75rem;
+}
+
+input {
+  width: 7rem;
+}
+
+ul {
+  height: 252px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  list-style: none;
+}
+
+li {
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+  line-height: 35px;
+}

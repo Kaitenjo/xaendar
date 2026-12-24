@@ -1,0 +1,13 @@
+@import { VirtualRowsDirective } from '@xaendar/directives'
+
+<div class="view" tabindex="0">
+  <ol @@virtualRows(rows="{rows}") aria-label="Activity">
+    @for (message of rows(); track message.id) {
+      <li aria-posinset="{rows.start() + $index + 1}" aria-setsize="{rows.total()}">
+        <strong>#{ message.id + 1 }</strong>
+        { message.text }
+      </li>
+    }
+  </ol>
+</div>
+<button (click)="add()">Add a message</button>

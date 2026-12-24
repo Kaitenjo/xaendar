@@ -1,0 +1,18 @@
+<div class="view" tabindex="0">
+  <table aria-rowcount="{rows.total() + 1}">
+    <thead>
+      <tr aria-rowindex="1">
+        <th>Name</th>
+        <th>Email</th>
+      </tr>
+    </thead>
+    <tbody @@virtualRows(rows="{rows}")>
+      @for (user of rows(); track user.id) {
+        <tr aria-rowindex="{rows.start() + $index + 2}">
+          <td>{ user.name }</td>
+          <td>{ user.email }</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

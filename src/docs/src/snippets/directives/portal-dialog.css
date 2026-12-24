@@ -1,0 +1,19 @@
+/* The stylesheet of the document: the dialog is at the end of the body */
+dialog {
+  opacity: 1;
+  transition: opacity 150ms, display 150ms allow-discrete, overlay 150ms allow-discrete;
+
+  &:not([open]) {
+    opacity: 0;
+  }
+
+  @starting-style {
+    &[open] {
+      opacity: 0;
+    }
+  }
+}
+
+dialog::backdrop {
+  background: rgb(15 23 42 / 0.4);
+}
