@@ -169,6 +169,7 @@
       "tools/testing": "Testing",
       "tools/ssr/overview": "Overview",
       "tools/ssr/transfer-state": "Transfer state",
+      "tools/ssr/streaming": "Streaming",
       "tools/ssr/hydration": "Hydration",
       "tools/ssr/progressive-hydration": "Progressive hydration",
       "tools/ssr/client-only": "Browser-only rendering",
@@ -4410,7 +4411,7 @@
         },
         "ssr": {
           "title": "With server-side rendering",
-          "p1": "The server waits for the resources of the component, then renders the branch they select. In the browser the block adopts it when it selects the same branch: a resource with a <code>key</code> takes the value, or the error, the server transferred, so the content is adopted and nothing loads again. A resource without <code>key</code> loads again in the browser: the block shows its <code>@loading</code>, with a warning, then the content."
+          "p1": "The server waits for the resources of the component, then renders the branch they select. In the browser the block adopts it when it selects the same branch: a resource with a <code>key</code> takes the value, or the error, the server transferred, so the content is adopted and nothing loads again. A resource without <code>key</code> loads again in the browser: the block shows its <code>@loading</code>, with a warning, then the content. With <code>stream: true</code> on a resource and <code>renderToStream()</code>, the server sends the block with its <code>@loading</code>, then its content in the same response: see <a href=\"/en/tools/ssr/streaming\">Streaming</a>."
         },
         "errors": {
           "title": "Errors"
@@ -4888,7 +4889,8 @@
             "td9": "Leaves a part of a template out of the rendering on the server: the browser creates it while the component hydrates, in place of its <code>@placeholder</code>.",
             "td10": "Keeps a component in the bundle of the browser, where the build would find it static.",
             "td11": "Renders a whole component only in the browser: the server writes its empty element and does not load its module for the templates rendering it.",
-            "td12": "Records the events of the user until the runtime is there, written by <code>renderToString()</code> after the root of the page."
+            "td12": "Records the events of the user until the runtime is there, written by <code>renderToString()</code> after the root of the page.",
+            "td13": "Renders a page sent at once, the <code>@await</code> of its resources declared with <code>stream</code> following it in the same response."
           }
         },
         "transferState": {
@@ -4916,6 +4918,48 @@
             "callout1": {
               "heading": "The server and the browser start from the same state",
               "body": "<p>A block the browser renders otherwise than the server is rendered again when the component hydrates, with a warning. Read the storage, the date or random values in an effect created in <code>afterRender</code>, which runs in the browser only, after the hydration, and give the browser the data of the page through the transfer state: every node is adopted.</p>"
+            }
+          }
+        },
+        "streaming": {
+          "eyebrow": "Server-side rendering",
+          "title": "Streaming",
+          "lead": "A page usually waits for all its data before the server answers. With streaming the server sends the page at once, with the <code>@loading</code> of its slow parts, then each part in the same response as soon as its data is ready.",
+          "when": "<strong>When it is needed</strong>: a page whose main content is ready at once while some of it, such as the reviews of a product or a recommendation, comes from a slow service. A page whose data all loads quickly gains nothing.",
+          "resource": {
+            "title": "Telling what may come later",
+            "p1": "Give <code>stream: true</code> to the <a href=\"/en/patterns/async-data\"><code>resource()</code></a> the page must not wait for, with its <code>key</code>, and list it in an <a href=\"/en/templates/await\"><code>@await</code></a>. <code>httpResource()</code> takes the same option and needs no <code>key</code>:",
+            "p2": "The page waits for the product, and shows the <code>@loading</code> of the reviews. A block listing more than one resource follows the page once all of them have loaded; the components its content renders are rendered with it, once their own resources have loaded, and may hold other blocks streamed later. What reads the resource outside of an <code>@await</code> shows its <code>defaultValue</code>, or nothing, until the browser hydrates the component. A resource without a <code>key</code> is waited for, with a warning."
+          },
+          "response": {
+            "title": "What the browser receives",
+            "p1": "Each part is a piece of HTML with the values it was rendered with, and a small script putting it in place of the <code>@loading</code>, before the scripts of the application load too:",
+            "p2": "The application hydrates as soon as its own scripts load, without waiting for the end of the page. A component hydrated already adopts the part when it arrives, as it adopted the rest of the page: nothing is rendered twice and no loader runs in the browser. The events of the user on a part not hydrated yet are recorded and replayed, as on the rest of the page.",
+            "p3": "When a resource fails the part shows the <code>@error</code> of the block. The browser loads by itself, calling the loader, a value the page does not bring: one that cannot be written into the page, one still loading when the server gives up, or one missing because the response ended early."
+          },
+          "server": {
+            "title": "Sending the page",
+            "p1": "The entry renders the page with <a href=\"/en/reference/api/ssr/renderToStream\"><code>renderToStream()</code></a> in place of <code>renderPage()</code>: the same arguments and the same result, whose <code>stream</code> gives the parts. A page without a streamed resource has none. The entry of <code>xd new --ssr</code> does so for every request, and <code>server.ts</code> and <code>xd start</code> send the parts:",
+            "p2": "A server of your own writes the page with <a href=\"/en/reference/api/common/streamPageTemplate\"><code>streamPageTemplate()</code></a>, which gives the bytes of the document as they are ready. On a server built on the Fetch API, return them as the body of a <code>Response</code>:",
+            "p3": "A browser runs the module scripts of a document once it has read all of it, which would be the last part. So <code>streamPageTemplate()</code> writes the ones of the template after the page, as <code>async</code>: they run as soon as they load, in any order. A script that must wait for the whole document keeps its place with a <code>defer</code> attribute."
+          },
+          "edgeCases": {
+            "title": "Edge cases",
+            "callout1": {
+              "heading": "A proxy holding the response",
+              "body": "<p>A proxy or a compression that buffers the response sends it whole at the end: the page still works, without the advantage. With nginx send the header <code>X-Accel-Buffering: no</code> with the page, or turn <code>proxy_buffering</code> off; a compression must flush what it holds at each part.</p>"
+            },
+            "callout2": {
+              "heading": "Status, headers, title",
+              "body": "<p>They leave with the page, before the parts: a resource failing later cannot turn the page into a <code>404</code>, nor set a cookie or change the title. What decides them must be waited for: a guard or a preload of the route, or a resource without <code>stream</code>.</p>"
+            },
+            "callout3": {
+              "heading": "Search engines",
+              "body": "<p>A part is content only once its script ran. For a client that runs none, such as the bots making link previews, render the whole page with <code>renderPage()</code>, choosing by the <code>User-Agent</code> of the request in <code>render(url, request)</code>. The pages of <code>xd prerender</code> are always whole.</p>"
+            },
+            "callout4": {
+              "heading": "A connection lost halfway",
+              "body": "<p>When the server ends the response early, the browser loads the values missing. When the connection drops, instead, a browser may never consider the page read to its end: the <code>@loading</code> stays until the user reloads the page.</p>"
             }
           }
         },
@@ -5137,7 +5181,7 @@
           "production": {
             "title": "Production",
             "p1": "<code>xd build</code> builds the application of the browser into <code>dist/client</code>, as its Vite configuration says, then the entry for the server into <code>dist/server</code>, where the packages stay imports of <code>node_modules</code>: <code>@xaendar/ssr</code> and the components share the same copy of <code>@xaendar/core</code>. The build of the browser alone runs the type check.",
-            "p2": "<code>npm run serve</code> starts <code>server.ts</code>. A page <code>xd prerender</code> wrote is answered with its file, for the exact path and query string of its route, with the status and the headers it was written with. The server serves the other files of <code>dist/client</code> as they are, but the ones <code>xd prerender</code> wrote, a missing one with the extension of a file of the build (<code>.js</code>, <code>.css</code>…) getting a 404, and renders every other request, a path holding a dot included (<code>/users/john.doe</code>), with <code>dist/server/entry-server.js</code>, in place of <code>&lt;!--xd-ssr--&gt;</code> in <code>dist/server/index.html</code>, the copy of <code>dist/client/index.html</code> <code>xd build</code> writes. A page is answered with its status, <code>200</code> by default, and its title in place of the one of <code>index.html</code>; a redirect with its <code>Location</code> and no body. When the rendering of a page fails, it logs the error and sends the root component without content with a <code>500</code>, which the browser renders: the page works, without the HTML of the server. The file belongs to the project: adapt it, or replace it with the server of your choice.",
+            "p2": "<code>npm run serve</code> starts <code>server.ts</code>. A page <code>xd prerender</code> wrote is answered with its file, for the exact path and query string of its route, with the status and the headers it was written with. The server serves the other files of <code>dist/client</code> as they are, but the ones <code>xd prerender</code> wrote, a missing one with the extension of a file of the build (<code>.js</code>, <code>.css</code>…) getting a 404, and renders every other request, a path holding a dot included (<code>/users/john.doe</code>), with <code>dist/server/entry-server.js</code>, in place of <code>&lt;!--xd-ssr--&gt;</code> in <code>dist/server/index.html</code>, the copy of <code>dist/client/index.html</code> <code>xd build</code> writes. A page is answered with its status, <code>200</code> by default, and its title in place of the one of <code>index.html</code>; a redirect with its <code>Location</code> and no body. When the rendering of a page fails, it logs the error and sends the root component without content with a <code>500</code>, which the browser renders: the page works, without the HTML of the server. The parts of a page <a href=\"/en/tools/ssr/streaming\">streamed</a> follow it as they are ready. The file belongs to the project: adapt it, or replace it with the server of your choice.",
             "p3": "In a project with <code>i18n</code>, <code>server.ts</code> serves each language under its prefix, from the folder <code>dist/&lt;locale&gt;</code> <code>xd build</code> wrote. <code>/</code> answers a <code>302</code> to <code>/&lt;locale&gt;/</code>, with <code>Vary: Accept-Language</code>: the language is the first of the <code>Accept-Language</code> header, by its quality, that the project is built in, a region falling back to its language (<code>it-CH</code> to <code>it</code>) and a header that names none, or none of them, to the source language. <code>/it</code> redirects to <code>/it/</code>, and a path outside of the prefix of a language is a <code>404</code>. The entry of the server of a language is imported when its first request comes and kept, in a worker thread of its own, since two builds of the application define the same elements and the server DOM of a process holds them once; the files and the prerendered pages are read below <code>dist/&lt;locale&gt;/client</code>, with the rules of a project in one language. A static host does the same with its own rules: serve <code>dist/&lt;locale&gt;/client</code> at <code>/&lt;locale&gt;/</code> and redirect <code>/</code>.",
             "p4": "With <code>\"mode\": \"runtime\"</code> in the section, one process and one entry serve every language: <code>server.ts</code> passes <code>render()</code> the <code>locale</code> and the <code>base</code> of each page, and a static host serves <code>dist/client</code> at <code>/</code>, redirecting <code>/</code> to a language. With <code>\"url\": \"none\"</code> the language comes from the <code>locale</code> cookie, else from <code>Accept-Language</code>, and the pages carry <code>Vary: Cookie, Accept-Language</code>: a cache in front of the server must respect it. See <a href=\"/en/tools/internationalization\">Internationalization</a>."
           },
@@ -6736,6 +6780,10 @@
     "Xaendar: the value of the resource user:1 is not transferred, the browser loads it again: the resource user:1 is an instance of User, which cannot be written into the HTML: pass a plain object, an array, a Date, a Map or a Set": {
       "cause": "A resource holding a key settled on a value the transfer state cannot carry (an instance of a class, a function, an object containing itself), or its key function, or the text of its error, threw. The page is written all the same, without the key: every resource giving it loads again in the browser, showing its loading state over the HTML of the server.",
       "fix": "Resolve the resource with plain data and build the instance in the component, and check the key function for the params the page loads."
+    },
+    "Xaendar: a resource declaring `stream` has no `key`: the page waits for it, since the browser could not start from its value": {
+      "cause": "A resource() with stream: true, in a page renderToStream() renders, gives no key, or a key function returning undefined for its params. The browser could not tell which value of the page is its own, so the page waits for the resource as for any other.",
+      "fix": "Give it a key built from the params (id => `reviews:${id}`), or remove stream."
     },
     "Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own": {
       "cause": "Two resources of the page give the same key for other data: a constant key for params that vary, or one key shared by two loaders. The browser compares no params, so the key is left out: every resource giving it loads again, showing its loading state over the HTML of the server.",

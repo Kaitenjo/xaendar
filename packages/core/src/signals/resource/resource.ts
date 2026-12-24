@@ -5,10 +5,11 @@ import { getActiveRuntime } from '../../utils/active-runtime/active-runtime.util
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 import { isHydrating } from '../../utils/hydrating-components/hydrating-components.util';
 import { trackResourceRun } from '../../utils/resource-testing/resource-testing.util';
+import { waitForEntry } from '../../utils/stream-parts/stream-parts.util';
 import { _readPageTransferEntry, _readPageTransferState } from '../../utils/transfer-state/transfer-state.util';
 import { effect } from '../effect/effect';
 import { NODE } from '../node/node.symbol';
-import type { Resource, ResourceLoader, ResourceOptions, ResourceOwner, ResourceStatus } from '../types/resource.type';
+import type { ReadonlyResource, Resource, ResourceLoader, ResourceOptions, ResourceOwner, ResourceStatus } from '../types/resource.type';
 
 /**
  * The options of the version signal of every resource: never equal, so that each change of the resource tells its
@@ -463,6 +464,18 @@ function adopt(node: ResourceNode, params: unknown): boolean {
     return false;
   }
 
+  return entry.length ? take(node, params, entry) : waitForServer(node, params, key!);
+}
+
+/**
+ * Gives a resource what the server transferred for its params.
+ *
+ * @param node - The node of the resource.
+ * @param params - The params.
+ * @param entry - The value, and the message of the error when it ended in `error`.
+ * @returns `true`.
+ */
+function take(node: ResourceNode, params: unknown, entry: _ResourceEntry): true {
   node.loaded = params;
   node.value = entry[0];
   if (entry.length > 1) {
@@ -477,6 +490,36 @@ function adopt(node: ResourceNode, params: unknown): boolean {
 }
 
 /**
+ * Makes a resource wait for the value the server still loads, which a later part of a streamed page holds, as it waits
+ * for its loader: superseded by new params, `reload()`, `set()` or its disposal, and loading by itself when the page ends
+ * without the value.
+ *
+ * @param node - The node of the resource.
+ * @param params - The params.
+ * @param key - Its key.
+ * @returns Whether the value may arrive: `false` once the page is read.
+ */
+function waitForServer(node: ResourceNode, params: unknown, key: string): boolean {
+  const controller = new AbortController();
+  const waiting = waitForEntry(key, entry => {
+    if (node.controller === controller) {
+      node.controller = undefined;
+      // Untracked: told by an event of the page, but the readers of the resource may run at once
+      Signal.subtle.untrack(() => entry ? take(node, params, entry) : load(node, params, 'loading'));
+    }
+  });
+  if (waiting) {
+    node.controller = controller;
+    node.loaded = params;
+    node.status = 'loading';
+    node.interrupted = 'idle';
+    node.set(undefined);
+  }
+
+  return waiting;
+}
+
+/**
  * Starts a resource on the server, as its first run in a browser does: reads its params once and calls its loader,
  * untracked. Called by `@xaendar/ssr` on the resources its runtime takes (see `_ComponentRuntime.resource`); a module
  * function, never a method of the node, so that a browser bundle leaves it out.
@@ -487,6 +530,37 @@ function adopt(node: ResourceNode, params: unknown): boolean {
  */
 export function _serveResource(resource: _ServerResource): PromiseLike<void> | undefined {
   return Signal.subtle.untrack(() => track(resource as unknown as ResourceNode));
+}
+
+/**
+ * Gives the key of a resource a streamed page does not wait for: loading, declared with `stream`. Called by
+ * `@xaendar/ssr` once it started the resource (see {@link _serveResource}).
+ *
+ * @param resource - The resource, as the runtime received it.
+ * @returns The key, `undefined` for a resource the page waits for.
+ */
+export function _streamedKeyOf(resource: _ServerResource): string | undefined {
+  const { options, status, loaded } = resource as unknown as ResourceNode;
+  if (!options!.stream || status !== 'loading') {
+    return undefined;
+  }
+
+  const key = options!.key === undefined ? undefined : keyOf(options!.key, loaded);
+  if (key === undefined) {
+    console.warn('Xaendar: a resource declaring `stream` has no `key`: the page waits for it, since the browser could not start from its value');
+  }
+
+  return key;
+}
+
+/**
+ * Gives a resource a template reads as the runtime of the server received it (see `_ComponentRuntime.resource`).
+ *
+ * @param resource - The resource.
+ * @returns The one the runtime received.
+ */
+export function _toServerResource(resource: ReadonlyResource<unknown>): _ServerResource {
+  return (resource as unknown as (key: typeof NODE) => _ServerResource)(NODE);
 }
 
 /**

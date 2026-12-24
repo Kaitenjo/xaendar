@@ -85,6 +85,15 @@ describe('prerenderCommand()', () => {
     expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<head><title>Home $&amp;</title></head><body><app-root>/</app-root></body>');
   });
 
+  it('writes whole a page the entry streams', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server' } }));
+    writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), 'export const render = () => ({ html: `<p></p>`, stream: new ReadableStream({ start: controller => { controller.enqueue(`<i>1</i>`); controller.enqueue(`<i>2</i>`); controller.close(); } }) });');
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><p></p><i>1</i><i>2</i></body>');
+  });
+
   it('renders with the entry of the server as the build names it, .mjs in a package not declaring "type": "module"', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server' } }));
     writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.mjs'), 'export function render(url) { return `<app-mjs>${url}</app-mjs>`; }');

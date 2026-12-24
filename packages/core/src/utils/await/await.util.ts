@@ -1,12 +1,17 @@
-import { _SSR_MARKERS, COMPONENT, CONTENT, MAX_BLOCK_RENDERS } from '../../costants';
+import { _SSR_MARKERS, COMPONENT, CONTENT, MAX_BLOCK_RENDERS, POSITION } from '../../costants';
 import { untracked } from '../../signals';
 import type { ReadonlyResource } from '../../signals/types/resource.type';
 import type { AwaitBlock } from '../../types/await/await-block.type';
 import type { _Context } from '../../types/context.type';
 import { openBlock, showBranch } from '../branch/branch.util';
-import { containerSlot, refresh, update } from '../context/context.util';
+import { ClaimNodes, hostOf } from '../claim-nodes/claim-nodes.util';
+import { containerSlot, refresh, setNodeStrategy, update } from '../context/context.util';
+import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
+import { HYDRATION } from '../hydration-flag/hydration-flag.util';
+import { _removeNode } from '../node-removal/node-removal.util';
 import { reportError } from '../report-error/report-error.util';
+import { insertPart } from '../stream-parts/stream-parts.util';
 
 /**
  * The index of the `@loading` among the branches of an `@await` (see `AwaitBlock`), the content being the first one.
@@ -47,7 +52,8 @@ let failure: unknown;
  *
  * In a hydration the first render adopts the branch of the server when the browser selects the same one: a resource
  * whose value the page transfers (a `key`) holds it at once, while one loading again in the browser selects its
- * `@loading`, and the block is rendered again, with a warning.
+ * `@loading`, and the block is rendered again, with a warning. A block whose resources the server still loads, in a
+ * streamed page, adopts its `@loading`, then the part holding its content once it arrives (see {@link showPart}).
  *
  * @param parentNode - The parent HTML element the block renders into.
  * @param parentContext - The context of the scope holding the block, which its resources read.
@@ -181,6 +187,10 @@ function rankOf(resource: ReadonlyResource<unknown>): number {
  * @returns `true` when a branch was rendered or destroyed.
  */
 function showAwaited(context: _Context, config: AwaitBlock, selected: number | null, error: unknown): boolean {
+  if (HYDRATION && selected !== LOADING && showPart(context, config, selected, error)) {
+    return true;
+  }
+
   if (showBranch(context, config, selected, error)) {
     if (selected === ERROR && !config.branches[ERROR]) {
       reportError(error);
@@ -194,6 +204,44 @@ function showAwaited(context: _Context, config: AwaitBlock, selected: number | n
   }
 
   return false;
+}
+
+/**
+ * Renders the branch of an `@await` hydrated with its `@loading` while the server still loaded its resources, adopting
+ * the part of the streamed page holding what the server rendered for it, as a hydration does (see `ClaimNodes`): its
+ * components hydrate with the values the part transferred, and load nothing again.
+ *
+ * @param context - The context holding the block.
+ * @param config - The block.
+ * @param selected - The index of the branch selected, `null` for none.
+ * @param error - The error of the first resource in error, for the `@error`.
+ * @returns `true` when a part was adopted, `false` when there is none: the block renders the branch by itself.
+ * @throws The error of the render of the branch, the nodes of the part removed.
+ */
+function showPart(context: _Context, config: AwaitBlock, selected: number | null, error: unknown): boolean {
+  const container = containerSlot(context, config.container);
+  const part = insertPart(context[container + POSITION] as Node, selected);
+  if (!part) {
+    return false;
+  }
+
+  const { parent, anchor, nodes } = part;
+  const claim = new ClaimNodes(hostOf(parent), false, true);
+  claim.startAt(parent, nodes[0] ?? anchor);
+  try {
+    showBranch(context, config, selected, error, claim);
+  } catch (thrown) {
+    for (let i = 0; i < nodes.length; i++) {
+      nodes[i].parentNode === parent && _removeNode(parent, nodes[i]);
+    }
+
+    throw thrown;
+  }
+
+  claim.close(parent, { anchor, marker: '' });
+  // Its hydration is over: the scopes of the branch create what they render from now on, as the ones around already do
+  setNodeStrategy(context, CREATE_NODES);
+  return true;
 }
 
 /**

@@ -303,6 +303,17 @@ export const _TRANSFER_STATE_ATTRIBUTE = 'data-xd-state';
  */
 export const _RESOURCE_STATE_KEY = 'xaendar.resource';
 /**
+ * The attribute of the `<template>` of a part of a streamed page (see `renderToStream` of `@xaendar/ssr`): the number of
+ * the part, `:` and the index of the branch of the `@await` it holds, `3:0`. The `@await` waiting for it names it in its
+ * marker, `<!--xd-a:1:3-->`.
+ */
+export const _STREAM_PART_ATTRIBUTE = 'data-xd-part';
+/**
+ * The event the script of each part of a streamed page dispatches on the document once the part is there, its detail
+ * what it changed (see `_StreamSwap`).
+ */
+export const _STREAM_EVENT = 'xaendar.part';
+/**
  * The attribute of the element of a component rendered on the server, holding the trigger its `@WebComponent` declares
  * (`idle`, `visible` or `interaction`): the browser hydrates the element once the trigger fires, and `never`, which
  * leaves it as the HTML of the server.
@@ -427,7 +438,8 @@ export const _SSR_MARKERS = {
   /**
    * An `@await`, its detail the branch rendered: `0` the content, `1` the `@loading`, `2` the `@error`, written even when
    * the block declares no such branch and renders nothing, none when no branch is selected:
-   * `<!--xd-a:0-->…<!--/xd-a-->`.
+   * `<!--xd-a:0-->…<!--/xd-a-->`. A `@loading` a later part of a streamed page replaces holds the number of the part too:
+   * `<!--xd-a:1:3-->`.
    */
   await: 'xd-a'
 } as const;

@@ -1,4 +1,4 @@
-import { _getComponentRuntime, _serveResource, _setComponentRuntime, _setCreatedInputs, type _ComponentRuntime, type _ServerResource } from '@xaendar/core';
+import { _getComponentRuntime, _serveResource, _setComponentRuntime, _setCreatedInputs, _streamedKeyOf, type _ComponentRuntime, type _ServerResource } from '@xaendar/core';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
 import { ServerDocument } from '../../dom/server-document/server-document';
 import { constructInRegistry } from '../../dom/server-html-element/server-html-element';
@@ -6,6 +6,7 @@ import type { ServerParentNode } from '../../dom/types/server-parent-node.type';
 import type { RenderOptions } from '../../types/render-options.type';
 import type { ServerPage } from '../../types/server-page.type';
 import type { ServerRuntime, ServerTryBlock } from '../../types/server-runtime.type';
+import type { StreamedResource } from '../../types/server-stream.type';
 import type { ServerStyles } from '../../types/server-styles.type';
 
 /**
@@ -83,6 +84,10 @@ function takeResource(runtime: ServerRuntime, resource: _ServerResource, owner: 
     kept ? kept.push(resource) : runtime.keptResources.set(owner, [resource]);
   } else {
     const run = _serveResource(resource);
+    if (run && waits && isStreamed(runtime, resource, run)) {
+      return () => disposeResource(runtime, resource, owner);
+    }
+
     // Not waited for: transferred only when the component was written with its value, settled at once
     if (run && waits) {
       waits.push(run);
@@ -139,12 +144,37 @@ export function _startResources(element: object): void {
     for (let i = 0; i < kept.length; i++) {
       const run = _serveResource(kept[i]);
       if (run) {
+        if (isStreamed(runtime as ServerRuntime, kept[i], run)) {
+          continue;
+        }
+
         collected.push(run);
       }
 
       _addTransferable(runtime as ServerRuntime, runtime.tryBlock, kept[i]);
     }
   }
+}
+
+/**
+ * Tells whether a page does not wait for a resource: loading, declared with `stream` and a `key`, in a page
+ * `renderToStream` renders. The page then tells the browser to wait for its value, which follows it (see `ServerStream`).
+ *
+ * @param runtime - The runtime of the page.
+ * @param resource - The resource, started.
+ * @param run - Its run.
+ * @returns `true` when the page does not wait for it.
+ */
+function isStreamed({ stream }: ServerRuntime, resource: _ServerResource, run: PromiseLike<void>): boolean {
+  const key = stream && _streamedKeyOf(resource);
+  if (key === undefined) {
+    return false;
+  }
+
+  const streamed: StreamedResource = { key, resource, run, awaited: false, written: false };
+  stream!.resources.set(resource, streamed);
+  stream!.announced.push(streamed);
+  return true;
 }
 
 /**

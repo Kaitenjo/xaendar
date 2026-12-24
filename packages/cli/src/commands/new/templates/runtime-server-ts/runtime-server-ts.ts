@@ -23,10 +23,13 @@ import { SSR_OUTLET } from '../../../../utils/xaendar-config/xaendar-config.util
  * @returns The formatted TypeScript source string.
  */
 export function runtimeServerTs(componentName: string): string {
-  return `import { fillPageTemplate, getTextDirection, isRedirectPage, matchLocale, negotiateLocale, type RenderedPage, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+  return `import { fillPageTemplate, getTextDirection, isRedirectPage, matchLocale, negotiateLocale, type RenderedPage, streamPageTemplate, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http';
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 
 /**
  * The folder of the build of the browser, whose files every language shares.
@@ -198,7 +201,7 @@ function fileKey(path: string): string {
 /**
  * Answers a page, with the headers its routes give: a redirect with its status and its \`Location\`, any other page with
  * its status, 200 by default, its HTML in place of \`${SSR_OUTLET}\` and its title and its language in place of the ones of the
- * template, or the document \`xd prerender\` wrote.
+ * template, or the document \`xd prerender\` wrote. The parts of a page \`renderToStream\` renders follow it.
  *
  * @param response - The response.
  * @param locale - The language of the page.
@@ -214,7 +217,14 @@ function sendPage(response: ServerResponse, locale: string, page: RenderedPage, 
   }
 
   response.writeHead(page.status ?? 200, { ...headersBut(page, 'content-type'), ...vary, 'Content-Type': 'text/html; charset=utf-8' });
-  response.end(document ?? fillPageTemplate(templates.get(prefixed ? locale : '')!.toString('utf-8'), '${SSR_OUTLET}', page));
+  const template = templates.get(prefixed ? locale : '')!.toString('utf-8');
+  if (document !== undefined || !page.stream) {
+    response.end(document ?? fillPageTemplate(template, '${SSR_OUTLET}', page));
+    return;
+  }
+
+  // The parts of the page follow it as they are ready. A visitor leaving ends the rendering, and is no error of the server
+  pipeline(Readable.fromWeb(streamPageTemplate(template, '${SSR_OUTLET}', page) as NodeReadableStream), response).catch(() => undefined);
 }
 
 /**

@@ -35,7 +35,7 @@ describe('runtimeEntryServerTs()', () => {
       const content = runtimeEntryServerTs('my-app-root', routed);
 
       expect(content).toContain('export function render(url: string, request?: Request, options?: { locale?: string, base?: string }): Promise<RenderedPage> {');
-      expect(content).toContain('renderPage(MyAppRootComponent, undefined, { ...options, url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) })');
+      expect(content).toContain('(request ? renderToStream : renderPage)(MyAppRootComponent, undefined, { ...options, url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) })');
     }
   });
 

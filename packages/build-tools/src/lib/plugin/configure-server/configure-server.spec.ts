@@ -1,3 +1,4 @@
+import { Writable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RenderedPage } from '@xaendar/common';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -250,6 +251,38 @@ describe('createConfigureServerHook()', () => {
       expect(response.statusCode).toBe(404);
       expect(response.setHeader).toHaveBeenCalledWith('Content-Type', 'text/html');
       expect(response.end).toHaveBeenCalledWith('<html><head><script type="module" src="/@vite/client"></script><title>Not found · Shop</title></head><body><missing-page></missing-page></body></html>');
+    });
+
+    it('sends the parts of a page as they are ready, the browser leaving ending the rendering', async () => {
+      const cancel = vi.fn();
+      const { middlewares } = configure(async url => ({
+        html: '<p></p>',
+        stream: new ReadableStream({
+          start: controller => {
+            controller.enqueue('<i>1</i>');
+            url === '/' && controller.close();
+          },
+          cancel
+        })
+      }));
+      const send = async (url: string) => {
+        const chunks = new Array<string>();
+        const response = Object.assign(new Writable({
+          write: (chunk, _encoding, done) => {
+            chunks.push(String(chunk));
+            done();
+          }
+        }), { setHeader: vi.fn() });
+        await middlewares.at(-1)!({ method: 'GET', headers: { accept: 'text/html' }, originalUrl: url, url, socket: {} }, response, vi.fn());
+        return { chunks, response };
+      };
+
+      const { chunks } = await send('/');
+      await vi.waitFor(() => expect(chunks).toEqual(['<html><head><link rel="modulepreload" href="/@vite/client"></head><body><p></p><script async type="module" src="/@vite/client"></script>', '<i>1</i>', '</body></html>']));
+      const left = await send('/left');
+      await vi.waitFor(() => expect(left.chunks).toHaveLength(2));
+      left.response.destroy();
+      await vi.waitFor(() => expect(cancel).toHaveBeenCalled());
     });
 
     it('gives the entry the request and answers the headers of the page', async () => {

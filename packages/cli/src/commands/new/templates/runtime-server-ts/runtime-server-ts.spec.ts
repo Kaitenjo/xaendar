@@ -1,7 +1,8 @@
 import { validateHeaderName, validateHeaderValue } from 'node:http';
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
 import { ModuleKind, ScriptTarget, transpileModule } from 'typescript';
-import { fillPageTemplate, getTextDirection, isRedirectPage, matchLocale, negotiateLocale, type RenderedPage, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+import { fillPageTemplate, getTextDirection, isRedirectPage, matchLocale, negotiateLocale, type RenderedPage, streamPageTemplate, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runtimeServerTs } from './runtime-server-ts';
 
@@ -67,6 +68,37 @@ function createResponse(): FakeResponse {
 }
 
 /**
+ * Pipes a stream into the response, as `pipeline` of Node does.
+ *
+ * @param source - The stream.
+ * @param response - The response.
+ * @returns A promise resolving once the stream is read to its end.
+ */
+async function pipeline(source: Readable, response: FakeResponse): Promise<void> {
+  const chunks = new Array<string>();
+  for await (const chunk of source) {
+    chunks.push(new TextDecoder().decode(chunk));
+  }
+
+  response.end(chunks.join(''));
+}
+
+/**
+ * Creates the stream of the parts following a page.
+ *
+ * @param parts - The parts: an error makes the stream fail.
+ * @returns The stream.
+ */
+function streamOf(...parts: (string | Error)[]): ReadableStream<string> {
+  return new ReadableStream({
+    pull: controller => {
+      const part = parts.shift();
+      part === undefined ? controller.close() : part instanceof Error ? controller.error(part) : controller.enqueue(part);
+    }
+  });
+}
+
+/**
  * Renders a page telling what it is given.
  */
 const render = vi.fn<Render>();
@@ -109,7 +141,8 @@ async function startServer(files: Record<string, string | Error>, entry: object 
   };
   const imports = {
     APP_DIR, readFile, importEntry,
-    fillPageTemplate, getTextDirection, isRedirectPage, matchLocale, negotiateLocale, toPageRequest, toRenderedPage, toSameOriginPath,
+    fillPageTemplate, getTextDirection, isRedirectPage, matchLocale, negotiateLocale, streamPageTemplate, toPageRequest, toRenderedPage, toSameOriginPath,
+    Readable, pipeline,
     extname, isAbsolute, join, normalize, relative, resolve, sep
   };
   const AsyncFunction = (async () => undefined).constructor as new (...parameters: string[]) => (...values: unknown[]) => Promise<unknown>;
@@ -201,6 +234,17 @@ describe('runtimeServerTs()', () => {
       const request = render.mock.calls[0][1];
       expect(new URL(request.url).pathname).toBe('/it/about');
       expect(request.headers.get('cookie')).toBe('sid=1');
+    });
+
+    it('sends the parts of a page as they are ready, a page failing meanwhile or left ending there', async () => {
+      const send = await startServer(createPrefixed());
+      render.mockResolvedValueOnce({ html: '<p></p>', stream: streamOf('<i>1</i>', '<i>2</i>') }).mockResolvedValueOnce({ html: '<p></p>', stream: streamOf(new Error('left')) });
+
+      const page = await send('/it/');
+      await vi.waitFor(() => expect(page.body).toBe('<html lang="it" dir="ltr"><head></head><body><p></p><i>1</i><i>2</i></body></html>'));
+      const left = await send('/it/left');
+      await new Promise(resolve => setTimeout(resolve, 5));
+      expect([left.status, left.body]).toEqual([200, undefined]);
     });
 
     it('answers a 404 to a path below no language, and a redirect to one without its slash', async () => {

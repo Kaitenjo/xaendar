@@ -249,6 +249,7 @@ export const NAV: readonly NavSection[] = [
       group('ssr', [
         page('tools/ssr/overview', 'server side rendering ssr declarative shadow dom renderToString loadServerDom entry-server node'),
         page('tools/ssr/transfer-state', 'transfer state getTransferState data-xd-state data-xd-inputs inputs json resource key xaendar.resource httpResource http'),
+        page('tools/ssr/streaming', 'streaming renderToStream stream resource shell out of order chunk part suspense ttfb proxy buffering crawler async httpResource'),
         page('tools/ssr/hydration', 'hydration adopt mismatch warning event contract replay content security policy nonce'),
         page('tools/ssr/progressive-hydration', 'hydrate trigger idle visible interaction never when lazy deferred islands'),
         page('tools/ssr/client-only', 'client placeholder render false browser only window'),

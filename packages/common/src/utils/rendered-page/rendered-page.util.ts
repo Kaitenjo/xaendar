@@ -144,12 +144,23 @@ export type RenderedPage = {
    * place of the ones of the head of the template, else before the end of its head.
    */
   readonly jsonLd?: readonly unknown[];
+  /**
+   * The parts of the page following its HTML, for one `renderToStream` of `@xaendar/ssr` renders: written after it, in
+   * the same response, as they come (see {@link streamPageTemplate}). A server leaving them out serves a page whose browser
+   * loads what is missing; it must then cancel the stream.
+   */
+  readonly stream?: ReadableStream<string>;
 };
 
 /**
  * The type of a script holding JSON-LD.
  */
 const JSON_LD = 'application/ld+json';
+
+/**
+ * The attributes of a module script its preload holds too: the browser loads it again when they differ.
+ */
+const PRELOAD_ATTRIBUTES = ['crossorigin', 'integrity', 'nonce', 'referrerpolicy'] as const;
 
 /**
  * A change of the template: the text from `start` to `end` replaced by `text`.
@@ -216,10 +227,11 @@ export function toPageRequest(url: string, headers: Readonly<Record<string, stri
 /**
  * Tells whether a page redirects: its status is from 300 to 399 and it gives the URL to go to.
  *
+ * @template Page - The type of the page.
  * @param page - The page.
  * @returns `true` when the response is a redirection to `page.location`.
  */
-export function isRedirectPage(page: RenderedPage): page is RenderedPage & { readonly location: string } {
+export function isRedirectPage<Page extends Pick<RenderedPage, 'location' | 'status'>>(page: Page): page is Page & { readonly location: string } {
   return page.location !== undefined && page.status !== undefined && page.status >= 300 && page.status < 400;
 }
 
@@ -247,6 +259,88 @@ export function fillPageTemplate(template: string, outlet: string, page: Rendere
   }
 
   return document.replace(outlet, () => page.html);
+}
+
+/**
+ * Writes a page `renderToStream` of `@xaendar/ssr` renders into the template of the application, as
+ * {@link fillPageTemplate} does, followed by its parts as they are ready: a server sends the bytes it gives as they come.
+ * The document is sent up to the end of its body, then each part, then the end of the document.
+ *
+ * A module script runs once the document is read to its end, which would be the last part: the ones of the template are
+ * written after the page as `async` instead, their URLs preloaded from where they were, so that the application starts, and
+ * hydrates the page, while the parts still come. They then run in the order they load: a script which must wait for the
+ * whole document, or for another one, keeps its place with a `defer` attribute, which the browser ignores on a module.
+ *
+ * A page without parts is written at once, its template as it is.
+ *
+ * @param template - The HTML of the template, `index.html` once built.
+ * @param outlet - The comment the page is written in place of (`<!--xd-ssr-->`).
+ * @param page - The page.
+ * @returns The bytes of the document, in UTF-8. Cancelled, as when the client leaves, it ends the rendering of the page.
+ *
+ * @example
+ * ```ts
+ * // Node, `Readable` of `node:stream`, `pipeline` of `node:stream/promises` and the type `ReadableStream` of `node:stream/web`
+ * response.writeHead(page.status ?? 200, { 'Content-Type': 'text/html; charset=utf-8' });
+ * await pipeline(Readable.fromWeb(streamPageTemplate(template, '<!--xd-ssr-->', page) as NodeReadableStream), response);
+ * // A server on the Fetch API
+ * return new Response(streamPageTemplate(template, '<!--xd-ssr-->', page), { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+ * ```
+ */
+export function streamPageTemplate(template: string, outlet: string, page: RenderedPage): ReadableStream<Uint8Array<ArrayBuffer>> {
+  const encoder = new TextEncoder();
+  const { stream } = page;
+  if (!stream) {
+    return new ReadableStream({
+      start: controller => {
+        controller.enqueue(encoder.encode(fillPageTemplate(template, outlet, page)));
+        controller.close();
+      }
+    });
+  }
+
+  const { document, scripts } = takeModuleScripts(template);
+  const bodyEnd = document.toLowerCase().lastIndexOf('</body');
+  const end = bodyEnd === -1 ? document.length : bodyEnd;
+  const reader = stream.getReader();
+  return new ReadableStream({
+    start: controller => controller.enqueue(encoder.encode(`${fillPageTemplate(document.slice(0, end), outlet, page)}${scripts}`)),
+    pull: async controller => {
+      const { done, value } = await reader.read();
+      controller.enqueue(encoder.encode(done ? document.slice(end) : value));
+      done && controller.close();
+    },
+    cancel: reason => reader.cancel(reason)
+  });
+}
+
+/**
+ * Takes the module scripts of a template out of it (see {@link streamPageTemplate}), but the ones holding `async`, which
+ * already run as they load, and `defer`.
+ *
+ * @param template - The template.
+ * @returns The template, each script giving its place to the preload of its URL, if it has one, and the scripts, `async`.
+ */
+function takeModuleScripts(template: string): { readonly document: string, readonly scripts: string } {
+  let document = '';
+  let scripts = '';
+  let from = 0;
+  for (const { name, attributes, start, end, text } of scanElements(template, { scripting: true })) {
+    if (name !== 'script' || attributes.get('type')?.value.trim().toLowerCase() !== 'module' || attributes.has('async') || attributes.has('defer')) {
+      continue;
+    }
+
+    const close = template.indexOf('>', end + text!.length) + 1 || template.length;
+    const preload = attributes.has('src')
+      ? `<link rel="modulepreload" href="${attributes.get('src')!.value.replaceAll('"', '&quot;')}"${PRELOAD_ATTRIBUTES.map(attribute => attributes.has(attribute) ? ` ${template.slice(attributes.get(attribute)!.start, attributes.get(attribute)!.end)}` : '').join('')}>`
+      : '';
+    const tag = start + '<script'.length;
+    document += `${template.slice(from, start)}${preload}`;
+    scripts += `<script async${template.slice(tag, close)}`;
+    from = close;
+  }
+
+  return { document: `${document}${template.slice(from)}`, scripts };
 }
 
 /**

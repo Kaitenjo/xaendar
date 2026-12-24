@@ -912,7 +912,7 @@ import { loadServerDom } from '@xaendar/ssr/dom';
 loadSignals();
 loadServerDom();
 
-const { renderPage } = await import('@xaendar/ssr');
+const { renderPage, renderToStream } = await import('@xaendar/ssr');
 const { provideRoot } = await import('@xaendar/di');
 const { defineRouterOutlet, provideRouter, withGuards } = await import('@xaendar/router');
 const { routes } = await import('./app.routes');
@@ -924,7 +924,8 @@ defineRouterOutlet();
 
 export function render(url: string, request?: Request): Promise<RenderedPage> {
   // html, status (302, 403, 404, 500 or the status of the route), location of a redirect, title of the route
-  return renderPage(AppComponent, undefined, { url, request, signal: AbortSignal.timeout(10_000) });
+  // The preloads of the route are waited for; without a request, for xd prerender, the page is whole
+  return (request ? renderToStream : renderPage)(AppComponent, undefined, { url, request, signal: AbortSignal.timeout(10_000) });
 }
 
 // Read by xd prerender with "prerender": true

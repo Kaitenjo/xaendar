@@ -1,3 +1,4 @@
+import { STREAM_SERVER } from '../../../tools/ssr/streaming/streaming.snippets';
 import type { ApiPackage } from '../api.data';
 import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, MATCH_LOCALE, NEGOTIATE_LOCALE, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
 
@@ -193,8 +194,9 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
   readonly links?: readonly PageLink[];
   readonly meta?: readonly PageMeta[];
   readonly jsonLd?: readonly unknown[];
+  readonly stream?: ReadableStream<string>;
 }`,
-      guides: ['tools/ssr/deployment']
+      guides: ['tools/ssr/deployment', 'tools/ssr/streaming']
     },
     {
       name: 'PageLink',
@@ -268,6 +270,13 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       signature: 'function fillPageTemplate(template: string, outlet: string, page: RenderedPage): string',
       usage: [{ key: 'serving', snippets: [FILL_PAGE_TEMPLATE] }],
       guides: ['tools/ssr/deployment']
+    },
+    {
+      name: 'streamPageTemplate',
+      kind: 'function',
+      signature: 'function streamPageTemplate(template: string, outlet: string, page: RenderedPage): ReadableStream<Uint8Array<ArrayBuffer>>',
+      usage: [{ key: 'serving', snippets: [STREAM_SERVER] }],
+      guides: ['tools/ssr/streaming', 'tools/ssr/deployment']
     },
     {
       name: 'writeRedirectPage',

@@ -254,7 +254,7 @@ describe('_hydrate', () => {
       const button = parent.querySelector('button')!;
       const clicks = vi.fn();
       const stop = vi.fn();
-      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new MouseEvent('click', { bubbles: true }), target: button, path: [button, parent, document.body, document, window] }], stops: [stop] };
+      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new MouseEvent('click', { bubbles: true }), target: button, path: [button, parent, document.body, document, window] }], stops: [stop], add: () => undefined };
       const content = block('button', [{ name: 'click', handler: clicks }]);
 
       _hydrate(parent, createRoot(new ClaimNodes('x-host')), null, { triggers: ['interaction'], content });
@@ -425,7 +425,7 @@ describe('_hydrate', () => {
       const parent = parse('<!--xd-h--><p><x-inner></x-inner></p><!--/xd-h-->');
       const inner = parent.querySelector('x-inner')!;
       Object.assign(inner, { [WAITS_FOR_HYDRATION]: () => true });
-      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new MouseEvent('click', { bubbles: true }), target: inner, path: [inner, inner.parentNode!, parent, document.body, document, window] }], stops: [] };
+      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new MouseEvent('click', { bubbles: true }), target: inner, path: [inner, inner.parentNode!, parent, document.body, document, window] }], stops: [], add: () => undefined };
       const clicks = vi.fn();
       parent.addEventListener('click', clicks);
 

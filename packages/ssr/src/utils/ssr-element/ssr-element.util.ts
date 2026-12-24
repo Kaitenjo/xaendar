@@ -20,7 +20,7 @@ import { _getServerRender } from '../server-render-registry/server-render-regist
 import { renderLater } from '../abandon-output/abandon-output.util';
 import { _endResourceWaits, _renderInTree, _runOnServer, _startResources } from '../server-runtime/server-runtime.util';
 import { _renderInTry } from '../ssr-try/ssr-try.util';
-import { addStyleRule, writeShadowStyles } from '../server-styles/server-styles.util';
+import { addStyleRule, toStyleAttribute, writeShadowStyles } from '../server-styles/server-styles.util';
 
 /**
  * The key of the method of a foreign custom element giving the class of the custom element it renders on the server (see
@@ -836,7 +836,7 @@ function writeStartTag(tagName: string, element: Element): string {
 
     const index = addStyleRule(styles, value);
     if (index !== undefined) {
-      tag = `${tag} ${_SERVER_STYLE_ATTRIBUTE}="${index}"`;
+      tag = `${tag} ${_SERVER_STYLE_ATTRIBUTE}="${toStyleAttribute(styles, index)}"`;
     }
   }
 

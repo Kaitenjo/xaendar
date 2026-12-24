@@ -32,7 +32,8 @@ const UNTRANSFERABLE = /* @__PURE__ */ new WeakSet<PreparedRequest>();
  * @returns The resource.
  * @example
  * ```ts
- * readonly userId = input.required<string>();
+ * @Property({ required: true })
+ * accessor userId!: InputSignal<string>;
  * readonly user = httpResource<User>(() => `api/users/${this.userId()}`, { owner: this });
  * readonly results = httpResource<Product[]>(() => ({ url: 'api/search', params: { q: this.query() } }), { owner: this, defaultValue: [] });
  * ```
@@ -83,7 +84,7 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
 
       throw error;
     }
-  }, { owner, defaultValue: options?.defaultValue, equals: sameRequest, key: (transfer ?? !parse) ? keyOf : undefined });
+  }, { owner, defaultValue: options?.defaultValue, equals: sameRequest, stream: options?.stream, key: (transfer ?? !parse) ? keyOf : undefined });
 }
 
 /**

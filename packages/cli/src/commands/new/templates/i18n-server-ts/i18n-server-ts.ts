@@ -23,10 +23,13 @@ import { SSR_OUTLET } from '../../../../utils/xaendar-config/xaendar-config.util
  * @returns The formatted TypeScript source string.
  */
 export function i18nServerTs(componentName: string): string {
-  return `import { fillPageTemplate, isRedirectPage, negotiateLocale, type RenderedPage, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+  return `import { fillPageTemplate, isRedirectPage, negotiateLocale, type RenderedPage, streamPageTemplate, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http';
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 
@@ -73,7 +76,9 @@ const ready = Promise.all([import(workerData.common), import(workerData.entry)])
 ready.catch(() => undefined);
 parentPort.on('message', async ({ id, url, headers }) => {
   try {
-    parentPort.postMessage({ id, page: await (await ready)(url, headers) });
+    const page = await (await ready)(url, headers);
+    // The parts following a page go through a stream the server reads
+    parentPort.postMessage({ id, page }, page.stream ? [page.stream] : []);
   } catch (error) {
     parentPort.postMessage({ id, error: error instanceof Error ? error.stack ?? error.message : String(error) });
   }
@@ -289,6 +294,7 @@ function fileKey(path: string): string {
 /**
  * Answers a page, with the headers its routes give: a redirect with its status and its \`Location\`, any other page with its status, 200 by default, its
  * HTML in place of \`${SSR_OUTLET}\` and its title in place of the one of the template, or the document \`xd prerender\` wrote.
+ * The parts of a page \`renderToStream\` renders follow it.
  *
  * @param response - The response.
  * @param template - The template of the pages of the language.
@@ -302,7 +308,13 @@ function sendPage(response: ServerResponse, template: string, page: RenderedPage
   }
 
   response.writeHead(page.status ?? 200, { ...headersBut(page, 'content-type'), 'Content-Type': 'text/html; charset=utf-8' });
-  response.end(document ?? fillPageTemplate(template, '${SSR_OUTLET}', page));
+  if (document !== undefined || !page.stream) {
+    response.end(document ?? fillPageTemplate(template, '${SSR_OUTLET}', page));
+    return;
+  }
+
+  // The parts of the page follow it as they are ready. A visitor leaving ends the rendering, and is no error of the server
+  pipeline(Readable.fromWeb(streamPageTemplate(template, '${SSR_OUTLET}', page) as NodeReadableStream), response).catch(() => undefined);
 }
 
 /**

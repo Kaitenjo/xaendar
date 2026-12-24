@@ -263,7 +263,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
     process.exit(1);
   }
 
-  const renderUrl = async (url: string, options: PageOptions | undefined): Promise<RenderedPage> => toRenderedPage(await (options ? render(url, undefined, options) : render(url)));
+  const renderUrl = async (url: string, options: PageOptions | undefined): Promise<RenderedPage> => joinParts(toRenderedPage(await (options ? render(url, undefined, options) : render(url))));
 
   let listed = ssr.prerender ?? ['/'];
   let notFound: readonly string[] = [];
@@ -503,6 +503,26 @@ function toPrerenderedPage(route: string, file: string, page: RenderedPage): Pre
  */
 function toManifestPath(clientDir: string, file: string): string {
   return relative(clientDir, file).split(sep).join('/');
+}
+
+/**
+ * Joins the parts of a page an entry streams (`renderToStream`) to its HTML, which a file holds whole.
+ *
+ * @param page - The page.
+ * @returns A promise resolving to the page without stream.
+ */
+async function joinParts(page: RenderedPage): Promise<RenderedPage> {
+  if (!page.stream) {
+    return page;
+  }
+
+  const { stream, ...whole } = page;
+  let { html } = page;
+  for await (const part of stream) {
+    html += part;
+  }
+
+  return { ...whole, html };
 }
 
 /**

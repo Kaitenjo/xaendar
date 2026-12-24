@@ -1,11 +1,21 @@
-import { _COMPONENT, _selectAwaited, _SSR_MARKERS, type _Context } from '@xaendar/core';
+import { _COMPONENT, _getComponentRuntime, _selectAwaited, _SSR_MARKERS, _toServerResource, type _Context } from '@xaendar/core';
 import type { ReadonlyResource } from '@xaendar/core/signals';
 import type { ServerOutput } from '../../types/server-output.type';
+import type { ServerRuntime } from '../../types/server-runtime.type';
+import type { StreamedResource } from '../../types/server-stream.type';
+import type { ServerStyles } from '../../types/server-styles.type';
+import { renderLater } from '../abandon-output/abandon-output.util';
+import { _renderInTree, _runOnServer } from '../server-runtime/server-runtime.util';
 
 /**
  * A function of the module of a template rendering a branch of an `@await`, called with the component as `this`.
  */
 type AwaitBranchFunction = (this: unknown, output: ServerOutput, context: _Context, error?: unknown) => void;
+
+/**
+ * The index of the `@loading` of an `@await`.
+ */
+const LOADING = 1;
 
 /**
  * Renders an `@await` block on the server, its branch selected as the browser selects it (see `_await` of
@@ -19,6 +29,10 @@ type AwaitBranchFunction = (this: unknown, output: ServerOutput, context: _Conte
  * `<!--xd-a-->` when none is selected, and `<!--/xd-a-->`, left out for the last node of its parent. An error with no
  * `@error` to show it is not reported: the browser reports it, once it selects it.
  *
+ * In a page `renderToStream` renders, the `@loading` of a block whose resources loading are all declared with `stream` gives
+ * its place, once they settle, to the branch they select, which a later part of the page holds (see `streamParts`): its
+ * marker names the part, `<!--xd-a:1:3-->`.
+ *
  * @param out - The output.
  * @param context - The runtime context of the scope holding the block.
  * @param resources - The resources the block lists, in order.
@@ -29,16 +43,80 @@ type AwaitBranchFunction = (this: unknown, output: ServerOutput, context: _Conte
  *   renders it without anchor.
  */
 export function _ssrAwait(out: ServerOutput, context: _Context, resources: readonly ReadonlyResource<unknown>[], content: AwaitBranchFunction, loading: AwaitBranchFunction | null, error: AwaitBranchFunction | null, last = false): void {
+  const branches = [content, loading, error];
   const selected = _selectAwaited(resources);
-  out.push(selected === null ? `<!--${_SSR_MARKERS.await}-->` : `<!--${_SSR_MARKERS.await}:${selected}-->`);
-  const branch = selected === 0 ? content : selected === 1 ? loading : selected === 2 ? error : null;
-  if (branch) {
-    branch.call(context[_COMPONENT], out, context, selected === 2 ? resources.find(isFailed)!.error() : undefined);
-  }
+  const part = selected === LOADING ? addPart(context, resources, branches) : undefined;
+  out.push(`<!--${_SSR_MARKERS.await}${selected === null ? '' : `:${selected}`}${part === undefined ? '' : `:${part}`}-->`);
+  renderBranch(out, context, resources, branches, selected);
 
   if (!last) {
     out.push(`<!--/${_SSR_MARKERS.await}-->`);
   }
+}
+
+/**
+ * Renders the branch of an `@await` its resources select.
+ *
+ * @param out - The output.
+ * @param context - The runtime context of the scope holding the block.
+ * @param resources - The resources the block lists.
+ * @param branches - The branches, by index, `null` for one the block lacks.
+ * @param selected - The index of the branch, `null` for none.
+ */
+function renderBranch(out: ServerOutput, context: _Context, resources: readonly ReadonlyResource<unknown>[], branches: ReadonlyArray<AwaitBranchFunction | null>, selected: number | null): void {
+  if (selected !== null) {
+    branches[selected]?.call(context[_COMPONENT], out, context, resources.find(isFailed)?.error());
+  }
+}
+
+/**
+ * Adds to a streamed page the part holding what an `@await` renders once its resources settle.
+ *
+ * @param context - The runtime context of the scope holding the block.
+ * @param resources - The resources the block lists.
+ * @param branches - The branches, by index.
+ * @returns The number of the part, `undefined` when the page streams none, or waits for nothing of the ones loading: the
+ *   browser then renders the block by itself.
+ */
+function addPart(context: _Context, resources: readonly ReadonlyResource<unknown>[], branches: ReadonlyArray<AwaitBranchFunction | null>): number | undefined {
+  const runtime = _getComponentRuntime() as ServerRuntime;
+  const { stream, parent } = runtime;
+  if (!stream) {
+    return undefined;
+  }
+
+  const loading = new Array<StreamedResource>();
+  for (let i = 0; i < resources.length; i++) {
+    if (resources[i].status() === 'loading') {
+      const streamed = stream.resources.get(_toServerResource(resources[i]));
+      if (!streamed) {
+        return undefined;
+      }
+
+      loading.push(streamed);
+    }
+  }
+
+  // Its values follow the page with its content
+  loading.forEach(streamed => streamed.awaited = true);
+  const id = ++stream.count;
+  stream.parts.set(id, {
+    id,
+    resources: loading,
+    render: block => {
+      const styles: ServerStyles = { blocks: null, part: id };
+      const selected = _selectAwaited(resources);
+      const previous = runtime.tryBlock;
+      runtime.tryBlock = block;
+      try {
+        const output = renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent, () => renderBranch(output, context, resources, branches, selected))));
+        return { selected, output, styles };
+      } finally {
+        runtime.tryBlock = previous;
+      }
+    }
+  });
+  return id;
 }
 
 /**

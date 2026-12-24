@@ -33,4 +33,11 @@ export type HttpResourceOptions<Value> = {
    * the request of the server a guest's, whose value the browser adopts; give such a resource `false`.
    */
   readonly transfer?: boolean;
+  /**
+   * Whether a page `renderToStream` of `@xaendar/ssr` renders is sent without waiting for the response, as for
+   * `resource()`: the `@await` listing the resource shows its `@loading`, then its content, which follows the page. Only
+   * for a request whose value is transferred (see `transfer`): the page waits for the one of any other method than `GET`,
+   * and the browser loads again a value the server does not write.
+   */
+  readonly stream?: boolean;
 };

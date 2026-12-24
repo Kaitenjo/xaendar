@@ -25,7 +25,7 @@ loadServerDom();
 ${routed ? `const { provideRoot } = await import('@xaendar/di');
 ` : ''}const { startI18n } = await import('@xaendar/i18n');
 ${routed ? `const { defineRouterOutlet, provideRouter, withBases } = await import('@xaendar/router');
-` : ''}const { renderPage } = await import('@xaendar/ssr');
+` : ''}const { renderPage, renderToStream } = await import('@xaendar/ssr');
 
 // The catalogs of every language, once for all the pages, before any module of the application is imported
 await startI18n(catalogs);
@@ -51,7 +51,8 @@ const RENDER_TIMEOUT = 10_000;
  * @returns The page: its HTML, its language, its status, its redirect and its title.
  */
 export function render(url: string, request?: Request, options?: { locale?: string, base?: string }): Promise<RenderedPage> {
-  return renderPage(${componentClassName}, undefined, { ...options, url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
+  // xd prerender, which makes no request, writes whole pages
+  return (request ? renderToStream : renderPage)(${componentClassName}, undefined, { ...options, url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
 }
 ${routed ? `
 /*

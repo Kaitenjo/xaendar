@@ -6,10 +6,12 @@ import type { HydrateBlock } from '../../types/hydrate-block.type';
 import type { HydrateRun } from '../../types/hydrate-run.type';
 import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
-import { ClaimNodes } from '../claim-nodes/claim-nodes.util';
+import type { _StreamSwap } from '../../types/stream-swap.type';
+import { ClaimNodes, hostOf } from '../claim-nodes/claim-nodes.util';
 import { _scope, addCleanup, containerSlot, getNodeStrategy, removeCleanup, setNodeStrategy, trackNode } from '../context/context.util';
 import { armTriggers, keepInert, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
 import { reportError } from '../report-error/report-error.util';
+import { onStreamSwap } from '../stream-parts/stream-parts.util';
 import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
 
 /**
@@ -83,6 +85,8 @@ export function _hydrate(parentNode: HTMLElement, parentContext: _Context, refer
   }
 
   const run = createRun(parentNode, parentContext, slot, nodeBlock, block, serverNodes);
+  // While a streamed page is read, its parts replace nodes of the content
+  run.unlisten = onStreamSwap(swap => swapServerNodes(run, swap));
   const triggers = arm(run, elements);
 
   if (block.prefetchWhen) {
@@ -157,6 +161,7 @@ function createRun(parentNode: HTMLElement, parentContext: _Context, slot: numbe
     prefetchInteraction: false,
     recorded: undefined,
     loaded: undefined,
+    unlisten: undefined,
     dispose: disposeRun,
     suspend: suspendRun,
     resume: resumeRun
@@ -175,6 +180,7 @@ function createRun(parentNode: HTMLElement, parentContext: _Context, slot: numbe
  */
 function disposeRun(this: HydrateRun): void {
   this.active = false;
+  this.unlisten?.();
   disarm(this);
 }
 
@@ -329,6 +335,7 @@ function fire(run: HydrateRun): void {
 function adopt(run: HydrateRun): void {
   const { parentNode, parentContext, serverNodes, nodeBlock } = run;
   run.hydrated = true;
+  run.unlisten?.();
   try {
     const claim = new ClaimNodes(hostOf(parentNode), true);
     claim.startAt(parentNode, serverNodes[0] ?? nodeBlock.anchor);
@@ -377,6 +384,33 @@ function holdServerNodes(parentNode: Node, parentContext: _Context, serverNodes:
 }
 
 /**
+ * Follows a part of a streamed page swapped among the nodes of the server of a block waiting for its trigger: the nodes
+ * the context holds and the triggers watch are the ones of the part from now on, its events recorded too.
+ *
+ * @param run - The block.
+ * @param swap - What the part changed.
+ */
+function swapServerNodes(run: HydrateRun, { marker, removed, added }: _StreamSwap): void {
+  const { serverNodes, block } = run;
+  const index = serverNodes.indexOf(marker);
+  if (index < 0) {
+    // Inside an element of the content, or out of it
+    return;
+  }
+
+  run.serverNodes = serverNodes.toSpliced(index + 1, removed.length, ...added);
+  if (block.track) {
+    run.parentContext[run.slot] = holdServerNodes(run.parentNode, run.parentContext, run.serverNodes);
+  }
+
+  run.recorded?.add(elementsOf(added));
+  if (!run.fired) {
+    disarm(run);
+    arm(run, elementsOf(run.serverNodes));
+  }
+}
+
+/**
  * Handles an event on the content of a block: it fires `interaction`, the one following `prefetch` too.
  *
  * @param run - The block.
@@ -409,15 +443,4 @@ function elementsOf(nodes: readonly Node[]): Element[] {
   }
 
   return elements;
-}
-
-/**
- * Returns the tag name of the component whose shadow root holds a node, named by the warnings of the hydration.
- *
- * @param node - The node.
- * @returns The tag name.
- */
-function hostOf(node: Node): string {
-  const root = node.getRootNode();
-  return root instanceof ShadowRoot ? root.host.localName : node.nodeName.toLowerCase();
 }

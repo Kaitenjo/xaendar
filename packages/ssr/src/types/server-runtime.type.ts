@@ -1,5 +1,6 @@
 import type { _ComponentRuntime, _ServerResource } from '@xaendar/core';
 import type { ServerParentNode } from '../dom/types/server-parent-node.type';
+import type { ServerStream } from './server-stream.type';
 import type { ServerStyles } from './server-styles.type';
 
 /**
@@ -108,4 +109,8 @@ export type ServerRuntime = _ComponentRuntime & {
    * `disposeInjectors` ran would never be disposed of.
    */
   ended: boolean;
+  /**
+   * The parts of the page, for one `renderToStream` renders: `undefined` for any other, which waits for every resource.
+   */
+  stream?: ServerStream;
 };

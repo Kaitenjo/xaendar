@@ -1,8 +1,11 @@
-import { fillPageTemplate, isRedirectPage, type RenderedPage, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+import { fillPageTemplate, isRedirectPage, type RenderedPage, streamPageTemplate, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { clearComponentMembersCache } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { readFile } from 'node:fs/promises';
 import type { ServerResponse } from 'node:http';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import type { Connect, HookHandler, Plugin, ViteDevServer } from 'vite';
 import { DEV_SERVER } from '../../costants/dev-server';
 import { SSR_OUTLET } from '../../costants/ssr-outlet';
@@ -86,7 +89,7 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
  * Renders a page on the server, as the server of the application does in production: the `index.html` of the root of
  * Vite, transformed by the plugins, with the HTML `render(url)` of the entry returns in place of `<!--xd-ssr-->` and
  * its title in place of the one of the template, answered with its status (a `RenderedPage` of `@xaendar/common`, or the
- * HTML alone, answered 200); a redirect (a 3xx status with a `location`) is answered with its `Location` and no body. `url`
+ * HTML alone, answered 200), followed by the parts it streams, if any; a redirect (a 3xx status with a `location`) is answered with its `Location` and no body. `url`
  * being the path of the request with its query string, which keeps the origin of any base it is resolved against (see
  * `toSameOriginPath` of `@xaendar/common`). The entry is loaded through the server module graph of Vite, so that it and
  * the components it renders follow the changes of their files. A request not asking for HTML is left to the next
@@ -141,7 +144,13 @@ async function renderPage(server: ViteDevServer, entry: string, runtime: I18nRun
 
     response.statusCode = page.status ?? 200;
     response.setHeader('Content-Type', 'text/html');
-    response.end(fillPageTemplate(template, SSR_OUTLET, page));
+    if (!page.stream) {
+      response.end(fillPageTemplate(template, SSR_OUTLET, page));
+      return;
+    }
+
+    // The parts of the page follow it as they are ready. The browser leaving ends the rendering, and is no error of the page
+    pipeline(Readable.fromWeb(streamPageTemplate(template, SSR_OUTLET, page) as NodeReadableStream), response).catch(() => undefined);
   } catch (error) {
     if (error instanceof Error) {
       server.ssrFixStacktrace(error);

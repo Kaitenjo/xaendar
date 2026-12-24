@@ -197,6 +197,14 @@ describe('httpResource', () => {
     expect(keyOf(1)).toBeUndefined();
   });
 
+  it('tells the resource whether its value may follow the page', async () => {
+    const document = documentOf();
+    httpResource(() => 'a', { owner: ownerOf(document), stream: true });
+    httpResource(() => 'a', { owner: ownerOf(document) });
+    await settle();
+    expect(created.map(({ options }) => options.stream)).toEqual([true, undefined]);
+  });
+
   it('transfers nothing with parse unless asked, nor when told not to', async () => {
     const document = documentOf();
     httpResource(() => 'a', { owner: ownerOf(document), parse: response => response.text() });

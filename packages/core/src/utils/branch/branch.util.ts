@@ -57,9 +57,10 @@ export function openBlock<Config extends Branches & BindingSite>(parentNode: HTM
  * @param config - The block.
  * @param selected - The index of the branch to render, `null` to render none.
  * @param value - What the branch receives beside its position: the error, for the `@error` of an `@await`.
+ * @param strategy - The strategy the branch gets its nodes with, the one of the context by default.
  * @returns `true` when a branch was rendered or destroyed.
  */
-export function showBranch(context: _Context, config: Branches, selected: number | null, value?: unknown): boolean {
+export function showBranch(context: _Context, config: Branches, selected: number | null, value?: unknown, strategy?: NodeStrategy): boolean {
   const container = containerSlot(context, config.container);
   const active = context[container + BRANCH] as number | null;
   if (active === -1) {
@@ -77,7 +78,7 @@ export function showBranch(context: _Context, config: Branches, selected: number
     return false;
   }
 
-  renderBranch(context, config, container, selected, getNodeStrategy(context), value);
+  renderBranch(context, config, container, selected, strategy ?? getNodeStrategy(context), value);
   return true;
 }
 

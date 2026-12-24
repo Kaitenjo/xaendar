@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { fillPageTemplate, isRedirectPage, toPageRequest, toRenderedPage, writeRedirectPage } from './rendered-page.util';
+import { describe, expect, it, vi } from 'vitest';
+import { fillPageTemplate, isRedirectPage, type RenderedPage, streamPageTemplate, toPageRequest, toRenderedPage, writeRedirectPage } from './rendered-page.util';
 
 const OUTLET = '<!--xd-ssr-->';
 
@@ -184,6 +184,84 @@ describe('fillPageTemplate() head', () => {
 
   it('writes nothing for empty links and metas', () => {
     expect(fillPageTemplate(head, OUTLET, { html: '', links: [], meta: [] })).toBe(head.replace(OUTLET, ''));
+  });
+});
+
+describe('streamPageTemplate()', () => {
+  /**
+   * Reads the chunks of a document to its end.
+   */
+  const readAll = async (stream: ReadableStream<Uint8Array<ArrayBuffer>>): Promise<string[]> => {
+    const decoder = new TextDecoder();
+    const chunks = new Array<string>();
+    for await (const chunk of stream) {
+      chunks.push(decoder.decode(chunk));
+    }
+
+    return chunks;
+  };
+
+  /**
+   * A page followed by the parts given.
+   */
+  const page = (parts: readonly string[], cancel?: (reason: unknown) => void): RenderedPage => ({
+    html: '<x-page>$&</x-page>',
+    title: 'Page',
+    stream: new ReadableStream<string>({
+      start: controller => {
+        parts.forEach(part => controller.enqueue(part));
+        !cancel && controller.close();
+      },
+      cancel
+    })
+  });
+
+  it('writes a page without parts at once, as fillPageTemplate does', async () => {
+    const template = '<title>x</title><script type="module" src="/main.js"></script><body><!--xd-ssr--></body>';
+    expect(await readAll(streamPageTemplate(template, '<!--xd-ssr-->', { html: 'é', title: 'Page' }))).toEqual([fillPageTemplate(template, '<!--xd-ssr-->', { html: 'é', title: 'Page' })]);
+  });
+
+  it('sends the document up to the end of its body, each part, then its end', async () => {
+    expect(await readAll(streamPageTemplate('<html><head><title>x</title></head><body><!--xd-ssr--><footer></footer></BODY></html>', '<!--xd-ssr-->', page(['one', 'two'])))).toEqual([
+      '<html><head><title>Page</title></head><body><x-page>$&</x-page><footer></footer>',
+      'one',
+      'two',
+      '</BODY></html>'
+    ]);
+    expect(await readAll(streamPageTemplate('<title>x</title><!--xd-ssr-->', '<!--xd-ssr-->', page(['one'])))).toEqual(['<title>Page</title><x-page>$&</x-page>', 'one', '']);
+  });
+
+  it('writes the module scripts after the page as async, preloaded where they were, the ones with async or defer and the others left', async () => {
+    const template = [
+      '<head><title>x</title>',
+      '<script type="Module" crossorigin src="/a.js?x=1&amp;y=2" nonce="n" integrity="sha256-x"></script>',
+      '<script type="module">start("</div>")</script>',
+      '<script type="module" async src="/b.js"></script><script defer type="module" src="/c.js"></script><script src="/d.js"></script><script type="application/json">{}</script>',
+      '</head><body><!--xd-ssr--></body>'
+    ].join('');
+    expect(await readAll(streamPageTemplate(template, '<!--xd-ssr-->', page([])))).toEqual([
+      [
+        '<head><title>Page</title>',
+        '<link rel="modulepreload" href="/a.js?x=1&amp;y=2" crossorigin integrity="sha256-x" nonce="n">',
+        '<script type="module" async src="/b.js"></script><script defer type="module" src="/c.js"></script><script src="/d.js"></script><script type="application/json">{}</script>',
+        '</head><body><x-page>$&</x-page>',
+        '<script async type="Module" crossorigin src="/a.js?x=1&amp;y=2" nonce="n" integrity="sha256-x"></script>',
+        '<script async type="module">start("</div>")</script>'
+      ].join(''),
+      '</body>'
+    ]);
+  });
+
+  it('takes a script left open up to the end of the template', async () => {
+    expect(await readAll(streamPageTemplate('<!--xd-ssr--><script type="module">start()', '<!--xd-ssr-->', page([])))).toEqual(['<x-page>$&</x-page><script async type="module">start()', '']);
+  });
+
+  it('ends the rendering of the page once cancelled', async () => {
+    const cancel = vi.fn();
+    const reader = streamPageTemplate('<!--xd-ssr-->', '<!--xd-ssr-->', page([], cancel)).getReader();
+    await reader.read();
+    await reader.cancel('left');
+    expect(cancel).toHaveBeenCalledWith('left');
   });
 });
 

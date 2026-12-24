@@ -1,3 +1,4 @@
+import type { NoArgsVoidFunction } from '@xaendar/types';
 import type { ArmedTriggers } from '../models/armed-triggers/armed-triggers';
 import type { Cleanup } from './cleanup.type';
 import type { _Context } from './context.type';
@@ -81,6 +82,10 @@ export type HydrateRun = {
    * The load of the modules of the content, `undefined` until it starts.
    */
   loaded: Promise<unknown> | undefined;
+  /**
+   * Stops following the parts of a streamed page, `undefined` in any other page.
+   */
+  unlisten: NoArgsVoidFunction | undefined;
   /**
    * Stops the block when the context owning it is cleared, disarming its triggers: a function of the module of
    * `_hydrate`, called with the block as `this`.

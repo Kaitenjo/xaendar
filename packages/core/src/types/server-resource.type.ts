@@ -21,7 +21,8 @@ export type _ServerResource = {
 /**
  * The entry of a resource in the transfer state of a page (see `_RESOURCE_STATE_KEY`): its value, then the message of
  * its error when it ended in `error`. The page holds the entries as they are: every component hydrating with a resource
- * giving the key reads it at the first run of that resource.
+ * giving the key reads it at the first run of that resource. Empty for a resource the server still loads, whose value a
+ * later part of a streamed page holds.
  */
-export type _ResourceEntry = readonly [value: unknown] | readonly [value: unknown, message: string];
+export type _ResourceEntry = readonly [] | readonly [value: unknown] | readonly [value: unknown, message: string];
 

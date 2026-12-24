@@ -13,6 +13,7 @@ import type { Trigger } from '../../types/triggers/trigger.type';
 import type { VisibleTriggerHandle } from '../../types/triggers/visible-trigger-handle.type';
 import type { VisibleWatch } from '../../types/triggers/visible-watch.type';
 import { reportError } from '../report-error/report-error.util';
+import { onStreamSwap } from '../stream-parts/stream-parts.util';
 
 /**
  * The events firing the `hover` trigger: the pointer moving over an element, and the focus entering it, for the users
@@ -192,7 +193,7 @@ export function recordEvents(elements: readonly Element[], onEvent: NoArgsVoidFu
     }
   }
 
-  const stop = listen(targets, event => {
+  const record = (event: Event) => {
     const path = event.composedPath();
     const submit = event.type === 'submit';
     if (submit && !path.some(isSubmitListened)) {
@@ -206,9 +207,34 @@ export function recordEvents(elements: readonly Element[], onEvent: NoArgsVoidFu
 
     events.push({ event, target: path[0] });
     onEvent();
+  };
+  const stop = listen(targets, record);
+  const add = (added: readonly Element[]) => {
+    const roots = new Array<EventTarget>();
+    for (let i = 0; i < added.length; i++) {
+      roots.push(added[i]);
+      addShadowRoots(added[i], roots);
+    }
+
+    // `stop` reads the targets once called
+    targets.push(...roots);
+    listen(roots, record);
+  };
+  // A part of a streamed page swapped inside the content: the `change` and `submit` of its shadow roots stop there
+  const unlisten = onStreamSwap(({ marker, added }) => {
+    if (targets.includes(marker.getRootNode()) || elements.some(element => element.contains(marker))) {
+      add(added.filter(node => node.nodeType === Node.ELEMENT_NODE) as Element[]);
+    }
   });
 
-  return { events, stop };
+  return {
+    events,
+    add,
+    stop: () => {
+      stop();
+      unlisten?.();
+    }
+  };
 }
 
 /**

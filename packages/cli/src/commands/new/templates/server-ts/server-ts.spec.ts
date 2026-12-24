@@ -1,8 +1,9 @@
 import { validateHeaderName, validateHeaderValue } from 'node:http';
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { ModuleKind, ScriptTarget, transpileModule } from 'typescript';
-import { fillPageTemplate, isRedirectPage, type RenderedPage, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+import { fillPageTemplate, isRedirectPage, type RenderedPage, streamPageTemplate, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { describe, expect, it, vi } from 'vitest';
 import { serverTs } from './server-ts';
 
@@ -104,6 +105,37 @@ function createResponse(): FakeResponse {
 }
 
 /**
+ * Pipes a stream into the response, as `pipeline` of Node does.
+ *
+ * @param source - The stream.
+ * @param response - The response.
+ * @returns A promise resolving once the stream is read to its end.
+ */
+async function pipeline(source: Readable, response: FakeResponse): Promise<void> {
+  const chunks = new Array<string>();
+  for await (const chunk of source) {
+    chunks.push(new TextDecoder().decode(chunk));
+  }
+
+  response.end(chunks.join(''));
+}
+
+/**
+ * Creates the stream of the parts following a page.
+ *
+ * @param parts - The parts: an error makes the stream fail.
+ * @returns The stream.
+ */
+function streamOf(...parts: (string | Error)[]): ReadableStream<string> {
+  return new ReadableStream({
+    pull: controller => {
+      const part = parts.shift();
+      part === undefined ? controller.close() : part instanceof Error ? controller.error(part) : controller.enqueue(part);
+    }
+  });
+}
+
+/**
  * Runs the whole generated server, as Node runs it once the project is built, on files given in place of the ones of
  * the project, and gives its handler of the requests.
  *
@@ -145,6 +177,9 @@ async function startServer(
     readFile,
     fillPageTemplate,
     isRedirectPage,
+    streamPageTemplate,
+    Readable,
+    pipeline,
     toPageRequest,
     toRenderedPage,
     toSameOriginPath,
@@ -267,7 +302,7 @@ describe('serverTs()', () => {
   it('renders the path of the request with its query string, on the origin of any base it is resolved against', () => {
     const content = serverTs('my-app-root');
 
-    expect(content).toContain('import { fillPageTemplate, isRedirectPage, type RenderedPage, toPageRequest, toRenderedPage, toSameOriginPath } from \'@xaendar/common\';');
+    expect(content).toContain('import { fillPageTemplate, isRedirectPage, type RenderedPage, streamPageTemplate, toPageRequest, toRenderedPage, toSameOriginPath } from \'@xaendar/common\';');
     expect(content).toContain([
       '  const url = toSameOriginPath(request.url ?? \'/\');',
       '  // A page xd prerender wrote, at the exact path and query string of its route',
@@ -356,6 +391,19 @@ describe('serverTs()', () => {
       // A build of Vite alone, or of an older CLI
       const alone = await startServer({ 'dist/client/index.html': '<body><!--xd-ssr--></body>' });
       expect((await alone('/about')).body).toBe('<body><p>/about</p></body>');
+    });
+
+    it('sends the parts of a page as they are ready, after its headers, a page failing meanwhile or left ending there', async () => {
+      const request = await startServer({ 'dist/client/index.html': '<body><!--xd-ssr--></body>' }, async url => ({
+        html: '<p></p>', status: 203, headers: { 'X-A': 'b' }, stream: url === '/' ? streamOf('<i>1</i>', '<i>2</i>') : streamOf('<i>1</i>', new Error('left'))
+      }));
+
+      const page = await request('/');
+      expect([page.status, page.headers]).toEqual([203, { 'X-A': 'b', 'Content-Type': 'text/html; charset=utf-8' }]);
+      await vi.waitFor(() => expect(page.body).toBe('<body><p></p><i>1</i><i>2</i></body>'));
+      const left = await request('/left');
+      await new Promise(resolve => setTimeout(resolve, 5));
+      expect([left.status, left.body]).toEqual([203, undefined]);
     });
 
     it('does not start when the template cannot be read but for a missing copy', async () => {

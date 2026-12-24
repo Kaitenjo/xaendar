@@ -90,6 +90,14 @@ export type ResourceOptions<Params, Value> = {
    * loads them again.
    */
   readonly key?: string | ((params: Params) => string | undefined);
+  /**
+   * Whether a page `renderToStream` of `@xaendar/ssr` renders is sent without waiting for the resource, `false` by
+   * default: the component is written while it loads, each `@await` listing it showing its `@loading`, and the content of
+   * the `@await` follows once it is loaded, in the same response. Read it in an `@await` only: what reads it elsewhere is
+   * written with the value of a resource loading, until the component hydrates. It needs a `key`, without which the server
+   * waits for it, as any other rendering does (`renderPage`, `renderToString`).
+   */
+  readonly stream?: boolean;
 };
 
 /**

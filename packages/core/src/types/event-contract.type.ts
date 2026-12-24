@@ -30,5 +30,12 @@ export type _EventContract = {
   /**
    * Removes each one of the listeners of the contract.
    */
-  readonly stops: NoArgsVoidFunction[]
+  readonly stops: NoArgsVoidFunction[],
+  /**
+   * Records the events of nodes added to the page by a part of a streamed one too.
+   *
+   * @param names - The events to record besides the ones of the page.
+   * @param nodes - The nodes.
+   */
+  readonly add: (names: readonly string[], nodes: readonly Node[]) => void
 };

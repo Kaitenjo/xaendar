@@ -1,3 +1,4 @@
+export * from './render-to-stream/render-to-stream';
 export * from './render-to-string/render-to-string';
 export type * from './types/render-inputs.type';
 export type * from './types/render-options.type';

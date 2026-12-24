@@ -20,7 +20,7 @@ loadServerDom();
 // The server DOM first, then the router and the components, imported once it is installed
 const { provideRoot } = await import('@xaendar/di');
 const { defineRouterOutlet, provideRouter } = await import('@xaendar/router');
-const { renderPage } = await import('@xaendar/ssr');
+const { renderPage, renderToStream } = await import('@xaendar/ssr');
 const { routes } = await import('./app.routes');
 const { ${componentClassName} } = await import('./${componentName}/${componentName}.xd.component');
 
@@ -31,7 +31,8 @@ defineRouterOutlet();
 const RENDER_TIMEOUT = 10_000;
 
 export function render(url: string, request?: Request): Promise<RenderedPage> {
-  return renderPage(${componentClassName}, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
+  // xd prerender, which makes no request, writes whole pages
+  return (request ? renderToStream : renderPage)(${componentClassName}, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
 }
 
 /*

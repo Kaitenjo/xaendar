@@ -658,13 +658,20 @@ with their properties and events, on its own.
 
 ## 6. Streaming SSR
 
-**Today.** `renderToString` returns the whole page once rendered.
+**Today.** `renderToStream` (`@xaendar/ssr`) sends the page without waiting for the resources declared with `stream`,
+the `@await`s listing them following it out of order in the same response, each put in place by a script before the
+runtime is there, adopted by the component once hydrated. `streamPageTemplate` (`@xaendar/common`) writes the bytes of
+the document, for Node and for the Fetch API; the generated entry and servers and `xd start` stream.
 
-**Missing.** `renderToStream` (a `ReadableStream` for the web and Node), the shell flushed first, `@defer`/pending
-resource blocks streamed later with their placeholder replaced in place (out-of-order streaming), hydration of each
-chunk as it arrives, early hints and preload of the modules a page needs.
+**Design.**
 
-**Depends on** item 2 for the data the blocks wait for.
+- Opt in per resource, never per block: a page keeps waiting for what decides its status, its head or its main content.
+- The parts are the `@await`s, whose `@loading` is the placeholder: `@defer` loads modules, not data, and stays as it is.
+- The browser never loads a value the server is loading: an empty entry in the transfer state makes the resource wait
+  for its part, and the end of the page makes it load what never came.
+- `renderPage` and `xd prerender` write whole pages.
+
+**Missing.** Preload of the modules a page needs, early hints.
 
 ## 7. Devtools
 

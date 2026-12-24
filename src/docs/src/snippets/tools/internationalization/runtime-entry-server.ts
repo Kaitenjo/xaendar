@@ -9,7 +9,7 @@ loadServerDom();
 const { provideRoot } = await import('@xaendar/di');
 const { startI18n } = await import('@xaendar/i18n');
 const { defineRouterOutlet, provideRouter, withBases } = await import('@xaendar/router');
-const { renderPage } = await import('@xaendar/ssr');
+const { renderPage, renderToStream } = await import('@xaendar/ssr');
 
 // On the server it loads the catalog of every language, once for all the pages
 await startI18n(catalogs);
@@ -21,7 +21,8 @@ await provideRoot(provideRouter(routes, withBases(catalogs.bases!)));
 defineRouterOutlet();
 
 export function render(url: string, request?: Request, options?: { locale?: string, base?: string }): Promise<RenderedPage> {
-  return renderPage(ShopRootComponent, undefined, { ...options, url, request, signal: AbortSignal.timeout(10_000) });
+  // xd prerender, which makes no request, writes whole pages
+  return (request ? renderToStream : renderPage)(ShopRootComponent, undefined, { ...options, url, request, signal: AbortSignal.timeout(10_000) });
 }
 
 export { routes };

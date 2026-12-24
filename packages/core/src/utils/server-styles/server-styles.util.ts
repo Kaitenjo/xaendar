@@ -14,12 +14,16 @@ const STYLED_ELEMENTS = `[${_SERVER_STYLE_ATTRIBUTE}]:not(style)`;
  * since the `<style>` goes with the hydration of the component. Written through the CSSOM, which a
  * `Content-Security-Policy` allows.
  *
+ * The `<style>` of a part of a streamed page holds the number of the part, and its rules are the ones of the elements of
+ * the part (`3.0`): it is adopted before the one of the root, which would take them for its own.
+ *
  * @param root - The shadow root.
  * @param style - The `<style>` of the root, still in it.
  */
 export function adoptServerStyles(root: ShadowRoot, style: HTMLStyleElement): void {
   const { sheet } = style;
-  const elements = root.querySelectorAll(STYLED_ELEMENTS);
+  const part = style.getAttribute(_SERVER_STYLE_ATTRIBUTE);
+  const elements = root.querySelectorAll(part ? `[${_SERVER_STYLE_ATTRIBUTE}^="${part}."]` : STYLED_ELEMENTS);
   for (let i = 0; i < elements.length; i++) {
     adoptServerStyle(elements[i], sheet);
   }
@@ -48,7 +52,9 @@ export function adoptHostServerStyle(element: Element): void {
  * @param sheet - The stylesheet of the `<style>` of its tree, `null` when the browser applied none.
  */
 function adoptServerStyle(element: Element, sheet: CSSStyleSheet | null): void {
-  const rule = sheet?.cssRules[Number(element.getAttribute(_SERVER_STYLE_ATTRIBUTE))] as CSSStyleRule | undefined;
+  // After the number of the part of a streamed page holding the element, if any
+  const index = element.getAttribute(_SERVER_STYLE_ATTRIBUTE)!;
+  const rule = sheet?.cssRules[Number(index.slice(index.indexOf('.') + 1))] as CSSStyleRule | undefined;
   element.removeAttribute(_SERVER_STYLE_ATTRIBUTE);
   if (rule?.style.length) {
     // Every element a template renders, HTML, SVG or MathML, has the inline style of an HTMLElement
@@ -68,7 +74,9 @@ function findServerStyle(element: Element): HTMLStyleElement | null {
   const inShadowRoot = root instanceof ShadowRoot;
   let node = inShadowRoot ? root.firstElementChild : element.previousElementSibling;
   while (node?.localName === 'style') {
-    if (node.hasAttribute(_SERVER_STYLE_ATTRIBUTE)) {
+    const part = node.getAttribute(_SERVER_STYLE_ATTRIBUTE);
+    // The ones of the parts of a streamed page, which name their part, come before the one of the shadow root
+    if (part !== null && (!part || !inShadowRoot || element.getAttribute(_SERVER_STYLE_ATTRIBUTE)!.startsWith(`${part}.`))) {
       return node as HTMLStyleElement;
     }
 

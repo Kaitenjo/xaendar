@@ -9,4 +9,9 @@ export type ServerStyles = {
    * declarations share a rule. `null` while no element has an inline style.
    */
   blocks: Map<string, number> | null;
+  /**
+   * The number of the part of a streamed page holding the elements, which their attribute names before the index of their
+   * rule (`3.0`): the part joins a shadow root holding rules of its own. `undefined` for a tree.
+   */
+  readonly part?: number;
 };

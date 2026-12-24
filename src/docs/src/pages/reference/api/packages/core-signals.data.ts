@@ -171,6 +171,11 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
           name: 'key',
           group: 'options',
           signature: 'readonly key?: string | ((params: Params) => string | undefined)'
+        },
+        {
+          name: 'stream',
+          group: 'options',
+          signature: 'readonly stream?: boolean'
         }
       ],
       usage: [
@@ -410,6 +415,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
   readonly defaultValue?: NoInfer<Value>;
   readonly equals?: (a: Params, b: Params) => boolean;
   readonly key?: string | ((params: Params) => string | undefined);
+  readonly stream?: boolean;
 }`,
       members: [
         {
@@ -431,9 +437,14 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
           name: 'key',
           group: 'properties',
           signature: 'readonly key?: string | ((params: Params) => string | undefined)'
+        },
+        {
+          name: 'stream',
+          group: 'properties',
+          signature: 'readonly stream?: boolean'
         }
       ],
-      guides: ['patterns/async-data', 'tools/ssr/transfer-state']
+      guides: ['patterns/async-data', 'tools/ssr/transfer-state', 'tools/ssr/streaming']
     },
     {
       name: 'ResourceOwner',

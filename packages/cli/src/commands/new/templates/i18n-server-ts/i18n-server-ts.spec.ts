@@ -2,10 +2,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { validateHeaderName, validateHeaderValue } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { ModuleKind, ScriptTarget, transpileModule } from 'typescript';
-import { fillPageTemplate, isRedirectPage, negotiateLocale, type RenderedPage, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+import { fillPageTemplate, isRedirectPage, negotiateLocale, type RenderedPage, streamPageTemplate, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { describe, expect, it, vi } from 'vitest';
 import { serverTs } from '../server-ts/server-ts';
 import { i18nServerTs } from './i18n-server-ts';
@@ -59,6 +60,37 @@ function createResponse(): FakeResponse {
     destroy: vi.fn()
   };
   return response;
+}
+
+/**
+ * Pipes a stream into the response, as `pipeline` of Node does.
+ *
+ * @param source - The stream.
+ * @param response - The response.
+ * @returns A promise resolving once the stream is read to its end.
+ */
+async function pipeline(source: Readable, response: FakeResponse): Promise<void> {
+  const chunks = new Array<string>();
+  for await (const chunk of source) {
+    chunks.push(new TextDecoder().decode(chunk));
+  }
+
+  response.end(chunks.join(''));
+}
+
+/**
+ * Creates the stream of the parts following a page.
+ *
+ * @param parts - The parts: an error makes the stream fail.
+ * @returns The stream.
+ */
+function streamOf(...parts: (string | Error)[]): ReadableStream<string> {
+  return new ReadableStream({
+    pull: controller => {
+      const part = parts.shift();
+      part === undefined ? controller.close() : part instanceof Error ? controller.error(part) : controller.enqueue(part);
+    }
+  });
 }
 
 /**
@@ -131,6 +163,9 @@ async function startServer(files: Record<string, string | Error>, name = 'my-app
     Worker: FakeWorker,
     fillPageTemplate,
     isRedirectPage,
+    streamPageTemplate,
+    Readable,
+    pipeline,
     negotiateLocale,
     toRenderedPage,
     toSameOriginPath,
@@ -260,6 +295,17 @@ describe('i18nServerTs()', () => {
         eval: true,
         workerData: { common: 'file:///modules/@xaendar/common.js', entry: pathToFileURL(resolve(APP_DIR, 'dist/it/server/entry-server.js')).href, name: 'dist/it/server/entry-server.js' }
       });
+    });
+
+    it('sends the parts of a page as they are ready, a page failing meanwhile or left ending there', async () => {
+      FakeWorker.render = (_locale, url): RenderedPage => ({ html: '<p></p>', stream: url === '/it/' ? streamOf('<i>1</i>', '<i>2</i>') : streamOf(new Error('left')) });
+      const request = await startServer(createFiles());
+
+      const page = await request('/it/');
+      await vi.waitFor(() => expect(page.body).toBe('<html lang="it"><body><p></p><i>1</i><i>2</i></body></html>'));
+      const left = await request('/it/left');
+      await new Promise(resolve => setTimeout(resolve, 5));
+      expect([left.status, left.body]).toEqual([200, undefined]);
     });
 
     it('answers a redirect of a page with its status and location, and any status of a page with its headers', async () => {
@@ -449,9 +495,10 @@ describe('i18nServerTs()', () => {
      * Runs the code of the worker on an entry and a module of common given, answering one request.
      *
      * @param entrySource - The source of the entry.
+     * @param read - Reads the answer while the worker still runs.
      * @returns What the worker answers to a request for `/it/`.
      */
-    async function run(entrySource: string): Promise<{ id: number, page?: unknown, error?: string }> {
+    async function run(entrySource: string, read = async (answer: { id: number, page?: unknown, error?: string }) => answer): Promise<{ id: number, page?: unknown, error?: string }> {
       const dir = mkdtempSync(join(tmpdir(), 'xaendar-i18n-worker-'));
       try {
         writeFileSync(join(dir, 'common.mjs'), 'export const toPageRequest = (url, headers) => ({ url, headers });');
@@ -464,7 +511,7 @@ describe('i18nServerTs()', () => {
           worker.once('message', message => done(message));
           worker.once('error', fail);
           worker.postMessage({ id: 7, url: '/it/', headers: { a: 'b' } });
-        }).finally(() => void worker.terminate());
+        }).then(read).finally(() => void worker.terminate());
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
@@ -474,6 +521,19 @@ describe('i18nServerTs()', () => {
       const answer = await run('export const render = async (url, request) => ({ html: url + JSON.stringify(request) });');
 
       expect(answer).toEqual({ id: 7, page: { html: '/it/{"url":"/it/","headers":{"a":"b"}}' } });
+    });
+
+    it('gives the server the stream of the parts of a page, which it reads as they are ready', async () => {
+      const parts = new Array<string>();
+      await run('export const render = async () => ({ html: "", stream: new ReadableStream({ start: controller => { controller.enqueue("1"); setTimeout(() => { controller.enqueue("2"); controller.close(); }, 5); } }) });', async answer => {
+        for await (const part of (answer.page as { stream: ReadableStream<string> }).stream) {
+          parts.push(part);
+        }
+
+        return answer;
+      });
+
+      expect(parts).toEqual(['1', '2']);
     });
 
     it('answers the error of a page that fails, naming it', async () => {

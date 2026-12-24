@@ -14,6 +14,7 @@ import { _elementScope, _getScope } from '../element-scope/element-scope.util';
 import { deferElementHydration, waitedForTrigger } from '../hydration-triggers/hydration-triggers.util';
 import { _removeNode } from '../node-removal/node-removal.util';
 import { adoptServerStyles } from '../server-styles/server-styles.util';
+import { awaitPart } from '../stream-parts/stream-parts.util';
 import { reportError } from '../report-error/report-error.util';
 import { _encodeTrackKey } from '../track-key/track-key.util';
 
@@ -241,6 +242,8 @@ export class ClaimNodes implements NodeStrategy {
    * content adopted, the node to adopt next among them when the last node of a block inside threw (the marker closing
    * it): the block is then emptied from the node following the one before it.
    *
+   * The `@loading` of an `@await` the server still loads, adopted, waits for its part (see `insertPart`).
+   *
    * @param parentNode - The node the block is rendered into.
    * @param block - The block.
    * @param detail - The detail of the marker the server writes for what the browser renders.
@@ -252,7 +255,15 @@ export class ClaimNodes implements NodeStrategy {
     }
 
     if (block.marker !== undefined) {
-      this._warn(`${blockName(block, block.marker)} where the browser renders ${blockName(block, detail)}, which it renders again`);
+      // The @loading of an @await whose content a later part of a streamed page holds: the part, after a second `:`
+      const [branch, part] = block.marker.split(':');
+      if (part !== undefined && branch === detail) {
+        awaitPart(block.anchor ?? parentNode, part);
+        return this;
+      }
+
+      // Its resources may have settled before its part arrived: nothing to warn of
+      part === undefined && this._warn(`${blockName(block, block.marker)} where the browser renders ${blockName(block, detail)}, which it renders again`);
       const next = this._next(parentNode);
       if (next && next.parentNode !== parentNode) {
         this._positions.set(parentNode, block.previous ? block.previous.nextSibling : parentNode.firstChild);
@@ -516,6 +527,17 @@ function initializeRegistries(root: ShadowRoot): void {
   }
 
   customElements.initialize(root);
+}
+
+/**
+ * Returns the tag name of the component whose shadow root holds a node, named by the warnings of the hydration.
+ *
+ * @param node - The node.
+ * @returns The tag name.
+ */
+export function hostOf(node: Node): string {
+  const root = node.getRootNode();
+  return root instanceof ShadowRoot ? root.host.localName : node.nodeName.toLowerCase();
 }
 
 /**

@@ -306,6 +306,11 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** A resource with a key settled on a value the transfer state cannot carry (an instance of a class, a function, a cycle), or its key function, or the text of its error, threw. The page is written all the same, without the value: every resource giving the key loads again in the browser.
 - **Fix:** Resolve the resource with plain data, and build the instance in the component; check the key function for the params the page loads.
 
+### ``Xaendar: a resource declaring `stream` has no `key`: the page waits for it, since the browser could not start from its value`` (warning)
+
+- **Cause:** A `resource()` with `stream: true` rendered by `renderToStream()` gives no `key`, or a key function returning `undefined` for its params. The browser could not tell which value of the page is its own, so the page waits for the resource as for any other.
+- **Fix:** Give it a `key` built from the params (`` id => `reviews:${id}` ``), or remove `stream`.
+
 ### `Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own` (warning)
 
 - **Cause:** Two resources of the page give the same key for different data: a constant key for params that vary, or one key shared by two loaders. The browser compares no params, so the key is left out of the page: every resource giving it loads again, showing `loading` over the server's HTML.

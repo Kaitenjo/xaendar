@@ -1265,6 +1265,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'Xaendar: a resource declaring `stream` has no `key`: the page waits for it, since the browser could not start from its value',
+    page: 'tools/ssr/streaming'
+  },
+  {
+    phase: 'Runtime',
     message: 'Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own',
     page: 'patterns/async-data'
   },

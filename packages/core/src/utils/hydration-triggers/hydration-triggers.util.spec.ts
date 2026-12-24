@@ -695,7 +695,7 @@ describe('deferElementHydration', () => {
     const recordClick = (element: Element) => {
       const stop = vi.fn();
       const path = [element, element.parentNode!, document, window];
-      window[_EVENT_CONTRACT_KEY] ??= { events: [], stops: [stop] };
+      window[_EVENT_CONTRACT_KEY] ??= { events: [], stops: [stop], add: () => undefined };
       window[_EVENT_CONTRACT_KEY].events.push({ event: new MouseEvent('click', { bubbles: true, composed: true }), target: element, path });
       return stop;
     };
@@ -787,7 +787,7 @@ describe('deferElementHydration', () => {
       const inner = element.attachShadow({ mode: 'open' }).appendChild(document.createElement('x-inner'));
       const innerRoot = inner.attachShadow({ mode: 'open' });
       const select = innerRoot.appendChild(document.createElement('select'));
-      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new Event('change', { bubbles: true }), target: select, path: [select, innerRoot] }], stops: [] };
+      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new Event('change', { bubbles: true }), target: select, path: [select, innerRoot] }], stops: [], add: () => undefined };
       const replayed = vi.fn();
       select.addEventListener('change', replayed);
 
@@ -809,7 +809,7 @@ describe('deferElementHydration', () => {
       const inner = element.attachShadow({ mode: 'open' }).appendChild(document.createElement('x-inner'));
       const innerRoot = inner.attachShadow({ mode: 'open' });
       const select = innerRoot.appendChild(document.createElement('select'));
-      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new Event('change', { bubbles: true }), target: select, path: [select, innerRoot] }], stops: [] };
+      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new Event('change', { bubbles: true }), target: select, path: [select, innerRoot] }], stops: [], add: () => undefined };
       const replayed = vi.fn();
       select.addEventListener('change', replayed);
 
@@ -931,7 +931,7 @@ describe('deferElementHydration', () => {
 
         return [...nodes, window];
       };
-      window[_EVENT_CONTRACT_KEY] = { events: targets.map(target => ({ event: new MouseEvent('click', { bubbles: true, composed: true }), target, path: path(target) })), stops: [] };
+      window[_EVENT_CONTRACT_KEY] = { events: targets.map(target => ({ event: new MouseEvent('click', { bubbles: true, composed: true }), target, path: path(target) })), stops: [], add: () => undefined };
       const clicks = vi.fn();
       document.body.addEventListener('click', clicks);
 
