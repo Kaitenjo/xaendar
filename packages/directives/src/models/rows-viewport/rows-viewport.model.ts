@@ -277,7 +277,7 @@ export class RowsViewport implements RowScroller {
     let changed = false;
     let gap = 0;
     for (let i = 0; i < boxes.length; i++) {
-      const { top, bottom, height } = boxes[i];
+      const { bottom, height } = boxes[i];
       gap = i + 1 < boxes.length ? boxes[i + 1].top - bottom : gap;
       // A row without a box (`display: none` somewhere around it) says nothing of its height
       if (height > 0) {

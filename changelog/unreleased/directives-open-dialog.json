@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "directives"
+  ],
+  "en": "`openDialog` shows a component in a modal `<dialog>` of the browser and waits for its answer: `const confirmed = await openDialog(ConfirmDialog, { owner: this })` gives the value of the `closed` event of the component, with its type, or `undefined` when the dialog is dismissed.",
+  "it": "`openDialog` mostra un componente in un `<dialog>` modale del browser e ne aspetta la risposta: `const confirmed = await openDialog(ConfirmDialog, { owner: this })` dà il valore dell'evento `closed` del componente, con il suo tipo, o `undefined` se il dialogo viene chiuso senza rispondere."
+}

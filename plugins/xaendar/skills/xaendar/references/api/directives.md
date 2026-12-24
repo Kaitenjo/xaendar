@@ -75,6 +75,19 @@ public readonly rows = virtualRows(() => this.users(), { size: 40 });
 - On the element holding the rows (`<ul>`, `<tbody>`, `<div>`), one element per row and nothing else inside. It scrolls by itself, or the nearest scrolling element around it does, or the page. One column, vertical. Its `::before` and `::after` are taken.
 - Do not combine with `enter`/`leave`/`move` of `@@animation` on the rows (they run at each scroll). The search of the browser does not find the rows out of view. Below a few hundred rows prefer CSS alone: `content-visibility: auto; contain-intrinsic-size: auto 40px`.
 
+### `openDialog`
+
+```ts
+import { openDialog } from '@xaendar/directives';
+
+// ConfirmDialog declares: @Event() public accessor closed!: Output<boolean>;
+const confirmed = await openDialog(ConfirmDialog, { owner: this, label: 'Delete the file', properties: [{ file: () => this.file() }] });
+```
+
+Shows a component in a modal `<dialog>` of the browser (focus kept inside and given back, Escape, inert page) and resolves with the detail of its `closed` event, typed, or `undefined` when it is dismissed or its `owner` destroyed. Options: the ones of `createComponent` but `target`, plus `label` (`aria-label`), `dialogClass`, `closedBy` (`'any'` for a click outside too, `'none'`). The document's stylesheet styles the `<dialog>` and its `::backdrop`; an exit transition (`allow-discrete`) is waited for. In an event handler, never on the server. A dialog already in the template needs none of this: `<dialog #confirm>` with `confirm.showModal()`.
+
+Menus and tooltips need no directive: `popover` with `popovertarget`, placed with CSS alone, since the button is the anchor: `inset: auto; margin: 0; position-area: block-end span-inline-end; position-try-fallbacks: flip-block`.
+
 ### ClassDirective (`@@class`)
 
 ```html

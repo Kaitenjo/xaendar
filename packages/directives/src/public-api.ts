@@ -8,6 +8,8 @@ export { RovingFocusDirective } from './directives/roving-focus/roving-focus.dir
 export { SharedElementDirective } from './directives/shared-element/shared-element.directive';
 export { StyleDirective } from './directives/style/style.directive';
 export { VirtualRowsDirective } from './directives/virtual-rows/virtual-rows.directive';
+export type { DialogOptions } from './types/dialog-options.type';
+export type { DialogValue } from './types/dialog-value.type';
 export type { ElementAnimation } from './types/element-animation.type';
 export type { ElementClasses } from './types/element-classes.type';
 export type { ElementStyles } from './types/element-styles.type';
@@ -23,5 +25,6 @@ export type { SafeHtml } from './types/safe-html.type';
 export type { VirtualRowsOptions } from './types/virtual-rows-options.type';
 export type { VirtualRows } from './types/virtual-rows.type';
 export { sanitizeHtml, setHtmlSanitizerOptions } from './utils/html-sanitizer/html-sanitizer.utils';
+export { openDialog } from './utils/open-dialog/open-dialog.utils';
 export { trustHtml } from './utils/trust-html/trust-html.utils';
 export { virtualRows } from './utils/virtual-rows/virtual-rows.utils';

@@ -1,0 +1,92 @@
+import { createComponent, type CreateComponentOptions, type CustomDirective, type CustomElement } from '@xaendar/core';
+import type { Constructor } from '@xaendar/types';
+import { DialogContentDirective } from '../../directives/dialog-content/dialog-content.directive';
+import { AnimationEnd } from '../../models/animation-end/animation-end.model';
+import type { DialogOptions } from '../../types/dialog-options.type';
+import type { DialogValue } from '../../types/dialog-value.type';
+import { readAnimationTimes } from '../css-animation/css-animation.utils';
+
+/**
+ * Shows a component in a modal `<dialog>` of the browser, at the end of the body, and waits for its answer: the value the
+ * component dispatches with its `closed` event, which closes the dialog. The browser keeps the focus inside, makes the
+ * rest of the page inert and gives the focus back.
+ *
+ * The component is destroyed once the dialog is closed, after the transition or the animation its exit runs, if any. The
+ * stylesheet of the document styles the dialog and its `::backdrop`.
+ *
+ * It is called in the browser, by the code of an event: the server shows no dialog.
+ *
+ * @example
+ * ```ts
+ * // confirm-dialog.xd.component.ts: @Event() public accessor closed!: Output<boolean>;
+ * const confirmed = await openDialog(ConfirmDialog, {
+ *   owner: this,
+ *   label: 'Delete the file',
+ *   properties: [{ file: () => this.file() }]
+ * });
+ * if (confirmed) { … }
+ * ```
+ *
+ * @template Component - The component shown.
+ * @template Directives - The custom directives applied to the component.
+ * @param component - The class of the component, decorated with `@WebComponent`.
+ * @param options - The owner of the dialog, the bindings of the component as `createComponent` takes them, and how the
+ *   dialog is.
+ * @returns A promise of the answer, as soon as the dialog is closed: `undefined` when the user, or the owner, closed it
+ *   without one. It rejects when the component cannot be created (see `createComponent`).
+ */
+export async function openDialog<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options: DialogOptions<Component, Directives> = {}): Promise<DialogValue<Component> | undefined> {
+  const { label, dialogClass, closedBy, directives, ...creation } = options;
+  const dialog = document.createElement('dialog');
+  if (label) {
+    dialog.ariaLabel = label;
+  }
+
+  if (dialogClass) {
+    dialog.className = dialogClass;
+  }
+
+  if (closedBy) {
+    dialog.setAttribute('closedby', closedBy);
+  }
+
+  document.body.append(dialog);
+  let answer: DialogValue<Component> | undefined;
+  try {
+    const { element, destroy } = createComponent(component, Object.assign(creation, {
+      target: dialog,
+      directives: [...directives as [] ?? [], DialogContentDirective]
+    }) as unknown as CreateComponentOptions<Component>);
+    element.addEventListener('closed', event => {
+      // The same event of an element inside the component, bubbling, is not its answer
+      if (event.target === element) {
+        answer = (event as CustomEvent<DialogValue<Component>>).detail;
+        dialog.close();
+      }
+    });
+    dialog.showModal();
+    await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+    leave(dialog, destroy);
+  } catch (error) {
+    dialog.remove();
+    throw error;
+  }
+
+  return answer;
+}
+
+/**
+ * Removes a dialog closed, once the transitions and the animations of its exit end.
+ *
+ * @param dialog - The dialog, inert meanwhile.
+ * @param destroy - Destroys its component.
+ */
+function leave(dialog: HTMLDialogElement, destroy: () => void): void {
+  const remove = (): void => {
+    destroy();
+    dialog.remove();
+  };
+  dialog.inert = true;
+  const times = readAnimationTimes(dialog);
+  times.end === 0 ? remove() : AnimationEnd.wait(dialog, times, remove);
+}
