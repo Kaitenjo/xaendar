@@ -5525,7 +5525,7 @@
           },
           "solid": {
             "title": "Solid",
-            "p1": "Solid usa Vite. Nel suo JSX, <code>prop:value</code> assegna la proprietà, che scrive l’input, e <code>on:changed</code> mantiene il nome dell’evento esattamente come è scritto, quindi corrisponde all’output. TypeScript li conosce tutti e due dalle interfacce <code>ExplicitProperties</code> e <code>CustomEvents</code> del namespace <code>JSX</code> di Solid.",
+            "p1": "Solid usa Vite. Nel suo JSX, <code>prop:value</code> assegna la proprietà, che scrive l’input, e <code>onChanged</code> aggiunge un listener sull’elemento per il nome dell’evento in minuscolo, <code>changed</code>, quindi corrisponde all’output: un output con una maiuscola nel nome richiede <code>addEventListener</code> in una <code>ref</code>. TypeScript conosce il tag, la sua proprietà e il suo evento dall’interfaccia <code>IntrinsicElements</code> del namespace <code>JSX</code> di <code>@solidjs/web</code>.",
             "example1": "Un’applicazione Solid, buildata con Vite"
           },
           "fast": {
@@ -5535,7 +5535,7 @@
           },
           "preact": {
             "title": "Preact",
-            "p1": "Preact usa Vite. Come React, assegna una proprietà quando l’elemento ce l’ha, quindi <code>value={quantity}</code> scrive l’input. Aggiunge un listener per qualsiasi prop che inizia con <code>on</code>, riconoscendo il nome con qualunque combinazione di maiuscole, quindi <code>onchanged</code> arriva all’output.",
+            "p1": "Preact usa Vite. Come React, assegna una proprietà quando l’elemento ce l’ha, quindi <code>value={quantity}</code> scrive l’input. Aggiunge un listener per qualsiasi prop che inizia con <code>on</code>, con il nome che segue quando inizia con una minuscola, quindi <code>onchanged</code> arriva all’output.",
             "example1": "Un’applicazione Preact, buildata con Vite"
           },
           "qwik": {

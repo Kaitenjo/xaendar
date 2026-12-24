@@ -5525,7 +5525,7 @@
           },
           "solid": {
             "title": "Solid",
-            "p1": "Solid builds with Vite. In its JSX, <code>prop:value</code> assigns the property, which writes the input, and <code>on:changed</code> keeps the name of the event exactly as it is written, so it matches the output. TypeScript learns both from the <code>ExplicitProperties</code> and <code>CustomEvents</code> interfaces of the <code>JSX</code> namespace of Solid.",
+            "p1": "Solid builds with Vite. In its JSX, <code>prop:value</code> assigns the property, which writes the input, and <code>onChanged</code> adds a listener on the element for the name of the event in lower case, <code>changed</code>, so it matches the output: an output whose name has a capital letter needs <code>addEventListener</code> in a <code>ref</code>. TypeScript learns the tag, its property and its event from the <code>IntrinsicElements</code> interface of the <code>JSX</code> namespace of <code>@solidjs/web</code>.",
             "example1": "A Solid application, built with Vite"
           },
           "fast": {
@@ -5535,7 +5535,7 @@
           },
           "preact": {
             "title": "Preact",
-            "p1": "Preact builds with Vite. Like React, it assigns a property when the element has one, so <code>value={quantity}</code> writes the input. It adds a listener for any prop starting with <code>on</code>, matching the name in every casing, so <code>onchanged</code> reaches the output.",
+            "p1": "Preact builds with Vite. Like React, it assigns a property when the element has one, so <code>value={quantity}</code> writes the input. It adds a listener for any prop starting with <code>on</code>, with the name that follows when it starts with a lower case letter, so <code>onchanged</code> reaches the output.",
             "example1": "A Preact application, built with Vite"
           },
           "qwik": {

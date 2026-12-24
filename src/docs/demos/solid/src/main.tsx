@@ -1,4 +1,4 @@
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import { defineQtyPicker } from '@xaendar-demo/qty-picker';
 import { App } from './App';
 

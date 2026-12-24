@@ -66,6 +66,24 @@ function within(promise, ms) {
 }
 
 /**
+ * Makes `textContent` convert its value to a string, as every browser does: happy-dom writes no text for the number `0`,
+ * the first quantity of the demos, which Solid assigns as it is.
+ *
+ * @param window - The window of the page, before its scripts run.
+ */
+function convertTextContent(window) {
+  const { prototype } = window.Element;
+  const { get, set } = Object.getOwnPropertyDescriptor(prototype, 'textContent');
+  Object.defineProperty(prototype, 'textContent', {
+    configurable: true,
+    get,
+    set(value) {
+      set.call(this, value === null ? '' : String(value));
+    }
+  });
+}
+
+/**
  * Runs one demo and reports what it did.
  *
  * @param name - The name of the demo, i.e. the folder under `src/docs/public/demos`.
@@ -84,7 +102,7 @@ async function verify(name) {
 
   try {
     const page = browser.newPage();
-    const loaded = await within(page.goto(`http://127.0.0.1:${server.address().port}/demos/${name}/`), SETTLE);
+    const loaded = await within(page.goto(`http://127.0.0.1:${server.address().port}/demos/${name}/`, { beforeContentCallback: convertTextContent }), SETTLE);
     const settled = loaded && await within(page.waitUntilComplete(), SETTLE);
     const document = page.mainFrame.document;
     const picker = document.querySelector('ex-qty-picker');

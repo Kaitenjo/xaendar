@@ -8,6 +8,6 @@
     "start": "stencil build --dev --watch --serve"
   },
   "dependencies": {
-    "@stencil/core": "^4.45.6"
+    "@stencil/core": "^4.45.8"
   }
 }
