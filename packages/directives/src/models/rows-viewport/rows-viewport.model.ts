@@ -1,0 +1,430 @@
+import type { RowScrollOptions } from '../../types/row-scroll-options.type';
+import type { RowScroller } from '../../types/row-scroller.type';
+import { adoptSpacerSheet } from '../../utils/rows-spacer/rows-spacer.utils';
+import { findScroller } from '../../utils/scroller/scroller.utils';
+import type { VirtualWindow } from '../virtual-window/virtual-window.model';
+
+/**
+ * The first row in view, kept from one change of the items to the next.
+ */
+type Anchor = {
+  readonly index: number;
+  readonly key: unknown;
+  readonly offset: number;
+  readonly count: number;
+};
+
+/**
+ * Follows the scroll of a long list, rendering the rows in view (see `VirtualRowsDirective`), and keeps them where they
+ * are when what is above them changes: the heights measured of rows shown for the first time, items added or removed.
+ *
+ * The rows change in the `scroll` event, which the browser dispatches before it paints, and are measured in the microtask
+ * after they are rendered: the layout this has the browser compute is the one it paints.
+ */
+export class RowsViewport implements RowScroller {
+  /**
+   * The element holding the rows.
+   */
+  private readonly _element: HTMLElement;
+  /**
+   * The part of the list rendered.
+   */
+  private _window?: VirtualWindow;
+  /**
+   * What scrolls, `undefined` while the list is not followed: the element, one around it, or the one of the page.
+   */
+  private _scroller?: Element | undefined;
+  /**
+   * Whether the page scrolls.
+   */
+  private _page = false;
+  /**
+   * How far the place of the first row of the list is from the edge of the element: its border and its padding.
+   */
+  private _inset = 0;
+  /**
+   * The height of the view at the last refresh, `0` while the list is not laid out.
+   */
+  private _height = 0;
+  /**
+   * Tells the changes of the height of the view, and of the rows with `measure`.
+   */
+  private _observer?: ResizeObserver;
+  /**
+   * The rows observed.
+   */
+  private readonly _observed = new Set<Element>();
+  /**
+   * The next frame, where the rows rendered are observed ({@link _nextFrame}), `0` for none.
+   */
+  private _frame = 0;
+  /**
+   * Whether the next frame has to render the rows in view.
+   */
+  private _stale = false;
+  /**
+   * Whether a refresh is queued.
+   */
+  private _queued = false;
+  /**
+   * The first row in view at the last refresh.
+   */
+  private _anchor?: Anchor | undefined;
+  /**
+   * The row to scroll to: with `measure`, again until the rows around it are measured, which move it.
+   */
+  private _target?: [index: number, options: RowScrollOptions] | undefined;
+
+  /**
+   * Creates what follows a list, which waits for its rows ({@link follow}).
+   *
+   * @param element - The element holding the rows.
+   */
+  public constructor(element: HTMLElement) {
+    this._element = element;
+  }
+
+  /**
+   * Follows a list, whose items may have changed since the last time.
+   *
+   * @param window - The part of the list rendered.
+   */
+  public follow(window: VirtualWindow): void {
+    if (this._window !== window) {
+      this._window?.attach(undefined);
+      this._window = window;
+      this._anchor = this._target = undefined;
+      // Attached again to the new list by the refresh
+      this.release();
+    }
+
+    this.refresh();
+  }
+
+  /**
+   * Renders the rows in view once the changes being made are rendered.
+   */
+  public refresh(): void {
+    if (!this._queued) {
+      this._queued = true;
+      queueMicrotask(() => {
+        this._queued = false;
+        if (this._window && this._element.isConnected) {
+          this._listen(this._window);
+          this._update();
+        }
+      });
+    }
+  }
+
+  /**
+   * Stops following the scroll, until the next refresh.
+   */
+  public release(): void {
+    if (this._scroller) {
+      this._window!.attach(undefined);
+      (this._page ? document : this._scroller).removeEventListener('scroll', this);
+      removeEventListener('resize', this);
+      this._observer!.disconnect();
+      this._observed.clear();
+      cancelAnimationFrame(this._frame);
+      this._frame = 0;
+      this._scroller = undefined;
+    }
+  }
+
+  /**
+   * Renders the rows in view as the list scrolls, or as the window changes size.
+   */
+  public handleEvent(): void {
+    this._update();
+  }
+
+  /**
+   * Scrolls to a row once the changes being made are rendered, such as the item just added, and the list is laid out.
+   *
+   * @param index - The index of the item.
+   * @param options - Where the row is brought and how.
+   */
+  public scrollTo(index: number, options: RowScrollOptions): void {
+    this._target = [index, options];
+    this.refresh();
+  }
+
+  /**
+   * Listens to what scrolls, once the list is in the document.
+   *
+   * @param window - The part of the list rendered.
+   */
+  private _listen(window: VirtualWindow): void {
+    if (this._scroller) {
+      return;
+    }
+
+    adoptSpacerSheet(this._element);
+    const scroller = findScroller(this._element);
+    this._page = !scroller;
+    this._scroller = scroller ?? document.documentElement;
+    (this._page ? document : this._scroller).addEventListener('scroll', this, { passive: true });
+    addEventListener('resize', this);
+    this._observer ??= new ResizeObserver(() => this._resize());
+    this._observer.observe(this._element);
+    this._observer.observe(this._scroller);
+    this._readInset();
+    window.attach(this);
+  }
+
+  /**
+   * Measures the rows again as the view or a row changes size, and renders the ones in view in the next frame.
+   *
+   * N.B. Deliberate: rows rendered here, while the browser tells the changes of size, would be told late, with an error
+   * (`ResizeObserver loop completed with undelivered notifications`). The rows in view keep their place at once.
+   */
+  private _resize(): void {
+    if (this._scroller) {
+      this._readInset();
+      if (this._measure() || this._readHeight() !== this._height) {
+        this._stale = true;
+        this._requestFrame();
+      }
+    }
+  }
+
+  /**
+   * Renders the rows in view.
+   */
+  private _update(): void {
+    const window = this._window!;
+    const height = this._height = this._readHeight();
+    // A list not laid out (a tab not shown, a DOM of tests) keeps the rows it has
+    if (!height) {
+      return;
+    }
+
+    if (this._target) {
+      this._scrollToRow(window, ...this._target);
+      if (!window.measure) {
+        this._target = undefined;
+      }
+    } else {
+      this._keepAnchor(window);
+    }
+
+    const scrolled = this._scrolled();
+    const first = window.indexAt(scrolled);
+    const last = window.indexAt(scrolled + height);
+    this._anchor = { index: first, key: window.keyOf(first), offset: window.offsetOf(first), count: window.items().length };
+    const focused = this._focused();
+    if (window.show(first, last)) {
+      queueMicrotask(() => this._rendered(focused));
+    } else {
+      this._target = undefined;
+    }
+  }
+
+  /**
+   * Gives the element of a row holding the focus.
+   *
+   * @returns The element, `null` when none does.
+   */
+  private _focused(): Element | null {
+    const { activeElement } = this._element.getRootNode() as Document | ShadowRoot;
+    return activeElement !== this._element && this._element.contains(activeElement) ? activeElement : null;
+  }
+
+  /**
+   * Measures the rows just rendered, and takes the focus of the one gone.
+   *
+   * @param focused - The element that held the focus, `null` for none.
+   */
+  private _rendered(focused: Element | null): void {
+    if (focused && !this._element.contains(focused)) {
+      if (!this._element.hasAttribute('tabindex')) {
+        this._element.tabIndex = -1;
+      }
+
+      this._element.focus({ preventScroll: true });
+    }
+
+    if (this._scroller) {
+      if (this._measure()) {
+        this._update();
+      } else {
+        this._target = undefined;
+      }
+    }
+  }
+
+  /**
+   * Keeps the heights of the rows rendered, with `measure`, and the rows in view where they are.
+   *
+   * @returns `true` when a height changed, which may bring other rows into view.
+   */
+  private _measure(): boolean {
+    const window = this._window!;
+    const rows = this._element.children;
+    const start = window.start();
+    if (!window.measure || rows.length !== Math.min(window.end(), window.items().length) - start) {
+      return false;
+    }
+
+    this._requestFrame();
+    const boxes = Array.from(rows, row => row.getBoundingClientRect());
+    const scrolled = this._scrolled();
+    // The rows shown for the first time above the ones in view until now push them by the heights they turn out to have
+    const kept = window.firstMeasured(window.indexAt(scrolled), start + rows.length);
+    const offset = window.offsetOf(kept);
+    let changed = false;
+    let gap = 0;
+    for (let i = 0; i < boxes.length; i++) {
+      const { top, bottom, height } = boxes[i];
+      gap = i + 1 < boxes.length ? boxes[i + 1].top - bottom : gap;
+      // A row without a box (`display: none` somewhere around it) says nothing of its height
+      if (height > 0) {
+        changed = window.setHeight(start + i, height + gap) || changed;
+      }
+    }
+
+    // A row to scroll to is scrolled to again by the refresh
+    if (changed && !this._target && scrolled > 0) {
+      this._scrollBy(window.offsetOf(kept) - offset);
+    }
+
+    return changed;
+  }
+
+  /**
+   * Has {@link _nextFrame} called.
+   */
+  private _requestFrame(): void {
+    this._frame ||= requestAnimationFrame(() => this._nextFrame());
+  }
+
+  /**
+   * Renders the rows in view when what changed size asked for it, and with `measure` observes the rows rendered, and no
+   * longer the ones gone: a row observed while the browser tells the changes of size of the others would be told late too.
+   */
+  private _nextFrame(): void {
+    this._frame = 0;
+    if (this._stale) {
+      this._stale = false;
+      this._update();
+    }
+
+    if (this._window!.measure) {
+      this._observeRows();
+    }
+  }
+
+  /**
+   * Observes the rows rendered, and no longer the ones gone.
+   */
+  private _observeRows(): void {
+    for (const row of this._observed) {
+      if (row.parentNode !== this._element) {
+        this._observer!.unobserve(row);
+        this._observed.delete(row);
+      }
+    }
+
+    for (const row of this._element.children) {
+      if (!this._observed.has(row)) {
+        this._observer!.observe(row);
+        this._observed.add(row);
+      }
+    }
+  }
+
+  /**
+   * Keeps the rows in view where they are when items are added or removed above them, as the browser does for a list
+   * rendered whole. At the top of the list the new items are shown.
+   *
+   * @param window - The part of the list rendered.
+   */
+  private _keepAnchor(window: VirtualWindow): void {
+    const anchor = this._anchor;
+    const added = anchor ? window.items().length - anchor.count : 0;
+    if (!anchor || !added || this._scrolled() <= 0) {
+      return;
+    }
+
+    const index = anchor.index + added;
+    if (window.keyOf(index) === anchor.key && window.keyOf(anchor.index) !== anchor.key) {
+      this._scrollBy(window.offsetOf(index) - anchor.offset);
+    }
+  }
+
+  /**
+   * Brings a row to an edge of the view.
+   *
+   * @param window - The part of the list rendered.
+   * @param index - The index of the item.
+   * @param options - Where the row is brought and how.
+   */
+  private _scrollToRow(window: VirtualWindow, index: number, { block = 'start', behavior }: RowScrollOptions): void {
+    const row = Math.max(0, Math.min(index, window.items().length - 1));
+    const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(this._scroller!);
+    const scrolled = this._scrolled();
+    const toStart = window.offsetOf(row) - scrolled - (Number.parseFloat(scrollPaddingTop) || 0);
+    const toEnd = window.offsetOf(row + 1) - scrolled - this._height + (Number.parseFloat(scrollPaddingBottom) || 0);
+    const distances = { start: toStart, end: toEnd, center: (toStart + toEnd) / 2, nearest: toStart < 0 ? toStart : Math.max(0, Math.min(toStart, toEnd)) };
+    this._scrollBy(distances[block], window.measure ? undefined : behavior);
+  }
+
+  /**
+   * Scrolls the list.
+   *
+   * @param top - How far, in CSS pixels.
+   * @param behavior - How it gets there: at once by default, whatever its `scroll-behavior`.
+   */
+  private _scrollBy(top: number, behavior: ScrollBehavior = 'instant'): void {
+    if (top) {
+      this._scroller!.scrollBy({ top, behavior });
+    }
+  }
+
+  /**
+   * Gives how far the view is from the top of the first row.
+   *
+   * @returns The distance, negative when the list starts inside the view or after it.
+   */
+  private _scrolled(): number {
+    const scroller = this._scroller!;
+    const top = this._page ? 0 : scroller.getBoundingClientRect().top + scroller.clientTop;
+    return top - this._edge() - this._inset;
+  }
+
+  /**
+   * Gives where the edge of the element is in the window, scrolled with its rows when it scrolls by itself.
+   *
+   * @returns The distance from the top of the window.
+   */
+  private _edge(): number {
+    const { top } = this._element.getBoundingClientRect();
+    return this._scroller === this._element ? top - this._element.scrollTop : top;
+  }
+
+  /**
+   * Reads where the first row of the list is, or would be, inside the element. Called only once the rows are rendered, as
+   * the place of the first one rendered tells it.
+   */
+  private _readInset(): void {
+    const row = this._element.firstElementChild;
+    if (row) {
+      this._inset = row.getBoundingClientRect().top - this._edge() - this._window!.offsetOf(this._window!.start());
+    }
+  }
+
+  /**
+   * Reads the height of the view.
+   *
+   * @returns The height, `0` when the list is not laid out.
+   */
+  private _readHeight(): number {
+    if (!this._element.getClientRects().length) {
+      return 0;
+    }
+
+    return this._page ? innerHeight : this._scroller!.clientHeight;
+  }
+}

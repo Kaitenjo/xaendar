@@ -49,6 +49,32 @@ Gives the element a name for the view transitions of the document: the browser m
 - Styled by the document's stylesheet, not the component's: `::view-transition-group(*.xd-shared-element)` for all, `::view-transition-group(photo-3)` for one; add `animation: none` for `prefers-reduced-motion: reduce`.
 - Adds the part `xd-shared-element` to the element and to the `exportparts` of the hosts around it: an `exportparts` bound to an expression must list it.
 
+### VirtualRowsDirective (`@@virtualRows`) and `virtualRows`
+
+Lists of thousands of rows: only the ones in view are rendered.
+
+```ts
+import { virtualRows } from '@xaendar/directives';
+
+public readonly users = signal<readonly User[]>([]);
+public readonly rows = virtualRows(() => this.users(), { size: 40 });
+```
+```html
+@import { VirtualRowsDirective } from '@xaendar/directives'
+
+<ul @@virtualRows(rows="{rows}") aria-label="Users">
+  @for (user of rows(); track user.id) {
+    <li aria-setsize="{rows.total()}" aria-posinset="{rows.start() + $index + 1}">{ user.name }</li>
+  }
+</ul>
+```
+
+- `virtualRows(items, options)`: in the component, never in the template (a `#ref` is the element, not the directive). `rows` is passed uncalled to the directive, called in the `@for`.
+- Options: `size` (px, the gap after the row included: exact, or expected with `measure`), `measure: true` (rows of different heights, measured as they are shown), `track` (with `measure`, the key of the `@for` when items are replaced by new objects), `overscan` (5), `initial` (20: the rows of the server).
+- `rows.start()`, `rows.total()`, `rows.scrollTo(index, { block?: 'start' | 'center' | 'end' | 'nearest', behavior? })`: also right after adding an item; with `measure` it always jumps.
+- On the element holding the rows (`<ul>`, `<tbody>`, `<div>`), one element per row and nothing else inside. It scrolls by itself, or the nearest scrolling element around it does, or the page. One column, vertical. Its `::before` and `::after` are taken.
+- Do not combine with `enter`/`leave`/`move` of `@@animation` on the rows (they run at each scroll). The search of the browser does not find the rows out of view. Below a few hundred rows prefer CSS alone: `content-visibility: auto; contain-intrinsic-size: auto 40px`.
+
 ### ClassDirective (`@@class`)
 
 ```html

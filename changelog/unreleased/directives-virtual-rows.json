@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "directives"
+  ],
+  "en": "`virtualRows` and `@@virtualRows` render only the rows in view of a list of thousands of items: rows all alike or of different heights (`measure`), in a list or in a table, scrolled by an element or by the page, with `scrollTo` for any row.",
+  "it": "`virtualRows` e `@@virtualRows` renderizzano solo le righe in vista di una lista di migliaia di elementi: righe tutte uguali o di altezze diverse (`measure`), in una lista o in una tabella, fatte scorrere da un elemento o dalla pagina, con `scrollTo` per qualunque riga."
+}
