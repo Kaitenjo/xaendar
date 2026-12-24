@@ -28,6 +28,7 @@ npm start                  # the docs site (Vite, port 4200); npm run build:docs
 npm run build:devtools      # the panel of the devtools (dist/@xaendar/devtools/panel), served by npm start
 npm test --prefix packages/devtools/panel   # the specs of its components
 npm test --prefix src/docs # the docs site's specs (happy-dom)
+npm run test:interop       # the wrappers of a library in an Angular and a Vue application (interop/), after build:projects
 ```
 
 ## Workflow

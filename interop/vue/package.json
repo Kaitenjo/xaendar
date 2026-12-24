@@ -1,0 +1,20 @@
+{
+  "name": "interop-vue",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vue-tsc && vite build && vite build --ssr src/server.ts --outDir dist/server"
+  },
+  "dependencies": {
+    "@vue/server-renderer": "^3.5.48",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.6",
+    "vue-tsc": "^3.4.4"
+  }
+}

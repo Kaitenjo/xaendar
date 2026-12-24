@@ -37,7 +37,7 @@ destroys).
 | 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ☑ |
 | 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ☑ |
 | 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☑ |
-| 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☐ |
+| 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☑ |
 | 6 | [Streaming SSR](#6-streaming-ssr) | React (`renderToPipeableStream`), Vue, Angular (incremental hydration), Lit SSR (iterables) | P1 | ☐ |
 | 7 | [Devtools](#7-devtools) | React, Vue, Angular DevTools | P1 | ☑ |
 | 9 | [Signal utilities](#9-signal-utilities) | Angular (`linkedSignal`, `toSignal`), Vue (`watch`, `shallowRef`), Lit (`@lit-labs/signals`) | P2 | ☐ |
@@ -636,16 +636,25 @@ nested elements), its placeholder table and its id (the `@@id`, else a digest of
 
 ## 5. Interop: Custom Elements Manifest and framework wrappers
 
-**Today.** `buildLibrary` writes its own manifest (`schemaVersion: 1`, read by the compiler) and JSX/Vue element types.
+**Done.** `xd build` writes `custom-elements.json` beside `xaendar-manifest.json`, and with `"wrappers": ["angular", "vue"]`
+the wrappers of the elements for Angular and Vue; `interop/` checks them in an application of each framework, in CI.
 
-**Missing.** The standard `custom-elements.json` (CEM schema) beside it, which Storybook, VS Code's custom data, IDEs,
-`web-component-analyzer` and design-system docs read; wrappers generated per framework as Stencil's output targets do
-(React components with typed props and events, Angular standalone components with `ngModel` support through
-`ControlValueAccessor`, Vue components with `v-model`), and a guide for SSR of Xaendar components inside Next/Nuxt/
-Angular SSR.
+**Decided with the owner (2026-12-23).** Both manifests stay: `xaendar-manifest.json` holds what the compiler and the
+editor need (aliases, generics, directives, content templates), which the Custom Elements Manifest has no place for, and
+`custom-elements.json` is what the other tools read. Wrappers for Angular and Vue only: React 19 renders custom elements,
+with their properties and events, on its own.
 
-**Steps.** CEM writer in `build-tools` from the library analysis, then one generator per framework behind options of
-`buildLibrary`, each with an example app in CI.
+**Design.**
+
+- Off by default, published in the package of the library (`<library>/angular`, `<library>/vue`), one module per element:
+  an application loads the elements whose wrapper it imports.
+- Angular: a standalone directive matching the tag, written in the format of the published libraries of Angular, so the
+  build needs no Angular. Typed templates, `[(value)]` on the models, `ngModel` and `formControl` on `value` or `checked`.
+- Vue: a component with typed props and events, `v-model` on the models.
+- On a server the wrappers write the tag with its children and load no class: Angular SSR and Nuxt need nothing more, and
+  the page *Using Xaendar with other frameworks* holds the recipe of Next.js.
+
+**Left.** Rendering the shadow root of the components on the server of another framework.
 
 ## 6. Streaming SSR
 

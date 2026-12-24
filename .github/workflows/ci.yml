@@ -75,6 +75,10 @@ jobs:
       - name: Build the packages
         run: npm run build:projects
 
+      # A library built by those packages, with its wrappers, in an application of Angular and one of Vue
+      - name: Test the wrappers in Angular and Vue
+        run: npm run test:interop
+
       # Type-checks every template of the site, the ones no spec imports too: the tests compile only what they import
       - name: Build the documentation site
         run: npm run build --prefix src/docs

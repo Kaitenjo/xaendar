@@ -1,0 +1,6 @@
+<h2 part="title" class="tone-{tone()}">{heading()}</h2>
+<slot></slot>
+@if (closable()) {
+  <button type="button" (click)="close()">Close</button>
+}
+<slot name="footer"></slot>
