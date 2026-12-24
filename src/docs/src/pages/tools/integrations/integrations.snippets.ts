@@ -61,7 +61,7 @@ export const INTEGRATIONS_LIBRARY_TYPES: SourceFile = {
 import '@acme/ui';
 // In JSX (React 19): props for the inputs, on + the exact name of each event
 import type {} from '@acme/ui/jsx';
-// In the templates of Vue: props for the inputs, @name for the events with a lowercase name
+// In the templates of Vue: props for the inputs, @ + the exact name of each event
 import type {} from '@acme/ui/vue';
 
 const panel = <ui-card size="3" onclosed={event => console.log(event.detail.reason)} />;`

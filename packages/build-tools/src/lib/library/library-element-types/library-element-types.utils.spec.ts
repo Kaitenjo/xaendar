@@ -106,11 +106,11 @@ describe('createJsxDeclarations', () => {
 });
 
 describe('createVueDeclarations', () => {
-  it('types the elements in the global components of Vue, with the events Vue can listen to', () => {
+  it('types the elements in the global components of Vue, with their events', () => {
     const declarations = createVueDeclarations(ELEMENTS);
 
     expect(declarations).toContain('import type { HTMLAttributes, PublicProps } from \'vue\';');
-    expect(declarations).toContain('Name extends Lowercase<Name> ? `on${Capitalize<Name>}` : never');
+    expect(declarations).toContain('as `on${Capitalize<Name>}`]?: (event: ElementEventMap<Element>[Name]) => void }');
     expect(declarations).toContain('declare module \'vue\' {\n  interface GlobalComponents {\n    \'ui-card\': XaendarVueElement<Card2>;');
     expect(createVueDeclarations(GENERIC_ELEMENTS)).toContain('    \'ui-table\': XaendarVueElement<Table<any, any>>;');
   });

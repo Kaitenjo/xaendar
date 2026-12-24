@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The types of the tags of a library in Vue (`<library>/vue`) take the events with an upper case letter too (`@valueChange`, the change event of a model): Vue listens to them by their exact name on a custom element, but the type-check refused them.",
+  "it": "I tipi dei tag di una libreria in Vue (`<libreria>/vue`) accettano anche gli eventi con una lettera maiuscola (`@valueChange`, l'evento di cambio di un model): Vue li ascolta con il loro nome esatto su un custom element, ma il controllo dei tipi li rifiutava."
+}

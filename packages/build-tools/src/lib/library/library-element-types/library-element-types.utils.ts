@@ -125,9 +125,9 @@ export function createJsxDeclarations(elements: LibraryElement[]): string {
 }
 
 /**
- * Writes the declarations typing the elements in the templates of Vue: their inputs as props, and the events Vue can
- * listen to with `@name`, the ones whose name holds no upper case letter (Vue turns `@valueChange` into the event
- * `value-change`).
+ * Writes the declarations typing the elements in the templates of Vue: their inputs as props, and their events, which
+ * `@name` listens to. The compiler of Vue keeps the letters of the name on a tag it takes for a custom element, so
+ * `@valueChange` listens to the event of a model.
  *
  * @param elements - The elements of the library.
  * @returns The content of `xaendar-vue.d.ts`.
@@ -140,13 +140,13 @@ export function createVueDeclarations(elements: LibraryElement[]): string {
     '',
     '/**',
     ' * An element as Vue reads a component of its templates: the attributes of Vue, its inputs, and a listener of each of',
-    ' * its events Vue can listen to.',
+    ' * its events.',
     ' */',
     'type XaendarVueElement<Element> = new () => Element & {',
     '  $props: Omit<HTMLAttributes, keyof ElementProperties<Element>>',
     '    & ElementProperties<Element>',
     '    & PublicProps',
-    '    & { [Name in Exclude<keyof ElementEventMap<Element>, keyof HTMLElementEventMap> & string as Name extends Lowercase<Name> ? `on${Capitalize<Name>}` : never]?: (event: ElementEventMap<Element>[Name]) => void };',
+    '    & { [Name in Exclude<keyof ElementEventMap<Element>, keyof HTMLElementEventMap> & string as `on${Capitalize<Name>}`]?: (event: ElementEventMap<Element>[Name]) => void };',
     '};',
     '',
     'declare module \'vue\' {',
