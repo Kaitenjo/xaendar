@@ -7,10 +7,10 @@ import type { AnimationTimes } from '../../types/animation-times.type';
 const NO_TIMES: AnimationTimes = Object.freeze({ duration: 0, end: 0, names: new Set<string>() });
 
 /**
- * How many elements entering before the next microtask have the animations of their class read as soon as it is applied
- * (see {@link enterClass}): the ones after them are read together, once the code rendering them is done.
+ * How many elements animated before the next microtask have the animations of their class read as soon as it is applied
+ * (see {@link readsAtOnce}): the ones after them are read together, once the code changing the DOM is done.
  */
-const SYNC_ENTERS = 16;
+const SYNC_READS = 16;
 
 /**
  * The `matchMedia` the list of {@link reducedMotion} was asked to: another one, as the one a test or a polyfill sets,
@@ -27,19 +27,19 @@ let reducedMotionSource: typeof matchMedia | undefined;
 let reducedMotion: MediaQueryList | undefined;
 
 /**
- * How many elements entered since the last microtask (see {@link enterClass}).
+ * How many elements were animated since the last microtask (see {@link readsAtOnce}).
  */
-let entered = 0;
+let animated = 0;
 
 /**
- * The elements entering whose animations are not read yet, in the order they entered.
+ * The elements entering or leaving whose animations are not read yet, in the order they were animated.
  */
-let enteringElements = new Array<Element>();
+let waitingElements = new Array<Element>();
 
 /**
- * The class each element of {@link enteringElements} entered with, at the same index.
+ * What each element of {@link waitingElements} does with its animations once they are read, at the same index.
  */
-let enteringClasses = new Array<string>();
+let waitingReads = new Array<(times: AnimationTimes) => void>();
 
 /**
  * Tells whether the user asked the system to reduce the motion of the interfaces (`prefers-reduced-motion: reduce`).
@@ -60,74 +60,90 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
- * Applies a CSS class to an element and waits for the animations and the transitions it runs then: the ones of the
- * element itself, not of its descendants.
+ * Applies a CSS class to an element leaving the DOM and waits for the animations and the transitions it runs on the
+ * element itself.
  *
  * @param element - The element.
  * @param className - The class.
- * @returns A promise settling once they end, or their time has passed (see `AnimationEnd`); nothing when the element
- *   runs none.
+ * @returns A promise settling once they end, or once they are read for one of the elements read together (see
+ *   {@link readsAtOnce}) running none; nothing when the element, read at once, runs none.
  */
 export function playClass(element: Element, className: string): Promise<void> | undefined {
   element.classList.add(className);
-  const times = readAnimationTimes(element);
-  if (times.end === 0) {
-    return undefined;
+  if (!readsAtOnce()) {
+    return new Promise<void>(resolve => readLater(element, times => times.end === 0 ? resolve() : AnimationEnd.wait(element, times, resolve)));
   }
 
-  return new Promise<void>(resolve => new AnimationEnd(element, times, resolve));
+  const times = readAnimationTimes(element);
+  return times.end === 0 ? undefined : new Promise<void>(resolve => AnimationEnd.wait(element, times, resolve));
 }
 
 /**
  * Applies to an element entering the DOM the CSS class animating its entry, removed once the animations and the
- * transitions the class runs on the element end, at once when it runs none.
- *
- * The first elements entering before the next microtask, {@link SYNC_ENTERS} of them, have their animations read as
- * soon as the class is applied, so that a class running none is gone before the code rendering the element goes on. The
- * ones after them are read together in that microtask, once the code rendering them is done: until then they keep
- * their class.
- *
- * N.B. Deliberate, to save time: reading the computed style of an element just inserted makes the browser compute the
- * styles at once, and build the boxes of the children of its parent, which takes a time growing with their number: a
- * list of ten thousand rows entering took a hundred times the time of one of a thousand. Read together, after the
- * render, the styles are computed once. Do not read the style of every element as it enters.
+ * transitions the class runs on the element end, at once when it runs none. An element read with others (see
+ * {@link readsAtOnce}) keeps the class until then.
  *
  * @param element - The element.
  * @param className - The class.
  */
 export function enterClass(element: Element, className: string): void {
   element.classList.add(className);
-  if (entered === 0) {
-    queueMicrotask(settleEntering);
-  }
-
-  if (entered++ < SYNC_ENTERS) {
+  if (readsAtOnce()) {
     endEntering(element, className, readAnimationTimes(element));
   } else {
-    enteringElements.push(element);
-    enteringClasses.push(className);
+    readLater(element, times => endEntering(element, className, times));
   }
 }
 
 /**
- * Reads the animations of the elements that entered since the last microtask and are not read yet, then waits for
- * their end, or removes their class: the microtask {@link enterClass} queues. Every style is read before any class is
- * removed, since a class removed between two reads would have the styles computed again.
+ * Tells whether the animations of an element just given its class are read at once: so are the first elements animated
+ * before the next microtask, {@link SYNC_READS} of them, so that one running none is done before the code changing the
+ * DOM goes on. The ones after them are read together in that microtask (see {@link readLater}).
+ *
+ * N.B. Deliberate, to save time: reading the animations of an element makes the browser compute the styles at once,
+ * after each change of the DOM, and look for them among all the ones of the page: the time of a list grew with the
+ * square of its rows, seconds for five hundred of them entering or leaving. Do not read every element as it is animated.
+ *
+ * @returns `true` to read them at once, `false` to give them to {@link readLater}.
  */
-function settleEntering(): void {
-  entered = 0;
-  if (!enteringElements.length) {
+function readsAtOnce(): boolean {
+  if (animated === 0) {
+    queueMicrotask(readWaiting);
+  }
+
+  return animated++ < SYNC_READS;
+}
+
+/**
+ * Reads the animations of an element with the ones of the others waiting, in the microtask {@link readsAtOnce} queued.
+ *
+ * @param element - The element.
+ * @param read - Called with the animations and transitions of the element.
+ */
+function readLater(element: Element, read: (times: AnimationTimes) => void): void {
+  waitingElements.push(element);
+  waitingReads.push(read);
+}
+
+/**
+ * Reads the animations of the elements waiting, then gives each one its own: the microtask {@link readsAtOnce} queues.
+ * All of them are read before any is given, since a class or an element removed between two reads would have the styles
+ * computed again.
+ */
+function readWaiting(): void {
+  animated = 0;
+  if (!waitingElements.length) {
     return;
   }
 
-  const elements = enteringElements;
-  const classes = enteringClasses;
+  const elements = waitingElements;
+  const reads = waitingReads;
   // New lists, so that the room of a large render is given back
-  enteringElements = [];
-  enteringClasses = [];
-  const times = elements.map(readAnimationTimes);
+  waitingElements = [];
+  waitingReads = [];
+  const times = readAllTimes(elements);
   for (let i = 0; i < elements.length; i++) {
-    endEntering(elements[i], classes[i], times[i]);
+    reads[i](times[i]);
   }
 }
 
@@ -155,9 +171,63 @@ function endEntering(element: Element, className: string, times: AnimationTimes)
  * @returns The longest run, the time the last one ends at, both `0` when it runs none, and the names of the ones that run.
  */
 export function readAnimationTimes(element: Element): AnimationTimes {
-  return typeof CSSTransition === 'function' && typeof element.getAnimations === 'function'
-    ? readRunningTimes(element.getAnimations())
-    : readDeclaredTimes(element);
+  return listsAnimations(element) ? readRunningTimes(element.getAnimations()) : readDeclaredTimes(element);
+}
+
+/**
+ * Tells whether the browser lists the CSS animations and transitions an element runs.
+ *
+ * @param element - The element.
+ * @returns `false` when only its computed style tells them.
+ */
+function listsAnimations(element: Element): boolean {
+  return typeof CSSTransition === 'function' && typeof element.getAnimations === 'function';
+}
+
+/**
+ * Reads how long the CSS animations and transitions of several elements run, as {@link readAnimationTimes} does for one.
+ *
+ * N.B. Deliberate, to save time: the animations are asked once to the document or to the shadow root holding the
+ * elements, and not to each element, which has the browser go through all the ones of the page each time.
+ *
+ * @param elements - The elements.
+ * @returns The times of each element, at the same index.
+ */
+function readAllTimes(elements: readonly Element[]): AnimationTimes[] {
+  if (!listsAnimations(elements[0])) {
+    return elements.map(readDeclaredTimes);
+  }
+
+  const roots = new Set<Node>();
+  const running = new Map<Element, Animation[]>();
+  return elements.map(element => {
+    const root = element.getRootNode();
+    if (!roots.has(root)) {
+      roots.add(root);
+      collectAnimations(root as Node & Partial<DocumentOrShadowRoot>, running);
+    }
+
+    const animations = running.get(element);
+    return animations ? readRunningTimes(animations) : NO_TIMES;
+  });
+}
+
+/**
+ * Adds the animations running in a root to the ones of the elements they animate, leaving out the ones of their
+ * pseudo-elements, as `getAnimations` of an element does.
+ *
+ * @param root - The document, a shadow root, or the top of a tree out of the DOM, which runs none.
+ * @param running - The animations of each element.
+ */
+function collectAnimations(root: Node & Partial<DocumentOrShadowRoot>, running: Map<Element, Animation[]>): void {
+  const animations = root.getAnimations?.() ?? [];
+  for (let i = 0; i < animations.length; i++) {
+    const { target, pseudoElement } = animations[i].effect as KeyframeEffect;
+    if (target && !pseudoElement) {
+      const own = running.get(target);
+      own ? own.push(animations[i]) : running.set(target, [animations[i]]);
+    }
+  }
 }
 
 /**
