@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { computed, signal } from '@xaendar/core/signals';
 import { Inject } from '@xaendar/di';
+import { computed, signal } from '@xaendar/reactivity';
 import type { UpdateView, WorkView } from '../../../../src/types/update-view.type';
 import { formatDuration, formatTime, toBar } from '../../core/format/format';
 import { PanelStore } from '../../core/panel-store/panel-store';

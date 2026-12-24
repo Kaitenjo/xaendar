@@ -1,5 +1,5 @@
 import type { _ScopeLayout } from '@xaendar/core';
-import type { ReadonlyResource } from '@xaendar/core/signals';
+import type { ReadonlyResource } from '@xaendar/reactivity';
 import { describe, expect, it, vi } from 'vitest';
 import type { ServerOutput } from '../../types/server-output.type';
 

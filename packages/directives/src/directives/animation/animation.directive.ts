@@ -1,5 +1,4 @@
-import { CustomDirective, Directive, onLeave, Property } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomDirective, Directive, onLeave, Property, type InputSignal } from '@xaendar/core';
 import type { ElementAnimation } from '../../types/element-animation.type';
 import { enterElement, leaveElement } from '../../utils/element-animation/element-animation.utils';
 

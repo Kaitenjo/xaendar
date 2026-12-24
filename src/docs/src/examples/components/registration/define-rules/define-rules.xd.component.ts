@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * Calls `customElements.define`, which `@WebComponent` calls for every component, with valid and invalid names.

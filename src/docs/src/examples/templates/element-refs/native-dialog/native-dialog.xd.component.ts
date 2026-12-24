@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * Opens and closes a native dialog by calling the methods of the element its element ref names.

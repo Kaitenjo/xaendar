@@ -1,5 +1,4 @@
-import { CustomElement, Model, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal, ModelSignal } from '@xaendar/core/signals';
+import { CustomElement, Model, Property, WebComponent, type InputSignal, type ModelSignal } from '@xaendar/core';
 
 /** A text field. */
 @WebComponent({

@@ -7,7 +7,7 @@ import { renderInPageLocale } from '../utils/page-rendering/page-rendering.util'
 
 /**
  * Renders a page on the server as `renderPage` does, without waiting for the resources declared with `stream` (see
- * `resource()` of `@xaendar/core/signals`): the promise resolves as soon as the rest of the page is written, with the
+ * `resource()` of `@xaendar/reactivity`): the promise resolves as soon as the rest of the page is written, with the
  * `@loading` of each `@await` listing one of them, and `stream` of the page gives the content of these blocks as it is
  * ready, whatever the order. The browser puts each part in its place as it reads it, before any script of the application
  * runs, and a component already hydrated adopts it. `streamPageTemplate` of `@xaendar/common` writes the page and its

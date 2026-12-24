@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { computed, signal } from '@xaendar/core/signals';
 import type { ElementStyles } from '@xaendar/directives';
+import { computed, signal } from '@xaendar/reactivity';
 
 /**
  * A card whose style properties come from an object computed from the controls, with `@@style`.

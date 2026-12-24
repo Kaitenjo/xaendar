@@ -35,7 +35,7 @@ describe('createExternalMatcher()', () => {
     const external = createExternalMatcher({ dependencies: { lit: '^3.0.0' }, peerDependencies: { '@acme/icons': '^1.0.0' }, optionalDependencies: { 'web-vitals': '^4.0.0' } }, xaendarPackages);
 
     expect(external('@xaendar/core')).toBe(true);
-    expect(external('@xaendar/core/signals')).toBe(true);
+    expect(external('@xaendar/core/testing')).toBe(true);
     expect(external('@xaendar/directives')).toBe(true);
     expect(external('lit')).toBe(true);
     expect(external('lit/decorators.js')).toBe(true);

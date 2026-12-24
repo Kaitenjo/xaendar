@@ -102,7 +102,7 @@ export type CompilerExtension = {
    */
   runtimeImports?: ExtensionRuntimeImports;
   /**
-   * The modules whose exports make a class member a signal, besides `@xaendar/core/signals`: a member initialised with one of
+   * The modules whose exports make a class member a signal, besides `@xaendar/reactivity` and `@xaendar/core`: a member initialised with one of
    * their functions, or typed as one of their types, is a signal for the templates. A package that declares nothing else
    * writes them in its `package.json` (`"xaendar": { "signals": { "functions": ["httpResource"] } }`), and ships no extension.
    */

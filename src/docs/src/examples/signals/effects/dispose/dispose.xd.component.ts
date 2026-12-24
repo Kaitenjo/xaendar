@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { effect, signal } from '@xaendar/core/signals';
+import { effect, signal } from '@xaendar/reactivity';
 
 /**
  * Disposing an effect twice: the disposer throws the second time, for a standalone effect and for this.effect() alike.

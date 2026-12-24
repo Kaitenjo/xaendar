@@ -1,4 +1,4 @@
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 import { packageFile, type ApiPackageName, type ApiPackageTexts } from '../../pages/reference/api/api.data';
 import type { Lang } from './lang.utils';
 

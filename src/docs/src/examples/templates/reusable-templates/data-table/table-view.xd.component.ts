@@ -1,6 +1,5 @@
-import type { ContentTemplate } from '@xaendar/core';
+import type { ContentTemplate, InputSignal, QuerySignal } from '@xaendar/core';
 import { CustomElement, Property, Query, WebComponent } from '@xaendar/core';
-import type { InputSignal, QuerySignal } from '@xaendar/core/signals';
 
 /**
  * A table of any rows, whose columns the parent describes: each `<template column(row)>` passed as content is a

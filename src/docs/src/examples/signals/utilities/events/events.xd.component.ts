@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { fromEvent } from '@xaendar/core/signals';
+import { fromEvent } from '@xaendar/reactivity';
 
 /**
  * Signals following the browser while the component is in the page: no listener to remove by hand.

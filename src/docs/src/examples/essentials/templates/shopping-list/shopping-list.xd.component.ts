@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { computed, signal } from '@xaendar/core/signals';
+import { computed, signal } from '@xaendar/reactivity';
 
 /**
  * An item of the list.

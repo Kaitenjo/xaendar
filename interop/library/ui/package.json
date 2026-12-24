@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "type": "module",
   "peerDependencies": {
-    "@xaendar/core": "^1.5.2"
+    "@xaendar/core": "^1.5.2",
+    "@xaendar/reactivity": "^1.5.2"
   }
 }

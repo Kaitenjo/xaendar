@@ -23,8 +23,8 @@ export const ORDER_SUMMARY: SourceFile = {
 export const LANGUAGE_SWITCH: SourceFile = {
   name: 'language-switch.ts',
   lang: 'ts',
-  code: `import { effect } from '@xaendar/core/signals';
-import { locale, setLocale } from '@xaendar/i18n';
+  code: `import { locale, setLocale } from '@xaendar/i18n';
+import { effect } from '@xaendar/reactivity';
 
 effect(() => console.log(locale())); // 'en'
 

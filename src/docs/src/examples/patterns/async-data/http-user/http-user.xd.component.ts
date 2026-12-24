@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
 import { HttpError, httpResource } from '@xaendar/http';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * A user, as the JSON files of the site give it.

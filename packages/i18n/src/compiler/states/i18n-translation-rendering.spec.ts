@@ -12,7 +12,7 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
-const { signal } = await import('@xaendar/core/signals');
+const { signal } = await import('@xaendar/reactivity');
 const { compile, createRegistry } = await import('@xaendar/compiler');
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { loadServerHtml, observeHydration } = await import('@xaendar/ssr/testing');

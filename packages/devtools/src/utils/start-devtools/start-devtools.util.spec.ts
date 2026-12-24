@@ -37,7 +37,7 @@ it('starts once per page, and loads the runtime once a panel connects and the ap
   // The application starts: the differences of its hydration are kept, up to a limit, and its signals named
   const { loadSignals } = await import('@xaendar/signals');
   loadSignals();
-  const { signal } = await import('@xaendar/core/signals');
+  const { signal } = await import('@xaendar/reactivity');
   const { _defineRender, _scope, CustomElement } = await import('@xaendar/core');
   const { HEADER } = await import('../../../../core/src/costants');
   const early = signal(1);

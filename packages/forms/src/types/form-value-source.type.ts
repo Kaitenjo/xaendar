@@ -1,4 +1,4 @@
-import type { Signal } from '@xaendar/core/signals';
+import type { Signal } from '@xaendar/reactivity';
 
 /**
  * The signal whose value a form-associated component gives its form (see `FormFieldDirective.setValue`): read to

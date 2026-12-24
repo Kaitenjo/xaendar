@@ -18,6 +18,7 @@
   "peerDependencies": {
     "@xaendar/core": "1.5.2",
     "@xaendar/di": "1.5.2",
+    "@xaendar/reactivity": "1.5.2",
     "@xaendar/router": "1.5.2"
   }
 }

@@ -274,7 +274,7 @@ describe('buildStructure()', () => {
     ]);
     expect((children.find(entry => entry.name === 'entry-server.ts') as { content: string }).content).toContain('export { routes };');
     expect(Object.keys(JSON.parse((entries[0] as { content: string }).content).dependencies))
-      .toEqual(['@xaendar/common', '@xaendar/core', '@xaendar/di', '@xaendar/router', '@xaendar/signals', '@xaendar/ssr', '@xaendar/types']);
+      .toEqual(['@xaendar/common', '@xaendar/core', '@xaendar/di', '@xaendar/reactivity', '@xaendar/router', '@xaendar/signals', '@xaendar/ssr', '@xaendar/types']);
     expect(JSON.parse((entries[1] as { content: string }).content)).toMatchObject({ customElements: ['xd-router-outlet'], ssr: { entry: 'src/entry-server', prerender: true } });
     expect(entries.map(entry => entry.name)).toContain('server.ts');
   });

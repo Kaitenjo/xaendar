@@ -8,7 +8,7 @@ await vi.hoisted(async () => {
 });
 
 const core = await import('@xaendar/core');
-const { signal } = await import('@xaendar/core/signals');
+const { signal } = await import('@xaendar/reactivity');
 const { CustomElement, WebComponent, _defineRender, _scope } = core;
 const { FormAssociatedDirective } = await import('./form-associated.directive');
 
@@ -143,7 +143,7 @@ describe('FormAssociatedDirective', () => {
   it('follows the signal given once the component gives it later, as hydrated after the code reading its value', async () => {
     const { element, internals } = createField(() => undefined);
     document.body.appendChild(element);
-    const { computed } = await import('@xaendar/core/signals');
+    const { computed } = await import('@xaendar/reactivity');
     const value = computed(() => element.form.source?.());
     expect(value()).toBeUndefined();
     expect(internals.setFormValue).not.toHaveBeenCalled();

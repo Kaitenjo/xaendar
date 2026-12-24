@@ -1,7 +1,7 @@
 import type { SourceFile } from '../../../core/sources/source-files.utils';
 
 /**
- * The snippet `query-decorators.ts`, shown by the page components/queries and the API reference of core-signals and the API reference of core.
+ * The snippet `query-decorators.ts`, shown by the page components/queries and the API reference of core.
  */
 export const QUERY_DECORATORS: SourceFile = {
   name: 'query-decorators.ts',
@@ -60,7 +60,7 @@ public readTitle(): string | undefined {
 };
 
 /**
- * The snippet `query-required.ts`, shown by the page components/queries and the API reference of core-signals and the API reference of core.
+ * The snippet `query-required.ts`, shown by the page components/queries and the API reference of core.
  */
 export const QUERY_REQUIRED: SourceFile = {
   name: 'query-required.ts',

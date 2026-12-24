@@ -1,6 +1,5 @@
-import { Attribute, CustomElement, Property, Reflected, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
-import { computed } from '@xaendar/core/signals';
+import { Attribute, CustomElement, Property, Reflected, WebComponent, type InputSignal } from '@xaendar/core';
+import { computed } from '@xaendar/reactivity';
 
 /**
  * A meter whose inputs the attributes of its element write, as on a native element, in any HTML.

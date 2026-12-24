@@ -1,12 +1,12 @@
 import type { SourceFile } from '../../../../core/sources/source-files.utils';
 
 /**
- * The snippet `from-event.ts`, shown by the API reference of core-signals.
+ * The snippet `from-event.ts`, shown by the API reference of reactivity.
  */
 export const API_FROM_EVENT: SourceFile = {
   name: 'from-event.ts',
   lang: 'ts',
-  code: `import { fromEvent } from '@xaendar/core/signals';
+  code: `import { fromEvent } from '@xaendar/reactivity';
 
 // A value the events tell the changes of
 const online = fromEvent(() => window, ['online', 'offline'], () => globalThis.navigator?.onLine ?? true);
@@ -18,7 +18,7 @@ const message = fromEvent(socket, 'message');`
 };
 
 /**
- * The snippet `computed-equals.ts`, shown by the API reference of core-signals.
+ * The snippet `computed-equals.ts`, shown by the API reference of reactivity.
  */
 export const COMPUTED_EQUALS: SourceFile = {
   name: 'computed-equals.ts',
@@ -43,7 +43,7 @@ private _computeDoneNames(): string[] {
 };
 
 /**
- * The snippet `computed-writable.ts`, shown by the API reference of core-signals.
+ * The snippet `computed-writable.ts`, shown by the API reference of reactivity.
  */
 export const COMPUTED_WRITABLE: SourceFile = {
   name: 'computed-writable.ts',
@@ -72,13 +72,13 @@ public next(): void {
 };
 
 /**
- * The snippet `computed-member.ts`, shown by the API reference of core-signals.
+ * The snippet `computed-member.ts`, shown by the API reference of reactivity.
  */
 export const COMPUTED_MEMBER: SourceFile = {
   name: 'computed-member.ts',
   lang: 'ts',
   code: `import { CustomElement } from '@xaendar/core';
-import { computed, signal } from '@xaendar/core/signals';
+import { computed, signal } from '@xaendar/reactivity';
 
 /**
  * A cart, whose total follows its items.
@@ -115,12 +115,12 @@ export class CartComponent extends CustomElement {
 };
 
 /**
- * The snippet `effect-batching.ts`, shown by the API reference of core-signals.
+ * The snippet `effect-batching.ts`, shown by the API reference of reactivity.
  */
 export const EFFECT_BATCHING: SourceFile = {
   name: 'effect-batching.ts',
   lang: 'ts',
-  code: `import { effect, signal } from '@xaendar/core/signals';
+  code: `import { effect, signal } from '@xaendar/reactivity';
 
 /**
  * The first name.
@@ -139,12 +139,12 @@ last.set('Hopper');
 };
 
 /**
- * The snippet `effect-cleanup.ts`, shown by the API reference of core-signals.
+ * The snippet `effect-cleanup.ts`, shown by the API reference of reactivity.
  */
 export const EFFECT_CLEANUP: SourceFile = {
   name: 'effect-cleanup.ts',
   lang: 'ts',
-  code: `import { effect, signal } from '@xaendar/core/signals';
+  code: `import { effect, signal } from '@xaendar/reactivity';
 
 /**
  * The text to search for.
@@ -170,13 +170,13 @@ dispose();`
 };
 
 /**
- * The snippet `effect-component.ts`, shown by the API reference of core-signals.
+ * The snippet `effect-component.ts`, shown by the API reference of reactivity.
  */
 export const EFFECT_COMPONENT: SourceFile = {
   name: 'effect-component.ts',
   lang: 'ts',
   code: `import { CustomElement } from '@xaendar/core';
-import { effect, signal } from '@xaendar/core/signals';
+import { effect, signal } from '@xaendar/reactivity';
 
 /**
  * The text being written, shared by the whole application.
@@ -204,172 +204,7 @@ export class DraftCounterComponent extends CustomElement {
 };
 
 /**
- * The snippet `input-local-copy.ts`, shown by the API reference of core-signals.
- */
-export const INPUT_LOCAL_COPY: SourceFile = {
-  name: 'input-local-copy.ts',
-  lang: 'ts',
-  code: `/**
- * The value bound by the parent.
- */
-@Property(0)
-public accessor value!: InputSignal<number>;
-/**
- * The value shown, which the component changes too.
- */
-public readonly current = signal(0);
-
-/**
- * Copies every value the parent binds into the local signal.
- */
-public onInit(): void {
-  this.effect(() => this.current.set(this.value()));
-}
-
-/**
- * Changes the local value: the input keeps the one of the parent.
- */
-public increment(): void {
-  this.current.update(current => current + 1);
-}`
-};
-
-/**
- * The snippet `model-write.ts`, shown by the API reference of core-signals.
- */
-export const MODEL_WRITE: SourceFile = {
-  name: 'model-write.ts',
-  lang: 'ts',
-  code: `/**
- * The value bound by the parent, which the component changes too: no local copy, the parent sees every change.
- */
-@Model(0)
-public accessor value!: ModelSignal<number>;
-
-/**
- * Changes the value: a parent binding [(value)]="count" finds it in count.
- */
-public increment(): void {
-  this.value.update(value => value + 1);
-}`
-};
-
-/**
- * The snippet `query-content-descendants.ts`, shown by the API reference of core-signals.
- */
-export const QUERY_CONTENT_DESCENDANTS: SourceFile = {
-  name: 'query-content-descendants.ts',
-  lang: 'ts',
-  code: `/**
- * The first element marked as header, among the children of the element and their descendants.
- */
-@Query.content('[header]')
-public accessor header!: QuerySignal<HTMLElement | null>;
-/**
- * The first child marked as header: its descendants are not looked into.
- */
-@Query.content('[header]', { descendants: false })
-public accessor topHeader!: QuerySignal<HTMLElement | null>;
-/**
- * The children of the element with the item class, in document order.
- */
-@Query.contentAll('.item')
-public accessor items!: QuerySignal<HTMLElement[]>;
-/**
- * Every element with the item class, at any depth, in document order.
- */
-@Query.contentAll('.item', { descendants: true })
-public accessor allItems!: QuerySignal<HTMLElement[]>;
-/**
- * The children passed for the footer slot: slot is an attribute like any other, rendered or not.
- */
-@Query.contentAll('[slot="footer"]')
-public accessor footer!: QuerySignal<HTMLElement[]>;`
-};
-
-/**
- * The snippet `query-element.ts`, shown by the API reference of core-signals.
- */
-export const QUERY_ELEMENT: SourceFile = {
-  name: 'query-element.ts',
-  lang: 'ts',
-  code: `import type { QueryElement } from '@xaendar/core/signals';
-import type { CounterBadgeComponent } from './counter-badge.xd.component';
-
-/**
- * A selector: the element type given as second argument.
- */
-type Field = QueryElement<'input[type=search]', HTMLInputElement>;    // HTMLInputElement
-
-/**
- * A component class: its instances, whatever the second argument.
- */
-type Badge = QueryElement<typeof CounterBadgeComponent, HTMLElement>; // CounterBadgeComponent`
-};
-
-/**
- * The snippet `query-signal-read.ts`, shown by the API reference of core-signals.
- */
-export const QUERY_SIGNAL_READ: SourceFile = {
-  name: 'query-signal-read.ts',
-  lang: 'ts',
-  code: `/**
- * The rows rendered by the @for of the template.
- */
-@Query.all('.row')
-public accessor rows!: QuerySignal<HTMLElement[]>;
-/**
- * How many rows are shown: a computed signal reading the query follows it.
- */
-public readonly count = computed(() => this._computeCount());
-
-/**
- * Logs the rows whenever they change. The first run, before the render, sees an empty list.
- */
-public onInit(): void {
-  this.effect(() => console.log(this.rows().length));
-}
-
-/**
- * The rows are there: the query was filled right after the render.
- */
-public afterRender(): void {
-  this.rows()[0]?.focus();
-}
-
-/**
- * Computes the value of \`count\`.
- *
- * @returns The number of rows.
- */
-private _computeCount(): number {
-  return this.rows().length;
-}`
-};
-
-/**
- * The snippet `query-target-native.ts`, shown by the API reference of core-signals.
- */
-export const QUERY_TARGET_NATIVE: SourceFile = {
-  name: 'query-target-native.ts',
-  lang: 'ts',
-  code: `/**
- * ✗ A native class is not a component: it has no selector.
- */
-@Query(HTMLInputElement)
-public accessor field!: QuerySignal<HTMLInputElement | null>;
-// It compiles, but creating the component throws:
-// Error: HTMLInputElement does not seem to be decorated with @WebComponent
-
-/**
- * ✓ A tag name, with the type of the element as type argument.
- */
-@Query<HTMLInputElement>('input')
-public accessor field!: QuerySignal<HTMLInputElement | null>;`
-};
-
-/**
- * The snippet `resource-component.ts`, shown by the API reference of core-signals.
+ * The snippet `resource-component.ts`, shown by the API reference of reactivity.
  */
 export const RESOURCE_COMPONENT: SourceFile = {
   name: 'resource-component.ts',
@@ -389,7 +224,7 @@ public readonly failure = computed(() => (this.user.error() as Error | undefined
 };
 
 /**
- * The snippet `resource-standalone.ts`, shown by the API reference of core-signals.
+ * The snippet `resource-standalone.ts`, shown by the API reference of reactivity.
  */
 export const RESOURCE_STANDALONE: SourceFile = {
   name: 'resource-standalone.ts',
@@ -413,7 +248,7 @@ export class SettingsService {
 };
 
 /**
- * The snippet `resource-template.html`, shown by the API reference of core-signals.
+ * The snippet `resource-template.html`, shown by the API reference of reactivity.
  */
 export const RESOURCE_TEMPLATE: SourceFile = {
   name: 'resource-template.html',
@@ -430,14 +265,14 @@ export const RESOURCE_TEMPLATE: SourceFile = {
 };
 
 /**
- * The snippet `signal-component.ts`, shown by the API reference of core-signals.
+ * The snippet `signal-component.ts`, shown by the API reference of reactivity.
  */
 export const SIGNAL_COMPONENT: SourceFile = {
   name: 'signal-component.ts',
   lang: 'ts',
   code: `// counter.xd.component.ts
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * A counter.
@@ -462,12 +297,12 @@ export class CounterComponent extends CustomElement {
 };
 
 /**
- * The snippet `signal-equals.ts`, shown by the API reference of core-signals.
+ * The snippet `signal-equals.ts`, shown by the API reference of reactivity.
  */
 export const SIGNAL_EQUALS: SourceFile = {
   name: 'signal-equals.ts',
   lang: 'ts',
-  code: `import { signal } from '@xaendar/core/signals';
+  code: `import { signal } from '@xaendar/reactivity';
 
 /**
  * A name compared without case.
@@ -483,12 +318,12 @@ name();            // 'Grace'`
 };
 
 /**
- * The snippet `signal-identity.ts`, shown by the API reference of core-signals.
+ * The snippet `signal-identity.ts`, shown by the API reference of reactivity.
  */
 export const SIGNAL_IDENTITY: SourceFile = {
   name: 'signal-identity.ts',
   lang: 'ts',
-  code: `import { signal } from '@xaendar/core/signals';
+  code: `import { signal } from '@xaendar/reactivity';
 
 /**
  * The fruits in the basket.
@@ -506,12 +341,12 @@ fruits.update(list => [...list, 'pear']);`
 };
 
 /**
- * The snippet `signal-watched.ts`, shown by the API reference of core-signals.
+ * The snippet `signal-watched.ts`, shown by the API reference of reactivity.
  */
 export const SIGNAL_WATCHED: SourceFile = {
   name: 'signal-watched.ts',
   lang: 'ts',
-  code: `import { signal } from '@xaendar/core/signals';
+  code: `import { signal } from '@xaendar/reactivity';
 
 /**
  * Whether the page is visible, followed only while something depends on it.
@@ -533,7 +368,7 @@ function refresh(): void {
 };
 
 /**
- * The snippet `untracked-call.ts`, shown by the API reference of core-signals.
+ * The snippet `untracked-call.ts`, shown by the API reference of reactivity.
  */
 export const UNTRACKED_CALL: SourceFile = {
   name: 'untracked-call.ts',
@@ -550,7 +385,7 @@ public onInit(): void {
 };
 
 /**
- * The snippet `untracked-read.ts`, shown by the API reference of core-signals.
+ * The snippet `untracked-read.ts`, shown by the API reference of reactivity.
  */
 export const UNTRACKED_READ: SourceFile = {
   name: 'untracked-read.ts',

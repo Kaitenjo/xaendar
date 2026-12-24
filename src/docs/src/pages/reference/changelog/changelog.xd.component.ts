@@ -1,5 +1,5 @@
 import { WebComponent } from '@xaendar/core';
-import { computed } from '@xaendar/core/signals';
+import { computed } from '@xaendar/reactivity';
 import { translate } from '../../../core/i18n/i18n.utils';
 import { PageElement } from '../../page-element';
 import { CHANGE_TYPES, type ChangeType, RELEASES } from './changelog.data';

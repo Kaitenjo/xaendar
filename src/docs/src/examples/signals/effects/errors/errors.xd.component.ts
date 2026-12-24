@@ -1,5 +1,5 @@
 import { CustomElement, HostListener, WebComponent } from '@xaendar/core';
-import { effect, signal } from '@xaendar/core/signals';
+import { effect, signal } from '@xaendar/reactivity';
 
 /**
  * Errors thrown by an effect: on the first run they reach the caller and the effect is gone;

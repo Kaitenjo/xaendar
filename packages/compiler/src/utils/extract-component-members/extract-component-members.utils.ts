@@ -10,7 +10,7 @@ import type { ResolvedClass } from '../../types/resolved-class.type';
 import type { ResolvedDeclaration } from '../../types/resolved-declaration.type';
 import type { SignalImportBindings } from '../../types/signal-import-bindings.type';
 import type { ClassDeclarationWithName } from '../../types/typescript-decorator-nodes/class-declaration-with-name.type';
-import { getNativeClassMembers, HTML_ELEMENT } from '../dom-members/dom-members.utils';
+import { HTML_ELEMENT, getNativeClassMembers } from '../dom-members/dom-members.utils';
 import { findNativeClass } from '../metadata/metadata.utils';
 import { DEFAULT_COMPILER_OPTIONS, clearSourceFileCache, getClassMembers, isExportedAs, resolveBaseClass, resolveModuleExport, resolveReference } from '../resolve-declaration/resolve-declaration.utils';
 
@@ -314,7 +314,7 @@ function collectSignalImportBindings(sourceFile: SourceFile, signalModules: Sign
       namespaces.set(namedBindings.name.text, signalExports);
     } else {
       for (let i = 0; i < namedBindings.elements.length; i++) {
-        // import { signal as createSignal } from '@xaendar/core/signals';
+        // import { signal as createSignal } from '@xaendar/reactivity';
         const { name, propertyName } = namedBindings.elements[i];
         if (signalExports.has((propertyName ?? name).text)) {
           named.add(name.text);
@@ -440,7 +440,7 @@ function isSignalVariable(variable: ResolvedDeclaration<VariableDeclaration>, co
  */
 function resolvesToSignalBinding(expr: Expression, bindings: SignalImportBindings): boolean {
   /*
-    import { signal } from '@xaendar/core/signals';
+    import { signal } from '@xaendar/reactivity';
 
     class Foo {
       x = signal(false);
@@ -451,7 +451,7 @@ function resolvesToSignalBinding(expr: Expression, bindings: SignalImportBinding
   }
 
   /*
-    import * as signals from '@xaendar/core/signals';
+    import * as signals from '@xaendar/reactivity';
 
     class Foo {
       x = signals.signal(false);
@@ -470,9 +470,9 @@ function resolvesToSignalBinding(expr: Expression, bindings: SignalImportBinding
  * through the import of the file, or through an import type, as declaration files write the types they infer.
  *
  * @example
- * count: Signal<number>                                     // import { Signal } from '@xaendar/core/signals'
- * count: signals.Signal<number>                             // import * as signals from '@xaendar/core/signals'
- * count: import('@xaendar/core/signals').Signal<number>     // a declaration file
+ * count: Signal<number>                                     // import { Signal } from '@xaendar/reactivity'
+ * count: signals.Signal<number>                             // import * as signals from '@xaendar/reactivity'
+ * count: import('@xaendar/reactivity').Signal<number>       // a declaration file
  *
  * @param type - The annotation.
  * @param bindings - The signal module bindings of the file declaring the member or the variable.
@@ -496,7 +496,7 @@ function isSignalType(type: TypeNode, bindings: SignalImportBindings, signalModu
  */
 function resolvesEntityNameToSignalBinding(entityName: EntityName, bindings: SignalImportBindings): boolean {
   /*
-    import { InputSignal } from '@xaendar/core/signals';
+    import { InputSignal } from '@xaendar/core';
 
     class Foo {
       @Property(false)
@@ -508,7 +508,7 @@ function resolvesEntityNameToSignalBinding(entityName: EntityName, bindings: Sig
   }
 
   /*
-    import * as signals from '@xaendar/core/signals';
+    import * as signals from '@xaendar/reactivity';
 
     class Foo {
       @Property(false)

@@ -3,13 +3,13 @@ import { API_REFERENCE_PATH } from '../../../core/routes/routes';
 import type { SourceFile } from '../../../core/sources/source-files.utils';
 import { BUILD_TOOLS_API } from './packages/build-tools.data';
 import { COMMON_API } from './packages/common.data';
-import { CORE_SIGNALS_API } from './packages/core-signals.data';
 import { CORE_TESTING_API } from './packages/core-testing.data';
 import { CORE_API } from './packages/core.data';
 import { DI_API } from './packages/di.data';
 import { HTTP_API } from './packages/http.data';
 import { I18N_COMPILER_API } from './packages/i18n-compiler.data';
 import { I18N_API } from './packages/i18n.data';
+import { REACTIVITY_API } from './packages/reactivity.data';
 import { ROUTER_COMPILER_API } from './packages/router-compiler.data';
 import { ROUTER_DIRECTIVES_API } from './packages/router-directives.data';
 import { ROUTER_TESTING_API } from './packages/router-testing.data';
@@ -96,17 +96,12 @@ export type ApiSymbol = {
    * The guides explaining it.
    */
   readonly guides?: readonly PagePath[];
-  /**
-   * The guide of the package exporting it too, apart from the components: the signals of `@xaendar/core/signals` are the
-   * ones of `@xaendar/reactivity`, documented once.
-   */
-  readonly alsoFrom?: PagePath;
 };
 
 /**
  * The documented packages, and the secondary entry points documented as packages of their own.
  */
-export type ApiPackageName = '@xaendar/core' | '@xaendar/core/signals' | '@xaendar/core/testing' | '@xaendar/signals' | '@xaendar/di'
+export type ApiPackageName = '@xaendar/core' | '@xaendar/reactivity' | '@xaendar/core/testing' | '@xaendar/signals' | '@xaendar/di'
   | '@xaendar/router' | '@xaendar/router/testing' | '@xaendar/router/compiler' | '@xaendar/router-directives' | '@xaendar/http' | '@xaendar/i18n' | '@xaendar/i18n/compiler' | '@xaendar/build-tools' | '@xaendar/ssr' | '@xaendar/ssr/dom'
   | '@xaendar/ssr/testing' | '@xaendar/common' | '@xaendar/types';
 
@@ -168,14 +163,14 @@ export type ApiPackageTexts = Readonly<Record<string, ApiSymbolTexts>>;
 /**
  * Every documented package, in the order of the API reference.
  */
-export const API: readonly ApiPackage[] = [CORE_API, CORE_SIGNALS_API, CORE_TESTING_API, SIGNALS_API, DI_API, ROUTER_API, ROUTER_TESTING_API, ROUTER_COMPILER_API, ROUTER_DIRECTIVES_API, HTTP_API, I18N_API, I18N_COMPILER_API, BUILD_TOOLS_API, SSR_API, SSR_DOM_API, SSR_TESTING_API, COMMON_API, TYPES_API];
+export const API: readonly ApiPackage[] = [CORE_API, REACTIVITY_API, CORE_TESTING_API, SIGNALS_API, DI_API, ROUTER_API, ROUTER_TESTING_API, ROUTER_COMPILER_API, ROUTER_DIRECTIVES_API, HTTP_API, I18N_API, I18N_COMPILER_API, BUILD_TOOLS_API, SSR_API, SSR_DOM_API, SSR_TESTING_API, COMMON_API, TYPES_API];
 
 /**
  * Names the files of a package: its texts (`src/i18n/api/<lang>/<file>.json`) and its snippets
  * (`packages/<file>.snippets.ts`, and the files of `src/snippets/api/<file>/`).
  *
  * @param name - The name of the package.
- * @returns The name without the scope, its slashes replaced by dashes, as in `core-signals`.
+ * @returns The name without the scope, its slashes replaced by dashes, as in `core-testing`.
  */
 export function packageFile(name: ApiPackageName): string {
   return name.slice(name.indexOf('/') + 1).replaceAll('/', '-');
@@ -186,7 +181,7 @@ export function packageFile(name: ApiPackageName): string {
  *
  * @param packageName - The name of the package exporting the symbol.
  * @param symbolName - The name of the symbol.
- * @returns The path, as in `reference/api/core/signals/signal`.
+ * @returns The path, as in `reference/api/reactivity/signal`.
  */
 export function symbolPath(packageName: ApiPackageName, symbolName: string): string {
   return `${API_REFERENCE_PATH}/${packageName.slice(packageName.indexOf('/') + 1)}/${symbolName}`;

@@ -12,7 +12,7 @@ const plain = (html: string): string => html.replace(/<[^>]*>/g, '').replace(/&l
 const tokens = (html: string): string[] => [...html.matchAll(/<span class="tok-([\w-]+)">([^<]*)<\/span>/g)].map(([, cls, text]) => `${cls}:${plain(text ?? '')}`);
 
 const SAMPLES: Array<[Parameters<typeof highlight>[1], string]> = [
-  ['ts', `import { signal } from '@xaendar/core/signals';\n@WebComponent({ selector: 'x-a' })\nexport class A extends CustomElement {\n  // comment\n  public readonly count = signal(0x1F);\n  /* block */ s = \`t \${1}\`;\n}`],
+  ['ts', `import { signal } from '@xaendar/reactivity';\n@WebComponent({ selector: 'x-a' })\nexport class A extends CustomElement {\n  // comment\n  public readonly count = signal(0x1F);\n  /* block */ s = \`t \${1}\`;\n}`],
   ['html', `@import { Card } from './card.ts'\n<!-- c -->\n<div class="a" title="{ x() }" (click)="go($event)" @@tip(text="{t}") *when(ok="{ok()}") @if (a()) { hidden } disabled />\n@for (i of items(); track i.id) {\n  <li>{ i.name } & <b>x</b></li>\n} @empty`],
   ['css', `:host { display: block; }\n@media (min-width: 600px) {\n  .a:hover > b { color: #fff !important; width: calc(100% - 2px); --x: 1em; }\n}\n/* c */ a::after { content: "}"; }`],
   ['json', `{ "a": 1, "b": [true, null, "x<y"], "c": -2.5e3 }`],

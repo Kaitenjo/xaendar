@@ -1,6 +1,5 @@
-import { CustomElement, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
-import { signal } from '@xaendar/core/signals';
+import { CustomElement, Property, WebComponent, type InputSignal } from '@xaendar/core';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * Shows a list of tags, normalized on the way in.

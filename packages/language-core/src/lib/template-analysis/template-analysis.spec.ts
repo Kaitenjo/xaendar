@@ -95,8 +95,8 @@ describe('analyzeTemplate', () => {
   }, TIMEOUT);
 
   it('types the @let with the value of their expression, the ones reading a signal member of the component or a reactive import too', async () => {
-    project.write('src/counter.ts', 'import type { Signal } from \'@xaendar/core/signals\';\nexport class Counter { count!: Signal<number>; }\n');
-    project.write('src/store.ts', 'import type { Signal } from \'@xaendar/core/signals\';\nexport declare const total: Signal<number>;\n');
+    project.write('src/counter.ts', 'import type { Signal } from \'@xaendar/reactivity\';\nexport class Counter { count!: Signal<number>; }\n');
+    project.write('src/store.ts', 'import type { Signal } from \'@xaendar/reactivity\';\nexport declare const total: Signal<number>;\n');
     const source = '@import { total } from \'./store\';\n@let doubled = count() * 2;\n@let sum = total() + 1;\n@let plain = 1;';
     const { analysis } = await analyzeTemplate(project.path('src/counter.html'), source, new Map([[project.path('src/counter.ts'), ['Counter']]]));
     const at = (text: string) => source.indexOf(text);

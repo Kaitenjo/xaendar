@@ -1,5 +1,4 @@
-import { CustomElement, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomElement, Property, WebComponent, type InputSignal } from '@xaendar/core';
 
 /**
  * A panel loaded on demand: its file name keeps it out of the components registered at startup.

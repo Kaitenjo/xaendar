@@ -190,11 +190,9 @@ describe('getTemplateDiagnostics of the parameters written without type', () => 
 
 describe('getTemplateDiagnostics of an input with a transform', () => {
   it('reads the incoming type through the accessor when the parameter of the transform names a type its file does not export', async () => {
-    // The type of the input signals of core, the incoming type read by the type-check
-    project.write('stubs/signals.ts', 'export type Signal<T> = () => T;\nexport type Computed<T> = () => T;\nexport type InputSignal<T, Incoming = T> = (() => T) & { readonly incoming?: Incoming };\n');
     project.write('src/gauge.ts', [
       'import { CustomElement, Property, WebComponent } from \'@xaendar/core\';',
-      'import type { InputSignal } from \'@xaendar/core/signals\';',
+      'import type { InputSignal } from \'@xaendar/core\';',
       'interface Level { value: number }',
       '@WebComponent({ selector: \'my-gauge\', templateUrl: \'./gauge.html\' })',
       'export class Gauge extends CustomElement {',
@@ -212,10 +210,9 @@ describe('getTemplateDiagnostics of an input with a transform', () => {
 
 describe('getTemplateDiagnostics of a static value', () => {
   it('checks a static value as its literal, so that it fits an input typed by a union of literals', async () => {
-    project.write('stubs/signals.ts', 'export type Signal<T> = () => T;\nexport type Computed<T> = () => T;\nexport type InputSignal<T, Incoming = T> = (() => T) & { readonly incoming?: Incoming };\n');
     project.write('src/panel.ts', [
       'import { CustomElement, Property, WebComponent } from \'@xaendar/core\';',
-      'import type { InputSignal } from \'@xaendar/core/signals\';',
+      'import type { InputSignal } from \'@xaendar/core\';',
       '@WebComponent({ selector: \'my-panel\', templateUrl: \'./panel.html\' })',
       'export class Panel extends CustomElement {',
       '  @Property(\'auto\') public accessor scroll!: InputSignal<\'auto\' | \'preserve\'>;',
@@ -478,7 +475,7 @@ describe('getTemplateDiagnostics', () => {
   }, TIMEOUT);
 
   it('types a @let with its value, the one reading a signal too, reporting its reads before it', async () => {
-    project.write('src/store.ts', 'import type { Signal } from \'@xaendar/core/signals\';\nexport declare const total: Signal<number>;\n');
+    project.write('src/store.ts', 'import type { Signal } from \'@xaendar/reactivity\';\nexport declare const total: Signal<number>;\n');
     const source = [
       '@import { total } from \'./store\';',
       '<p>{ early }</p>',
@@ -1012,7 +1009,7 @@ describe('getTemplateDiagnostics narrowed signals', () => {
   beforeAll(() => {
     project.write('src/profile.ts', [
       'import { CustomElement, WebComponent } from \'@xaendar/core\';',
-      'import type { Signal } from \'@xaendar/core/signals\';',
+      'import type { Signal } from \'@xaendar/reactivity\';',
       'type User = { name: string, address?: { city: string } };',
       '@WebComponent({ selector: \'my-profile\', templateUrl: \'./profile.html\' })',
       'export class Profile extends CustomElement {',
@@ -1066,7 +1063,7 @@ describe('getTemplateDiagnostics of an @await', () => {
   beforeAll(() => {
     project.write('src/account.ts', [
       'import { CustomElement, WebComponent } from \'@xaendar/core\';',
-      'import type { Signal } from \'@xaendar/core/signals\';',
+      'import type { Signal } from \'@xaendar/reactivity\';',
       // The shape of the resources of core, which the stubs of the project leave out
       'interface ReadonlyResource<T> { (): T; status(): string; error(): unknown; hasValue(): this is ReadonlyResource<Exclude<T, undefined>>; }',
       'interface Resource<T> extends ReadonlyResource<T> { hasValue(): this is Resource<Exclude<T, undefined>>; reload(): boolean; }',
@@ -1223,7 +1220,7 @@ describe('getTemplateDiagnostics of an exhaustive @switch', () => {
   beforeAll(() => {
     project.write('src/status.ts', [
       'import { CustomElement, WebComponent } from \'@xaendar/core\';',
-      'import type { Signal } from \'@xaendar/core/signals\';',
+      'import type { Signal } from \'@xaendar/reactivity\';',
       'import { Status } from \'./utils\';',
       '@WebComponent({ selector: \'my-status\', templateUrl: \'./status.html\' })',
       'export class StatusView extends CustomElement {',

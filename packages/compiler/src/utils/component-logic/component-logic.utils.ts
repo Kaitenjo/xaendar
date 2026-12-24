@@ -24,13 +24,14 @@ const SERVER_DECORATORS: ReadonlySet<string> = new Set(['Property', 'HostAttribu
 const BROWSER_MEMBERS: ReadonlySet<string> = new Set(['effect']);
 
 /**
- * The functions of `@xaendar/core` creating what lives in the browser: a resource loads there whenever its params
- * change.
+ * The functions of `@xaendar/core` and of `@xaendar/reactivity` creating what lives in the browser: a resource loads there
+ * whenever its params change.
  */
-const BROWSER_FUNCTIONS: ReadonlySet<string> = new Set(['effect', 'createComponent', 'resource']);
+const BROWSER_FUNCTIONS: ReadonlySet<string> = new Set(['effect', 'createComponent', 'resource', 'watch']);
 
 /**
- * The functions of `@xaendar/core` a field can be initialized with, which read a value and start nothing.
+ * The functions of `@xaendar/core` and of `@xaendar/reactivity` a field can be initialized with, which read a value and
+ * start nothing.
  */
 const VALUE_FUNCTIONS: ReadonlySet<string> = new Set(['computed', 'getTransferState']);
 
@@ -460,7 +461,7 @@ function isValueProperty(property: ObjectLiteralElementLike, sourceFile: SourceF
 
 /**
  * Tells whether a function only computes a value: one of ECMAScript, reached from its global (`Math.max`,
- * `Object.keys`), or one of `@xaendar/core` reading one.
+ * `Object.keys`), or one of `@xaendar/core` or `@xaendar/reactivity` reading one.
  *
  * @param callee - The expression of the function.
  * @param sourceFile - The file of the call.

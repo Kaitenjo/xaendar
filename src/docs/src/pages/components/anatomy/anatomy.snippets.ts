@@ -40,8 +40,7 @@ export const MANUAL_SLOTS: SourceFile = {
   name: 'tabs.ts',
   lang: 'ts',
   code: `// tabs.xd.component.ts
-import { CustomElement, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomElement, Property, WebComponent, type InputSignal } from '@xaendar/core';
 
 /**
  * Tabs showing one panel at a time: its children are the panels, and its only <slot> gets the active one.
@@ -77,9 +76,8 @@ export const COPY_BUTTON: SourceFile = {
   name: 'copy-button.ts',
   lang: 'ts',
   code: `// copy-button.xd.component.ts
-import type { Output } from '@xaendar/core';
+import type { InputSignal, Output } from '@xaendar/core';
 import { customElementOf, Event, HostListener, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
 
 /**
  * A button copying a text to the clipboard. It is a native button, focused, clicked and pressed with the keyboard as

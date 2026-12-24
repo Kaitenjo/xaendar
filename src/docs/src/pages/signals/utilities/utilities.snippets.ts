@@ -1,7 +1,7 @@
 import type { SourceFile } from '../../../core/sources/source-files.utils';
 
 /**
- * The snippet `watch-cleanup.ts`, shown by the page signals/utilities and the API reference of core-signals.
+ * The snippet `watch-cleanup.ts`, shown by the page signals/utilities and the API reference of reactivity.
  */
 export const WATCH_CLEANUP: SourceFile = {
   name: 'watch-cleanup.ts',
@@ -14,7 +14,7 @@ export const WATCH_CLEANUP: SourceFile = {
 };
 
 /**
- * The snippet `search.ts`, shown by the page signals/utilities and the API reference of core-signals.
+ * The snippet `search.ts`, shown by the page signals/utilities and the API reference of reactivity.
  */
 export const SEARCH: SourceFile = {
   name: 'search.ts',
@@ -38,12 +38,12 @@ public readonly results = resource(
 };
 
 /**
- * The snippet `chat.ts`, shown by the page signals/utilities and the API reference of core-signals.
+ * The snippet `chat.ts`, shown by the page signals/utilities and the API reference of reactivity.
  */
 export const RXJS: SourceFile = {
   name: 'chat.ts',
   lang: 'ts',
-  code: `import { fromObservable, signal } from '@xaendar/core/signals';
+  code: `import { fromObservable, signal } from '@xaendar/reactivity';
 import { interval } from 'rxjs';
 
 const room = signal('general');
@@ -59,12 +59,12 @@ const clicks = fromObservable(document.body.when('click'));`
 };
 
 /**
- * The snippet `to-rxjs.ts`, shown by the page signals/utilities and the API reference of core-signals.
+ * The snippet `to-rxjs.ts`, shown by the page signals/utilities and the API reference of reactivity.
  */
 export const TO_RXJS: SourceFile = {
   name: 'to-rxjs.ts',
   lang: 'ts',
-  code: `import { watch, type ReadonlySignal } from '@xaendar/core/signals';
+  code: `import { watch, type ReadonlySignal } from '@xaendar/reactivity';
 import { Observable } from 'rxjs';
 
 /**
@@ -76,12 +76,12 @@ export function toObservable<Value>(source: ReadonlySignal<Value>): Observable<V
 };
 
 /**
- * The snippet `prices.ts`, shown by the page signals/utilities and the API reference of core-signals.
+ * The snippet `prices.ts`, shown by the page signals/utilities and the API reference of reactivity.
  */
 export const ITERABLE: SourceFile = {
   name: 'prices.ts',
   lang: 'ts',
-  code: `import { fromAsyncIterable } from '@xaendar/core/signals';
+  code: `import { fromAsyncIterable } from '@xaendar/reactivity';
 
 /**
  * Reads the prices the server sends, one per line, until the request is aborted.
@@ -98,12 +98,12 @@ const price = fromAsyncIterable(({ abortSignal }) => prices(symbol(), abortSigna
 };
 
 /**
- * The snippet `external.ts`, shown by the page signals/utilities and the API reference of core-signals.
+ * The snippet `external.ts`, shown by the page signals/utilities and the API reference of reactivity.
  */
 export const EXTERNAL: SourceFile = {
   name: 'external.ts',
   lang: 'ts',
-  code: `import { fromExternal } from '@xaendar/core/signals';
+  code: `import { fromExternal } from '@xaendar/reactivity';
 
 // A store of another library
 const cart = fromExternal(changed => store.subscribe(changed), () => store.getState().cart);

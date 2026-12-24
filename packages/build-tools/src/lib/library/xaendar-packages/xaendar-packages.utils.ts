@@ -1,6 +1,6 @@
 /**
  * Records the package of Xaendar a module of a library imports, by the path it imports: the package of a path leading
- * into it (`@xaendar/core` for `@xaendar/core/signals`). The package of the library requires each one (see
+ * into it (`@xaendar/core` for `@xaendar/core/testing`). The package of the library requires each one (see
  * `createLibraryPackageJson`).
  *
  * @param packages - The packages of Xaendar the library imports, filled.

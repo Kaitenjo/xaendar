@@ -1,5 +1,4 @@
-import { CustomElement, Model, Property, WebComponent } from '@xaendar/core';
-import { InputSignal, ModelSignal } from '@xaendar/core/signals';
+import { CustomElement, Model, Property, WebComponent, type InputSignal, type ModelSignal } from '@xaendar/core';
 
 /**
  * A text field rendering its `<input>` in its shadow root, which `@@focusTrap` reaches while a selector of the page

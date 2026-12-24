@@ -1,5 +1,4 @@
-import { CustomElement, Model, WebComponent } from '@xaendar/core';
-import type { ModelSignal } from '@xaendar/core/signals';
+import { CustomElement, Model, WebComponent, type ModelSignal } from '@xaendar/core';
 
 /**
  * Shows a number and changes it by one: the number is a model, so the parent binding it with [(value)] sees every change.

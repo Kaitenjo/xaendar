@@ -65,7 +65,6 @@
       "description": "Descrizione",
       "usage": "Note d’uso",
       "guides": "Guide",
-      "alsoFrom": "Esportato anche da @xaendar/reactivity, per il codice senza componenti",
       "notFound": "Nessun simbolo ha questo nome",
       "groups": {
         "variants": "Varianti",
@@ -1000,7 +999,7 @@
         "lead": "Un model unisce un input e un output in un solo membro: il padre lo lega nei due sensi con <code>[(value)]</code>, e il figlio lo legge e lo scrive. Si dichiara con <code>@Model</code> e si tipizza <code>ModelSignal</code>. Vedi <a href=\"/it/components/outputs\">Output</a> per gli eventi che un figlio può emettere da sé.",
         "declaringAModel": {
           "title": "Dichiarare un model",
-          "p1": "Quando il figlio cambia un valore da sé e il padre deve seguirlo, l’input e l’output diventano un solo membro, un model. Lo dichiari con <a href=\"/it/reference/api/core/Model\"><code>@Model</code></a> su un accessor tipizzato <a href=\"/it/reference/api/core/signals/ModelSignal\"><code>ModelSignal</code></a>: il padre lo imposta come ogni input, e il figlio lo legge, ma lo scrive anche, con <code>set</code> e <code>update</code>. Ogni scrittura che cambia il valore invia sull’elemento del figlio un <code>CustomEvent</code> che ha il nome del model seguito da <code>Change</code>, <code>valueChange</code> per <code>value</code>, con il nuovo valore come <code>detail</code>. Le opzioni sono quelle di <code>@Property</code> tranne <code>transform</code>, perché il valore va nei due sensi, più <code>event</code>, le opzioni dell’evento di cambiamento, che per default non risale gli antenati e non esce dallo shadow root. Con un <code>alias</code>, l’evento prende il nome dall’alias."
+          "p1": "Quando il figlio cambia un valore da sé e il padre deve seguirlo, l’input e l’output diventano un solo membro, un model. Lo dichiari con <a href=\"/it/reference/api/core/Model\"><code>@Model</code></a> su un accessor tipizzato <a href=\"/it/reference/api/core/ModelSignal\"><code>ModelSignal</code></a>: il padre lo imposta come ogni input, e il figlio lo legge, ma lo scrive anche, con <code>set</code> e <code>update</code>. Ogni scrittura che cambia il valore invia sull’elemento del figlio un <code>CustomEvent</code> che ha il nome del model seguito da <code>Change</code>, <code>valueChange</code> per <code>value</code>, con il nuovo valore come <code>detail</code>. Le opzioni sono quelle di <code>@Property</code> tranne <code>transform</code>, perché il valore va nei due sensi, più <code>event</code>, le opzioni dell’evento di cambiamento, che per default non risale gli antenati e non esce dallo shadow root. Con un <code>alias</code>, l’evento prende il nome dall’alias."
         },
         "bindingInTheParent": {
           "title": "Legarlo nel padre",
@@ -2278,7 +2277,7 @@
           "td5": "Valori derivati dallo stato.",
           "td6": "Una funzione eseguita subito, e di nuovo ogni volta che cambia un signal che ha letto.",
           "td7": "Effetti collaterali: log, salvataggi, lavoro imperativo sul DOM.",
-          "p1": "Tutte e tre sono esportate da <code>@xaendar/core/signals</code>.",
+          "p1": "Tutte e tre sono esportate da <code>@xaendar/reactivity</code>.",
           "example1": "Un signal, un signal derivato e un effetto"
         },
         "readingAndWriting": {
@@ -2463,7 +2462,7 @@
         "title": "I pacchetti",
         "th1": "Pacchetto",
         "th2": "Ruolo",
-        "td1": "Decorator, classi base e runtime dei template. L’entry <code>@xaendar/core/signals</code> esporta <code>signal</code>, <code>computed</code>, <code>effect</code> e <code>untracked</code>.",
+        "td1": "Decorator, classi base e runtime dei template.",
         "td2": "Il polyfill di <code>Signal</code>, basato sulla proposta TC39, installato da <code>loadSignals()</code>.",
         "td3": "Lexer, parser, type checker e generatore di codice dei template.",
         "td4": "Il plugin Vite, <code>xaendarPlugin()</code>.",
@@ -2471,8 +2470,9 @@
         "td6": "<code>@xaendar/language-core</code>, language server, client VS Code",
         "td7": "Supporto ai template negli editor.",
         "td8": "Utility e tipi condivisi dagli altri pacchetti.",
+        "td9": "I signal: <code>signal</code>, <code>computed</code>, <code>effect</code>, <code>untracked</code>, <code>resource</code>.",
         "callout1": {
-          "body": "Il codice applicativo importa solo <code>@xaendar/core</code>, <code>@xaendar/core/signals</code> e <code>@xaendar/signals</code>. Gli altri pacchetti sono strumenti di build e per l’editor."
+          "body": "Il codice applicativo importa solo <code>@xaendar/core</code>, <code>@xaendar/reactivity</code> e <code>@xaendar/signals</code>. Gli altri pacchetti sono strumenti di build e per l’editor."
         }
       },
       "whatXaendarDoesNot": {
@@ -2484,7 +2484,7 @@
       "asyncData": {
         "eyebrow": "Pattern",
         "title": "Dati asincroni",
-        "lead": "I segnali contengono valori, non promise. <code>resource()</code> di <code>@xaendar/core/signals</code> trasforma un loader in un segnale: richiama il loader quando cambiano i segnali letti dai suoi params, annulla la richiesta che sostituisce e dice a che punto è:",
+        "lead": "I segnali contengono valori, non promise. <code>resource()</code> di <code>@xaendar/reactivity</code> trasforma un loader in un segnale: richiama il loader quando cambiano i segnali letti dai suoi params, annulla la richiesta che sostituisce e dice a che punto è:",
         "leadLi1": "<code>user()</code>: il valore, <code>undefined</code> (o il <code>defaultValue</code>) finché non ce n'è uno;",
         "leadLi2": "<code>user.status()</code>: <code>'idle'</code>, <code>'loading'</code>, <code>'reloading'</code>, <code>'resolved'</code>, <code>'error'</code> o <code>'local'</code>;",
         "leadLi3": "<code>user.error()</code>: ciò che il loader ha lanciato o con cui ha rifiutato.",
@@ -2949,10 +2949,10 @@
         "title": "Riferimenti API",
         "lead": "Ogni simbolo esportato dai pacchetti di Xaendar, raggruppato per pacchetto. Ognuno porta alla sua pagina: cosa fa, la sua firma, le sue opzioni e i suoi membri uno per uno, ed esempi. Filtra per nome o per tipo.",
         "packages": {
-          "@xaendar/core": "Componenti, direttive, i loro decoratori e le loro classi base.",
-          "@xaendar/core/signals": "I signal di componenti e direttive: signal, computed, effect e untracked, e i tipi di input e query.",
+          "@xaendar/core": "Componenti, direttive, i loro decoratori, le loro classi base e i tipi di input, model e query.",
+          "@xaendar/reactivity": "I signal: signal, computed, effect, untracked e resource, le funzioni per osservarli, attendere e convertirli, e i loro tipi. Con i componenti di Xaendar e senza.",
           "@xaendar/core/testing": "Gli strumenti delle spec: createFixture, che monta un componente, i suoi input e i suoi eventi, whenStable, che ne aspetta gli aggiornamenti e le risorse, destroyFixtures, e i blocchi @defer pilotati a mano con getDeferBlocks e setDeferBlockBehavior.",
-          "@xaendar/signals": "Il Signal globale della proposta TC39, installato da loadSignals, su cui si basano i signal di @xaendar/core/signals.",
+          "@xaendar/signals": "Il Signal globale della proposta TC39, installato da loadSignals, su cui si basano i signal di @xaendar/reactivity.",
           "@xaendar/di": "La dependency injection per qualsiasi web component: token, provider dichiarati dagli elementi o dalla radice, valori iniettati con @Inject o inject() e cercati risalendo l’albero, attraverso gli shadow root.",
           "@xaendar/router": "Il router di qualsiasi web component, sulla Navigation API: route come dati, l’URL come signal, l’elemento outlet e i link.",
           "@xaendar/router/testing": "Gli strumenti delle spec di un’applicazione con @xaendar/router: startRouter, che avvia le route, guardContext e preloadParent, che chiamano da soli un guard o un preload, checkRoutes e checkLinks, che verificano una tabella, e FakeNavigation, la Navigation API che manca a happy-dom.",
@@ -2988,7 +2988,7 @@
           "td1": "<code>@WebComponent</code> su una classe che estende <code>CustomElement</code>",
           "td2": "<code>@Property</code> su un accessor tipizzato <code>InputSignal</code>",
           "td3": "<code>@Event</code> su un accessor tipizzato <code>Output</code>: un <code>CustomEvent</code> del DOM",
-          "td4": "Gli stessi nomi, da <code>@xaendar/core/signals</code>, sulla proposta TC39",
+          "td4": "Gli stessi nomi, da <code>@xaendar/reactivity</code>, sulla proposta TC39",
           "td5": "<code>&lt;slot name&gt;</code>, con lo slotting nativo",
           "td6": "<code>onInit</code>, <code>afterRender</code>, <code>onDestroy</code>: chiamati a ogni connessione e disconnessione",
           "td7": "Direttive di attributo",
@@ -3260,7 +3260,7 @@
         },
         "writable": {
           "title": "Computed impostabili",
-          "p1": "<code>computed(fn, { writable: true })</code> restituisce un <a href=\"/it/reference/api/core/signals/WritableComputed\"><code>WritableComputed</code></a>: un computed con <code>set</code>, <code>update</code> e <code>asReadonly</code>. Il valore impostato viene letto finché un signal letto da <code>fn</code> non cambia; allora <code>fn</code> gira di nuovo. Riceve il valore precedente, impostato o derivato, <code>undefined</code> la prima volta: può tenere una scelta dell'utente finché è ancora valida.",
+          "p1": "<code>computed(fn, { writable: true })</code> restituisce un <a href=\"/it/reference/api/reactivity/WritableComputed\"><code>WritableComputed</code></a>: un computed con <code>set</code>, <code>update</code> e <code>asReadonly</code>. Il valore impostato viene letto finché un signal letto da <code>fn</code> non cambia; allora <code>fn</code> gira di nuovo. Riceve il valore precedente, impostato o derivato, <code>undefined</code> la prima volta: può tenere una scelta dell'utente finché è ancora valida.",
           "example1": "Un piano scelto dall'utente, tenuto finché è mostrato",
           "p2": "Scegli Team, poi mostra solo i piani economici: Team c'è ancora, quindi resta selezionato. Scegli Business e fai lo stesso: non c'è più, quindi <code>fn</code> torna al primo piano. Usalo dove Angular usa <code>linkedSignal</code>, invece di un signal riscritto da un effect. Un computed impostabile costa tre signal invece di uno: chiedilo solo dove il valore viene impostato."
         },
@@ -3280,12 +3280,12 @@
           "title": "Riepilogo",
           "th1": "API",
           "th2": "Descrizione",
-          "td1": "<a href=\"/it/reference/api/core/signals/computed\"><code>computed(fn, opzioni?)</code></a>",
+          "td1": "<a href=\"/it/reference/api/reactivity/computed\"><code>computed(fn, opzioni?)</code></a>",
           "td2": "Crea un signal in sola lettura derivato dai signal letti da <code>fn</code>.",
           "td3": "Legge il valore, valutando <code>fn</code> se serve; rilancia un errore in cache.",
-          "td4": "<a href=\"/it/reference/api/core/signals/computed\"><code>opzioni.equals</code></a>",
+          "td4": "<a href=\"/it/reference/api/reactivity/computed\"><code>opzioni.equals</code></a>",
           "td5": "Decide se un nuovo risultato è un cambiamento, <code>Object.is</code> di default.",
-          "td6": "<a href=\"/it/reference/api/core/signals/WritableComputed\"><code>computed(fn, { writable: true })</code></a>",
+          "td6": "<a href=\"/it/reference/api/reactivity/WritableComputed\"><code>computed(fn, { writable: true })</code></a>",
           "td7": "Aggiunge <code>set</code> e <code>update</code>: il valore impostato viene letto finché un signal letto da <code>fn</code> non cambia; <code>fn</code> riceve il valore precedente."
         }
       },
@@ -3344,15 +3344,15 @@
           "title": "Riepilogo",
           "th1": "API",
           "th2": "Descrizione",
-          "td1": "<a href=\"/it/reference/api/core/signals/effect\"><code>effect(fn, opzioni?)</code></a>",
+          "td1": "<a href=\"/it/reference/api/reactivity/effect\"><code>effect(fn, opzioni?)</code></a>",
           "td2": "Esegue <code>fn</code> subito e dopo ogni cambiamento di ciò che ha letto; restituisce la funzione di eliminazione.",
           "td3": "<a href=\"/it/reference/api/core/CustomElement\"><code>this.effect(fn, opzioni?)</code></a>",
           "td4": "Uguale, eliminato insieme al componente o alla direttiva. La sua funzione di eliminazione lancia un errore se l’effetto è già eliminato.",
-          "td5": "<a href=\"/it/reference/api/core/signals/EffectOptions\"><code>opzioni.onBeforeRun</code></a>",
+          "td5": "<a href=\"/it/reference/api/reactivity/EffectOptions\"><code>opzioni.onBeforeRun</code></a>",
           "td6": "Chiamata prima di ogni esecuzione.",
-          "td7": "<a href=\"/it/reference/api/core/signals/EffectOptions\"><code>opzioni.onAfterRun</code></a>",
+          "td7": "<a href=\"/it/reference/api/reactivity/EffectOptions\"><code>opzioni.onAfterRun</code></a>",
           "td8": "Chiamata dopo ogni esecuzione, anche fallita.",
-          "td9": "<a href=\"/it/reference/api/core/signals/EffectOptions\"><code>opzioni.onCleanup</code></a>",
+          "td9": "<a href=\"/it/reference/api/reactivity/EffectOptions\"><code>opzioni.onCleanup</code></a>",
           "td10": "Chiamata una volta, all’eliminazione."
         }
       },
@@ -3388,7 +3388,7 @@
         "lead": "Un signal è un contenitore di un valore che avvisa chi lo usa quando il valore cambia. Tutto ciò che è reattivo in Xaendar — binding dei template, signal derivati, effetti, query, input dei componenti — è costruito sui signal.",
         "creatingAndReadingA": {
           "title": "Creare e leggere un signal",
-          "p1": "<code>signal(valoreIniziale, opzioni?)</code>, esportato da <code>@xaendar/core/signals</code>, crea un <strong>signal scrivibile</strong>. Il signal è una funzione: chiamala per leggere il valore. Dentro un signal derivato, un effetto o un binding del template, la lettura registra anche una dipendenza.",
+          "p1": "<code>signal(valoreIniziale, opzioni?)</code>, esportato da <code>@xaendar/reactivity</code>, crea un <strong>signal scrivibile</strong>. Il signal è una funzione: chiamala per leggere il valore. Dentro un signal derivato, un effetto o un binding del template, la lettura registra anche una dipendenza.",
           "example1": "Leggere e scrivere un signal"
         },
         "writing": {
@@ -3433,13 +3433,13 @@
           "title": "Riepilogo",
           "th1": "API",
           "th2": "Descrizione",
-          "td1": "<a href=\"/it/reference/api/core/signals/signal\"><code>signal(valore, opzioni?)</code></a>",
+          "td1": "<a href=\"/it/reference/api/reactivity/signal\"><code>signal(valore, opzioni?)</code></a>",
           "td2": "Crea un signal scrivibile.",
           "td3": "Legge il valore, tracciandolo nei contesti reattivi.",
-          "td4": "<a href=\"/it/reference/api/core/signals/Signal\"><code>sig.set(valore)</code></a>",
+          "td4": "<a href=\"/it/reference/api/reactivity/Signal\"><code>sig.set(valore)</code></a>",
           "td5": "Sostituisce il valore, a meno che non sia uguale a quello attuale.",
           "td6": "Imposta <code>fn(attuale)</code>, leggendo il valore attuale senza tracciarlo.",
-          "td7": "<a href=\"/it/reference/api/core/signals/signal\"><code>opzioni.equals</code></a>",
+          "td7": "<a href=\"/it/reference/api/reactivity/signal\"><code>opzioni.equals</code></a>",
           "td8": "Uguaglianza personalizzata, <code>Object.is</code> di default.",
           "td9": "<a href=\"/it/reference/api/signals/SignalOptions\"><code>opzioni.watched</code></a>, <a href=\"/it/reference/api/signals/SignalOptions\"><code>opzioni.unwatched</code></a>",
           "td10": "Vedi <a href=\"/it/signals/options\">Opzioni dei signal</a>."
@@ -3484,34 +3484,34 @@
         "lead": "Ciò che resta intorno ai signal: una callback con il vecchio e il nuovo valore, un valore che aspetta che i cambiamenti si calmino, e signal creati da ciò che signal non è: eventi, observable, stream, store di altre librerie.",
         "watching": {
           "title": "Osservare un valore",
-          "p1": "<a href=\"/it/reference/api/core/signals/watch\"><code>watch</code></a> chiama una funzione con il nuovo e il precedente valore ogni volta che la sua sorgente cambia. Solo la sorgente è tracciata: ciò che la callback legge non lo è, mentre un effetto ne dipenderebbe. In un componente o in una direttiva passale <code>owner: this</code>, così si ferma con lui.",
+          "p1": "<a href=\"/it/reference/api/reactivity/watch\"><code>watch</code></a> chiama una funzione con il nuovo e il precedente valore ogni volta che la sua sorgente cambia. Solo la sorgente è tracciata: ciò che la callback legge non lo è, mentre un effetto ne dipenderebbe. In un componente o in una direttiva passale <code>owner: this</code>, così si ferma con lui.",
           "example1": "Un prezzo e il suo valore precedente",
           "p2": "La callback viene chiamata dal primo cambiamento in poi, oppure anche con il primo valore con <code>immediate: true</code>. Un array osserva più sorgenti insieme. Ciò che riceve <code>onCleanup</code> viene eseguito prima della chiamata successiva e quando l’osservazione si ferma:"
         },
         "waiting": {
           "title": "Aspettare che i cambiamenti si calmino",
-          "p1": "<a href=\"/it/reference/api/core/signals/debounced\"><code>debounced</code></a> segue un signal quando non cambia da un po’, <a href=\"/it/reference/api/core/signals/throttled\"><code>throttled</code></a> al massimo una volta per intervallo, il primo cambiamento subito. Entrambi ricevono un signal o una funzione che legge dei signal.",
+          "p1": "<a href=\"/it/reference/api/reactivity/debounced\"><code>debounced</code></a> segue un signal quando non cambia da un po’, <a href=\"/it/reference/api/reactivity/throttled\"><code>throttled</code></a> al massimo una volta per intervallo, il primo cambiamento subito. Entrambi ricevono un signal o una funzione che legge dei signal.",
           "example1": "Scrivi in fretta nel campo",
           "p2": "L’uso tipico è una ricerca che interroga il server solo quando si smette di scrivere:"
         },
         "outside": {
           "title": "Eventi",
-          "p1": "<a href=\"/it/reference/api/core/signals/fromEvent\"><code>fromEvent</code></a> dà l’ultimo evento di un target oppure, con una funzione che lo legge, un valore di cui gli eventi annunciano i cambiamenti. Ascolta solo finché qualcosa nella pagina legge il signal: non c’è un listener da togliere, né un owner da indicare.",
+          "p1": "<a href=\"/it/reference/api/reactivity/fromEvent\"><code>fromEvent</code></a> dà l’ultimo evento di un target oppure, con una funzione che lo legge, un valore di cui gli eventi annunciano i cambiamenti. Ascolta solo finché qualcosa nella pagina legge il signal: non c’è un listener da togliere, né un owner da indicare.",
           "example1": "La finestra, seguita finché il componente è nella pagina",
           "p2": "Il target è una funzione, <code>() =&gt; window</code>, chiamata solo quando il signal comincia ad ascoltare: il server, che non ha una finestra, non la chiama mai. La funzione che legge il valore invece lì viene eseguita: falle restituire qualcosa."
         },
         "observables": {
           "title": "Observable, compresi quelli di RxJS",
-          "p1": "<a href=\"/it/reference/api/core/signals/fromObservable\"><code>fromObservable</code></a> dà l’ultimo valore di un observable: qualunque oggetto con un <code>subscribe</code>, come quelli di RxJS e quelli del browser. Xaendar non dipende da RxJS. Il signal si sottoscrive finché qualcosa lo legge e annulla la sottoscrizione quando nessuno lo fa più.",
+          "p1": "<a href=\"/it/reference/api/reactivity/fromObservable\"><code>fromObservable</code></a> dà l’ultimo valore di un observable: qualunque oggetto con un <code>subscribe</code>, come quelli di RxJS e quelli del browser. Xaendar non dipende da RxJS. Il signal si sottoscrive finché qualcosa lo legge e annulla la sottoscrizione quando nessuno lo fa più.",
           "p2": "Per il verso opposto basta <code>watch</code>:"
         },
         "iterables": {
           "title": "Stream e generatori asincroni",
-          "p1": "<a href=\"/it/reference/api/core/signals/fromAsyncIterable\"><code>fromAsyncIterable</code></a> chiama una funzione che dà un iterabile asincrono, e contiene l’ultimo valore che ha dato. Passa il suo <code>abortSignal</code> alla richiesta: viene annullato quando nessuno legge più il signal, o quando cambia un signal che la funzione ha letto."
+          "p1": "<a href=\"/it/reference/api/reactivity/fromAsyncIterable\"><code>fromAsyncIterable</code></a> chiama una funzione che dà un iterabile asincrono, e contiene l’ultimo valore che ha dato. Passa il suo <code>abortSignal</code> alla richiesta: viene annullato quando nessuno legge più il signal, o quando cambia un signal che la funzione ha letto."
         },
         "stores": {
           "title": "Tutto il resto",
-          "p1": "<a href=\"/it/reference/api/core/signals/fromExternal\"><code>fromExternal</code></a> è ciò di cui sono fatti gli altri: una funzione che comincia ad ascoltare e restituisce ciò che la ferma, e una che legge il valore attuale."
+          "p1": "<a href=\"/it/reference/api/reactivity/fromExternal\"><code>fromExternal</code></a> è ciò di cui sono fatti gli altri: una funzione che comincia ad ascoltare e restituisce ciò che la ferma, e una che legge il valore attuale."
         },
         "others": {
           "title": "Che cosa c’è già",
@@ -3519,13 +3519,13 @@
           "th1": "Ti serve",
           "th2": "Usa",
           "computedNeed": "Uno stato azzerato quando un altro signal cambia (<code>linkedSignal</code>)",
-          "computedUse": "<a href=\"/it/reference/api/core/signals/computed\"><code>computed(fn, { writable: true })</code></a>",
+          "computedUse": "<a href=\"/it/reference/api/reactivity/computed\"><code>computed(fn, { writable: true })</code></a>",
           "resourceNeed": "Il valore di una promise, ricaricato quando un signal cambia",
-          "resourceUse": "<a href=\"/it/reference/api/core/signals/resource\"><code>resource</code></a>, con il suo stato, il suo errore e il suo annullamento",
+          "resourceUse": "<a href=\"/it/reference/api/reactivity/resource\"><code>resource</code></a>, con il suo stato, il suo errore e il suo annullamento",
           "storeNeed": "Uno stato condiviso da più componenti",
           "storeUse": "<a href=\"/it/signals/shared-state\">Un modulo che esporta signal</a>",
           "effectNeed": "Codice rieseguito ogni volta che cambia qualcosa che ha letto",
-          "effectUse": "<a href=\"/it/reference/api/core/signals/effect\"><code>effect</code></a>"
+          "effectUse": "<a href=\"/it/reference/api/reactivity/effect\"><code>effect</code></a>"
         },
         "edgeCases": {
           "title": "Casi limite",
@@ -3557,8 +3557,8 @@
         },
         "content": {
           "title": "Che cosa contiene",
-          "p1": "Esporta <a href=\"/it/reference/api/core/signals/signal\"><code>signal</code></a>, <a href=\"/it/reference/api/core/signals/computed\"><code>computed</code></a>, <a href=\"/it/reference/api/core/signals/effect\"><code>effect</code></a>, <a href=\"/it/reference/api/core/signals/untracked\"><code>untracked</code></a>, <a href=\"/it/reference/api/core/signals/resource\"><code>resource</code></a> e i loro tipi, con le funzioni per <a href=\"/it/signals/utilities\">osservare, attendere e convertire</a>. Alla proposta aggiungono la lettura con una chiamata (<code>count()</code> al posto di <code>count.get()</code>), <code>update</code>, i signal derivati scrivibili, gli effetti e i valori asincroni.",
-          "p2": "<code>@xaendar/core/signals</code> esporta le stesse funzioni, non delle copie, insieme ai tipi degli input, dei model e delle query dei componenti. Un’applicazione fatta di componenti Xaendar continua a importare da lì; un signal creato con uno dei due pacchetti funziona con l’altro."
+          "p1": "Esporta <a href=\"/it/reference/api/reactivity/signal\"><code>signal</code></a>, <a href=\"/it/reference/api/reactivity/computed\"><code>computed</code></a>, <a href=\"/it/reference/api/reactivity/effect\"><code>effect</code></a>, <a href=\"/it/reference/api/reactivity/untracked\"><code>untracked</code></a>, <a href=\"/it/reference/api/reactivity/resource\"><code>resource</code></a> e i loro tipi, con le funzioni per <a href=\"/it/signals/utilities\">osservare, attendere e convertire</a>. Alla proposta aggiungono la lettura con una chiamata (<code>count()</code> al posto di <code>count.get()</code>), <code>update</code>, i signal derivati scrivibili, gli effetti e i valori asincroni.",
+          "p2": "I componenti di Xaendar usano gli stessi signal: anche un’applicazione fatta di componenti importa <code>signal</code> e gli altri da qui, e prende da <code>@xaendar/core</code> i tipi di ciò che un componente aggiunge, gli input (<a href=\"/it/reference/api/core/InputSignal\"><code>InputSignal</code></a>), i model e le query."
         },
         "elements": {
           "title": "In un custom element tuo",
@@ -5684,7 +5684,7 @@
         },
         "signals": {
           "title": "Dichiarare i signal di un pacchetto",
-          "p1": "Il compilatore deve sapere quali membri di un componente sono signal: <code>@if (user())</code> ne restringe uno, e un binding che ne legge uno segue i suoi cambiamenti. Conosce quelli di <code>@xaendar/core/signals</code>. Un pacchetto le cui funzioni restituiscono un signal, come <code>httpResource</code> di <code>@xaendar/http</code>, li dichiara nel suo <code>package.json</code>, senza codice per Node da scrivere:",
+          "p1": "Il compilatore deve sapere quali membri di un componente sono signal: <code>@if (user())</code> ne restringe uno, e un binding che ne legge uno segue i suoi cambiamenti. Conosce quelli di <code>@xaendar/reactivity</code>, e gli input, i model e le query di <code>@xaendar/core</code>. Un pacchetto le cui funzioni restituiscono un signal, come <code>httpResource</code> di <code>@xaendar/http</code>, li dichiara nel suo <code>package.json</code>, senza codice per Node da scrivere:",
           "p2": "<code>functions</code> sono gli export la cui chiamata rende un signal il membro che inizializza, <code>types</code> quelli che rendono un signal un membro dichiarato con loro. Come per un’estensione, il progetto li ottiene elencando il pacchetto nelle sue dipendenze. Il campo riguarda l’entry principale del pacchetto: per un altro, o quando il pacchetto fornisce comunque un’estensione, l’estensione dice lo stesso con <code>signalModules: [{ module: '@acme/store/testing', functions: ['fakeStore'] }]</code>."
         },
         "consistency": {

@@ -13,7 +13,7 @@ import { findComponentLogic, findModuleLogic } from './component-logic.utils';
 const IMPORTS = [
   'import { createComponent, CustomElement, getTransferState, HostAttribute, Property, WebComponent } from \'@xaendar/core\';',
   'import * as xd from \'@xaendar/core\';',
-  'import { computed, effect, resource, signal } from \'@xaendar/core/signals\';'
+  'import { computed, effect, resource, signal, watch } from \'@xaendar/reactivity\';'
 ].join('\n');
 
 let root: string;
@@ -141,6 +141,7 @@ describe('findComponentLogic', () => {
     ['this.effect', 'public start(): void { this.effect(() => undefined); }', 'calls effect'],
     ['createComponent', 'public start(): void { createComponent(); }', 'calls createComponent'],
     ['effect', 'public start(): void { effect(() => undefined); }', 'calls effect'],
+    ['watch', 'public start(): void { watch(this.label, () => undefined); }', 'calls watch'],
     ['a resource', 'public user = resource(() => 1, () => 1, { owner: this });', 'calls resource'],
     ['a global only the browser has', 'public get width(): number { return innerWidth; }', 'reads the global innerWidth'],
     ['a global guarded by typeof', 'public get on(): boolean { return typeof document !== \'undefined\'; }', 'reads the global document'],
@@ -209,7 +210,7 @@ describe('findComponentLogic', () => {
     });
 
     it('tells CustomElement of @xaendar/core from the names of other imports of the package', () => {
-      const header = 'import * as core from \'@xaendar/core\';\nimport Default from \'@xaendar/core/signals\';\nimport \'@xaendar/core/types\';';
+      const header = 'import * as core from \'@xaendar/core\';\nimport Default from \'@xaendar/reactivity\';\nimport \'@xaendar/core/types\';';
 
       expect(findComponentLogic(declarationOf(`${header}\n@WebComponent({ }) class A extends CustomElement { }`))).toBe('extends CustomElement, whose code cannot be read');
     });

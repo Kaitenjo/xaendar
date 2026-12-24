@@ -1,6 +1,5 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
-import { computed, signal } from '@xaendar/core/signals';
+import { CustomElement, Query, WebComponent, type QuerySignal } from '@xaendar/core';
+import { computed, signal } from '@xaendar/reactivity';
 import { CounterBadgeComponent } from './counter-badge.xd.component';
 
 /**

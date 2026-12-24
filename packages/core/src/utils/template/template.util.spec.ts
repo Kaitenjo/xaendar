@@ -17,7 +17,7 @@ const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _parameter, _renderTemplate, _templateRef } = await import('./template.util');
 const { _runLet } = await import('../let/let.util');
 const { _bindEffect } = await import('../../signals/binding/binding');
-const { effect, signal } = await import('../../signals');
+const { effect, signal } = await import('@xaendar/reactivity');
 
 /**
  * The nodes a context tracks, in the order of their slots.

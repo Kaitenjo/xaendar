@@ -10,7 +10,7 @@ await vi.hoisted(async () => {
 
 const { _scope, EMPTY_LAYOUT, ELEMENT_LAYOUT, getNodeStrategy, clear, refresh, swapNodeStrategy, update } = await import('../context/context.util');
 const { _renderLiteralText, _renderText } = await import('./render-text.util');
-const { signal } = await import('../../signals');
+const { signal } = await import('@xaendar/reactivity');
 
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
 

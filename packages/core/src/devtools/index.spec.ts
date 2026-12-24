@@ -15,7 +15,7 @@ const { hook } = await vi.hoisted(async () => {
   return { hook };
 });
 
-const { computed, resource, signal } = await import('../signals/index');
+const { computed, resource, signal } = await import('@xaendar/reactivity');
 const { CustomDirective, CustomElement, Event: EventDecorator, HostAttribute, Model, Property, Query } = await import('../public-api');
 CustomDirective[INSTALL_HOST_DIRECTIVES]();
 const { _scope, addCleanup } = await import('../utils/context/context.util');

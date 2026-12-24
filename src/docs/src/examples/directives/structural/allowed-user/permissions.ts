@@ -1,4 +1,4 @@
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * A line of the log of the permission checks.

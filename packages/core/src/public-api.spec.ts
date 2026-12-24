@@ -83,8 +83,8 @@ const TESTING_CODE = ['destroyFixtures', 'whenStable', 'resourceRunsEnded', 'Com
 /**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
  * the hydration defined as given, and the one of the development when given, without comments, which may name what the
- * code left out. The exports are the ones of the main entry point, or of the one given (`signals/index.ts` for
- * `@xaendar/core/signals`); `['*']` exports all of them.
+ * code left out. The exports are the ones of the main entry point, or of the one given (`testing/index.ts` for
+ * `@xaendar/core/testing`); `['*']` exports all of them.
  */
 async function bundle(exports: string[], hydration = false, dev?: boolean, file = 'public-api.ts'): Promise<string> {
   const entry = resolve(import.meta.dirname, file);
@@ -135,9 +135,9 @@ describe('the bundle of @xaendar/core', () => {
   });
 
   it('leaves the resources out of an application not creating any', async () => {
-    expect(found(await bundle(['signal', 'computed', 'effect', 'untracked'], false, undefined, 'signals/index.ts'), RESOURCE_CODE)).toEqual([]);
+    expect(found(await bundle(['signal', 'computed', 'effect', 'untracked'], false, undefined, '../../reactivity/src/public-api.ts'), RESOURCE_CODE)).toEqual([]);
     expect(found(await bundle(['CustomElement', 'CustomDirective', 'WebComponent', 'Property', 'createComponent']), RESOURCE_CODE)).toEqual([]);
-    expect(found(await bundle(['resource'], false, undefined, 'signals/index.ts'), RESOURCE_CODE)).toEqual(RESOURCE_CODE);
+    expect(found(await bundle(['resource'], false, undefined, '../../reactivity/src/public-api.ts'), RESOURCE_CODE)).toEqual(RESOURCE_CODE);
   });
 
   it('leaves the @await blocks out of an application declaring none, and the resources out of the blocks', async () => {

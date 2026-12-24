@@ -12,7 +12,7 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
-const { resource } = await import('@xaendar/core/signals');
+const { resource } = await import('@xaendar/reactivity');
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { CustomElement } = core;
 const { _defineServerRender, renderPage } = ssr;

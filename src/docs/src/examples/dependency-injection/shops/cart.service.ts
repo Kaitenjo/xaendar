@@ -1,5 +1,5 @@
-import type { Computed } from '@xaendar/core/signals';
-import { computed, signal } from '@xaendar/core/signals';
+import type { Computed } from '@xaendar/reactivity';
+import { computed, signal } from '@xaendar/reactivity';
 
 /**
  * The cart of a shop: each shop providing it has its own, and the components below it share it.

@@ -26,9 +26,6 @@
       "@xaendar/core": [
         "../../../../packages/core/src/public-api"
       ],
-      "@xaendar/core/signals": [
-        "../../../../packages/core/src/signals/index.ts"
-      ],
       "@xaendar/directives": [
         "../../../../packages/directives/src/public-api"
       ],

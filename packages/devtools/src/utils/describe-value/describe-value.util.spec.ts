@@ -8,7 +8,7 @@ await vi.hoisted(async () => {
 });
 
 const core = await import('@xaendar/core/devtools');
-const { computed, signal } = await import('@xaendar/core/signals');
+const { computed, signal } = await import('@xaendar/reactivity');
 
 class Cart {
   public readonly items = [1, 2];

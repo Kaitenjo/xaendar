@@ -1,6 +1,6 @@
 import type { ComponentRef } from '@xaendar/core';
 import { createComponent, CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 import { NewestDirective } from './newest.directive';
 import { NotificationComponent } from './notification.xd.component';
 

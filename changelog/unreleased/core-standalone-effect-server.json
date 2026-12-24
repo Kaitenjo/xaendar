@@ -4,6 +4,6 @@
     "core",
     "claude-plugin"
   ],
-  "en": "On the server, the standalone `effect()` of `@xaendar/core/signals` called while `renderToString` runs the code of the components no longer runs, like `this.effect()`, so it no longer outlives the request nor reruns for past pages when a shared signal changes.",
-  "it": "Sul server l'`effect()` autonomo di `@xaendar/core/signals` chiamato mentre `renderToString` esegue il codice dei componenti non gira più, come `this.effect()`, quindi non sopravvive più alla richiesta né rigira per le pagine passate quando cambia un signal condiviso."
+  "en": "On the server, the standalone `effect()` of `@xaendar/reactivity` called while `renderToString` runs the code of the components no longer runs, like `this.effect()`, so it no longer outlives the request nor reruns for past pages when a shared signal changes.",
+  "it": "Sul server l'`effect()` autonomo di `@xaendar/reactivity` chiamato mentre `renderToString` esegue il codice dei componenti non gira più, come `this.effect()`, quindi non sopravvive più alla richiesta né rigira per le pagine passate quando cambia un signal condiviso."
 }

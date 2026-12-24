@@ -21,7 +21,6 @@
       "@xaendar/common": ["../../common/src/public-api"],
       "@xaendar/core": ["../../core/src/public-api"],
       "@xaendar/core/devtools": ["../../core/src/devtools/index"],
-      "@xaendar/core/signals": ["../../core/src/signals/index"],
       "@xaendar/core/testing": ["../../core/src/testing/index"],
       "@xaendar/di": ["../../di/src/public-api"],
       "@xaendar/di/devtools": ["../../di/src/devtools/index"],

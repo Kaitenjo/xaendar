@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { Resource } from '@xaendar/core/signals';
+import type { Resource } from '@xaendar/reactivity';
 import type { Constructor } from '@xaendar/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,7 +13,7 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
-const { resource, signal } = await import('@xaendar/core/signals');
+const { resource, signal } = await import('@xaendar/reactivity');
 const { compile } = await import('@xaendar/compiler');
 type ContextCache = import('@xaendar/compiler').ContextCache;
 const { compileServer } = await import('@xaendar/ssr-compiler');

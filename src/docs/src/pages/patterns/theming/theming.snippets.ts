@@ -7,7 +7,7 @@ export const THEME_STORE: SourceFile = {
   name: 'theme-store.ts',
   lang: 'ts',
   code: `// theme.ts — a module shared by the whole application
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * The themes of the application.

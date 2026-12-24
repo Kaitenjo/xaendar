@@ -1,5 +1,5 @@
-import { computed, signal } from '@xaendar/core/signals';
 import { inject } from '@xaendar/di';
+import { computed, signal } from '@xaendar/reactivity';
 import { Router, type NavigationOutcome } from '@xaendar/router';
 import { isLang, langOf, pagePathOf, type Lang } from '../i18n/lang.utils';
 import { navPathOf } from '../routes/routes';

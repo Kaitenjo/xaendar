@@ -1,7 +1,6 @@
-import { CustomElement, HostListener, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
-import { computed, signal } from '@xaendar/core/signals';
+import { CustomElement, HostListener, Query, WebComponent, type QuerySignal } from '@xaendar/core';
 import { Inject } from '@xaendar/di';
+import { computed, signal } from '@xaendar/reactivity';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { RouterService } from '../../core/router/router.service';
 import { pageTitle, searchPages } from '../../core/routes/routes';

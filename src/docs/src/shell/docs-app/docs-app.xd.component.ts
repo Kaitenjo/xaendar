@@ -1,7 +1,6 @@
-import { CustomElement, HostListener, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
-import { signal, untracked } from '@xaendar/core/signals';
+import { CustomElement, HostListener, Query, WebComponent, type QuerySignal } from '@xaendar/core';
 import { Inject } from '@xaendar/di';
+import { signal, untracked } from '@xaendar/reactivity';
 import { RouterService } from '../../core/router/router.service';
 import type { DocsTopbarComponent } from '../docs-topbar/docs-topbar.xd.component';
 

@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { computed } from '@xaendar/core/signals';
 import { Inject } from '@xaendar/di';
+import { computed } from '@xaendar/reactivity';
 import { PanelStore } from '../../core/panel-store/panel-store';
 
 /**

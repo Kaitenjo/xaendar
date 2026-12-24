@@ -1,6 +1,5 @@
-import type { Output } from '@xaendar/core';
+import type { InputSignal, Output } from '@xaendar/core';
 import { CustomElement, Event, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
 
 /**
  * Shows a user and lets the reader wave at them.

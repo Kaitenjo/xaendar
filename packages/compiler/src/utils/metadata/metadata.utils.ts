@@ -1,6 +1,6 @@
 import { slice, toKebabCase } from '@xaendar/common';
 import { acceptsShadowRoot, isValidCustomElementName, toModelChangeEvent } from '@xaendar/internals';
-import { CallExpression, ClassDeclaration, CompilerOptions, Decorator, EntityName, Expression, forEachChild, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, isArrayLiteralExpression, isArrowFunction, isCallExpression, isClassDeclaration, isDecorator, isEnumDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isInterfaceDeclaration, isMethodDeclaration, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeReferenceNode, ModifierFlags, ModifierLike, Node, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteralLike, SyntaxKind, TypeNode, isImportTypeNode, isLiteralTypeNode, isTypeQueryNode, isExportDeclaration, isNamedExports, isVariableStatement, isFunctionDeclaration, TypeParameterDeclaration, NodeArray, InterfaceDeclaration, TypeAliasDeclaration, EnumDeclaration, FunctionDeclaration, VariableStatement } from 'typescript';
+import { CallExpression, ClassDeclaration, CompilerOptions, Decorator, EntityName, EnumDeclaration, Expression, forEachChild, FunctionDeclaration, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, InterfaceDeclaration, isArrayLiteralExpression, isArrowFunction, isCallExpression, isClassDeclaration, isDecorator, isEnumDeclaration, isExportDeclaration, isFunctionDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isImportTypeNode, isInterfaceDeclaration, isLiteralTypeNode, isMethodDeclaration, isNamedExports, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeQueryNode, isTypeReferenceNode, isVariableStatement, ModifierFlags, ModifierLike, Node, NodeArray, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteralLike, SyntaxKind, TypeAliasDeclaration, TypeNode, TypeParameterDeclaration, VariableStatement } from 'typescript';
 import { toStringLiteral } from '../../generator/utils/generator/generator.utils';
 import { ComponentPropertyMetadataWithSpan } from '../../models/component-property-metadata-with-span/component-property-metadata-with-span.model';
 import { ComponentPropertyMetadata } from '../../type-checker/models/component-property-metadata/component-property-metadata.model';
@@ -9,10 +9,10 @@ import type { ClassTypeParameter } from '../../types/class-type-parameter.type';
 import type { CollectedBindings } from '../../types/collected-bindings.type';
 import type { ComponentContentTemplateMetadata } from '../../types/component-content-template-metadata.type';
 import type { ComponentDeclaration } from '../../types/component-declaration.type';
-import type { DirectiveDeclaration } from '../../types/directive-declaration.type';
 import type { ComponentEventMetadata } from '../../types/component-event-metadata.type';
 import { ComponentMetadata } from '../../types/component-metadata.type';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
+import type { DirectiveDeclaration } from '../../types/directive-declaration.type';
 import { DirectiveMetadata } from '../../types/directive-metadata.type';
 import type { HostDirectiveSource } from '../../types/host-directive-source.type';
 import type { LibraryComponentMetadata } from '../../types/library-component-metadata.type';
@@ -25,8 +25,8 @@ import type { EventDecorator } from '../../types/typescript-decorator-nodes/even
 import type { PropertyDecorator } from '../../types/typescript-decorator-nodes/property-decorator.type';
 import type { WebComponentDecorator } from '../../types/typescript-decorator-nodes/web-component-decorator.type';
 import type { WebComponentError } from '../../types/web-component-error.type';
-import { getNativeClassMembers, getNativeClassOfTag, HTML_ELEMENT } from '../dom-members/dom-members.utils';
 import { findOption, findUnnamedOption, getOptionName, getOptionValue, getStringOption, unwrapOption } from '../decorator-options/decorator-options.utils';
+import { getNativeClassMembers, getNativeClassOfTag, HTML_ELEMENT } from '../dom-members/dom-members.utils';
 import { addHostDirectiveBindings, checkHostDirectives, describeUnreadableHostDirectives, hasHostDirectives } from '../host-directives/host-directives.utils';
 import { readLibraryClass } from '../package-libraries/package-libraries.utils';
 import { DEFAULT_COMPILER_OPTIONS, getBaseClassExpression, getClassMembers, getCoreImport, readDecoratorPath, resolveBaseClassOf, resolveExportedClass, resolveModulePath } from '../resolve-declaration/resolve-declaration.utils';
@@ -1577,7 +1577,7 @@ function findTransformIncomingType(property: PropertyDeclaration, name: string, 
     return undefined;
   }
 
-  const incoming = `(${accessorOwner}['${name}'] extends import('@xaendar/core/signals').InputSignal<any, infer Incoming> ? Incoming : never)`;
+  const incoming = `(${accessorOwner}['${name}'] extends import('@xaendar/core').InputSignal<any, infer Incoming> ? Incoming : never)`;
   if (declaresIncomingType(property.type)) {
     return incoming;
   }

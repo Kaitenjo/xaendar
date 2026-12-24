@@ -75,7 +75,7 @@ describe('findPage', () => {
 describe('isApiSymbolPath', () => {
   it('recognizes the pages below the API reference', () => {
     expect(isApiSymbolPath('reference/api/core/WebComponent')).toBe(true);
-    expect(isApiSymbolPath('reference/api/core/signals/signal')).toBe(true);
+    expect(isApiSymbolPath('reference/api/reactivity/signal')).toBe(true);
   });
 
   it('rejects the API reference itself and the other pages', () => {

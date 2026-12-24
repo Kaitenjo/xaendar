@@ -8,8 +8,8 @@ A module is evaluated once per page: its signals are shared by every component i
 
 ```ts
 // cart.store.ts
-import { computed, signal } from '@xaendar/core/signals';
-import type { Computed } from '@xaendar/core/signals';
+import { computed, signal } from '@xaendar/reactivity';
+import type { Computed } from '@xaendar/reactivity';
 import type { CartLine } from './cart-line.type';
 
 const items = signal<CartLine[]>([]);
@@ -35,7 +35,7 @@ State belonging to a part of the page (a cart per shop, a level per tree node) i
 
 ## Async data
 
-Signals hold values, not promises: load with `resource()` of `@xaendar/core/signals` (or `httpResource()` of `@xaendar/http` for a plain HTTP request, below) and render it with `@await` (or its status with `@switch` when each state needs its own markup).
+Signals hold values, not promises: load with `resource()` of `@xaendar/reactivity` (or `httpResource()` of `@xaendar/http` for a plain HTTP request, below) and render it with `@await` (or its status with `@switch` when each state needs its own markup).
 
 ```ts
 public readonly userId = signal<number | undefined>(undefined);

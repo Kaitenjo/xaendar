@@ -1,5 +1,5 @@
-import type { ServerResponse } from 'node:http';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type { ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ViteDevServer } from 'vite';
@@ -44,7 +44,7 @@ startDevtools(() => Promise.all([import('@xaendar/core/devtools'), import('@xaen
 
 describe('generateSignalNames()', () => {
   it('names the constants a module sets to the result of a call', () => {
-    const code = `import { signal } from '@xaendar/core/signals';
+    const code = `import { signal } from '@xaendar/reactivity';
 export const count = signal(0);
 const user = signal(null), { a } = read(), limit = 3;
 let changing = signal(1);

@@ -7,7 +7,7 @@ await vi.hoisted(async () => {
 });
 
 const { _defineRender, _renderDirectiveElement, _scope, CustomElement, WebComponent } = await import('@xaendar/core');
-const { signal } = await import('@xaendar/core/signals');
+const { signal } = await import('@xaendar/reactivity');
 const { activeElement, createFixture, destroyFixtures, installFakeElementInternals } = await import('@xaendar/core/testing');
 const { FormAssociatedDirective } = await import('../directives/form-associated/form-associated.directive');
 const { FormFieldDirective } = await import('../directives/form-field/form-field.directive');

@@ -1,5 +1,4 @@
-import { Directive, Property, StructuralDirective } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { Directive, Property, StructuralDirective, type InputSignal } from '@xaendar/core';
 
 /**
  * Renders the element it is applied to only while its condition is true.

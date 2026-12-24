@@ -1,6 +1,6 @@
-import { CustomDirective, Directive, HostListener, Property } from '@xaendar/core';
-import { untracked, type InputSignal } from '@xaendar/core/signals';
+import { CustomDirective, Directive, HostListener, Property, type InputSignal } from '@xaendar/core';
 import { inject } from '@xaendar/di';
+import { untracked } from '@xaendar/reactivity';
 import { Router, type RouteTarget } from '@xaendar/router';
 import { PrefetchLink, type PrefetchTrigger } from '../../models/prefetch-link/prefetch-link.model';
 

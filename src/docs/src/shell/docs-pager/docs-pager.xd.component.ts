@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { computed } from '@xaendar/core/signals';
 import { Inject } from '@xaendar/di';
+import { computed } from '@xaendar/reactivity';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { RouterService } from '../../core/router/router.service';
 import type { DocsPage } from '../../core/routes/routes';

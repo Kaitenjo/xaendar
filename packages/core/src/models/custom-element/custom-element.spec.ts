@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
-import type { Aliased, InputSignal, ModelSignal } from '@xaendar/core/signals';
-import { EffectOptions } from '@xaendar/core/signals';
-import { effect } from '@xaendar/reactivity';
+import type { Aliased, InputSignal, ModelSignal } from '@xaendar/core';
+import { effect, EffectOptions } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import { Constructor, NoArgsVoidFunction } from '@xaendar/types';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';

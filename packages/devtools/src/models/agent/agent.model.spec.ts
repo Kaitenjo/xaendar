@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
 import { compile, type ContextCache } from '@xaendar/compiler';
-import { DIToken, inject, Provide, provideRoot, resetRoot } from '@xaendar/di';
-import type { Output } from '@xaendar/core';
+import type { InputSignal, Output } from '@xaendar/core';
 import type { DevtoolsHook } from '@xaendar/core/devtools';
-import type { InputSignal } from '@xaendar/core/signals';
+import { DIToken, inject, Provide, provideRoot, resetRoot } from '@xaendar/di';
 import * as di from '@xaendar/di/devtools';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentHost } from '../../types/agent-host.type';
@@ -23,7 +22,7 @@ const { hook } = await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const runtime = await import('@xaendar/core/devtools');
-const { computed, effect, resource, signal } = await import('@xaendar/core/signals');
+const { computed, effect, resource, signal } = await import('@xaendar/reactivity');
 const { CustomDirective, CustomElement, Event: EventDecorator, Property, WebComponent } = core;
 
 const helpers: Record<string, unknown> = { ...core };

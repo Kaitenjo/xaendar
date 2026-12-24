@@ -1,5 +1,5 @@
 import { _COMPONENT, _getComponentRuntime, _selectAwaited, _SSR_MARKERS, _toServerResource, type _Context } from '@xaendar/core';
-import type { ReadonlyResource } from '@xaendar/core/signals';
+import type { ReadonlyResource } from '@xaendar/reactivity';
 import type { ServerOutput } from '../../types/server-output.type';
 import type { ServerRuntime } from '../../types/server-runtime.type';
 import type { StreamedResource } from '../../types/server-stream.type';

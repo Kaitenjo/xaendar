@@ -25,7 +25,7 @@ const forModule = await import('./for.util');
 const { _for, _iterationVariables } = forModule;
 const { _if } = await import('../if/if.util');
 const { _bindEffect } = await import('../../signals/binding/binding');
-const { signal } = await import('../../signals');
+const { signal } = await import('@xaendar/reactivity');
 const { _assertPortable, _creatingRow } = await import('../portable/portable.util');
 
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
@@ -1379,7 +1379,7 @@ describe('_for with @@portal in its rows', () => {
     const production = await import('./for.util');
     const portable = await import('../portable/portable.util');
     const context = await import('../context/context.util');
-    const signals = await import('../../signals');
+    const signals = await import('@xaendar/reactivity');
     const parent = document.createElement('ul');
     const items = signals.signal(['a']);
     const marks = new Array<Node | null>();

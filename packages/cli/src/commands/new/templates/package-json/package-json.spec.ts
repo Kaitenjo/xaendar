@@ -17,6 +17,7 @@ describe('packageJson()', () => {
     const result = JSON.parse(packageJson('my-app', '1.2.3', 'css', CLIENT_RENDERING));
 
     expect(result.dependencies['@xaendar/core']).toBe('^1.2.3');
+    expect(result.dependencies['@xaendar/reactivity']).toBe('^1.2.3');
     expect(result.dependencies['@xaendar/signals']).toBe('^1.2.3');
     expect(result.dependencies['@xaendar/types']).toBe('^1.2.3');
     expect(result.devDependencies['@xaendar/cli']).toBe('^1.2.3');

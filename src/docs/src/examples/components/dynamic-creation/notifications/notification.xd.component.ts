@@ -1,6 +1,5 @@
-import type { Output } from '@xaendar/core';
+import type { InputSignal, Output } from '@xaendar/core';
 import { CustomElement, Event, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
 
 /**
  * A notification, created in code by the stack showing it: its text is the content the stack gives it.

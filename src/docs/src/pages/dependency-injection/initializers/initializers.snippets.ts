@@ -7,8 +7,8 @@ import type { SourceFile } from '../../../core/sources/source-files.utils';
 export const READY_SERVICE: SourceFile = {
   name: 'settings.service.ts',
   lang: 'ts',
-  code: `import { signal } from '@xaendar/core/signals';
-import { inject } from '@xaendar/di';
+  code: `import { inject } from '@xaendar/di';
+import { signal } from '@xaendar/reactivity';
 import type { Settings } from './settings';
 import { API_URL } from './tokens';
 

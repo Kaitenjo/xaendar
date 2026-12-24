@@ -1,5 +1,5 @@
 import { WebComponent } from '@xaendar/core';
-import { computed } from '@xaendar/core/signals';
+import { computed } from '@xaendar/reactivity';
 import { apiTextsOf } from '../../../core/i18n/api-texts';
 import type { PagePath } from '../../../core/routes/routes';
 import { API_REFERENCE_PATH } from '../../../core/routes/routes';
@@ -59,10 +59,6 @@ type SymbolView = {
    */
   readonly importStatement: string;
   /**
-   * The link to the guide of the other package exporting the symbol, empty when there is none.
-   */
-  readonly alsoFromHref: string;
-  /**
    * The summary of the symbol.
    */
   readonly summary: string;
@@ -86,7 +82,7 @@ type SymbolView = {
 
 /**
  * The page of a symbol of the API reference, below `reference/api`: the path names the package and the symbol, as in
- * `reference/api/core/signals/signal`, read from the router. Its texts, separate from the messages of the site, are
+ * `reference/api/reactivity/signal`, read from the router. Its texts, separate from the messages of the site, are
  * loaded by the guard of its route before it shows, so that the server renders them too.
  */
 @WebComponent({
@@ -146,7 +142,6 @@ export class ReferenceApiSymbolPage extends PageElement {
         kind: 'type',
         signature: '',
         importStatement: '',
-        alsoFromHref: '',
         summary: '',
         description: '',
         groups: [],
@@ -166,7 +161,6 @@ export class ReferenceApiSymbolPage extends PageElement {
       kind: symbol.kind,
       signature: symbol.signature,
       importStatement: this._importStatement(entry),
-      alsoFromHref: symbol.alsoFrom ? this.router.href(symbol.alsoFrom) : '',
       summary: texts?.summary ?? '',
       description: texts?.description ?? '',
       groups: this._groupsOf(symbol.members, texts),

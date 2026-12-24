@@ -7,8 +7,8 @@ import type { SourceFile } from '../../../../core/sources/source-files.utils';
 export const STREAM_COMPONENT: SourceFile = {
   name: 'product-page.xd.component.ts',
   lang: 'ts',
-  code: `import { CustomElement, Property, WebComponent } from '@xaendar/core';
-import { resource, type InputSignal } from '@xaendar/core/signals';
+  code: `import { CustomElement, Property, WebComponent, type InputSignal } from '@xaendar/core';
+import { resource } from '@xaendar/reactivity';
 import { fetchProduct, fetchReviews } from '../products.api';
 
 /**

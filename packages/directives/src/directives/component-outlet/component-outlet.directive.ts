@@ -1,5 +1,5 @@
-import { ComponentRef, createComponent, CreateComponentOptionsWithOptionalTarget, CustomDirective, CustomElement, Directive, Property } from '@xaendar/core';
-import { InputSignal, untracked } from '@xaendar/core/signals';
+import { ComponentRef, createComponent, CreateComponentOptionsWithOptionalTarget, CustomDirective, CustomElement, Directive, Property, type InputSignal } from '@xaendar/core';
+import { untracked } from '@xaendar/reactivity';
 import { Constructor } from '@xaendar/types';
 
 /**

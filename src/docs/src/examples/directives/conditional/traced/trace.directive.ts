@@ -1,7 +1,7 @@
 import { CustomDirective, Directive, Property } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
-import type { InputSignal } from '@xaendar/core/signals';
+import type { InputSignal } from '@xaendar/core';
 
 /**
  * A line of the trace.

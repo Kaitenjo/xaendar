@@ -1,5 +1,4 @@
-import { CustomDirective, Directive, Property } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomDirective, Directive, Property, type InputSignal } from '@xaendar/core';
 import type { CodeLang } from '../core/highlight/highlight';
 import { highlight } from '../core/highlight/highlight';
 

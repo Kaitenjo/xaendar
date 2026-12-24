@@ -21,6 +21,7 @@ import type { ProjectRendering } from '../../types/project-rendering.type';
 export function packageJson(name: string, version: string, style: Style, rendering: Pick<ProjectRendering, 'scripts' | 'packages' | 'devDependencies'>): string {
   const dependencies: Record<string, string> = {
     '@xaendar/core': `^${version}`,
+    '@xaendar/reactivity': `^${version}`,
     '@xaendar/signals': `^${version}`,
     '@xaendar/types': `^${version}`
   };

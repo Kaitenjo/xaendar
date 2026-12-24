@@ -23,7 +23,7 @@ const { _scope, STRUCTURAL_LAYOUT, clear, ELEMENT_LAYOUT, markLeavingScope, moun
 const { _if } = await import('./if.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _SSR_MARKERS, MAX_BLOCK_RENDERS } = await import('../../costants');
-const { signal } = await import('../../signals');
+const { signal } = await import('@xaendar/reactivity');
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
 const { _defineDirective } = await import('../directive-registry/directive-registry.util');
 const { onLeave } = await import('../on-leave/on-leave.util');
@@ -545,7 +545,7 @@ describe('_if with a branch throwing', () => {
   for (const inline of [false, true]) {
     it(`clears a branch ${inline ? 'rendered inline' : 'in a scope of its own'} whose render throws in an update, showing none until a run selects it again`, async () => {
       const errors = captureErrors();
-      const { signal: create } = await import('../../signals');
+      const { signal: create } = await import('@xaendar/reactivity');
       const state = { failing: true, runs: 0, source: create(0) };
       const selected = signal('b');
       const parent = document.createElement('div');
@@ -589,7 +589,7 @@ describe('_if with a branch throwing', () => {
     });
 
     it(`keeps the nodes of a branch ${inline ? 'rendered inline' : 'in a scope of its own'} adopting the ones of the server whose render throws, stopping its effects`, async () => {
-      const { signal: create } = await import('../../signals');
+      const { signal: create } = await import('@xaendar/reactivity');
       const state = { failing: true, runs: 0, source: create(0) };
       // The strategy of a hydration, which the branch adopts its nodes with
       const claim: NodeStrategy = Object.assign(Object.create(CREATE_NODES) as NodeStrategy, { adopt: () => claim });

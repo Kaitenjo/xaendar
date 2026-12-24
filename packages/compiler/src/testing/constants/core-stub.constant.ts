@@ -3,7 +3,7 @@
  * are declared with, so that the package of an extension is specified without the runtime.
  */
 export const CORE_STUB = `
-export type InputSignal<T> = () => T;
+export type InputSignal<T, Incoming = T> = (() => T) & { readonly incoming?: Incoming };
 export type Output<T = void> = { dispatch(value: T): void };
 export type ModelSignal<T> = (() => T) & { set(value: T): void };
 type Decorator = (...args: any[]) => any;

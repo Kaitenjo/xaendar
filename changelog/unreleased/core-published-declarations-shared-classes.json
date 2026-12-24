@@ -3,6 +3,6 @@
   "packages": [
     "core"
   ],
-  "en": "The published declarations of `@xaendar/core/testing` and `@xaendar/core/signals` now share the classes of `@xaendar/core` instead of carrying their own copies, so that `createFixture(MyComponent)` and `@Query(MyDirective)` pass the type-check with the installed packages instead of failing with `TS2345`.",
-  "it": "Le dichiarazioni pubblicate di `@xaendar/core/testing` e `@xaendar/core/signals` ora condividono le classi di `@xaendar/core` invece di averne una copia propria, così `createFixture(MyComponent)` e `@Query(MyDirective)` superano il type-check con i pacchetti installati invece di fallire con `TS2345`."
+  "en": "The published declarations of `@xaendar/core/testing` now share the classes of `@xaendar/core` instead of carrying their own copies, so that `createFixture(MyComponent)` and `@Query(MyDirective)` pass the type-check with the installed packages instead of failing with `TS2345`.",
+  "it": "Le dichiarazioni pubblicate di `@xaendar/core/testing` ora condividono le classi di `@xaendar/core` invece di averne una copia propria, così `createFixture(MyComponent)` e `@Query(MyDirective)` superano il type-check con i pacchetti installati invece di fallire con `TS2345`."
 }

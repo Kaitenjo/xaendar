@@ -1,6 +1,5 @@
-import type { Output } from '@xaendar/core';
+import type { InputSignal, Output } from '@xaendar/core';
 import { CustomDirective, Directive, Event, Property } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
 
 /**
  * Reports what it finds on the element when it starts, and every time its label changes.

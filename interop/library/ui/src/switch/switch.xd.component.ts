@@ -1,5 +1,4 @@
-import { CustomElement, Model, WebComponent } from '@xaendar/core';
-import type { ModelSignal } from '@xaendar/core/signals';
+import { CustomElement, Model, WebComponent, type ModelSignal } from '@xaendar/core';
 
 /** A switch. */
 @WebComponent({

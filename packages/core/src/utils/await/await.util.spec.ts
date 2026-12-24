@@ -26,7 +26,7 @@ const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT, mountNode, refresh, update } 
 const { _await, _selectAwaited } = await import('./await.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _SSR_MARKERS, MAX_BLOCK_RENDERS } = await import('../../costants');
-const { signal } = await import('../../signals');
+const { signal } = await import('@xaendar/reactivity');
 const { reportError } = await import('../report-error/report-error.util');
 const { _try } = await import('../try/try.util');
 

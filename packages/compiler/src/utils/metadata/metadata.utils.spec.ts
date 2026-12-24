@@ -10,7 +10,7 @@ const sourceFileOf = (code: string): SourceFile => createSourceFile('component.t
 const extract = (code: string) => extractComponentsMetadataFromSourceFile(sourceFileOf(code));
 const component = (body = '', decorator = '@WebComponent({ selector: \'my-el\', templateUrl: \'./t.xaendar\' })') => `${decorator}\nclass MyEl {\n${body}\n}`;
 const propertyType = (className: string, member: string, module = 'component') => `ReturnType<import('${module}').${className}['${member}']>`;
-const incomingType = (className: string, member: string, module = 'component') => `(import('${module}').${className}['${member}'] extends import('@xaendar/core/signals').InputSignal<any, infer Incoming> ? Incoming : never)`;
+const incomingType = (className: string, member: string, module = 'component') => `(import('${module}').${className}['${member}'] extends import('@xaendar/core').InputSignal<any, infer Incoming> ? Incoming : never)`;
 const eventType = (className: string, member: string) => `(import('component').${className}['${member}'] extends import('@xaendar/core').Output<infer Value> ? Value : never)`;
 
 describe('extractComponentsMetadataFromSourceFile', () => {

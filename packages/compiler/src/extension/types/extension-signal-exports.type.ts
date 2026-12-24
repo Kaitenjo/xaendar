@@ -1,6 +1,6 @@
 /**
  * The exports of a module that make a class member a signal: a member initialised with one of the functions, or typed as one
- * of the types, is read by the templates as the signals of `@xaendar/core/signals` are. At least one of the two lists has a
+ * of the types, is read by the templates as the signals of `@xaendar/reactivity` are. At least one of the two lists has a
  * name.
  */
 export type ExtensionSignalExports = {

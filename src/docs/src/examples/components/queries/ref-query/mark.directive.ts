@@ -1,5 +1,5 @@
 import { CustomDirective, Directive } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * Marks the element it is applied to, highlighting it while it is marked.

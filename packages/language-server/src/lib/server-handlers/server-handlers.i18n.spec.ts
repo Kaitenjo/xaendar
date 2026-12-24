@@ -52,7 +52,7 @@ function setup() {
 
 beforeAll(() => {
   projects.get.mockResolvedValue(createRegistry([i18nExtension]));
-  write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, target: 'esnext', module: 'esnext', moduleResolution: 'bundler', paths: { '@xaendar/core': ['./stubs/core.ts'], '@xaendar/core/signals': ['./stubs/signals.ts'] } }, include: ['src', 'stubs'] }));
+  write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, target: 'esnext', module: 'esnext', moduleResolution: 'bundler', paths: { '@xaendar/core': ['./stubs/core.ts'], '@xaendar/reactivity': ['./stubs/signals.ts'] } }, include: ['src', 'stubs'] }));
   write('stubs/signals.ts', 'export type Signal<T> = () => T;\n');
   write('stubs/core.ts', 'type Decorator = (...args: any[]) => any;\nexport declare function WebComponent(options: { selector: string, templateUrl: string }): Decorator;\nexport declare class CustomElement extends HTMLElement {}\n');
   write('src/app.xd.component.ts', 'import { CustomElement, WebComponent } from \'@xaendar/core\';\n@WebComponent({ selector: \'my-app\', templateUrl: \'./app.xd.component.html\' })\nexport class App extends CustomElement {\n  name = \'x\';\n}\n');

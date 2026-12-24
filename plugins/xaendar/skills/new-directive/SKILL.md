@@ -16,9 +16,7 @@ The first argument is the selector, in camelCase (`appTooltip`); the second the 
 
    Custom directive:
    ```ts
-   import { CustomDirective, Directive, Event, Property } from '@xaendar/core';
-   import type { Output } from '@xaendar/core';
-   import type { InputSignal } from '@xaendar/core/signals';
+   import { CustomDirective, Directive, Event, Property, type InputSignal, type Output } from '@xaendar/core';
 
    @Directive({
      selector: 'appTooltip'
@@ -44,8 +42,7 @@ The first argument is the selector, in camelCase (`appTooltip`); the second the 
 
    Structural directive:
    ```ts
-   import { Directive, Property, StructuralDirective } from '@xaendar/core';
-   import type { InputSignal } from '@xaendar/core/signals';
+   import { Directive, Property, StructuralDirective, type InputSignal } from '@xaendar/core';
 
    @Directive({
      selector: 'appMinLength'

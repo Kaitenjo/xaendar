@@ -15,7 +15,7 @@ const FIXTURE_FILES: Readonly<Record<string, string>> = {
       target: 'esnext',
       module: 'esnext',
       moduleResolution: 'bundler',
-      paths: { '@xaendar/core': ['./stubs/core.ts'], '@xaendar/core/signals': ['./stubs/signals.ts'], '@app/*': ['./src/*'] }
+      paths: { '@xaendar/core': ['./stubs/core.ts'], '@xaendar/reactivity': ['./stubs/signals.ts'], '@app/*': ['./src/*'] }
     },
     include: ['src', 'stubs']
   }),
@@ -32,7 +32,7 @@ const FIXTURE_FILES: Readonly<Record<string, string>> = {
   'node_modules/@acme/format/index.js': 'export const formatPrice = value => `${value}`;\nexport const CURRENCY = \'EUR\';\n',
   'stubs/signals.ts': 'export type Signal<T> = () => T;\nexport type Computed<T> = () => T;\n',
   'stubs/core.ts': [
-    'export type InputSignal<T> = () => T;',
+    'export type InputSignal<T, Incoming = T> = (() => T) & { readonly incoming?: Incoming };',
     'export type Output<T = void> = { dispatch(value: T): void };',
     'export type ModelSignal<T> = (() => T) & { set(value: T): void };',
     'type Decorator = (...args: any[]) => any;',

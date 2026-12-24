@@ -1,4 +1,4 @@
-import { signal, type Signal } from '@xaendar/core/signals';
+import { signal, type Signal } from '@xaendar/reactivity';
 import type { AgentMessage } from '../../../../src/types/agent-message.type';
 import type { InspectedNode } from '../../../../src/types/inspected-node.type';
 import type { MismatchView } from '../../../../src/types/mismatch-view.type';

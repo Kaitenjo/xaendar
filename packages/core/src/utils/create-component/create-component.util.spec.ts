@@ -14,7 +14,7 @@ await vi.hoisted(async () => {
 
 const { input } = await import('../../signals/input/input');
 const { createModelPrototype, model } = await import('../../signals/model/model');
-const { computed, effect, signal } = await import('../../signals');
+const { computed, effect, signal } = await import('@xaendar/reactivity');
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
 // The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
 CustomDirective[INSTALL_HOST_DIRECTIVES]();

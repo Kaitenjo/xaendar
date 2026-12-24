@@ -89,7 +89,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
         const dts = readdirSync(distDir, { recursive: true, encoding: 'utf-8' }).filter(entry => entry.endsWith('.d.ts')).map((entry) => join(distDir, entry));
         for (const filePath of dts) {
           const content = readFileSync(filePath, 'utf-8');
-          // An import of another package's sources becomes one of its entry point: `@xaendar/core`, `@xaendar/core/signals`
+          // An import of another package's sources becomes one of its entry point: `@xaendar/core`, `@xaendar/core/testing`
           const result = content.replace(sourceImportRegex, (match, quote, path) => {
             const specifier = entryPoints.get(path);
             return specifier ? `from ${quote}${specifier}${quote}` : match;
@@ -168,7 +168,6 @@ export default function getViteConfig(name: string, dirName: string, options?: V
           '@xaendar/compiler/extension',
           '@xaendar/core',
           '@xaendar/core/devtools',
-          '@xaendar/core/signals',
           '@xaendar/core/testing',
           '@xaendar/di',
           '@xaendar/di/devtools',
@@ -307,7 +306,7 @@ type Declaration = {
 
 /**
  * Reads the entry points of the packages from the aliases of the root `tsconfig.json`: the specifier of each one by the
- * path of its source under `packages/`, without extension (`core/src/signals/index` gives `@xaendar/core/signals`), as
+ * path of its source under `packages/`, without extension (`core/src/testing/index` gives `@xaendar/core/testing`), as
  * the declarations of another package import it once bundled.
  *
  * @param tsconfigPath Path of the root `tsconfig.json`.
@@ -335,7 +334,7 @@ function readEntryPoints(tsconfigPath: string): Map<string, string> {
  *
  * @param mainPath Path of the declaration file importing.
  * @param secondaryPath Path of the declaration file of the entry point imported.
- * @param specifier The module specifier of the entry point imported (for example, `@xaendar/core/signals`).
+ * @param specifier The module specifier of the entry point imported (for example, `@xaendar/core/testing`).
  */
 function importFromEntryPoint(mainPath: string, secondaryPath: string, specifier: string): void {
   const content = readFileSync(mainPath, 'utf-8');

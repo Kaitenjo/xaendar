@@ -1,5 +1,4 @@
-import { CustomElement, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomElement, Property, WebComponent, type InputSignal } from '@xaendar/core';
 
 /**
  * A card styled only through custom properties and a part: it knows nothing about the themes.

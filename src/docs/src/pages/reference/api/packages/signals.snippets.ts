@@ -36,7 +36,7 @@ total.get();     // 30: runs the callback again`
 export const EQUALS: SourceFile = {
   name: 'equals.ts',
   lang: 'ts',
-  code: `import { signal } from '@xaendar/core/signals';
+  code: `import { signal } from '@xaendar/reactivity';
 import type { User } from './user';
 
 /**
@@ -56,7 +56,7 @@ selected.set({ id: 2, name: 'Grace Hopper' });  // a change: stored, and the dep
 export const EXTRACT_SIGNAL_TYPE: SourceFile = {
   name: 'extract-signal-type.ts',
   lang: 'ts',
-  code: `import { computed, signal } from '@xaendar/core/signals';
+  code: `import { computed, signal } from '@xaendar/reactivity';
 import type { ExtractSignalType } from '@xaendar/signals';
 
 /**
@@ -132,7 +132,7 @@ Signal.subtle.introspectSinks(price);       // []: total lost its last sink and 
 export const SIGNAL_EQUAL: SourceFile = {
   name: 'signal-equal.ts',
   lang: 'ts',
-  code: `import { signal } from '@xaendar/core/signals';
+  code: `import { signal } from '@xaendar/reactivity';
 import type { SignalEqual } from '@xaendar/signals';
 import type { User } from './user';
 
@@ -165,7 +165,7 @@ loadSignals();`
 export const STATE_WRAPPER: SourceFile = {
   name: 'state-wrapper.ts',
   lang: 'ts',
-  code: `import { signal } from '@xaendar/core/signals';
+  code: `import { signal } from '@xaendar/reactivity';
 
 /**
  * A function wrapping a Signal.State: typed as one, but not one.
@@ -217,7 +217,7 @@ count.set(3);      // logs "count changed"`
 export const WATCHED_CLOCK: SourceFile = {
   name: 'watched-clock.ts',
   lang: 'ts',
-  code: `import { signal } from '@xaendar/core/signals';
+  code: `import { signal } from '@xaendar/reactivity';
 
 /**
  * The timer refreshing the clock, while something depends on it.

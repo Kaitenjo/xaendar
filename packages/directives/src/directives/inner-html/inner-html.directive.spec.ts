@@ -9,7 +9,7 @@ await vi.hoisted(async () => {
 // The namespace keeps the type of the symbol, which destructuring widens
 const core = await import('@xaendar/core');
 const { _renderElement, _resolveDirective, _scope, _setInput, _setReactiveInput, CustomDirective } = core;
-const { signal } = await import('@xaendar/core/signals');
+const { signal } = await import('@xaendar/reactivity');
 const { InnerHtmlDirective } = await import('./inner-html.directive');
 const { trustHtml } = await import('../../utils/trust-html/trust-html.utils');
 

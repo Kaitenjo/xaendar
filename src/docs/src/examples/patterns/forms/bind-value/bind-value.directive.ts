@@ -1,5 +1,4 @@
-import { CustomDirective, Directive, Property } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomDirective, Directive, Property, type InputSignal } from '@xaendar/core';
 
 /**
  * Writes a signal into the value property of a field. The value attribute is only the initial value:

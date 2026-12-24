@@ -72,7 +72,7 @@ export const BROWSER_GLOBALS: SourceFile = {
   name: 'theme-toggle.xd.component.ts',
   lang: 'ts',
   code: `import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * Switches the theme of the page, which the browser remembers.
@@ -108,8 +108,7 @@ export class ThemeToggleComponent extends CustomElement {
 export const SERVER_DIRECTIVE: SourceFile = {
   name: 'sr-label.directive.ts',
   lang: 'ts',
-  code: `import { CustomDirective, Directive, HostAttribute, Property } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+  code: `import { CustomDirective, Directive, HostAttribute, Property, type InputSignal } from '@xaendar/core';
 
 /**
  * Gives an element the label screen readers announce. Applied to a native element, it runs on the server too:

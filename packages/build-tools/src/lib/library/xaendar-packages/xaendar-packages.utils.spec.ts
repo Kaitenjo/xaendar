@@ -6,7 +6,7 @@ describe('addXaendarPackage()', () => {
     const packages = new Set<string>();
 
     expect(addXaendarPackage(packages, '@xaendar/directives')).toBe(true);
-    expect(addXaendarPackage(packages, '@xaendar/core/signals')).toBe(true);
+    expect(addXaendarPackage(packages, '@xaendar/core/testing')).toBe(true);
     expect(packages).toEqual(new Set(['@xaendar/directives', '@xaendar/core']));
   });
 

@@ -25,7 +25,7 @@ export const GREETING: SourceFile = {
   name: 'greeting.xd.component.ts',
   lang: 'ts',
   code: `import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * Greets the user by the hour of their clock, with a branch of the template for the morning and one for the evening.

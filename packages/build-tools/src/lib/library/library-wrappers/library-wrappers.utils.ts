@@ -50,8 +50,7 @@ const ANGULAR_FORMS_PEER: Readonly<Record<string, string>> = { '@angular/forms':
  * The declarations of the types of the values and of the events of the elements, which the wrappers of every framework
  * read: what a host directive of the component exposes is not typed by its class.
  */
-const TYPES_DECLARATIONS = `import type { ElementEventMap } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+const TYPES_DECLARATIONS = `import type { ElementEventMap, InputSignal } from '@xaendar/core';
 
 /**
  * The value an input of an element accepts.

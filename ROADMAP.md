@@ -184,7 +184,7 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
 
 ## 2. Async data: `resource` and HTTP
 
-**Today.** `resource()` in `@xaendar/core/signals`, the `@await` block, the server waiting for the resources of each
+**Today.** `resource()` in `@xaendar/reactivity`, the `@await` block, the server waiting for the resources of each
 component and transferring them, `whenStable` waiting for them, and `@xaendar/http` (steps below).
 
 **Missing.** A `resource(params, loader)` signal: re-runs the loader when the signals of `params` change, aborts the
@@ -198,7 +198,7 @@ interceptors provided through DI.
 - Today the server awaits only the root initializers, the components waiting for their injectors and the async
   structural directives; effects never run there (components are never connected), and the transfer state is
   serialized before any component code runs. `core` does not depend on `di`.
-- `resource(params, loader, { owner, key, equals, defaultValue })` in `@xaendar/core/signals`: a callable getter as
+- `resource(params, loader, { owner, key, equals, defaultValue })` in `@xaendar/reactivity`: a callable getter as
   `signal` (`user()` is the value, `T | undefined`), its methods on one shared prototype (`status()`, `error()`,
   `isLoading()`, `hasValue()`, `reload()`, `set()`, `update()`, `asReadonly()`, `[Symbol.dispose]()`), one node per
   resource (a version `Signal.State` with plain fields beside it). `resource` and `Resource` join the compiler's
@@ -706,7 +706,7 @@ real browsers (Chrome; Firefox only through the linter of its add-ons).
 
 ## 9. Signal utilities
 
-**Done, in `@xaendar/reactivity`** (exported again by `@xaendar/core/signals`), so that they serve without components:
+**Done, in `@xaendar/reactivity`**, so that they serve without components:
 
 - ☑ `watch(source | sources, callback, { owner, immediate, equals })`: explicit sources, the previous value, `onCleanup`.
 - ☑ `debounced` and `throttled` signals.

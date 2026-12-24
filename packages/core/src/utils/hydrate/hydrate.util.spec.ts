@@ -19,7 +19,7 @@ const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _renderElement } = await import('../render-element/render-element.util');
 const { _hydrate } = await import('./hydrate.util');
 const { replayContractEvents } = await import('../hydration-triggers/hydration-triggers.util');
-const { signal } = await import('../../signals');
+const { signal } = await import('@xaendar/reactivity');
 
 type Context = _Context;
 

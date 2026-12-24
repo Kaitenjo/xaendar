@@ -1,5 +1,4 @@
-import { CustomElement, Event, Property, WebComponent, type Output } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomElement, Event, Property, WebComponent, type InputSignal, type Output } from '@xaendar/core';
 import type { Tone } from '../types/tone.type';
 
 /**

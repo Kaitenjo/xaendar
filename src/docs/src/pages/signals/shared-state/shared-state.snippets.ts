@@ -1,12 +1,12 @@
 import type { SourceFile } from '../../../core/sources/source-files.utils';
 
 /**
- * The snippet `members.ts`, shown by the API reference of core-signals and the page signals/shared-state.
+ * The snippet `members.ts`, shown by the API reference of reactivity and the page signals/shared-state.
  */
 export const MEMBERS: SourceFile = {
   name: 'members.ts',
   lang: 'ts',
-  code: `import type { Signal } from '@xaendar/core/signals';
+  code: `import type { Signal } from '@xaendar/reactivity';
 import { readCount } from './store';
 
 // The template reads the signal itself by importing it: @import { count } from './store.ts'
@@ -28,13 +28,13 @@ export class BadgeComponent extends CustomElement {
 };
 
 /**
- * The snippet `store.ts`, shown by the API reference of core-signals and the page signals/shared-state.
+ * The snippet `store.ts`, shown by the API reference of reactivity and the page signals/shared-state.
  */
 export const STORE: SourceFile = {
   name: 'store.ts',
   lang: 'ts',
-  code: `import { computed, signal } from '@xaendar/core/signals';
-import type { Computed } from '@xaendar/core/signals';
+  code: `import { computed, signal } from '@xaendar/reactivity';
+import type { Computed } from '@xaendar/reactivity';
 
 /**
  * Private, writable state: only this module can change it.

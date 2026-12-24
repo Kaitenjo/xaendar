@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { debounced, signal, throttled } from '@xaendar/core/signals';
+import { debounced, signal, throttled } from '@xaendar/reactivity';
 
 /**
  * The same text read as it is typed, once the typing stops, and at most twice a second.

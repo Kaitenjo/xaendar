@@ -1,5 +1,4 @@
-import { CustomDirective, Directive, Property } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomDirective, Directive, Property, type InputSignal } from '@xaendar/core';
 import { inject } from '@xaendar/di';
 import { I18nService } from '../core/i18n/i18n.service';
 import { translate } from '../core/i18n/i18n.utils';

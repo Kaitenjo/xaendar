@@ -1,4 +1,4 @@
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 import type en from '../../i18n/en.json';
 import type { Lang } from './lang.utils';
 

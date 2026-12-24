@@ -1,6 +1,6 @@
-import { Directive, Property, StructuralDirective } from '@xaendar/core';
-import type { InputSignal, Signal } from '@xaendar/core/signals';
-import { signal } from '@xaendar/core/signals';
+import { Directive, Property, StructuralDirective, type InputSignal } from '@xaendar/core';
+import type { Signal } from '@xaendar/reactivity';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * One signal per media query, shared by every directive using it. A structural directive has no

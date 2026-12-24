@@ -53,7 +53,7 @@ type DetectorWithDependencies = (node: Parameters<depcheck.Detector>[0], deps: s
 
 /**
  * Reduces the specifier of a module to the name of its package: `@scope/name`, or the first segment of a name without
- * scope (`@xaendar/core/signals` gives `@xaendar/core`, `typescript/lib/tsserverlibrary` gives `typescript`).
+ * scope (`@xaendar/core/testing` gives `@xaendar/core`, `typescript/lib/tsserverlibrary` gives `typescript`).
  *
  * @param specifier - The specifier of the module.
  * @returns The name of its package.

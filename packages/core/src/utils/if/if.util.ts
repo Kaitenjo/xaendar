@@ -1,10 +1,10 @@
+import { untracked } from '@xaendar/reactivity';
 import { _SSR_MARKERS, MAX_BLOCK_RENDERS } from '../../costants';
-import { untracked } from '../../signals';
 import type { _Context } from '../../types/context.type';
 import type { BlockConfig } from '../../types/if/block-config.type';
 import { openBlock, showBranch } from '../branch/branch.util';
-import { _selectBranchIndex } from '../select-branch/select-branch.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
+import { _selectBranchIndex } from '../select-branch/select-branch.util';
 
 /**
  * Renders an `@if` / `@else if` / `@else` chain: the first branch, in order, whose condition holds, none when no

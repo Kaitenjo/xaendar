@@ -3,6 +3,6 @@
   "packages": [
     "claude-plugin"
   ],
-  "en": "The plugin teaches `resource()` of `@xaendar/core/signals`: the Async data pattern loads with it, the Angular guide maps `resource`/`httpResource` to it, and the reviewer flags a resource without owner, a loader ignoring its `AbortSignal` or expecting the signals it reads to reload it.",
-  "it": "Il plugin insegna `resource()` di `@xaendar/core/signals`: il pattern Async data carica con esso, la guida per Angular vi riconduce `resource`/`httpResource`, e il reviewer segnala una risorsa senza owner, un loader che ignora il suo `AbortSignal` o che si aspetta di essere ricaricato dai signal che legge."
+  "en": "The plugin teaches `resource()` of `@xaendar/reactivity`: the Async data pattern loads with it, the Angular guide maps `resource`/`httpResource` to it, and the reviewer flags a resource without owner, a loader ignoring its `AbortSignal` or expecting the signals it reads to reload it.",
+  "it": "Il plugin insegna `resource()` di `@xaendar/reactivity`: il pattern Async data carica con esso, la guida per Angular vi riconduce `resource`/`httpResource`, e il reviewer segnala una risorsa senza owner, un loader che ignora il suo `AbortSignal` o che si aspetta di essere ricaricato dai signal che legge."
 }

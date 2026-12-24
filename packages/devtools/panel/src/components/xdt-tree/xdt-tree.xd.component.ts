@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { computed, signal } from '@xaendar/core/signals';
 import { Inject } from '@xaendar/di';
+import { computed, signal } from '@xaendar/reactivity';
 import { PanelStore } from '../../core/panel-store/panel-store';
 import { moveInTree, toTreeRows } from '../../core/tree-rows/tree-rows';
 

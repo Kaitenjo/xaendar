@@ -1,6 +1,6 @@
 import type { ComponentOrDirectiveMetadata, ContextCache } from '@xaendar/compiler';
-import type { ComponentRef } from '@xaendar/core';
-import type { Aliased, InputSignal, Resource } from '@xaendar/core/signals';
+import type { Aliased, ComponentRef, InputSignal } from '@xaendar/core';
+import type { Resource } from '@xaendar/reactivity';
 import type { ServerCompileOptions } from '@xaendar/ssr-compiler';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ServerPage } from '../types/server-page.type';
@@ -15,7 +15,7 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
-const { debounced, effect: standaloneEffect, fromEvent, fromObservable, resource, signal, watch } = await import('@xaendar/core/signals');
+const { debounced, effect: standaloneEffect, fromEvent, fromObservable, resource, signal, watch } = await import('@xaendar/reactivity');
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { Attribute, createComponent, CustomDirective, CustomElement, HostAttribute, Property, Reflected, StructuralDirective, _defineDirective, _getComponentRuntime, getTransferState } = core;
 const { _defineServerRender } = ssr;

@@ -149,7 +149,7 @@ describe('startBlockRender', () => {
   }
 
   it('clears the first scope a render throwing created, its nodes and its effects, and only that one', async () => {
-    const { signal } = await import('../../signals');
+    const { signal } = await import('@xaendar/reactivity');
     const counter = { runs: 0, source: signal(0) };
     const parentNode = document.createElement('div');
     const kept = renderBlock(parentNode, counter);
@@ -169,7 +169,7 @@ describe('startBlockRender', () => {
   });
 
   it('keeps the nodes of a scope adopting the ones of the server, stopping its effects: a hydration throwing leaves the DOM as it is', async () => {
-    const { signal } = await import('../../signals');
+    const { signal } = await import('@xaendar/reactivity');
     const counter = { runs: 0, source: signal(0) };
     const parentNode = document.createElement('div');
 
@@ -185,7 +185,7 @@ describe('startBlockRender', () => {
   });
 
   it('leaves the scope of a render throwing in the first render of a @try to the @try, which clears it with its nodes', async () => {
-    const { signal } = await import('../../signals');
+    const { signal } = await import('@xaendar/reactivity');
     const counter = { runs: 0, source: signal(0) };
     const parentNode = document.createElement('div');
 

@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { computed } from '@xaendar/core/signals';
 import { msg } from '@xaendar/i18n';
+import { computed } from '@xaendar/reactivity';
 
 @WebComponent({
   selector: 'cart-button',

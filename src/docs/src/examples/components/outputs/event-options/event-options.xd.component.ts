@@ -1,5 +1,5 @@
 import { CustomElement, HostListener, WebComponent } from '@xaendar/core';
-import { computed, signal } from '@xaendar/core/signals';
+import { computed, signal } from '@xaendar/reactivity';
 
 /**
  * Listens to the events of a child at four levels, from the tag of the child up to the document.

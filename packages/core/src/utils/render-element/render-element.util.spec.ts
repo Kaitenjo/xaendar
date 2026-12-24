@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CLEANUP, CONTAINER_SLOTS, DIRECTIVE_ORDER, HEADER, INSTALL_HOST_DIRECTIVES, LAYOUT, PARENT_NODE } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { RenderChildren } from '../../types/render-children.type';
+import type { RenderElementAttributeTemplateValue } from '../../types/render-element-attribute-template-value.type';
 import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
 import type { RenderElementConditionalBinding } from '../../types/render-element-conditional-binding.type';
 import type { RenderElementDirective } from '../../types/render-element-directive.type';
@@ -10,7 +11,6 @@ import type { RenderElementStructuralDirective } from '../../types/render-elemen
 import type { RenderElement } from '../../types/render-element.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 import type { TemplateExpression } from '../../types/template-expression.type';
-import type { RenderElementAttributeTemplateValue } from '../../types/render-element-attribute-template-value.type';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -61,7 +61,7 @@ const {
   _setReactiveInput,
   _setReactiveProperty
 } = await import('./render-element.util');
-const { effect, signal } = await import('../../signals');
+const { effect, signal } = await import('@xaendar/reactivity');
 const { AttributeUnbinding } = await import('../../models/attribute-unbinding/attribute-unbinding');
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
 // The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them

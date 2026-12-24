@@ -1,5 +1,5 @@
-import { CustomElement, Event, Output, Property, Query, WebComponent } from '@xaendar/core';
-import { InputSignal, QuerySignal, signal, untracked } from '@xaendar/core/signals';
+import { CustomElement, Event, Output, Property, Query, WebComponent, type InputSignal, type QuerySignal } from '@xaendar/core';
+import { signal, untracked } from '@xaendar/reactivity';
 
 type Item<T> = {
   label: string,

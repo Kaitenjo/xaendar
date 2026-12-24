@@ -4,12 +4,12 @@ import { startDocs, stopDocs, type DocsRoot } from '../../../testing/docs-root';
 import { ReferenceApiSymbolPage } from './api-symbol.xd.component';
 
 /**
- * Whether the English texts of `@xaendar/core/signals` fail to load, as when the site was updated since the document
+ * Whether the English texts of `@xaendar/reactivity` fail to load, as when the site was updated since the document
  * was opened, or the reader is offline.
  */
 const texts = vi.hoisted(() => ({ fail: true }));
 
-vi.mock('../../../i18n/api/en/core-signals.json', async importOriginal => {
+vi.mock('../../../i18n/api/en/reactivity.json', async importOriginal => {
   if (texts.fail) {
     throw new Error('Failed to fetch dynamically imported module');
   }
@@ -20,7 +20,7 @@ vi.mock('../../../i18n/api/en/core-signals.json', async importOriginal => {
 // the guard of the page loads the texts of the symbol before it shows: the first one fails
 let docs: DocsRoot;
 beforeAll(async () => {
-  docs = await startDocs('/en/reference/api/core/signals/signal');
+  docs = await startDocs('/en/reference/api/reactivity/signal');
 });
 
 afterAll(() => stopDocs(docs));
@@ -53,7 +53,7 @@ describe('ReferenceApiSymbolPage', { timeout: 30_000 }, () => {
     await fixture.whenStable();
     expect(root.querySelector('h1')?.textContent.trim()).toBe('WebComponent');
 
-    expect(await docs.router.navigate('reference/api/core/signals/signal')).toBe('done');
+    expect(await docs.router.navigate('reference/api/reactivity/signal')).toBe('done');
     await fixture.whenStable();
     expect(root.querySelector('h1')?.textContent.trim()).toBe('signal');
     expect(root.querySelector('.lead')!.textContent.trim()).not.toBe('');

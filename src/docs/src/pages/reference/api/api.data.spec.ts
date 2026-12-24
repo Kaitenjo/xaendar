@@ -10,7 +10,7 @@ import { API, findApiSymbol, packageFile, searchSymbols, symbolPath } from './ap
  */
 const ENTRY_POINTS: Readonly<Record<ApiPackageName, string>> = {
   '@xaendar/core': 'packages/core/src/public-api.ts',
-  '@xaendar/core/signals': 'packages/core/src/signals/index.ts',
+  '@xaendar/reactivity': 'packages/reactivity/src/public-api.ts',
   '@xaendar/core/testing': 'packages/core/src/testing/index.ts',
   '@xaendar/signals': 'packages/signals/src/public-api.ts',
   '@xaendar/di': 'packages/di/src/public-api.ts',
@@ -196,14 +196,6 @@ describe.each(API.map(apiPackage => [apiPackage.name, apiPackage] as const))('AP
   });
 });
 
-describe('the symbols of @xaendar/reactivity', () => {
-  it('are the ones of @xaendar/core/signals told to come from it too', () => {
-    const exported = exportsOf(`${findRepositoryRoot()}/packages/reactivity/src/public-api.ts`).filter(name => !name.startsWith('_'));
-    const { symbols } = API.find(({ name }) => name === '@xaendar/core/signals')!;
-    expect(symbols.filter(symbol => symbol.alsoFrom).map(symbol => symbol.name).sort()).toEqual(exported.sort());
-  });
-});
-
 describe('links to the API reference', () => {
   const root = findRepositoryRoot();
   const paths = new Set(API.flatMap(apiPackage => apiPackage.symbols.map(symbol => symbolPath(apiPackage.name, symbol.name))));
@@ -234,14 +226,14 @@ describe('links to the API reference', () => {
 describe('symbolPath', () => {
   it('follows the import path of the package', () => {
     expect(symbolPath('@xaendar/core', 'WebComponent')).toBe('reference/api/core/WebComponent');
-    expect(symbolPath('@xaendar/core/signals', 'signal')).toBe('reference/api/core/signals/signal');
+    expect(symbolPath('@xaendar/core/testing', 'createFixture')).toBe('reference/api/core/testing/createFixture');
   });
 });
 
 describe('packageFile', () => {
   it('drops the scope and replaces the slashes', () => {
     expect(packageFile('@xaendar/build-tools')).toBe('build-tools');
-    expect(packageFile('@xaendar/core/signals')).toBe('core-signals');
+    expect(packageFile('@xaendar/core/testing')).toBe('core-testing');
   });
 });
 
@@ -257,9 +249,9 @@ describe('searchSymbols', () => {
   });
 
   it('matches every word, in the name or in the package', () => {
-    const entries = searchSymbols('query core/signals', 20);
+    const entries = searchSymbols('query xaendar/core', 20);
     expect(entries.length).toBeGreaterThan(0);
-    expect(entries.every(entry => entry.apiPackage.name === '@xaendar/core/signals' && /query/i.test(entry.symbol.name))).toBe(true);
+    expect(entries.every(entry => entry.apiPackage.name === '@xaendar/core' && /query/i.test(entry.symbol.name))).toBe(true);
   });
 
   it('limits the results', () => {

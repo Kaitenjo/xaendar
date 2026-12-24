@@ -363,13 +363,13 @@ describe('ExtensionRegistry of the module transforms', () => {
 describe('ExtensionRegistry of the signals', () => {
   it('adds the exports of the packages to the ones of the core, the ones of several declarations of a module together', () => {
     const registry = createRegistry([
-      { name: 'a', apiVersion: 1, signalModules: [{ module: '@acme/store', functions: ['store'] }, { module: '@xaendar/core/signals', types: ['Mine'] }] },
+      { name: 'a', apiVersion: 1, signalModules: [{ module: '@acme/store', functions: ['store'] }, { module: '@xaendar/reactivity', types: ['Mine'] }] },
       { name: 'idle', apiVersion: 1 },
       { name: 'b', apiVersion: 1, signalModules: [{ module: '@acme/store', types: ['Store'] }] }
     ]);
 
     expect(registry.signalModules.get('@acme/store')).toEqual(new Set(['store', 'Store']));
-    expect(registry.signalModules.get('@xaendar/core/signals')).toEqual(new Set([...BUILTIN_SIGNAL_MODULES.get('@xaendar/core/signals')!, 'Mine']));
+    expect(registry.signalModules.get('@xaendar/reactivity')).toEqual(new Set([...BUILTIN_SIGNAL_MODULES.get('@xaendar/reactivity')!, 'Mine']));
     expect(createRegistry([]).signalModules).toBe(BUILTIN_SIGNAL_MODULES);
     expect(BUILTIN_SIGNAL_MODULES.has('@acme/store')).toBe(false);
   });

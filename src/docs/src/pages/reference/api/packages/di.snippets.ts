@@ -6,8 +6,8 @@ import type { SourceFile } from '../../../../core/sources/source-files.utils';
 export const TOKENS: SourceFile = {
   name: 'tokens.ts',
   lang: 'ts',
-  code: `import { signal, type Signal } from '@xaendar/core/signals';
-import { DIToken } from '@xaendar/di';
+  code: `import { DIToken } from '@xaendar/di';
+import { signal, type Signal } from '@xaendar/reactivity';
 import type { Theme } from './theme';
 
 /**
@@ -26,8 +26,8 @@ export const THEME = new DIToken<Signal<Theme>>('THEME', { factory: () => signal
 export const CART_SERVICE: SourceFile = {
   name: 'cart.service.ts',
   lang: 'ts',
-  code: `import { computed, signal } from '@xaendar/core/signals';
-import { inject, ProvideIn } from '@xaendar/di';
+  code: `import { inject, ProvideIn } from '@xaendar/di';
+import { computed, signal } from '@xaendar/reactivity';
 import type { Item } from './item';
 import { API_URL } from './tokens';
 
@@ -63,8 +63,8 @@ export const SHOP_PAGE: SourceFile = {
   name: 'shop-page.xd.component.ts',
   lang: 'ts',
   code: `import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
 import { Provide } from '@xaendar/di';
+import { signal } from '@xaendar/reactivity';
 import { CartService } from './cart.service';
 import { ConsoleLogger, Logger } from './logger';
 import { Store } from './store';
@@ -102,8 +102,7 @@ export const SHOP_PAGE_TEMPLATE: SourceFile = {
 export const PRODUCT_CARD: SourceFile = {
   name: 'product-card.xd.component.ts',
   lang: 'ts',
-  code: `import { CustomElement, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+  code: `import { CustomElement, Property, WebComponent, type InputSignal } from '@xaendar/core';
 import { DIToken, Provide } from '@xaendar/di';
 
 export const PRODUCT_ID = new DIToken<InputSignal<string>>('PRODUCT_ID');
@@ -129,8 +128,8 @@ export const CART_BADGE: SourceFile = {
   name: 'cart-badge.xd.component.ts',
   lang: 'ts',
   code: `import { CustomElement, WebComponent } from '@xaendar/core';
-import type { Signal } from '@xaendar/core/signals';
 import { Inject } from '@xaendar/di';
+import type { Signal } from '@xaendar/reactivity';
 import { CartService } from './cart.service';
 import type { Theme } from './theme';
 import { THEME } from './tokens';
@@ -339,8 +338,8 @@ export class SettingsPageComponent extends CustomElement {}`
 export const TEST_ROOT: SourceFile = {
   name: 'cart-badge.xd.component.spec.ts',
   lang: 'ts',
-  code: `import { signal } from '@xaendar/core/signals';
-import { provideRoot, resetRoot } from '@xaendar/di';
+  code: `import { provideRoot, resetRoot } from '@xaendar/di';
+import { signal } from '@xaendar/reactivity';
 import { afterEach, expect, it } from 'vitest';
 import { CartService } from './cart.service';
 import './cart-badge.xd.component';

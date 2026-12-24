@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal, watch } from '@xaendar/core/signals';
+import { signal, watch } from '@xaendar/reactivity';
 
 /**
  * A watch on `price`: its callback receives the new and the previous value, and reads `currency` without tracking it.

@@ -17,7 +17,7 @@ const { compilerOptions: { paths } }: Tsconfig = JSON.parse(readFileSync(resolve
 export default defineConfig({
     root: import.meta.dirname,
     resolve: {
-      // exact-match regexes, so that e.g. '@xaendar/core' doesn't swallow '@xaendar/core/signals'
+      // exact-match regexes, so that e.g. '@xaendar/core' doesn't swallow '@xaendar/core/testing'
       alias: Object.entries(paths).map(([specifier, [path]]) => ({
         find: new RegExp(`^${specifier.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`),
         replacement: resolve(import.meta.dirname, `${path}.ts`)

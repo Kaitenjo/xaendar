@@ -3,8 +3,8 @@ import ts from 'typescript';
 import { afterEach, describe, expect, it } from 'vitest';
 import { API, symbolPath } from '../../pages/reference/api/api.data';
 import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
-import { LANGS } from '../i18n/lang.utils';
 import { apiTextsOf } from '../i18n/api-texts';
+import { LANGS } from '../i18n/lang.utils';
 import { messagesOf } from '../i18n/messages';
 import { loadFirstPage, loadPageOf, pageLoader, prerenderParams, routes, SITE_ORIGIN } from './docs.routes';
 import { PAGES } from './routes';
@@ -68,16 +68,16 @@ describe('the routes of the site', { timeout: 30_000 }, () => {
 
   it('load the texts the first page reads before the router starts, which takes its routes from the server', async () => {
     expect(messagesOf('it')).toBeUndefined();
-    await loadFirstPage('/it/reference/api/core/signals/signal');
+    await loadFirstPage('/it/reference/api/reactivity/signal');
     expect(messagesOf('it')).toBeDefined();
-    expect(apiTextsOf('it', '@xaendar/core/signals')?.signal.summary).toBeTruthy();
+    expect(apiTextsOf('it', '@xaendar/reactivity')?.signal.summary).toBeTruthy();
   });
 
   it('load the module of the page of a path for a browser without the Navigation API, which defines its element', async () => {
     const cases = [
       ['/', 'page-home'],
       ['/it/signals/computed', 'page-signals-computed'],
-      ['/en/reference/api/core/signals/signal', 'page-reference-api-symbol'],
+      ['/en/reference/api/reactivity/signal', 'page-reference-api-symbol'],
       ['/en/reference/api/core/Missing', 'page-not-found'],
       ['/fr/signals', 'page-not-found']
     ];
@@ -112,7 +112,7 @@ describe('the routes of the site', { timeout: 30_000 }, () => {
   });
 
   it('describe the page of a symbol with its summary, as plain text', async () => {
-    docs = await startDocs('/en/reference/api/core/signals/signal');
+    docs = await startDocs('/en/reference/api/reactivity/signal');
     const { title, meta } = head();
     expect(title).toBe('signal — Xaendar');
     expect(meta.description).not.toBe('');

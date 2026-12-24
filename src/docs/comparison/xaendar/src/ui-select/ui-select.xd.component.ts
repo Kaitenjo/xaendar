@@ -1,5 +1,4 @@
-import { CustomElement, Model, Property, Query, WebComponent } from '@xaendar/core';
-import type { InputSignal, ModelSignal, QuerySignal } from '@xaendar/core/signals';
+import { CustomElement, Model, Property, Query, WebComponent, type InputSignal, type ModelSignal, type QuerySignal } from '@xaendar/core';
 import type { Option } from '../../../shared/data';
 
 /**

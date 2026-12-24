@@ -7,19 +7,19 @@ import type { ExtensionNode } from '../../parser/types/nodes/extension-node.type
 import type { CompilerExtension } from '../types/compiler-extension.type';
 import type { ExtensionBlock } from '../types/extension-block.type';
 import type { ExtensionClientGeneratorFunction } from '../types/extension-client-generator-function.type';
-import type { ExtensionDirective } from '../types/extension-directive.type';
 import type { ExtensionDirectiveEntry } from '../types/extension-directive-entry.type';
+import type { ExtensionDirective } from '../types/extension-directive.type';
 import type { ExtensionEditor } from '../types/extension-editor.type';
 import type { ExtensionElementEntry } from '../types/extension-element-entry.type';
-import type { ExtensionKeyword } from '../types/extension-keyword.type';
 import type { ExtensionKeywordProposal } from '../types/extension-keyword-proposal.type';
+import type { ExtensionKeyword } from '../types/extension-keyword.type';
 import type { ExtensionLayoutRule } from '../types/extension-layout-rule.type';
 import type { ExtensionLexerStateFunction } from '../types/extension-lexer-state-function.type';
+import type { ExtensionModuleCheckEntry } from '../types/extension-module-check-entry.type';
+import type { ExtensionModuleTransformEntry } from '../types/extension-module-transform-entry.type';
 import type { ExtensionParserFunction } from '../types/extension-parser-function.type';
 import type { ExtensionRuntimeImport } from '../types/extension-runtime-import.type';
 import type { ExtensionServerGeneratorFunction } from '../types/extension-server-generator-function.type';
-import type { ExtensionModuleCheckEntry } from '../types/extension-module-check-entry.type';
-import type { ExtensionModuleTransformEntry } from '../types/extension-module-transform-entry.type';
 import type { ExtensionTransformEntry } from '../types/extension-transform-entry.type';
 import type { ExtensionTypeCheckFunction } from '../types/extension-type-check-function.type';
 import type { ExtensionWalkFunction } from '../types/extension-walk-function.type';
@@ -166,7 +166,7 @@ export class ExtensionRegistry {
 
   /**
    * The names of the exports that make a class member a signal, by the module exporting them: the ones of
-   * `@xaendar/core/signals` and the ones the extensions declare (`CompilerExtension.signalModules`).
+   * `@xaendar/reactivity`, of `@xaendar/core` and the ones the extensions declare (`CompilerExtension.signalModules`).
    *
    * @returns The names, by module.
    */
