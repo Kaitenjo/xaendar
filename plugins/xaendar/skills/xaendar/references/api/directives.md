@@ -8,14 +8,24 @@ The built-in directives, imported by the templates (`@import { AnimationDirectiv
 ### AnimationDirective (`@@animation`)
 
 ```html
-<li @@animation(enter="fade-in" leave="fade-out")>…</li>
+<li @@animation(enter="fade-in" leave="fade-out" move="slide")>…</li>
 <section @@animation(enter="{slideIn}" leave="{slideOut}")>…</section>
 ```
 
-`enter` and `leave` are each a CSS class or a function (`ElementAnimation`), `''` by default (no animation on that side); `ignoreReducedMotion="{true}"` animates even with `prefers-reduced-motion: reduce`, which otherwise disables both.
+`enter` and `leave` are each a CSS class or a function (`ElementAnimation`), `move` too (`ElementMove`), `''` by default (no animation); `ignoreReducedMotion="{true}"` animates even with `prefers-reduced-motion: reduce`, which otherwise disables them all.
 
 - `enter`: once the element is rendered, applies the class and removes it when the CSS animations or transitions it runs on the element itself end (`@keyframes` run at once; a transition needs `@starting-style`), or calls the function with the element. On the server the class is written into the HTML (the browser runs the animation on load) and the hydration does not restart it, only removes the class at its end; a function runs at the hydration.
 - `leave`: through `onLeave`, registered only when `leave` holds an animation as the directive starts, and gone with the directive (applied by a conditional binding that stops applying it, the element leaves at once): makes the element `inert`, applies the class and waits for the end of its CSS animations or transitions on the element itself, the ones the browser runs (a declared transition whose property the class does not change counts for nothing; at most their CSS times plus a margin), or waits for the promise of the function (`element.animate(…).finished`). Leaves at once without animations. While both branches are in the DOM the layout grows: take the leaving one out of the flow in CSS (`.stage > [inert] { position: absolute; inset: 0 }`). Its `id` and positional selectors (`:first-child`, `+`, `:nth-child`) still see it until it is removed.
+- `move`: on the element at the top of a `@for` row, slides it from its old place when the rows are reordered, added or removed, or when one that waited to leave is gone. The class declares only `transition: translate <time>`; the function gets the element, already in its new place, and `{ x, y }` (where it was, from where it is) and returns the `Animation` it starts, cancelled when the row moves again. Place only, not size; nothing for the other changes of the page. Read as the directive starts. For the rows to close up while one leaves, take it out of the flow: `ul { position: relative }`, `ul > [inert] { position: absolute; inset-inline: 0 }`.
+
+### ElementMove (type)
+
+```ts
+type ElementMove = string | ((element: HTMLElement, offset: MoveOffset) => Animation | void)
+type MoveOffset = { readonly x: number; readonly y: number }
+```
+
+The `move` of `@@animation`: a CSS class, or a function animating the row from `offset`: `(row, { x, y }) => row.animate({ translate: [`${x}px ${y}px`, '0px 0px'] }, 250)`.
 
 ### ElementAnimation (type)
 

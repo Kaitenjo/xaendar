@@ -37,6 +37,11 @@
   animation: fade-out 0.25s ease-in forwards;
 }
 
+/* The rows moving to a new place */
+.slide {
+  transition: translate 0.25s ease;
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;

@@ -6,7 +6,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { LEAVE_HANDLER_DIRECTIVE } from './animations.snippets.ts'
+@import { LEAVE_HANDLER_DIRECTIVE, SLIDE_ROW } from './animations.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.directives.animations.eyebrow') }
@@ -28,6 +28,15 @@
 <p @@htmlTranslation(key="pages.directives.animations.classes.p2") />
 <docs-code snippet="directives/animations-classes.css" />
 <p @@htmlTranslation(key="pages.directives.animations.classes.p3") />
+
+<h2>
+  { t(i18n.translations(), 'pages.directives.animations.moving.title') }
+</h2>
+<p @@htmlTranslation(key="pages.directives.animations.moving.p1") />
+<docs-code snippet="directives/animations-move.css" />
+<p @@htmlTranslation(key="pages.directives.animations.moving.p2") />
+<docs-code snippet="{SLIDE_ROW}" />
+<p @@htmlTranslation(key="pages.directives.animations.moving.p3") />
 
 <h2>
   { t(i18n.translations(), 'pages.directives.animations.functions.title') }

@@ -27,6 +27,7 @@ const { _if } = await import('../if/if.util');
 const { _bindEffect } = await import('../../signals/binding/binding');
 const { signal } = await import('@xaendar/reactivity');
 const { _assertPortable, _creatingRow } = await import('../portable/portable.util');
+const { _observeRows } = await import('../rows-observer/rows-observer.util');
 
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
 
@@ -1114,6 +1115,44 @@ describe('_for with rows leaving', () => {
     expect(moveBefore).toHaveBeenCalledOnce();
     await exit('b');
     expect(texts()).toEqual(['c', 'a', 'd']);
+  });
+
+  it('tells the observer of the rows before it changes them, and before a row that waited to leave is removed', async () => {
+    const { parent, texts, change } = setup(['a', 'b', 'c'], { body: leavingItem });
+    const seen = new Array<[left: boolean, texts: Array<string | null>]>();
+    _observeRows(parent, { rowsChange: left => seen.push([left, texts()]) });
+
+    await change(['a', 'b', 'c']);
+    expect(seen).toEqual([]);
+
+    await change(['c', 'a']);
+    expect(seen).toEqual([[false, ['a', 'b', 'c']]]);
+
+    await exit('b');
+    expect(seen.slice(1)).toEqual([[true, ['b', 'c', 'a']]]);
+    expect(texts()).toEqual(['c', 'a']);
+  });
+
+  it('tells the observer of the rows before it replaces the @empty', async () => {
+    const { parent, change } = setup([], { empty: renderEmpty });
+    const observer = { rowsChange: vi.fn() };
+    _observeRows(parent, observer);
+
+    await change(['a']);
+
+    expect(observer.rowsChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('tells no observer of the rows of the one leaving with the scope holding them', async () => {
+    const { parent, context, change } = setup(['a', 'b'], { body: leavingItem });
+    const observer = { rowsChange: vi.fn() };
+    await change(['a']);
+    _observeRows(parent, observer);
+
+    clear(context);
+
+    expect(observer.rowsChange).not.toHaveBeenCalled();
+    expect(parent.querySelectorAll('li')).toHaveLength(0);
   });
 
   it('leaves where it is a node leaving between the nodes of a row it moves', async () => {

@@ -5,5 +5,6 @@ export * from './models';
 export type * from './signals/types';
 export * from './types';
 export type { _ContractEvent, _EventContract } from './types/event-contract.type';
+export type { _RowsObserver } from './types/rows-observer.type';
 export type { _StreamSwap } from './types/stream-swap.type';
 export * from './utils';

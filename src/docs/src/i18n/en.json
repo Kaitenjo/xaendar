@@ -1325,13 +1325,19 @@
       "animations": {
         "eyebrow": "Directives",
         "title": "Animations",
-        "lead": "The directive <code>@@animation</code> of the package <code>@xaendar/directives</code> animates the elements of a template as they enter, with <code>enter</code>, and as they leave, with <code>leave</code>: each one a CSS class or a function, and a side left out is not animated. Entering needs nothing from the runtime: the element is there. Leaving does: a block removes its elements at once, so <code>leave</code> asks the runtime to wait, with <a href=\"/en/reference/api/core/onLeave\"><code>onLeave</code></a> of <code>@xaendar/core</code>, which your own directives can use too.",
+        "lead": "The directive <code>@@animation</code> of the package <code>@xaendar/directives</code> animates the elements of a template as they enter, with <code>enter</code>, as they leave, with <code>leave</code>, and as the rows of a <code>@for</code> move, with <code>move</code>: each one a CSS class or a function, and one left out is not animated. Entering needs nothing from the runtime: the element is there. Leaving does: a block removes its elements at once, so <code>leave</code> asks the runtime to wait, with <a href=\"/en/reference/api/core/onLeave\"><code>onLeave</code></a> of <code>@xaendar/core</code>, which your own directives can use too.",
         "classes": {
           "title": "With the classes of a stylesheet",
-          "example1": "A list whose rows fade in and out",
+          "example1": "A list whose rows fade in and out, and slide to their new place",
           "p1": "<code>@@animation(enter=\"fade-in\" leave=\"fade-out\")</code> applies the class of <code>enter</code> once the element is rendered, and removes it when the CSS animations or transitions it runs on the element end; it applies the class of <code>leave</code> when the block removes the element, and removes the element when they end. Only the events of the element itself count: the ones of its descendants, which bubble, are passed over. An element running no animation nor transition leaves at once, and none waits longer than its CSS times, with a margin. Only the ones the browser runs count: a transition the element declares, whose property the class does not change, does not hold it.",
           "p2": "A class added to an element just rendered runs its <code>@keyframes</code> at once. A transition needs a style to start from, which <code>@starting-style</code> gives:",
           "p3": "While it leaves, the element is <code>inert</code>: it takes no focus nor click, and the screen readers skip it. With <code>prefers-reduced-motion: reduce</code> nothing is animated: the element enters as it is and leaves at once. Bind <code>ignoreReducedMotion=\"{true}\"</code> to animate it anyway, for a motion the interface cannot do without."
+        },
+        "moving": {
+          "title": "Rows that move",
+          "p1": "When a <code>@for</code> reorders its rows, adds some or removes some, the others jump to their new place. With <code>move</code> they slide there: the directive reads where the rows are right before the change, then, before the browser paints it, where they went, and starts each one from its old place. The class of <code>move</code> declares the transition of the CSS property <code>translate</code>, and nothing else:",
+          "p2": "A row that waits to leave keeps its place, and the ones below it close up once it is gone; taken out of the flow by the stylesheet, as above, it lets them close up at once. Bound to a function, <code>move</code> gives it the row, already in its new place, and how far the old one was, and takes the Web Animation it returns:",
+          "p3": "A row moving again before it arrived starts from where the user sees it. Only the place is animated, not the size, and only for the changes of the rows of the same parent: a list that moves with the page around it does not animate its rows, and neither does a row that only passes out of the window. The directive goes on the element at the top of the row, and reads <code>move</code> as it starts: empty by then, the row is not followed. Without <code>move</code>, a list measures nothing."
         },
         "functions": {
           "title": "With a function",

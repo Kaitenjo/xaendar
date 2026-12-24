@@ -48,6 +48,7 @@ export * from './render-registry/render-registry.util';
 export * from './render-text/render-text.util';
 export { _assertRequiredInputs } from './required-inputs/required-inputs.util';
 export { _findDirective, _resolveDirective } from './resolve-directive/resolve-directive.util';
+export { _observeRows, _rowsObserver } from './rows-observer/rows-observer.util';
 export { sanitizeResourceUrl, sanitizeUrl } from './sanitize-url/sanitize-url.util';
 export { SECURITY as _SECURITY } from './security/security.util';
 export * from './select-branch/select-branch.util';

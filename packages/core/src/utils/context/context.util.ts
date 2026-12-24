@@ -19,6 +19,7 @@ import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _removeNode } from '../node-removal/node-removal.util';
 import { reportError } from '../report-error/report-error.util';
+import { _rowsObserver } from '../rows-observer/rows-observer.util';
 import { captureContext, isInTryScope } from '../try-scope/try-scope.util';
 
 /**
@@ -1368,6 +1369,11 @@ function finishLeaving(leaving: LeavingNode, held: boolean): void {
   }
 
   if (removed.parentNode === parentNode) {
+    // The rows beside it take its place: not when all of them go with the scope holding them
+    if (!held) {
+      _rowsObserver(parentNode)?.rowsChange(true);
+    }
+
     _removeNode(parentNode, removed);
   }
 }

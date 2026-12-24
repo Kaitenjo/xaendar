@@ -13,6 +13,7 @@ import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _forItems } from '../for-items/for-items.util';
 import { _removeNode } from '../node-removal/node-removal.util';
 import { _creatingRow } from '../portable/portable.util';
+import { _rowsObserver } from '../rows-observer/rows-observer.util';
 
 /**
  * The block a `@for` opened, read by its first run, which adopts the items of the server (see `renderItems`).
@@ -266,6 +267,12 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
   const parentNode = blockParent(position) as HTMLElement;
   const { variables } = config;
   const shownKeys = parentContext[container + KEYS] as Array<string | number> | null;
+  const observer = _rowsObserver(parentNode);
+  // Told while every row is still where it was: the same keys destroy, create and move none
+  if (observer && !(shownKeys && sameItems(shownKeys, newKeys))) {
+    observer.rowsChange(false);
+  }
+
   // The @empty shown: its scope is in place of the rows
   if (!shownKeys) {
     if (!items.length) {

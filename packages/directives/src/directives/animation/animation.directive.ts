@@ -1,10 +1,13 @@
 import { CustomDirective, Directive, onLeave, Property, type InputSignal } from '@xaendar/core';
+import { RowMotion } from '../../models/row-motion/row-motion.model';
 import type { ElementAnimation } from '../../types/element-animation.type';
+import type { ElementMove } from '../../types/element-move.type';
 import { enterElement, leaveElement } from '../../utils/element-animation/element-animation.utils';
 
 /**
- * Animates an element as it enters the DOM, as it leaves it, or both: `enter` and `leave` are each the name of a CSS
- * class, or a function animating the element, and a side left empty is not animated.
+ * Animates an element as it enters the DOM, as it leaves it, or both, and the row of a `@for` as it moves to a new place:
+ * `enter`, `leave` and `move` are each the name of a CSS class, or a function animating the element, and one left empty is
+ * not animated.
  *
  * Entering, once the element is rendered, it gets the class of `enter`, removed at the end of the CSS animations or
  * transitions the class runs on the element itself, or it is given to the function. A class added to an element just
@@ -20,13 +23,18 @@ import { enterElement, leaveElement } from '../../utils/element-animation/elemen
  * waits: an element inside it leaves with it. The exit is registered when `leave` holds an animation as the directive
  * starts, and goes with the directive: once a conditional binding no longer applies it, the element leaves at once.
  *
+ * Moving, when a `@for` reorders, adds or removes rows, or when a row that waited to leave is gone, the element at the top
+ * of a row slides from its old place to the new one: the class of `move` declares the transition of its `translate`, the
+ * function gets how far it was. Only its place is animated, not its size, and only for the changes of the rows beside it.
+ * It is read as the directive starts, as `leave` is: empty by then, the row is not followed.
+ *
  * With `prefers-reduced-motion: reduce` nothing is animated, unless `ignoreReducedMotion` is bound to `true`.
  *
  * @example
  * ```html
  * @import { AnimationDirective } from '@xaendar/directives'
  *
- * <li @@animation(enter="fade-in" leave="fade-out")>{ item.name }</li>
+ * <li @@animation(enter="fade-in" leave="fade-out" move="slide")>{ item.name }</li>
  * <section @@animation(enter="{slideIn}" leave="{slideOut}")>…</section>
  * ```
  */
@@ -45,10 +53,20 @@ export class AnimationDirective extends CustomDirective<HTMLElement> {
   @Property<InputSignal<ElementAnimation>>('')
   public accessor leave!: InputSignal<ElementAnimation>;
   /**
+   * The class the element of a row gets while it moves to its new place, or the function animating it: none by default.
+   */
+  @Property<InputSignal<ElementMove>>('')
+  public accessor move!: InputSignal<ElementMove>;
+  /**
    * Whether the element is animated even when the user asked the system to reduce the motion.
    */
   @Property(false)
   public accessor ignoreReducedMotion!: InputSignal<boolean>;
+
+  /**
+   * What animates the moves of the element, `undefined` without a `move`.
+   */
+  private _rows?: RowMotion;
 
   /**
    * Starts the entry of the element, and registers its exit, reading the animation of the exit when it starts.
@@ -60,5 +78,21 @@ export class AnimationDirective extends CustomDirective<HTMLElement> {
     if (this.leave()) {
       onLeave(this.element, () => leaveElement(this.element, this.leave(), this));
     }
+  }
+
+  /**
+   * Follows the element among the rows beside it, in the browser alone: the server never calls it.
+   */
+  public afterRender(): void {
+    if (this.move()) {
+      this._rows = RowMotion.add(this.element, this);
+    }
+  }
+
+  /**
+   * Stops following the element.
+   */
+  public onDestroy(): void {
+    this._rows?.remove(this.element);
   }
 }

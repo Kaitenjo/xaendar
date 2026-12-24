@@ -28,3 +28,25 @@ export class CollapseDirective extends CustomDirective<HTMLElement> {
   }
 }`
 };
+
+/**
+ * The snippet `slide-row.ts`, shown by the page directives/animations.
+ */
+export const SLIDE_ROW: SourceFile = {
+  name: 'slide-row.ts',
+  lang: 'ts',
+  code: `import type { MoveOffset } from '@xaendar/directives';
+
+/**
+ * Slides a row from where it was: <li @@animation(move="{slideRow}")>.
+ *
+ * @param element - The row, already in its new place.
+ * @param offset - Where it was, from where it is.
+ * @returns The animation, which the directive cancels when the row moves again before it ends.
+ */
+export function slideRow(element: HTMLElement, { x, y }: MoveOffset): Animation {
+  // Longer for a longer way, up to half a second
+  const duration = Math.min(500, 150 + Math.hypot(x, y) / 2);
+  return element.animate({ translate: [\`\${x}px \${y}px\`, '0px 0px'] }, { duration, easing: 'ease-out' });
+}`
+};

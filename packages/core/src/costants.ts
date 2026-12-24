@@ -152,6 +152,11 @@ export const LEAVE_HANDLER = Symbol('LeaveHandler');
  */
 export const LEAVE_OWNER = Symbol('LeaveOwner');
 /**
+ * Key of the observer of the rows a node holds (see `_observeRows`), told before they change: a single read tells whether
+ * there is one.
+ */
+export const ROWS_OBSERVER = Symbol('RowsObserver');
+/**
  * Key of the method of a `CustomElement` initializing the state of its element, called by its constructor and by the one
  * of the classes `customElementOf` creates on the class of a native element, which share its prototype: it tells the
  * element of a component, whatever class it extends.
