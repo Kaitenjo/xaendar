@@ -1,13 +1,13 @@
-import type { Constructor, NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
 import { keys } from '@xaendar/common';
+import type { Signal } from '@xaendar/reactivity';
+import { signal } from '@xaendar/reactivity';
+import type { Constructor, NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
 import { ComponentFixture } from '../../models/component-fixture/component-fixture';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
-import { signal } from '../../signals/signal/signal';
 import type { FixtureOptions } from '../../types/component-fixture/fixture-options.type';
 import type { ComponentRef } from '../../types/create-component/component-ref.type';
 import type { CreateComponentOptions } from '../../types/create-component/create-component-options.type';
-import type { Signal } from '../../signals/types/signal.type';
 import { createComponent } from '../component-creation/component-creation.util';
 
 /**

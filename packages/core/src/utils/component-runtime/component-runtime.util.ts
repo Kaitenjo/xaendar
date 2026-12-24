@@ -1,7 +1,9 @@
-import { createEffect } from '../../models/effect/effect';
+import { _createEffect as createEffect } from '@xaendar/reactivity';
 import type { _ComponentRuntime } from '../../types/component-runtime.type';
 import { getActiveRuntime, setActiveRuntime } from '../active-runtime/active-runtime.util';
+import { HYDRATION } from '../hydration-flag/hydration-flag.util';
 import { registerLeave } from '../leave/leave.util';
+import { adoptResource } from '../resource-adoption/resource-adoption.util';
 import { _readPageTransferState } from '../transfer-state/transfer-state.util';
 
 /**
@@ -17,7 +19,9 @@ export function _getComponentRuntime(): _ComponentRuntime {
     runtime = {
       effect: createEffect,
       getTransferState: _readPageTransferState,
-      onLeave: registerLeave
+      onLeave: registerLeave,
+      // Read directly: under the flag, so that an application not rendered on the server leaves the adoption out
+      adoptResource: HYDRATION ? adoptResource : undefined
     };
     setActiveRuntime(runtime);
   }

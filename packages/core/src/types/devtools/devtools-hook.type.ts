@@ -1,6 +1,6 @@
+import type { _Effect as Effect } from '@xaendar/reactivity';
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import type { CustomElement } from '../../models/custom-element/custom-element';
-import type { Effect } from '../effect.type';
 
 /**
  * What the runtime tells the devtools of the application they inspect, in development only: each member is called where

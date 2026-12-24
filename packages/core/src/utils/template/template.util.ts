@@ -1,9 +1,9 @@
+import type { _Effect as Effect } from '@xaendar/reactivity';
+import { untracked } from '@xaendar/reactivity';
 import { BRANCH, COMPONENT, CONTENT, HEADER, LAYOUT, PARENT, POSITION } from '../../costants';
-import { _bindSite } from '../../signals/effect/effect';
-import { untracked } from '../../signals/untracked';
+import { _bindSite } from '../../signals/binding/binding';
 import type { _BoundTemplate } from '../../types/bound-template.type';
 import type { _Context } from '../../types/context.type';
-import type { Effect } from '../../types/effect.type';
 import type { LetBinding } from '../../types/let-binding.type';
 import type { RenderTemplateConfig } from '../../types/render-template-config.type';
 import type { _Template } from '../../types/template.type';

@@ -57,7 +57,7 @@ const URL_AND_SHARED_CODE = ['isUntrustedResourceUrl', 'holdsUnsafeUrl', 'getAtt
 const STYLING_MERGE_CODE = ['sharesNewKey', 'setTemplateStyling', 'insertEntry', 'parseStyleDeclarations'];
 
 /**
- * What the runtime keeps only for the resources, which `resource` of `@xaendar/core/signals` creates.
+ * What the runtime keeps only for the resources, which `resource` of `@xaendar/reactivity` creates.
  */
 const RESOURCE_CODE = ['RESOURCE_PROTOTYPE', 'ResourceNode', 'STANDALONE'];
 
@@ -147,10 +147,10 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(code, RESOURCE_CODE)).toEqual([]);
   });
 
-  it('leaves the transfer state of the resources out of an application not rendered on the server, and their server rendering out of every browser', async () => {
-    const code = ['_parseState', 'xaendar.resource', 'keyOf', '_serveResource', '_transferResource'];
-    expect(found(await bundle(['resource'], true, undefined, 'signals/index.ts'), code)).toEqual(['_parseState', 'xaendar.resource', 'keyOf']);
-    expect(found(await bundle(['resource'], false, undefined, 'signals/index.ts'), code)).toEqual([]);
+  it('leaves the values the server loaded for the resources out of an application not rendered on the server, and their server rendering out of every browser', async () => {
+    const code = ['function adoptResource', 'waitForEntry', 'xaendar.resource', '_serveResource', '_transferResource'];
+    expect(found(await bundle(['CustomElement'], true), code)).toEqual(['function adoptResource', 'waitForEntry', 'xaendar.resource']);
+    expect(found(await bundle(['CustomElement']), code)).toEqual([]);
   });
 
   it('leaves the hydration out of an application not rendered on the server', async () => {

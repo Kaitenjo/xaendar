@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CONTAINER_SLOTS, HEADER, LAYOUT, LEAVE_HANDLER, MAX_BLOCK_RENDERS } from '../../costants';
-import type { _Context } from '../../types/context.type';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
+import type { _Context } from '../../types/context.type';
 import type { ForConfig } from '../../types/for-config.type';
 import type { IterationVariables } from '../../types/iteration-variables.type';
 import type { LeaveHandler } from '../../types/leave-handler.type';
@@ -24,7 +24,7 @@ const { _read, _scope, clear, containerSlot, ELEMENT_LAYOUT, EMPTY_LAYOUT, markL
 const forModule = await import('./for.util');
 const { _for, _iterationVariables } = forModule;
 const { _if } = await import('../if/if.util');
-const { _bindEffect } = await import('../../signals/effect/effect');
+const { _bindEffect } = await import('../../signals/binding/binding');
 const { signal } = await import('../../signals');
 const { _assertPortable, _creatingRow } = await import('../portable/portable.util');
 

@@ -65,6 +65,7 @@
       "description": "Descrizione",
       "usage": "Note d’uso",
       "guides": "Guide",
+      "alsoFrom": "Esportato anche da @xaendar/reactivity, per il codice senza componenti",
       "notFound": "Nessun simbolo ha questo nome",
       "groups": {
         "variants": "Varianti",
@@ -110,6 +111,7 @@
       "signals/options": "Opzioni dei signal",
       "signals/advanced": "Avanzato: Signal.subtle",
       "signals/shared-state": "Stato condiviso",
+      "signals/standalone": "Signal senza componenti",
       "components/anatomy": "Anatomia di un componente",
       "components/registration": "Selettori e registrazione",
       "components/styling": "Stili",
@@ -3471,6 +3473,46 @@
           "callout3": {
             "heading": "Un’istanza per pagina",
             "body": "Lo stato di un modulo è condiviso da tutte le istanze di tutti i componenti, e sopravvive a esse: rimuovere tutti i componenti non azzera lo store. Azzeralo esplicitamente quando serve, per esempio tra un test e l’altro."
+          }
+        }
+      },
+      "standalone": {
+        "eyebrow": "Signal",
+        "title": "Signal senza componenti",
+        "lead": "I signal stanno in un pacchetto a parte, <code>@xaendar/reactivity</code>, che non sa nulla dei componenti: usalo in una pagina senza framework, in web component scritti a mano o con un’altra libreria, oppure in Node.",
+        "install": {
+          "title": "Installarlo",
+          "p1": "I signal si basano sul <code>Signal</code> globale della proposta TC39, che <a href=\"/it/reference/api/signals/loadSignals\"><code>loadSignals()</code></a> di <code>@xaendar/signals</code> installa. Chiamala una volta sola, prima di creare il primo signal. Un modulo che ne crea uno mentre viene importato, come uno store o <code>@xaendar/i18n</code>, va caricato dopo la chiamata, con <code>await import('./store')</code>: gli import statici vengono eseguiti prima del codice del modulo che li contiene."
+        },
+        "content": {
+          "title": "Che cosa contiene",
+          "p1": "Esporta <a href=\"/it/reference/api/core/signals/signal\"><code>signal</code></a>, <a href=\"/it/reference/api/core/signals/computed\"><code>computed</code></a>, <a href=\"/it/reference/api/core/signals/effect\"><code>effect</code></a>, <a href=\"/it/reference/api/core/signals/untracked\"><code>untracked</code></a>, <a href=\"/it/reference/api/core/signals/resource\"><code>resource</code></a> e i loro tipi. Alla proposta aggiungono la lettura con una chiamata (<code>count()</code> al posto di <code>count.get()</code>), <code>update</code>, i signal derivati scrivibili, gli effetti e i valori asincroni.",
+          "p2": "<code>@xaendar/core/signals</code> esporta le stesse funzioni, non delle copie, insieme ai tipi degli input, dei model e delle query dei componenti. Un’applicazione fatta di componenti Xaendar continua a importare da lì; un signal creato con uno dei due pacchetti funziona con l’altro."
+        },
+        "elements": {
+          "title": "In un custom element tuo",
+          "p1": "Niente ferma un effetto o una risorsa creati fuori da un componente: conserva ciò che <code>effect()</code> restituisce e chiamalo, ed elimina una risorsa con <code>[Symbol.dispose]()</code>.",
+          "p2": "Anche una classe con un metodo <code>effect(fn, options)</code>, che restituisce ciò che ferma l’effetto, può possedere delle risorse: passala come <code>owner</code>, e la risorsa gira come uno dei suoi effetti."
+        },
+        "packages": {
+          "title": "Gli altri pacchetti senza componenti",
+          "p1": "Neanche questi pacchetti hanno bisogno dei componenti di Xaendar:",
+          "th1": "Pacchetto",
+          "th2": "Di che cosa ha bisogno",
+          "di": "Nient’altro.",
+          "router": "<code>@xaendar/di</code> e il <code>Signal</code> globale di <code>@xaendar/signals</code>.",
+          "http": "<code>@xaendar/di</code> e <code>@xaendar/reactivity</code>.",
+          "i18n": "<code>@xaendar/reactivity</code>. Per marcare i messaggi nei template serve il compilatore di Xaendar."
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "callout1": {
+            "heading": "Una sola copia del pacchetto",
+            "body": "Gli effetti di una pagina condividono una coda, e i metodi di un signal riconoscono solo i signal della loro copia. Due copie di <code>@xaendar/reactivity</code> in un bundle, come quando ne sono installate due versioni, non funzionano insieme: tieni i pacchetti di Xaendar alla stessa versione."
+          },
+          "callout2": {
+            "heading": "Effetti sul server",
+            "body": "In Node, quando non è <code>@xaendar/ssr</code> a renderizzare una pagina, effetti e risorse girano come in un browser: ferma quelli creati da una richiesta una volta data la risposta, o restano in memoria."
           }
         }
       },

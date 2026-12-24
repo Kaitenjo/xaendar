@@ -18,7 +18,7 @@ vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importO
   return devMode.value;
 } }));
 
-const { _bindEffect } = await import('../../signals/effect/effect');
+const { _bindEffect } = await import('../../signals/binding/binding');
 const { _scope, STRUCTURAL_LAYOUT, clear, ELEMENT_LAYOUT, markLeavingScope, mountNode, refresh, update } = await import('../context/context.util');
 const { _if } = await import('./if.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');

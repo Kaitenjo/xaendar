@@ -1,5 +1,5 @@
+import type { _Effect as Effect } from '@xaendar/reactivity';
 import type { StructuralDirective } from '../models/structural-directive/structural-directive';
-import type { Effect } from './effect.type';
 
 /**
  * A structural directive applied to an element, as the effect evaluating it takes it (see `renderStructuralElement`):

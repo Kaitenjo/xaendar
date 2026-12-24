@@ -32,6 +32,9 @@
       "@xaendar/directives": [
         "../../../../packages/directives/src/public-api"
       ],
+      "@xaendar/reactivity": [
+        "../../../../packages/reactivity/src/public-api"
+      ],
       "@xaendar/signals": [
         "../../../../packages/signals/src/public-api"
       ],

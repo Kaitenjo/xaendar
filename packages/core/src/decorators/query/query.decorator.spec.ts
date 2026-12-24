@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
+import { effect } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import type { AccessorDecorator, Constructor } from '@xaendar/types';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HEADER, LEAVE_HANDLER } from '../../costants';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
-import { effect } from '../../signals/effect/effect';
 import type { QuerySignal } from '../../signals/types/query-signal.type';
 import type { _Context } from '../../types/context.type';
 import { _addAppliedDirective } from '../../utils/applied-directives/applied-directives.util';

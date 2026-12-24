@@ -17,6 +17,11 @@
   @if (view().importStatement) {
     <docs-code code="{view().importStatement}" />
   }
+  @if (view().alsoFromHref) {
+    <p>
+      <a href="{view().alsoFromHref}">{ i18n.translations().reference.symbol.alsoFrom }</a>
+    </p>
+  }
   <h2>{ i18n.translations().reference.symbol.api }</h2>
   <docs-code code="{view().signature}" />
   <h2>{ i18n.translations().reference.symbol.description }</h2>

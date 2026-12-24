@@ -235,7 +235,7 @@ interceptors provided through DI.
   resource narrowed in it. N.B. Changed while implementing it: a value `undefined` (`idle` without a
   `defaultValue`) selects nothing instead of the content, which the narrowing through `hasValue()` could not type. `@loading (after; minimum)`
   refused at first. `@try` does not catch the errors of resources; without `@error`, `reportError`, as `@defer`.
-- `@xaendar/http` (peers `core` and `di`, as `router-directives`): `provideHttp(...features)`,
+- `@xaendar/http` (peers `di` and `reactivity`; `core` at first, before the signals had their own package): `provideHttp(...features)`,
   `withInterceptors([...])` (functions `(request, next, context)`, `context.inject` bound to the document as the
   guards'), `httpResource(request, options)` giving a `resource`. On the server it forwards the cookies of the request
   to its own origin only (or an explicit list), resolves relative URLs against the request's origin or `ssr.origin`,
@@ -706,7 +706,9 @@ real browsers (Chrome; Firefox only through the linter of its add-ons).
 
 ## 9. Signal utilities
 
-**Today.** `signal`, `computed` (writable too), `effect`, `untracked`, inputs, models, queries.
+**Today.** `signal`, `computed` (writable too), `effect`, `untracked`, `resource` in `@xaendar/reactivity`, which knows
+nothing of the components (`core`, `http` and `i18n` are built on it, `@xaendar/core/signals` exports it again); inputs,
+models, queries in `core`. The utilities below go into `@xaendar/reactivity`, so that they serve without components too.
 
 **Missing, to evaluate one by one:** `linkedSignal` (a writable state reset when a source changes; `computed`
 writable may already cover it, document it if so), `watch`/`effect` with explicit sources and old value, debounced

@@ -19,7 +19,7 @@
   },
   "peerDependencies": {
     "@xaendar/compiler": "1.5.2",
-    "@xaendar/core": "1.5.2",
+    "@xaendar/reactivity": "1.5.2",
     "magic-string": "^1.4.5",
     "typescript": "^6.0.3"
   },

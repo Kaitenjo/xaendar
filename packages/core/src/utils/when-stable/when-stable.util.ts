@@ -1,5 +1,5 @@
+import { _resourceRunsEnded as resourceRunsEnded } from '@xaendar/reactivity';
 import type { WhenStableOptions } from '../../types/when-stable/when-stable-options.type';
-import { resourceRunsEnded } from '../resource-testing/resource-testing.util';
 
 /**
  * The `setTimeout` of the environment the tests run in, read once this module is loaded, so that the fake timers of a

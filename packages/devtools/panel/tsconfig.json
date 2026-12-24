@@ -27,6 +27,7 @@
       "@xaendar/di/devtools": ["../../di/src/devtools/index"],
       "@xaendar/directives": ["../../directives/src/public-api"],
       "@xaendar/internals": ["../../internals/src/public-api"],
+      "@xaendar/reactivity": ["../../reactivity/src/public-api"],
       "@xaendar/signals": ["../../signals/src/public-api"],
       "@xaendar/types": ["../../types/src/public-api"]
     }

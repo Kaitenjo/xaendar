@@ -1,4 +1,4 @@
-import type { Effect } from './effect.type';
+import type { _Effect as Effect } from '@xaendar/reactivity';
 
 /**
  * A binding of a template reading variables of the template (the item and the implicit variables of a `@for`, a `@let`,

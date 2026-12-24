@@ -2,6 +2,8 @@
 
 ## `@xaendar/core/signals`
 
+`signal`, `computed`, `effect`, `untracked`, `resource`, `EffectOptions` and their types (`Signal`, `ReadonlySignal`, `Computed`, `WritableComputed`, `Resource…`) are the ones of `@xaendar/reactivity`, a package without components (`npm install @xaendar/reactivity @xaendar/signals`, `loadSignals()` once before the first signal; a module creating one as it is imported, a store or `@xaendar/i18n`, is loaded after it with `await import()`). Import them from `@xaendar/core/signals` in an application of Xaendar components, from `@xaendar/reactivity` in code that has none: a page without a framework, a custom element written by hand (keep what `effect()` returns and call it in `disconnectedCallback`, dispose of a resource with `[Symbol.dispose]()`), a package for any framework. The same functions, so the signals of one work with the other; keep every `@xaendar/*` package at one version, two copies do not work together. The types of inputs, models and queries (`InputSignal`, `ModelSignal`, `QuerySignal`, `QueryOptions`…) are only in `@xaendar/core/signals`. `@xaendar/di`, `@xaendar/router`, `@xaendar/http` and `@xaendar/i18n` need no components either.
+
 ### signal (function)
 
 ```ts

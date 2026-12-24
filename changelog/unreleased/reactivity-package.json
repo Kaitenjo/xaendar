@@ -1,0 +1,14 @@
+{
+  "type": "feature",
+  "packages": [
+    "reactivity",
+    "core",
+    "http",
+    "i18n",
+    "router",
+    "build-tools",
+    "compiler"
+  ],
+  "en": "The signals have a package of their own, `@xaendar/reactivity`, usable without components: `signal`, `computed`, `effect`, `untracked`, `resource` and their types, on the TC39 `Signal`. `@xaendar/core/signals` exports the same functions, so no application changes. `@xaendar/http` and `@xaendar/i18n` depend on it in place of `@xaendar/core`, and the compiler reads its signals in the members of a component as the ones of `@xaendar/core/signals`.",
+  "it": "I signal hanno un pacchetto a parte, `@xaendar/reactivity`, usabile senza componenti: `signal`, `computed`, `effect`, `untracked`, `resource` e i loro tipi, sul `Signal` di TC39. `@xaendar/core/signals` esporta le stesse funzioni, quindi nessuna applicazione cambia. `@xaendar/http` e `@xaendar/i18n` dipendono da lui al posto di `@xaendar/core`, e il compilatore legge i suoi signal nei membri di un componente come quelli di `@xaendar/core/signals`."
+}

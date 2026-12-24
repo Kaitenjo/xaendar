@@ -14,7 +14,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { signal } = await import('../../signals/signal/signal');
+const { signal } = await import('@xaendar/reactivity');
 
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
 

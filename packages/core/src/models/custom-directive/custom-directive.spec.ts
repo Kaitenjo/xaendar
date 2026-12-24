@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
+import { effect } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import { describe, expect, it, vi } from 'vitest';
 import { CLEANUP, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_SUSPEND, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
 import { HostListener } from '../../decorators/host-listener/host-listener.decorator';
-import { effect } from '../../signals/effect/effect';
 import type { _Context } from '../../types/context.type';
 import { createComponent } from '../../utils/component-creation/component-creation.util';
 import { EMPTY_LAYOUT, _scope, addCleanup, clear, forEachChild, resumeScope, suspendScope } from '../../utils/context/context.util';

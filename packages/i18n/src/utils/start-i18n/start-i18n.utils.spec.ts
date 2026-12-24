@@ -198,7 +198,7 @@ describe('setLocale with the catalogs of an application', () => {
 
   it('changes the texts and the formats together, once, when the catalog arrives', async () => {
     const { startI18n, setLocale, locale, formatNumber, _translate } = await load();
-    const { effect } = await import('@xaendar/core/signals');
+    const { effect } = await import('@xaendar/reactivity');
     const { load: loadCatalog, calls } = deferred();
     await startI18n({ sourceLocale: 'en', locales: { de: loadCatalog } });
     const seen = new Array<string>();

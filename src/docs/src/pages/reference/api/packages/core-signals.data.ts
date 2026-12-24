@@ -18,6 +18,7 @@ export const CORE_SIGNALS_API: ApiPackage = {
     {
       name: 'signal',
       kind: 'function',
+      alsoFrom: 'signals/standalone',
       signature: 'function signal<T = unknown>(value: T, options?: SignalOptions<T>): Signal<T>',
       members: [
         {
@@ -53,6 +54,7 @@ export const CORE_SIGNALS_API: ApiPackage = {
     {
       name: 'computed',
       kind: 'function',
+      alsoFrom: 'signals/standalone',
       signature: `function computed<Value = unknown>(value: (this: Signal.Computed<Value>) => Value, options?: Pick<SignalOptions<Value>, 'equals'> & { writable?: false }): Computed<Value>;
 function computed<Value = unknown>(value: (this: Signal.Computed<Value>, previous: Value | undefined) => Value, options: Pick<SignalOptions<Value>, 'equals'> & { writable: true }): WritableComputed<Value>;`,
       members: [
@@ -84,6 +86,7 @@ function computed<Value = unknown>(value: (this: Signal.Computed<Value>, previou
     {
       name: 'effect',
       kind: 'function',
+      alsoFrom: 'signals/standalone',
       signature: 'function effect(fn: () => void, options?: EffectOptions): () => void',
       members: [
         {
@@ -119,6 +122,7 @@ function computed<Value = unknown>(value: (this: Signal.Computed<Value>, previou
     {
       name: 'untracked',
       kind: 'function',
+      alsoFrom: 'signals/standalone',
       signature: 'const untracked: <T>(fn: () => T) => T',
       members: [
         {
@@ -138,6 +142,7 @@ function computed<Value = unknown>(value: (this: Signal.Computed<Value>, previou
     {
       name: 'resource',
       kind: 'function',
+      alsoFrom: 'signals/standalone',
       signature: `function resource<Value, Params>(params: () => Params | undefined, loader: ResourceLoader<Params, Value>, options: ResourceOptions<Params, Value> & { readonly defaultValue: NoInfer<Value> }): Resource<Value>;
 function resource<Value, Params>(params: () => Params | undefined, loader: ResourceLoader<Params, Value>, options?: ResourceOptions<Params, Value>): Resource<Value | undefined>;`,
       members: [
@@ -189,6 +194,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
     {
       name: 'Signal',
       kind: 'type',
+      alsoFrom: 'signals/standalone',
       signature: `type Signal<Value = unknown> = Pick<Signal.State<Value>, 'get' | 'set'> & {
   (): Value;
   update(updater: (prev: Value) => Value): void;
@@ -224,6 +230,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
     {
       name: 'ReadonlySignal',
       kind: 'type',
+      alsoFrom: 'signals/standalone',
       signature: `type ReadonlySignal<Value = unknown> = Pick<Signal.State<Value>, 'get'> & {
   (): Value;
 }`,
@@ -239,6 +246,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
     {
       name: 'Computed',
       kind: 'type',
+      alsoFrom: 'signals/standalone',
       signature: `type Computed<Value = unknown> = Pick<Signal.Computed<Value>, 'get'> & {
   (): Value;
 }`,
@@ -257,6 +265,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
     {
       name: 'WritableComputed',
       kind: 'type',
+      alsoFrom: 'signals/standalone',
       signature: `type WritableComputed<Value = unknown> = Computed<Value> & {
   set(value: Value): void;
   update(updater: (previous: Value) => Value): void;
@@ -289,6 +298,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
     {
       name: 'Resource',
       kind: 'type',
+      alsoFrom: 'signals/standalone',
       signature: `interface Resource<Value> extends ReadonlyResource<Value> {
   hasValue(): this is Resource<Exclude<Value, undefined>>;
   reload(): boolean;
@@ -329,6 +339,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
     {
       name: 'ReadonlyResource',
       kind: 'type',
+      alsoFrom: 'signals/standalone',
       signature: `interface ReadonlyResource<Value> {
   (): Value;
   get(): Value;
@@ -369,6 +380,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
     {
       name: 'ResourceStatus',
       kind: 'type',
+      alsoFrom: 'signals/standalone',
       signature: "type ResourceStatus = 'idle' | 'loading' | 'reloading' | 'resolved' | 'error' | 'local'",
       members: [
         { name: 'idle', group: 'variants', signature: "'idle'" },
@@ -383,12 +395,14 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
     {
       name: 'ResourceLoader',
       kind: 'type',
+      alsoFrom: 'signals/standalone',
       signature: 'type ResourceLoader<Params, Value> = (context: ResourceLoaderContext<Params>) => Value | PromiseLike<Value>',
       guides: ['patterns/async-data']
     },
     {
       name: 'ResourceLoaderContext',
       kind: 'type',
+      alsoFrom: 'signals/standalone',
       signature: `type ResourceLoaderContext<Params> = {
   readonly params: Params;
   readonly abortSignal: AbortSignal;
@@ -410,6 +424,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
     {
       name: 'ResourceOptions',
       kind: 'type',
+      alsoFrom: 'signals/standalone',
       signature: `type ResourceOptions<Params, Value> = {
   readonly owner?: ResourceOwner;
   readonly defaultValue?: NoInfer<Value>;
@@ -449,6 +464,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
     {
       name: 'ResourceOwner',
       kind: 'type',
+      alsoFrom: 'signals/standalone',
       signature: `type ResourceOwner = {
   effect(fn: () => void, options?: EffectOptions): () => void;
 }`,
@@ -546,6 +562,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
     {
       name: 'EffectOptions',
       kind: 'type',
+      alsoFrom: 'signals/standalone',
       signature: `type EffectOptions = {
   onCleanup?: () => void;
   onBeforeRun?: () => void;

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+import type { _Effect as Effect } from '@xaendar/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HEADER, INSTALL_HOST_DIRECTIVES } from '../costants';
 import type { CustomElement as CustomElementType } from '../models/custom-element/custom-element';
 import type { DevtoolsHook } from '../types/devtools/devtools-hook.type';
-import type { Effect } from '../types/effect.type';
 import type { NodeStrategy } from '../types/node-strategy.type';
 
 // The devtools give the page what they listen to before the runtime is evaluated
@@ -20,11 +20,11 @@ const { CustomDirective, CustomElement, Event: EventDecorator, HostAttribute, Mo
 CustomDirective[INSTALL_HOST_DIRECTIVES]();
 const { _scope, addCleanup } = await import('../utils/context/context.util');
 const { _defineRender } = await import('../utils/render-registry/render-registry.util');
-const { _bindEffect, _bindSite } = await import('../signals/effect/effect');
+const { _bindEffect, _bindSite } = await import('../signals/binding/binding');
 const { _if } = await import('../utils/if/if.util');
 const { bindWhen } = await import('../utils/when-binding/when-binding.util');
 const { createFixture, destroyFixtures } = await import('../utils/component-fixture/component-fixture.util');
-const { createEffect } = await import('../models/effect/effect');
+const { _createEffect: createEffect } = await import('@xaendar/reactivity');
 const { claimShadowRoot } = await import('../utils/claim-nodes/claim-nodes.util');
 const { describeEffect, getAppliedDirectives, getEffects, getLifecycleState, getSignalKind, getSignalNode, inspectMembers, isComponent, isWritableSignal, readSignal, writeSignal } = await import('./index');
 

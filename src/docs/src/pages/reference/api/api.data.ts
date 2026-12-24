@@ -96,6 +96,11 @@ export type ApiSymbol = {
    * The guides explaining it.
    */
   readonly guides?: readonly PagePath[];
+  /**
+   * The guide of the package exporting it too, apart from the components: the signals of `@xaendar/core/signals` are the
+   * ones of `@xaendar/reactivity`, documented once.
+   */
+  readonly alsoFrom?: PagePath;
 };
 
 /**

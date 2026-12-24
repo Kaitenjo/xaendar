@@ -1,6 +1,6 @@
+import { untracked } from '@xaendar/reactivity';
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { _SSR_MARKERS, COMPONENT, HEADER } from '../../costants';
-import { untracked } from '../../signals/untracked';
 import type { _Context } from '../../types/context.type';
 import type { HydrateBlock } from '../../types/hydrate-block.type';
 import type { HydrateRun } from '../../types/hydrate-run.type';

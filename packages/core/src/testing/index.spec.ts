@@ -13,7 +13,7 @@ const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT } = await import('../utils/con
 const { _renderElement } = await import('../utils/render-element/render-element.util');
 const { _defer } = await import('../utils/defer/defer.util');
 const { getDeferBlocks, setDeferBlockBehavior, whenStable } = await import('./index');
-const { resource } = await import('../signals/resource/resource');
+const { resource } = await import('@xaendar/reactivity');
 
 type Context = _Context;
 

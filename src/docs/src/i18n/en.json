@@ -65,6 +65,7 @@
       "description": "Description",
       "usage": "Usage notes",
       "guides": "Guides",
+      "alsoFrom": "Exported by @xaendar/reactivity too, for the code without components",
       "notFound": "No symbol has this name",
       "groups": {
         "variants": "Variants",
@@ -110,6 +111,7 @@
       "signals/options": "Signal options",
       "signals/advanced": "Advanced: Signal.subtle",
       "signals/shared-state": "Sharing state",
+      "signals/standalone": "Signals without components",
       "components/anatomy": "Anatomy of a component",
       "components/registration": "Selectors and registration",
       "components/styling": "Styling",
@@ -3471,6 +3473,46 @@
           "callout3": {
             "heading": "One instance per page",
             "body": "Module state is shared by every instance of every component, and survives them: removing all the components does not reset the store. Reset it explicitly when needed, for example between tests."
+          }
+        }
+      },
+      "standalone": {
+        "eyebrow": "Signals",
+        "title": "Signals without components",
+        "lead": "The signals live in a package of their own, <code>@xaendar/reactivity</code>, which knows nothing of the components: use it in a page without a framework, in web components written by hand or with another library, or in Node.",
+        "install": {
+          "title": "Installing it",
+          "p1": "The signals are built on the global <code>Signal</code> of the TC39 proposal, which <a href=\"/en/reference/api/signals/loadSignals\"><code>loadSignals()</code></a> of <code>@xaendar/signals</code> installs. Call it once, before the first signal is created. A module that creates one as it is imported, as a store or <code>@xaendar/i18n</code>, is loaded after the call, with <code>await import('./store')</code>: static imports run before the code of the module holding them."
+        },
+        "content": {
+          "title": "What it holds",
+          "p1": "It exports <a href=\"/en/reference/api/core/signals/signal\"><code>signal</code></a>, <a href=\"/en/reference/api/core/signals/computed\"><code>computed</code></a>, <a href=\"/en/reference/api/core/signals/effect\"><code>effect</code></a>, <a href=\"/en/reference/api/core/signals/untracked\"><code>untracked</code></a>, <a href=\"/en/reference/api/core/signals/resource\"><code>resource</code></a> and their types. They add to the proposal the reading by a call (<code>count()</code> instead of <code>count.get()</code>), <code>update</code>, the computed signals that can be written, the effects and the asynchronous values.",
+          "p2": "<code>@xaendar/core/signals</code> exports the same functions, not copies of them, with the types of the inputs, of the models and of the queries of the components. An application made of Xaendar components keeps importing from there; a signal created with one of the two packages works with the other."
+        },
+        "elements": {
+          "title": "In a custom element of yours",
+          "p1": "Nothing stops an effect or a resource created outside a component: keep what <code>effect()</code> returns and call it, and dispose of a resource with <code>[Symbol.dispose]()</code>.",
+          "p2": "A class with an <code>effect(fn, options)</code> method, returning what stops the effect, can own the resources too: give it as <code>owner</code>, and a resource runs as one of its effects."
+        },
+        "packages": {
+          "title": "The other packages without components",
+          "p1": "These packages do not need the components of Xaendar either:",
+          "th1": "Package",
+          "th2": "What it needs",
+          "di": "Nothing else.",
+          "router": "<code>@xaendar/di</code>, and the global <code>Signal</code> of <code>@xaendar/signals</code>.",
+          "http": "<code>@xaendar/di</code> and <code>@xaendar/reactivity</code>.",
+          "i18n": "<code>@xaendar/reactivity</code>. Marking the messages in the templates needs the compiler of Xaendar."
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "callout1": {
+            "heading": "One copy of the package",
+            "body": "The effects of a page share one queue, and the methods of a signal recognize only the signals of their own copy. Two copies of <code>@xaendar/reactivity</code> in a bundle, as two versions installed together give, do not work together: keep the packages of Xaendar at the same version."
+          },
+          "callout2": {
+            "heading": "Effects on the server",
+            "body": "In Node, without <code>@xaendar/ssr</code> rendering a page, effects and resources run as in a browser: stop the ones a request created once it is answered, or they stay in memory."
           }
         }
       },

@@ -1,13 +1,13 @@
 import { toKebabCase } from '@xaendar/common';
+import { untracked } from '@xaendar/reactivity';
 import { COMPONENT, INTERNAL_ATTRIBUTE_INPUTS } from '../../costants';
-import { _bindSite } from '../../signals/effect/effect';
+import { _bindSite } from '../../signals/binding/binding';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import type { SettableInputSignal } from '../../signals/types/settable-input-signal.type';
-import { untracked } from '../../signals/untracked';
 import type { _Context } from '../../types/context.type';
 import type { AttributeChangedCallback } from '../../types/property/attribute-changed-callback.type';
-import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
 import type { AttributeInput } from '../../types/property/attribute-input.type';
+import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
 import type { TemplateExpression } from '../../types/template-expression.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';

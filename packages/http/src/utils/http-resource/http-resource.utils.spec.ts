@@ -1,5 +1,5 @@
-import type { ResourceLoader, ResourceOptions, ResourceOwner } from '@xaendar/core/signals';
 import { inject, resetRoot } from '@xaendar/di';
+import type { ResourceLoader, ResourceOptions, ResourceOwner } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { HttpClient } from '../../models/http-client/http-client.model';
@@ -14,8 +14,8 @@ import { httpResource } from './http-resource.utils';
 type Created = { readonly options: ResourceOptions<unknown, unknown>, readonly loaded: unknown[] };
 
 const created = vi.hoisted(() => new Array<Created>());
-vi.mock('@xaendar/core/signals', async importOriginal => {
-  const signals = await importOriginal<typeof import('@xaendar/core/signals')>();
+vi.mock('@xaendar/reactivity', async importOriginal => {
+  const signals = await importOriginal<typeof import('@xaendar/reactivity')>();
   return { ...signals, resource: (params: () => unknown, loader: ResourceLoader<unknown, unknown>, options: ResourceOptions<unknown, unknown>) => {
     const record: Created = { options, loaded: [] };
     created.push(record);
@@ -48,7 +48,7 @@ const documents = new Array<TestDocument>();
 const fetched = new Array<Request>();
 const disposers = new Array<() => void>();
 let answer: (request: Request) => Response | Promise<Response>;
-let signals: typeof import('@xaendar/core/signals');
+let signals: typeof import('@xaendar/reactivity');
 
 /**
  * Creates a document.
@@ -92,7 +92,7 @@ function keyOf(index: number): string | undefined {
 
 beforeAll(async () => {
   loadSignals();
-  signals = await import('@xaendar/core/signals');
+  signals = await import('@xaendar/reactivity');
 });
 
 beforeEach(() => {

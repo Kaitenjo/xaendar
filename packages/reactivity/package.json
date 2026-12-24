@@ -1,0 +1,20 @@
+{
+  "name": "@xaendar/reactivity",
+  "version": "1.5.2",
+  "type": "module",
+  "author": "Kaitenjo",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaitenjo/xaendar.git",
+    "directory": "packages/reactivity"
+  },
+  "description": "Signals read by calling them, on the TC39 Signals: signal, computed, effect, untracked and resource, usable without the components of Xaendar",
+  "xaendar": {
+    "target": "browser"
+  },
+  "dependencies": {
+    "@xaendar/signals": "1.5.2",
+    "@xaendar/types": "1.5.2"
+  }
+}

@@ -1,6 +1,6 @@
 import { _SSR_MARKERS, COMPONENT, CONTENT, HEADER, KEYS, LAYOUT, MAX_BLOCK_RENDERS, PARENT_NODE, POSITION } from '../../costants';
 import { untracked } from '../../signals';
-import { _bindSite } from '../../signals/effect/effect';
+import { _bindSite } from '../../signals/binding/binding';
 import type { _Context } from '../../types/context.type';
 import type { ForConfig } from '../../types/for-config.type';
 import type { InlineBranch } from '../../types/inline-branch.type';

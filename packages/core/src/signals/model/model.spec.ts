@@ -1,8 +1,8 @@
+import { _NODE as NODE } from '@xaendar/reactivity';
 import { describe, expect, it, vi } from 'vitest';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { ModelChange } from '../../types/model/model-change.type';
 import { INITIAL_VALUE, isInputSignal } from '../input/input-instance.symbol';
-import { NODE } from '../node/node.symbol';
 import { MODEL_CHANGE, MODEL_HOST, isModelSignal } from './model-instance.symbol';
 
 await vi.hoisted(async () => {
@@ -13,8 +13,8 @@ await vi.hoisted(async () => {
 const { createModelPrototype, model } = await import('./model');
 const { input } = await import('../input/input');
 const { INPUT_SIGNAL_SET_SYMBOL } = await import('../input/input-set.symbol');
-const { computed } = await import('../computed/computed');
-const { effect } = await import('../effect/effect');
+const { computed } = await import('@xaendar/reactivity');
+const { effect } = await import('@xaendar/reactivity');
 
 /**
  * A host recording the events dispatched on it.

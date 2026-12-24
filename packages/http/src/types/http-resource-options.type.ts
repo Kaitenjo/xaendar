@@ -1,4 +1,4 @@
-import type { ResourceOwner } from '@xaendar/core/signals';
+import type { ResourceOwner } from '@xaendar/reactivity';
 
 /**
  * The options of `httpResource`.

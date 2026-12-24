@@ -1,8 +1,7 @@
+import type { _ReactivityHost, _ServerResource, EffectOptions } from '@xaendar/reactivity';
 import type { NoArgsVoidFunction } from '@xaendar/types';
-import type { EffectOptions } from '../signals/types/effect-options.type';
 import type { _createComponent } from '../utils/create-component/create-component.util';
 import type { registerLeave } from '../utils/leave/leave.util';
-import type { _ServerResource } from './server-resource.type';
 import type { _readPageTransferState } from '../utils/transfer-state/transfer-state.util';
 import type { Unlistener } from './unlistener.type';
 
@@ -11,7 +10,8 @@ import type { Unlistener } from './unlistener.type';
  * `CustomElement.effect` and of `CustomDirective.effect`, the components of `createComponent`, where `getTransferState`
  * reads the transfer state, and what `onLeave` registers. The one of the browser is the default: the server rendering replaces it
  * while it runs the code of the components, so that an effect does not run, a component is not rendered into a document
- * the server does not have, and the transfer state is the one of the page being rendered.
+ * the server does not have, and the transfer state is the one of the page being rendered. It is the host of the signals too
+ * (`_ReactivityHost` of `@xaendar/reactivity`), which takes its `effect`, `resource` and `adoptResource`.
  */
 export type _ComponentRuntime = {
   /**
@@ -36,6 +36,11 @@ export type _ComponentRuntime = {
    * started.
    */
   readonly resource?: (resource: _ServerResource, owner: object) => NoArgsVoidFunction;
+  /**
+   * Gives a resource, at its first run, the value the server rendered it with (see `adoptResource`), in place of a call of
+   * its loader: only the one of the browser gives it, in an application rendered on the server.
+   */
+  readonly adoptResource?: _ReactivityHost['adoptResource'];
   /**
    * Reads a value of the transfer state.
    */

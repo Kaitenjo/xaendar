@@ -1,6 +1,6 @@
+import { untracked } from '@xaendar/reactivity';
 import { COMPONENT } from '../../costants';
-import { _bindSite } from '../../signals/effect/effect';
-import { untracked } from '../../signals/untracked';
+import { _bindSite } from '../../signals/binding/binding';
 import type { _Context } from '../../types/context.type';
 import type { LetBinding } from '../../types/let-binding.type';
 import { propagate, update } from '../context/context.util';

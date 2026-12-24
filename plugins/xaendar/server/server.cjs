@@ -21566,7 +21566,8 @@ var BUILTIN_KEYWORDS = ["for", "if", "empty", "else", "switch", "case", "default
 
 // ../packages/compiler/src/costants/builtin-signal-modules.constant.ts
 var BUILTIN_SIGNAL_MODULES = /* @__PURE__ */ new Map([
-  ["@xaendar/core/signals", /* @__PURE__ */ new Set(["signal", "computed", "resource", "Signal", "Computed", "InputSignal", "Aliased", "SettableInputSignal", "ModelSignal", "QuerySignal", "ReadonlySignal", "WritableComputed", "Resource", "ReadonlyResource"])]
+  ["@xaendar/core/signals", /* @__PURE__ */ new Set(["signal", "computed", "resource", "Signal", "Computed", "InputSignal", "Aliased", "SettableInputSignal", "ModelSignal", "QuerySignal", "ReadonlySignal", "WritableComputed", "Resource", "ReadonlyResource"])],
+  ["@xaendar/reactivity", /* @__PURE__ */ new Set(["signal", "computed", "resource", "Signal", "Computed", "ReadonlySignal", "WritableComputed", "Resource", "ReadonlyResource"])]
 ]);
 
 // ../packages/compiler/src/costants/extension-api-version.constant.ts

@@ -1,14 +1,14 @@
+import { EffectOptions } from '@xaendar/reactivity';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
 import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, INSTALL_HOST_DIRECTIVES, OWN_CREATION, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
-import { EffectOptions } from '../../signals/types/effect-options.type';
 import type { _Context } from '../../types/context.type';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
 import { _scope, addOwnCleanup, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
+import { DISCONNECTED_CONTEXT, disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { _applyHostCallbacks } from '../../utils/host-callbacks/host-callbacks.util';
 import { _installHostDirectives, type HostDirectiveHooks } from '../../utils/host-directive-hooks/host-directive-hooks.util';
 import { _checkExposedFields, _createHostDirectives, _resolveHostDirectives } from '../../utils/host-directives/host-directives.util';
-import { DISCONNECTED_CONTEXT, disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
 import { keepInstanceEffect, releaseInstanceEffect, startInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
 import { endDirective, startDirective } from '../../utils/leave/leave.util';
 import type { CustomElement } from '../custom-element/custom-element';

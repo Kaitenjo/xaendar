@@ -1,3 +1,4 @@
+import type { _Effect as Effect } from '@xaendar/reactivity';
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { CLEANUP, COMPONENT, LAYOUT } from '../../costants';
 import type { CustomElement } from '../../models/custom-element/custom-element';
@@ -5,7 +6,6 @@ import type { BindingSite } from '../../types/binding-site.type';
 import type { Cleanup } from '../../types/cleanup.type';
 import type { _Context } from '../../types/context.type';
 import type { InspectedEffect } from '../../types/devtools/inspected-effect.type';
-import type { Effect } from '../../types/effect.type';
 import type { HostRun } from '../../types/host/host-run.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
 import { forEachChild, forEachInline } from '../context/context.util';

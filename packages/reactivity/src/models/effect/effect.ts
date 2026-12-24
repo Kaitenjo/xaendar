@@ -37,7 +37,7 @@ export function createEffect<First, Second, Third>(callback: EffectCallback<Firs
  * Runs the callback of a binding of a template, synchronously, in the computed signal of an effect, which tracks the
  * signals it reads: when it reads at least one, the computed becomes the effect of the binding, watched, so that it runs
  * again whenever one of them changes. When it reads none, nothing is kept: the binding has no reason to run again but
- * the variables of the template it reads, which are not signals (see `_Context.refresh`).
+ * the variables of the template it reads, which are not signals (see `refresh` of the scopes of `@xaendar/core`).
  *
  * The run is the first one of a binding, or the one its scope asks for when a variable it reads changes: each run decides
  * again, since the signals a binding reads can change from one run to the next.
@@ -76,10 +76,10 @@ export function _runBinding<First, Second, Third>(callback: EffectCallback<First
  * are functions declared once, at module level (see {@link computeEffect} and `queueWatcher`).
  *
  * The class is defined by the first effect instead of at module level, since `Signal` is installed by `loadSignals()`:
- * the modules of `@xaendar/core` do not need it until they create a signal.
+ * the modules of the package do not need it until they create a signal.
  *
  * N.B. The three generics and the three arguments (`_first`, `_second`, `_third`) exist only for the bindings of the
- * templates (see `_bindSite`), and are deliberate: do not replace them with a closure, a rest parameter or an object
+ * templates of `@xaendar/core` (see `_bindSite`), and are deliberate: do not replace them with a closure, a rest parameter or an object
  * of arguments. The bindings are tens of thousands in a large template, and each one passes its data (the node, the
  * expression, the name...) to a callback declared once at module level, instead of capturing it in an arrow created per
  * binding. The bindings of a template pass their scope, their target and their binding, a constant of the module
@@ -127,7 +127,7 @@ function defineEffectClass() {
      * @param third - The third argument of the callback.
      */
     constructor(callback: EffectCallback<First, Second, Third>, options?: EffectOptions, first?: First, second?: Second, third?: Third) {
-      super(computeEffect);
+      super(computeEffect as () => void);
       this._callback = callback;
       this._options = options;
       this._first = first as First;

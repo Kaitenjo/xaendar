@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { CLEANUP, COMPONENT, CONTAINER_SLOTS, HEADER, KEYS, LAYOUT, LEAVE_HANDLER, PARENT, PARENT_NODE, POSITION } from '../../costants';
-import { _bindEffect, _bindSite } from '../../signals/effect/effect';
+import { _bindEffect, _bindSite } from '../../signals/binding/binding';
 import type { BindingSite } from '../../types/binding-site.type';
 import type { Cleanup } from '../../types/cleanup.type';
 import type { _Context } from '../../types/context.type';

@@ -1,18 +1,9 @@
 import { loadSignals } from '@xaendar/signals';
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, HEADER } from '../../costants';
-import type { _Context } from '../../types/context.type';
-import type { _ScopeLayout } from '../../types/scope-layout.type';
 import { createEffect } from '../../models/effect/effect';
-import type { _ComponentRuntime } from '../../types/component-runtime.type';
-import { getActiveRuntime, setActiveRuntime } from '../../utils/active-runtime/active-runtime.util';
-import { _scope, clear, EMPTY_LAYOUT, refresh, update } from '../../utils/context/context.util';
-import { _bindEffect, effect } from './effect';
-
-/**
- * The layout of a scope declaring `row`.
- */
-const ROW_LAYOUT: _ScopeLayout = { size: HEADER + 1, nodes: HEADER + 1, variables: ['row'] };
+import type { _ReactivityHost } from '../../types/reactivity-host.type';
+import { setReactivityHost } from '../../utils/reactivity-host/reactivity-host.util';
+import { effect } from './effect';
 
 loadSignals();
 
@@ -442,23 +433,22 @@ describe('effect', () => {
     });
   });
 
-  describe('runtime', () => {
+  describe('host', () => {
     /**
-     * Runs the test with the given effect creator as the one of the runtime in use, then puts the previous runtime back.
+     * Runs the test with the given effect creator as the one of the host, then removes the host.
      */
-    const withRuntime = (create: _ComponentRuntime['effect'], test: () => Promise<void> | void) => async () => {
-      const previous = getActiveRuntime();
-      setActiveRuntime({ effect: create } as _ComponentRuntime);
+    const withHost = (create: _ReactivityHost['effect'], test: () => Promise<void> | void) => async () => {
+      setReactivityHost({ effect: create });
       try {
         await test();
       } finally {
-        setActiveRuntime(previous);
+        setReactivityHost(undefined);
       }
     };
 
     const disposer = vi.fn();
     const create = vi.fn(() => disposer);
-    it('is created through the runtime in use, which on the server creates no effect', withRuntime(create, () => {
+    it('is created through the host in use, which on a server creates no effect', withHost(create, () => {
       const spy = vi.fn();
       const options = { onCleanup: vi.fn() };
 
@@ -471,7 +461,7 @@ describe('effect', () => {
       expect(disposer).toHaveBeenCalledOnce();
     }));
 
-    it('is disposed by its disposer when the runtime in use returns the effect itself', withRuntime(createEffect, async () => {
+    it('is disposed by its disposer when the host in use returns the effect itself', withHost(createEffect, async () => {
       const state = new Signal.State(0);
       const spy = vi.fn();
       const dispose = effect(() => { spy(state.get()); });
@@ -482,65 +472,5 @@ describe('effect', () => {
 
       expect(spy).toHaveBeenCalledOnce();
     }));
-  });
-});
-
-describe('_bindEffect', () => {
-  it('keeps nothing for a binding reading neither a signal nor a variable of the template', () => {
-    const context = _scope(null, EMPTY_LAYOUT);
-    const callback = vi.fn();
-    _bindEffect(context, callback, 'value');
-
-    expect(callback).toHaveBeenCalledExactlyOnceWith('value', undefined, undefined);
-    expect(context[CLEANUP]).toBeNull();
-  });
-
-  it('registers in the context a binding reading variables of the template, without an effect when it reads no signal', () => {
-    const context = _scope(null, ROW_LAYOUT);
-    context[HEADER] = 'a';
-    const seen = new Array<unknown>();
-    const callback = (scope: _Context) => { seen.push(scope[HEADER]); };
-    _bindEffect(context, callback, context, undefined, undefined, [0]);
-
-    update(context, HEADER, 'b');
-    refresh(context, [0]);
-
-    expect(seen).toEqual(['a', 'b']);
-    expect(context[CLEANUP]).toMatchObject({ reads: [0], effect: null });
-  });
-
-  it('makes a binding reading a variable and a signal an effect too, running again for both, disposed with the context', async () => {
-    const context = _scope(null, ROW_LAYOUT);
-    context[HEADER] = 'a';
-    const state = new Signal.State(1);
-    const seen = new Array<string>();
-    _bindEffect(context, (scope: _Context, source: Signal.State<number>) => { seen.push(`${String(scope[HEADER])}${source.get()}`); }, context, state, undefined, [0]);
-
-    state.set(2);
-    await flushMicrotasks();
-    update(context, HEADER, 'b');
-    refresh(context, [0]);
-    clear(context);
-    state.set(3);
-    await flushMicrotasks();
-
-    expect(seen).toEqual(['a1', 'a2', 'b2']);
-    expect(Signal.subtle.hasSinks(state)).toBe(false);
-  });
-
-  it('runs the callback with its arguments, again when a signal it read changes, and is disposed with the context', async () => {
-    const context = _scope(null, EMPTY_LAYOUT);
-    const state = new Signal.State(1);
-    const seen: Array<[string, number]> = [];
-    _bindEffect(context, (label: string, source: Signal.State<number>) => { seen.push([label, source.get()]); }, 'value', state);
-
-    state.set(2);
-    await flushMicrotasks();
-    clear(context);
-    state.set(3);
-    await flushMicrotasks();
-
-    expect(seen).toEqual([['value', 1], ['value', 2]]);
-    expect(Signal.subtle.hasSinks(state)).toBe(false);
   });
 });

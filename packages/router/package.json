@@ -18,7 +18,8 @@
     "@xaendar/di": "1.5.2"
   },
   "peerDependencies": {
-    "@xaendar/compiler": "1.5.2"
+    "@xaendar/compiler": "1.5.2",
+    "@xaendar/signals": "1.5.2"
   },
   "peerDependenciesMeta": {
     "@xaendar/compiler": {

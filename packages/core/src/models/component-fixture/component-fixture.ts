@@ -1,6 +1,6 @@
 import { keys } from '@xaendar/common';
+import type { Signal } from '@xaendar/reactivity';
 import type { Constructor, NoArgsVoidFunction } from '@xaendar/types';
-import type { Signal } from '../../signals/types/signal.type';
 import type { FixtureInputs } from '../../types/component-fixture/fixture-inputs.type';
 import type { WhenStableOptions } from '../../types/when-stable/when-stable-options.type';
 import { getDirective } from '../../utils/get-directive/get-directive.util';

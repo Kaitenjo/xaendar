@@ -1,5 +1,5 @@
-import { resource, type Resource, type ResourceOwner } from '@xaendar/core/signals';
 import { inject } from '@xaendar/di';
+import { resource, type Resource, type ResourceOwner } from '@xaendar/reactivity';
 import { HttpClient, SEND } from '../../models/http-client/http-client.model';
 import { HttpError } from '../../models/http-error/http-error.model';
 import type { HttpRequest } from '../../types/http-request.type';
@@ -15,7 +15,7 @@ import { readJson } from '../response/response.utils';
 const UNTRANSFERABLE = /* @__PURE__ */ new WeakSet<PreparedRequest>();
 
 /**
- * Creates a resource loading a request (see `resource()` of `@xaendar/core/signals`): sent again whenever the signals
+ * Creates a resource loading a request (see `resource()` of `@xaendar/reactivity`): sent again whenever the signals
  * `request` reads give another request (another method, URL, query, headers or body), the previous one aborted;
  * `undefined` loads nothing. The value is the JSON of the response, or what `parse` reads; a status out of 200-299 is an
  * `HttpError`, in `error()`.

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
+import type { ReadonlyResource, ResourceStatus } from '@xaendar/reactivity';
 import { describe, expect, it, vi } from 'vitest';
 import { BRANCH, CONTAINER_SLOTS, HEADER } from '../../costants';
-import type { ReadonlyResource, ResourceStatus } from '../../signals/types/resource.type';
 import type { AwaitBlock } from '../../types/await/await-block.type';
 import type { AwaitBranch } from '../../types/await/await-branch.type';
 import type { _Context } from '../../types/context.type';
@@ -21,7 +21,7 @@ vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importO
 } }));
 vi.mock('../report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
-const { _bindEffect } = await import('../../signals/effect/effect');
+const { _bindEffect } = await import('../../signals/binding/binding');
 const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT, mountNode, refresh, update } = await import('../context/context.util');
 const { _await, _selectAwaited } = await import('./await.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');

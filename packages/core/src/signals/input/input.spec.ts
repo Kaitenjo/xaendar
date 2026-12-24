@@ -1,5 +1,5 @@
+import { _NODE as NODE } from '@xaendar/reactivity';
 import { describe, expect, it, vi } from 'vitest';
-import { NODE } from '../node/node.symbol';
 import { INITIAL_VALUE, INPUT_SIGNAL_INSTANCE_SYMBOL, isInputSignal, TRANSFORM } from './input-instance.symbol';
 
 await vi.hoisted(async () => {

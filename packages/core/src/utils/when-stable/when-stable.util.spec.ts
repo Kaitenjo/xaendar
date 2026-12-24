@@ -6,11 +6,11 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { signal } = await import('../../signals/signal/signal');
-const { effect } = await import('../../signals/effect/effect');
+const { signal } = await import('@xaendar/reactivity');
+const { effect } = await import('@xaendar/reactivity');
 const { whenStable } = await import('./when-stable.util');
-const { resource } = await import('../../signals/resource/resource');
-const { testResources } = await import('../resource-testing/resource-testing.util');
+const { resource } = await import('@xaendar/reactivity');
+const { _testResources: testResources } = await import('@xaendar/reactivity');
 
 /**
  * Gives a promise with the functions settling it.

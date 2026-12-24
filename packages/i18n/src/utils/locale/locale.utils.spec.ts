@@ -93,7 +93,7 @@ describe('setLocale', () => {
   it('changes the locale, in its canonical case, which an effect reading it follows', async () => {
     vi.stubGlobal('navigator', undefined);
     const { locale, setLocale } = await load();
-    const { effect } = await import('@xaendar/core/signals');
+    const { effect } = await import('@xaendar/reactivity');
     const seen: string[] = [];
     const stop = effect(() => { seen.push(locale()); });
     await Promise.resolve();
@@ -164,8 +164,8 @@ describe('the locale of a page rendered on the server', () => {
 
   it('leaves it a signal: it gives its node, and a computed and an effect follow it', async () => {
     const { locale, setLocale } = await load();
-    const { computed, effect } = await import('@xaendar/core/signals');
-    const { NODE } = await import('../../../../core/src/signals/node/node.symbol');
+    const { computed, effect } = await import('@xaendar/reactivity');
+    const { _NODE: NODE } = await import('@xaendar/reactivity');
     await setLocale('de');
     const upper = computed(() => locale().toUpperCase());
     const seen = new Array<string>();

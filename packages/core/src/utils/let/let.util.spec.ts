@@ -11,7 +11,7 @@ await vi.hoisted(async () => {
 
 const { _let, _runLet } = await import('./let.util');
 const { _declare, _scope, clear, refresh, update } = await import('../context/context.util');
-const { _bindEffect, _bindSite } = await import('../../signals/effect/effect');
+const { _bindEffect, _bindSite } = await import('../../signals/binding/binding');
 const { signal } = await import('../../signals');
 
 const flush = () => new Promise<void>(resolve => setTimeout(resolve));

@@ -1,0 +1,53 @@
+import { resolve } from 'node:path';
+import { build, type Rolldown } from 'vite';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Bundles the given exports as the plugin of `@xaendar/build-tools` bundles an application, with the flags of the
+ * hydration and of the development defined as given, without comments, which may name what the code left out.
+ */
+async function bundle(exports: string[], hydration = false, dev = false): Promise<string> {
+  const entry = resolve(import.meta.dirname, 'public-api.ts');
+  const output = await build({
+    configFile: false,
+    logLevel: 'silent',
+    define: { __XAENDAR_HYDRATION__: String(hydration), __XAENDAR_DEV__: String(dev) },
+    resolve: { tsconfigPaths: true },
+    plugins: [{
+      name: 'entry',
+      resolveId: id => id === 'entry' ? '\0entry' : null,
+      load: id => id === '\0entry' ? `export { ${exports.join(', ')} } from '${entry}';` : null
+    }],
+    build: { write: false, minify: false, rolldownOptions: { input: 'entry', preserveEntrySignatures: 'strict', output: { comments: false } } }
+  }) as Rolldown.RolldownOutput;
+  return output.output.map(chunk => chunk.type === 'chunk' ? chunk.code : '').join('');
+}
+
+/**
+ * Tells which of the given names a bundle holds.
+ */
+function found(code: string, names: string[]): string[] {
+  return names.filter(name => code.includes(name));
+}
+
+describe('the bundle of @xaendar/reactivity', () => {
+  it('leaves the effects and the resources out of an application creating none', async () => {
+    const code = ['EffectNode', 'RESOURCE_PROTOTYPE', 'ResourceNode', 'COMPUTED_PROTOTYPE'];
+    expect(found(await bundle(['signal', 'untracked']), code)).toEqual([]);
+    expect(found(await bundle(['signal', 'computed', 'effect']), code)).toEqual(['EffectNode', 'COMPUTED_PROTOTYPE']);
+    expect(found(await bundle(['resource']), code)).toEqual(['EffectNode', 'RESOURCE_PROTOTYPE', 'ResourceNode']);
+  });
+
+  it('leaves the values a server loaded for the resources out of an application not rendered on one, and their rendering out of every browser', async () => {
+    const code = ['adoptResource', 'keyOf', '_serveResource', '_transferResource'];
+    expect(found(await bundle(['resource', '_setReactivityHost'], true), code)).toEqual(['adoptResource', 'keyOf']);
+    expect(found(await bundle(['resource', '_setReactivityHost']), code)).toEqual([]);
+    // Nor where no framework sets a host
+    expect(found(await bundle(['resource'], true), code)).toEqual([]);
+  });
+
+  it('holds nothing of the devtools in a build for production', async () => {
+    expect(await bundle(['effect'], true, true)).toContain('DEVTOOLS');
+    expect(await bundle(['effect'], true)).not.toContain('DEVTOOLS');
+  });
+});

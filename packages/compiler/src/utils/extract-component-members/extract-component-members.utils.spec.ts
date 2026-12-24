@@ -157,6 +157,21 @@ describe('extractComponentMembers', () => {
       expect(members).toEqual(['a', 'b', 'c']);
     });
 
+    it('detects the signals of @xaendar/reactivity, whose name a declaration file may hold', () => {
+      const members = setup(`
+        import { computed, effect, signal, Signal } from '@xaendar/reactivity';
+        class Cmp {
+          a = signal(0);
+          b = computed(() => 1);
+          c!: Signal<string>;
+          d!: import('@xaendar/reactivity').ReadonlySignal<number>;
+          e = effect(() => {});
+        }
+      `);
+
+      expect(members).toEqual(['a', 'b', 'c', 'd']);
+    });
+
     it('ignores the exports of the signals module that are neither signal functions nor signal types', () => {
       const members = setup(`
         import { effect, untracked, EffectOptions, QueryOptions, signal as createSignal, InputSignal as Input } from '@xaendar/core/signals';

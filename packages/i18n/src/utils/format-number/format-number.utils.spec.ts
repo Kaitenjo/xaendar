@@ -8,7 +8,7 @@ await vi.hoisted(async () => {
 const { formatNumber } = await import('./format-number.utils');
 const { CACHE_SIZE } = await import('../format-cache/format-cache.utils');
 const { setLocale } = await import('../locale/locale.utils');
-const { effect } = await import('@xaendar/core/signals');
+const { effect } = await import('@xaendar/reactivity');
 
 afterEach(() => {
   setLocale(undefined);

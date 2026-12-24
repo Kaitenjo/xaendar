@@ -1,3 +1,4 @@
+import { _NODE as NODE, untracked } from '@xaendar/reactivity';
 import type { SignalOptions } from '@xaendar/signals';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { ModelChange } from '../../types/model/model-change.type';
@@ -5,9 +6,7 @@ import type { ModelGetter } from '../../types/model/model-getter.type';
 import { INPUT_PROTOTYPE } from '../input/input';
 import { INITIAL_VALUE } from '../input/input-instance.symbol';
 import { assertPrivateContext, INPUT_SIGNAL_SET_SYMBOL } from '../input/input-set.symbol';
-import { NODE } from '../node/node.symbol';
 import type { ModelSignal } from '../types/model-signal.type';
-import { untracked } from '../untracked';
 import { MODEL_CHANGE, MODEL_HOST, MODEL_SIGNAL_INSTANCE_SYMBOL } from './model-instance.symbol';
 
 /**

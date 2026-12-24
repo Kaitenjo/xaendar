@@ -1,12 +1,9 @@
 import type { NoArgsVoidFunction } from '@xaendar/types';
-import { _RESOURCE_STATE_KEY } from '../../costants';
+import type { _ReactivityHost } from '../../types/reactivity-host.type';
 import type { _ResourceEntry, _ServerResource } from '../../types/server-resource.type';
-import { getActiveRuntime } from '../../utils/active-runtime/active-runtime.util';
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
-import { isHydrating } from '../../utils/hydrating-components/hydrating-components.util';
+import { getReactivityHost } from '../../utils/reactivity-host/reactivity-host.util';
 import { trackResourceRun } from '../../utils/resource-testing/resource-testing.util';
-import { waitForEntry } from '../../utils/stream-parts/stream-parts.util';
-import { _readPageTransferEntry, _readPageTransferState } from '../../utils/transfer-state/transfer-state.util';
 import { effect } from '../effect/effect';
 import { NODE } from '../node/node.symbol';
 import type { ReadonlyResource, Resource, ResourceLoader, ResourceOptions, ResourceOwner, ResourceStatus } from '../types/resource.type';
@@ -32,7 +29,7 @@ let ResourceClass: ReturnType<typeof defineResourceClass> | undefined;
  * readers depend on, a version set at each change, and holds the state of the resource in its fields.
  *
  * The class is defined by the first resource instead of at module level, since `Signal` is installed by `loadSignals()`:
- * the modules of `@xaendar/core` do not need it until they create a signal.
+ * the modules of the package do not need it until they create a signal.
  *
  * N.B. Deliberate, to save memory: a resource is one signal whatever it exposes (value, status, error), its fields read
  * after the signal, instead of one signal per field or a snapshot object per change. A reader of the value runs again
@@ -95,7 +92,7 @@ function defineResourceClass() {
     public live: boolean | undefined;
     /**
      * Disposes the effect of the resource ahead of its owner, set by {@link resource} once the effect is created (on the
-     * server, what the runtime gave: see `_ComponentRuntime.resource`).
+     * server, what the runtime gave: see `_ReactivityHost.resource`).
      */
     public dispose!: NoArgsVoidFunction;
 
@@ -321,7 +318,7 @@ export function resource<Value, Params>(params: () => Params | undefined, loader
   const node = new ResourceClass(params, loader as ResourceLoader<unknown, unknown>, options as ResourceOptions<unknown, unknown> | undefined);
   const owner = options?.owner;
   // On the server, where effects never run, the page starts the resources of a component and waits for them
-  const serve = owner && getActiveRuntime()?.resource;
+  const serve = owner && getReactivityHost()?.resource;
   if (serve) {
     node.dispose = serve(node, owner);
   } else {
@@ -433,49 +430,63 @@ function start(node: ResourceNode, params: unknown, first: boolean): PromiseLike
     return undefined;
   }
 
-  // Read directly: under the flag, so that an application not rendered on the server leaves the transfer state out. Only
-  // the first run, which nothing runs before: later params are not the ones the server rendered with
-  if (HYDRATION && first && node.options?.key !== undefined && adopt(node, params)) {
-    return undefined;
+  // Read directly: under the flag, so that an application not rendered on the server leaves the adoption out. Only the
+  // first run, which nothing runs before: later params are not the ones the server rendered with
+  if (HYDRATION && first && node.options?.owner && node.options.key !== undefined) {
+    const adoptResource = getReactivityHost()?.adoptResource;
+    if (adoptResource && adopt(node, params, adoptResource)) {
+      return undefined;
+    }
   }
 
   return load(node, params, 'loading');
 }
 
 /**
- * Starts a resource from the value the server rendered it with, if its owner is a component hydrating what the server
- * rendered and the page holds a value under its key. The entry stays: every component hydrating with that key reads it,
- * however late its trigger fires, while a resource of a component created in the browser (another page of the
- * application, a component the HTML of the server did not hold) or after its hydration loads its own.
+ * Starts a resource from the value a server loaded for it, which the host gives (see `_ReactivityHost.adoptResource`). One
+ * still to come makes the resource wait for it as it waits for its loader: superseded by new params, `reload()`, `set()` or
+ * its disposal, and loading by itself when it does not come.
  *
- * @param node - The node of the resource, holding a `key`.
+ * @param node - The node of the resource, holding a `key` and an owner.
  * @param params - The params.
- * @returns Whether the page held a value for it.
+ * @param adoptResource - Gives the value.
+ * @returns Whether the host gave a value, or waits for one.
  */
-function adopt(node: ResourceNode, params: unknown): boolean {
-  // The key is computed only for a page holding values: neither on the server nor in a page it did not render
-  if (!isHydrating(node.options!.owner) || _readPageTransferState(_RESOURCE_STATE_KEY) === undefined) {
-    return false;
-  }
-
-  const key = keyOf(node.options!.key!, params);
-  const entry = key === undefined ? undefined : _readPageTransferEntry(_RESOURCE_STATE_KEY, key) as _ResourceEntry | undefined;
+function adopt(node: ResourceNode, params: unknown, adoptResource: NonNullable<_ReactivityHost['adoptResource']>): boolean {
+  let controller: AbortController | undefined;
+  const { owner, key } = node.options!;
+  const entry = adoptResource(owner!, () => keyOf(key!, params), arrived => {
+    if (node.controller === controller) {
+      node.controller = undefined;
+      // Untracked: told by an event of the page, but the readers of the resource may run at once
+      Signal.subtle.untrack(() => arrived ? take(node, params, arrived) : load(node, params, 'loading'));
+    }
+  });
   if (!entry) {
     return false;
   }
 
-  return entry.length ? take(node, params, entry) : waitForServer(node, params, key!);
+  if (entry === 'pending') {
+    node.controller = controller = new AbortController();
+    node.loaded = params;
+    node.status = 'loading';
+    node.interrupted = 'idle';
+    node.set(undefined);
+  } else {
+    take(node, params, entry);
+  }
+
+  return true;
 }
 
 /**
- * Gives a resource what the server transferred for its params.
+ * Gives a resource what the server loaded for its params.
  *
  * @param node - The node of the resource.
  * @param params - The params.
  * @param entry - The value, and the message of the error when it ended in `error`.
- * @returns `true`.
  */
-function take(node: ResourceNode, params: unknown, entry: _ResourceEntry): true {
+function take(node: ResourceNode, params: unknown, entry: _ResourceEntry): void {
   node.loaded = params;
   node.value = entry[0];
   if (entry.length > 1) {
@@ -486,42 +497,11 @@ function take(node: ResourceNode, params: unknown, entry: _ResourceEntry): true 
   }
 
   node.set(undefined);
-  return true;
-}
-
-/**
- * Makes a resource wait for the value the server still loads, which a later part of a streamed page holds, as it waits
- * for its loader: superseded by new params, `reload()`, `set()` or its disposal, and loading by itself when the page ends
- * without the value.
- *
- * @param node - The node of the resource.
- * @param params - The params.
- * @param key - Its key.
- * @returns Whether the value may arrive: `false` once the page is read.
- */
-function waitForServer(node: ResourceNode, params: unknown, key: string): boolean {
-  const controller = new AbortController();
-  const waiting = waitForEntry(key, entry => {
-    if (node.controller === controller) {
-      node.controller = undefined;
-      // Untracked: told by an event of the page, but the readers of the resource may run at once
-      Signal.subtle.untrack(() => entry ? take(node, params, entry) : load(node, params, 'loading'));
-    }
-  });
-  if (waiting) {
-    node.controller = controller;
-    node.loaded = params;
-    node.status = 'loading';
-    node.interrupted = 'idle';
-    node.set(undefined);
-  }
-
-  return waiting;
 }
 
 /**
  * Starts a resource on the server, as its first run in a browser does: reads its params once and calls its loader,
- * untracked. Called by `@xaendar/ssr` on the resources its runtime takes (see `_ComponentRuntime.resource`); a module
+ * untracked. Called by `@xaendar/ssr` on the resources its runtime takes (see `_ReactivityHost.resource`); a module
  * function, never a method of the node, so that a browser bundle leaves it out.
  *
  * @param resource - The resource, as the runtime received it.
@@ -554,7 +534,7 @@ export function _streamedKeyOf(resource: _ServerResource): string | undefined {
 }
 
 /**
- * Gives a resource a template reads as the runtime of the server received it (see `_ComponentRuntime.resource`).
+ * Gives a resource a template reads as the runtime of the server received it (see `_ReactivityHost.resource`).
  *
  * @param resource - The resource.
  * @returns The one the runtime received.

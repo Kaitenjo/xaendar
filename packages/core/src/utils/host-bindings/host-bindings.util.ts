@@ -2,9 +2,9 @@ import { DIRECTIVE_ORDER, INTERNAL_BIND_HOST_ATTRIBUTES, INTERNAL_BIND_HOST_LIST
 import { HostAttributeRun } from '../../models/host-attribute-run/host-attribute-run';
 import { HostListenerRun } from '../../models/host-listener-run/host-listener-run';
 import { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
-import { SharedHostListener } from '../../models/shared-host-listener/shared-host-listener';
 import { SharedHostListenerRun } from '../../models/shared-host-listener-run/shared-host-listener-run';
-import { _bindEffect } from '../../signals/effect/effect';
+import { SharedHostListener } from '../../models/shared-host-listener/shared-host-listener';
+import { _bindEffect } from '../../signals/binding/binding';
 import type { _Context } from '../../types/context.type';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { HostAttributeBinding } from '../../types/host/host-attribute-binding.type';

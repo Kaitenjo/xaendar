@@ -59,6 +59,10 @@ type SymbolView = {
    */
   readonly importStatement: string;
   /**
+   * The link to the guide of the other package exporting the symbol, empty when there is none.
+   */
+  readonly alsoFromHref: string;
+  /**
    * The summary of the symbol.
    */
   readonly summary: string;
@@ -142,6 +146,7 @@ export class ReferenceApiSymbolPage extends PageElement {
         kind: 'type',
         signature: '',
         importStatement: '',
+        alsoFromHref: '',
         summary: '',
         description: '',
         groups: [],
@@ -161,6 +166,7 @@ export class ReferenceApiSymbolPage extends PageElement {
       kind: symbol.kind,
       signature: symbol.signature,
       importStatement: this._importStatement(entry),
+      alsoFromHref: symbol.alsoFrom ? this.router.href(symbol.alsoFrom) : '',
       summary: texts?.summary ?? '',
       description: texts?.description ?? '',
       groups: this._groupsOf(symbol.members, texts),

@@ -1,5 +1,5 @@
+import { _testResources as testResources } from '@xaendar/reactivity';
 import { setDeferBlockBehavior } from '../utils/defer-testing/defer-testing.util';
-import { testResources } from '../utils/resource-testing/resource-testing.util';
 
 export type { ComponentFixture } from '../models/component-fixture/component-fixture';
 export type { FixtureInputs } from '../types/component-fixture/fixture-inputs.type';

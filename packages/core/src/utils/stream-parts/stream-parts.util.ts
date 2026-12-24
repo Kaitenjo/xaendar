@@ -1,6 +1,6 @@
+import type { _ResourceEntry } from '@xaendar/reactivity';
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { _RESOURCE_STATE_KEY, _SERVER_STYLE_ATTRIBUTE, _STREAM_EVENT, _STREAM_PART_ATTRIBUTE } from '../../costants';
-import type { _ResourceEntry } from '../../types/server-resource.type';
 import type { StreamPart } from '../../types/stream-part.type';
 import type { _StreamSwap } from '../../types/stream-swap.type';
 import { blockAnchor, blockParent } from '../context/context.util';

@@ -196,6 +196,14 @@ describe.each(API.map(apiPackage => [apiPackage.name, apiPackage] as const))('AP
   });
 });
 
+describe('the symbols of @xaendar/reactivity', () => {
+  it('are the ones of @xaendar/core/signals told to come from it too', () => {
+    const exported = exportsOf(`${findRepositoryRoot()}/packages/reactivity/src/public-api.ts`).filter(name => !name.startsWith('_'));
+    const { symbols } = API.find(({ name }) => name === '@xaendar/core/signals')!;
+    expect(symbols.filter(symbol => symbol.alsoFrom).map(symbol => symbol.name).sort()).toEqual(exported.sort());
+  });
+});
+
 describe('links to the API reference', () => {
   const root = findRepositoryRoot();
   const paths = new Set(API.flatMap(apiPackage => apiPackage.symbols.map(symbol => symbolPath(apiPackage.name, symbol.name))));

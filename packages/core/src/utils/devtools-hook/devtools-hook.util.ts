@@ -1,14 +1,12 @@
+import { _DEVTOOLS } from '@xaendar/reactivity';
 import type { DevtoolsHook } from '../../types/devtools/devtools-hook.type';
-import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
- * What the devtools listen to: the object they gave the page before the application, whose members they set and remove
- * as they need them, empty in a page without devtools. The runtime reads it only under `DEV_MODE`, so that a build for
- * production holds neither the object nor the calls.
+ * What the devtools listen to: the object they gave the page before the application, which `@xaendar/reactivity` reads for
+ * the runs of the effects, whose other members the runtime calls. It reads them only under `DEV_MODE`, so that a build
+ * for production holds neither the object nor the calls.
  *
- * N.B. Deliberate: an object whose members are read where the runtime calls them, never a function called at each run
- * of an effect: with the devtools closed an application in development pays a read of a property. It is read from the
- * page, not set through an import: the devtools start before the application, whose `loadSignals()` this package needs
- * to be evaluated.
+ * N.B. Deliberate: the same object, not one read again: without devtools each would be another empty one, and a listener
+ * set on it would hear only half of the application.
  */
-export const DEVTOOLS: DevtoolsHook = (DEV_MODE && (globalThis as { __XAENDAR_DEVTOOLS__?: { hook: DevtoolsHook } }).__XAENDAR_DEVTOOLS__?.hook) || {};
+export const DEVTOOLS: DevtoolsHook = _DEVTOOLS as DevtoolsHook;

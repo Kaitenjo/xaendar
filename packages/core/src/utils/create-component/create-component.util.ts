@@ -1,30 +1,30 @@
 import { keys } from '@xaendar/common';
+import { untracked } from '@xaendar/reactivity';
 import type { Constructor, Function, NoArgsFunction } from '@xaendar/types';
 import { HEADER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
-import { untracked } from '../../signals/untracked';
 import type { _Context } from '../../types/context.type';
 import { BindableEvents } from '../../types/create-component/bindable-events.type';
 import { BindableProperties } from '../../types/create-component/bindable-properties.type';
 import { BindingGroup } from '../../types/create-component/binding-group.type';
 import type { Bindings } from '../../types/create-component/bindings.type';
 import type { ComponentRef } from '../../types/create-component/component-ref.type';
-import type { CreateComponentOptions } from '../../types/create-component/create-component-options.type';
 import type { CreateComponentOptionsWithOptionalTarget } from '../../types/create-component/create-component-options-with-optional-target.type';
+import type { CreateComponentOptions } from '../../types/create-component/create-component-options.type';
 import type { ExposableBindings } from '../../types/create-component/exposable-bindings.type';
 import type { ExposedEventListener } from '../../types/create-component/exposed-event-listener.type';
 import type { ScopeHolder } from '../../types/scope-holder.type';
 import type { TemplateHandler } from '../../types/template-handler.type';
 import { _scope, addOwnCleanup, clear, ELEMENT_LAYOUT, removeCleanup } from '../context/context.util';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { getExtendedTagName, getSelector } from '../get-selector/get-selector.util';
 import { resolveHostDirectives } from '../host-directive-hooks/host-directive-hooks.util';
 import { _toPropertyName } from '../input-names/input-names.util';
-import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput, _updateInput, _updateExposedInput } from '../render-element/render-element.util';
+import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput, _updateExposedInput, _updateInput } from '../render-element/render-element.util';
 import { _assertRequiredInputs } from '../required-inputs/required-inputs.util';
 import { isCollected, resumeTryScope, suspendTryScope } from '../try-scope/try-scope.util';
-import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
  * What binds the inputs of a component `createComponent` creates, for the error of a required input left out.

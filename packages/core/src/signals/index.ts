@@ -1,7 +1,6 @@
-export * from './computed/computed';
-export * from './effect/effect';
-// N.B. Named: the prototype of the resources, which the devtools tell them from, is no public API
-export { _serveResource, _streamedKeyOf, _toServerResource, _transferResource, resource } from './resource/resource';
-export * from './signal/signal';
-export * from './types';
-export * from './untracked';
+export * from './binding/binding';
+export type * from './types';
+// N.B. Named: what `@xaendar/reactivity` gives the packages of Xaendar only (`_createEffect`, `_setReactivityHost`…) is no
+// part of this entry point
+export { computed, effect, resource, signal, untracked } from '@xaendar/reactivity';
+export type { Computed, EffectOptions, ReadonlyResource, ReadonlySignal, Resource, ResourceLoader, ResourceLoaderContext, ResourceOptions, ResourceOwner, ResourceStatus, Signal, WritableComputed } from '@xaendar/reactivity';

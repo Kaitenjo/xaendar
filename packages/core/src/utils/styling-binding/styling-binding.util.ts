@@ -1,6 +1,6 @@
 import { COMPONENT } from '../../costants';
 import { CustomElement } from '../../models/custom-element/custom-element';
-import { _bindSite } from '../../signals/effect/effect';
+import { _bindSite } from '../../signals/binding/binding';
 import type { BindingHost } from '../../types/binding-host.type';
 import type { _Context } from '../../types/context.type';
 import type { ElementSources } from '../../types/element-sources.type';

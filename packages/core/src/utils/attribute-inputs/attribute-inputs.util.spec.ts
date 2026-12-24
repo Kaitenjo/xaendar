@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
+import { signal } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import { describe, expect, it, vi } from 'vitest';
 import { COMPONENT, INTERNAL_ATTRIBUTE_INPUTS } from '../../costants';
 import { input } from '../../signals/input/input';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
-import { signal } from '../../signals/signal/signal';
 import type { InputSignal } from '../../signals/types/input-signal.type';
 import type { _Context } from '../../types/context.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';

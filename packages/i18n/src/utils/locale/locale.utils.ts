@@ -1,4 +1,4 @@
-import { computed, signal, type Computed } from '@xaendar/core/signals';
+import { computed, signal, type Computed } from '@xaendar/reactivity';
 import type { LocaleProject } from '../../types/locale-project.type';
 import { SERVER } from '../build-flags/build-flags.utils';
 

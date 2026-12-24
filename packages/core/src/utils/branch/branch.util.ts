@@ -1,8 +1,8 @@
+import type { _EffectCallback as EffectCallback } from '@xaendar/reactivity';
 import { BRANCH, CONTENT, POSITION } from '../../costants';
-import { _bindSite } from '../../signals/effect/effect';
+import { _bindSite } from '../../signals/binding/binding';
 import type { BindingSite } from '../../types/binding-site.type';
 import type { _Context } from '../../types/context.type';
-import type { EffectCallback } from '../../types/effect-callback.type';
 import type { Branch } from '../../types/if/branch.type';
 import type { Branches } from '../../types/if/branches.type';
 import type { InlineBranch } from '../../types/inline-branch.type';

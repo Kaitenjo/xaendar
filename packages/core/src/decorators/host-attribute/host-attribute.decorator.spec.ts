@@ -1,8 +1,8 @@
 import { parseStyleDeclarations } from '@xaendar/internals';
+import type { Signal } from '@xaendar/reactivity';
 import { describe, expect, it, vi } from 'vitest';
 import { INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
-import type { Signal } from '../../signals/types/signal.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { HostAttribute } from './host-attribute.decorator';
 

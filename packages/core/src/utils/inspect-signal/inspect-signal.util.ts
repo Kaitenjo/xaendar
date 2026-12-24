@@ -1,12 +1,8 @@
-import { NODE } from '../../signals/node/node.symbol';
-import { computed } from '../../signals/computed/computed';
+import { computed, _NODE as NODE, _RESOURCE_PROTOTYPE as RESOURCE_PROTOTYPE, signal, untracked } from '@xaendar/reactivity';
 import { INPUT_SIGNAL_INSTANCE_SYMBOL } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import { MODEL_SIGNAL_INSTANCE_SYMBOL } from '../../signals/model/model-instance.symbol';
 import { asQuerySignal } from '../../signals/query/query';
-import { RESOURCE_PROTOTYPE } from '../../signals/resource/resource';
-import { signal } from '../../signals/signal/signal';
-import { untracked } from '../../signals/untracked';
 import type { SignalKind } from '../../types/devtools/signal-kind.type';
 
 /**

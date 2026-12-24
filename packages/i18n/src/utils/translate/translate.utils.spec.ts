@@ -72,8 +72,8 @@ describe.each(['_translate', '_translateExact'] as const)('%s', helper => {
   it('follows the locale, reading the signal once', async () => {
     const translate = (await load({ hello: 'Ciao' }))[helper];
     const { chooseLocale } = await import('../locale/locale.utils');
-    const { computed } = await import('@xaendar/core/signals');
-    const { NODE } = await import('../../../../core/src/signals/node/node.symbol');
+    const { computed } = await import('@xaendar/reactivity');
+    const { _NODE: NODE } = await import('@xaendar/reactivity');
     const text = computed(() => translate('hello', 'Hello'));
 
     expect(text()).toBe('Ciao');
