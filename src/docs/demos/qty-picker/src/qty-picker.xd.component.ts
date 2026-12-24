@@ -1,6 +1,4 @@
-import type { Output } from '@xaendar/core';
-import { CustomElement, Event, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomElement, Event, Property, WebComponent, type InputSignal, type Output } from '@xaendar/core';
 
 /**
  * The Xaendar component every demo application of this page embeds. It is written for a foreign host and is
@@ -31,6 +29,6 @@ export class QtyPickerComponent extends CustomElement {
    * @param delta - The change.
    */
   public step(delta: number): void {
-    this.changed.emit(Math.max(0, this.value() + delta));
+    this.changed.dispatch(Math.max(0, this.value() + delta));
   }
 }

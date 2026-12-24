@@ -7,9 +7,9 @@ with an iframe. They are not part of the documentation site: each one is its own
 - `qty-picker` is the Xaendar component they all embed, built with Vite in library mode into one ES module with
   the Xaendar runtime bundled in. Every application depends on it through a `file:` link and needs no Xaendar
   dependency of its own: this is the "separate bundle" path the page describes.
-  It is built with the packages published on npm, at the version of its lockfile, not with the sources of this
-  repository: it imports `InputSignal` from `@xaendar/core/signals`, which later versions no longer have. When its
-  lockfile moves to one of them, import the type from `@xaendar/core`.
+  It is the one exception to the line above: it is built by the CLI from the sources of the packages of this
+  repository (the aliases of its `vite.config.ts`, the `paths` of its `tsconfig.json`), so it needs the root's
+  `npm ci` and always shows the version being released, never the one of a lockfile.
 - Every other folder is an application. Each builds into `../public/demos/<name>/`, which is **generated and
   not committed** (`.gitignore`): only the sources in this folder are. Build them once after a clone, and
   again whenever you change one — otherwise the frames of the page stay empty, and `npm start` and

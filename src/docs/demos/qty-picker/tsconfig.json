@@ -14,10 +14,20 @@
     "isolatedModules": true,
     "moduleDetection": "force",
     "strict": true,
-    "noEmit": true
+    "noEmit": true,
+    "skipLibCheck": true,
+    "paths": {
+      "@xaendar/common": ["../../../../packages/common/src/public-api"],
+      "@xaendar/core": ["../../../../packages/core/src/public-api"],
+      "@xaendar/internals": ["../../../../packages/internals/src/public-api"],
+      "@xaendar/reactivity": ["../../../../packages/reactivity/src/public-api"],
+      "@xaendar/signals": ["../../../../packages/signals/src/public-api"],
+      "@xaendar/types": ["../../../../packages/types/src/public-api"]
+    }
   },
   "include": [
     "src/**/*.ts",
-    "node_modules/@xaendar/core/globals.d.ts"
+    "../../../../packages/core/src/globals.d.ts",
+    "../../../../packages/core/src/window.d.ts"
   ]
 }
