@@ -71,7 +71,7 @@ public readonly rows = virtualRows(() => this.users(), { size: 40 });
 
 - `virtualRows(items, options)`: in the component, never in the template (a `#ref` is the element, not the directive). `rows` is passed uncalled to the directive, called in the `@for`.
 - Options: `size` (px, the gap after the row included: exact, or expected with `measure`), `measure: true` (rows of different heights, measured as they are shown), `track` (with `measure`, the key of the `@for` when items are replaced by new objects), `overscan` (5), `initial` (20: the rows of the server).
-- `rows.start()`, `rows.total()`, `rows.scrollTo(index, { block?: 'start' | 'center' | 'end' | 'nearest', behavior? })`: also right after adding an item; with `measure` it always jumps.
+- `rows.start()`, `rows.total()`, `rows.scrollTo(index, { block?: 'start' | 'center' | 'end' | 'nearest', behavior? })`: also right after adding an item; with `measure` it always jumps, and the row stays in its place while the rows around it change height, until the user scrolls (a chat stays at its last message).
 - On the element holding the rows (`<ul>`, `<tbody>`, `<div>`), one element per row and nothing else inside. It scrolls by itself, or the nearest scrolling element around it does, or the page. One column, vertical. Its `::before` and `::after` are taken.
 - Do not combine with `enter`/`leave`/`move` of `@@animation` on the rows (they run at each scroll). The search of the browser does not find the rows out of view. Below a few hundred rows prefer CSS alone: `content-visibility: auto; contain-intrinsic-size: auto 40px`.
 

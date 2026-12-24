@@ -18,7 +18,7 @@ const destroyed = new Array<string>();
 /**
  * A dialog answering with a boolean.
  */
-@WebComponent({ selector: 'test-confirm' })
+@WebComponent({ selector: 'test-confirm', templateUrl: './x.html' })
 class ConfirmComponent extends CustomElement {
   @Property('')
   public accessor heading!: InputSignal<string>;
@@ -33,7 +33,7 @@ class ConfirmComponent extends CustomElement {
 /**
  * A component without an answer, opening dialogs.
  */
-@WebComponent({ selector: 'test-owner' })
+@WebComponent({ selector: 'test-owner', templateUrl: './x.html' })
 class OwnerComponent extends CustomElement { }
 
 /**

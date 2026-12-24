@@ -329,6 +329,44 @@ describe('RowsViewport', () => {
     expect(shown()).not.toContain(600);
   });
 
+  it('keeps the row scrolled to in its place as the rows change height, until the user scrolls or the items change', async () => {
+    const { heights, items, placeOf, scroll, state, viewport, window } = await setup({ measure: true, overscan: 2 });
+    window.scrollTo(999, { block: 'end' });
+    await settle();
+    expect(placeOf(999)).toBe(90);
+
+    // An image loaded, the last row included, then a keyboard taking half of the view
+    heights.set(997, 60);
+    heights.set(999, 40);
+    await resize();
+    expect(placeOf(999)).toBe(60);
+    await frame();
+    expect(placeOf(999)).toBe(60);
+    state.height = 50;
+    await resize();
+    expect(placeOf(999)).toBe(10);
+    await frame();
+    state.height = 100;
+    dispatchEvent(new Event('resize'));
+    await settle();
+    expect(placeOf(999)).toBe(60);
+
+    // Another item at its index: the rows in view stay, not the index
+    items.set([-1, ...items()]);
+    viewport.follow(window as unknown as VirtualWindowType);
+    await settle();
+    expect(placeOf(999)).toBe(60);
+
+    window.scrollTo(1000, { block: 'end' });
+    await settle();
+    await scroll(state.scrollTop - 30);
+    const place = placeOf(996)!;
+    heights.set(999, 80);
+    await resize();
+    await frame();
+    expect(placeOf(996)).toBe(place);
+  });
+
   it('scrolls to an item added just before, and to a row asked for before the list is shown', async () => {
     const { items, placeOf, scroll, state, viewport, window } = await setup();
     items.set([...items(), 1000]);

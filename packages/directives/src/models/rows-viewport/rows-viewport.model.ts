@@ -15,6 +15,22 @@ type Anchor = {
 };
 
 /**
+ * The row a list was asked to scroll to.
+ */
+type RowTarget = {
+  readonly index: number;
+  readonly options: RowScrollOptions;
+  /**
+   * What identifies the item the list was scrolled to.
+   */
+  key?: unknown;
+  /**
+   * The scroll the row was reached at, `undefined` until it is.
+   */
+  top?: number;
+};
+
+/**
  * Follows the scroll of a long list, rendering the rows in view (see `VirtualRowsDirective`), and keeps them where they
  * are when what is above them changes: the heights measured of rows shown for the first time, items added or removed.
  *
@@ -71,9 +87,10 @@ export class RowsViewport implements RowScroller {
    */
   private _anchor?: Anchor | undefined;
   /**
-   * The row to scroll to: with `measure`, again until the rows around it are measured, which move it.
+   * The row scrolled to: with `measure` it is kept where it was brought until the user scrolls, while the rows around it
+   * are measured or change height, as the images of a chat do once loaded.
    */
-  private _target?: [index: number, options: RowScrollOptions] | undefined;
+  private _target?: RowTarget | undefined;
 
   /**
    * Creates what follows a list, which waits for its rows ({@link follow}).
@@ -135,8 +152,15 @@ export class RowsViewport implements RowScroller {
 
   /**
    * Renders the rows in view as the list scrolls, or as the window changes size.
+   *
+   * @param event - The event, a `scroll` or a `resize`.
    */
-  public handleEvent(): void {
+  public handleEvent({ type }: Event): void {
+    // Not a scroll of its own: the user goes elsewhere
+    if (type === 'scroll' && this._target && this._target.top !== this._scroller!.scrollTop) {
+      this._target = undefined;
+    }
+
     this._update();
   }
 
@@ -147,7 +171,7 @@ export class RowsViewport implements RowScroller {
    * @param options - Where the row is brought and how.
    */
   public scrollTo(index: number, options: RowScrollOptions): void {
-    this._target = [index, options];
+    this._target = { index, options };
     this.refresh();
   }
 
@@ -178,14 +202,20 @@ export class RowsViewport implements RowScroller {
    * Measures the rows again as the view or a row changes size, and renders the ones in view in the next frame.
    *
    * N.B. Deliberate: rows rendered here, while the browser tells the changes of size, would be told late, with an error
-   * (`ResizeObserver loop completed with undelivered notifications`). The rows in view keep their place at once.
+   * (`ResizeObserver loop completed with undelivered notifications`). The rows in view keep their place at once, and so
+   * does the one scrolled to.
    */
   private _resize(): void {
     if (this._scroller) {
       this._readInset();
-      if (this._measure() || this._readHeight() !== this._height) {
+      const height = this._readHeight();
+      if (this._measure() || height !== this._height) {
         this._stale = true;
         this._requestFrame();
+        if (height && this._target?.top !== undefined) {
+          this._height = height;
+          this._aim(this._window!);
+        }
       }
     }
   }
@@ -201,12 +231,7 @@ export class RowsViewport implements RowScroller {
       return;
     }
 
-    if (this._target) {
-      this._scrollToRow(window, ...this._target);
-      if (!window.measure) {
-        this._target = undefined;
-      }
-    } else {
+    if (!this._aim(window)) {
       this._keepAnchor(window);
     }
 
@@ -217,8 +242,6 @@ export class RowsViewport implements RowScroller {
     const focused = this._focused();
     if (window.show(first, last)) {
       queueMicrotask(() => this._rendered(focused));
-    } else {
-      this._target = undefined;
     }
   }
 
@@ -246,12 +269,8 @@ export class RowsViewport implements RowScroller {
       this._element.focus({ preventScroll: true });
     }
 
-    if (this._scroller) {
-      if (this._measure()) {
-        this._update();
-      } else {
-        this._target = undefined;
-      }
+    if (this._scroller && this._measure()) {
+      this._update();
     }
   }
 
@@ -285,7 +304,7 @@ export class RowsViewport implements RowScroller {
       }
     }
 
-    // A row to scroll to is scrolled to again by the refresh
+    // The row scrolled to is brought to its place again by what called this
     if (changed && !this._target && scrolled > 0) {
       this._scrollBy(window.offsetOf(kept) - offset);
     }
@@ -355,14 +374,42 @@ export class RowsViewport implements RowScroller {
   }
 
   /**
+   * Brings the row scrolled to where it was asked for, if any, unless the items changed under it.
+   *
+   * @param window - The part of the list rendered.
+   * @returns `true` when there is one.
+   */
+  private _aim(window: VirtualWindow): boolean {
+    const target = this._target;
+    if (!target) {
+      return false;
+    }
+
+    const index = Math.max(0, Math.min(target.index, window.items().length - 1));
+    const key = window.keyOf(index);
+    const aimed = target.top === undefined || target.key === key;
+    if (aimed) {
+      this._scrollToRow(window, index, target.options);
+      target.key = key;
+      target.top = this._scroller!.scrollTop;
+    }
+
+    // Exact heights leave nothing to bring it back from
+    if (!aimed || !window.measure) {
+      this._target = undefined;
+    }
+
+    return aimed;
+  }
+
+  /**
    * Brings a row to an edge of the view.
    *
    * @param window - The part of the list rendered.
-   * @param index - The index of the item.
+   * @param row - The index of the item.
    * @param options - Where the row is brought and how.
    */
-  private _scrollToRow(window: VirtualWindow, index: number, { block = 'start', behavior }: RowScrollOptions): void {
-    const row = Math.max(0, Math.min(index, window.items().length - 1));
+  private _scrollToRow(window: VirtualWindow, row: number, { block = 'start', behavior }: RowScrollOptions): void {
     const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(this._scroller!);
     const scrolled = this._scrolled();
     const toStart = window.offsetOf(row) - scrolled - (Number.parseFloat(scrollPaddingTop) || 0);
