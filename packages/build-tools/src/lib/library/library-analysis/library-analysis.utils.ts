@@ -22,7 +22,7 @@ const SERVER_FOLDER = 'server';
 
 /**
  * The paths of the `exports` of the package of a library the build gives to files of its own, which a secondary entry
- * cannot take.
+ * cannot take. `./angular` is one too with the wrappers for Angular.
  */
 const RESERVED_PATHS: ReadonlySet<string> = new Set(['./jsx', './vue', './package.json', './custom-elements.json', './xaendar-manifest.json']);
 
@@ -149,7 +149,8 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
  * @param modules - The modules declaring a component or a directive, mapped to their name.
  * @returns The secondary entries, by the path of the `exports` of the package they take.
  * @throws If a secondary entry takes the path of the module of a component or of a directive, or one the package gives
- *   to a file of its own (`./jsx`, `./vue`, `./package.json`, the manifests), if its module is missing or is
+ *   to a file of its own (`./jsx`, `./vue`, `./angular`, `./package.json`, the
+ *   manifests), if its module is missing or is
  *   not a file of the program, or is outside of the folder of the entry, or, when the library renders on the server, in
  *   its folder `server`, which the build for the server empties.
  */
@@ -164,8 +165,9 @@ function collectSecondaryEntries(library: WorkspaceLibrary, program: Program, ba
   for (let i = 0; i < paths.length; i++) {
     const path = paths[i];
     const fileName = library.entries[path];
-    if (RESERVED_PATHS.has(path) || modulePaths.has(path)) {
-      throw new Error(`The secondary entry ${path} of ${library.name} takes the path of the exports its package gives to ${RESERVED_PATHS.has(path) ? 'a file the build writes' : 'the module of a component or of a directive'}: choose another path.`);
+    const isReserved = RESERVED_PATHS.has(path) || (path === './angular' && library.wrappers?.includes('angular'));
+    if (isReserved || modulePaths.has(path)) {
+      throw new Error(`The secondary entry ${path} of ${library.name} takes the path of the exports its package gives to ${isReserved ? 'a file the build writes' : 'the module of a component or of a directive'}: choose another path.`);
     }
 
     const sourceFile = program.getSourceFile(fileName);

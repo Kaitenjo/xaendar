@@ -44,6 +44,12 @@ vi.mock('../library-custom-elements/library-custom-elements.utils', () => ({
   createCustomElementsManifest: vi.fn()
 }));
 
+vi.mock('../library-wrappers/library-wrappers.utils', () => ({
+  addWrappersToPackageJson: vi.fn(),
+  collectElementWrappers: vi.fn(),
+  writeLibraryWrappers: vi.fn()
+}));
+
 vi.mock('../library-declarations/library-declarations.utils', () => ({
   checkLibraryDeclarations: vi.fn(),
   emitLibraryDeclarations: vi.fn()
@@ -72,6 +78,7 @@ import { createCustomElementsManifest } from '../library-custom-elements/library
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
+import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers } from '../library-wrappers/library-wrappers.utils';
 import { buildLibrary } from './build-library';
 
 /**
@@ -207,6 +214,27 @@ describe('buildLibrary()', () => {
     vi.mocked(writeFile).mockClear();
     await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
     expect(vi.mocked(writeFile).mock.calls.map(([path]) => path)).not.toContain(`${OUT_DIR}/custom-elements.json`);
+  });
+
+  it('writes the wrappers of its elements for the frameworks the library lists', async () => {
+    const elements = [{ selector: 'ui-card', local: 'Card', className: 'Card', module: 'card/card', type: 'Card' }];
+    const manifest = { schemaVersion: '2.1.0' as const, modules: [] };
+    const options = { name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' };
+    vi.mocked(collectLibraryElements).mockReturnValueOnce(elements).mockReturnValueOnce(undefined).mockReturnValueOnce(elements);
+    vi.mocked(createCustomElementsManifest).mockReturnValueOnce(manifest).mockReturnValueOnce(undefined).mockReturnValueOnce(manifest);
+    vi.mocked(collectElementWrappers).mockReturnValueOnce([]);
+
+    await buildLibrary({ ...options, wrappers: ['vue'] });
+    expect(collectElementWrappers).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, manifest);
+    expect(writeLibraryWrappers).toHaveBeenCalledExactlyOnceWith(OUT_DIR, [], ['vue']);
+    expect(addWrappersToPackageJson).toHaveBeenCalledExactlyOnceWith(vi.mocked(createLibraryPackageJson).mock.results.at(-1)!.value, [], ['vue']);
+    // They load the signals
+    expect(vi.mocked(createLibraryPackageJson).mock.lastCall![4]).toContain('@xaendar/signals');
+
+    // No element to wrap, no framework
+    await buildLibrary({ ...options, wrappers: ['vue'] });
+    await buildLibrary({ ...options, wrappers: [] });
+    expect(writeLibraryWrappers).toHaveBeenCalledOnce();
   });
 
   it('writes the declarations typing its elements when the library defines some', async () => {

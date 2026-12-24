@@ -31,6 +31,106 @@ export default defineConfig({
 };
 
 /**
+ * The snippet `xaendar.json` of a workspace whose library is built with its wrappers, shown by the page
+ * tools/integrations.
+ */
+export const INTEGRATIONS_WRAPPERS_CONFIG: SourceFile = {
+  name: 'xaendar.json',
+  lang: 'json',
+  code: `{
+  "name": "ui",
+  "libs": {
+    "@acme/ui": {
+      "root": "libraries/ui",
+      "wrappers": ["angular", "vue"]
+    }
+  }
+}`
+};
+
+/**
+ * The snippet `profile.component.ts` of an Angular application using the wrappers of a library, shown by the page
+ * tools/integrations.
+ */
+export const INTEGRATIONS_ANGULAR_WRAPPERS: SourceFile = {
+  name: 'profile.component.ts',
+  lang: 'ts',
+  code: `import { UiCard, UiInput } from '@acme/ui/angular';
+import { Component, signal } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+
+@Component({
+  selector: 'app-profile',
+  imports: [ReactiveFormsModule, UiCard, UiInput],
+  template: \`
+    <ui-card [heading]="name()" closable (closed)="reason.set($event.detail)">
+      <ui-input [(value)]="name" />
+      <ui-input [formControl]="email" />
+      <button slot="footer">Save</button>
+    </ui-card>\`
+})
+export class ProfileComponent {
+  readonly name = signal('Ada');
+  readonly reason = signal('');
+  readonly email = new FormControl('');
+}`
+};
+
+/**
+ * The snippet `Profile.vue` of a Vue application using the wrappers of a library, shown by the page
+ * tools/integrations.
+ */
+export const INTEGRATIONS_VUE_WRAPPERS: SourceFile = {
+  name: 'Profile.vue',
+  lang: 'html',
+  code: `<script setup lang="ts">
+import { UiCard, UiInput } from '@acme/ui/vue';
+import { ref } from 'vue';
+
+const name = ref('Ada');
+const reason = ref('');
+</script>
+
+<template>
+  <UiCard :heading="name" closable @closed="reason = $event.detail">
+    <UiInput v-model="name" />
+    <button slot="footer">Save</button>
+  </UiCard>
+</template>`
+};
+
+/**
+ * The snippet `profile.tsx` of a Next.js application using the elements of a library, shown by the page
+ * tools/integrations.
+ */
+export const INTEGRATIONS_NEXT_ELEMENTS: SourceFile = {
+  name: 'profile.tsx',
+  lang: 'ts',
+  code: `'use client';
+
+import type {} from '@acme/ui/jsx';
+import { loadSignals } from '@xaendar/signals';
+import { useEffect, useState } from 'react';
+
+let elements: Promise<unknown> | undefined;
+
+/** Defines the elements, once for the page. */
+function defineElements(): Promise<unknown> {
+  loadSignals();
+  return elements ??= import('@acme/ui');
+}
+
+export function Profile() {
+  const [isDefined, setIsDefined] = useState(false);
+  useEffect(() => {
+    defineElements().then(() => setIsDefined(true));
+  }, []);
+
+  return isDefined && <ui-card heading="Ada" onclosed={event => console.log(event.detail)}>Text</ui-card>;
+}`
+};
+
+/**
  * The snippet `elements.d.ts` of an application declaring the tags of its own components, shown by the page
  * tools/integrations.
  */

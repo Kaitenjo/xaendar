@@ -60,14 +60,14 @@ function writeWorkspace(libraries: Record<string, [XaendarLibraryConfig, object]
 describe('buildLibraries()', () => {
   it('builds every library in the order of libs, into dist/<folder> unless it sets its outDir', async () => {
     const project = writeWorkspace({
-      '@acme/ui': [{ root: 'libraries/ui', ssr: true, customElements: ['sl-*'] }, { dependencies: { lit: '^3.0.0' } }],
+      '@acme/ui': [{ root: 'libraries/ui', ssr: true, customElements: ['sl-*'], wrappers: ['vue'] }, { dependencies: { lit: '^3.0.0' } }],
       charts: [{ root: 'libraries/charts', entry: 'lib/index.ts', entries: { './testing': 'lib/testing.ts' }, outDir: 'out/charts' }, {}]
     });
 
     await buildLibraries(project);
 
     expect(vi.mocked(buildLibrary).mock.calls).toEqual([
-      [{ name: '@acme/ui', root: resolve(dir, 'libraries/ui'), entry: undefined, outDir: resolve(dir, 'dist/ui'), ssr: true, customElements: ['sl-*'], plugins: [{ name: 'babel' }, { name: 'xaendar:cache', fromDir: dir }], xaendarVersion: '1.2.0' }],
+      [{ name: '@acme/ui', root: resolve(dir, 'libraries/ui'), entry: undefined, outDir: resolve(dir, 'dist/ui'), ssr: true, customElements: ['sl-*'], wrappers: ['vue'], plugins: [{ name: 'babel' }, { name: 'xaendar:cache', fromDir: dir }], xaendarVersion: '1.2.0' }],
       [{ name: 'charts', root: resolve(dir, 'libraries/charts'), entry: 'lib/index.ts', entries: { './testing': 'lib/testing.ts' }, outDir: resolve(dir, 'out/charts'), ssr: false, customElements: undefined, plugins: [{ name: 'babel' }, { name: 'xaendar:cache', fromDir: dir }], xaendarVersion: '1.2.0' }]
     ]);
     expect(console.log).toHaveBeenCalledWith(`✔  @acme/ui → ${resolve(dir, 'dist/ui')}`);

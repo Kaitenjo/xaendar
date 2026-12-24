@@ -15,6 +15,7 @@ import { createCustomElementsManifest, CUSTOM_ELEMENTS_MANIFEST } from '../libra
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
+import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers } from '../library-wrappers/library-wrappers.utils';
 
 /**
  * The files of the folder of a library copied into its package, when it has them.
@@ -100,7 +101,16 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   }
 
   await writeFile(`${outDir}/xaendar-manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
-  await writeFile(`${outDir}/package.json`, `${JSON.stringify(createLibraryPackageJson(packageJson, analysis, library.ssr, options.xaendarVersion, xaendarPackages), null, 2)}\n`, 'utf-8');
+  const wrappers = library.wrappers?.length && elements && customElements ? collectElementWrappers(analysis, elements, customElements) : undefined;
+  if (wrappers) {
+    await writeLibraryWrappers(outDir, wrappers, library.wrappers!);
+    // The wrappers load the signals
+    xaendarPackages.add('@xaendar/signals');
+  }
+
+  const result = createLibraryPackageJson(packageJson, analysis, library.ssr, options.xaendarVersion, xaendarPackages);
+  wrappers && addWrappersToPackageJson(result, wrappers, library.wrappers!);
+  await writeFile(`${outDir}/package.json`, `${JSON.stringify(result, null, 2)}\n`, 'utf-8');
   for (let i = 0; i < PACKAGE_FILES.length; i++) {
     const file = `${library.root}/${PACKAGE_FILES[i]}`;
     if (existsSync(file)) {

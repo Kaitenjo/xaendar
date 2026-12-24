@@ -1,3 +1,5 @@
+import type { LibraryWrapper } from './library-wrapper.type';
+
 /**
  * A library of the workspace the project belongs to, which the project imports from its sources: its components are
  * compiled with the ones of the project, with the options of the library.
@@ -36,6 +38,12 @@ export type XaendarLibraryOptions = {
    * the ones of the project. Defaults to none.
    */
   readonly customElements?: readonly string[];
+  /**
+   * The frameworks its build writes the wrappers of its elements for: typed Angular directives, with the forms of Angular
+   * and `[(value)]`, exported by `<library>/angular`, and Vue components, with `v-model`, exported by `<library>/vue`.
+   * They import the elements and load the signals themselves. Defaults to none.
+   */
+  readonly wrappers?: readonly LibraryWrapper[];
   /**
    * Whether its templates warn about the events their elements do not declare, in place of the option of the project
    * (see `XaendarPluginOptions['strictEvents']`). Defaults to the option of the project.

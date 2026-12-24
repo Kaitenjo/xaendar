@@ -46,6 +46,13 @@ describe('resolveWorkspaceLibraries()', () => {
     expect(none).not.toHaveProperty('entries');
   });
 
+  it('keeps the frameworks a library writes wrappers for', () => {
+    const [declared, none] = resolveWorkspaceLibraries([{ name: '@acme/ui', root: 'libraries/ui', wrappers: ['angular'] }, { name: 'charts', root: 'libraries/charts' }], '/ws')!;
+
+    expect(declared.wrappers).toEqual(['angular']);
+    expect(none).not.toHaveProperty('wrappers');
+  });
+
   it.each(['testing', '.', './', './testing/', './*', '../testing'])('throws on a secondary entry taking the path "%s", which is not one of the exports of a package', path => {
     expect(() => resolveWorkspaceLibraries([{ name: '@acme/ui', root: 'libraries/ui', entries: { [path]: 'src/testing/index.ts' } }], '/ws')).toThrow(`The secondary entry "${path}" of @acme/ui is not a path of the exports of its package: write it as ./<path>, without a last / nor *, such as ./testing.`);
   });

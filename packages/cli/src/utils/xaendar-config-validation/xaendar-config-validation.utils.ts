@@ -110,6 +110,12 @@ const I18N_URL: ConfigRule = {
   expected: '"prefix" or "none"',
   test: value => value === 'prefix' || value === 'none'
 };
+// The frameworks the build of a library writes the wrappers of its elements for
+const WRAPPERS: ConfigRule = {
+  kind: 'value',
+  expected: 'an array of "angular" and "vue"',
+  test: value => Array.isArray(value) && value.every(item => item === 'angular' || item === 'vue')
+};
 const URL_SANITIZATION: ConfigRule = {
   kind: 'value',
   expected: '"off", "warn" or "remove"',
@@ -153,7 +159,7 @@ const XAENDAR_CONFIG: ConfigRule = {
       kind: 'record',
       each: {
         kind: 'object',
-        fields: { root: REQUIRED_STRING, entry: STRING, entries: { kind: 'record', each: REQUIRED_STRING }, outDir: STRING, ssr: BOOLEAN, customElements: STRINGS, strictEvents: BOOLEAN }
+        fields: { root: REQUIRED_STRING, entry: STRING, entries: { kind: 'record', each: REQUIRED_STRING }, outDir: STRING, ssr: BOOLEAN, customElements: STRINGS, strictEvents: BOOLEAN, wrappers: WRAPPERS }
       }
     },
     generate: {

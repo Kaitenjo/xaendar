@@ -3,7 +3,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsDemoComponent } from '../../../ui/docs-demo/docs-demo.xd.component.ts'
-@import { INTEGRATIONS_HOST_VITE_CONFIG, INTEGRATIONS_LIBRARY_TYPES, INTEGRATIONS_TAG_NAME_MAP } from './integrations.snippets.ts'
+@import { INTEGRATIONS_ANGULAR_WRAPPERS, INTEGRATIONS_HOST_VITE_CONFIG, INTEGRATIONS_LIBRARY_TYPES, INTEGRATIONS_NEXT_ELEMENTS, INTEGRATIONS_TAG_NAME_MAP, INTEGRATIONS_VUE_WRAPPERS, INTEGRATIONS_WRAPPERS_CONFIG } from './integrations.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.tools.integrations.eyebrow') }
@@ -96,6 +96,35 @@
 <p @@htmlTranslation(key="pages.tools.integrations.separateBundle.p1") />
 <docs-code snippet="{config}" />
 <p @@htmlTranslation(key="pages.tools.integrations.separateBundle.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.integrations.wrappers.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.integrations.wrappers.p1") />
+<docs-code snippet="{INTEGRATIONS_WRAPPERS_CONFIG}" />
+<p @@htmlTranslation(key="pages.tools.integrations.wrappers.p2") />
+<docs-code snippet="{INTEGRATIONS_ANGULAR_WRAPPERS}" />
+<p @@htmlTranslation(key="pages.tools.integrations.wrappers.p3") />
+<docs-code snippet="{INTEGRATIONS_VUE_WRAPPERS}" />
+<p @@htmlTranslation(key="pages.tools.integrations.wrappers.p4") />
+<ul>
+  <li @@htmlTranslation(key="pages.tools.integrations.wrappers.p4Li1") />
+  <li @@htmlTranslation(key="pages.tools.integrations.wrappers.p4Li2") />
+  <li @@htmlTranslation(key="pages.tools.integrations.wrappers.p4Li3") />
+  <li @@htmlTranslation(key="pages.tools.integrations.wrappers.p4Li4") />
+  <li @@htmlTranslation(key="pages.tools.integrations.wrappers.p4Li5") />
+</ul>
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.integrations.hostServer.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.integrations.hostServer.p1") />
+<ul>
+  <li @@htmlTranslation(key="pages.tools.integrations.hostServer.li1") />
+  <li @@htmlTranslation(key="pages.tools.integrations.hostServer.li2") />
+</ul>
+<docs-code snippet="{INTEGRATIONS_NEXT_ELEMENTS}" />
+<p @@htmlTranslation(key="pages.tools.integrations.hostServer.p2") />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.integrations.frameworks.title') }
