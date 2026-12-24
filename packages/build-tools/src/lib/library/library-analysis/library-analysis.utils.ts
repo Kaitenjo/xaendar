@@ -24,7 +24,7 @@ const SERVER_FOLDER = 'server';
  * The paths of the `exports` of the package of a library the build gives to files of its own, which a secondary entry
  * cannot take.
  */
-const RESERVED_PATHS: ReadonlySet<string> = new Set(['./jsx', './vue', './package.json', './xaendar-manifest.json']);
+const RESERVED_PATHS: ReadonlySet<string> = new Set(['./jsx', './vue', './package.json', './custom-elements.json', './xaendar-manifest.json']);
 
 /**
  * Creates the TypeScript program of a library: the files of the `tsconfig.json` of its folder, with its options,
@@ -149,7 +149,7 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
  * @param modules - The modules declaring a component or a directive, mapped to their name.
  * @returns The secondary entries, by the path of the `exports` of the package they take.
  * @throws If a secondary entry takes the path of the module of a component or of a directive, or one the package gives
- *   to a file of its own (`./jsx`, `./vue`, `./package.json`, `./xaendar-manifest.json`), if its module is missing or is
+ *   to a file of its own (`./jsx`, `./vue`, `./package.json`, the manifests), if its module is missing or is
  *   not a file of the program, or is outside of the folder of the entry, or, when the library renders on the server, in
  *   its folder `server`, which the build for the server empties.
  */

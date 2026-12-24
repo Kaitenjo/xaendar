@@ -11,6 +11,7 @@ import { resolvePosixPath, toRealPath } from '../../utils/path/path.utils';
 import { resolveWorkspaceLibraries } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
+import { createCustomElementsManifest, CUSTOM_ELEMENTS_MANIFEST } from '../library-custom-elements/library-custom-elements.utils';
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
@@ -77,6 +78,7 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   // The same ones the Xaendar plugin loads for the build (they are loaded once per project), so a failure comes before any work
   const { registry } = await loadCompilerExtensions(library.root, { compilerExtensions: options.compilerExtensions, configDir: process.cwd() });
   const manifest = createLibraryManifest(packageJson, analysis, program, library, options.xaendarVersion, registry);
+  const customElements = createCustomElementsManifest(analysis, program, registry);
   // Before the builds, which empty the folder of the package: a failure leaves the package built before as it is
   checkLibraryDeclarations(program);
   const xaendarPackages = new Set<string>();
@@ -91,6 +93,10 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   const elements = collectLibraryElements(analysis);
   if (elements?.length) {
     await writeLibraryElementTypes(outDir, analysis, elements);
+  }
+
+  if (customElements) {
+    await writeFile(`${outDir}/${CUSTOM_ELEMENTS_MANIFEST}`, `${JSON.stringify(customElements, null, 2)}\n`, 'utf-8');
   }
 
   await writeFile(`${outDir}/xaendar-manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');

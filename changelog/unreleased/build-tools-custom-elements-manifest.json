@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The package of a library now holds `custom-elements.json`, the standard Custom Elements Manifest that Storybook, the editors and the documentation tools read, beside `xaendar-manifest.json`: the inputs with their type, default and attribute, the public methods, the events, the slots, the parts, and the custom properties of CSS the class declares with `@cssprop`, described by their JSDoc. `package.json` points to it with `customElements`.",
+  "it": "Il pacchetto di una libreria ora contiene `custom-elements.json`, il Custom Elements Manifest standard che leggono Storybook, gli editor e gli strumenti di documentazione, accanto a `xaendar-manifest.json`: gli input con tipo, default e attributo, i metodi pubblici, gli eventi, gli slot, le part e le custom property CSS che la classe dichiara con `@cssprop`, descritti dal loro JSDoc. Il `package.json` lo indica con `customElements`."
+}

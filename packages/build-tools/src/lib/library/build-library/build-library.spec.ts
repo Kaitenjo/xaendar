@@ -39,6 +39,11 @@ vi.mock('../library-build-config/library-build-config.utils', () => ({
   createLibraryBuildConfig: vi.fn((_library, _plugins, _analysis, _outDir, _external, server: boolean) => ({ server }))
 }));
 
+vi.mock('../library-custom-elements/library-custom-elements.utils', () => ({
+  CUSTOM_ELEMENTS_MANIFEST: 'custom-elements.json',
+  createCustomElementsManifest: vi.fn()
+}));
+
 vi.mock('../library-declarations/library-declarations.utils', () => ({
   checkLibraryDeclarations: vi.fn(),
   emitLibraryDeclarations: vi.fn()
@@ -63,6 +68,7 @@ import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
+import { createCustomElementsManifest } from '../library-custom-elements/library-custom-elements.utils';
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
@@ -188,6 +194,19 @@ describe('buildLibrary()', () => {
     expect(disposeLanguageService).toHaveBeenCalledOnce();
     expect(createLibraryProgram).toHaveBeenCalledWith(expect.objectContaining({ name: 'charts', dependencies: { '@acme/ui': '/ws/dist/ui' } }), resolvePosixPath('/ws/dist/charts'));
     expect(createLibraryBuildConfig).toHaveBeenCalledWith(expect.objectContaining({ dependencies: { '@acme/ui': '/ws/dist/ui' } }), undefined, ANALYSIS, resolvePosixPath('/ws/dist/charts'), EXTERNAL, false);
+  });
+
+  it('writes the Custom Elements Manifest of its elements when the library defines some, described before the builds', async () => {
+    vi.mocked(createCustomElementsManifest).mockReturnValueOnce({ schemaVersion: '2.1.0', modules: [] });
+
+    await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+    expect(createCustomElementsManifest).toHaveBeenCalledExactlyOnceWith(ANALYSIS, PROGRAM, REGISTRY);
+    expect(vi.mocked(createCustomElementsManifest).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(build).mock.invocationCallOrder[0]);
+    expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/custom-elements.json`, '{\n  "schemaVersion": "2.1.0",\n  "modules": []\n}\n', 'utf-8');
+
+    vi.mocked(writeFile).mockClear();
+    await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+    expect(vi.mocked(writeFile).mock.calls.map(([path]) => path)).not.toContain(`${OUT_DIR}/custom-elements.json`);
   });
 
   it('writes the declarations typing its elements when the library defines some', async () => {

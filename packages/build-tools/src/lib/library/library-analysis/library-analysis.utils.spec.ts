@@ -147,6 +147,7 @@ describe('analyzeLibrary()', () => {
   it.each([
     ['./jsx', 'a file the build writes'],
     ['./vue', 'a file the build writes'],
+    ['./custom-elements.json', 'a file the build writes'],
     ['./package.json', 'a file the build writes'],
     ['./xaendar-manifest.json', 'a file the build writes'],
     ['./card/card.xd.component', 'the module of a component or of a directive']
