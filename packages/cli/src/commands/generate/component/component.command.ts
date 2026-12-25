@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Style } from '../../../types/style.type';
 import { toComponentClassName } from '../../../utils/component-class-name/component-class-name.utils';
 import { createDirectory } from '../../../utils/directory/directory.utils';
-import { readProjectStyle } from '../../../utils/xaendar-config/xaendar-config.utils';
+import { hasStorybook, readProjectStyle } from '../../../utils/xaendar-config/xaendar-config.utils';
 
 /**
  * Scaffolds a new Xaendar component inside a dedicated folder.
@@ -14,6 +14,7 @@ import { readProjectStyle } from '../../../utils/xaendar-config/xaendar-config.u
  * - `<name>.xd.component.html`    — minimal template
  * - `<name>.xd.component.<style>` — empty stylesheet (`.css`, `.scss`, `.sass` or `.less`)
  * - `<name>.xd.component.spec.ts` — Vitest skeleton
+ * - `<name>.stories.ts`           — its first story, in a project with Storybook (see `xd add storybook`)
  *
  * Exits the process with code `1` if the target directory already exists
  * and `force` is not set.
@@ -27,8 +28,9 @@ import { readProjectStyle } from '../../../utils/xaendar-config/xaendar-config.u
  *   before generating the new component.
  * @param style - The stylesheet format, which is the extension of the stylesheet. Defaults to the one
  *   of the project (`generate.components.style` in the nearest `xaendar.json`), or `css` without one.
+ * @param story - Whether a project with Storybook gets a story of the component: not of a page, which the router shows.
  */
-export function generateComponent(name: string, path: string, force?: boolean, style?: Style): void {
+export function generateComponent(name: string, path: string, force?: boolean, style?: Style, story = true): void {
   if (!isValidCustomElementName(name)) {
     process.exit(1);
   }
@@ -55,6 +57,10 @@ export function generateComponent(name: string, path: string, force?: boolean, s
     [`${name}.xd.component.${style}`, cssTemplate(name)],
     [`${name}.xd.component.spec.ts`, specTemplate(name)],
   ];
+
+  if (story && hasStorybook(path)) {
+    files.push([`${name}.stories.ts`, storyTemplate(name)]);
+  }
 
   for (let i = 0; i < files.length; i++) {
     const [filename, content] = files[i];
@@ -132,5 +138,23 @@ describe('${className}', () => {
     expect(fixture.query('p')?.textContent).toContain('${name} works!');
   });
 });
+`;
+}
+
+/**
+ * Generates the stories file content for a component.
+ *
+ * @param name - The component name used to derive the class name and the import path.
+ * @returns A string containing the component and its first story.
+ */
+function storyTemplate(name: string): string {
+  const className = toComponentClassName(name);
+  return `import type { Meta, Story } from '@xaendar/storybook';
+import { ${className} } from './${name}.xd.component';
+
+const meta: Meta<${className}> = { component: ${className} };
+export default meta;
+
+export const Default: Story<${className}> = {};
 `;
 }

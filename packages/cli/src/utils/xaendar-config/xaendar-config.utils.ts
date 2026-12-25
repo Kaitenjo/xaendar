@@ -111,6 +111,17 @@ export function enterProject(): XaendarProject | undefined {
 }
 
 /**
+ * Tells whether the project holding a directory has Storybook (see `xd add storybook`).
+ *
+ * @param dir - The directory.
+ * @returns `true` when its folder has a `.storybook`.
+ */
+export function hasStorybook(dir: string): boolean {
+  const configPath = findXaendarConfigPath(resolve(dir));
+  return configPath !== undefined && existsSync(resolve(dirname(configPath), '.storybook'));
+}
+
+/**
  * Finds the nearest `xaendar.json`, walking up from a directory to the root of the file system.
  *
  * @param dir - Absolute path of the directory to start from.

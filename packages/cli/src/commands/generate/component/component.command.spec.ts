@@ -13,11 +13,12 @@ vi.mock('../../../utils/directory/directory.utils', () => ({
 }));
 
 vi.mock('../../../utils/xaendar-config/xaendar-config.utils', () => ({
+  hasStorybook: vi.fn(() => false),
   readProjectStyle: vi.fn()
 }));
 
 import { createDirectory } from '../../../utils/directory/directory.utils';
-import { readProjectStyle } from '../../../utils/xaendar-config/xaendar-config.utils';
+import { hasStorybook, readProjectStyle } from '../../../utils/xaendar-config/xaendar-config.utils';
 import { generateComponent } from './component.command';
 
 beforeEach(() => {
@@ -82,6 +83,25 @@ describe('generateComponent()', () => {
       join(dir, 'my-button.xd.component.css'),
       join(dir, 'my-button.xd.component.spec.ts')
     ]);
+  });
+
+  it('writes the first story of a component in a project with Storybook, but not of a page', () => {
+    vi.mocked(existsSync).mockReturnValue(false);
+    vi.mocked(hasStorybook).mockReturnValueOnce(true);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    generateComponent('my-button', '/projects');
+    const [path, content] = vi.mocked(writeFileSync).mock.calls.at(-1)!;
+
+    expect(path).toBe(join('/projects', 'my-button', 'my-button.stories.ts'));
+    expect(content).toContain("import { MyButtonComponent } from './my-button.xd.component';");
+    expect(content).toContain('const meta: Meta<MyButtonComponent> = { component: MyButtonComponent };\nexport default meta;');
+
+    vi.mocked(writeFileSync).mockClear();
+    vi.mocked(hasStorybook).mockReturnValue(true);
+    generateComponent('users-page', '/projects', false, undefined, false);
+    expect(writeFileSync).toHaveBeenCalledTimes(4);
+    vi.mocked(hasStorybook).mockReturnValue(false);
   });
 
   it('uses the style of the project, read from the target path, when none is provided', () => {

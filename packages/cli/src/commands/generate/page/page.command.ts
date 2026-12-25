@@ -78,7 +78,7 @@ export function generatePage(name: string, options: GeneratePageOptions): void {
   const table = options.routes ? resolve(options.routes) : project && join(project.dir, ROUTES_FILE);
   const path = options.path ? resolve(options.path) : table ? join(dirname(table), PAGES_FOLDER) : process.cwd();
 
-  generateComponent(name, path, !!options.force);
+  generateComponent(name, path, !!options.force, undefined, false);
 
   const routePath = (options.route ?? name.replace(/-page$/, '')).replace(/^\/+/, '');
   if (!table) {

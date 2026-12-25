@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { resolveConfig } from 'vite';
 import type { XaendarConfig } from '../../../types/xaendar-config.type';
 import { toJson } from '../../../utils/library/library.utils';
-import { findPackageManager, installPackages } from '../../../utils/package-manager/package-manager.utils';
+import { addPackages, createProjectWriter } from '../../../utils/project-writer/project-writer.utils';
 import { enterProject } from '../../../utils/xaendar-config/xaendar-config.utils';
 import { readCliVersion } from '../../new/structure/structure';
 import { manifestWebmanifest } from '../templates/manifest-webmanifest/manifest-webmanifest';
@@ -37,22 +37,9 @@ export async function addPwa(): Promise<void> {
   }
 
   const { root, publicDir } = await resolveConfig({}, 'build');
-  const packagePath = resolve(project.dir, 'package.json');
-  const packageText = readFileSync(packagePath, 'utf-8');
-  const packageJson: { name?: string, dependencies?: Record<string, string> } = JSON.parse(packageText);
-  const name = packageJson.name ?? 'app';
-  const written = new Array<string>();
-  const write = (path: string, content: string): void => {
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, content, 'utf-8');
-    written.push(relative(project.dir, path));
-  };
-  const create = (path: string, content: string): void => {
-    if (!existsSync(path)) {
-      write(path, content);
-    }
-  };
-
+  const { name = 'app' }: { name?: string } = JSON.parse(readFileSync(resolve(project.dir, 'package.json'), 'utf-8'));
+  const writer = createProjectWriter(project.dir);
+  const { create, write, written } = writer;
   const configText = readFileSync(project.configPath, 'utf-8');
   const config: XaendarConfig = JSON.parse(configText);
   config.pwa = config.ssr ? { offline: OFFLINE_PAGE } : true;
@@ -66,17 +53,7 @@ export async function addPwa(): Promise<void> {
 
   create(resolve(root, 'pwa.ts'), pwaTs());
   const imported = importPwa(resolve(root, 'bootstrap.ts'), write);
-  if (!packageJson.dependencies?.['@xaendar/pwa']) {
-    const dependencies = Object.entries({ ...packageJson.dependencies, '@xaendar/pwa': `^${readCliVersion()}` });
-    packageJson.dependencies = Object.fromEntries(dependencies.sort(([a], [b]) => a < b ? -1 : 1));
-    write(packagePath, toJson(packageJson, packageText));
-    const { manager } = findPackageManager(project.dir);
-    if (!installPackages(manager, project.dir)) {
-      console.error(`✖  ${manager} install failed: run it again to install @xaendar/pwa.`);
-      process.exitCode = 1;
-    }
-  }
-
+  addPackages(project.dir, writer, { dependencies: { '@xaendar/pwa': `^${readCliVersion()}` } });
   console.log(`✔  Service worker and web app manifest added:\n${written.map(path => `   ${path}`).join('\n')}`);
   if (!imported) {
     console.log("●  Import './pwa' from the module starting the application, once loadSignals() ran: it registers the service worker.");

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enterProject, findXaendarConfigPath, isWorkspace, readI18nConfig, readProject, readProjectStyle, readXaendarConfig, resolveSsrPaths } from './xaendar-config.utils';
+import { enterProject, findXaendarConfigPath, hasStorybook, isWorkspace, readI18nConfig, readProject, readProjectStyle, readXaendarConfig, resolveSsrPaths } from './xaendar-config.utils';
 
 /**
  * Temporary project directory the configuration is read from.
@@ -107,6 +107,19 @@ describe('enterProject()', () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app' }));
     expect(enterProject()).toEqual(expect.objectContaining({ dir: projectDir }));
     expect(chdir).not.toHaveBeenCalled();
+  });
+});
+
+describe('hasStorybook()', () => {
+  it('tells whether the project holding a folder has a .storybook', () => {
+    const project = mkdtempSync(join(tmpdir(), 'xaendar-storybook-'));
+    mkdirSync(join(project, 'src'));
+    expect(hasStorybook(join(project, 'src'))).toBe(false);
+    mkdirSync(join(project, '.storybook'));
+    expect(hasStorybook(join(project, 'src'))).toBe(false);
+    writeFileSync(join(project, 'xaendar.json'), '{}');
+    expect(hasStorybook(join(project, 'src'))).toBe(true);
+    rmSync(project, { recursive: true, force: true });
   });
 });
 
