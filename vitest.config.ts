@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { createBabelPlugin } from './packages/cli/src/utils/babel-plugin/babel-plugin.utils';
 // for the plugins running in this process on a Node older than 26; the specs load it as a setup file
@@ -13,6 +14,20 @@ type Tsconfig = {
 
 // reuse tsconfig paths as the single source of truth for @xaendar/* aliases
 const { compilerOptions: { paths } }: Tsconfig = JSON.parse(readFileSync(resolve(import.meta.dirname, 'tsconfig.json'), 'utf-8'));
+
+/**
+ * Creates the plugin resolving the module the preset of `@xaendar/storybook` serves to the page of the stories, which the specs mock.
+ *
+ * @returns The plugin.
+ */
+function createDescriptionsPlugin(): Plugin {
+  const id = 'virtual:xaendar-component-descriptions';
+  return {
+    name: 'component-descriptions',
+    resolveId: source => source === id ? `\0${id}` : undefined,
+    load: source => source === `\0${id}` ? 'export default {};' : undefined
+  };
+}
 
 export default defineConfig({
     root: import.meta.dirname,
@@ -33,16 +48,16 @@ export default defineConfig({
           test: {
             name: 'packages',
             include: ['packages/**/*.spec.ts'],
-            exclude: ['packages/devtools/**', 'packages/directives/**', 'packages/forms/**', 'packages/router-directives/**', '**/node_modules/**']
+            exclude: ['packages/devtools/**', 'packages/directives/**', 'packages/forms/**', 'packages/router-directives/**', 'packages/storybook/**', '**/node_modules/**']
           }
         },
         {
-          // the built-in directives, the forms, the router directives and the components the specs of the devtools inspect are written with decorators: Babel transpiles them, as the CLI does for a library
+          // the built-in directives, the forms, the router directives and the components the specs of the devtools and of Storybook show are written with decorators: Babel transpiles them, as the CLI does for a library
           extends: true,
-          plugins: [createBabelPlugin()],
+          plugins: [createBabelPlugin(), createDescriptionsPlugin()],
           test: {
             name: 'directives',
-            include: ['packages/devtools/**/*.spec.ts', 'packages/directives/**/*.spec.ts', 'packages/forms/**/*.spec.ts', 'packages/router-directives/**/*.spec.ts'],
+            include: ['packages/devtools/**/*.spec.ts', 'packages/directives/**/*.spec.ts', 'packages/forms/**/*.spec.ts', 'packages/router-directives/**/*.spec.ts', 'packages/storybook/**/*.spec.ts'],
             // the specs of the components of the panel, whose templates the CLI compiles, run with `xd test`
             exclude: ['packages/devtools/panel/**/*.component.spec.ts', '**/node_modules/**']
           }

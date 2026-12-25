@@ -16,6 +16,7 @@
     "rootDir": ".",
     "paths": {
       "@xaendar/build-tools": ["./packages/build-tools/src/public-api"],
+      "@xaendar/cli/project": ["./packages/cli/src/project"],
       "@xaendar/common": ["./packages/common/src/public-api"],
       "@xaendar/internals": ["./packages/internals/src/public-api"],
       "@xaendar/core": ["./packages/core/src/public-api"],
@@ -49,6 +50,7 @@
       "@xaendar/ssr/dom": ["./packages/ssr/src/dom/index"],
       "@xaendar/ssr/testing": ["./packages/ssr/src/testing/index"],
       "@xaendar/ssr-compiler": ["./packages/ssr-compiler/src/public-api"],
+      "@xaendar/storybook": ["./packages/storybook/src/public-api"],
       "@xaendar/types": ["./packages/types/src/public-api"]
     }
   },

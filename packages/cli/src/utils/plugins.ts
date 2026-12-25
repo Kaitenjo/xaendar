@@ -1,10 +1,11 @@
-import { xaendarPlugin, type XaendarPluginOptions } from '@xaendar/build-tools';
+import { type ComponentDescription, createComponentDescriber, xaendarPlugin, type XaendarPluginOptions } from '@xaendar/build-tools';
 import { resolve } from 'node:path';
 import type { PluginOption } from 'vite';
 import type { XaendarConfig } from '../types/xaendar-config.type';
 import { createBabelPlugin } from './babel-plugin/babel-plugin.utils';
 import { createCachePlugin } from './cache-plugin/cache-plugin.utils';
 import { createTokenPlugins } from './design-tokens/design-tokens.utils';
+import { readLocaleOptions } from './i18n-build/i18n-build.utils';
 import { createPwaPlugins } from './pwa/pwa.utils';
 import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xaendar-config/xaendar-config.utils';
 
@@ -29,6 +30,33 @@ export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOption
     ...createPwaPlugins(config),
     createCachePlugin()
   ];
+}
+
+/**
+ * Creates the plugins another tool built on Vite needs to show the components of the project in the working directory
+ * (`@xaendar/storybook`): its decorators, its compiler and its design tokens, as `xaendar.json` configures them, in its
+ * source language. What belongs to the pages of the application is left out: the rendering on the server, the service worker, the
+ * devtools and the cache of Vite, which the tool keeps where it wants.
+ *
+ * @returns The plugins, in the order they must run.
+ */
+export function createProjectPlugins(): PluginOption[] {
+  return [
+    createBabelPlugin(),
+    xaendarPlugin({ ...readPluginOptions(), ssr: undefined, i18n: readLocaleOptions() }),
+    ...createTokenPlugins(readXaendarConfig())
+  ];
+}
+
+/**
+ * Creates what describes the components of the project in the working directory and of the libraries of its workspace, for
+ * the same tools (see `createComponentDescriber`).
+ *
+ * @returns What describes them, by selector: calling it again reads only the files changed since.
+ */
+export function createProjectDescriber(): () => Promise<Record<string, ComponentDescription>> {
+  const { libraries, compilerExtensions } = readPluginOptions();
+  return createComponentDescriber({ libraries, compilerExtensions });
 }
 
 /**

@@ -2,7 +2,7 @@
 
 Xaendar builds Web Components from a template language extending HTML5. No virtual DOM, no re-renders: the compiler turns each template into code creating its DOM nodes, and each binding (element, attribute, text) becomes an effect on the signals it reads at runtime. Template variables (`@for` item, `$index`, `@let`, `<template>` parameters) are plain values, not signals: when a scope's variables change, only the bindings the compiler found reading them rerun; a binding reading no signal is no effect at all.
 
-This monorepo holds the `@xaendar/*` packages. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/compiler/extension`, `@xaendar/compiler/testing`, `@xaendar/core/devtools`, `@xaendar/core/testing`, `@xaendar/di/devtools`, `@xaendar/directives/testing`, `@xaendar/forms/testing`, `@xaendar/i18n/compiler`, `@xaendar/pwa/vite`, `@xaendar/router/compiler`, `@xaendar/router/testing`, `@xaendar/ssr/dom`, `@xaendar/ssr/testing`), reused by `vitest.config.ts`: define aliases nowhere else.
+This monorepo holds the `@xaendar/*` packages. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/cli/project`, `@xaendar/compiler/extension`, `@xaendar/compiler/testing`, `@xaendar/core/devtools`, `@xaendar/core/testing`, `@xaendar/di/devtools`, `@xaendar/directives/testing`, `@xaendar/forms/testing`, `@xaendar/i18n/compiler`, `@xaendar/pwa/vite`, `@xaendar/router/compiler`, `@xaendar/router/testing`, `@xaendar/ssr/dom`, `@xaendar/ssr/testing`), reused by `vitest.config.ts`: define aliases nowhere else.
 
 ## Roadmap
 
@@ -79,6 +79,7 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `devtools` | browser; panel built by the CLI | types; peer core, optional peer di (types only) | the devtools `xd start` adds to the page: the agent reading the application and the panel, an application in a frame, which is the folder of the browser extension too |
 | `build-tools` | node | common, compiler, design-tokens, devtools (served), language-core, ssr-compiler, types | Vite plugin, `buildLibrary` |
 | `cli` | node | build-tools, common, compiler, design-tokens, language-core, pwa; peer internals; optional peer i18n (type-only, loaded at run time from the project) | the `xd` CLI |
+| `storybook` | node; its preview in the browser | peer cli, core, reactivity, signals, types | the framework package of Storybook: the stories of the components of a project, compiled as `xd start` does, their inputs changed in place, their reference page read from the sources; `xd add storybook` sets it up |
 | `eslint-plugin` | node | — | ESLint rules, with types, for the mistakes with signals, effects and HTML TypeScript accepts; the ones of the templates are in `compiler` and `language-core` |
 | `vscode-client` | extension | — | VS Code extension, launches `language-server` |
 

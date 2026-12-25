@@ -24,6 +24,9 @@ const deepCheckOptions = {
   ignoreMatches: [
     // Imported by the module build-tools writes for the pages of the dev server, by no file of it
     '@xaendar/devtools',
+    // Given to Storybook by path, and the module the package serves to its own preview
+    '@storybook/builder-vite',
+    'virtual:*',
     'json-schema',
     'vscode'
   ],

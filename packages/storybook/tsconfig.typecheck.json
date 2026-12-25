@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.typecheck.json",
+  "compilerOptions": {
+    // The declarations of Storybook name the types of React, which its manager is written with
+    "skipLibCheck": true,
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "src",
+    "../core/src/globals.d.ts",
+    "../core/src/window.d.ts"
+  ]
+}

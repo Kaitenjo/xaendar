@@ -1,15 +1,16 @@
-import { xaendarPlugin } from '@xaendar/build-tools';
+import { createComponentDescriber, xaendarPlugin } from '@xaendar/build-tools';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPlugins } from './plugins';
+import { createPlugins, createProjectDescriber, createProjectPlugins } from './plugins';
 
 vi.mock('@rolldown/plugin-babel', () => ({
   default: vi.fn((options: unknown) => ({ name: 'babel', options }))
 }));
 
 vi.mock('@xaendar/build-tools', () => ({
+  createComponentDescriber: vi.fn(() => async () => ({})),
   xaendarPlugin: vi.fn(() => ({ name: 'xaendar' }))
 }));
 
@@ -156,5 +157,30 @@ describe('createPlugins()', () => {
     createPlugins();
 
     expect(xaendarPlugin).toHaveBeenCalledWith({ customElements: undefined, ssr: { entry: resolve(projectDir, 'src/entry-server'), staticComponents: true } });
+  });
+});
+
+describe('createProjectPlugins()', () => {
+  it('gives another tool what compiles the components, in the source language, without what belongs to the pages of the application', () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({
+      name: 'app',
+      customElements: ['sl-*'],
+      tokens: ['src/tokens.css'],
+      pwa: true,
+      ssr: { entry: 'src/entry-server' },
+      i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } }
+    }));
+
+    expect(createProjectPlugins().flat().map(plugin => (plugin as { name: string }).name)).toEqual(['babel', 'xaendar:babel-helpers', 'xaendar', 'xaendar:library-tokens', 'xaendar-design-tokens']);
+    expect(xaendarPlugin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ customElements: ['sl-*'], ssr: undefined, devtools: undefined, i18n: expect.objectContaining({ locale: 'en' }) }));
+  });
+});
+
+describe('createProjectDescriber()', () => {
+  it('describes the components with the libraries and the compiler extensions of the project', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app', compilerExtensions: ['@acme/extension'], libs: { '@acme/ui': { root: 'libs/ui' } } }));
+
+    await expect(createProjectDescriber()()).resolves.toEqual({});
+    expect(createComponentDescriber).toHaveBeenCalledExactlyOnceWith({ compilerExtensions: ['@acme/extension'], libraries: [expect.objectContaining({ name: '@acme/ui', root: resolve(projectDir, 'libs/ui') })] });
   });
 });

@@ -33,6 +33,9 @@
   "xaendar": {
     "target": "node",
     "entry": "src/index.ts",
+    "entries": {
+      "./project": "src/project.ts"
+    },
     "dts": false,
     "executable": true
   },

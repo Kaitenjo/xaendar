@@ -107,6 +107,7 @@ npm start
 | [`@xaendar/eslint-plugin`](packages/eslint-plugin) | ESLint rules for the mistakes with signals, effects and HTML that TypeScript accepts |
 | [`@xaendar/design-tokens`](packages/design-tokens) | Design tokens of a project built by Vite, with Xaendar or any other framework: linked to its pages, their names checked |
 | [`@xaendar/pwa`](packages/pwa) | An application built by Vite, with Xaendar or any other framework, usable offline and installable: a service worker storing the files of the build, updates the page is told of, the web app manifest checked |
+| [`@xaendar/storybook`](packages/storybook) | The components of a project in Storybook, one story per state: inputs changed from a panel, events logged, a reference page read from the sources |
 | [`@xaendar/language-core`](packages/language-core) | Language service features: diagnostics, completions, hover, go to definition, semantic tokens |
 | [`@xaendar/language-server`](packages/language-server) | LSP server for `.xd.component.html` templates |
 | [`@xaendar/vscode-client`](packages/vscode-client) | VS Code extension that runs the language server |

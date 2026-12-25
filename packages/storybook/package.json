@@ -1,0 +1,28 @@
+{
+  "name": "@xaendar/storybook",
+  "version": "1.5.2",
+  "type": "module",
+  "author": "Kaitenjo",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaitenjo/xaendar.git",
+    "directory": "packages/storybook"
+  },
+  "description": "Storybook for the components of a Xaendar project: stories typed on their inputs and events, controls changing them in place and the reference read from the sources",
+  "xaendar": {
+    "target": "browser"
+  },
+  "dependencies": {
+    "@storybook/builder-vite": "^11.1.0"
+  },
+  "peerDependencies": {
+    "@xaendar/cli": "1.5.2",
+    "@xaendar/core": "1.5.2",
+    "@xaendar/reactivity": "1.5.2",
+    "@xaendar/signals": "1.5.2",
+    "@xaendar/types": "1.5.2",
+    "storybook": "^11.1.0",
+    "vite": "^8.4.2"
+  }
+}
