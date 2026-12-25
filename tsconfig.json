@@ -39,6 +39,8 @@
       "@xaendar/i18n": ["./packages/i18n/src/public-api"],
       "@xaendar/i18n/compiler": ["./packages/i18n/src/compiler/index"],
       "@xaendar/language-core": ["./packages/language-core/src/public-api"],
+      "@xaendar/pwa": ["./packages/pwa/src/public-api"],
+      "@xaendar/pwa/vite": ["./packages/pwa/src/vite/index"],
       "@xaendar/reactivity": ["./packages/reactivity/src/public-api"],
       "@xaendar/router": ["./packages/router/src/public-api"],
       "@xaendar/router-directives": ["./packages/router-directives/src/public-api"],

@@ -1,0 +1,155 @@
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { build, createLogger, createServer, type InlineConfig } from 'vite';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import type { PwaOptions } from '../types/pwa-options.type';
+import type { WorkerConfig } from '../types/worker-config.type';
+import { pwa } from './index';
+
+const MANIFEST = JSON.stringify({ name: 'App', start_url: '.', display: 'standalone', icons: [{ src: 'icon.svg', sizes: 'any' }] });
+
+const FILES: Record<string, string> = {
+  'index.html': '<!DOCTYPE html><html><head><script type="module" src="./main.js"></script></head><body></body></html>',
+  'main.js': 'console.log(typeof __PWA_SERVICE_WORKER__ === "undefined" ? "none" : __PWA_SERVICE_WORKER__); import("./lazy.js").then(console.log);',
+  'lazy.js': 'export const lazy = 1;',
+  'public/manifest.webmanifest': MANIFEST,
+  'public/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  'public/robots.txt': 'User-agent: *',
+  'public/.well-known/app.json': '{}',
+  'public/images/a.png': 'a'
+};
+
+/** Writes a project in a temporary folder, removed once the test ends. */
+function project(files: Record<string, string> = {}): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'xaendar-pwa-')));
+  onTestFinished(() => rmSync(dir, { recursive: true }));
+  for (const [path, text] of Object.entries({ ...FILES, ...files })) {
+    if (text) {
+      mkdirSync(join(dir, dirname(path)), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    }
+  }
+
+  return dir;
+}
+
+/** Builds a project, giving the config its worker reads and what the build printed. */
+async function run(root: string, options?: PwaOptions, config: InlineConfig = {}) {
+  const customLogger = createLogger('silent');
+  const printed = new Array<string>();
+  customLogger.warn = message => void printed.push(message);
+  customLogger.info = message => void printed.push(message);
+  await build({ root, configFile: false, customLogger, plugins: [pwa(options)], ...config });
+  const read = (path: string) => readFileSync(join(root, 'dist', path), 'utf-8');
+  return {
+    read,
+    worker: () => JSON.parse(/^const __PWA_CONFIG__=(.*);$/m.exec(read('service-worker.js'))![1]) as WorkerConfig,
+    printed: printed.filter(message => message.startsWith('[pwa]'))
+  };
+}
+
+describe('pwa', () => {
+  it('writes a worker with the files the application needs, which the page registers', async () => {
+    const { worker, read, printed } = await run(project());
+    const { files, version, ...config } = worker();
+    expect(Object.keys(files).map(url => url.replace(/-[\w-]{8}\./, '-#.'))).toEqual(['assets/index-#.js', 'assets/lazy-#.js', 'icon.svg', 'images/a.png', './', 'manifest.webmanifest']);
+    expect(config).toEqual({ assets: 'assets/', pages: 'shell', serverPaths: [] });
+    expect(version).toMatch(/^[\w-]{12}$/);
+    expect(read(Object.keys(files)[0])).toContain('/service-worker.js');
+    expect(read('index.html')).toContain('<link rel="manifest" href="/manifest.webmanifest">');
+    expect(printed).toEqual([expect.stringMatching(/^\[pwa\] service-worker\.js stores 6 files \(\d+ kB\)/)]);
+  });
+
+  it('names a version after its files and its worker', async () => {
+    const root = project();
+    const version = async () => (await run(root)).worker().version;
+    const first = await version();
+    expect(await version()).toBe(first);
+    writeFileSync(join(root, 'service-worker.js'), 'self.addEventListener("push", () => console.log("push"));');
+    const second = await version();
+    expect(second).not.toBe(first);
+    expect(readFileSync(join(root, 'dist/service-worker.js'), 'utf-8')).toContain('push');
+    writeFileSync(join(root, 'public/icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg" id="b"/>');
+    expect(await version()).not.toBe(second);
+  });
+
+  it('follows the base, the paths of the server and the files left out', async () => {
+    const root = project({ 'mine.ts': 'const text: string = "mine"; self.addEventListener("sync", () => console.log(text));', 'public/big.png': 'x'.repeat(2_100_000) });
+    const { worker, read, printed } = await run(root, { exclude: ['images/**'], serverPaths: ['auth/**'], worker: 'mine.ts' }, { base: '/app/', build: { assetsDir: '' } });
+    const { files, assets, serverPaths } = worker();
+    expect([assets, serverPaths]).toEqual([undefined, ['^auth(?:/.*)?$']]);
+    expect(Object.keys(files)).not.toContain('images/a.png');
+    expect(read('index.html')).toContain('href="/app/manifest.webmanifest"');
+    expect(read(Object.keys(files).find(url => url.startsWith('index-'))!)).toContain('/app/service-worker.js');
+    expect(read('service-worker.js')).toContain('mine');
+    expect(printed[0]).toBe('[pwa] Every visitor downloads big.png in advance (2.1 MB): add it to "exclude" if the application can do without it offline.');
+  });
+
+  it('stores no page of the server but the offline one', async () => {
+    const root = project({ 'public/offline.html': '<p>offline</p>', 'public/about.html': '<p>about</p>' });
+    const { files, pages, offline } = (await run(root, { pages: 'network', offline: 'offline.html' })).worker();
+    expect([pages, offline]).toEqual(['network', 'offline.html']);
+    expect(Object.keys(files).filter(url => url.endsWith('.html') || url === './')).toEqual(['offline.html']);
+  });
+
+  it('opens the page of each folder of a build with none at its root', async () => {
+    const { worker } = await run(project({ 'index.html': '', 'public/en/index.html': 'en', 'public/it/index.html': 'it' }), undefined, { build: { rolldownOptions: { input: 'main.js' } } });
+    expect([worker().pages, Object.keys(worker().files).filter(url => url.endsWith('/'))]).toEqual(['shell', ['en/', 'it/']]);
+  });
+
+  it('leaves the pages to the server when the build has none', async () => {
+    const { worker } = await run(project(), undefined, { build: { rolldownOptions: { input: 'main.js' } } });
+    expect(worker().pages).toBe('network');
+    await expect(run(project({ 'index.html': '' }), { pages: 'shell' }, { build: { rolldownOptions: { input: 'main.js' } } })).rejects.toThrow('needs an index.html in the build');
+  });
+
+  it('refuses options naming files which do not exist', async () => {
+    await expect(run(project(), { offline: 'offline.html' })).rejects.toThrow('is for the pages of the server');
+    await expect(run(project(), { pages: 'network', offline: 'offline.html' })).rejects.toThrow('Cannot find offline.html, the "offline" page');
+    await expect(run(project(), { worker: 'gone.ts' })).rejects.toThrow('the "worker" of the plugin pwa');
+  });
+
+  it('warns about what keeps browsers from installing the application', async () => {
+    const missing = await run(project({ 'public/manifest.webmanifest': '' }));
+    expect(missing.printed[0]).toContain('it does not exist: write it in the public folder');
+    expect(missing.read('index.html')).not.toContain('rel="manifest"');
+    expect((await run(project({ 'public/manifest.webmanifest': '{}' }))).printed[0]).toContain('  - it has no "name"\n  - it has no "start_url"');
+    await expect(run(project({ 'public/manifest.webmanifest': '{' }))).rejects.toThrow('Cannot read manifest.webmanifest');
+  });
+
+  it('leaves the manifest to the project', async () => {
+    const own = '<!DOCTYPE html><html><head><link rel="manifest" href="./manifest.webmanifest"></head><body></body></html>';
+    expect((await run(project({ 'index.html': own }))).read('index.html').match(/rel="manifest"/g)).toHaveLength(1);
+    const { printed, read } = await run(project(), { manifest: false });
+    expect([printed.length, read('index.html').includes('rel="manifest"')]).toEqual([1, false]);
+    expect((await run(project(), { manifest: false }, { publicDir: false })).printed).toHaveLength(1);
+  });
+
+  it('writes a worker removing the ones before it, which no page registers', async () => {
+    const root = project();
+    const { read, printed } = await run(root, { remove: true, file: 'sw.js' });
+    expect(read('sw.js')).toContain('unregister');
+    expect(read('sw.js')).not.toContain('__PWA_CONFIG__');
+    expect(printed).toEqual(['[pwa] sw.js removes the service worker of the versions before this one']);
+    expect(read(/assets\/index-[\w-]+\.js/.exec(read('index.html'))![0])).toContain('none');
+  });
+
+  it('writes nothing for the server nor for a library', async () => {
+    const root = project();
+    for (const config of [{ ssr: 'main.js' }, { lib: { entry: 'main.js', formats: ['es' as const], fileName: 'main' } }]) {
+      const { read, printed } = await run(root, undefined, { build: config });
+      expect(printed).toEqual([]);
+      expect(() => read('service-worker.js')).toThrow('ENOENT');
+    }
+  });
+
+  it('links the manifest and registers nothing in development', async () => {
+    const plugin = pwa();
+    const server = await createServer({ root: project(), configFile: false, logLevel: 'silent', server: { middlewareMode: true, ws: false }, plugins: [plugin] });
+    onTestFinished(() => server.close());
+    expect(await server.transformIndexHtml('/', FILES['index.html'])).toContain('<link rel="manifest" href="/manifest.webmanifest">');
+    expect(server.config.define?.['__PWA_SERVICE_WORKER__']).toBeUndefined();
+    vi.restoreAllMocks();
+  });
+});

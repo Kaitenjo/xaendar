@@ -33,6 +33,10 @@ export type ViteConfigOptions = {
    */
   nodeTypes?: boolean,
   /**
+   * The modules left out of the bundle besides the packages of the repository: the ones of Node and of the peers of an entry for Node.
+   */
+  external?: (string | RegExp)[],
+  /**
    * A declaration file of the package (path relative to its directory) declaring the modules an application imports without
    * a package of theirs, such as the ones a plugin writes: it is published as it is, next to the declarations of the main
    * entry, which reference it.
@@ -176,7 +180,8 @@ export default function getViteConfig(name: string, dirName: string, options?: V
           '@xaendar/signals',
           '@xaendar/types',
           'magic-string',
-          'typescript'
+          'typescript',
+          ...(options?.external ?? [])
         ]
       },
       minify: false,

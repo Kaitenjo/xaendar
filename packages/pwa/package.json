@@ -1,0 +1,24 @@
+{
+  "name": "@xaendar/pwa",
+  "version": "1.5.2",
+  "type": "module",
+  "author": "Kaitenjo",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaitenjo/xaendar.git",
+    "directory": "packages/pwa"
+  },
+  "description": "Makes an application installable and usable offline, with Xaendar or any other framework built by Vite: a service worker written by the build, and the updates of the application told to the page",
+  "xaendar": {
+    "target": "browser"
+  },
+  "peerDependencies": {
+    "vite": "^8.4.2"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  }
+}

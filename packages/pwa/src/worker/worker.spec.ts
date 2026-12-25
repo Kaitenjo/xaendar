@@ -1,0 +1,292 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WorkerConfig } from '../types/worker-config.type';
+import type { WorkerScope } from '../types/worker-scope.type';
+import { removeServiceWorker, runServiceWorker } from './index';
+
+const ORIGIN = 'https://site.test';
+
+/** The caches of an origin, whose entries are read again and again as the ones of a browser. */
+class FakeCaches {
+  readonly stores = new Map<string, Map<string, Response>>();
+
+  async keys(): Promise<string[]> {
+    return Array.from(this.stores.keys());
+  }
+
+  async delete(name: string): Promise<boolean> {
+    return this.stores.delete(name);
+  }
+
+  async open(name: string): Promise<{ match: (url: string) => Promise<Response | undefined>, put: (url: string, response: Response) => Promise<void> }> {
+    let store = this.stores.get(name);
+    if (!store) {
+      this.stores.set(name, store = new Map());
+    }
+
+    return {
+      match: async url => store.get(url)?.clone(),
+      put: async (url, response) => {
+        store.set(url, response);
+      }
+    };
+  }
+}
+
+/** A worker started with a config, whose events the test sends. */
+type Started = {
+  scope: WorkerScope;
+  send: (type: 'install' | 'activate') => Promise<unknown>;
+  ask: (url: string, init?: { method?: string, mode?: string, headers?: Record<string, string>, preload?: Response }) => Promise<Response> | undefined;
+  message: (data: unknown) => unknown[];
+};
+
+let caches: FakeCaches;
+/** What the server answers, by path: nothing is a network failure. */
+let server: Record<string, () => Response>;
+let fetched: string[];
+let preload: string[];
+let languages: string[];
+
+const text = (body: string, type = 'text/javascript', status = 200) => () => new Response(body, { status, headers: { 'content-type': type } });
+
+function start(run: (scope: WorkerScope) => void, folder = '/', hasPreload = true): Started {
+  const listeners = new Map<string, (event: never) => void>();
+  const scope = {
+    location: { href: `${ORIGIN}${folder}service-worker.js` },
+    navigator: { languages },
+    caches: caches as unknown as CacheStorage,
+    registration: {
+      navigationPreload: hasPreload ? { enable: async () => void preload.push('enable'), disable: async () => void preload.push('disable') } : undefined,
+      unregister: vi.fn(async () => true)
+    },
+    clients: { claim: vi.fn(async () => undefined) },
+    skipWaiting: vi.fn(async () => undefined),
+    fetch: async (request: Request | string) => {
+      const { pathname } = new URL(typeof request === 'string' ? request : request.url);
+      fetched.push(pathname);
+      const answer = server[pathname];
+      if (!answer) {
+        throw new TypeError('Failed to fetch');
+      }
+
+      return answer();
+    },
+    addEventListener: (type: string, listener: (event: never) => void) => void listeners.set(type, listener)
+  } as unknown as WorkerScope;
+  run(scope);
+  return {
+    scope,
+    async send(type) {
+      let done: Promise<unknown> | undefined;
+      listeners.get(type)!({ waitUntil: (promise: Promise<unknown>) => done = promise } as never);
+      return done;
+    },
+    ask(url, { method = 'GET', mode = 'cors', headers = {}, preload: preloaded } = {}) {
+      let answer: Promise<Response> | undefined;
+      listeners.get('fetch')!({
+        request: { url: `${ORIGIN}${url}`, method, mode, headers: new Headers(headers) },
+        preloadResponse: preloaded && Promise.resolve(preloaded),
+        respondWith: (response: Promise<Response>) => answer = response
+      } as never);
+      return answer;
+    },
+    message(data) {
+      const replies = new Array<unknown>();
+      listeners.get('message')!({ data, ports: [{ postMessage: (reply: unknown) => replies.push(reply) }] } as never);
+      return replies;
+    }
+  };
+}
+
+const config = (version: string, options: Partial<WorkerConfig> = {}): WorkerConfig => ({
+  version, files: { './': `page${version}`, 'assets/main.js': `main${version}`, 'logo.svg': 'logo' }, assets: 'assets/', pages: 'shell', serverPaths: [], ...options
+});
+
+/** Installs and activates a version, the server having its files. */
+async function release(version: string, options?: Partial<WorkerConfig>, folder?: string): Promise<Started> {
+  const worker = start(scope => runServiceWorker(scope, config(version, options)), folder);
+  await worker.send('install');
+  await worker.send('activate');
+  return worker;
+}
+
+const read = async (answer: Promise<Response> | undefined) => (await answer)?.text();
+
+beforeEach(() => {
+  caches = new FakeCaches();
+  fetched = [];
+  preload = [];
+  languages = ['fr', 'it-IT'];
+  server = {
+    '/': text('page', 'text/html'), '/assets/main.js': text('main'), '/logo.svg': text('logo', 'image/svg+xml'), '/offline.html': text('offline', 'text/html')
+  };
+});
+
+describe('runServiceWorker', () => {
+  it('stores the files of the version, then takes over at once', async () => {
+    const { scope } = await release('1');
+    expect(fetched.sort()).toEqual(['/', '/assets/main.js', '/logo.svg']);
+    expect(await caches.keys()).toEqual(['pwa|/|1']);
+    expect(scope.skipWaiting).toHaveBeenCalledOnce();
+    expect(scope.clients.claim).toHaveBeenCalledOnce();
+  });
+
+  it('opens every page and file of the application without the network', async () => {
+    const worker = await release('1');
+    server = {};
+    expect(await read(worker.ask('/', { mode: 'navigate' }))).toBe('page');
+    expect(await read(worker.ask('/orders/3?tab=1', { mode: 'navigate' }))).toBe('page');
+    expect(await read(worker.ask('/logo.svg', { mode: 'navigate' }))).toBe('logo');
+    expect(await read(worker.ask('/assets/main.js'))).toBe('main');
+  });
+
+  it('opens the page of the closest folder, as the one of a language', async () => {
+    server['/it/'] = text('pagina', 'text/html');
+    const worker = await release('1', { files: { './': 'page', 'it/': 'pagina' } });
+    expect(await read(worker.ask('/it/ordini/3', { mode: 'navigate' }))).toBe('pagina');
+    expect(await read(worker.ask('/it', { mode: 'navigate' }))).toBe('pagina');
+    expect(await read(worker.ask('/item', { mode: 'navigate' }))).toBe('page');
+  });
+
+  it('opens the page of the language of the user when the root has none and the server cannot be reached', async () => {
+    server['/it/'] = server['/en/'] = text('pagina', 'text/html');
+    server['/'] = text('chosen by the server', 'text/html');
+    const worker = await release('1', { files: { 'en/': 'page', 'it/': 'pagina' } });
+    expect(await read(worker.ask('/', { mode: 'navigate' }))).toBe('chosen by the server');
+    server = {};
+    expect((await worker.ask('/', { mode: 'navigate' }))!.headers.get('location')).toBe(`${ORIGIN}/it/`);
+    languages.length = 0;
+    expect((await worker.ask('/', { mode: 'navigate' }))!.headers.get('location')).toBe(`${ORIGIN}/en/`);
+  });
+
+  it('leaves the other requests to the browser', async () => {
+    const worker = await release('1', { serverPaths: ['^logout$', '^auth(?:/.*)?$'] });
+    expect(worker.ask('/api/orders')).toBeUndefined();
+    expect(worker.ask('/', { method: 'POST', mode: 'navigate' })).toBeUndefined();
+    expect(worker.ask('/logo.svg?v=2')).toBeUndefined();
+    expect(worker.ask('/logo.svg', { headers: { range: 'bytes=0-1' } })).toBeUndefined();
+    expect(worker.ask('/logout/', { mode: 'navigate' })).toBeUndefined();
+    expect(worker.ask('/auth/callback?code=1', { mode: 'navigate' })).toBeUndefined();
+  });
+
+  it('asks the server for a page named like a file, which is one of the application without the network', async () => {
+    const worker = await release('1');
+    server['/report.pdf'] = text('pdf', 'application/pdf');
+    expect(await read(worker.ask('/report.pdf', { mode: 'navigate' }))).toBe('pdf');
+    server = {};
+    expect(await read(worker.ask('/users/ada.l', { mode: 'navigate' }))).toBe('page');
+  });
+
+  it('asks the server for what the browser removed', async () => {
+    const worker = await release('1');
+    caches.stores.clear();
+    expect(await read(worker.ask('/', { mode: 'navigate' }))).toBe('page');
+    expect(await read(worker.ask('/assets/main.js'))).toBe('main');
+    await expect(worker.ask('/assets/other.js')).rejects.toThrow('Failed to fetch');
+  });
+
+  it('downloads only what changed, and keeps the files of the previous version alone', async () => {
+    server['/assets/old.js'] = text('old');
+    await release('1', { files: { './': 'page1', 'assets/old.js': 'old', 'logo.svg': 'logo' } });
+    fetched = [];
+    const second = await release('2');
+    expect(fetched.sort()).toEqual(['/', '/assets/main.js']);
+    delete server['/assets/old.js'];
+    expect(await read(second.ask('/assets/old.js'))).toBe('old');
+    await release('3');
+    expect(await caches.keys()).toEqual(['pwa|/|2', 'pwa|/|3']);
+  });
+
+  it('downloads a file unchanged which the browser removed', async () => {
+    await release('1');
+    caches.stores.get('pwa|/|1')!.delete(`${ORIGIN}/logo.svg`);
+    fetched = [];
+    await release('2');
+    expect(fetched).toContain('/logo.svg');
+  });
+
+  it('starts again after an installation interrupted', async () => {
+    await (await caches.open('pwa|/|1')).put(`${ORIGIN}/other.js`, new Response('partial'));
+    await release('1');
+    expect(caches.stores.get('pwa|/|1')!.has(`${ORIGIN}/other.js`)).toBe(false);
+  });
+
+  it('installs nothing when a file is missing, or is the page a server answers any path with', async () => {
+    server['/assets/main.js'] = text('gone', 'text/plain', 404);
+    await expect(release('1')).rejects.toThrow('Cannot store https://site.test/assets/main.js: the server answered 404.');
+    server['/assets/main.js'] = text('page', 'text/html');
+    await expect(release('1')).rejects.toThrow('the server answered 200 with a page.');
+    server['/assets/main.js'] = () => new Response('main');
+    await release('1');
+    expect(await caches.keys()).toEqual(['pwa|/|1']);
+  });
+
+  it('stores what a redirect leads to as the answer of the file', async () => {
+    server['/logo.svg'] = () => Object.defineProperty(new Response('moved'), 'redirected', { value: true });
+    const worker = await release('1');
+    const answer = await worker.ask('/logo.svg');
+    expect([answer!.redirected, await answer!.text()]).toEqual([false, 'moved']);
+  });
+
+  it('has caches of its own for each application of the site', async () => {
+    server['/it/'] = text('pagina', 'text/html');
+    const files = { './': 'pagina' };
+    await release('1');
+    await release('1', { files }, '/it/');
+    await release('2', { files }, '/it/');
+    await release('3', { files }, '/it/');
+    expect(await caches.keys()).toEqual(['pwa|/|1', 'pwa|/it/|2', 'pwa|/it/|3']);
+  });
+
+  it('answers the pages of the server, then the offline page without the network', async () => {
+    const worker = await release('1', { pages: 'network', files: { 'offline.html': 'offline' }, offline: 'offline.html', assets: undefined });
+    server['/orders'] = text('orders', 'text/html');
+    expect(preload).toEqual(['enable']);
+    expect(await read(worker.ask('/orders', { mode: 'navigate' }))).toBe('orders');
+    expect(await read(worker.ask('/orders', { mode: 'navigate', preload: new Response('preloaded') }))).toBe('preloaded');
+    expect(worker.ask('/assets/other.js')).toBeUndefined();
+    server = {};
+    expect(await read(worker.ask('/orders', { mode: 'navigate' }))).toBe('offline');
+    caches.stores.clear();
+    await expect(worker.ask('/orders', { mode: 'navigate' })).rejects.toThrow('Failed to fetch');
+  });
+
+  it('leaves the pages of the server alone with no offline page', async () => {
+    const worker = await release('1', { pages: 'network' });
+    expect(worker.ask('/orders', { mode: 'navigate' })).toBeUndefined();
+    expect(preload).toEqual(['disable']);
+  });
+
+  it('takes over where the browser cannot ask for a page in advance', async () => {
+    for (const offline of [undefined, 'logo.svg']) {
+      const worker = start(scope => runServiceWorker(scope, config('1', { offline })), '/', false);
+      await worker.send('activate');
+      expect(worker.scope.clients.claim).toHaveBeenCalledOnce();
+    }
+  });
+
+  it('tells a page whether its scripts are the ones of the version', async () => {
+    const worker = await release('1');
+    expect(worker.message({ type: 'pwa:has', scripts: [`${ORIGIN}/assets/main.js`] })).toEqual([true]);
+    expect(worker.message({ type: 'pwa:has', scripts: [`${ORIGIN}/assets/main.js`, `${ORIGIN}/assets/old.js`] })).toEqual([false]);
+    expect(worker.message({ type: 'mine' })).toEqual([]);
+    expect(worker.message(undefined)).toEqual([]);
+  });
+});
+
+describe('removeServiceWorker', () => {
+  it('removes what the application stored, then the worker', async () => {
+    await release('1');
+    server['/it/'] = text('pagina', 'text/html');
+    await release('1', { files: { './': 'pagina' } }, '/it/');
+    const worker = start(removeServiceWorker);
+    await worker.send('install');
+    expect(worker.scope.skipWaiting).toHaveBeenCalledOnce();
+    await worker.send('activate');
+    expect(await caches.keys()).toEqual(['pwa|/it/|1']);
+    expect(worker.scope.registration.unregister).toHaveBeenCalledOnce();
+    expect(worker.message({ type: 'pwa:has', scripts: [] })).toEqual([false]);
+    expect(worker.message({ type: 'mine' })).toEqual([]);
+    expect(worker.message(undefined)).toEqual([]);
+  });
+});
