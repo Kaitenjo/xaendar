@@ -5466,6 +5466,12 @@
           "p1": "<code>xd import-i18n</code> merges the translations of one or more XLIFF 2.0 files, as a translator returns them, into the catalogs of the languages. The <code>trgLang</code> of a file tells its language, which must be one of <code>locales</code>, unless <code>--locale</code> gives it. A translation is imported only when the message is in the source catalog (run <code>xd extract-i18n</code> first) and it is valid: an unknown id is skipped with a warning, a source text that changed since the export is a warning too, and an invalid translation is an error, left out. The catalogs are written sorted, only when something changed.",
           "p2": "The command fails, with exit code <code>1</code>, for a file that cannot be read or is not XLIFF 2.0 (a 1.2 file says so), or whose language is not the project's, importing the other files all the same."
         },
+        "xdUpdate": {
+          "title": "xd update",
+          "p1": "The packages of Xaendar work only with each other's same version. This command updates them all together, in the <code>package.json</code> of the project and of the libraries of a workspace, then installs them with the package manager of the project, the one whose lockfile it finds: npm, pnpm, yarn or bun. The operator before each version, such as <code>^</code>, stays.",
+          "p2": "Run it through <code>npx</code>, which takes the CLI of the last release: it works in a project whose own CLI does not have the command yet too. Without a version it updates to the last one published. A version written another way (<code>workspace:*</code>, a path, a tag) is left as it is and listed. When the installation fails, the files go back to what they were.",
+          "p3": "The command changes no code: the breaking changes of each release are in the <a href=\"/en/reference/changelog\">Changelog</a>, and <code>xd build</code> reports what a template or a component has to change."
+        },
         "xdComponent": {
           "title": "xd generate component",
           "p1": "The command creates a folder named after the component, with the class, the template, the stylesheet and a spec. The name is used as the selector, so it must be a valid custom element name; the class is named after it in PascalCase. The stylesheet has the format of the project: the command reads it from the nearest <code>xaendar.json</code>, looking from the target folder (<code>--path</code> or the current one) up, and writes <code>user-card.xd.component.scss</code> for <code>scss</code>, with a <code>styleUrl</code> pointing to it. Without <code>xaendar.json</code>, or without the format in it, the stylesheet is a <code>.css</code> file; a format the CLI does not know stops the command.",
@@ -5505,7 +5511,9 @@
           "td15": "<code>xd extract-i18n</code>",
           "td16": "Writes the catalog of the source language from the messages of the templates and of the code, and checks the translations of the other languages.",
           "td17": "<code>xd import-i18n &lt;files...&gt;</code>",
-          "td18": "Merges the translations of XLIFF 2.0 files into the catalogs of the languages."
+          "td18": "Merges the translations of XLIFF 2.0 files into the catalogs of the languages.",
+          "td19": "<code>xd update [version]</code>",
+          "td20": "Updates the packages of Xaendar all together and installs them."
         },
         "xdPage": {
           "title": "xd generate page",

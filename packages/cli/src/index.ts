@@ -13,6 +13,7 @@ import { previewCommand } from './commands/preview/preview.command';
 import { prerenderCommand } from './commands/prerender/prerender.command';
 import { startCommand } from './commands/start/start.command';
 import { testCommand } from './commands/test/test.command';
+import { updateCommand } from './commands/update/update.command';
 import { findProjectCli } from './utils/project-cli/project-cli.utils';
 
 const version = JSON.parse(readFileSync(resolve(import.meta.filename, '..', '../package.json'), 'utf-8')).version;
@@ -32,6 +33,7 @@ program.addCommand(previewCommand());
 program.addCommand(testCommand());
 program.addCommand(extractI18nCommand());
 program.addCommand(importI18nCommand());
+program.addCommand(updateCommand());
 
 /**
  * The system calls of the file system a failure names (`syscall`): the ones taking a path, and the ones of the working
@@ -76,9 +78,9 @@ function isFileSystemFailure(error: unknown): error is NodeJS.ErrnoException {
 
 /*
   The CLI of the project runs the command when it has one of its own (see `findProjectCli`): its module reads the same
-  arguments.
+  arguments. But for `update`, which the one of the project, to be replaced, may not have or do as the new one does.
 */
-const projectCli = findProjectCli(import.meta.filename);
+const projectCli = process.argv[2] === 'update' ? undefined : findProjectCli(import.meta.filename);
 const command = projectCli ? import(pathToFileURL(projectCli).href) : program.parseAsync();
 
 /*

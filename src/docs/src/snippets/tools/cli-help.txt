@@ -24,4 +24,6 @@ Commands:
                                     translations
   import-i18n [options] <files...>  Merge the translations of XLIFF 2.0 files
                                     into the catalogs of the languages
+  update [options] [version]        Update the packages of Xaendar of the
+                                    project, all together
   help [command]                    display help for command

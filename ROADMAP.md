@@ -46,7 +46,7 @@ destroys).
 | 12 | [Design tokens and theming](#12-design-tokens-and-theming) | FAST (`DesignToken`), Stencil/Lit (CSS parts and properties) | P2 | ☐ |
 | 13 | [Keep-alive of views](#13-keep-alive-of-views) | Vue (`<KeepAlive>`), Angular (`RouteReuseStrategy`), React (`<Activity>`) | P3 | ☐ |
 | 14 | [Server functions and full-stack meta-framework](#14-server-functions-and-full-stack-meta-framework) | React (Server Functions, Next.js), Vue (Nuxt), Angular (Analog), Lit/Stencil (none) | P3 | ☐ |
-| 15 | [Migrations and `xd update`](#15-migrations-and-xd-update) | Angular (`ng update` schematics), Stencil | P2 | ☐ |
+| 15 | [`xd update`](#15-xd-update) | Angular (`ng update` schematics), Stencil | P2 | ☑ |
 | 16 | [Lint rules](#16-lint-rules) | Angular (`angular-eslint`), React (hooks, compiler), Vue (`eslint-plugin-vue`), Lit (`eslint-plugin-lit`) | P2 | ☐ |
 | 17 | [Storybook and documentation tooling](#17-storybook-and-documentation-tooling) | every peer (Storybook framework packages) | P3 | ☐ |
 | 18 | [PWA and service worker](#18-pwa-and-service-worker) | Angular (`@angular/service-worker`), Vue/React (through Vite PWA) | P3 | ☐ |
@@ -766,10 +766,12 @@ routing over the router of item 1, server middleware and API routes, adapters fo
 Vercel, Netlify; the docs already run on Cloudflare with `wrangler.jsonc`). Large: decide first whether it belongs to
 Xaendar or to a separate project.
 
-## 15. Migrations and `xd update`
+## 15. `xd update`
 
-**Missing.** `xd update` updating the `@xaendar/*` packages together and running code migrations written per release
-(TypeScript AST transforms over components and templates), so that breaking changes ship with their fix.
+**Done.** `npx @xaendar/cli@latest update` sets the `@xaendar/*` packages of a project and of its libraries to the same
+version and installs them with its package manager.
+
+**Left out.** Code migrations, dropped by the owner: the projects using Xaendar are updated by hand.
 
 ## 16. Lint rules
 
