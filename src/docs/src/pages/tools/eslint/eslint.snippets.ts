@@ -145,13 +145,21 @@ document.title = \`\${this.title()} – Shop\`;`
 export const UNTRACKED: SourceFile = {
   name: 'require-untracked.ts',
   lang: 'ts',
-  code: `// ✗ the signals read by the listeners would run the effect again
-this.effect(() => this.moved.dispatch(this.position()));
-
-// ✓ read first, then dispatch
+  code: `// ✗ the signals the code of <x-chart> reads would run the effect again
 this.effect(() => {
-  const position = this.position();
-  untracked(() => this.moved.dispatch(position));
+  const chart = document.createElement('x-chart');
+  chart.points = this.points();
+  this._container.replaceChildren(chart);
+});
+
+// ✓ read first, then create
+this.effect(() => {
+  const points = this.points();
+  untracked(() => {
+    const chart = document.createElement('x-chart');
+    chart.points = points;
+    this._container.replaceChildren(chart);
+  });
 });`
 };
 

@@ -2,7 +2,11 @@ import * as parser from '@typescript-eslint/parser';
 import { Linter } from 'eslint';
 import { join, resolve } from 'node:path';
 import { type CompilerOptions, createCompilerHost, createProgram, createSourceFile, parseJsonConfigFileContent, type Program, readConfigFile, sys } from 'typescript';
+import { vi } from 'vitest';
 import { plugin } from '../plugin/plugin';
+
+// The first code of each spec file loads the types of the packages and of the DOM: seconds, on a busy machine
+vi.setConfig({ testTimeout: 60000 });
 
 /**
  * The root of the repository, whose `tsconfig.json` resolves the packages.

@@ -4,7 +4,7 @@ import type { RuleServices } from '../../types/rule-services.type';
 import { createRule } from '../../utils/create-rule/create-rule.utils';
 import { getHtmlValue } from '../../utils/html-values/html-values.utils';
 import { getReactiveFunctions } from '../../utils/reactive-functions/reactive-functions.utils';
-import { getConstituents, getPropertyName } from '../../utils/signal-types/signal-types.utils';
+import { getPropertyName } from '../../utils/signal-types/signal-types.utils';
 import { visitSynchronousCode } from '../../utils/synchronous-code/synchronous-code.utils';
 
 /**
@@ -13,16 +13,17 @@ import { visitSynchronousCode } from '../../utils/synchronous-code/synchronous-c
 const CUSTOM_ELEMENT = /^[a-z][^\s-]*-|<[a-z][^\s>/-]*-/;
 
 /**
- * Reports an effect dispatching an event or creating a custom element with its reads tracked: the listeners, the
- * constructor and the callbacks of the element run at once, and the signals they read would run the effect again.
+ * Reports an effect calling `dispatchEvent` or creating a custom element with its reads tracked: the listeners, the
+ * constructor and the callbacks of the element run at once, and the signals they read would run the effect again. The
+ * `dispatch` of an output, the `set` of a model and `createComponent` already run them untracked.
  */
 export const requireUntracked = createRule({
   name: 'require-untracked',
   meta: {
     type: 'problem',
-    docs: { description: 'Require untracked around the events dispatched and the custom elements created in an effect' },
+    docs: { description: 'Require untracked around dispatchEvent and the custom elements created in an effect' },
     messages: {
-      dispatch: 'The listeners of the event run at once: the signals they read become dependencies of the effect, which runs again when they change. Read what the event needs first, then dispatch it in untracked(() => …).',
+      dispatch: 'The listeners of the event run at once: the signals they read become dependencies of the effect, which runs again when they change. Read what the event needs first, then dispatch it in untracked(() => …), or declare it with @Event, whose dispatch does.',
       create: 'The code of a custom element runs at once: the signals it reads become dependencies of the effect, which runs again when they change. Create it in untracked(() => …), or with createComponent, which does.'
     },
     schema: []
@@ -63,8 +64,6 @@ function getProblem(node: TSESTree.Node, services: RuleServices): 'dispatch' | '
   switch (getPropertyName(node.callee)) {
     case 'dispatchEvent':
       return 'dispatch';
-    case 'dispatch':
-      return getConstituents(services.types.getTypeAtLocation(node.callee.object)).some(type => type.aliasSymbol?.name === 'Output' || type.getSymbol()?.name === 'Output') ? 'dispatch' : undefined;
     case 'createElement': {
       const [name] = node.arguments;
       return name?.type === AST_NODE_TYPES.Literal && CUSTOM_ELEMENT.test(String(name.value)) ? 'create' : undefined;
