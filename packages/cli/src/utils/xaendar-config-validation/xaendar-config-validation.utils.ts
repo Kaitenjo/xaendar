@@ -9,12 +9,12 @@ import { isStyle, STYLES } from '../style/style';
  * What a field of `xaendar.json` may hold:
  * - `value`: a value its test accepts, described by `expected` in the error, which the object holding it may require;
  * - `object`: an object, whose fields follow their rules (the fields no rule names are left as they are, unless it is
- *   `closed`, which rejects them);
+ *   `closed`, which rejects them), or `true` or `false` in its place for a `boolean` one;
  * - `record`: an object keyed by any name, each value following the rule of `each`.
  */
 type ConfigRule =
   | { readonly kind: 'value', readonly expected: string, readonly test: (value: unknown) => boolean, readonly required?: boolean }
-  | { readonly kind: 'object', readonly fields: Readonly<Record<string, ConfigRule>>, readonly closed?: boolean }
+  | { readonly kind: 'object', readonly fields: Readonly<Record<string, ConfigRule>>, readonly closed?: boolean, readonly boolean?: boolean }
   | { readonly kind: 'record', readonly each: ConfigRule };
 
 /**
@@ -47,6 +47,7 @@ const SSR_ENTRY: ConfigRule = {
   test: value => isFilled(value) && !/\.[cm]?[jt]sx?$/.test(value),
   required: true
 };
+const OPTIONAL_TEXT: ConfigRule = { ...REQUIRED_STRING, required: false };
 const BOOLEAN: ConfigRule = { kind: 'value', expected: 'true or false', test: value => typeof value === 'boolean' };
 /**
  * Tells whether a value is an array of strings.
@@ -128,6 +129,14 @@ const URL_SANITIZATION: ConfigRule = {
   test: value => value === 'off' || value === 'warn' || value === 'remove'
 };
 
+// The service worker of the build: its options, or whether it is written with the default ones
+const PWA: ConfigRule = {
+  kind: 'object',
+  closed: true,
+  boolean: true,
+  fields: { offline: OPTIONAL_TEXT, serverPaths: STRINGS, exclude: STRINGS, worker: OPTIONAL_TEXT, file: OPTIONAL_TEXT, remove: BOOLEAN }
+};
+
 /**
  * A path of the `exports` of a package a secondary entry may take: `./` followed by a path not ending with `/`, without
  * the `*` of the patterns. The Xaendar plugin refuses the others, with a message of its own.
@@ -158,6 +167,7 @@ const XAENDAR_CONFIG: ConfigRule = {
     },
     styles: STRINGS,
     tokens: TOKENS,
+    pwa: PWA,
     ssr: {
       kind: 'object',
       fields: { entry: SSR_ENTRY, prerender: PRERENDER, origin: ORIGIN, sitemap: SITEMAP, redirects: REDIRECTS, csp: STRING, outDir: STRING, staticComponents: BOOLEAN }
@@ -273,8 +283,13 @@ function checkField(value: unknown, rule: ConfigRule, field: string, path: strin
     return;
   }
 
+  const orBoolean = rule.kind === 'object' && rule.boolean;
+  if (orBoolean && typeof value === 'boolean') {
+    return;
+  }
+
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    exitOnField('Invalid', field, 'an object', path);
+    exitOnField('Invalid', field, orBoolean ? 'true, false or an object' : 'an object', path);
   }
 
   const object = value as Record<string, unknown>;

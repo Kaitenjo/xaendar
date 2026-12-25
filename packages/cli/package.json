@@ -21,6 +21,7 @@
     "@xaendar/compiler": "1.5.2",
     "@xaendar/design-tokens": "1.5.2",
     "@xaendar/language-core": "1.5.2",
+    "@xaendar/pwa": "1.5.2",
     "commander": "^15.1.0",
     "typescript": "^6.0.3",
     "vite": "^8.4.2",

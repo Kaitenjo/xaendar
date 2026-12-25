@@ -2,6 +2,7 @@ import type { XaendarPluginOptions } from '@xaendar/build-tools';
 import type { Style } from './style.type';
 import type { XaendarI18nConfig } from './xaendar-i18n-config.type';
 import type { XaendarLibraryConfig } from './xaendar-library-config.type';
+import type { XaendarPwaConfig } from './xaendar-pwa-config.type';
 import type { XaendarSsrConfig } from './xaendar-ssr-config.type';
 
 /**
@@ -45,6 +46,11 @@ export type XaendarConfig = {
    * package exports (`@acme/ui/tokens.css`).
    */
   tokens?: string[];
+  /**
+   * The service worker the build writes, so that the application opens without the network and can be installed: `true` for the
+   * default options (see `XaendarPwaConfig`).
+   */
+  pwa?: boolean | XaendarPwaConfig;
   /**
    * The rendering on the server, when the project renders its pages there.
    */

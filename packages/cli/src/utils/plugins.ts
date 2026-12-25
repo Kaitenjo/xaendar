@@ -5,12 +5,13 @@ import type { XaendarConfig } from '../types/xaendar-config.type';
 import { createBabelPlugin } from './babel-plugin/babel-plugin.utils';
 import { createCachePlugin } from './cache-plugin/cache-plugin.utils';
 import { createTokenPlugins } from './design-tokens/design-tokens.utils';
+import { createPwaPlugins } from './pwa/pwa.utils';
 import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xaendar-config/xaendar-config.utils';
 
 /**
  * Creates the bundler plugins used by the CLI: Babel (to transpile decorators) followed by the Xaendar compiler
  * plugin, configured from the `xaendar.json` of the project in the working directory, the ones of the
- * design tokens (see `createTokenPlugins`), and the plugin putting the cache of Vite into
+ * design tokens (see `createTokenPlugins`) and of the service worker (see `createPwaPlugins`), and the plugin putting the cache of Vite into
  * the `node_modules` of the project (see `createCachePlugin`).
  *
  * @param staticReport - Whether the build tells what keeps each interactive component in the bundle of the browser.
@@ -20,10 +21,12 @@ import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xae
  * @returns The plugins, in the order they must run.
  */
 export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOptions['i18n'], devtools?: boolean): PluginOption[] {
+  const config = readXaendarConfig();
   return [
     createBabelPlugin(),
     xaendarPlugin({ ...readPluginOptions(devtools), staticReport, ...(i18n && { i18n }) }),
-    ...createTokenPlugins(readXaendarConfig()),
+    ...createTokenPlugins(config),
+    ...createPwaPlugins(config),
     createCachePlugin()
   ];
 }

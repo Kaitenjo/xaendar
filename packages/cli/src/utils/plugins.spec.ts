@@ -37,6 +37,12 @@ describe('createPlugins()', () => {
     expect(xaendarPlugin).toHaveBeenCalledTimes(1);
   });
 
+  it('adds the plugin of the service worker to a project having one', () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ pwa: true }));
+
+    expect(createPlugins().flat().map(plugin => (plugin as { name: string }).name)).toContain('xaendar-pwa');
+  });
+
   it('tells the xaendar plugin to report what keeps the components in the bundle', () => {
     createPlugins(true);
 

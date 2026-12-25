@@ -31,6 +31,7 @@ describe('validateXaendarConfig()', () => {
       security: { urls: 'off', resourceUrls: 'warn', trustedOrigins: ['https://cdn.example.com'], rejectUnsafeBindings: true, future: 1 },
       styles: ['src/theme.css'],
       tokens: ['@acme/ui/tokens.css', 'src/tokens.css'],
+      pwa: { offline: 'offline.html', serverPaths: ['auth/**'], exclude: [], worker: 'src/push.ts', file: 'sw.js', remove: false },
       ssr: { entry: 'src/entry-server', prerender: [], origin: 'https://example.com', sitemap: 'https://example.com', redirects: '_redirects', csp: "default-src 'self'", outDir: 'dist/server', staticComponents: true },
       libs: { '@acme/ui': { root: 'libraries/ui', entry: 'src/index.ts', entries: { './testing': 'src/testing/index.ts' }, outDir: 'dist/ui', ssr: true, customElements: [], strictEvents: true, wrappers: ['angular', 'vue'] } },
       generate: { components: { style: 'scss' } },
@@ -43,6 +44,10 @@ describe('validateXaendarConfig()', () => {
     expect(validateXaendarConfig({ i18n: { sourceLocale: 'en' } }, PATH)).toEqual({ i18n: { sourceLocale: 'en' } });
     expect(validateXaendarConfig({ i18n: { sourceLocale: 'en', locales: {}, missing: 'ignore' } }, PATH)).toEqual({ i18n: { sourceLocale: 'en', locales: {}, missing: 'ignore' } });
     expect(error).not.toHaveBeenCalled();
+  });
+
+  it('accepts a service worker with the default options', () => {
+    expect(validateXaendarConfig({ pwa: true }, PATH)).toEqual({ pwa: true });
   });
 
   it.each([
@@ -66,6 +71,9 @@ describe('validateXaendarConfig()', () => {
     [{ compilerExtensions: [''] }, 'Invalid compilerExtensions', 'an array of the names of packages or of paths starting with "." that are not empty, as ["@acme/xaendar-forms", "./tools/compiler.js"]'],
     [{ strictEvents: 'false' }, 'Invalid strictEvents', 'true or false'],
     [{ devtools: 'off' }, 'Invalid devtools', 'true or false'],
+    [{ pwa: 'yes' }, 'Invalid pwa', 'true, false or an object'],
+    [{ pwa: { offline: '' } }, 'Invalid pwa.offline', 'a string that is not empty'],
+    [{ pwa: { pages: 'shell' } }, 'Invalid pwa.pages', 'one of offline, serverPaths, exclude, worker, file, remove'],
     [{ security: { urls: 'of' } }, 'Invalid security.urls', '"off", "warn" or "remove"'],
     [{ security: { rejectUnsafeBindings: null } }, 'Invalid security.rejectUnsafeBindings', 'true or false'],
     [{ security: true }, 'Invalid security', 'an object'],

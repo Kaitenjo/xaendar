@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "pwa",
+    "cli"
+  ],
+  "en": "New package `@xaendar/pwa` and command `xd add pwa`: the application opens without the network and can be installed. The build writes a service worker that downloads its files in advance, the modules loaded on demand included, and only the ones that changed at each new version; a page is told of a new version by a signal, `updateAvailable()`, and never reloads by itself. An application rendered on the server shows an offline page of its own; its pages and the answers of an API are never stored. `\"pwa\"` in `xaendar.json` holds the settings, `\"remove\": true` the way back. A project of another framework built by Vite uses the same `pwa` plugin, without anything else of Xaendar.",
+  "it": "Nuovo pacchetto `@xaendar/pwa` e comando `xd add pwa`: l’applicazione si apre senza rete e si può installare. La build scrive un service worker che ne scarica in anticipo i file, compresi i moduli caricati su richiesta, e a ogni nuova versione solo quelli cambiati; una pagina sa di una nuova versione da un signal, `updateAvailable()`, e non si ricarica mai da sola. Un’applicazione renderizzata sul server mostra una sua pagina offline; le sue pagine e le risposte di un’API non vengono mai salvate. `\"pwa\"` in `xaendar.json` contiene le impostazioni, `\"remove\": true` la via del ritorno. Un progetto di un altro framework costruito da Vite usa lo stesso plugin `pwa`, senza altro di Xaendar."
+}
