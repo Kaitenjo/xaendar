@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "Security: `href()` and `@@routerLink` with a target starting with `?` or `#`, and the redirect a guard answers with one on the server, stay on the site on a page whose path starts with `//`. A page opened at `https://app.com//evil.com/products`, which a `**` or a `:param` route matches, gave its links to another page or fragment the URL `//evil.com/products?page=2`, which the browser reads as another site.",
+  "it": "Sicurezza: `href()` e `@@routerLink` con un target che comincia per `?` o `#`, e il redirect con cui risponde una guard sul server, restano sul sito in una pagina il cui path comincia per `//`. Una pagina aperta a `https://app.com//evil.com/products`, che una route `**` o `:param` riconosce, dava ai suoi link verso un'altra pagina o un frammento l'URL `//evil.com/products?page=2`, che il browser legge come un altro sito."
+}

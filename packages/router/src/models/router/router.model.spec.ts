@@ -143,6 +143,19 @@ describe('Router', () => {
       expect(router.path()).toBe('/users:42');
     });
 
+    it('keeps on the site a link to a query or a fragment of a page whose path starts with //, as any path a visitor writes', async () => {
+      const happyDOM = (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM;
+      try {
+        const router = await start('//evil.example/products?page=1', [{ path: '**', component: UserPage }]);
+
+        for (const [href, expected] of [[router.href('?', { query: { page: 2 }, queryHandling: 'merge' }), '?page=2'], [router.href('#top'), '?page=1#top']]) {
+          expect(new URL(href, ORIGIN).href).toBe(`${ORIGIN}//evil.example/products${expected}`);
+        }
+      } finally {
+        happyDOM.setURL(`${ORIGIN}/`);
+      }
+    });
+
     it('resolves a target starting with ./ or ../ from the path shown, as the href of a link does, and refuses one climbing out of the application', async () => {
       const base = document.createElement('base');
       base.href = `${ORIGIN}/app/`;

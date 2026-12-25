@@ -13,6 +13,7 @@ import { sameList, sameRecord } from '../../utils/equality/equality.utils';
 import { andThen, isThenable, rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { matchGuarded, NO_MATCH, Redirection } from '../../utils/match/match.utils';
 import { firstValues } from '../../utils/query/query.utils';
+import { relativeHref } from '../../utils/relative-href/relative-href.utils';
 import { decidedByServer, toTransfer, TRANSFER_KEY } from '../../utils/server-transfer/server-transfer.utils';
 
 /**
@@ -225,7 +226,7 @@ function guarded(Base: typeof Router): typeof Router {
       if (result !== BLOCKED && result.redirected) {
         page.status ??= run.status ?? 302;
         // a redirect out of the application, which only a guard asks for, keeps its origin
-        page.location ??= result.external ? result.url.href : `${result.url.pathname}${result.url.search}${result.url.hash}`;
+        page.location ??= result.external ? result.url.href : relativeHref(result.url);
         return undefined;
       }
 

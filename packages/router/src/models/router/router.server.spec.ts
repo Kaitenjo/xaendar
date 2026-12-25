@@ -194,6 +194,13 @@ describe('Router on the server', () => {
     expect((await render('/old')).page).toMatchObject({ status: 302, location: '/users/1' });
   });
 
+  it('answers a guard asking for a query of a page whose path starts with // with a location of the site', async () => {
+    const { page: served } = await render('http://localhost//step/evil', { routes: [{ path: 'step/:id', component: Home, canActivate: [({ query }) => query['step'] ? true : '?step=1'] }] });
+
+    expect(served.status).toBe(302);
+    expect(new URL(served.location!, 'https://shop.example').href).toBe('https://shop.example//step/evil?step=1');
+  });
+
   it('answers 403 for an URL a guard refuses, rendering no route', async () => {
     const { page: served, router } = await render('/admin');
 

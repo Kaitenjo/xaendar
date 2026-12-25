@@ -3,6 +3,7 @@ import type { ActiveTarget, RouteTarget } from '../../types/route-path.type';
 import { rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { DOT_SEGMENT, encodePath, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
+import { relativeHref } from '../../utils/relative-href/relative-href.utils';
 import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
 import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
 import { ROUTES } from '../../tokens/routes.token';
@@ -1229,8 +1230,7 @@ export class Router {
     // a path whose query owes nothing to the current one reads no signal: the binding of a link to it never runs again
     const first = target.charCodeAt(0);
     const relative = first === 63 /* ? */ || first === 35 /* # */ || first === 46 /* . */ || options?.queryHandling === 'merge' || options?.queryHandling === 'preserve';
-    const { pathname, search, hash } = this._resolve(target, options, relative ? new URL(this._state.get().href) : undefined);
-    return pathname + search + hash;
+    return relativeHref(this._resolve(target, options, relative ? new URL(this._state.get().href) : undefined));
   }
 
   /**
