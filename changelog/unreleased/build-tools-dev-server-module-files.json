@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "Security: the development server (`xd start`, `storybook dev`, the browser mode of `xd test`) reads only the templates and the stylesheets of the components it serves. A request naming the module of any other file was answered with its content, whatever `server.fs` says: a `.env`, or a file outside the project, to whoever reaches the server, a page of another port of `localhost` included.",
+  "it": "Sicurezza: il server di sviluppo (`xd start`, `storybook dev`, la modalità browser di `xd test`) legge solo i template e i fogli di stile dei componenti che serve. Una richiesta del modulo di qualsiasi altro file riceveva il suo contenuto, qualunque cosa dica `server.fs`: un `.env`, o un file fuori dal progetto, a chiunque raggiunga il server, comprese le pagine di un'altra porta di `localhost`."
+}

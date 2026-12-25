@@ -301,6 +301,7 @@ function createComponentTransformHook(state: XaendarPluginState): NonNullable<Ho
         is created. It is not watched until it exists: the dev server would resolve the missing file as an import
       */
       registerTemplatePath(templatePath, componentPath);
+      allowModuleFile(state, templatePath);
       if (!state.host.fileExists(templatePath)) {
         state.logError('', `Could not find template at ${templatePath}`);
         return fail();
@@ -335,6 +336,7 @@ function createComponentTransformHook(state: XaendarPluginState): NonNullable<Ho
         const stylePath = stylePaths[j];
         // Registered even when missing, like the template, so that the hotUpdate hook compiles the component once it is created
         registerStyleDependency(stylePath, componentPath);
+        allowModuleFile(state, stylePath);
         if (!state.host.fileExists(stylePath)) {
           state.logError('', `Could not find style at ${stylePath}`);
           return fail();
@@ -553,5 +555,17 @@ function fixDecoratorExport(s: MagicString, jsSourceFile: SourceFile): void {
       s.remove(modifiers[last - 1].end, classStart);
       s.prependRight(classStart, first === 2 ? '\nexport default ' : '\nexport ');
     }
+  }
+}
+
+/**
+ * Lets the `load` hook of the dev server read the template or a stylesheet of a component.
+ *
+ * @param state - The shared plugin state.
+ * @param path - The path of the file.
+ */
+function allowModuleFile(state: XaendarPluginState, path: string): void {
+  if (!state.isBuild) {
+    (state.moduleFiles ??= new Set()).add(path);
   }
 }

@@ -77,6 +77,7 @@ function createState(project: string, compilerExtensionNames: string[] = []): Xa
     styles: [],
     minifyStyles: false,
     isBuild: false,
+    moduleFiles: new Set([`${root}/${project}/src/foo.xd.component.html`]),
     root: `${root}/${project}`,
     staticReport: false,
     logInfo: vi.fn(),

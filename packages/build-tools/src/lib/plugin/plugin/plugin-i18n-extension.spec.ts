@@ -87,6 +87,7 @@ function createState(project: string, template: string, extensionOptions?: Xaend
     styles: [],
     minifyStyles: false,
     isBuild: false,
+    moduleFiles: new Set([`${root}/${project}/src/foo.xd.component.html`]),
     root: `${root}/${project}`,
     staticReport: false,
     logInfo: vi.fn(),

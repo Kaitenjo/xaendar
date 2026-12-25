@@ -66,6 +66,7 @@ function createState(files: Record<string, string>): XaendarPluginState {
     styles: [],
     minifyStyles: false,
     isBuild: false,
+    moduleFiles: new Set([TEMPLATE_PATH, STYLE_PATH, '/src/foo/foo.unknown']),
     root: '/project',
     staticReport: false,
     logInfo: vi.fn(),
@@ -102,6 +103,22 @@ beforeEach(() => {
 });
 
 describe('createLoadHook()', () => {
+  it('reads in the dev server only the templates and the stylesheets of the components it transformed, whatever the id asks', async () => {
+    const secret = '/project/.env';
+    const state = createState({ [secret]: 'KEY=secret' });
+    const ids = [`\0${createTemplateModuleSpecifier(secret, [])}`, `\0${createStyleModuleSpecifier(secret)}`];
+
+    for (const id of ids) {
+      await expect(load(state, createPluginContext(), id)).rejects.toThrow('/project/.env is neither the template nor a stylesheet of a component of the project');
+    }
+
+    // Before any component is transformed too
+    await expect(load({ ...state, moduleFiles: undefined }, createPluginContext(), TEMPLATE_MODULE_ID)).rejects.toThrow('the development server does not read it');
+    expect(state.host.readFile).not.toHaveBeenCalled();
+    // A build reads what its own modules import alone
+    await expect(load({ ...state, isBuild: true, moduleFiles: undefined }, createPluginContext(), ids[0])).resolves.toBeDefined();
+  });
+
   it('writes the modules of the locales of an application holding them all', async () => {
     const state = createState({});
     expect(await load(state, createPluginContext(), '\0virtual:xaendar-i18n')).toBeNull();

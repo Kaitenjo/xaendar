@@ -62,6 +62,12 @@ export type XaendarPluginState = {
    */
   isBuild: boolean;
   /**
+   * The templates and the stylesheets of the components the dev server transformed, the only files the `load` hook reads
+   * there: anyone reaching the server writes the id of a module, whose path would otherwise be any file of the machine.
+   * A path is never taken out, so that a page loading while its component is transformed again finds it.
+   */
+  moduleFiles?: Set<string>;
+  /**
    * Whether the plugin serves the specs of Vitest: the browser (happy-dom, browser mode) then registers on each class
    * of a component rendering on the server its render of the server too (see the `transform` hook), so that a spec
    * renders it into HTML and hydrates that HTML. Set once the Vite config is resolved.

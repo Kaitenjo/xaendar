@@ -42,11 +42,13 @@ export function createLoadHook(state: XaendarPluginState): LoadHook {
     // The modules the specs of the browser import for the server (see the transform hook) are compiled for it
     const style = parseStyleModuleId(id);
     if (style) {
+      assertModuleFile(this, style.stylePath);
       return loadStyleModule(this, id, style.stylePath, state.strategies[style.server ? 'server' : this.environment.config.consumer]);
     }
 
     const request = parseTemplateModuleId(id);
     if (request) {
+      assertModuleFile(this, request.templatePath);
       return loadTemplateModule(this, request, state.strategies[request.server ? 'server' : this.environment.config.consumer]);
     }
 
@@ -58,6 +60,22 @@ export function createLoadHook(state: XaendarPluginState): LoadHook {
 
     const code = id === RESOLVED_RELOAD_MODULE ? RELOAD_MODULE_CODE : state.i18nRuntime && generateI18nModule(id, state.i18nRuntime);
     return code === undefined ? null : { code, map: { mappings: '' }, moduleType: 'js' };
+}
+
+/**
+ * Refuses, in the dev server, a file which is neither the template nor a stylesheet of a component it transformed: the id
+ * of a module comes from the request of a browser, and Vite checks no path of a virtual module (`server.fs`), so the
+ * module of any file of the machine, a `.env` or a key, would be written with its content, and a stylesheet naming a
+ * plugin of Less would run it.
+ *
+ * @param context - The context of the hook.
+ * @param path - The path the id of the module holds.
+ * @throws The error of `context.error` when no component of the project uses the file.
+ */
+function assertModuleFile(context: ThisParameterType<LoadHook>, path: string): void {
+  if (!state.isBuild && !state.moduleFiles?.has(path)) {
+    context.error(`${path} is neither the template nor a stylesheet of a component of the project: the development server does not read it`);
+  }
 }
 
 /**

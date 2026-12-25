@@ -528,6 +528,19 @@ describe('createTransformHook()', () => {
     expect(createStyleModuleSpecifier).not.toHaveBeenCalled();
   });
 
+  it('lets the dev server load the template and the stylesheets of the component, missing or not, a build needing no list', async () => {
+    const templatePath = resolvePosixPath(dirname(COMPONENT_PATH), './foo.xd.component.html');
+    for (const isBuild of [false, true]) {
+      vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
+      vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', { ...createMetadata(), styleUrls: ['./foo.css'] }]]));
+      const state = { ...createState(), isBuild, styles: ['src/theme.css'] };
+
+      await createTransformHook(state).call(createPluginContext(), 'class FooComponent {}', COMPONENT_PATH, TRANSFORM_OPTIONS);
+
+      expect(state.moduleFiles).toEqual(isBuild ? undefined : new Set([templatePath, resolvePosixPath('/project', 'src/theme.css'), resolvePosixPath(dirname(COMPONENT_PATH), './foo.css')]));
+    }
+  });
+
   it('registers a missing template without watching it, so that creating it compiles the component again', async () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
