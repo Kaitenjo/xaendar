@@ -87,6 +87,8 @@ describe('isTrustedResource', () => {
     expect(isTrustedResource('iframe', 'src', 'https://cdn.example.com/frame.html', trusted)).toBe(true);
     expect(isTrustedResource('iframe', 'src', 'https://evil.com/frame.html', trusted)).toBe(false);
     expect(isTrustedResource('embed', 'src', '//evil.com/x', trusted)).toBe(false);
+    expect(isTrustedResource('iframe', 'src', '/&bsol;evil.com/x', trusted)).toBe(false);
+    expect(isTrustedResource('link', 'href', '&bsol;&sol;evil.com/x.css', trusted)).toBe(false);
     expect(isTrustedResource('object', 'data', 'https&#x3a;//evil.com/x', trusted)).toBe(false);
   });
 

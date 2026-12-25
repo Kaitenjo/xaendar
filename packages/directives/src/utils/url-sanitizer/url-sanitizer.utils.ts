@@ -8,11 +8,12 @@ const CHARACTER_REFERENCE = /&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?|&([a-zA-Z]+);/g
 
 /**
  * The named character references the URLs are decoded with: the ones of the characters a scheme or its end can be
- * written with. A URL holding another one before its first `/`, `?` or `#` is not allowed, since it could hide its
- * scheme.
+ * written with, and every one of a character telling where the host of a URL is (`/`, `\`, `:`, `?`, `#`, `@`, `.`, a tab,
+ * a line feed), which `isTrustedResource` reads. A URL holding another one before its first `/`, `?` or `#` is not
+ * allowed, since it could hide its scheme.
  */
 const NAMED_REFERENCES: ReadonlyMap<string, string> = new Map([
-  ['amp', '&'], ['apos', '\''], ['ast', '*'], ['colon', ':'], ['comma', ','], ['commat', '@'], ['dollar', '$'],
+  ['amp', '&'], ['apos', '\''], ['ast', '*'], ['bsol', '\\'], ['colon', ':'], ['comma', ','], ['commat', '@'], ['dollar', '$'],
   ['equals', '='], ['excl', '!'], ['gt', '>'], ['lowbar', '_'], ['lpar', '('], ['lt', '<'], ['NewLine', String.fromCharCode(10)],
   ['num', '#'], ['percnt', '%'], ['period', '.'], ['plus', '+'], ['quest', '?'], ['quot', '"'], ['rpar', ')'],
   ['semi', ';'], ['sol', '/'], ['Tab', String.fromCharCode(9)]
