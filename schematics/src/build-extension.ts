@@ -21,6 +21,7 @@ async function runBuildExtension(): Promise<void> {
     serverWatchPatterns: [
       '../packages/language-server/**/*.ts',
       '../packages/language-core/**/*.ts',
+      '../packages/design-tokens/**/*.ts',
       '../packages/compiler/**/*.ts',
       '../packages/common/**/*.ts',
       '../packages/types/**/*.ts'
