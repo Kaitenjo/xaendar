@@ -104,7 +104,7 @@ The same with `@switch`, when each state needs its own markup:
     }
   }
   ```
-- The same for whatever an effect does besides reading: creating or destroying a component, writing `innerHTML`, dispatching an event. Custom elements run their constructor and callbacks at once, and listeners run inside `dispatch`: every signal they read would rerun the effect. Read the signals first, then do the work in `untracked`.
+- The same for whatever an effect does besides reading: creating or destroying a component, writing `innerHTML`, dispatching an event with `dispatchEvent`. Custom elements run their constructor and callbacks at once, and listeners inside `dispatchEvent`: every signal they read would rerun the effect. Read the signals first, then do the work in `untracked`. The `dispatch` of an output, the `set` of a model and `createComponent` already run untracked.
 - Only the signals read before the first `await` are tracked, in effects and in async `shouldRender` alike: read them at the top.
 
 ## Forms

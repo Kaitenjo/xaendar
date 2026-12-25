@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "claude-plugin"
+  ],
+  "en": "`dispatch` of an output now runs the listeners outside the tracking of the caller, as the change event of a `model` does: an effect such as `this.effect(() => this.changed.dispatch(this.value()))` depends on `value` only, and is no longer run again, dispatching the event once more, when a signal read by the listener of the parent changes.",
+  "it": "Il `dispatch` di un output ora esegue i listener fuori dal tracking del chiamante, come l’evento di change di un `model`: un effect come `this.effect(() => this.changed.dispatch(this.value()))` dipende solo da `value`, e non riparte più, emettendo di nuovo l’evento, quando cambia un signal letto dal listener del genitore."
+}
