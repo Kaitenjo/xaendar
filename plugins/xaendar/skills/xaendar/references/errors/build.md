@@ -710,3 +710,43 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** A stylesheet of the tokens of a library names a file with a relative `url()`. The package holds the stylesheet alone.
 - **Fix:** Write the content in a `data:` URL, or an absolute URL.
+
+### `✖  No xaendar.json found: run xd add pwa inside a project.`
+
+- **Cause:** xd add pwa outside of any project: no folder from the current one up holds an xaendar.json.
+- **Fix:** Go to the folder of the project and run it again.
+
+### `✖  <path>/xaendar.json has "pwa" already.`
+
+- **Cause:** xd add pwa in a project that has a service worker already, or gave it up with `"remove": true`.
+- **Fix:** Edit `pwa` in `xaendar.json`.
+
+### `[pwa] Browsers will not offer to install the application, because of manifest.webmanifest: its icon "icon-192.png" does not exist: add it to the public folder`
+
+- **Cause:** The web app manifest lacks something browsers ask for: a name, a `start_url`, a `display` of an application, icons of 192 and 512 pixels. Each line of the message names one. The application works, offline too, but is not installed.
+- **Fix:** Add what the message names: for an icon, the file in the public folder and its entry in `icons`.
+
+### `[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to "exclude" if the application can do without it offline.`
+
+- **Cause:** The service worker stores every file of the build, and this one is over 2 MB.
+- **Fix:** Add its path to `exclude` of `pwa` in `xaendar.json`, or leave it when the application needs it offline.
+
+### `Cannot find offline.html, the "offline" page of the plugin pwa, in <path>: write it in the public folder.`
+
+- **Cause:** `offline` of `pwa` names a page the build does not have.
+- **Fix:** Write the file in the public folder, or correct the name.
+
+### `The "offline" page of the plugin pwa is for the pages of the server ("pages": "network"): the ones of the application open without the network.`
+
+- **Cause:** `offline` in a project rendered in the browser, whose pages open without the network: the page would never be shown.
+- **Fix:** Remove `offline`.
+
+### `Cannot find <path>, the "worker" of the plugin pwa: write its path from <path>, the root of Vite.`
+
+- **Cause:** `worker` of `pwa` names a module that does not exist.
+- **Fix:** Correct the path, which starts from the folder of `xaendar.json`, or from the root of Vite for the plugin used alone. Without `worker`, `src/service-worker.ts` is used when there is one.
+
+### `The plugin pwa needs an index.html in the build for "pages": "shell", which <path> does not have: use "network" for pages the server answers.`
+
+- **Cause:** The plugin used outside of the CLI with `pages: 'shell'`, in a build without pages.
+- **Fix:** Write `pages: 'network'`, or leave the option out.

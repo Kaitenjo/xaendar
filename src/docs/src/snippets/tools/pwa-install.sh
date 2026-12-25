@@ -1,0 +1,1 @@
+npm i @xaendar/pwa

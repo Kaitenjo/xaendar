@@ -190,6 +190,7 @@
       "tools/internationalization": "Internazionalizzazione",
       "tools/devtools": "Devtools",
       "tools/design-tokens": "Design token",
+      "tools/pwa": "Offline e installabile",
       "tools/eslint": "ESLint"
     }
   },
@@ -5505,6 +5506,10 @@
           "p2": "Lancialo con <code>npx</code>, che prende la CLI dell’ultimo rilascio: così funziona anche in un progetto la cui CLI non ha ancora il comando. Senza una versione aggiorna all’ultima pubblicata. Una versione scritta in altro modo (<code>workspace:*</code>, un percorso, un tag) resta com’è e viene elencata. Quando l’installazione fallisce, i file tornano come erano.",
           "p3": "Il comando non cambia il codice: le modifiche incompatibili di ogni rilascio sono nel <a href=\"/it/reference/changelog\">Changelog</a>, e <code>xd build</code> segnala cosa cambiare in un template o in un componente."
         },
+        "xdAddPwa": {
+          "title": "xd add pwa",
+          "p1": "Il comando rende il progetto installabile e usabile offline: scrive il web app manifest, <code>src/pwa.ts</code>, che registra il service worker e dice quando è pronta una nuova versione, e <code>\"pwa\": true</code> in <code>xaendar.json</code>, poi installa <code>@xaendar/pwa</code>. I file che esistono già restano come sono. Vedi <a href=\"/it/tools/pwa\">Offline e installabile</a>."
+        },
         "xdComponent": {
           "title": "xd generate component",
           "p1": "Il comando crea una cartella con il nome del componente, con la classe, il template, il foglio di stile e una spec. Il nome viene usato come selettore, quindi deve essere un nome valido per un custom element; la classe prende lo stesso nome in PascalCase. Il foglio di stile ha il formato del progetto: il comando lo legge dal <code>xaendar.json</code> più vicino, risalendo dalla cartella di destinazione (<code>--path</code> o quella corrente), e scrive <code>user-card.xd.component.scss</code> per <code>scss</code>, con uno <code>styleUrl</code> che punta a esso. Senza <code>xaendar.json</code>, o senza il formato al suo interno, il foglio di stile è un file <code>.css</code>; un formato che la CLI non conosce ferma il comando.",
@@ -5546,7 +5551,9 @@
           "td17": "<code>xd import-i18n &lt;files...&gt;</code>",
           "td18": "Unisce le traduzioni di file XLIFF 2.0 nei cataloghi delle lingue.",
           "td19": "<code>xd update [versione]</code>",
-          "td20": "Aggiorna tutti insieme i pacchetti di Xaendar e li installa."
+          "td20": "Aggiorna tutti insieme i pacchetti di Xaendar e li installa.",
+          "td21": "<code>xd add pwa</code>",
+          "td22": "Rende il progetto installabile e usabile offline."
         },
         "xdPage": {
           "title": "xd generate page",
@@ -6138,6 +6145,68 @@
           "title": "Senza Xaendar",
           "p1": "Il plugin è un pacchetto a parte, <code>@xaendar/design-tokens</code>, e funziona in qualsiasi progetto costruito da Vite, qualunque sia il suo framework: legge anche i file <code>.vue</code>, <code>.svelte</code> e <code>.astro</code>, e gli script in JavaScript, TypeScript e JSX. Non installa nessun altro pacchetto.",
           "p2": "<code>designTokens()</code> accetta <code>tokens</code>, <code>dir</code>, la cartella da cui partono i percorsi (di default la root di Vite), e <code>folders</code>, altre cartelle da controllare. Con la CLI di Xaendar non c’è niente da aggiungere: basta <code>xaendar.json</code>. Le funzioni dell’editor leggono <code>xaendar.json</code>, quindi servono un progetto Xaendar."
+        }
+      },
+      "pwa": {
+        "eyebrow": "Strumenti di sviluppo",
+        "title": "Offline e installabile",
+        "lead": "Con un service worker e un web app manifest, un’applicazione si apre senza rete e si installa su telefoni e computer come un’app a sé: una progressive web app, o PWA. <code>xd add pwa</code> aggiunge entrambi.",
+        "adding": {
+          "title": "Aggiungerla a un progetto",
+          "p1": "Lancia il comando nel progetto:",
+          "p2": "Scrive, lasciando come sono i file che esistono già:",
+          "li1": "<code>\"pwa\": true</code> in <code>xaendar.json</code>, con cui <code>xd build</code> scrive il service worker;",
+          "li2": "<code>public/manifest.webmanifest</code>, il nome, i colori e le icone dell’applicazione una volta installata. Ogni pagina lo collega da sola;",
+          "li3": "<code>src/pwa.ts</code>, che registra il service worker, importato da <code>src/bootstrap.ts</code>;",
+          "li4": "il pacchetto <code>@xaendar/pwa</code> in <code>package.json</code>, installato;",
+          "li5": "in un progetto che renderizza sul server, <code>public/offline.html</code>, la pagina mostrata quando il server non è raggiungibile.",
+          "p3": "Restano a te due cose: le icone, <code>icon-192.png</code> e <code>icon-512.png</code> in <code>public</code>, senza le quali i browser non propongono di installare l’applicazione (<code>xd build</code> avvisa di quello che manca), e i colori del manifest. <code>xd start</code> non ha service worker, che mostrerebbe file vecchi mentre lavori: provalo con <code>xd build</code> e poi <code>xd preview</code>, o <code>npm run serve</code> con un server.",
+          "p4": "I browser propongono l’installazione nella barra degli indirizzi o nel loro menu; su iPhone e iPad è nel menu di condivisione, Aggiungi alla schermata Home."
+        },
+        "offline": {
+          "title": "Cosa funziona offline",
+          "p1": "La prima visita scarica in sottofondo i file della build, compresi i moduli caricati su richiesta. Cosa mostra una pagina senza rete dipende da dove viene renderizzata:",
+          "li1": "<strong>nel browser</strong>: ogni pagina si apre, qualunque sia il suo URL, e più in fretta anche con la rete, perché niente aspetta il server;",
+          "li2": "<strong>sul server</strong>, o prerenderizzata: le pagine arrivano sempre dalla rete, e senza rete il loro posto lo prende <code>offline.html</code>. Non vengono mai salvate: possono contenere i dati di una persona, che nel frattempo può essere uscita dal suo account;",
+          "li3": "<strong>i dati di un’API</strong>: mai salvati, per lo stesso motivo. Senza rete le richieste falliscono, come senza service worker.",
+          "p2": "Source map, audio e video non vengono scaricati in anticipo, e nemmeno ciò che leggono solo server e motori di ricerca, come <code>robots.txt</code>."
+        },
+        "updates": {
+          "title": "Una nuova versione",
+          "p1": "Il browser cerca una nuova versione al caricamento di una pagina, e ogni ora in una pagina lasciata aperta. Scarica solo i file cambiati. La pagina non si ricarica mai da sola, perché chi la usa può essere nel mezzo di un testo: <code>updateAvailable()</code> diventa <code>true</code>, in ogni scheda, e un pulsante la ricarica al momento giusto.",
+          "p2": "Senza quel pulsante non si rompe niente: la pagina continua con la sua versione, i cui file restano fino a quella successiva, e il prossimo caricamento dell’applicazione mostra quella nuova.",
+          "p3": "<code>updates.check()</code> cerca subito una nuova versione, per un pulsante delle impostazioni. <code>registerServiceWorker({ checkEvery: 0 })</code> toglie il controllo di ogni ora."
+        },
+        "settings": {
+          "title": "Impostazioni",
+          "p1": "Al posto di <code>true</code>, <code>pwa</code> accetta un oggetto:",
+          "li1": "<code>serverPaths</code>: i percorsi a cui risponde il server, in un’applicazione renderizzata nel browser, come un logout o un file che genera. Ogni altro percorso apre l’applicazione. <code>*</code> sta per un segmento, <code>**</code> per qualsiasi numero;",
+          "li2": "<code>exclude</code>: i file della build da non scaricare in anticipo, scritti allo stesso modo. <code>xd build</code> avvisa di quelli oltre i 2 MB;",
+          "li3": "<code>offline</code>: la pagina mostrata senza rete da un progetto che renderizza sul server;",
+          "li4": "<code>worker</code>: il modulo aggiunto al service worker, di default <code>src/service-worker.ts</code>;",
+          "li5": "<code>file</code>: il nome del service worker, di default <code>service-worker.js</code>. Un’applicazione che ne aveva già uno, di un altro strumento, scrive qui il suo nome, così quello nuovo ne prende il posto. Dopo, non cambiarlo mai."
+        },
+        "worker": {
+          "title": "Aggiungere codice al service worker",
+          "p1": "Per quello che il service worker non fa, come le notifiche push, scrivi <code>src/service-worker.ts</code>: la build lo mette nello stesso file, insieme a quello che importa.",
+          "p2": "I suoi listener di <code>fetch</code> girano per primi: una richiesta a cui rispondono con <code>respondWith()</code> è loro. Non ascoltare <code>install</code> per chiamare <code>skipWaiting()</code>, e non cancellare le cache il cui nome inizia con <code>pwa|</code>: a entrambe le cose si pensa già."
+        },
+        "removing": {
+          "title": "Rinunciarvi",
+          "p1": "Togliere <code>pwa</code> da <code>xaendar.json</code> non basta: i browser che hanno visitato l’applicazione tengono il suo service worker, e con lui l’ultima versione che hanno. Rilascia invece questo:",
+          "p2": "La build scrive allora un service worker che cancella ciò che era salvato e si rimuove. Tienilo finché qualcuno può tornare, mesi e non giorni, poi togli <code>pwa</code> e <code>src/pwa.ts</code>."
+        },
+        "serving": {
+          "title": "Servirla",
+          "p1": "Il service worker non chiede niente di particolare al server, a parte:",
+          "li1": "HTTPS, senza cui i browser non hanno service worker, tranne che su <code>localhost</code>;",
+          "li2": "con una <code>Content-Security-Policy</code>, <code>worker-src 'self'</code> e <code>manifest-src 'self'</code>, a meno che <code>default-src</code> li permetta già;",
+          "li3": "in un progetto con più lingue, un service worker per ogni lingua compilata a parte (<code>/it/service-worker.js</code>), e uno per tutte con <code>\"mode\": \"runtime\"</code>: li scrive la build."
+        },
+        "frameworks": {
+          "title": "Senza Xaendar",
+          "p1": "<code>@xaendar/pwa</code> non dipende da nient’altro di Xaendar: qualsiasi applicazione costruita da Vite usa il suo plugin, con le impostazioni qui sopra e altre due.",
+          "p2": "<code>pages</code> dice dove vengono renderizzate le pagine: <code>'shell'</code>, il default, nel browser, <code>'network'</code> sul server. <code>manifest</code> è il nome del web app manifest nella cartella pubblica, <code>false</code> per un progetto che collega il suo. Il manifest si scrive a mano, come nell’elenco qui sopra."
         }
       },
       "eslint": {
@@ -7677,6 +7746,38 @@
     "The tokens of the library @acme/ui read ./a.woff2, a file its package does not hold: write its content in a data: URL, or an absolute URL.": {
       "cause": "Un foglio di stile dei token di una libreria nomina un file con un <code>url()</code> relativo. Il pacchetto contiene solo il foglio di stile.",
       "fix": "Scrivi il contenuto in un URL <code>data:</code>, oppure usa un URL assoluto."
+    },
+    "✖  No xaendar.json found: run xd add pwa inside a project.": {
+      "cause": "xd add pwa fuori da un progetto: nessuna cartella, da quella corrente in su, contiene uno xaendar.json.",
+      "fix": "Vai nella cartella del progetto e lancialo di nuovo."
+    },
+    "✖  <path>/xaendar.json has \"pwa\" already.": {
+      "cause": "xd add pwa in un progetto che ha già un service worker, o che vi ha rinunciato con <code>\"remove\": true</code>.",
+      "fix": "Modifica <code>pwa</code> in <code>xaendar.json</code>."
+    },
+    "[pwa] Browsers will not offer to install the application, because of manifest.webmanifest: its icon \"icon-192.png\" does not exist: add it to the public folder": {
+      "cause": "Al web app manifest manca qualcosa che i browser chiedono: un nome, uno <code>start_url</code>, un <code>display</code> da applicazione, icone da 192 e 512 pixel. Ogni riga del messaggio ne indica una. L’applicazione funziona, anche offline, ma non si installa.",
+      "fix": "Aggiungi quello che indica il messaggio: per un’icona, il file nella cartella pubblica e la sua voce in <code>icons</code>."
+    },
+    "[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to \"exclude\" if the application can do without it offline.": {
+      "cause": "Il service worker salva ogni file della build, e questo supera i 2 MB.",
+      "fix": "Aggiungi il suo percorso a <code>exclude</code> di <code>pwa</code> in <code>xaendar.json</code>, oppure lascialo se l’applicazione ne ha bisogno offline."
+    },
+    "Cannot find offline.html, the \"offline\" page of the plugin pwa, in <path>: write it in the public folder.": {
+      "cause": "<code>offline</code> di <code>pwa</code> indica una pagina che la build non ha.",
+      "fix": "Scrivi il file nella cartella pubblica, oppure correggi il nome."
+    },
+    "The \"offline\" page of the plugin pwa is for the pages of the server (\"pages\": \"network\"): the ones of the application open without the network.": {
+      "cause": "<code>offline</code> in un progetto renderizzato nel browser, le cui pagine si aprono senza rete: quella pagina non si vedrebbe mai.",
+      "fix": "Togli <code>offline</code>."
+    },
+    "Cannot find <path>, the \"worker\" of the plugin pwa: write its path from <path>, the root of Vite.": {
+      "cause": "<code>worker</code> di <code>pwa</code> indica un modulo che non esiste.",
+      "fix": "Correggi il percorso, che parte dalla cartella di <code>xaendar.json</code>, o dalla root di Vite per il plugin usato da solo. Senza <code>worker</code> viene usato <code>src/service-worker.ts</code>, quando c’è."
+    },
+    "The plugin pwa needs an index.html in the build for \"pages\": \"shell\", which <path> does not have: use \"network\" for pages the server answers.": {
+      "cause": "Il plugin usato fuori dalla CLI con <code>pages: 'shell'</code>, in una build senza pagine.",
+      "fix": "Scrivi <code>pages: 'network'</code>, oppure togli l’opzione."
     }
   }
 }

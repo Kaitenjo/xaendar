@@ -1867,5 +1867,45 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'Build',
     message: 'The tokens of the library @acme/ui read ./a.woff2, a file its package does not hold: write its content in a data: URL, or an absolute URL.',
     page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: '✖  No xaendar.json found: run xd add pwa inside a project.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: '✖  <path>/xaendar.json has "pwa" already.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: '[pwa] Browsers will not offer to install the application, because of manifest.webmanifest: its icon "icon-192.png" does not exist: add it to the public folder',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: '[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to "exclude" if the application can do without it offline.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: 'Cannot find offline.html, the "offline" page of the plugin pwa, in <path>: write it in the public folder.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: 'The "offline" page of the plugin pwa is for the pages of the server ("pages": "network"): the ones of the application open without the network.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: 'Cannot find <path>, the "worker" of the plugin pwa: write its path from <path>, the root of Vite.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: 'The plugin pwa needs an index.html in the build for "pages": "shell", which <path> does not have: use "network" for pages the server answers.',
+    page: 'tools/pwa'
   }
 ];
