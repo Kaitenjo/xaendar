@@ -155,3 +155,14 @@ Il percorso è coperto a pezzi (spec di http, di `resource()` e di `renderToStri
 - [ ] Safari e Firefox: nella pagina Portals and overlays, il menu si apre sotto il suo bottone, e sopra quando sotto non
       c'è posto; il dialogo di conferma si chiude con Esc e, dove `closedby` è supportato, con un click fuori, e il focus
       torna al bottone.
+
+## 13. Offline e installabile: item 18 della roadmap
+
+Serve un progetto con `xd add pwa`, le due icone e il pulsante di aggiornamento, su un indirizzo HTTPS.
+
+- [ ] Android, Chrome: il menu propone di installare l'app; installata, ha la sua icona e si apre senza la barra degli
+      indirizzi; in modalità aereo si apre, anche su una pagina mai visitata.
+- [ ] iPhone, Safari: Condividi, Aggiungi alla schermata Home; l'app installata si apre in modalità aereo.
+- [ ] Safari e Firefox su computer (qui provato solo Chromium): offline funziona; rilasciata una nuova versione con una
+      scheda aperta, compare l'avviso e «Aggiorna» ricarica la pagina con la versione nuova al primo clic.
+- [ ] App installata lasciata aperta sul telefono, poi una nuova versione: l'avviso compare entro un'ora, o riaprendola.

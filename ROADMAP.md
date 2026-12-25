@@ -49,7 +49,7 @@ destroys).
 | 15 | [`xd update`](#15-xd-update) | Angular (`ng update` schematics), Stencil | P2 | ☑ |
 | 16 | [Lint rules](#16-lint-rules) | Angular (`angular-eslint`), React (hooks, compiler), Vue (`eslint-plugin-vue`), Lit (`eslint-plugin-lit`) | P2 | ☑ |
 | 17 | [Storybook and documentation tooling](#17-storybook-and-documentation-tooling) | every peer (Storybook framework packages) | P3 | ☐ |
-| 18 | [PWA and service worker](#18-pwa-and-service-worker) | Angular (`@angular/service-worker`), Vue/React (through Vite PWA) | P3 | ☐ |
+| 18 | [PWA and service worker](#18-pwa-and-service-worker) | Angular (`@angular/service-worker`), Vue/React (through Vite PWA) | P3 | ☑ |
 
 Item 8 (a global error handler) was dropped by the owner after an analysis found it superfluous, and item 19 (a UI
 component library) by the owner's choice: do not propose them again. The other items keep their numbers.
@@ -799,5 +799,10 @@ controls and docs; an API documentation generator for libraries.
 
 ## 18. PWA and service worker
 
-**Missing.** `xd add pwa`: web app manifest, service worker with precaching of the build's modules (the lazy chunks
-included), update prompt signal.
+**Done.** `@xaendar/pwa`, a package of its own any project built by Vite can use, and `xd add pwa`: a service worker
+written by the build (no Workbox) storing its files, the lazy chunks included, a store telling the page of a new
+version, the web app manifest linked and checked, an offline page for the applications rendered on the server, one
+worker per language, `"remove": true` to give it up.
+
+**Left out.** Storing the answers of an API or the pages of a server, which may hold the data of a user; sending push
+notifications and background sync, for the `src/service-worker.ts` of the project; making the icons.
