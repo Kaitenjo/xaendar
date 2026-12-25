@@ -1534,6 +1534,11 @@
           "p1End": "Una property è un getter eseguito in un effect del componente, quindi l’esempio dà il nuovo testo alla card creata senza crearla di nuovo.",
           "p2": "Senza <code>target</code> il componente viene aggiunto all’elemento della direttiva; con uno, va lì, e l’elemento della direttiva resta vuoto. Vedi <a href=\"/it/components/dynamic-creation\">Creare componenti nel codice</a> per le opzioni."
         },
+        "keepAlive": {
+          "title": "Tenere i componenti lasciati",
+          "p1": "Con <code>keepAlive</code> il componente lasciato quando la classe cambia viene messo da parte con il suo stato invece di essere distrutto, uno per ogni classe, e mostrato di nuovo quando la sua classe torna: i suoi signal, i suoi campi e il suo scroll sono com’erano. Esegue <code>onDisconnect</code> e <code>onConnect</code>. È adatto alle schede e ai passi di un wizard.",
+          "p2": "I componenti messi da parte sono dimenticati quando cambia l’oggetto di <code>options</code>, quando <code>keepAlive</code> diventa <code>false</code> e con la direttiva, senza eseguire <code>onDestroy</code>: chiudi in <code>onDisconnect</code> ciò che aprono fuori da sé."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "callout1": {
@@ -1555,7 +1560,8 @@
           "th2": "Uso",
           "td1": "Crea il componente della classe dentro l’elemento, di nuovo quando la classe cambia.",
           "td2": "Lo stesso, legando gli input e gli eventi del componente con le opzioni.",
-          "td3": "Aggiunge il componente a un altro elemento, che lo contiene al posto di quello della direttiva."
+          "td3": "Aggiunge il componente a un altro elemento, che lo contiene al posto di quello della direttiva.",
+          "td4": "Tiene il componente lasciato quando la classe cambia, e lo mostra di nuovo quando la sua classe torna."
         }
       },
       "conditional": {

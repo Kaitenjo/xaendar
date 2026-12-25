@@ -44,7 +44,7 @@ destroys).
 | 10 | [Transitions: View Transitions and list animations](#10-transitions-view-transitions-and-list-animations) | Vue (`<Transition>`, `<TransitionGroup>`), Angular (`animate.enter`/`leave`), React (`<ViewTransition>`) | P2 | ☑ |
 | 11 | [Component dev kit: overlays and virtual lists](#11-component-dev-kit-overlays-and-virtual-lists) | Angular CDK, Lit (`@lit-labs/virtualizer`), FAST | P2 | ☑ |
 | 12 | [Design tokens and theming](#12-design-tokens-and-theming) | FAST (`DesignToken`), Stencil/Lit (CSS parts and properties) | P2 | ☑ |
-| 13 | [Keep-alive of views](#13-keep-alive-of-views) | Vue (`<KeepAlive>`), Angular (`RouteReuseStrategy`), React (`<Activity>`) | P3 | ☐ |
+| 13 | [Keep-alive of views](#13-keep-alive-of-views) | Vue (`<KeepAlive>`), Angular (`RouteReuseStrategy`), React (`<Activity>`) | P3 | ☑ |
 | 14 | [Server functions and full-stack meta-framework](#14-server-functions-and-full-stack-meta-framework) | React (Server Functions, Next.js), Vue (Nuxt), Angular (Analog), Lit/Stencil (none) | P3 | ☐ |
 | 15 | [`xd update`](#15-xd-update) | Angular (`ng update` schematics), Stencil | P2 | ☑ |
 | 16 | [Lint rules](#16-lint-rules) | Angular (`angular-eslint`), React (hooks, compiler), Vue (`eslint-plugin-vue`), Lit (`eslint-plugin-lit`) | P2 | ☑ |
@@ -756,12 +756,15 @@ import from Figma. The type of the values, circular references, unused tokens, t
 
 ## 13. Keep-alive of views
 
-**Today.** A component removed with the DOM APIs is suspended and resumes once inserted again (`suspendScope`/
-`resumeScope` of `utils/context`, `onDisconnect`/`onConnect`): its effects stop watching the signals, its global
-listeners and triggers leave, its DOM and state stay. Keep-alive can reuse that walk for the scope of a branch.
+**Done.** The page of a route declaring `keepAlive: true`, with `withKeepAlive({ max })`, is taken out of the document with
+the DOM APIs when it is left: suspended (`onDisconnect`), not destroyed, and shown again by the next navigation to it with
+its state, its inner scroll and its nested pages. `dropKeptPages(router)` forgets them. `keepAlive` of
+`@@componentOutlet` does the same for the components chosen by class (tabs). None of it is in the bundle of an application
+not using it.
 
-**Missing.** Keeping the DOM and state of a branch of `@if`/`@switch` or of a route while hidden instead of destroying
-it, with `onActivate`/`onDeactivate` hooks and a cache limit.
+**Left out.** A syntax for `@if`/`@switch`: the attribute `hidden` keeps a section. `onActivate`/`onDeactivate`:
+`onConnect`/`onDisconnect` are them. `onDestroy` for what is forgotten, the state of iframes, the focus, anything across a
+reload of the document.
 
 ## 14. Server functions and full-stack meta-framework
 

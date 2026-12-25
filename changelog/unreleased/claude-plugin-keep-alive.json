@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "claude-plugin"
+  ],
+  "en": "The Xaendar skill knows how to keep a view alive: `withKeepAlive()`, `keepAlive` and `dropKeptPages()` of `@xaendar/router`, and the `keepAlive` of `@@componentOutlet`.",
+  "it": "La skill di Xaendar sa come tenere viva una vista: `withKeepAlive()`, `keepAlive` e `dropKeptPages()` di `@xaendar/router`, e il `keepAlive` di `@@componentOutlet`."
+}

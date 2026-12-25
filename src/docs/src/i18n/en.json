@@ -1534,6 +1534,11 @@
           "p1End": "A property is a getter run in an effect of the component, so the example gives the new text to the card created, without creating it again.",
           "p2": "Without <code>target</code> the component is appended to the element of the directive; with one, it goes there, and the element of the directive stays empty. See <a href=\"/en/components/dynamic-creation\">Creating components in code</a> for the options."
         },
+        "keepAlive": {
+          "title": "Keeping the components left",
+          "p1": "With <code>keepAlive</code> the component left when the class changes is set aside with its state instead of being destroyed, one for each class, and shown again when its class comes back: its signals, its fields and its scroll are as they were. It runs <code>onDisconnect</code> and <code>onConnect</code>. It suits tabs and the steps of a wizard.",
+          "p2": "The components set aside are forgotten when the object of <code>options</code> changes, when <code>keepAlive</code> becomes <code>false</code> and with the directive, without running <code>onDestroy</code>: close in <code>onDisconnect</code> what they open out of themselves."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout1": {
@@ -1555,7 +1560,8 @@
           "th2": "Use",
           "td1": "Creates the component of the class, inside the element, again when the class changes.",
           "td2": "The same, binding the inputs and the events of the component with the options.",
-          "td3": "Appends the component to another element, which holds it instead of the one of the directive."
+          "td3": "Appends the component to another element, which holds it instead of the one of the directive.",
+          "td4": "Keeps the component left when the class changes, and shows it again when its class comes back."
         }
       },
       "conditional": {

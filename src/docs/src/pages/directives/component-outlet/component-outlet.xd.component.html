@@ -39,6 +39,13 @@
 <docs-code snippet="directives/component-outlet-options.html" />
 <p @@htmlTranslation(key="pages.directives.componentOutlet.options.p2") />
 
+<h2>
+  { t(i18n.translations(), 'pages.directives.componentOutlet.keepAlive.title') }
+</h2>
+<p @@htmlTranslation(key="pages.directives.componentOutlet.keepAlive.p1") />
+<docs-code snippet="directives/component-outlet-keep-alive.html" />
+<p @@htmlTranslation(key="pages.directives.componentOutlet.keepAlive.p2") />
+
 <section class="edge-cases">
   <h2>
     { t(i18n.translations(), 'pages.directives.componentOutlet.edgeCases.title') }
@@ -91,6 +98,14 @@
         </td>
         <td>
           { t(i18n.translations(), 'pages.directives.componentOutlet.summary.td3') }
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <code>{ '@@componentOutlet(component="{ tab() }" keepAlive="{ true }")' }</code>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.directives.componentOutlet.summary.td4') }
         </td>
       </tr>
     </tbody>
