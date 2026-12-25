@@ -58,7 +58,7 @@ export function createCustomElementsManifest(analysis: LibraryAnalysis, program:
     }
 
     const module = moduleOf(key.slice(0, key.indexOf('#')));
-    module.declarations.push(describeElement(metadata as ComponentMetadata, toElementSource(key, analysis, program), registry));
+    module.declarations.push(describeElement(metadata as ComponentMetadata, toElementSource(analysis.entries[module.path.slice(0, -3)], metadata.className, analysis.base, program), registry));
     module.exports.push({ kind: 'custom-element-definition', name: metadata.selector, declaration: { name: metadata.className, module: module.path } });
   }
 
@@ -104,17 +104,16 @@ function addExport(exportName: string, key: string, name: string, moduleOf: (nam
 }
 
 /**
- * Finds the class of an element in the program of its library, where its types and its JSDoc are read.
+ * Finds the class of an element in the program declaring it, where its types and its JSDoc are read.
  *
- * @param key - The key of its declaration.
- * @param analysis - What the build reads of the sources of the library.
- * @param program - The program of the library.
+ * @param fileName - The path of its module.
+ * @param className - Its name.
+ * @param base - The folder of the sources, the one of the entry for a library.
+ * @param program - The program.
  * @returns The class, its type and what reads them.
  */
-function toElementSource(key: string, { base, entries }: LibraryAnalysis, program: Program): ElementSource {
-  const separator = key.indexOf('#');
-  const className = key.slice(separator + 1);
-  const klass = program.getSourceFile(entries[key.slice(0, separator)])!.statements.find((statement): statement is ClassDeclaration => isClassDeclaration(statement) && statement.name?.text === className)!;
+export function toElementSource(fileName: string, className: string, base: string, program: Program): ElementSource {
+  const klass = program.getSourceFile(fileName)!.statements.find((statement): statement is ClassDeclaration => isClassDeclaration(statement) && statement.name?.text === className)!;
   const checker = program.getTypeChecker();
   const symbol = checker.getSymbolAtLocation(klass.name!)!;
   return { base, checker, program, klass, symbol, type: checker.getDeclaredTypeOfSymbol(symbol) };
@@ -128,7 +127,7 @@ function toElementSource(key: string, { base, entries }: LibraryAnalysis, progra
  * @param registry - The compiler extensions its template may use.
  * @returns The declaration.
  */
-function describeElement(metadata: ComponentMetadata, source: ElementSource, registry: ExtensionRegistry | undefined): CustomElementsManifestDeclaration {
+export function describeElement(metadata: ComponentMetadata, source: ElementSource, registry: ExtensionRegistry | undefined): CustomElementsManifestDeclaration {
   const { checker, symbol } = source;
   const tags = symbol.getJsDocTags(checker);
   const { fields, attributes } = describeInputs(metadata, source);
@@ -168,10 +167,10 @@ function describeInputs({ properties }: ComponentMetadata, source: ElementSource
   const attributes = new Array<CustomElementsManifestAttribute>();
   for (const [key, { name: property, declaration, exposed, attribute }] of properties) {
     const symbol = findAccessor(property, declaration, source);
-    const text = symbol && readValueType(checker.getTypeOfSymbol(symbol), checker, 'InputSignal', 'ModelSignal');
+    const type = symbol && findValueType(checker.getTypeOfSymbol(symbol), checker, 'InputSignal', 'ModelSignal');
     const value = symbol && readDefault(symbol, checker);
     const described = {
-      ...(text !== undefined && { type: { text } }),
+      ...(type && { type: { text: writeType(type, checker) } }),
       ...(value !== undefined && { default: value }),
       ...(symbol && readJsDoc(symbol, checker))
     };
@@ -200,8 +199,8 @@ function describeEvents({ properties, events }: ComponentMetadata, source: Eleme
     const model = properties.get(toModelName(name)!);
     const symbol = findAccessor(name, declaration, source) ?? (model && findAccessor(model.name, model.declaration, source));
     const type = symbol && checker.getTypeOfSymbol(symbol);
-    const detail = type && readValueType(type, checker, 'Output', 'ModelSignal');
-    return { name, type: { text: `CustomEvent<${detail ?? 'unknown'}>` }, ...(type?.symbol?.name === 'Output' && readJsDoc(symbol!, checker)) };
+    const detail = type && findValueType(type, checker, 'Output', 'ModelSignal');
+    return { name, type: { text: `CustomEvent<${detail ? writeType(detail, checker) : 'unknown'}>` }, ...(type?.symbol?.name === 'Output' && readJsDoc(symbol!, checker)) };
   });
 }
 
@@ -214,7 +213,7 @@ function describeEvents({ properties, events }: ComponentMetadata, source: Eleme
  * @param source - The class of the element.
  * @returns The accessor, `undefined` when a host directive of a compiled library declares it.
  */
-function findAccessor(name: string, declaration: MemberDeclaration | undefined, { checker, program, type }: ElementSource): TypeScriptSymbol | undefined {
+export function findAccessor(name: string, declaration: MemberDeclaration | undefined, { checker, program, type }: ElementSource): TypeScriptSymbol | undefined {
   if (!declaration) {
     return type.getProperty(name);
   }
@@ -282,7 +281,9 @@ function findForeignBase(type: Type, base: string, checker: TypeChecker): Type |
  * @returns `true` when it is.
  */
 function isOfLibrary(node: Node, base: string): boolean {
-  return toPosixPath(node.getSourceFile().fileName).startsWith(`${base}/`);
+  const path = toPosixPath(node.getSourceFile().fileName);
+  // The folder of a project holds the packages it depends on
+  return path.startsWith(`${base}/`) && !path.includes('/node_modules/', base.length);
 }
 
 /**
@@ -437,31 +438,30 @@ function isLiteralValue(expression: Expression): boolean {
 }
 
 /**
- * Reads the type of the value of an accessor: the one an input accepts before its `transform`, the one an output
+ * Finds the type of the value of an accessor: the one an input accepts before its `transform`, the one an output
  * dispatches or a model holds.
  *
  * @param type - The type of the accessor (`InputSignal<string>`, `Aliased<InputSignal<string>, 'label'>`, `Output<Item>`).
  * @param checker - The type checker of the library.
  * @param names - The names of the types holding the value.
- * @returns The type, as the declarations write it, `undefined` when the accessor has another type.
+ * @returns The type, `undefined` when the accessor has another type.
  */
-function readValueType(type: Type, checker: TypeChecker, ...names: string[]): string | undefined {
+export function findValueType(type: Type, checker: TypeChecker, ...names: string[]): Type | undefined {
   const { aliasSymbol, aliasTypeArguments } = type;
   if (aliasTypeArguments && names.includes(aliasSymbol!.name)) {
-    return writeType(aliasTypeArguments[aliasTypeArguments.length - 1], checker);
+    return aliasTypeArguments[aliasTypeArguments.length - 1];
   }
 
   if (aliasSymbol?.name === 'Aliased') {
-    return readValueType(aliasTypeArguments![0], checker, ...names);
+    return findValueType(aliasTypeArguments![0], checker, ...names);
   }
 
   if (names.includes(type.symbol?.name)) {
-    return writeType(checker.getTypeArguments(type as TypeReference)[0], checker);
+    return checker.getTypeArguments(type as TypeReference)[0];
   }
 
   // A signal the library gives an alias of its own: the value reading it gives
-  const [read] = checker.getSignaturesOfType(type, SignatureKind.Call);
-  return read && writeType(read.getReturnType(), checker);
+  return checker.getSignaturesOfType(type, SignatureKind.Call)[0]?.getReturnType();
 }
 
 /**

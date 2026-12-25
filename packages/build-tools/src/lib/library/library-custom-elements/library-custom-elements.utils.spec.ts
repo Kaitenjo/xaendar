@@ -2,12 +2,15 @@ import { createRegistry } from '@xaendar/compiler';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CustomElementsManifestDeclaration } from '../../types/custom-elements-manifest/custom-elements-manifest-declaration.type';
 import type { CustomElementsManifest } from '../../types/custom-elements-manifest/custom-elements-manifest.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { createCustomElementsManifest } from './library-custom-elements.utils';
+
+// Each case checks the types of a project of its own, slow on a loaded machine
+vi.setConfig({ testTimeout: 60000 });
 
 /**
  * Temporary directory holding the fixture libraries.

@@ -27,7 +27,12 @@ const SERVER_FOLDER = 'server';
 const RESERVED_PATHS: ReadonlySet<string> = new Set(['./jsx', './vue', './package.json', './custom-elements.json', './xaendar-manifest.json']);
 
 /**
- * Creates the TypeScript program of a library: the files of the `tsconfig.json` of its folder, with its options,
+ * The stories of the components, for Storybook: no part of the package, as its specs.
+ */
+const STORIES_RE = /\.stories\.tsx?$/;
+
+/**
+ * Creates the TypeScript program of a library: the files of the `tsconfig.json` of its folder, its stories left out, with its options,
  * emitting only the declarations of its sources into the folder of its build, where they keep their paths relative to
  * the folder of the entry, as the modules of the build do: the options sending them elsewhere (`declarationDir`, `outFile`)
  * or writing a file of the incremental build (`composite`, `incremental`) are left out. The libraries of the workspace it
@@ -39,7 +44,7 @@ const RESERVED_PATHS: ReadonlySet<string> = new Set(['./jsx', './vue', './packag
  */
 export function createLibraryProgram(library: LibraryBuild, outDir: string): Program {
   const { options, fileNames } = loadTsConfig(library.root);
-  return createProgram(fileNames, Object.assign({}, withLibraryDependencies(options, library.dependencies), {
+  return createProgram(fileNames.filter(fileName => !STORIES_RE.test(fileName)), Object.assign({}, withLibraryDependencies(options, library.dependencies), {
     noEmit: false,
     declaration: true,
     emitDeclarationOnly: true,
@@ -236,7 +241,7 @@ function toEntryName(base: string, fileName: string): string {
  * @param fileName - The path of the file.
  * @returns The metadata, keyed by class name, `undefined` when the file has no decorator of either.
  */
-async function extractDeclarations(program: Program, fileName: string): Promise<Map<string, ComponentOrDirectiveMetadata> | undefined> {
+export async function extractDeclarations(program: Program, fileName: string): Promise<Map<string, ComponentOrDirectiveMetadata> | undefined> {
   const text = program.getSourceFile(fileName)?.text;
   if (!text || !DECLARATION_DECORATOR.test(text)) {
     return undefined;

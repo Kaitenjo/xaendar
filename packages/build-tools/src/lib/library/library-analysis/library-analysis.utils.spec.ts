@@ -54,6 +54,12 @@ describe('createLibraryProgram()', () => {
     expect(options).toMatchObject({ noEmit: false, declaration: true, emitDeclarationOnly: true, declarationMap: false, sourceMap: false, rootDir: `${library.root}/src`, outDir: '/out' });
   });
 
+  it('leaves out the stories of the components, no part of the package', () => {
+    const library = writeLibrary({ 'src/public-api.ts': 'export const a = 1;\n', 'src/card/card.stories.ts': 'export default {};\n' });
+
+    expect(createLibraryProgram(library, '/out').getRootFileNames()).toEqual([`${library.root}/src/public-api.ts`]);
+  });
+
   it('leaves out the options sending the declarations elsewhere, writing the files of an incremental build or of the source maps', () => {
     const library = writeLibrary({
       'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', target: 'esnext', declaration: true, declarationDir: './types', sourceMap: true, inlineSources: true, mapRoot: './maps', sourceRoot: './src', composite: true, incremental: true, tsBuildInfoFile: './build.tsbuildinfo' }, include: ['**/*.ts'] }),
