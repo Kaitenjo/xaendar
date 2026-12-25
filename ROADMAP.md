@@ -48,7 +48,7 @@ destroys).
 | 14 | [Server functions and full-stack meta-framework](#14-server-functions-and-full-stack-meta-framework) | React (Server Functions, Next.js), Vue (Nuxt), Angular (Analog), Lit/Stencil (none) | P3 | ☐ |
 | 15 | [`xd update`](#15-xd-update) | Angular (`ng update` schematics), Stencil | P2 | ☑ |
 | 16 | [Lint rules](#16-lint-rules) | Angular (`angular-eslint`), React (hooks, compiler), Vue (`eslint-plugin-vue`), Lit (`eslint-plugin-lit`) | P2 | ☑ |
-| 17 | [Storybook and documentation tooling](#17-storybook-and-documentation-tooling) | every peer (Storybook framework packages) | P3 | ☐ |
+| 17 | [Storybook and documentation tooling](#17-storybook-and-documentation-tooling) | every peer (Storybook framework packages) | P3 | ☑ |
 | 18 | [PWA and service worker](#18-pwa-and-service-worker) | Angular (`@angular/service-worker`), Vue/React (through Vite PWA) | P3 | ☑ |
 
 Item 8 (a global error handler) was dropped by the owner after an analysis found it superfluous, and item 19 (a UI
@@ -794,8 +794,13 @@ its limits, ESLint in the projects of `xd new`. Still missing: accessibility rul
 
 ## 17. Storybook and documentation tooling
 
-**Missing.** A Storybook framework package (`@xaendar/storybook`) using the Vite plugin and the CEM of item 5 for
-controls and docs; an API documentation generator for libraries.
+**Done.** `@xaendar/storybook`, the framework package of Storybook, and `xd add storybook`: stories in TypeScript next
+to the components, their `args` checked against the inputs; the components compiled as `xd start` does, with the design
+tokens and the libraries of the workspace; an input changed from the panel on the component already on the screen; the
+events logged with their value; a page of reference read from the sources as `custom-elements.json` is.
+
+**Left out.** An API documentation generator for libraries: the reference page is one, and `custom-elements.json` is
+there for the others. A playground compiling templates in the page: it needs the compiler in the browser.
 
 ## 18. PWA and service worker
 
