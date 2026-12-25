@@ -45,14 +45,17 @@ destroys).
 | 11 | [Component dev kit: overlays and virtual lists](#11-component-dev-kit-overlays-and-virtual-lists) | Angular CDK, Lit (`@lit-labs/virtualizer`), FAST | P2 | ☑ |
 | 12 | [Design tokens and theming](#12-design-tokens-and-theming) | FAST (`DesignToken`), Stencil/Lit (CSS parts and properties) | P2 | ☑ |
 | 13 | [Keep-alive of views](#13-keep-alive-of-views) | Vue (`<KeepAlive>`), Angular (`RouteReuseStrategy`), React (`<Activity>`) | P3 | ☑ |
-| 14 | [Server functions and full-stack meta-framework](#14-server-functions-and-full-stack-meta-framework) | React (Server Functions, Next.js), Vue (Nuxt), Angular (Analog), Lit/Stencil (none) | P3 | ☐ |
 | 15 | [`xd update`](#15-xd-update) | Angular (`ng update` schematics), Stencil | P2 | ☑ |
 | 16 | [Lint rules](#16-lint-rules) | Angular (`angular-eslint`), React (hooks, compiler), Vue (`eslint-plugin-vue`), Lit (`eslint-plugin-lit`) | P2 | ☑ |
 | 17 | [Storybook and documentation tooling](#17-storybook-and-documentation-tooling) | every peer (Storybook framework packages) | P3 | ☑ |
 | 18 | [PWA and service worker](#18-pwa-and-service-worker) | Angular (`@angular/service-worker`), Vue/React (through Vite PWA) | P3 | ☑ |
 
-Item 8 (a global error handler) was dropped by the owner after an analysis found it superfluous, and item 19 (a UI
-component library) by the owner's choice: do not propose them again. The other items keep their numbers.
+Item 8 (a global error handler) was dropped by the owner after an analysis found it superfluous, items 14 (server
+functions and a full-stack meta-framework) and 19 (a UI component library) by the owner's choice: do not propose them
+again. The other items keep their numbers.
+
+The backend of an application may be written in any language: Xaendar ties itself to no technology of the server, nor to
+a format describing its API (OpenAPI). Keeping the types of the two sides aligned is up to the project.
 
 P0: what an application meets at once and would otherwise rewrite by hand. P1: expected by teams choosing a framework.
 P2: quality of life and ecosystem. P3: large, optional, or better left to the ecosystem.
@@ -764,13 +767,6 @@ application not using it.
 
 **Left out.** A syntax for `@if`/`@switch`: the attribute `hidden` keeps a section. `onActivate`/`onDeactivate`:
 `onConnect`/`onDisconnect` are them. The state of iframes, the focus, anything across a reload of the document.
-
-## 14. Server functions and full-stack meta-framework
-
-**Missing.** Functions written beside a component and called from the browser through a generated endpoint, file-based
-routing over the router of item 1, server middleware and API routes, adapters for deploy targets (Node, Cloudflare,
-Vercel, Netlify; the docs already run on Cloudflare with `wrangler.jsonc`). Large: decide first whether it belongs to
-Xaendar or to a separate project.
 
 ## 15. `xd update`
 
