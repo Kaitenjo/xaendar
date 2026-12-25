@@ -1,0 +1,146 @@
+import { rmSync, writeFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { createTemporaryProject } from '../../testing/temporary-project.testing';
+import { DesignTokenProject } from './design-token-project.model';
+
+describe('DesignTokenProject', () => {
+  /**
+   * Checks a stylesheet of a project, whose tokens are in `tokens.css`.
+   *
+   * @param css - The stylesheet.
+   * @param tokens - The text of `tokens.css`.
+   * @param files - The other files.
+   * @returns The messages, each after the text it is about.
+   */
+  function check(css: string, tokens = ':root { --app-accent: red; --app-surface: white }', files: Readonly<Record<string, string>> = {}): string[] {
+    const dir = createTemporaryProject({ 'tokens.css': tokens, 'a.css': css, ...files });
+    return new DesignTokenProject({ dir, tokens: ['tokens.css'] }).getWarnings(`${dir}/a.css`).map(({ span, message }) => `${css.slice(span.start, span.end)} | ${message}`);
+  }
+
+  it('finds a name nothing declares, read without another value', () => {
+    expect(check('a { color: var(--app-acent); gap: var(--none); margin: var(--app-accent) }')).toEqual([
+      '--app-acent | Nothing declares --app-acent, and var() gives no other value: the declaration reading it has no effect. Did you mean --app-accent?',
+      '--none | Nothing declares --none, and var() gives no other value: the declaration reading it has no effect.'
+    ]);
+    // Any name declared can be the one meant, not only a token
+    expect(check('a { --card-gap: 1px; gap: var(--crad-gap) }')[0]).toContain('Did you mean --card-gap?');
+  });
+
+  it('finds a token written wrong even with another value, and leaves any other name alone', () => {
+    expect(check('a { color: var(--app-acent, red); gap: var(--card-gap, 1px) }')).toEqual(['--app-acent | Nothing declares --app-acent: var() always gives its other value. Did you mean --app-accent?']);
+  });
+
+  it('knows the names declared by a stylesheet of the project, a template, a script, a package, or made by an interpolation', () => {
+    expect(check('a { x: var(--a) var(--b) var(--c) var(--d) var(--e-1) var(--f) var(--g) var(--h) }', undefined, {
+      'b.scss': 'b { --a: 1; --e-#{$i}: 2 }',
+      'b.html': '<x-a style.--b="{ 1 }"></x-a>',
+      'b.ts': 'import "@acme/ui/ui.css"; import "./none.css"; el.style.setProperty("--c", "1"); /** @cssprop --d - The gap. */',
+      'c.ts': 'import "@acme/ui/ui.css"',
+      'c.css': '@property --f { syntax: "*" }',
+      'node_modules/@acme/ui/package.json': '{ "name": "@acme/ui" }',
+      'node_modules/@acme/ui/ui.css': '@import "./more.css"; b { --g: 1 }',
+      'node_modules/@acme/ui/more.css': '@import "./ui.css"; b { --h: 1 }'
+    })).toEqual([]);
+  });
+
+  it('finds a value given to a name nothing reads which is a token written wrong', () => {
+    const template = '<p style.--app-acent="{ 1 }" style.--app-surfce="{ 1 }" style.--card-gap="{ 1 }"></p>';
+    const dir = createTemporaryProject({ 'tokens.css': ':root { --app-accent: red; --app-surface: white }', 'a.html': template, 'b.css': 'a { x: var(--app-surfce) }' });
+
+    expect(new DesignTokenProject({ dir, tokens: ['tokens.css'] }).getWarnings(`${dir}/a.html`)).toEqual([
+      { span: { start: 9, end: 20 }, message: 'Nothing reads --app-acent: the value given to it has no effect. Did you mean --app-accent?', suggestion: '--app-accent' }
+    ]);
+  });
+
+  describe('for the stylesheet of the tokens', () => {
+    /**
+     * Checks the stylesheet of the tokens.
+     *
+     * @param tokens - The stylesheet.
+     * @param css - Another stylesheet.
+     * @returns The messages.
+     */
+    function checkTokens(tokens: string, css = 'a { x: var(--a) var(--b) }'): string[] {
+      const dir = createTemporaryProject({ 'tokens.css': tokens, 'a.css': css });
+      return new DesignTokenProject({ dir, tokens: ['tokens.css'] }).getWarnings(`${dir}/tokens.css`).map(({ message }) => message);
+    }
+
+    it('finds a token a theme alone declares, read without another value', () => {
+      const themed = ':root { --a: 1 } [data-theme="dark"] { --a: 2; --b: 1; --b: 2 }';
+
+      expect(checkTokens(themed)).toEqual(['--b has a value only under [data-theme="dark"]: elsewhere the declarations reading it have no effect. Declare it in :root too.']);
+      expect(checkTokens(themed, 'a { x: var(--b, 1) }')).toEqual([]);
+      expect(checkTokens(themed, 'a { --b: 1; x: var(--b) }')).toEqual([]);
+      expect(checkTokens(`${themed} @property --b { syntax: "*" }`)).toEqual([]);
+    });
+
+    it('takes no selector declaring names of its own for a theme, and accepts a token every theme declares', () => {
+      expect(checkTokens(':root { --a: 1 } .card { --b: 1 }')).toEqual([]);
+      expect(checkTokens('.dark { --a: 1; --b: 2 } .light { --a: 1; --b: 2 }')).toEqual([]);
+    });
+
+    it('finds a color registered with @property whose value is a light-dark()', () => {
+      expect(checkTokens('@property --a { syntax: "<color>" } @property --b { syntax: "*" } :root { --a: light-dark(red, blue); --b: light-dark(red, blue) }')).toEqual([expect.stringMatching(/^--a is registered as a color with @property/)]);
+    });
+  });
+
+  it('gives the warnings of a file in its order', () => {
+    expect(check('a { --app-c: light-dark(red, blue); x: var(--none) } @property --app-c { syntax: "<color>" }').map(message => message.split(' ')[0])).toEqual(['--app-c', '--none']);
+  });
+
+  it('tells the stylesheets of the tokens found, each once, and the missing ones', () => {
+    const dir = createTemporaryProject({ 'tokens.css': '' });
+    const project = new DesignTokenProject({ dir, tokens: ['tokens.css', './tokens.css', 'none.css'] });
+
+    expect(project.tokenFiles).toEqual([`${dir}/tokens.css`]);
+    expect(project.missingTokens).toEqual(['none.css']);
+  });
+
+  it('reads the files of the project, but the tests, what is installed or built, and the folders left out', () => {
+    const dir = createTemporaryProject({ 'a.css': '', 'a.ts': '', 'a.spec.ts': '', 'a.d.ts': '', 'a.md': '', 'dist/a.css': '', 'node_modules/a/a.css': '', '.cache/a.css': '', 'out/a.css': '', 'src/out/a.css': '' });
+
+    expect(Array.from(new DesignTokenProject({ dir, tokens: [], exclude: ['out'] }).paths, path => path.slice(dir.length + 1)).sort()).toEqual(['a.css', 'a.ts', 'src/out/a.css']);
+  });
+
+  it('reads each file once, until it is told that it changed', () => {
+    const dir = createTemporaryProject({ 'a.css': 'a { --a: 1 }' });
+    const project = new DesignTokenProject({ dir, tokens: [] });
+    const { variables } = project;
+    writeFileSync(`${dir}/a.css`, 'a { --b: 1 }');
+
+    expect(project.variables).toBe(variables);
+    project.invalidate(`${dir}/a.css`);
+    expect(Array.from(project.variables.declarations.keys())).toEqual(['--b']);
+
+    writeFileSync(`${dir}/b.css`, 'a { --c: 1 }');
+    project.invalidate(`${dir}/b.css`);
+    expect(Array.from(project.variables.declarations.keys())).toEqual(['--b', '--c']);
+
+    rmSync(`${dir}/a.css`);
+    project.invalidate(`${dir}/a.css`);
+    expect(Array.from(project.variables.declarations.keys())).toEqual(['--c']);
+
+    writeFileSync(`${dir}/b.css`, 'a { --d: 1 }');
+    project.invalidate(`${dir}/b.md`);
+    expect(Array.from(project.variables.declarations.keys())).toEqual(['--c']);
+    project.invalidate();
+    expect(Array.from(project.variables.declarations.keys())).toEqual(['--d']);
+  });
+
+  it('leaves out a file removed since the files were listed, and gives no warning for one that cannot be read', () => {
+    const dir = createTemporaryProject({ 'a.css': 'a { --a: 1 }', 'b.css': '' });
+    const project = new DesignTokenProject({ dir, tokens: [] });
+    expect(project.paths.size).toBe(2);
+    rmSync(`${dir}/a.css`);
+
+    expect(project.variables.declarations.size).toBe(0);
+    expect(project.getWarnings(`${dir}/a.css`)).toEqual([]);
+  });
+
+  it('reads the unsaved text of a file open in an editor', () => {
+    const dir = createTemporaryProject({ 'a.css': 'a { --a: 1 }', 'b.css': 'a { --b: 1 }' });
+    const project = new DesignTokenProject({ dir, tokens: [], readUnsaved: path => path.endsWith('/a.css') ? 'a { --c: 1 }' : undefined });
+
+    expect(Array.from(project.variables.declarations.keys())).toEqual(['--c', '--b']);
+  });
+});

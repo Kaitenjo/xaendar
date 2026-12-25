@@ -1,5 +1,6 @@
 import { extname } from 'node:path';
 import type { CssVariableDeclaration } from '../../types/css-variable-declaration.type';
+import type { CssVariableUse } from '../../types/css-variable-use.type';
 import type { StylesheetVariables } from '../../types/stylesheet-variables.type';
 
 /**
@@ -95,12 +96,23 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
     declarations,
     registered,
     prefixes,
-    uses: Array.from(code.matchAll(USE), ({ 0: written, 1: name, 2: next, index }) => {
-      const start = index + written.indexOf('--');
-      return { name, span: { start, end: start + name.length }, fallback: next === ',' };
-    }),
+    uses: readUses(code, 0),
     imports: Array.from(text.matchAll(IMPORT), ([, path]) => path)
   };
+}
+
+/**
+ * Reads the custom properties a piece of code reads with `var()`.
+ *
+ * @param code - The code.
+ * @param offset - The offset of the code in its file, which the spans start from.
+ * @returns The custom properties read, in order.
+ */
+export function readUses(code: string, offset: number): CssVariableUse[] {
+  return Array.from(code.matchAll(USE), ({ 0: written, 1: name, 2: next, index }) => {
+    const start = offset + index + written.indexOf('--');
+    return { name, span: { start, end: start + name.length }, fallback: next === ',' };
+  });
 }
 
 /**

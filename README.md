@@ -105,6 +105,7 @@ npm start
 | [`@xaendar/cli`](packages/cli) | The `xd` command line interface |
 | [`@xaendar/devtools`](packages/devtools) | The devtools `xd start` adds to the page, and the browser extension showing the same panel: component tree, signals, updates and what they cost, providers, hydration |
 | [`@xaendar/eslint-plugin`](packages/eslint-plugin) | ESLint rules for the mistakes with signals, effects and HTML that TypeScript accepts |
+| [`@xaendar/design-tokens`](packages/design-tokens) | Design tokens of a project built by Vite, with Xaendar or any other framework: linked to its pages, their names checked |
 | [`@xaendar/language-core`](packages/language-core) | Language service features: diagnostics, completions, hover, go to definition, semantic tokens |
 | [`@xaendar/language-server`](packages/language-server) | LSP server for `.xd.component.html` templates |
 | [`@xaendar/vscode-client`](packages/vscode-client) | VS Code extension that runs the language server |

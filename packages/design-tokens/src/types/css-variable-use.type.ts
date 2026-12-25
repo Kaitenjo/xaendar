@@ -1,4 +1,4 @@
-import type { Span } from '@xaendar/compiler';
+import type { Span } from './span.type';
 
 /**
  * A custom property read by `var()`.

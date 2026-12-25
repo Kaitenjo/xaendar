@@ -1,9 +1,9 @@
 {
   "type": "feature",
   "packages": [
-    "cli",
-    "build-tools"
+    "design-tokens",
+    "cli"
   ],
-  "en": "`tokens` in `xaendar.json` lists the stylesheets holding the design tokens of the project, its own (`src/tokens.css`) or the ones a package exports (`@acme/ui/tokens.css`): every page links them, on the server too, and the build keeps `light-dark()` as it is written, so that `color-scheme` set on any element chooses the colors below it.",
-  "it": "`tokens` in `xaendar.json` elenca i fogli di stile con i design token del progetto, i suoi (`src/tokens.css`) o quelli che un pacchetto esporta (`@acme/ui/tokens.css`): ogni pagina li collega, anche sul server, e il build lascia `light-dark()` com’è scritto, così `color-scheme` impostato su un elemento sceglie i colori al suo interno."
+  "en": "New package `@xaendar/design-tokens`: `tokens` in `xaendar.json` lists the stylesheets holding the design tokens of the project, its own (`src/tokens.css`) or the ones a package exports (`@acme/ui/tokens.css`). Every page links them, on the server too, `light-dark()` stays as it is written, so that `color-scheme` set on any element chooses the colors below it, and the build and the dev server warn about the custom properties that have no value: a name nothing declares, one written wrong, a token only one theme declares. A project of another framework built by Vite uses the same `designTokens` plugin, without anything else of Xaendar.",
+  "it": "Nuovo pacchetto `@xaendar/design-tokens`: `tokens` in `xaendar.json` elenca i fogli di stile con i design token del progetto, i suoi (`src/tokens.css`) o quelli che un pacchetto esporta (`@acme/ui/tokens.css`). Ogni pagina li collega, anche sul server, `light-dark()` resta com’è scritto, così `color-scheme` impostato su un elemento sceglie i colori al suo interno, e il build e il server di sviluppo avvisano delle variabili CSS senza valore: un nome che nulla dichiara, uno scritto male, un token dichiarato da un solo tema. Un progetto di un altro framework costruito da Vite usa lo stesso plugin `designTokens`, senza altro di Xaendar."
 }

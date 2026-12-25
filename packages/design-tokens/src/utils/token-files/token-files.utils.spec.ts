@@ -2,14 +2,14 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { toPosixPath } from '../path/path.utils';
+import { resolvePosixPath } from '../path/path.utils';
 import { resolveTokenFile } from './token-files.utils';
 
 describe('resolveTokenFile()', () => {
   let dir: string;
 
   beforeAll(() => {
-    dir = toPosixPath(realpathSync(mkdtempSync(join(tmpdir(), 'xaendar-tokens-'))));
+    dir = resolvePosixPath(realpathSync(mkdtempSync(join(tmpdir(), 'xaendar-tokens-'))));
     mkdirSync(join(dir, 'src'));
     mkdirSync(join(dir, 'node_modules/@acme/ui'), { recursive: true });
     writeFileSync(join(dir, 'src/tokens.css'), '');

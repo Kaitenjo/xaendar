@@ -49,14 +49,6 @@ export type XaendarPluginState = {
    */
   styles: readonly string[];
   /**
-   * The stylesheets holding the design tokens, as the options give them: none for a library.
-   */
-  tokens?: readonly string[];
-  /**
-   * The paths of the files of `tokens`, set once Vite is configured, `undefined` without any.
-   */
-  tokenFiles?: readonly string[];
-  /**
    * The root of Vite, set once the Vite config is resolved.
    */
   root: string;

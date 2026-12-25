@@ -1,0 +1,274 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import type { DesignTokenProjectOptions } from '../../types/design-token-project-options.type';
+import type { DesignTokenWarning } from '../../types/design-token-warning.type';
+import type { FileVariables } from '../../types/file-variables.type';
+import type { LocatedDeclaration } from '../../types/located-declaration.type';
+import type { ProjectVariables } from '../../types/project-variables.type';
+import { readFileVariables } from '../../utils/file-variables/file-variables.utils';
+import { resolvePosixPath } from '../../utils/path/path.utils';
+import { isVariablesFile, listProjectFiles } from '../../utils/project-files/project-files.utils';
+import { resolveStylesheet } from '../../utils/stylesheet-imports/stylesheet-imports.utils';
+import { resolveTokenFile } from '../../utils/token-files/token-files.utils';
+import { getFileWarnings } from '../../utils/warnings/warnings.utils';
+
+/**
+ * The custom properties of a project with design tokens: it reads its stylesheets, templates and scripts, and the
+ * stylesheets of the packages they import, and tells which names have no value.
+ *
+ * Every file is read once: {@link invalidate} tells the ones that changed. The files of the whole project are read, not
+ * the ones a page loaded so far, so that what a component not loaded yet declares is known.
+ */
+export class DesignTokenProject {
+  /**
+   * The folder of the project.
+   */
+  private readonly _dir: string;
+  /**
+   * The folders which are not read.
+   */
+  private readonly _exclude: ReadonlySet<string>;
+  /**
+   * The files of the project, `undefined` until they are listed.
+   */
+  private _paths: ReadonlySet<string> | undefined;
+  /**
+   * The texts read from the disk.
+   */
+  private readonly _texts = new Map<string, string>();
+  /**
+   * The custom properties of the files, with the text they were read from.
+   */
+  private readonly _files = new Map<string, { readonly text: string, readonly variables: FileVariables }>();
+  /**
+   * The stylesheets found so far, by the folder importing them and the path it writes.
+   */
+  private readonly _imports = new Map<string, string | undefined>();
+  /**
+   * The custom properties of the project, with the ones of the files they were put together from.
+   */
+  private _project: { readonly files: ReadonlyMap<string, FileVariables>, readonly variables: ProjectVariables } | undefined;
+
+  /**
+   * Creates the project. Nothing is read until it is asked for.
+   *
+   * @param _options - The folder of the project, its tokens, and how the files open in an editor are read.
+   */
+  constructor(private readonly _options: DesignTokenProjectOptions) {
+    this._dir = resolvePosixPath(_options.dir);
+    this._exclude = new Set(_options.exclude?.map(folder => resolvePosixPath(this._dir, folder)));
+  }
+
+  /**
+   * The stylesheets of the design tokens that are found, in order, each once.
+   */
+  public get tokenFiles(): string[] {
+    return Array.from(new Set(this._options.tokens.flatMap(token => resolveTokenFile(token, this._dir) ?? [])));
+  }
+
+  /**
+   * The stylesheets of the design tokens that are not found, as the project lists them.
+   */
+  public get missingTokens(): string[] {
+    return this._options.tokens.filter(token => !resolveTokenFile(token, this._dir));
+  }
+
+  /**
+   * The files of the project which can hold custom properties.
+   */
+  public get paths(): ReadonlySet<string> {
+    return this._paths ??= new Set(listProjectFiles(this._dir, this._exclude));
+  }
+
+  /**
+   * The custom properties of the whole project.
+   */
+  public get variables(): ProjectVariables {
+    const files = this._readFiles();
+    const { _project } = this;
+    if (_project?.files.size === files.size && Array.from(files).every(([path, variables]) => _project.files.get(path) === variables)) {
+      return _project.variables;
+    }
+
+    const variables = this._mergeFiles(files);
+    this._project = { files, variables };
+    return variables;
+  }
+
+  /**
+   * Forgets a file which changed, or was created or deleted, or every one.
+   *
+   * @param path - The path of the file, every one when left out.
+   */
+  public invalidate(path?: string): void {
+    if (path === undefined) {
+      this._texts.clear();
+      this._imports.clear();
+      this._paths = undefined;
+      return;
+    }
+
+    const file = resolvePosixPath(path);
+    this._texts.delete(file);
+    if (isVariablesFile(file) && this._paths?.has(file) !== existsSync(file)) {
+      this._imports.clear();
+      this._paths = undefined;
+    }
+  }
+
+  /**
+   * Finds the custom properties of a file which most likely do not do what it means (see `getFileWarnings`).
+   *
+   * @param path - The path of the file.
+   * @param variables - The custom properties of the project, given by who checks many files: they are put together once.
+   * @returns The warnings, none for a file that cannot be read or holds none.
+   */
+  public getWarnings(path: string, variables: ProjectVariables = this.variables): DesignTokenWarning[] {
+    const file = resolvePosixPath(path);
+    const read = this._readFile(file);
+    return read ? getFileWarnings(read, file, variables) : [];
+  }
+
+  /**
+   * Reads the text of a file, the unsaved one when it is open in an editor.
+   *
+   * @param path - The path of the file.
+   * @returns The text, `undefined` when it cannot be read.
+   */
+  public readText(path: string): string | undefined {
+    const file = resolvePosixPath(path);
+    const unsaved = this._options.readUnsaved?.(file);
+    if (unsaved !== undefined) {
+      return unsaved;
+    }
+
+    let text = this._texts.get(file);
+    if (text === undefined) {
+      try {
+        text = readFileSync(file, 'utf-8');
+      } catch {
+        return undefined;
+      }
+
+      this._texts.set(file, text);
+    }
+
+    return text;
+  }
+
+  /**
+   * Reads the custom properties of a file.
+   *
+   * @param path - The path of the file.
+   * @returns The custom properties, the same object while the text is the same, `undefined` when it cannot be read.
+   */
+  private _readFile(path: string): FileVariables | undefined {
+    const text = this.readText(path);
+    if (text === undefined) {
+      return undefined;
+    }
+
+    const cached = this._files.get(path);
+    if (cached?.text === text) {
+      return cached.variables;
+    }
+
+    const variables = readFileVariables(text, path);
+    this._files.set(path, { text, variables });
+    return variables;
+  }
+
+  /**
+   * Reads the files of the project, and the stylesheets of the packages the tokens name and the files import.
+   *
+   * @returns The custom properties of each file, by its path.
+   */
+  private _readFiles(): Map<string, FileVariables> {
+    return this._follow([...this.tokenFiles, ...this.paths]);
+  }
+
+  /**
+   * Reads some files and the stylesheets they import, at any depth.
+   *
+   * @param paths - The paths of the files.
+   * @returns The custom properties of each file, by its path.
+   */
+  private _follow(paths: readonly string[]): Map<string, FileVariables> {
+    const files = new Map<string, FileVariables>();
+    // The set grows while it is read
+    const pending = new Set(paths);
+    for (const path of pending) {
+      const variables = this._readFile(path);
+      if (variables) {
+        files.set(path, variables);
+        for (const imported of variables.imports) {
+          const found = this._resolveImport(imported, path);
+          if (found) {
+            pending.add(found);
+          }
+        }
+      }
+    }
+
+    return files;
+  }
+
+  /**
+   * Finds a stylesheet a file imports.
+   *
+   * @param path - The path, as written.
+   * @param from - The path of the file.
+   * @returns The path of the stylesheet, `undefined` when it is not found.
+   */
+  private _resolveImport(path: string, from: string): string | undefined {
+    const key = `${dirname(from)}\0${path}`;
+    if (!this._imports.has(key)) {
+      this._imports.set(key, resolveStylesheet(path, from));
+    }
+
+    return this._imports.get(key);
+  }
+
+  /**
+   * Puts together the custom properties of the files.
+   *
+   * @param files - The custom properties of each file, by its path.
+   * @returns The ones of the project.
+   */
+  private _mergeFiles(files: ReadonlyMap<string, FileVariables>): ProjectVariables {
+    const all = Array.from(files.values());
+    const uses = all.flatMap(file => file.uses);
+    return {
+      tokens: collectDeclarations(this._follow(this.tokenFiles)),
+      declarations: collectDeclarations(files),
+      registered: new Map(all.flatMap(({ registered }) => Array.from(registered))),
+      named: new Set(all.flatMap(({ named, documented }) => named.map(({ name }) => name).concat(documented))),
+      prefixes: all.flatMap(({ prefixes }) => prefixes),
+      read: new Set(uses.map(({ name }) => name).concat(all.flatMap(({ reads }) => reads))),
+      required: new Set(uses.filter(({ fallback }) => !fallback).map(({ name }) => name))
+    };
+  }
+}
+
+/**
+ * Collects the declarations of some files, by the name they declare.
+ *
+ * @param files - The custom properties of each file, by its path.
+ * @returns The declarations, with the file holding each one.
+ */
+function collectDeclarations(files: ReadonlyMap<string, FileVariables>): Map<string, LocatedDeclaration[]> {
+  const collected = new Map<string, LocatedDeclaration[]>();
+  for (const [path, { declarations }] of files) {
+    for (const declaration of declarations) {
+      const located = { ...declaration, path };
+      const others = collected.get(declaration.name);
+      if (others) {
+        others.push(located);
+      } else {
+        collected.set(declaration.name, [located]);
+      }
+    }
+  }
+
+  return collected;
+}

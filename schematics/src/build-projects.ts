@@ -332,7 +332,8 @@ function markComplete(projectName: string): void {
 /**
  * Gives the built package what every published package carries, whichever tool built it (Vite, tsup, `xd build`):
  * the license and the author of its `package.json`, the version of Node of the root `package.json`, which the packages
- * need (the CLI, the build, the compiler, the rendering on the server), and the `LICENSE` file of the repository.
+ * need (the CLI, the build, the compiler, the rendering on the server), unless the project declares its own, being of use without
+ * Xaendar, and the `LICENSE` file of the repository.
  *
  * @param projectName - The folder name of the project (e.g. `"compiler"`).
  * @param pkg - The `package.json` of the project.
@@ -340,7 +341,7 @@ function markComplete(projectName: string): void {
  */
 function completePublishedPackage(projectName: string, pkg: XaendarPackageJson): void {
   const root: XaendarPackageJson = JSON.parse(readFileSync(resolve(projectsPath, '../package.json'), 'utf-8'));
-  const node = root.engines?.node;
+  const node = pkg.engines?.node ?? root.engines?.node;
   if (!node) {
     throw new Error('The root package.json declares no engines.node');
   }

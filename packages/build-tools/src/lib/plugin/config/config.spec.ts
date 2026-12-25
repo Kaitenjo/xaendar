@@ -1,8 +1,7 @@
 import { findPackageLibraries, loadCompilerExtensions, type LoadedCompilerExtensions, type PackageLibrary } from '@xaendar/compiler';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Features } from 'lightningcss';
 import type { UserConfig } from 'vite';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -16,7 +15,6 @@ vi.mock('../../utils/i18n-runtime/i18n-runtime.utils', () => ({ startI18nRuntime
 
 import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import { startI18nRuntime } from '../../utils/i18n-runtime/i18n-runtime.utils';
-import { toPosixPath } from '../../utils/path/path.utils';
 import { createConfigHook } from './config';
 
 /**
@@ -103,28 +101,6 @@ describe('createConfigHook()', () => {
 
   it('fails for a locale that is no language tag', async () => {
     await expect(run(createConfigHook({ security: {}, i18n: { locale: 'not_a_tag' } }))).rejects.toThrow('The i18n option of the plugin has the locale "not_a_tag"');
-  });
-
-  it('finds the files of the design tokens, each once, and keeps light-dark() as the project writes it', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'xaendar-config-'));
-    vi.spyOn(process, 'cwd').mockReturnValue(dir);
-    writeFileSync(join(dir, 'tokens.css'), '');
-    try {
-      const state: Parameters<typeof createConfigHook>[0] = { security: {}, tokens: ['tokens.css', './tokens.css'] };
-      const hook = createConfigHook(state) as unknown as (config: UserConfig, env: object) => Promise<UserConfig>;
-
-      expect((await hook({}, {})).css).toEqual({ lightningcss: { exclude: Features.LightDark } });
-      expect(state.tokenFiles).toEqual([toPosixPath(join(dir, 'tokens.css'))]);
-      expect((await hook({ css: { lightningcss: { exclude: Features.Nesting } } }, {})).css).toEqual({ lightningcss: { exclude: Features.LightDark | Features.Nesting } });
-
-      state.tokens = ['@acme/ui/tokens.css'];
-      const failure = run(createConfigHook(state));
-      await expect(failure).rejects.toThrow(XaendarPluginError);
-      await expect(failure).rejects.toThrow('Cannot find @acme/ui/tokens.css, which tokens of xaendar.json lists');
-    } finally {
-      vi.mocked(process.cwd).mockRestore();
-      rmSync(dir, { recursive: true });
-    }
   });
 
   it('sets nothing else otherwise', async () => {

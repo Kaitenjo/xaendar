@@ -1,4 +1,5 @@
 import { xaendarPlugin, type XaendarPluginOptions } from '@xaendar/build-tools';
+import { designTokens } from '@xaendar/design-tokens';
 import { resolve } from 'node:path';
 import type { PluginOption } from 'vite';
 import type { XaendarConfig } from '../types/xaendar-config.type';
@@ -8,8 +9,9 @@ import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xae
 
 /**
  * Creates the bundler plugins used by the CLI: Babel (to transpile decorators) followed by the Xaendar compiler
- * plugin, configured from the `xaendar.json` of the project in the working directory, and the plugin putting the cache
- * of Vite into the `node_modules` of the project (see `createCachePlugin`).
+ * plugin, configured from the `xaendar.json` of the project in the working directory, the one of its design tokens when the
+ * file lists some (`tokens`), which checks the libraries of the workspace too, and the plugin putting the cache of Vite into
+ * the `node_modules` of the project (see `createCachePlugin`).
  *
  * @param staticReport - Whether the build tells what keeps each interactive component in the bundle of the browser.
  * @param i18n - The locale to compile in, with its catalog (the `i18n` option of the plugin), for a project with `i18n` in its
@@ -18,9 +20,11 @@ import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xae
  * @returns The plugins, in the order they must run.
  */
 export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOptions['i18n'], devtools?: boolean): PluginOption[] {
+  const { tokens, libs } = readXaendarConfig() ?? {};
   return [
     createBabelPlugin(),
     xaendarPlugin({ ...readPluginOptions(devtools), staticReport, ...(i18n && { i18n }) }),
+    ...(tokens?.length ? [designTokens({ tokens, dir: process.cwd(), folders: Object.values(libs ?? {}).map(({ root }) => root) })] : []),
     createCachePlugin()
   ];
 }
@@ -30,7 +34,7 @@ export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOption
  * patterns of the custom elements of other libraries (`"customElements": ["sl-*"]`), the compiler extensions the project
  * lists (`compilerExtensions`, which the plugin loads, with the ones of its dependencies), whether the templates warn about
  * the events their elements do not declare (`"strictEvents": false` turns the warning off), what the compiler checks in
- * the bindings that could run code (`security`), the stylesheets of the project (`styles`, resolved against it) and the ones of its design tokens (`tokens`), the entry of the rendering on
+ * the bindings that could run code (`security`), the stylesheets of the project (`styles`, resolved against it), the entry of the rendering on
  * the server, resolved against the project, when the project renders its pages there, with whether the build searches
  * the static components (`staticComponents`, `false` unless the file sets it to `true`) and the public origin of the site (`origin`), and the libraries of the
  * workspace (`libs`), which the project imports from their sources.
@@ -48,7 +52,6 @@ function readPluginOptions(devtools?: boolean): XaendarPluginOptions {
     security: config?.security,
     devtools: devtools && config?.devtools !== false,
     styles: config?.styles?.map(style => resolve(process.cwd(), style)),
-    tokens: config?.tokens,
     ssr,
     libraries: config?.libs && readLibraries(config.libs)
   };

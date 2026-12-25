@@ -57,14 +57,6 @@ export type XaendarPluginOptions = {
    */
   readonly styles?: readonly string[];
   /**
-   * The stylesheets holding the design tokens of the project, the custom properties its components read
-   * (`:root { --app-accent: #5b45e8; }`): files relative to the directory Vite is launched from (`src/tokens.css`), or files a
-   * package exports (`@acme/ui/tokens.css`), `.css`, `.scss`, `.sass` or `.less`. The pages link them, in their order, before
-   * any other stylesheet, and a build keeps `light-dark()` as it is written, so that `color-scheme` set on any element
-   * chooses the colors below it. Never read for a library `buildLibrary` builds. Defaults to none.
-   */
-  readonly tokens?: readonly string[];
-  /**
    * Renders the pages on the server. The modules evaluated on the server, the ones of the `ssr` environment of Vite,
    * register templates compiled into HTML, with `@xaendar/ssr`, and the dev server renders each page it serves with the
    * entry. Without it, every environment gets the templates of the browser.
