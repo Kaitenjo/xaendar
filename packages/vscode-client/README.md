@@ -8,8 +8,9 @@ Language support for [Xaendar](https://github.com/Kaitenjo/xaendar) templates, t
 - Completion and diagnostics, powered by the Xaendar language server.
 - Auto-import of the components used in a template.
 - Template formatting.
+- Design tokens (`tokens` in `xaendar.json`): completion, values on hover, definition and warnings, in the templates and in the stylesheets.
 
-The extension activates on HTML and TypeScript files.
+The extension activates on HTML, TypeScript and CSS (Sass and Less too) files.
 
 ## Settings
 

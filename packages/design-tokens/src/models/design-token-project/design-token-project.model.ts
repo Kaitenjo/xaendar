@@ -125,7 +125,7 @@ export class DesignTokenProject {
    */
   public getWarnings(path: string, variables: ProjectVariables = this.variables): DesignTokenWarning[] {
     const file = resolvePosixPath(path);
-    const read = this._readFile(file);
+    const read = this.readFile(file);
     return read ? getFileWarnings(read, file, variables) : [];
   }
 
@@ -162,19 +162,20 @@ export class DesignTokenProject {
    * @param path - The path of the file.
    * @returns The custom properties, the same object while the text is the same, `undefined` when it cannot be read.
    */
-  private _readFile(path: string): FileVariables | undefined {
-    const text = this.readText(path);
+  public readFile(path: string): FileVariables | undefined {
+    const file = resolvePosixPath(path);
+    const text = this.readText(file);
     if (text === undefined) {
       return undefined;
     }
 
-    const cached = this._files.get(path);
+    const cached = this._files.get(file);
     if (cached?.text === text) {
       return cached.variables;
     }
 
-    const variables = readFileVariables(text, path);
-    this._files.set(path, { text, variables });
+    const variables = readFileVariables(text, file);
+    this._files.set(file, { text, variables });
     return variables;
   }
 
@@ -198,7 +199,7 @@ export class DesignTokenProject {
     // The set grows while it is read
     const pending = new Set(paths);
     for (const path of pending) {
-      const variables = this._readFile(path);
+      const variables = this.readFile(path);
       if (variables) {
         files.set(path, variables);
         for (const imported of variables.imports) {

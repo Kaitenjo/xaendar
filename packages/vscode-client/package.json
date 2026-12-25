@@ -28,7 +28,11 @@
     "vscode": "^1.91.0"
   },
   "activationEvents": [
+    "onLanguage:css",
     "onLanguage:html",
+    "onLanguage:less",
+    "onLanguage:sass",
+    "onLanguage:scss",
     "onLanguage:typescript"
   ],
   "contributes": {

@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@xaendar/compiler": "1.5.2",
+    "@xaendar/design-tokens": "1.5.2",
     "@xaendar/language-core": "1.5.2",
     "typescript": "^6.0.3",
     "fast-glob": "^3.3.3",

@@ -1303,8 +1303,8 @@ var require_semaphore = __commonJS({
         this._waiting = [];
       }
       lock(thunk) {
-        return new Promise((resolve8, reject) => {
-          this._waiting.push({ thunk, resolve: resolve8, reject });
+        return new Promise((resolve9, reject) => {
+          this._waiting.push({ thunk, resolve: resolve9, reject });
           this.runNext();
         });
       }
@@ -2924,9 +2924,9 @@ ${JSON.stringify(message, null, 4)}`);
           if (typeof cancellationStrategy.sender.enableCancellation === "function") {
             cancellationStrategy.sender.enableCancellation(requestMessage);
           }
-          return new Promise(async (resolve8, reject) => {
+          return new Promise(async (resolve9, reject) => {
             const resolveWithCleanup = (r2) => {
-              resolve8(r2);
+              resolve9(r2);
               cancellationStrategy.sender.cleanup(id);
               disposable?.dispose();
             };
@@ -3547,11 +3547,11 @@ var init_main = __esm({
       }
       DiagnosticRelatedInformation2.is = is;
     })(DiagnosticRelatedInformation || (DiagnosticRelatedInformation = {}));
-    (function(DiagnosticSeverity4) {
-      DiagnosticSeverity4.Error = 1;
-      DiagnosticSeverity4.Warning = 2;
-      DiagnosticSeverity4.Information = 3;
-      DiagnosticSeverity4.Hint = 4;
+    (function(DiagnosticSeverity5) {
+      DiagnosticSeverity5.Error = 1;
+      DiagnosticSeverity5.Warning = 2;
+      DiagnosticSeverity5.Information = 3;
+      DiagnosticSeverity5.Hint = 4;
     })(DiagnosticSeverity || (DiagnosticSeverity = {}));
     (function(DiagnosticTag3) {
       DiagnosticTag3.Unnecessary = 1;
@@ -4155,14 +4155,14 @@ var init_main = __esm({
       }
       TextDocumentItem2.is = is;
     })(TextDocumentItem || (TextDocumentItem = {}));
-    (function(MarkupKind3) {
-      MarkupKind3.PlainText = "plaintext";
-      MarkupKind3.Markdown = "markdown";
+    (function(MarkupKind4) {
+      MarkupKind4.PlainText = "plaintext";
+      MarkupKind4.Markdown = "markdown";
       function is(value) {
         const candidate = value;
-        return candidate === MarkupKind3.PlainText || candidate === MarkupKind3.Markdown;
+        return candidate === MarkupKind4.PlainText || candidate === MarkupKind4.Markdown;
       }
-      MarkupKind3.is = is;
+      MarkupKind4.is = is;
     })(MarkupKind || (MarkupKind = {}));
     (function(MarkupContent2) {
       function is(value) {
@@ -4171,32 +4171,32 @@ var init_main = __esm({
       }
       MarkupContent2.is = is;
     })(MarkupContent || (MarkupContent = {}));
-    (function(CompletionItemKind3) {
-      CompletionItemKind3.Text = 1;
-      CompletionItemKind3.Method = 2;
-      CompletionItemKind3.Function = 3;
-      CompletionItemKind3.Constructor = 4;
-      CompletionItemKind3.Field = 5;
-      CompletionItemKind3.Variable = 6;
-      CompletionItemKind3.Class = 7;
-      CompletionItemKind3.Interface = 8;
-      CompletionItemKind3.Module = 9;
-      CompletionItemKind3.Property = 10;
-      CompletionItemKind3.Unit = 11;
-      CompletionItemKind3.Value = 12;
-      CompletionItemKind3.Enum = 13;
-      CompletionItemKind3.Keyword = 14;
-      CompletionItemKind3.Snippet = 15;
-      CompletionItemKind3.Color = 16;
-      CompletionItemKind3.File = 17;
-      CompletionItemKind3.Reference = 18;
-      CompletionItemKind3.Folder = 19;
-      CompletionItemKind3.EnumMember = 20;
-      CompletionItemKind3.Constant = 21;
-      CompletionItemKind3.Struct = 22;
-      CompletionItemKind3.Event = 23;
-      CompletionItemKind3.Operator = 24;
-      CompletionItemKind3.TypeParameter = 25;
+    (function(CompletionItemKind4) {
+      CompletionItemKind4.Text = 1;
+      CompletionItemKind4.Method = 2;
+      CompletionItemKind4.Function = 3;
+      CompletionItemKind4.Constructor = 4;
+      CompletionItemKind4.Field = 5;
+      CompletionItemKind4.Variable = 6;
+      CompletionItemKind4.Class = 7;
+      CompletionItemKind4.Interface = 8;
+      CompletionItemKind4.Module = 9;
+      CompletionItemKind4.Property = 10;
+      CompletionItemKind4.Unit = 11;
+      CompletionItemKind4.Value = 12;
+      CompletionItemKind4.Enum = 13;
+      CompletionItemKind4.Keyword = 14;
+      CompletionItemKind4.Snippet = 15;
+      CompletionItemKind4.Color = 16;
+      CompletionItemKind4.File = 17;
+      CompletionItemKind4.Reference = 18;
+      CompletionItemKind4.Folder = 19;
+      CompletionItemKind4.EnumMember = 20;
+      CompletionItemKind4.Constant = 21;
+      CompletionItemKind4.Struct = 22;
+      CompletionItemKind4.Event = 23;
+      CompletionItemKind4.Operator = 24;
+      CompletionItemKind4.TypeParameter = 25;
     })(CompletionItemKind || (CompletionItemKind = {}));
     (function(InsertTextFormat3) {
       InsertTextFormat3.PlainText = 1;
@@ -4369,18 +4369,18 @@ var init_main = __esm({
       }
       DocumentSymbol2.is = is;
     })(DocumentSymbol || (DocumentSymbol = {}));
-    (function(CodeActionKind3) {
-      CodeActionKind3.Empty = "";
-      CodeActionKind3.QuickFix = "quickfix";
-      CodeActionKind3.Refactor = "refactor";
-      CodeActionKind3.RefactorExtract = "refactor.extract";
-      CodeActionKind3.RefactorInline = "refactor.inline";
-      CodeActionKind3.RefactorMove = "refactor.move";
-      CodeActionKind3.RefactorRewrite = "refactor.rewrite";
-      CodeActionKind3.Source = "source";
-      CodeActionKind3.SourceOrganizeImports = "source.organizeImports";
-      CodeActionKind3.SourceFixAll = "source.fixAll";
-      CodeActionKind3.Notebook = "notebook";
+    (function(CodeActionKind4) {
+      CodeActionKind4.Empty = "";
+      CodeActionKind4.QuickFix = "quickfix";
+      CodeActionKind4.Refactor = "refactor";
+      CodeActionKind4.RefactorExtract = "refactor.extract";
+      CodeActionKind4.RefactorInline = "refactor.inline";
+      CodeActionKind4.RefactorMove = "refactor.move";
+      CodeActionKind4.RefactorRewrite = "refactor.rewrite";
+      CodeActionKind4.Source = "source";
+      CodeActionKind4.SourceOrganizeImports = "source.organizeImports";
+      CodeActionKind4.SourceFixAll = "source.fixAll";
+      CodeActionKind4.Notebook = "notebook";
     })(CodeActionKind || (CodeActionKind = {}));
     (function(CodeActionTriggerKind2) {
       CodeActionTriggerKind2.Invoked = 1;
@@ -8533,8 +8533,8 @@ var require_server = __commonJS({
         if (value instanceof Promise) {
           return value;
         } else if (Is2.thenable(value)) {
-          return new Promise((resolve8, reject) => {
-            value.then((resolved) => resolve8(resolved), (error) => reject(error));
+          return new Promise((resolve9, reject) => {
+            value.then((resolved) => resolve9(resolved), (error) => reject(error));
           });
         } else {
           return Promise.resolve(value);
@@ -8818,7 +8818,7 @@ var require_files = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.FileSystem = void 0;
     exports2.uriToFilePath = uriToFilePath;
-    exports2.resolve = resolve8;
+    exports2.resolve = resolve9;
     exports2.resolveGlobalNodePath = resolveGlobalNodePath;
     exports2.resolveGlobalYarnPath = resolveGlobalYarnPath;
     exports2.resolveModulePath = resolveModulePath3;
@@ -8847,7 +8847,7 @@ var require_files = __commonJS({
     function isWindows() {
       return process.platform === "win32";
     }
-    function resolve8(moduleName, nodePath, cwd, tracer) {
+    function resolve9(moduleName, nodePath, cwd, tracer) {
       const nodePathKey = "NODE_PATH";
       const app = [
         "var p = process;",
@@ -8866,7 +8866,7 @@ var require_files = __commonJS({
         "}",
         "});"
       ].join("");
-      return new Promise((resolve9, reject) => {
+      return new Promise((resolve10, reject) => {
         const env = process.env;
         const newEnv = /* @__PURE__ */ Object.create(null);
         Object.keys(env).forEach((key) => newEnv[key] = env[key]);
@@ -8898,7 +8898,7 @@ var require_files = __commonJS({
             if (message2.c === "r") {
               cp.send({ c: "e" });
               if (message2.s) {
-                resolve9(message2.r);
+                resolve10(message2.r);
               } else {
                 reject(new Error(`Failed to resolve module: ${moduleName}`));
               }
@@ -9022,17 +9022,17 @@ var require_files = __commonJS({
         if (!path.isAbsolute(nodePath)) {
           nodePath = path.join(workspaceRoot, nodePath);
         }
-        return resolve8(moduleName, nodePath, nodePath, tracer).then((value) => {
+        return resolve9(moduleName, nodePath, nodePath, tracer).then((value) => {
           if (FileSystem.isParent(nodePath, value)) {
             return value;
           } else {
             return Promise.reject(new Error(`Failed to load ${moduleName} from node path location.`));
           }
         }).then(void 0, (_error) => {
-          return resolve8(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
+          return resolve9(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
         });
       } else {
-        return resolve8(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
+        return resolve9(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
       }
     }
   }
@@ -9115,10 +9115,10 @@ var require_ril = __commonJS({
         return api_1.Disposable.create(() => this.stream.off("end", listener));
       }
       write(data, encoding) {
-        return new Promise((resolve8, reject) => {
+        return new Promise((resolve9, reject) => {
           const callback = (error) => {
             if (error === void 0 || error === null) {
-              resolve8();
+              resolve9();
             } else {
               reject(error);
             }
@@ -9413,10 +9413,10 @@ var require_main = __commonJS({
     }
     function createClientPipeTransport(pipeName, encoding = "utf-8") {
       let connectResolve;
-      const connected = new Promise((resolve8, _reject) => {
-        connectResolve = resolve8;
+      const connected = new Promise((resolve9, _reject) => {
+        connectResolve = resolve9;
       });
-      return new Promise((resolve8, reject) => {
+      return new Promise((resolve9, reject) => {
         const server = (0, net_1.createServer)((socket) => {
           server.close();
           connectResolve([
@@ -9427,7 +9427,7 @@ var require_main = __commonJS({
         server.on("error", reject);
         server.listen(pipeName, () => {
           server.removeListener("error", reject);
-          resolve8({
+          resolve9({
             onConnected: () => {
               return connected;
             },
@@ -9447,10 +9447,10 @@ var require_main = __commonJS({
     }
     function createClientSocketTransport(port, encoding = "utf-8") {
       let connectResolve;
-      const connected = new Promise((resolve8, _reject) => {
-        connectResolve = resolve8;
+      const connected = new Promise((resolve9, _reject) => {
+        connectResolve = resolve9;
       });
-      return new Promise((resolve8, reject) => {
+      return new Promise((resolve9, reject) => {
         const server = (0, net_1.createServer)((socket) => {
           server.close();
           connectResolve([
@@ -9467,7 +9467,7 @@ var require_main = __commonJS({
             return;
           }
           const boundPort = address.port;
-          resolve8({
+          resolve9({
             port: () => boundPort,
             onConnected: () => {
               return connected;
@@ -14191,11 +14191,11 @@ var require_globals2 = __commonJS({
 // xaendar-project-typescript:typescript
 var require_typescript = __commonJS({
   "xaendar-project-typescript:typescript"(exports2, module2) {
-    var { createRequire } = require("module");
-    var { join: join2 } = require("path");
+    var { createRequire: createRequire3 } = require("module");
+    var { join: join4 } = require("path");
     var dir = process.env.XAENDAR_PROJECT_DIR || process.cwd();
     try {
-      module2.exports = createRequire(join2(dir, "package.json"))("typescript");
+      module2.exports = createRequire3(join4(dir, "package.json"))("typescript");
     } catch (error) {
       throw new Error(`Xaendar: TypeScript cannot be found from ${dir}: install typescript in the project.`, { cause: error });
     }
@@ -17584,8 +17584,8 @@ var require_pattern = __commonJS({
     }
     exports2.endsWithSlashGlobStar = endsWithSlashGlobStar;
     function isAffectDepthOfReadingPattern(pattern) {
-      const basename3 = path.basename(pattern);
-      return endsWithSlashGlobStar(pattern) || isStaticPattern(basename3);
+      const basename5 = path.basename(pattern);
+      return endsWithSlashGlobStar(pattern) || isStaticPattern(basename5);
     }
     exports2.isAffectDepthOfReadingPattern = isAffectDepthOfReadingPattern;
     function expandPatternsWithBraceExpansion(patterns) {
@@ -17630,15 +17630,15 @@ var require_pattern = __commonJS({
     exports2.removeDuplicateSlashes = removeDuplicateSlashes;
     function partitionAbsoluteAndRelative(patterns) {
       const absolute = [];
-      const relative2 = [];
+      const relative3 = [];
       for (const pattern of patterns) {
         if (isAbsolute(pattern)) {
           absolute.push(pattern);
         } else {
-          relative2.push(pattern);
+          relative3.push(pattern);
         }
       }
-      return [absolute, relative2];
+      return [absolute, relative3];
     }
     exports2.partitionAbsoluteAndRelative = partitionAbsoluteAndRelative;
     function isAbsolute(pattern) {
@@ -18059,11 +18059,11 @@ var require_out = __commonJS({
       async.read(path, getSettings(optionsOrSettingsOrCallback), callback);
     }
     exports2.stat = stat2;
-    function statSync6(path, optionsOrSettings) {
+    function statSync7(path, optionsOrSettings) {
       const settings = getSettings(optionsOrSettings);
       return sync.read(path, settings);
     }
-    exports2.statSync = statSync6;
+    exports2.statSync = statSync7;
     function getSettings(settingsOrOptions = {}) {
       if (settingsOrOptions instanceof settings_1.default) {
         return settingsOrOptions;
@@ -18729,41 +18729,41 @@ var require_queue = __commonJS({
       queue.drained = drained;
       return queue;
       function push(value) {
-        var p2 = new Promise(function(resolve8, reject) {
+        var p2 = new Promise(function(resolve9, reject) {
           pushCb(value, function(err, result) {
             if (err) {
               reject(err);
               return;
             }
-            resolve8(result);
+            resolve9(result);
           });
         });
         p2.catch(noop);
         return p2;
       }
       function unshift(value) {
-        var p2 = new Promise(function(resolve8, reject) {
+        var p2 = new Promise(function(resolve9, reject) {
           unshiftCb(value, function(err, result) {
             if (err) {
               reject(err);
               return;
             }
-            resolve8(result);
+            resolve9(result);
           });
         });
         p2.catch(noop);
         return p2;
       }
       function drained() {
-        var p2 = new Promise(function(resolve8) {
+        var p2 = new Promise(function(resolve9) {
           process.nextTick(function() {
             if (queue.idle()) {
-              resolve8();
+              resolve9();
             } else {
               var previousDrain = queue.drain;
               queue.drain = function() {
                 if (typeof previousDrain === "function") previousDrain();
-                resolve8();
+                resolve9();
                 queue.drain = previousDrain;
               };
             }
@@ -19249,9 +19249,9 @@ var require_stream3 = __commonJS({
         });
       }
       _getStat(filepath) {
-        return new Promise((resolve8, reject) => {
+        return new Promise((resolve9, reject) => {
           this._stat(filepath, this._fsStatSettings, (error, stats) => {
-            return error === null ? resolve8(stats) : reject(error);
+            return error === null ? resolve9(stats) : reject(error);
           });
         });
       }
@@ -19275,10 +19275,10 @@ var require_async5 = __commonJS({
         this._readerStream = new stream_1.default(this._settings);
       }
       dynamic(root, options) {
-        return new Promise((resolve8, reject) => {
+        return new Promise((resolve9, reject) => {
           this._walkAsync(root, options, (error, entries) => {
             if (error === null) {
-              resolve8(entries);
+              resolve9(entries);
             } else {
               reject(error);
             }
@@ -19288,10 +19288,10 @@ var require_async5 = __commonJS({
       async static(patterns, options) {
         const entries = [];
         const stream = this._readerStream.static(patterns, options);
-        return new Promise((resolve8, reject) => {
+        return new Promise((resolve9, reject) => {
           stream.once("error", reject);
           stream.on("data", (entry) => entries.push(entry));
-          stream.once("end", () => resolve8(entries));
+          stream.once("end", () => resolve9(entries));
         });
       }
     };
@@ -20204,7 +20204,7 @@ function getWellformedEdit(textEdit) {
 }
 
 // ../packages/language-server/src/lib/server/server.ts
-var import_node49 = __toESM(require_main3(), 1);
+var import_node50 = __toESM(require_main3(), 1);
 
 // ../packages/common/src/utils/case/case.util.ts
 function toKebabCase(str) {
@@ -32680,17 +32680,17 @@ function resolveHandler(handler, handlerSpan, context, segments) {
   }
   const head = readHandlerHead(handler);
   let resolved = resolveExpression(validateExpression(handler, handlerSpan.start).node, context, { resolver: "root", preserveTypeScript: true }, handlerSegments).expression;
-  let shift = 0;
+  let shift2 = 0;
   if (head && !resolved.startsWith(ROOT_RECEIVER) && !context.hasUnresolvableIdentifier(head.name) && !context.getImportedIdentifier(head.name)) {
     resolved = `${ROOT_RECEIVER}${resolved}`;
-    shift = ROOT_RECEIVER.length;
+    shift2 = ROOT_RECEIVER.length;
   }
   const start = resolved.endsWith(handler) ? resolved.length - handler.length : 0;
   segments.push({ columnStart: start, columnEnd: resolved.length, original: handlerSpan });
   for (let i2 = 0; i2 < handlerSegments.length; i2++) {
     const { columnStart, columnEnd, original } = handlerSegments[i2];
     if (original.start < handlerSpan.end) {
-      segments.push({ columnStart: columnStart + shift, columnEnd: columnEnd + shift, original: { start: original.start, end: Math.min(original.end, handlerSpan.end) } });
+      segments.push({ columnStart: columnStart + shift2, columnEnd: columnEnd + shift2, original: { start: original.start, end: Math.min(original.end, handlerSpan.end) } });
     }
   }
   return resolved;
@@ -36670,8 +36670,11 @@ function setDocumentOverlay(fileName, text) {
 function removeDocumentOverlay(fileName) {
   documentOverlays.delete(normalizeFileName2(fileName));
 }
+function readDocumentOverlay(fileName) {
+  return documentOverlays.get(normalizeFileName2(fileName))?.content;
+}
 function readDocument(fileName) {
-  return documentOverlays.get(normalizeFileName2(fileName))?.content ?? (import_typescript30.sys.fileExists(fileName) ? import_typescript30.sys.readFile(fileName) : void 0);
+  return readDocumentOverlay(fileName) ?? (import_typescript30.sys.fileExists(fileName) ? import_typescript30.sys.readFile(fileName) : void 0);
 }
 function upsertVirtualFile(virtualPath, content) {
   defaultProjectLanguageService.upsertVirtualFile(virtualPath, content);
@@ -37091,6 +37094,11 @@ function readCompilerExtensions(fromDir) {
   const config = readConfig(fromDir);
   const list = config?.config.compilerExtensions;
   return Array.isArray(list) && list.every((item) => typeof item === "string") ? { compilerExtensions: list, configDir: config.dir } : void 0;
+}
+function readTokens(fromDir) {
+  const config = readConfig(fromDir);
+  const tokens = config?.config.tokens;
+  return Array.isArray(tokens) && tokens.length && tokens.every((item) => typeof item === "string") ? { tokens, dir: config.dir } : void 0;
 }
 function findCompilerExtensionsProject(fromDir) {
   const nearest = (0, import_typescript36.findConfigFile)(fromDir, import_typescript36.sys.fileExists, "package.json") ?? (0, import_typescript36.findConfigFile)(fromDir, import_typescript36.sys.fileExists, "xaendar.json");
@@ -38812,9 +38820,9 @@ var import_typescript50 = __toESM(require_typescript(), 1);
 
 // ../packages/language-server/src/lib/server-handlers/server-handlers.ts
 var import_promises = require("fs/promises");
-var import_node_path17 = require("path");
+var import_node_path25 = require("path");
 var import_node_url2 = require("url");
-var import_node48 = __toESM(require_main3(), 1);
+var import_node49 = __toESM(require_main3(), 1);
 
 // ../packages/language-server/src/lib/project-extensions/project-extensions.ts
 var import_node_path15 = require("path");
@@ -39028,57 +39036,691 @@ var TemplateRegistry = class {
   }
 };
 
-// ../packages/language-server/src/lib/utils/debounce/debounce.utils.ts
-var Debouncer = class {
-  /**
-   * Creates a debouncer.
-   *
-   * @param _delay - The milliseconds a task waits before running.
-   * @param _onError - Receives what a task throws or what the promise it returns rejects with, which nothing else would
-   * catch: an unhandled rejection ends the process.
-   */
-  constructor(_delay, _onError) {
-    this._delay = _delay;
-    this._onError = _onError;
+// ../packages/design-tokens/src/models/design-token-project/design-token-project.model.ts
+var import_node_fs12 = require("fs");
+var import_node_path21 = require("path");
+
+// ../packages/design-tokens/src/utils/source-variables/source-variables.utils.ts
+var NAMED = /\bstyle[.:](--[\w\-\u0080-\uffff]+)|(?<!getPropertyValue\(\s*)(['"`])(--[\w\-\u0080-\uffff]+)\2|(?<![\w-])(--[\w\-\u0080-\uffff]+)\s*:/g;
+var PREFIX = /(?<!var\(\s*)(?<![\w\-}])(--[\w\-\u0080-\uffff]+)\$\{|setProperty\(\s*`(--)\$\{/g;
+var READ = /\b(?:var\(\s*|getPropertyValue\(\s*['"`])(--[\w\-\u0080-\uffff]+)/g;
+var DOCUMENTED = /@css(?:prop|property)\s+(?:\{[^}]*\}\s*)?\[?(--[\w\-\u0080-\uffff]+)/g;
+var IMPORT = /(?:\bimport\s+(?:[^'"`;]*?\sfrom\s+)?|\bimport\(\s*|\bstyleUrls?\s*:\s*\[?\s*|\bhref=)["'`]([^"'`]+\.(?:css|scss|sass|less)(?:\?[^"'`]*)?)["'`]/g;
+function readSourceVariables(text) {
+  const imports = Array.from(text.matchAll(IMPORT), ([, path]) => path);
+  if (!text.includes("--")) {
+    return { named: [], prefixes: [], documented: [], reads: [], imports };
   }
-  _delay;
-  _onError;
-  /**
-   * The timers of the pending tasks, keyed by their key.
-   */
-  _timers = /* @__PURE__ */ new Map();
-  /**
-   * Schedules a task, cancelling the one pending for the same key.
-   *
-   * @param key - The key of the task.
-   * @param task - The task.
-   */
-  schedule(key, task) {
-    this.cancel(key);
-    this._timers.set(key, setTimeout(() => {
-      this._timers.delete(key);
-      new Promise((resolve8) => resolve8(task())).catch(this._onError);
-    }, this._delay));
-  }
-  /**
-   * Cancels the task pending for a key, if any.
-   *
-   * @param key - The key of the task.
-   */
-  cancel(key) {
-    clearTimeout(this._timers.get(key));
-    this._timers.delete(key);
-  }
-  /**
-   * Cancels every pending task.
-   */
-  dispose() {
-    for (const timer of this._timers.values()) {
-      clearTimeout(timer);
+  return {
+    named: Array.from(text.matchAll(NAMED), ({ 0: written, 1: style, 3: quoted, 4: declared, index }) => {
+      const name = style ?? quoted ?? declared;
+      const start = index + written.indexOf(name);
+      return { name, span: { start, end: start + name.length } };
+    }),
+    prefixes: Array.from(text.matchAll(PREFIX), ([, prefix, any]) => prefix ?? any),
+    documented: Array.from(text.matchAll(DOCUMENTED), ([, name]) => name),
+    reads: Array.from(text.matchAll(READ), ([, name]) => name),
+    imports
+  };
+}
+
+// ../packages/design-tokens/src/utils/stylesheet-variables/stylesheet-variables.utils.ts
+var import_node_path17 = require("path");
+var INTERPOLATION = "\0";
+var USE = /\bvar\(\s*(--[\w\-\u0080-\uffff\\]+)\s*([,)])/gi;
+var DECLARATION = /^\s*(--[\w\-\u0080-\uffff\\]*)(\0|\s*:)/;
+var PROPERTY_RULE = /^@property\s+(--[\w\-\u0080-\uffff\\]+)$/i;
+var IMPORT2 = /@(?:import|use|forward)\s+(?:\([^)]*\)\s*)?(?:url\(\s*)?["']([^"']+)["']/g;
+function readStylesheetVariables(text, path) {
+  const extension = (0, import_node_path17.extname)(path);
+  const { code, comments } = maskStylesheet(text, extension !== ".css");
+  const declarations = new Array();
+  const registered = /* @__PURE__ */ new Map();
+  const prefixes = new Array();
+  const statements = extension === ".sass" ? splitLines(code, text) : splitStatements(code, text);
+  for (let i2 = 0; i2 < statements.length; i2++) {
+    const { start, end, rules } = statements[i2];
+    const source = code.slice(start, end);
+    const property = PROPERTY_RULE.exec(rules.at(-1) ?? "")?.[1];
+    if (property) {
+      const [, descriptor, value] = /^\s*([\w-]+)\s*:\s*([^]*?)\s*$/.exec(text.slice(start, end)) ?? [];
+      const registration = registered.get(property) ?? { syntax: "*", inherits: true };
+      registered.set(property, registration);
+      if (descriptor === "syntax") {
+        registration.syntax = value.slice(1, -1);
+      } else if (descriptor === "inherits") {
+        registration.inherits = value !== "false";
+      }
+      continue;
     }
-    this._timers.clear();
+    const match = DECLARATION.exec(source);
+    if (!match) {
+      continue;
+    }
+    const [written, name, separator] = match;
+    if (separator === INTERPOLATION) {
+      prefixes.push(name);
+      continue;
+    }
+    const nameStart = start + written.indexOf(name);
+    const description = findDescription(text, comments, nameStart, end);
+    declarations.push({
+      name,
+      span: { start: nameStart, end: nameStart + name.length },
+      value: text.slice(start + written.length, end).trim(),
+      rules,
+      ...description && { description }
+    });
+  }
+  return {
+    declarations,
+    registered,
+    prefixes,
+    uses: readUses(code, 0),
+    imports: Array.from(text.matchAll(IMPORT2), ([, path2]) => path2)
+  };
+}
+function readUses(code, offset) {
+  return Array.from(code.matchAll(USE), ({ 0: written, 1: name, 2: next, index }) => {
+    const start = offset + index + written.indexOf("--");
+    return { name, span: { start, end: start + name.length }, fallback: next === "," };
+  });
+}
+function maskStylesheet(text, preprocessed) {
+  const comments = new Array();
+  let code = "";
+  let i2 = 0;
+  const blank2 = (end, char = " ") => {
+    code += char === " " ? text.slice(i2, end).replace(/[^\n]/g, char) : char.repeat(end - i2);
+    i2 = end;
+  };
+  while (i2 < text.length) {
+    const pair = text.slice(i2, i2 + 2);
+    if (pair === "/*" || preprocessed && pair === "//") {
+      const close = pair === "/*" ? text.indexOf("*/", i2 + 2) + 2 : text.indexOf("\n", i2) + 1;
+      const end = close > (pair === "/*" ? 1 : 0) ? close : text.length;
+      comments.push({ start: i2, end });
+      blank2(end);
+    } else if (preprocessed && (pair === "#{" || pair === "@{")) {
+      const end = text.indexOf("}", i2) + 1;
+      blank2(end || text.length, INTERPOLATION);
+    } else if (pair[0] === '"' || pair[0] === "'") {
+      code += pair[0];
+      i2++;
+      const end = /^(?:\\[^]|[^\\\n])*?(?=["'\n]|$)/.exec(text.slice(i2))[0].length;
+      blank2(i2 + skipOtherQuotes(text, i2, end, pair[0]));
+      if (text[i2] === pair[0]) {
+        code += pair[0];
+        i2++;
+      }
+    } else if (/^url\(\s*[^\s"']/i.test(text.slice(i2, i2 + 12))) {
+      code += text.slice(i2, i2 + 4);
+      i2 += 4;
+      const end = text.indexOf(")", i2);
+      blank2(end < 0 ? text.length : end);
+    } else {
+      code += text[i2];
+      i2++;
+    }
+  }
+  return { code, comments };
+}
+function skipOtherQuotes(text, start, length, quote2) {
+  let end = start + length;
+  while (end < text.length && text[end] !== quote2 && text[end] !== "\n") {
+    end += text[end] === "\\" ? 2 : 1;
+  }
+  return Math.min(end, text.length) - start;
+}
+function splitStatements(code, text) {
+  const statements = new Array();
+  const rules = new Array();
+  let start = 0;
+  for (let i2 = 0; i2 <= code.length; i2++) {
+    const char = code[i2];
+    if (char === "{") {
+      if (DECLARATION.test(code.slice(start, i2))) {
+        i2 = skipBlock(code, i2);
+      } else {
+        rules.push(readRule(code, text, start, i2));
+        start = i2 + 1;
+      }
+    } else if (char === ";" || char === "}" || char === void 0) {
+      if (code.slice(start, i2).trim()) {
+        statements.push({ start, end: i2, rules: rules.slice() });
+      }
+      start = i2 + 1;
+      if (char === "}") {
+        rules.pop();
+      }
+    }
+  }
+  return statements;
+}
+function splitLines(code, text) {
+  const statements = new Array();
+  const parents = new Array();
+  let start = 0;
+  for (const line2 of code.split("\n")) {
+    const end = start + line2.length;
+    if (line2.trim()) {
+      const indent2 = line2.length - line2.trimStart().length;
+      while (parents.length && parents.at(-1).indent >= indent2) {
+        parents.pop();
+      }
+      statements.push({ start, end, rules: parents.map(({ rule }) => rule) });
+      parents.push({ indent: indent2, rule: readRule(code, text, start, end) });
+    }
+    start = end + 1;
+  }
+  return statements;
+}
+function readRule(code, text, start, end) {
+  const masked = code.slice(start, end);
+  return text.slice(start + masked.length - masked.trimStart().length, end).trim().replace(/\s+/g, " ");
+}
+function skipBlock(code, start) {
+  let depth = 0;
+  for (let i2 = start; i2 < code.length; i2++) {
+    if (code[i2] === "{") {
+      depth++;
+    } else if (code[i2] === "}" && !--depth) {
+      return i2;
+    }
+  }
+  return code.length - 1;
+}
+function findDescription(text, comments, start, end) {
+  const comment = comments.find((comment2) => comment2.end <= start && !text.slice(comment2.end, start).trim() && !text.slice(text.lastIndexOf("\n", comment2.start - 1) + 1, comment2.start).trim()) ?? comments.find((comment2) => comment2.start >= end && /^;?[ \t]*$/.test(text.slice(end, comment2.start)));
+  return comment && text.slice(comment.start, comment.end).replace(/^\/[*/]+|\*+\/\s*$/g, "").replace(/\s*\n\s*\**\s*/g, " ").trim();
+}
+
+// ../packages/design-tokens/src/utils/file-variables/file-variables.utils.ts
+var STYLE = /<!--[^]*?-->|<style\b([^>]*)>([^]*?)<\/style\s*>/gi;
+var STYLE_ATTRIBUTE = /(?<=\s)(?::|v-bind:)?style(?:[.:][\w\-.]+)?=("[^"]*"|'[^']*')/g;
+function readFileVariables(text, path) {
+  if (/\.(?:css|scss|sass|less)$/.test(path)) {
+    return { ...readStylesheetVariables(text, path), named: [], documented: [], reads: [] };
+  }
+  if (!/\.(?:html|vue|svelte|astro)$/.test(path)) {
+    return { declarations: [], registered: /* @__PURE__ */ new Map(), uses: [], ...readSourceVariables(text) };
+  }
+  const styles = new Array();
+  const markup = text.replace(STYLE, (written, attributes, style, index) => {
+    if (style !== void 0) {
+      const language = /\blang=["']?(\w+)/.exec(attributes)?.[1] ?? "css";
+      styles.push(shift(readStylesheetVariables(style, `style.${language}`), index + written.indexOf(">") + 1));
+    }
+    return written.replace(/[^\n]/g, " ");
+  });
+  const source = readSourceVariables(markup);
+  return {
+    ...source,
+    declarations: styles.flatMap(({ declarations }) => declarations),
+    registered: new Map(styles.flatMap(({ registered }) => Array.from(registered))),
+    uses: styles.flatMap(({ uses }) => uses).concat(Array.from(markup.matchAll(STYLE_ATTRIBUTE), ({ 0: written, 1: value, index }) => readUses(value, index + written.length - value.length)).flat()),
+    prefixes: source.prefixes.concat(styles.flatMap(({ prefixes }) => prefixes)),
+    imports: source.imports.concat(styles.flatMap(({ imports }) => imports))
+  };
+}
+function shift(variables, offset) {
+  const move = (item) => ({ ...item, span: { start: item.span.start + offset, end: item.span.end + offset } });
+  return { ...variables, declarations: variables.declarations.map(move), uses: variables.uses.map(move) };
+}
+
+// ../packages/design-tokens/src/utils/path/path.utils.ts
+var import_node_path18 = require("path");
+function resolvePosixPath2(...segments) {
+  return (0, import_node_path18.resolve)(...segments).replaceAll("\\", "/");
+}
+
+// ../packages/design-tokens/src/utils/project-files/project-files.utils.ts
+var import_node_fs9 = require("fs");
+var FILE = /(?<!\.d|\.spec|\.test)\.(?:css|scss|sass|less|html|vue|svelte|astro|[cm]?[jt]sx?)$/;
+var SKIPPED = /^(?:\.|(?:node_modules|dist|coverage)$)/;
+function isVariablesFile(path) {
+  return FILE.test(path);
+}
+function listProjectFiles(dir, exclude) {
+  return (0, import_node_fs9.readdirSync)(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = resolvePosixPath2(dir, entry.name);
+    if (entry.isDirectory()) {
+      return SKIPPED.test(entry.name) || exclude.has(path) ? [] : listProjectFiles(path, exclude);
+    }
+    return isVariablesFile(entry.name) ? [path] : [];
+  });
+}
+
+// ../packages/design-tokens/src/utils/stylesheet-imports/stylesheet-imports.utils.ts
+var import_node_fs10 = require("fs");
+var import_node_module = require("module");
+var import_node_path19 = require("path");
+var ENDINGS = ["", ".css", ".scss", ".sass", ".less", "/_index.scss", "/index.scss"];
+function resolveStylesheet(path, from) {
+  const name = path.replace(/\?.*$/, "").replace(/^~/, "");
+  if (/^(?:[a-z]+:|\/\/)/i.test(name)) {
+    return void 0;
+  }
+  const beside = findStylesheet(resolvePosixPath2((0, import_node_path19.dirname)(from), name));
+  if (beside || /^[./]/.test(name) || (0, import_node_module.isBuiltin)(name)) {
+    return beside;
+  }
+  const { resolve: resolve9 } = (0, import_node_module.createRequire)(from);
+  try {
+    return resolvePosixPath2(resolve9(name));
+  } catch {
+    for (const folder of resolve9.paths(name)) {
+      const found = findStylesheet(resolvePosixPath2(folder, name));
+      if (found) {
+        return found;
+      }
+    }
+    return void 0;
+  }
+}
+function findStylesheet(path) {
+  const candidates = [path, (0, import_node_path19.join)((0, import_node_path19.dirname)(path), `_${(0, import_node_path19.basename)(path)}`)].flatMap((start) => ENDINGS.map((ending) => start + ending));
+  const found = candidates.find((candidate) => (0, import_node_fs10.statSync)(candidate, { throwIfNoEntry: false })?.isFile());
+  return found && resolvePosixPath2(found);
+}
+
+// ../packages/design-tokens/src/utils/token-files/token-files.utils.ts
+var import_node_fs11 = require("fs");
+var import_node_module2 = require("module");
+var import_node_path20 = require("path");
+function resolveTokenFile(token, dir) {
+  const path = resolvePosixPath2(dir, token);
+  if ((0, import_node_fs11.existsSync)(path)) {
+    return path;
+  }
+  if (/^[./]/.test(token)) {
+    return void 0;
+  }
+  try {
+    return resolvePosixPath2((0, import_node_module2.createRequire)((0, import_node_path20.join)(dir, "package.json")).resolve(token));
+  } catch {
+    return void 0;
+  }
+}
+
+// ../packages/design-tokens/src/utils/similar-names/similar-names.utils.ts
+function countChanges(from, to) {
+  let previous = new Array();
+  let current = Array.from({ length: to.length + 1 }, (_2, index) => index);
+  for (let i2 = 1; i2 <= from.length; i2++) {
+    const next = [i2];
+    for (let j = 1; j <= to.length; j++) {
+      const same = from[i2 - 1] === to[j - 1];
+      next[j] = Math.min(current[j] + 1, next[j - 1] + 1, current[j - 1] + (same ? 0 : 1));
+      if (i2 > 1 && j > 1 && from[i2 - 1] === to[j - 2] && from[i2 - 2] === to[j - 1]) {
+        next[j] = Math.min(next[j], previous[j - 2] + 1);
+      }
+    }
+    previous = current;
+    current = next;
+  }
+  return current[to.length];
+}
+function isMisspelling(name, other) {
+  if (name === other) {
+    return false;
+  }
+  const bare = (text) => text.replaceAll("-", "").toLowerCase();
+  if (bare(name) === bare(other)) {
+    return true;
+  }
+  const words = name.split("-");
+  const others = other.split("-");
+  const differing = words.flatMap((word2, index) => word2 === others[index] ? [] : [index]);
+  if (words.length !== others.length || differing.length !== 1) {
+    return false;
+  }
+  const [word, target] = [words[differing[0]], others[differing[0]]];
+  return word.replace(/\d+/g, "") !== target.replace(/\d+/g, "") && countChanges(word, target) <= Math.min(2, Math.floor(Math.max(word.length, target.length) / 4));
+}
+function findClosestName(name, candidates) {
+  let closest;
+  let changes = Math.floor((name.length - 2) / 3) + 1;
+  for (const candidate of candidates) {
+    if (Math.abs(candidate.length - name.length) < changes) {
+      const count = countChanges(name, candidate);
+      if (count < changes) {
+        closest = candidate;
+        changes = count;
+      }
+    }
+  }
+  return closest;
+}
+
+// ../packages/design-tokens/src/utils/theme-condition/theme-condition.utils.ts
+var BASE_SELECTOR = /^(?::root|html|body|:host|\*|&|(?:\*|:root)?::(?:before|after|backdrop))$/i;
+function getThemeCondition(rules) {
+  const conditions = new Array();
+  for (const rule of rules) {
+    if (/^@(?:media|container|supports)\b/i.test(rule)) {
+      if (rule.includes("(")) {
+        conditions.push(rule);
+      }
+    } else if (rule.startsWith("@")) {
+      if (!/^@(?:layer|theme)\b/i.test(rule)) {
+        return void 0;
+      }
+    } else if (!rule.split(",").some((selector) => BASE_SELECTOR.test(selector.trim()))) {
+      conditions.push(rule);
+    }
+  }
+  if (!conditions.length) {
+    return void 0;
+  }
+  const condition = conditions.join(" ");
+  return /\b(?:dark|light)\b/i.exec(condition.replace(/:not\([^)]*\)/g, ""))?.[0].toLowerCase() ?? condition;
+}
+
+// ../packages/design-tokens/src/utils/warnings/warnings.utils.ts
+function isDeclared(name, { declarations, registered, named, prefixes }) {
+  return declarations.has(name) || registered.has(name) || named.has(name) || prefixes.some((prefix) => name.startsWith(prefix));
+}
+function getFileWarnings(file, path, variables) {
+  const { tokens, declarations, registered, named, read, required } = variables;
+  const warnings = new Array();
+  const tokenNames = Array.from(tokens.keys());
+  for (const { name, span, fallback } of file.uses) {
+    if (isDeclared(name, variables)) {
+      continue;
+    }
+    const suggestion = tokenNames.find((token) => isMisspelling(name, token)) ?? (fallback ? void 0 : findClosestName(name, tokenNames) ?? findClosestName(name, declarations.keys()));
+    if (!fallback) {
+      warnings.push({ span, message: `Nothing declares ${name}, and var() gives no other value: the declaration reading it has no effect.${suggestion ? ` Did you mean ${suggestion}?` : ""}`, suggestion });
+    } else if (suggestion) {
+      warnings.push({ span, message: `Nothing declares ${name}: var() always gives its other value. Did you mean ${suggestion}?`, suggestion });
+    }
+  }
+  for (const { name, span } of file.named) {
+    const suggestion = declarations.has(name) || registered.has(name) || read.has(name) ? void 0 : tokenNames.find((token) => isMisspelling(name, token));
+    if (suggestion) {
+      warnings.push({ span, message: `Nothing reads ${name}: the value given to it has no effect. Did you mean ${suggestion}?`, suggestion });
+    }
+  }
+  const themed = /* @__PURE__ */ new Set();
+  for (const { name, span, value, rules } of file.declarations) {
+    const located = tokens.get(name);
+    if (located?.some((declaration) => declaration.path === path) && !themed.has(name) && required.has(name) && !named.has(name) && !registered.has(name) && declarations.get(name).length === located.length && isThemeOnly(name, tokens)) {
+      themed.add(name);
+      warnings.push({ span, message: `${name} has a value only under ${rules.join(" ")}: elsewhere the declarations reading it have no effect. Declare it in :root too.` });
+    }
+    if (registered.get(name)?.syntax.includes("<color>") && /\blight-dark\(/i.test(value)) {
+      warnings.push({ span, message: `${name} is registered as a color with @property: its light-dark() is chosen where it is declared, so a part of the page with another color-scheme keeps the color of the page. Remove the @property, or declare the two colors in the rules of each theme.` });
+    }
+  }
+  return warnings.sort((a3, b2) => a3.span.start - b2.span.start);
+}
+function isThemeOnly(name, tokens) {
+  const getConditions = (declarations) => new Set(declarations.map(({ rules }) => getThemeCondition(rules)));
+  const [condition, ...others] = getConditions(tokens.get(name));
+  return condition !== void 0 && !others.length && Array.from(tokens.values()).some((declarations) => {
+    const conditions = getConditions(declarations);
+    return conditions.size > 1 && conditions.has(condition);
+  });
+}
+
+// ../packages/design-tokens/src/models/design-token-project/design-token-project.model.ts
+var DesignTokenProject = class {
+  /**
+   * Creates the project. Nothing is read until it is asked for.
+   *
+   * @param _options - The folder of the project, its tokens, and how the files open in an editor are read.
+   */
+  constructor(_options) {
+    this._options = _options;
+    this._dir = resolvePosixPath2(_options.dir);
+    this._exclude = new Set(_options.exclude?.map((folder) => resolvePosixPath2(this._dir, folder)));
+  }
+  _options;
+  /**
+   * The folder of the project.
+   */
+  _dir;
+  /**
+   * The folders which are not read.
+   */
+  _exclude;
+  /**
+   * The files of the project, `undefined` until they are listed.
+   */
+  _paths;
+  /**
+   * The texts read from the disk.
+   */
+  _texts = /* @__PURE__ */ new Map();
+  /**
+   * The custom properties of the files, with the text they were read from.
+   */
+  _files = /* @__PURE__ */ new Map();
+  /**
+   * The stylesheets found so far, by the folder importing them and the path it writes.
+   */
+  _imports = /* @__PURE__ */ new Map();
+  /**
+   * The custom properties of the project, with the ones of the files they were put together from.
+   */
+  _project;
+  /**
+   * The stylesheets of the design tokens that are found, in order, each once.
+   */
+  get tokenFiles() {
+    return Array.from(new Set(this._options.tokens.flatMap((token) => resolveTokenFile(token, this._dir) ?? [])));
+  }
+  /**
+   * The stylesheets of the design tokens that are not found, as the project lists them.
+   */
+  get missingTokens() {
+    return this._options.tokens.filter((token) => !resolveTokenFile(token, this._dir));
+  }
+  /**
+   * The files of the project which can hold custom properties.
+   */
+  get paths() {
+    return this._paths ??= new Set(listProjectFiles(this._dir, this._exclude));
+  }
+  /**
+   * The custom properties of the whole project.
+   */
+  get variables() {
+    const files = this._readFiles();
+    const { _project } = this;
+    if (_project?.files.size === files.size && Array.from(files).every(([path, variables2]) => _project.files.get(path) === variables2)) {
+      return _project.variables;
+    }
+    const variables = this._mergeFiles(files);
+    this._project = { files, variables };
+    return variables;
+  }
+  /**
+   * Forgets a file which changed, or was created or deleted, or every one.
+   *
+   * @param path - The path of the file, every one when left out.
+   */
+  invalidate(path) {
+    if (path === void 0) {
+      this._texts.clear();
+      this._imports.clear();
+      this._paths = void 0;
+      return;
+    }
+    const file = resolvePosixPath2(path);
+    this._texts.delete(file);
+    if (isVariablesFile(file) && this._paths?.has(file) !== (0, import_node_fs12.existsSync)(file)) {
+      this._imports.clear();
+      this._paths = void 0;
+    }
+  }
+  /**
+   * Finds the custom properties of a file which most likely do not do what it means (see `getFileWarnings`).
+   *
+   * @param path - The path of the file.
+   * @param variables - The custom properties of the project, given by who checks many files: they are put together once.
+   * @returns The warnings, none for a file that cannot be read or holds none.
+   */
+  getWarnings(path, variables = this.variables) {
+    const file = resolvePosixPath2(path);
+    const read = this.readFile(file);
+    return read ? getFileWarnings(read, file, variables) : [];
+  }
+  /**
+   * Reads the text of a file, the unsaved one when it is open in an editor.
+   *
+   * @param path - The path of the file.
+   * @returns The text, `undefined` when it cannot be read.
+   */
+  readText(path) {
+    const file = resolvePosixPath2(path);
+    const unsaved = this._options.readUnsaved?.(file);
+    if (unsaved !== void 0) {
+      return unsaved;
+    }
+    let text = this._texts.get(file);
+    if (text === void 0) {
+      try {
+        text = (0, import_node_fs12.readFileSync)(file, "utf-8");
+      } catch {
+        return void 0;
+      }
+      this._texts.set(file, text);
+    }
+    return text;
+  }
+  /**
+   * Reads the custom properties of a file.
+   *
+   * @param path - The path of the file.
+   * @returns The custom properties, the same object while the text is the same, `undefined` when it cannot be read.
+   */
+  readFile(path) {
+    const file = resolvePosixPath2(path);
+    const text = this.readText(file);
+    if (text === void 0) {
+      return void 0;
+    }
+    const cached = this._files.get(file);
+    if (cached?.text === text) {
+      return cached.variables;
+    }
+    const variables = readFileVariables(text, file);
+    this._files.set(file, { text, variables });
+    return variables;
+  }
+  /**
+   * Reads the files of the project, and the stylesheets of the packages the tokens name and the files import.
+   *
+   * @returns The custom properties of each file, by its path.
+   */
+  _readFiles() {
+    return this._follow([...this.tokenFiles, ...this.paths]);
+  }
+  /**
+   * Reads some files and the stylesheets they import, at any depth.
+   *
+   * @param paths - The paths of the files.
+   * @returns The custom properties of each file, by its path.
+   */
+  _follow(paths) {
+    const files = /* @__PURE__ */ new Map();
+    const pending = new Set(paths);
+    for (const path of pending) {
+      const variables = this.readFile(path);
+      if (variables) {
+        files.set(path, variables);
+        for (const imported of variables.imports) {
+          const found = this._resolveImport(imported, path);
+          if (found) {
+            pending.add(found);
+          }
+        }
+      }
+    }
+    return files;
+  }
+  /**
+   * Finds a stylesheet a file imports.
+   *
+   * @param path - The path, as written.
+   * @param from - The path of the file.
+   * @returns The path of the stylesheet, `undefined` when it is not found.
+   */
+  _resolveImport(path, from) {
+    const key = `${(0, import_node_path21.dirname)(from)}\0${path}`;
+    if (!this._imports.has(key)) {
+      this._imports.set(key, resolveStylesheet(path, from));
+    }
+    return this._imports.get(key);
+  }
+  /**
+   * Puts together the custom properties of the files.
+   *
+   * @param files - The custom properties of each file, by its path.
+   * @returns The ones of the project.
+   */
+  _mergeFiles(files) {
+    const all = Array.from(files.values());
+    const uses = all.flatMap((file) => file.uses);
+    return {
+      tokens: collectDeclarations(this._follow(this.tokenFiles)),
+      declarations: collectDeclarations(files),
+      registered: new Map(all.flatMap(({ registered }) => Array.from(registered))),
+      named: new Set(all.flatMap(({ named, documented }) => named.map(({ name }) => name).concat(documented))),
+      prefixes: all.flatMap(({ prefixes }) => prefixes),
+      read: new Set(uses.map(({ name }) => name).concat(all.flatMap(({ reads }) => reads))),
+      required: new Set(uses.filter(({ fallback }) => !fallback).map(({ name }) => name))
+    };
   }
 };
+function collectDeclarations(files) {
+  const collected = /* @__PURE__ */ new Map();
+  for (const [path, { declarations }] of files) {
+    for (const declaration of declarations) {
+      const located = { ...declaration, path };
+      const others = collected.get(declaration.name);
+      if (others) {
+        others.push(located);
+      } else {
+        collected.set(declaration.name, [located]);
+      }
+    }
+  }
+  return collected;
+}
+
+// ../packages/design-tokens/src/plugin/design-tokens.plugin.ts
+var import_node_path22 = require("path");
+var LIGHT_DARK = 1 << 20;
+
+// ../packages/design-tokens/src/utils/variable-info/variable-info.utils.ts
+var import_node_path23 = require("path");
+var WRITTEN_NAME = /(?:\bvar\(\s*|(?<=\s)style[.:])(-[\w\-\u0080-\uffff]*)?$/;
+function findVariableAt({ declarations, named, uses }, offset) {
+  return [...declarations, ...named, ...uses].find(({ span }) => span.start <= offset && offset <= span.end);
+}
+function describeVariable(name, { declarations }) {
+  const located = declarations.get(name);
+  if (!located) {
+    return void 0;
+  }
+  const values = located.map(({ rules, value, path }) => `/* ${[(0, import_node_path23.basename)(path), ...rules].join(" \xB7 ").replaceAll("*/", "* /")} */
+${name}: ${value};`);
+  const descriptions = new Set(located.flatMap(({ description }) => description ?? []));
+  return [`\`\`\`css
+${values.join("\n")}
+\`\`\``, ...descriptions].join("\n\n");
+}
+function findWrittenName(text, offset) {
+  const match = WRITTEN_NAME.exec(text.slice(Math.max(0, offset - 200), offset));
+  return match ? { start: offset - (match[1]?.length ?? 0), end: offset + /^[\w\-\u0080-\uffff]*/.exec(text.slice(offset))[0].length } : void 0;
+}
+
+// ../packages/language-server/src/lib/token-support/token-support.ts
+var import_node_path24 = require("path");
+var import_node48 = __toESM(require_main3(), 1);
 
 // ../packages/language-server/src/lib/utils/lsp/lsp.utils.ts
 var import_typescript52 = __toESM(require_typescript(), 1);
@@ -39474,6 +40116,187 @@ function toCompletionItemKind(kind) {
   }
 }
 
+// ../packages/language-server/src/lib/token-support/token-support.ts
+var COLOR = /^(?:#[\da-f]{3,8}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\))$/i;
+var TokenSupport = class {
+  /**
+   * The projects read so far, by the folder of their `xaendar.json` and the stylesheets it lists.
+   */
+  _projects = /* @__PURE__ */ new Map();
+  /**
+   * Forgets a file which changed on the disk, or every project, e.g. when a `xaendar.json` or the packages installed change.
+   *
+   * @param fileName - The path of the file, every project when left out.
+   */
+  invalidate(fileName) {
+    if (fileName === void 0) {
+      this._projects.clear();
+      return;
+    }
+    for (const project of this._projects.values()) {
+      project.invalidate(fileName);
+    }
+  }
+  /**
+   * Tells whether a file belongs to a project with design tokens.
+   *
+   * @param fileName - The path of the file.
+   * @returns `true` when it does.
+   */
+  covers(fileName) {
+    return !!readTokens((0, import_node_path24.dirname)(fileName));
+  }
+  /**
+   * Checks the custom properties of a document.
+   *
+   * @param document - The document.
+   * @returns The warnings.
+   */
+  getDiagnostics(document2) {
+    return this._getWarnings(document2).map(({ span, message }) => ({ range: toRange(document2, span), message, severity: import_node48.DiagnosticSeverity.Warning, source: "xaendar" }));
+  }
+  /**
+   * Proposes to replace a name written wrong with the one most likely meant.
+   *
+   * @param document - The document.
+   * @param range - The range the actions are asked for.
+   * @returns The quick fixes.
+   */
+  getCodeActions(document2, range) {
+    const [start, end] = [document2.offsetAt(range.start), document2.offsetAt(range.end)];
+    return this._getWarnings(document2).filter(({ span, suggestion }) => suggestion && start <= span.end && end >= span.start).map(({ span, suggestion }) => ({ title: `Change to '${suggestion}'`, kind: import_node48.CodeActionKind.QuickFix, edit: { changes: { [document2.uri]: [{ range: toRange(document2, span), newText: suggestion }] } } }));
+  }
+  /**
+   * Proposes the custom properties of the project where one is written, the design tokens first.
+   *
+   * @param document - The document.
+   * @param offset - The offset of the cursor.
+   * @returns The completions, `undefined` where no custom property is written.
+   */
+  getCompletions(document2, offset) {
+    const span = findWrittenName(document2.getText(), offset);
+    const project = span && this._getProject(document2);
+    if (!project) {
+      return void 0;
+    }
+    const range = toRange(document2, span);
+    const { tokens, declarations } = project.variables;
+    return Array.from(declarations, ([name, [{ value }]]) => ({
+      label: name,
+      kind: COLOR.test(value) ? import_node48.CompletionItemKind.Color : import_node48.CompletionItemKind.Variable,
+      detail: value,
+      sortText: `${tokens.has(name) ? 0 : 1}${name}`,
+      documentation: { kind: import_node48.MarkupKind.Markdown, value: describeVariable(name, project.variables) },
+      textEdit: { range, newText: name }
+    }));
+  }
+  /**
+   * Describes the custom property under the cursor: its values, and what its comments say.
+   *
+   * @param document - The document.
+   * @param offset - The offset of the cursor.
+   * @returns The hover, `undefined` when there is no custom property a stylesheet declares.
+   */
+  getHover(document2, offset) {
+    const project = this._getProject(document2);
+    const variable = project && findVariableAt(project.readFile(fromUri(document2.uri)), offset);
+    const value = variable && describeVariable(variable.name, project.variables);
+    return value ? { contents: { kind: import_node48.MarkupKind.Markdown, value }, range: toRange(document2, variable.span) } : void 0;
+  }
+  /**
+   * Finds where the custom property under the cursor is declared.
+   *
+   * @param document - The document.
+   * @param offset - The offset of the cursor.
+   * @returns The declarations, `undefined` when there is no custom property a stylesheet declares.
+   */
+  getDefinitions(document2, offset) {
+    const project = this._getProject(document2);
+    const variable = project && findVariableAt(project.readFile(fromUri(document2.uri)), offset);
+    return variable && project.variables.declarations.get(variable.name)?.map(({ path, span }) => ({ fileName: path, span, origin: variable.span }));
+  }
+  /**
+   * Finds the warnings about the custom properties of a document.
+   *
+   * @param document - The document.
+   * @returns The warnings.
+   */
+  _getWarnings(document2) {
+    return this._getProject(document2)?.getWarnings(fromUri(document2.uri)) ?? [];
+  }
+  /**
+   * Finds the project holding a document, read with the unsaved text of the documents open.
+   *
+   * @param document - The document.
+   * @returns The project, `undefined` when its `xaendar.json` lists no stylesheet of design tokens.
+   */
+  _getProject({ uri }) {
+    const config = readTokens((0, import_node_path24.dirname)(fromUri(uri)));
+    if (!config) {
+      return void 0;
+    }
+    const key = [config.dir, ...config.tokens].join("\0");
+    let project = this._projects.get(key);
+    if (!project) {
+      project = new DesignTokenProject({ ...config, readUnsaved: readDocumentOverlay });
+      this._projects.set(key, project);
+    }
+    return project;
+  }
+};
+
+// ../packages/language-server/src/lib/utils/debounce/debounce.utils.ts
+var Debouncer = class {
+  /**
+   * Creates a debouncer.
+   *
+   * @param _delay - The milliseconds a task waits before running.
+   * @param _onError - Receives what a task throws or what the promise it returns rejects with, which nothing else would
+   * catch: an unhandled rejection ends the process.
+   */
+  constructor(_delay, _onError) {
+    this._delay = _delay;
+    this._onError = _onError;
+  }
+  _delay;
+  _onError;
+  /**
+   * The timers of the pending tasks, keyed by their key.
+   */
+  _timers = /* @__PURE__ */ new Map();
+  /**
+   * Schedules a task, cancelling the one pending for the same key.
+   *
+   * @param key - The key of the task.
+   * @param task - The task.
+   */
+  schedule(key, task) {
+    this.cancel(key);
+    this._timers.set(key, setTimeout(() => {
+      this._timers.delete(key);
+      new Promise((resolve9) => resolve9(task())).catch(this._onError);
+    }, this._delay));
+  }
+  /**
+   * Cancels the task pending for a key, if any.
+   *
+   * @param key - The key of the task.
+   */
+  cancel(key) {
+    clearTimeout(this._timers.get(key));
+    this._timers.delete(key);
+  }
+  /**
+   * Cancels every pending task.
+   */
+  dispose() {
+    for (const timer of this._timers.values()) {
+      clearTimeout(timer);
+    }
+    this._timers.clear();
+  }
+};
+
 // ../packages/language-server/src/lib/server-handlers/server-handlers.ts
 var TEMPLATE_SUFFIX = ".xd.component.html";
 var TYPESCRIPT_SUFFIX = ".ts";
@@ -39481,17 +40304,18 @@ var XAENDAR_CONFIG_FILE = "xaendar.json";
 var PACKAGE_FILE = /^package(-lock)?\.json$/;
 var PROJECT_CONFIG_FILE = /^[jt]sconfig.*\.json$/;
 var DECORATOR_FILE = /\.(html|css|scss|sass|less)$/;
+var STYLESHEET_FILE = /\.(css|scss|sass|less)$/;
 var WATCHERS = [
   // The client reports a folder created, moved or deleted alone, not the files it holds
-  { globPattern: "**/*", kind: import_node48.WatchKind.Create | import_node48.WatchKind.Delete },
-  { globPattern: "**/*.ts", kind: import_node48.WatchKind.Change },
-  { globPattern: "**/*.{html,css,scss,sass,less}", kind: import_node48.WatchKind.Change },
-  { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: import_node48.WatchKind.Change },
+  { globPattern: "**/*", kind: import_node49.WatchKind.Create | import_node49.WatchKind.Delete },
+  { globPattern: "**/*.ts", kind: import_node49.WatchKind.Change },
+  { globPattern: "**/*.{html,css,scss,sass,less}", kind: import_node49.WatchKind.Change },
+  { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: import_node49.WatchKind.Change },
   // The extensions of the compiler a project depends on
-  { globPattern: "**/package.json", kind: import_node48.WatchKind.Change },
-  { globPattern: "**/package-lock.json", kind: import_node48.WatchKind.Change },
-  { globPattern: "**/tsconfig*.json", kind: import_node48.WatchKind.Change },
-  { globPattern: "**/jsconfig*.json", kind: import_node48.WatchKind.Change }
+  { globPattern: "**/package.json", kind: import_node49.WatchKind.Change },
+  { globPattern: "**/package-lock.json", kind: import_node49.WatchKind.Change },
+  { globPattern: "**/tsconfig*.json", kind: import_node49.WatchKind.Change },
+  { globPattern: "**/jsconfig*.json", kind: import_node49.WatchKind.Change }
 ];
 var VALIDATION_DELAY = 250;
 var DEFAULT_PRINT_WIDTH = 120;
@@ -39529,6 +40353,10 @@ var XaendarLanguageServer = class {
     warn: (message) => this._connection.console.warn(message),
     watch: (files) => void this._watchExtensionFiles(files)
   });
+  /**
+   * The design tokens of each project listing some.
+   */
+  _tokens = new TokenSupport();
   /**
    * The errors the extensions threw from their functions for the editor, already logged: each one is logged once, until
    * the extensions are loaded again.
@@ -39604,11 +40432,11 @@ var XaendarLanguageServer = class {
     this._reportsWorkspaceFolders = !!capabilities?.workspace?.workspaceFolders;
     return {
       capabilities: {
-        textDocumentSync: import_node48.TextDocumentSyncKind.Incremental,
+        textDocumentSync: import_node49.TextDocumentSyncKind.Incremental,
         definitionProvider: true,
         hoverProvider: true,
         completionProvider: { triggerCharacters: [".", "(", "<", "@", "*", "/"] },
-        codeActionProvider: { codeActionKinds: [import_node48.CodeActionKind.QuickFix, import_node48.CodeActionKind.SourceOrganizeImports] },
+        codeActionProvider: { codeActionKinds: [import_node49.CodeActionKind.QuickFix, import_node49.CodeActionKind.SourceOrganizeImports] },
         documentFormattingProvider: true,
         semanticTokensProvider: {
           legend: { tokenTypes: [...TEMPLATE_SEMANTIC_TOKEN_TYPES], tokenModifiers: [...TEMPLATE_SEMANTIC_TOKEN_MODIFIERS] },
@@ -39628,7 +40456,7 @@ var XaendarLanguageServer = class {
         this._connection.workspace.onDidChangeWorkspaceFolders((event) => this.onDidChangeWorkspaceFolders(event).catch((error) => this._logError(error)));
       }
       if (this._watchesFiles) {
-        await this._connection.client.register(import_node48.DidChangeWatchedFilesNotification.type, { watchers: WATCHERS });
+        await this._connection.client.register(import_node49.DidChangeWatchedFilesNotification.type, { watchers: WATCHERS });
       }
       await this._registry.build(this._workspaceRoots);
     } finally {
@@ -39656,8 +40484,8 @@ var XaendarLanguageServer = class {
   }
   /**
    * Validates a template again after a change, with the open templates whose analysis reads it (the `exportparts` of
-   * the components it is the template of), or applies the change of a TypeScript file to the templates depending on it.
-   * Both are read with their unsaved text (`setDocumentOverlay`). A document that is not a file on disk, such as the
+   * the components it is the template of), or applies the change of a TypeScript file to the templates depending on it. The
+   * custom properties a document declares and reads change what is known of the ones of the others. All are read with their unsaved text (`setDocumentOverlay`). A document that is not a file on disk, such as the
    * copy of a file a diff shows (`git:`), is left out: its text would replace the one of the file.
    *
    * @param document - The changed document.
@@ -39671,6 +40499,10 @@ var XaendarLanguageServer = class {
       setDocumentOverlay(fileName, document2.getText());
       this._scheduleValidation(document2.uri);
       this._scheduleDependentTemplates(normalizeFileName2(fileName));
+      this._scheduleOpenStylesheetsValidation();
+    } else if (isStylesheet(document2)) {
+      setDocumentOverlay(fromUri(document2.uri), document2.getText());
+      this._scheduleTokensValidation(document2);
     } else {
       const fileName = fromUri(document2.uri);
       setDocumentOverlay(fileName, document2.getText());
@@ -39694,6 +40526,12 @@ var XaendarLanguageServer = class {
       removeTemplateAnalysis(fileName);
       removeDocumentOverlay(fileName);
       this._scheduleDependentTemplates(normalizeFileName2(fileName));
+      this._scheduleOpenStylesheetsValidation();
+      await this._connection.sendDiagnostics({ uri: document2.uri, diagnostics: [] });
+    } else if (isStylesheet(document2)) {
+      removeDocumentOverlay(fromUri(document2.uri));
+      this._scheduleTokensValidation(document2);
+      this._validations.cancel(document2.uri);
       await this._connection.sendDiagnostics({ uri: document2.uri, diagnostics: [] });
     } else {
       const fileName = fromUri(document2.uri);
@@ -39707,7 +40545,8 @@ var XaendarLanguageServer = class {
    * Applies the changes of the TypeScript files watched by the client to the templates depending on them, the changes
    * of a `xaendar.json` or of a `tsconfig.json` to every open template, the folders created and deleted to the index,
    * and the changes of the other files, the templates and the stylesheets a decorator can lead to, to every open
-   * component file, and the ones of a template to the open templates whose analysis reads it.
+   * component file, and the ones of a template to the open templates whose analysis reads it. A stylesheet of a project with
+   * design tokens can declare a name any of its open documents reads.
    *
    * @param params - The changes.
    */
@@ -39715,25 +40554,34 @@ var XaendarLanguageServer = class {
     for (let i2 = 0; i2 < changes.length; i2++) {
       const { uri, type } = changes[i2];
       const fileName = fromUri(uri);
-      if ((0, import_node_path17.basename)(fileName) === XAENDAR_CONFIG_FILE) {
+      if ((0, import_node_path25.basename)(fileName) === XAENDAR_CONFIG_FILE) {
         this._dropExtensions();
+        this._tokens.invalidate();
+        this._scheduleOpenStylesheetsValidation();
         this._scheduleOpenTemplatesValidation();
         this._scheduleOpenComponentsValidation();
         continue;
       }
-      if (PACKAGE_FILE.test((0, import_node_path17.basename)(fileName)) || this._projects.watches(fileName)) {
+      if (PACKAGE_FILE.test((0, import_node_path25.basename)(fileName)) || this._projects.watches(fileName)) {
         this._dropExtensions();
+        this._tokens.invalidate();
+        this._scheduleOpenStylesheetsValidation();
         this._scheduleOpenTemplatesValidation();
         this._scheduleOpenComponentsValidation();
         continue;
       }
-      if (PROJECT_CONFIG_FILE.test((0, import_node_path17.basename)(fileName))) {
+      if (PROJECT_CONFIG_FILE.test((0, import_node_path25.basename)(fileName))) {
         this._analyses.clear();
         this._scheduleOpenTemplatesValidation();
         this._scheduleOpenComponentsValidation();
         continue;
       }
+      this._tokens.invalidate((0, import_node_path25.extname)(fileName) ? fileName : void 0);
+      this._scheduleOpenStylesheetsValidation();
       if (!fileName.endsWith(TYPESCRIPT_SUFFIX)) {
+        if (STYLESHEET_FILE.test(fileName) && this._tokens.covers(fileName)) {
+          this._scheduleOpenTemplatesValidation();
+        }
         if (DECORATOR_FILE.test(fileName)) {
           this._scheduleDependentTemplates(normalizeFileName2(fileName));
         } else {
@@ -39742,7 +40590,7 @@ var XaendarLanguageServer = class {
         this._scheduleOpenComponentsValidation();
         continue;
       }
-      if (type === import_node48.FileChangeType.Deleted) {
+      if (type === import_node49.FileChangeType.Deleted) {
         this._registry.remove(fileName);
       }
       await this._onTypeScriptFileChanged(fileName);
@@ -39750,7 +40598,7 @@ var XaendarLanguageServer = class {
   }
   /**
    * Finds the definitions of the symbol under the cursor in a template, or, in a component file, the template and
-   * the style a `@WebComponent` decorator leads to.
+   * the style a `@WebComponent` decorator leads to; the declarations of a custom property in any document.
    *
    * @param params - The definition request.
    * @returns The locations of the definitions.
@@ -39761,6 +40609,10 @@ var XaendarLanguageServer = class {
       return [];
     }
     const offset = document2.offsetAt(position);
+    const declarations = this._tokens.getDefinitions(document2, offset);
+    if (declarations || isStylesheet(document2)) {
+      return this._toLocations(declarations ?? [], document2);
+    }
     if (!isTemplate(document2)) {
       return this._toLocations(await getComponentDefinition(fromUri(document2.uri), document2.getText(), offset), document2);
     }
@@ -39769,7 +40621,7 @@ var XaendarLanguageServer = class {
   }
   /**
    * Shows the signature and the JSDoc of the component, directive, property, event or symbol of an expression under
-   * the cursor in a template, nothing while it doesn't compile.
+   * the cursor in a template, nothing while it doesn't compile, or the values of a custom property.
    *
    * @param params - The hover request.
    * @returns The hover, `null` if there is nothing to show.
@@ -39779,40 +40631,48 @@ var XaendarLanguageServer = class {
     if (!document2) {
       return null;
     }
+    const tokenHover = this._tokens.getHover(document2, document2.offsetAt(position));
+    if (tokenHover) {
+      return tokenHover;
+    }
     const analysis = await this._getCurrentAnalysis(document2);
     const hover = analysis && getTemplateHover(analysis, document2.offsetAt(position), this._reportExtensionError);
-    return hover ? { contents: { kind: import_node48.MarkupKind.Markdown, value: hover.contents }, range: toRange(document2, hover.span) } : null;
+    return hover ? { contents: { kind: import_node49.MarkupKind.Markdown, value: hover.contents }, range: toRange(document2, hover.span) } : null;
   }
   /**
    * Proposes the changes of the imports of a template: removing the unused import under the cursor (quick fix), and
    * organizing all of them, that is removing the unused ones, merging the statements importing from the same module
-   * and sorting them (`source.organizeImports`, e.g. Alt+Shift+O).
+   * and sorting them (`source.organizeImports`, e.g. Alt+Shift+O); in any document, writing the name most likely meant for a
+   * custom property written wrong (quick fix).
    *
    * @param params - The code action request.
-   * @returns The code actions, none for a document that is not a template.
+   * @returns The code actions, none when there is nothing to change.
    */
   async onCodeAction({ textDocument, range, context }) {
     const document2 = this._documents.get(textDocument.uri);
-    if (!document2 || !isTemplate(document2)) {
+    if (!document2) {
       return [];
     }
     const { only } = context;
+    const actions = isWantedKind(import_node49.CodeActionKind.QuickFix, only) ? this._tokens.getCodeActions(document2, range) : [];
+    if (!isTemplate(document2)) {
+      return actions;
+    }
     const source = document2.getText();
     const analysis = (await this._getAnalysis(document2))?.analysis;
-    const actions = new Array();
-    const unused = analysis?.source === source && isWantedKind(import_node48.CodeActionKind.QuickFix, only) ? findUnusedImports(analysis) : void 0;
+    const unused = analysis?.source === source && isWantedKind(import_node49.CodeActionKind.QuickFix, only) ? findUnusedImports(analysis) : void 0;
     if (unused) {
       const [start, end] = [document2.offsetAt(range.start), document2.offsetAt(range.end)];
       for (let i2 = 0; i2 < unused.length; i2++) {
         const change = start <= unused[i2].span.end && end >= unused[i2].span.start ? removeTemplateImport(source, unused[i2]) : void 0;
         if (change) {
-          actions.push({ title: `Remove unused import '${unused[i2].name}'`, kind: import_node48.CodeActionKind.QuickFix, isPreferred: true, edit: { changes: { [document2.uri]: [{ range: toRange(document2, change.span), newText: change.newText }] } } });
+          actions.push({ title: `Remove unused import '${unused[i2].name}'`, kind: import_node49.CodeActionKind.QuickFix, isPreferred: true, edit: { changes: { [document2.uri]: [{ range: toRange(document2, change.span), newText: change.newText }] } } });
         }
       }
     }
-    const organization = isWantedKind(import_node48.CodeActionKind.SourceOrganizeImports, only) ? organizeTemplateImports(source, analysis) : void 0;
+    const organization = isWantedKind(import_node49.CodeActionKind.SourceOrganizeImports, only) ? organizeTemplateImports(source, analysis) : void 0;
     if (organization) {
-      actions.push({ title: "Organize imports", kind: import_node48.CodeActionKind.SourceOrganizeImports, edit: { changes: { [document2.uri]: [{ range: toRange(document2, organization.span), newText: organization.newText }] } } });
+      actions.push({ title: "Organize imports", kind: import_node49.CodeActionKind.SourceOrganizeImports, edit: { changes: { [document2.uri]: [{ range: toRange(document2, organization.span), newText: organization.newText }] } } });
     }
     return actions;
   }
@@ -39858,7 +40718,7 @@ var XaendarLanguageServer = class {
    * @returns The semantic tokens, encoded.
    */
   async onSemanticTokens({ textDocument }) {
-    const builder = new import_node48.SemanticTokensBuilder();
+    const builder = new import_node49.SemanticTokensBuilder();
     const document2 = this._documents.get(textDocument.uri);
     const analysis = document2 && await this._getCurrentAnalysis(document2);
     const tokens = analysis ? getTemplateSemanticTokens(analysis, this._reportExtensionError) : [];
@@ -39881,7 +40741,8 @@ var XaendarLanguageServer = class {
    * interpolation, in the method an event calls and in its arguments, in the condition of a block, the variables of
    * the template and the members of the component (see `getTemplateExpressionCompletions`); all of them also while the
    * template doesn't compile; in the other expressions, the ones of TypeScript, none while the template doesn't
-   * compile or when the completion was triggered by the `(` of a call.
+   * compile or when the completion was triggered by the `(` of a call. In any document, after `var(` and `style.--`, the
+   * custom properties of the project.
    *
    * @param params - The completion request.
    * @returns The completion items.
@@ -39892,12 +40753,16 @@ var XaendarLanguageServer = class {
       return [];
     }
     const offset = document2.offsetAt(position);
+    const names = this._tokens.getCompletions(document2, offset);
+    if (names && !isTemplate(document2)) {
+      return names;
+    }
     const templatePath = fromUri(document2.uri);
     const components = this._registry.resolve(templatePath);
     const registry = isTemplate(document2) ? await this._projects.get(templatePath) : void 0;
     const completions = isTemplate(document2) ? getTemplateImportPathCompletions(templatePath, document2.getText(), offset) ?? await getTemplateImportCompletions(templatePath, document2.getText(), offset) ?? await getTemplateContentTemplateCompletions(templatePath, document2.getText(), offset, registry) ?? await getTemplateSelectorCompletions(templatePath, document2.getText(), offset, registry) ?? getTemplateKeywordCompletions(templatePath, document2.getText(), offset, registry) ?? getTemplateTriggerCompletions(document2.getText(), offset, registry) ?? await getTemplateExportPartsCompletions(templatePath, document2.getText(), offset, registry) ?? getTemplateStyleCompletions(document2.getText(), offset, registry) ?? getTemplateKeyEventCompletions(document2.getText(), offset, registry) ?? getTemplateAttributeValueCompletions(templatePath, document2.getText(), offset, registry, this._reportExtensionError) ?? await getTemplateDirectiveValueCompletions(templatePath, document2.getText(), offset, registry, this._reportExtensionError) ?? await getTemplateSourceBindingCompletions(templatePath, document2.getText(), offset, registry, this._reportExtensionError) ?? (components && await getTemplateExpressionCompletions(templatePath, document2.getText(), offset, components, context?.triggerCharacter, registry)) : void 0;
-    if (completions) {
-      return this._toCompletionItems(completions, document2);
+    if (completions || names) {
+      return this._toCompletionItems(completions ?? [], document2).concat(names ?? []);
     }
     const analysis = (await this._getAnalysis(document2))?.analysis;
     if (!analysis) {
@@ -39924,7 +40789,7 @@ var XaendarLanguageServer = class {
     const templatePath = fromUri(uri);
     let components = this._registry.resolve(templatePath);
     if (document2 && !components && !this._watchesFiles) {
-      await this._registry.indexFolder((0, import_node_path17.dirname)(templatePath), false);
+      await this._registry.indexFolder((0, import_node_path25.dirname)(templatePath), false);
       components = this._registry.resolve(templatePath);
     }
     if (!document2 || !components) {
@@ -39941,10 +40806,10 @@ var XaendarLanguageServer = class {
       diagnostics: getTemplateDiagnostics(result, this._reportExtensionError).map(({ span, message, category, code, unnecessary }) => {
         const diagnostic = { range: toRange(document2, span), message, severity: toSeverity(category), code, source: "xaendar" };
         if (unnecessary) {
-          diagnostic.tags = [import_node48.DiagnosticTag.Unnecessary];
+          diagnostic.tags = [import_node49.DiagnosticTag.Unnecessary];
         }
         return diagnostic;
-      })
+      }).concat(this._tokens.getDiagnostics(document2))
     });
     return result;
   }
@@ -39968,8 +40833,19 @@ var XaendarLanguageServer = class {
     await this._connection.sendDiagnostics({
       uri,
       version,
-      diagnostics: diagnostics.map(({ span, message, warning }) => ({ range: toRange(document2, span), message, severity: warning ? import_node48.DiagnosticSeverity.Warning : import_node48.DiagnosticSeverity.Error, source: "xaendar" }))
+      diagnostics: diagnostics.map(({ span, message, warning }) => ({ range: toRange(document2, span), message, severity: warning ? import_node49.DiagnosticSeverity.Warning : import_node49.DiagnosticSeverity.Error, source: "xaendar" })).concat(this._tokens.getDiagnostics(document2))
     });
+  }
+  /**
+   * Publishes the warnings about the custom properties of a stylesheet.
+   *
+   * @param uri - The URI of the stylesheet.
+   */
+  async validateStylesheet(uri) {
+    const document2 = this._documents.get(uri);
+    if (document2) {
+      await this._connection.sendDiagnostics({ uri, version: document2.version, diagnostics: this._tokens.getDiagnostics(document2) });
+    }
   }
   /**
    * Returns the analysis of the current version of a template, analyzing it if needed. A component file has none: it
@@ -40021,8 +40897,8 @@ var XaendarLanguageServer = class {
       this._watchedExtensionFiles.add(added[i2]);
     }
     try {
-      await this._connection.client.register(import_node48.DidChangeWatchedFilesNotification.type, {
-        watchers: added.map((file) => ({ globPattern: { baseUri: (0, import_node_url2.pathToFileURL)((0, import_node_path17.dirname)(file)).href, pattern: (0, import_node_path17.basename)(file) }, kind: import_node48.WatchKind.Create | import_node48.WatchKind.Change | import_node48.WatchKind.Delete }))
+      await this._connection.client.register(import_node49.DidChangeWatchedFilesNotification.type, {
+        watchers: added.map((file) => ({ globPattern: { baseUri: (0, import_node_url2.pathToFileURL)((0, import_node_path25.dirname)(file)).href, pattern: (0, import_node_path25.basename)(file) }, kind: import_node49.WatchKind.Create | import_node49.WatchKind.Change | import_node49.WatchKind.Delete }))
       });
     } catch (error) {
       this._logError(error);
@@ -40068,7 +40944,7 @@ var XaendarLanguageServer = class {
         item.textEdit = { range: toRange(document2, replacementSpan), newText: snippet ?? name };
       }
       if (snippet) {
-        item.insertTextFormat = import_node48.InsertTextFormat.Snippet;
+        item.insertTextFormat = import_node49.InsertTextFormat.Snippet;
       }
       if (retrigger) {
         item.command = { title: "Suggest", command: "editor.action.triggerSuggest" };
@@ -40093,6 +40969,7 @@ var XaendarLanguageServer = class {
     }
     this._scheduleDependentTemplates(normalizeFileName2(fileName));
     this._scheduleOpenComponentsValidation();
+    this._scheduleOpenStylesheetsValidation();
   }
   /**
    * Validates again the open templates depending on a file: the ones whose last analysis lists it in its `dependencies`,
@@ -40129,11 +41006,11 @@ var XaendarLanguageServer = class {
    * @param type - The change.
    */
   async _onFolderChanged(path, type) {
-    if (type === import_node48.FileChangeType.Deleted) {
+    if (type === import_node49.FileChangeType.Deleted) {
       if (this._registry.removeFolder(path)) {
         this._scheduleOpenTemplatesValidation();
       }
-    } else if (type === import_node48.FileChangeType.Created && this._isIndexed(path) && await isDirectory(path)) {
+    } else if (type === import_node49.FileChangeType.Created && this._isIndexed(path) && await isDirectory(path)) {
       await this._registry.indexFolder(path);
       this._scheduleOpenTemplatesValidation();
     }
@@ -40146,7 +41023,7 @@ var XaendarLanguageServer = class {
    * @returns `true` if the index covers it.
    */
   _isIndexed(path) {
-    return this._workspaceRoots.some((root) => (0, import_node_path17.relative)(root, path).split(import_node_path17.sep).every((segment) => !segment.startsWith(".") && segment !== "node_modules" && segment !== "dist"));
+    return this._workspaceRoots.some((root) => (0, import_node_path25.relative)(root, path).split(import_node_path25.sep).every((segment) => !segment.startsWith(".") && segment !== "node_modules" && segment !== "dist"));
   }
   /**
    * Schedules the validation of every open template.
@@ -40168,6 +41045,29 @@ var XaendarLanguageServer = class {
     }
   }
   /**
+   * Schedules the validation of every open stylesheet, after the user stops typing in it.
+   */
+  _scheduleOpenStylesheetsValidation() {
+    const stylesheets = this._documents.all().filter(isStylesheet);
+    for (let i2 = 0; i2 < stylesheets.length; i2++) {
+      const { uri } = stylesheets[i2];
+      this._validations.schedule(uri, () => this.validateStylesheet(uri));
+    }
+  }
+  /**
+   * Schedules the validation of every open document, when a stylesheet belongs to a project with design tokens: it can
+   * declare a name any of them reads. The stylesheet of another project changes nothing.
+   *
+   * @param document - The stylesheet.
+   */
+  _scheduleTokensValidation({ uri }) {
+    if (this._tokens.covers(fromUri(uri))) {
+      this._scheduleOpenStylesheetsValidation();
+      this._scheduleOpenTemplatesValidation();
+      this._scheduleOpenComponentsValidation();
+    }
+  }
+  /**
    * Schedules the validation of a template, after the user stops typing in it.
    *
    * @param uri - The URI of the template.
@@ -40185,12 +41085,15 @@ function isFile(document2) {
 function isTemplate(document2) {
   return document2.uri.endsWith(TEMPLATE_SUFFIX);
 }
+function isStylesheet(document2) {
+  return STYLESHEET_FILE.test(document2.uri);
+}
 function isWantedKind(kind, only) {
   return !only?.length || only.some((wanted) => kind === wanted || kind.startsWith(`${wanted}.`));
 }
 
 // ../packages/language-server/src/lib/server/server.ts
-new XaendarLanguageServer((0, import_node49.createConnection)(import_node49.ProposedFeatures.all), new import_node49.TextDocuments(TextDocument)).listen();
+new XaendarLanguageServer((0, import_node50.createConnection)(import_node50.ProposedFeatures.all), new import_node50.TextDocuments(TextDocument)).listen();
 /*! Bundled license information:
 
 is-extglob/index.js:

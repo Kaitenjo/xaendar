@@ -390,13 +390,23 @@ export function removeDocumentOverlay(fileName: string): void {
 }
 
 /**
+ * Reads the unsaved text of a document open in an editor.
+ *
+ * @param fileName - The path of the document.
+ * @returns Its text, or `undefined` if it is not open.
+ */
+export function readDocumentOverlay(fileName: string): string | undefined {
+  return documentOverlays.get(normalizeFileName(fileName))?.content;
+}
+
+/**
  * Reads a file of the project: the unsaved text of the document, if it is open in an editor, or the file on disk.
  *
  * @param fileName - The path of the file.
  * @returns Its text, or `undefined` if it doesn't exist or cannot be read.
  */
 export function readDocument(fileName: string): string | undefined {
-  return documentOverlays.get(normalizeFileName(fileName))?.content ?? (sys.fileExists(fileName) ? sys.readFile(fileName) : undefined);
+  return readDocumentOverlay(fileName) ?? (sys.fileExists(fileName) ? sys.readFile(fileName) : undefined);
 }
 
 /**

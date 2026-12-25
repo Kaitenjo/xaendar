@@ -3,7 +3,11 @@
     "command": "node",
     "args": ["${CLAUDE_PLUGIN_ROOT}/server/server.cjs", "--stdio"],
     "extensionToLanguage": {
-      ".html": "html"
+      ".html": "html",
+      ".css": "css",
+      ".scss": "scss",
+      ".sass": "sass",
+      ".less": "less"
     },
     "env": {
       "XAENDAR_PROJECT_DIR": "${CLAUDE_PROJECT_DIR}"

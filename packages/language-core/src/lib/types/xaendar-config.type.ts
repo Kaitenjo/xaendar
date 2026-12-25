@@ -28,6 +28,10 @@ export type XaendarConfig = {
    */
   readonly compilerExtensions?: readonly string[];
   /**
+   * The stylesheets of the design tokens: files of the project, from the folder of the file, or files a package exports.
+   */
+  readonly tokens?: readonly string[];
+  /**
    * The libraries of the workspace, keyed by the name of their package: the files of a library are compiled with its
    * own options.
    */

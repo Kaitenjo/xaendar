@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "vscode-client",
+    "claude-plugin"
+  ],
+  "en": "In a project with design tokens (`tokens` in `xaendar.json`), the editor proposes the custom properties after `var(` and `style.` with their values, describes them, leads to their declarations, warns about the ones that have no value and fixes a name written wrong, in the templates, in the component files and in the `.css`, `.scss`, `.sass` and `.less` files.",
+  "it": "In un progetto con design token (`tokens` in `xaendar.json`), l’editor propone le variabili CSS dopo `var(` e `style.` con i loro valori, le descrive, porta alle loro dichiarazioni, avvisa di quelle senza valore e corregge un nome scritto male, nei template, nei file dei componenti e nei file `.css`, `.scss`, `.sass` e `.less`."
+}

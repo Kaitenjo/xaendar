@@ -10,7 +10,7 @@ let client: LanguageClient | null = null;
 /**
  * Starts the Xaendar language server, as a separate process, and its client.
  *
- * The client serves the templates of the components and synchronizes with the server the TypeScript files of the
+ * The client serves the templates of the components and the stylesheets, and synchronizes with the server the TypeScript files of the
  * components, so that the templates see their unsaved changes. The server asks the client to watch the files and the
  * folders it needs.
  *
@@ -37,7 +37,9 @@ export function activate(context: ExtensionContext): void {
     // Only the files on disk: the copies of a diff (git:) or of the timeline would replace the text the server reads for them
     documentSelector: [
       { scheme: 'file', language: 'html', pattern: '**/*.xd.component.html' },
-      { scheme: 'file', language: 'typescript', pattern: '**/*.xd.component.ts' }
+      { scheme: 'file', language: 'typescript', pattern: '**/*.xd.component.ts' },
+      // The design tokens they read, beside what VS Code itself gives a stylesheet
+      { scheme: 'file', pattern: '**/*.{css,scss,sass,less}' }
     ]
   };
 

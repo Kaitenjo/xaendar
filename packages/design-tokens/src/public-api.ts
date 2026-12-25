@@ -14,3 +14,4 @@ export type * from './types/stylesheet-variables.type';
 export { readFileVariables } from './utils/file-variables/file-variables.utils';
 export { isVariablesFile } from './utils/project-files/project-files.utils';
 export { resolveTokenFile } from './utils/token-files/token-files.utils';
+export * from './utils/variable-info/variable-info.utils';

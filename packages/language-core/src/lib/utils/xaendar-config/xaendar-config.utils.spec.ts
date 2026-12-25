@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { findCompilerExtensionsProject, readCompilerExtensions, readCustomElements, readSecurity, readSsr, readStrictEvents } from './xaendar-config.utils';
+import { findCompilerExtensionsProject, readCompilerExtensions, readCustomElements, readSecurity, readSsr, readStrictEvents, readTokens } from './xaendar-config.utils';
 
 let root: string;
 let counter = 0;
@@ -168,6 +168,24 @@ describe('readStrictEvents()', () => {
 
     expect(readStrictEvents(join(dir, 'libraries', 'ui'))).toBe(false);
     expect(readStrictEvents(join(dir, 'libraries', 'charts'))).toBe(true);
+  });
+});
+
+describe('readTokens()', () => {
+  it('reads the list of the nearest xaendar.json with its folder, for the libraries of a workspace too', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ tokens: ['src/tokens.css'], libs: { ui: { root: 'libraries/ui' } } }));
+    mkdirSync(join(dir, 'libraries', 'ui'), { recursive: true });
+
+    expect(readTokens(join(dir, 'libraries', 'ui'))).toEqual({ tokens: ['src/tokens.css'], dir });
+  });
+
+  it.each([{}, { tokens: [] }, { tokens: 'src/tokens.css' }, { tokens: [1] }])('returns undefined for %j', config => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify(config));
+
+    expect(readTokens(dir)).toBeUndefined();
+    expect(readTokens(freshDir())).toBeUndefined();
   });
 });
 

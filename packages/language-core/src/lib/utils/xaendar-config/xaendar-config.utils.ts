@@ -85,6 +85,21 @@ export function readCompilerExtensions(fromDir: string): LoadCompilerExtensionsO
 }
 
 /**
+ * Reads the stylesheets of the design tokens the nearest `xaendar.json` lists (`"tokens": ["src/tokens.css"]`), walking up from
+ * a directory, with the folder of the file they are found from. They hold for the libraries of the workspace too, whose
+ * components the project renders.
+ *
+ * @param fromDir - Directory to start searching for `xaendar.json` from, typically the directory of the file open.
+ * @returns The list and the folder of the file, `undefined` when the file cannot be found or read, or lists none (a list
+ *   that is not made of strings, being written, counts as none).
+ */
+export function readTokens(fromDir: string): { readonly tokens: readonly string[], readonly dir: string } | undefined {
+  const config = readConfig(fromDir);
+  const tokens = config?.config.tokens;
+  return Array.isArray(tokens) && tokens.length && tokens.every(item => typeof item === 'string') ? { tokens, dir: config!.dir } : undefined;
+}
+
+/**
  * Finds the project holding a template, which the language server loads the compiler extensions of: the folder of the
  * nearest `package.json` (the dependencies providing an extension are found from it), else the one of the nearest
  * `xaendar.json`, and what that file lists (see {@link readCompilerExtensions}). Nothing is read but the files naming them.
