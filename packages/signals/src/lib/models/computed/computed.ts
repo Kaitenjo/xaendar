@@ -199,12 +199,19 @@ export class Computed<T = any> {
   /**
    * The value of `GLOBAL_STATE.version` at the end of the last evaluation.
    *
-   * While this Signal has no sinks it is not notified of the changes of its sources: when it gains its first sink, a
-   * different global version means that its cached value may be stale (see `addSink`).
+   * While this Signal has no sinks it is not notified of the changes of its sources: read, or gaining its first sink, a
+   * different global version means that they are to be looked at, one that changed since making its cached value stale.
+   * None did: this version is the new one, so that they are looked at once.
    *
    * @internalSlot
    */
   #version: number;
+  /**
+   * The value of `GLOBAL_STATE.version` at the end of the last evaluation that changed the value.
+   *
+   * @internalSlot
+   */
+  #changedAt: number;
 
   /**
    * Creates a new `Computed` signal.
@@ -228,6 +235,7 @@ export class Computed<T = any> {
     this.#hasValue = false;
     this.#hasError = false;
     this.#version = GLOBAL_STATE.version;
+    this.#changedAt = this.#version;
   }
 
   /**
@@ -257,23 +265,7 @@ export class Computed<T = any> {
       throw new Error('Circular dependency detected while computing a Computed signal');
     }
 
-    if (smallSetSize(this.#sinks) === 0) {
-      /*
-        Without sinks it is not told about the changes of its sources, so it is evaluated again at a read once a State
-        changed since its last evaluation (the global version is another): it becomes ~dirty~ first, which has no sinks
-        to notify, so that it enters ~computing~ and a read of itself is a cycle. Evaluated at every read, a Computed
-        read through several others (diamonds) ran once per path, exponentially, at the first read of a graph
-      */
-      if (!this.#hasValue || this.#state !== 'clean' || this.#version !== GLOBAL_STATE.version) {
-        this.setState('dirty', PRIVATE);
-        this.#computeValue();
-      }
-    } else if (this.#state === 'dirty' || this.#state === 'checked') {
-      while (this.#state === 'dirty' || this.#state === 'checked') {
-        const deepest = this.#findDeepestStale();
-        deepest.#computeValue();
-      }
-    }
+    this.#refresh();
 
     /*
       Recorded once the value is up to date: when an outer live Computed reads this one for the first time, this one
@@ -286,6 +278,34 @@ export class Computed<T = any> {
     }
 
     return this.#value;
+  }
+
+  /**
+   * Brings the cached value up to date, evaluating `#callback` when it is stale (see {@link get}).
+   */
+  #refresh(): void {
+    if (smallSetSize(this.#sinks) === 0) {
+      /*
+        Without sinks it is not told about the changes of its sources, so it looks at them once a State changed since
+        its last evaluation (the global version is another), in the order it read them, and is evaluated again when one
+        changed: it becomes ~dirty~ first, which has no sinks to notify, so that it enters ~computing~ and a read of
+        itself is a cycle. One that threw is evaluated again at any change: a source it was reading then may be missing
+        from its sources, as the one closing a cycle. Evaluated at every read, a Computed read through several others (diamonds) ran once per path,
+        exponentially, at the first read of a graph
+      */
+      const { version } = GLOBAL_STATE;
+      if (!this.#hasValue || this.#state !== 'clean' || this.#version !== version && (this.#hasError || findInSmallSet(this.#sources, Computed.#hasChanged, this))) {
+        this.setState('dirty', PRIVATE);
+        this.#computeValue();
+      } else {
+        this.#version = version;
+      }
+    } else if (this.#state === 'dirty' || this.#state === 'checked') {
+      while (this.#state === 'dirty' || this.#state === 'checked') {
+        const deepest = this.#findDeepestStale();
+        deepest.#computeValue();
+      }
+    }
   }
 
   /**
@@ -405,7 +425,8 @@ export class Computed<T = any> {
    * A `Computed` sink is `~checked~` once this Signal is not `~clean~`, as it
    * would be had it been notified: a Signal leaving `~clean~` notifies its
    * sinks once, and a later change of its sources, finding it already stale,
-   * notifies nobody. A `Watcher` sink finds it in `getPending`, and is notified
+   * notifies nobody. It leaves `~clean~` only when a source changed, or may
+   * have, while it had no sinks: `#callback` is not run here. A `Watcher` sink finds it in `getPending`, and is notified
    * by the next change of a source, as if this Signal left `~clean~` then (see
    * {@link #unnotified}).
    *
@@ -416,14 +437,19 @@ export class Computed<T = any> {
   public addSink(sink: Computed<unknown> | Watcher, symbol: symbol) {
     assertPrivateContext(symbol);
     if (smallSetSize(this.#sinks) === 0) {
-      // Without sinks it missed the changes of its sources: a State changed since its last evaluation may have made it stale
-      if (this.#state === 'clean' && this.#version !== GLOBAL_STATE.version) {
+      // Without sinks it missed the changes of its sources: a State changed since its last evaluation may have made it
+      // stale, which its sources tell once they are live too
+      const missed = this.#state === 'clean' && this.#version !== GLOBAL_STATE.version;
+      if (missed) {
         this.#state = 'dirty';
         Computed.#unnotified.add(this);
         Computed.#unnotifiedCount++;
       }
 
       forEachInSmallSet(this.#sources, Computed.#linkSource, this);
+      if (missed) {
+        this.#settleMissed();
+      }
     }
 
     /*
@@ -435,6 +461,25 @@ export class Computed<T = any> {
     }
 
     this.#sinks = addToSmallSet(this.#sinks, sink);
+  }
+
+  /**
+   * Gives this Signal, marked `~dirty~` as it becomes live, the state its sources tell: `~dirty~` when one changed since
+   * its last evaluation or when that one threw (see {@link #refresh}), `~checked~` when one is stale itself, else `~clean~` again.
+   */
+  #settleMissed(): void {
+    if (this.#hasError || findInSmallSet(this.#sources, Computed.#changedMeanwhile, this)) {
+      return;
+    }
+
+    if (findInSmallSet(this.#sources, Computed.#isNotClean, undefined)) {
+      this.#state = 'checked';
+      return;
+    }
+
+    Computed.#takeUnnotified(this);
+    this.#state = 'clean';
+    this.#version = GLOBAL_STATE.version;
   }
 
   /**
@@ -575,6 +620,9 @@ export class Computed<T = any> {
     }
 
     const outcome = thrown ? this.#setError(error) : this.#setValue(newValue);
+    if (outcome === 'dirty') {
+      this.#changedAt = this.#version;
+    }
 
     this.setState('clean', PRIVATE);
 
@@ -668,6 +716,7 @@ export class Computed<T = any> {
    */
   static #cleanSink(sink: Computed<unknown> | Watcher): void {
     if (sink instanceof Computed && sink.#state === 'checked' && !findInSmallSet(sink.#sources, Computed.#isNotClean, undefined)) {
+      Computed.#takeUnnotified(sink);
       sink.#state = 'clean';
       sink.#propagateClean();
     }
@@ -681,6 +730,37 @@ export class Computed<T = any> {
    */
   static #isNotClean(source: State<unknown> | Computed<unknown>): boolean {
     return source instanceof Computed && source.#state !== 'clean';
+  }
+
+  /**
+   * Tells whether a source changed value since the last evaluation of a Computed, as far as it was evaluated itself.
+   *
+   * @param source - The source.
+   * @param computed - The Computed.
+   * @returns `true` when it did.
+   */
+  static #changedMeanwhile(source: State<unknown> | Computed<unknown>, computed: Computed<any>): boolean {
+    return source instanceof Computed ? source.#changedAt > computed.#version : source.changedSince(computed.#version, PRIVATE);
+  }
+
+  /**
+   * Tells whether a source changed value since the last evaluation of a Computed without sinks, bringing a Computed
+   * source up to date first. One computing reads the Computed right now: its evaluation finds the cycle.
+   *
+   * @param source - The source.
+   * @param computed - The Computed.
+   * @returns `true` when it did.
+   */
+  static #hasChanged(source: State<unknown> | Computed<unknown>, computed: Computed<any>): boolean {
+    if (source instanceof Computed) {
+      if (source.#state === 'computing') {
+        return true;
+      }
+
+      source.#refresh();
+    }
+
+    return Computed.#changedMeanwhile(source, computed);
   }
 
   /**

@@ -83,8 +83,9 @@ describe('Computed', () => {
       expect(computed.get()).toBe(42);
     });
 
-    it('evaluates the callback again without sinks only once a State changed since its last evaluation', () => {
-      const cb = vi.fn(() => 1);
+    it('evaluates the callback again without sinks only once a State it read changed since its last evaluation', () => {
+      const state = new State(1);
+      const cb = vi.fn(() => state.get());
       const computed = new Computed(cb);
       computed.get();
       computed.get();
@@ -92,7 +93,53 @@ describe('Computed', () => {
 
       new State(0).set(1);
       computed.get();
+      expect(cb).toHaveBeenCalledOnce();
+
+      state.set(2);
+      expect(computed.get()).toBe(2);
       expect(cb).toHaveBeenCalledTimes(2);
+    });
+
+    it('evaluates the callback again without sinks only when a Computed it read took another value', () => {
+      const state = new State(1);
+      const odd = new Computed(() => state.get() % 2);
+      const cb = vi.fn(() => odd.get());
+      const computed = new Computed(cb);
+      computed.get();
+
+      state.set(3);
+      expect(computed.get()).toBe(1);
+      expect(cb).toHaveBeenCalledOnce();
+
+      state.set(4);
+      expect(computed.get()).toBe(0);
+      expect(cb).toHaveBeenCalledTimes(2);
+    });
+
+    it('evaluates no source a guard no longer reads, without sinks', () => {
+      const open = new State(true);
+      const value = new State(1);
+      const guarded = vi.fn(() => value.get());
+      const inner = new Computed(guarded);
+      const computed = new Computed(() => open.get() ? inner.get() : 0);
+      computed.get();
+
+      open.set(false);
+      value.set(2);
+      expect(computed.get()).toBe(0);
+      expect(guarded).toHaveBeenCalledOnce();
+    });
+
+    it('finds the cycle of a source reading it back, without sinks', () => {
+      const back = new State(false);
+      const first: Computed<number> = new Computed(() => second.get());
+      const second: Computed<number> = new Computed(() => back.get() ? first.get() : 1);
+      expect(first.get()).toBe(1);
+
+      back.set(true);
+      expect(() => first.get()).toThrow('Circular dependency');
+      back.set(false);
+      expect(first.get()).toBe(1);
     });
 
     it('evaluates a Computed shared by several paths once at the first read of a graph without sinks', () => {
@@ -786,13 +833,11 @@ describe('Computed', () => {
 
     it('is checked, once watched, when a source it read became stale meanwhile, and follows the next changes', () => {
       const state = new State('a');
-      let writes = 0;
-      const other = new State(0);
-      const inner = new Computed(() => state.get());
+      const inner = new Computed(() => state.get().toLowerCase());
       const outerCallback = vi.fn(() => {
         const value = inner.get();
         // Written after the inner Computed is read, as the content an effect renders does
-        other.set(++writes);
+        state.set('A');
         return value;
       });
       const outer = new Computed(outerCallback);
@@ -809,6 +854,40 @@ describe('Computed', () => {
       state.set('b');
       expect(notify).toHaveBeenCalledOnce();
       expect(outer.get()).toBe('b');
+    });
+
+    it('stays clean, once watched again, when nothing it read changed meanwhile, and follows the next changes', () => {
+      const state = new State(1);
+      const inner = new Computed(() => state.get());
+      const cb = vi.fn(() => inner.get());
+      const computed = new Computed(cb);
+      const notify = vi.fn();
+      const watcher = new Watcher(notify);
+      computed.get();
+      new State(0).set(1);
+
+      watcher.watch(computed);
+      expect(watcher.getPending()).toEqual([]);
+      expect(computed.get()).toBe(1);
+      expect(cb).toHaveBeenCalledOnce();
+
+      state.set(2);
+      expect(notify).toHaveBeenCalledOnce();
+      expect(computed.get()).toBe(2);
+    });
+
+    it('is dirty, once watched again, when a Computed it read was evaluated meanwhile with another value', () => {
+      const state = new State(1);
+      const inner = new Computed(() => state.get());
+      const computed = new Computed(() => inner.get());
+      const watcher = new Watcher(() => { });
+      computed.get();
+      state.set(2);
+      inner.get();
+
+      watcher.watch(computed);
+      expect(computed.getState(PRIVATE)).toBe('dirty');
+      expect(computed.get()).toBe(2);
     });
 
     it('leaves a sink that is not clean as it is when it is stale', () => {

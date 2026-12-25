@@ -390,6 +390,7 @@ describe('createEffect', () => {
 
       effect.suspend();
       effect.suspend();
+      new Signal.State(0).set(1);
       effect.resume();
       effect.resume();
 

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "A computed or an effect no longer watched runs again only when a signal it read changed. Any signal of the page changing was enough before: a component removed and inserted again ran every effect it holds, overwriting the state an effect had set at first.",
+  "it": "Un computed o un effect non più osservato viene eseguito di nuovo solo quando è cambiato un signal che ha letto. Prima bastava il cambio di un signal qualsiasi della pagina: un componente rimosso e reinserito eseguiva tutti i suoi effect, sovrascrivendo lo stato che un effect aveva impostato all'inizio."
+}

@@ -3,6 +3,6 @@
   "packages": [
     "signals"
   ],
-  "en": "A `Computed` read outside any effect is now evaluated again only when a `State` changed since its last evaluation: the first read of a graph of computeds sharing sources (diamonds) no longer runs their callbacks once per path, exponentially.",
-  "it": "Un `Computed` letto fuori da un effect ora viene rivalutato solo se uno `State` è cambiato dall'ultima valutazione: la prima lettura di un grafo di computed con sorgenti condivise (diamanti) non esegue più i loro callback una volta per percorso, in modo esponenziale."
+  "en": "A `Computed` read outside any effect is now evaluated again only when a `State` it read changed since its last evaluation: the first read of a graph of computeds sharing sources (diamonds) no longer runs their callbacks once per path, exponentially.",
+  "it": "Un `Computed` letto fuori da un effect ora viene rivalutato solo se uno `State` che ha letto è cambiato dall'ultima valutazione: la prima lettura di un grafo di computed con sorgenti condivise (diamanti) non esegue più i loro callback una volta per percorso, in modo esponenziale."
 }
