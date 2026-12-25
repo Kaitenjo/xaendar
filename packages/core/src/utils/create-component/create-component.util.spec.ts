@@ -507,6 +507,23 @@ describe('_createComponent', () => {
       expect(element.heading()).toBe('first');
     });
 
+    it('destroys a component taken out of the document with the DOM APIs, and the ones inside it', () => {
+      const { element, destroy } = _createComponent(owner, Card, { target: document.body });
+      const { element: light } = _createComponent(null, Card, { target: element });
+      const plain = document.createElement('div');
+      plain.attachShadow({ mode: 'open' });
+      element.append(plain);
+      const { element: deep } = _createComponent(null, Card, { target: plain });
+      plain.shadowRoot!.append(deep);
+      element.remove();
+      expect(element.destroyed).not.toHaveBeenCalled();
+
+      destroy();
+      destroy();
+
+      expect([element, light, deep].map(card => card.destroyed.mock.calls.length)).toEqual([1, 1, 1]);
+    });
+
     it('removes the context of the component from the context its owner has when destroyed', () => {
       const staging = _scope(null, EMPTY_LAYOUT);
       const connected = _scope(null, EMPTY_LAYOUT);

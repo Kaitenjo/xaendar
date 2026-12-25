@@ -22,6 +22,7 @@ import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { getExtendedTagName, getSelector } from '../get-selector/get-selector.util';
 import { resolveHostDirectives } from '../host-directive-hooks/host-directive-hooks.util';
 import { _toPropertyName } from '../input-names/input-names.util';
+import { discard } from '../discard/discard.util';
 import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput, _updateExposedInput, _updateInput } from '../render-element/render-element.util';
 import { _assertRequiredInputs } from '../required-inputs/required-inputs.util';
 import { isCollected, resumeTryScope, suspendTryScope } from '../try-scope/try-scope.util';
@@ -138,6 +139,8 @@ export function _createComponent<
         removeCleanup(owner(), holder);
       }
 
+      // Out of the document already, taken out with the DOM APIs: its removal would not destroy it
+      discard(element);
       clear(context);
     }
   };

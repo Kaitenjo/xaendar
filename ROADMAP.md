@@ -756,15 +756,14 @@ import from Figma. The type of the values, circular references, unused tokens, t
 
 ## 13. Keep-alive of views
 
-**Done.** The page of a route declaring `keepAlive: true`, with `withKeepAlive({ max })`, is taken out of the document with
-the DOM APIs when it is left: suspended (`onDisconnect`), not destroyed, and shown again by the next navigation to it with
-its state, its inner scroll and its nested pages. `dropKeptPages(router)` forgets them. `keepAlive` of
-`@@componentOutlet` does the same for the components chosen by class (tabs). None of it is in the bundle of an application
-not using it.
+**Done.** The page of a route declaring `keepAlive: true`, with `withKeepAlive({ max })`, is taken out of the document
+with the DOM APIs when it is left: suspended (`onDisconnect`), not destroyed, and shown again by the next navigation to
+it with its state, its inner scroll and its nested pages. `dropKeptPages(router)` destroys them. `keepAlive` of
+`@@componentOutlet` does the same for the components chosen by class (tabs). None of it is in the bundle of an
+application not using it.
 
 **Left out.** A syntax for `@if`/`@switch`: the attribute `hidden` keeps a section. `onActivate`/`onDeactivate`:
-`onConnect`/`onDisconnect` are them. `onDestroy` for what is forgotten, the state of iframes, the focus, anything across a
-reload of the document.
+`onConnect`/`onDisconnect` are them. The state of iframes, the focus, anything across a reload of the document.
 
 ## 14. Server functions and full-stack meta-framework
 

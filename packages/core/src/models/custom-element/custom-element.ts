@@ -1,7 +1,7 @@
 import { keys } from '@xaendar/common';
 import { EffectOptions } from '@xaendar/reactivity';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
-import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _HYDRATE_KEY, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, OWN_CREATION, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
+import { _CLIENT_ATTRIBUTE, _DISCARD_KEY, _HYDRATE_ATTRIBUTE, _HYDRATE_KEY, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, OWN_CREATION, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
 import { isInputSignal } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import type { ElementQuery } from '../../signals/types/element-query.type';
@@ -402,6 +402,21 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
+   * Destroys the component while it is suspended, once who took it out of the document forgets it (see `_DISCARD_KEY`).
+   * The components inside it are suspended on their own: the caller destroys them too.
+   *
+   * @returns `true` when it was suspended, `false` when there was nothing to do.
+   */
+  public [_DISCARD_KEY](): boolean {
+    const suspended = this._state === 'suspended';
+    if (suspended) {
+      this._destroy();
+    }
+
+    return suspended;
+  }
+
+  /**
    * Tells whether the element still waits for its first render, so that the events on it are not replayed yet. The
    * replay passes over an element declaring `hydrate: 'never'`, and the ones inside it, before asking (see
    * `replayContractEvents`): they have no render to wait for.
@@ -524,9 +539,16 @@ export class CustomElement extends HTMLElement {
         }
         return;
 
-      case 'suspended':
       case 'destroyed':
         return;
+
+      case 'suspended':
+        // Inserted again and removed by the framework before the browser told it of the insertion (the block holding it
+        // cleared by an effect of its component resuming): it is out of the document for good
+        if (!isFrameworkRemoval()) {
+          return;
+        }
+        break;
 
       case 'rendered':
         // Removed by the code of the application, with the DOM APIs: it may be inserted again, as a library moving it does
@@ -536,6 +558,13 @@ export class CustomElement extends HTMLElement {
         }
     }
 
+    this._destroy();
+  }
+
+  /**
+   * Destroys the component (see {@link disconnectedCallback}): invokes `onDestroy`, if declared, then disposes it.
+   */
+  private _destroy(): void {
     this._state = 'destroyed';
     // The component is disposed also when `onDestroy` throws, whose error is reported as the browser reports the one of
     // a reaction: thrown here, another DOM (happy-dom, where the tests run) throws it to the code removing the element,

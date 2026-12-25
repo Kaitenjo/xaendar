@@ -1,5 +1,5 @@
 import type { RouteRecord } from '../../models/route-record/route-record.model';
-import { DROP, type KeepingOutlet, type Router, SWAP } from '../../models/router/router.model';
+import { DROP, type KeepingOutlet, type Router, SWAP, SWEEP } from '../../models/router/router.model';
 import type { RouteMatch } from '../../types/route-match.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 
@@ -15,6 +15,16 @@ const DEFAULT_MAX = 10;
  * N.B. Deliberate: the name written here (see `_HYDRATE_ATTRIBUTE` of core), so that the router never imports core.
  */
 const WAITS_FOR_HYDRATION = 'data-xd-hydrate';
+
+/**
+ * The key of the method of a component of `@xaendar/core` destroying it while it is suspended (see its `_DISCARD_KEY`).
+ */
+const DISCARD: unique symbol = /* @__PURE__ */ Symbol.for('xaendar.discard');
+
+/**
+ * An element that may be a component of `@xaendar/core`.
+ */
+type Discardable = Element & { [DISCARD]?(): boolean };
 
 /**
  * What a route was last shown with.
@@ -91,6 +101,22 @@ function walk(root: ParentNode, visit: (element: Element) => void): void {
 }
 
 /**
+ * Destroys a page kept, along with the components inside it: out of the document, nothing else tells them.
+ *
+ * @param page - The page.
+ */
+function discard({ element }: Kept): void {
+  const destroy = (one: Discardable): void => {
+    one[DISCARD]?.();
+  };
+  destroy(element);
+  walk(element, destroy);
+  if (element.shadowRoot) {
+    walk(element.shadowRoot, destroy);
+  }
+}
+
+/**
  * Extends the router with the pages kept out of the document, for the routes declaring `keepAlive`.
  *
  * @param Base - The router to extend.
@@ -129,12 +155,17 @@ function keeping(Base: typeof Router): typeof Router {
         }
       }
 
+      if (page && (forced || page.key !== paramsKey(page.record, this._state.get().match.params))) {
+        discard(page);
+        page = undefined;
+      }
+
       const element = outlet.firstElementChild as HTMLElement | null;
       if (left?.route.keepAlive && left !== shown && element && !element.hasAttribute(WAITS_FOR_HYDRATION)) {
         this._keep(outlet, left, element);
       }
 
-      if (!page || forced || page.key !== paramsKey(page.record, this._state.get().match.params)) {
+      if (!page) {
         return undefined;
       }
 
@@ -156,11 +187,19 @@ function keeping(Base: typeof Router): typeof Router {
     }
 
     /**
-     * Forgets the pages kept, and disposes of the values of their routes.
+     * Destroys the pages kept, then disposes of the values of their routes.
      */
     public override [DROP](): void {
-      this._pages.clear();
+      this._discardAll();
       this._prune?.();
+    }
+
+    /**
+     * Destroys, once the code running is done, the pages an outlet leaving the document kept: one only moved, or inside
+     * a page kept, is found again by then.
+     */
+    public override [SWEEP](): void {
+      queueMicrotask(() => this._sweep());
     }
 
     /**
@@ -176,7 +215,7 @@ function keeping(Base: typeof Router): typeof Router {
 
       super._apply(...shown);
       // after the outlets, whose update the state just queued
-      queueMicrotask(() => this._sweep());
+      this[SWEEP]();
     }
 
     /**
@@ -190,12 +229,21 @@ function keeping(Base: typeof Router): typeof Router {
     }
 
     public override [Symbol.dispose](): void {
+      this._discardAll();
       super[Symbol.dispose]();
-      this._pages.clear();
     }
 
     /**
-     * Keeps a page, forgetting the one left the longest ago past the most kept.
+     * Destroys every page kept.
+     */
+    private _discardAll(): void {
+      const pages = [...this._pages];
+      this._pages.clear();
+      pages.forEach(discard);
+    }
+
+    /**
+     * Keeps a page, destroying the one left the longest ago past the most kept.
      *
      * @param outlet - The outlet leaving it.
      * @param record - The record of its route.
@@ -218,17 +266,20 @@ function keeping(Base: typeof Router): typeof Router {
       element.remove();
       this._pages.add({ ...this._shown.get(record)!, outlet, record, element, scrolled, outlets });
       if (this._pages.size > this._options.maxKept!) {
-        this._pages.delete(this._pages.values().next().value!);
+        const oldest = this._pages.values().next().value!;
+        this._pages.delete(oldest);
+        discard(oldest);
       }
     }
 
     /**
-     * Forgets the pages whose outlet is gone: destroyed with the page holding it, or inside a page forgotten.
+     * Destroys the pages whose outlet is gone: destroyed with the page holding it, or inside a page forgotten.
      */
     private _sweep(): void {
       for (const page of this._pages) {
         if (!this._reachable(page)) {
           this._pages.delete(page);
+          discard(page);
         }
       }
     }
@@ -267,10 +318,10 @@ function keeping(Base: typeof Router): typeof Router {
  * `/users/2`), and never by a navigation with `force`: the page is then created again. With `withRouteProviders()`, the
  * values of the route live as long as its page is kept.
  *
- * A page forgotten (past `max`, by `dropKeptPages()`, its outlet gone) is left to the garbage collector: its
- * `onDestroy` never runs, so what it opened out of itself (a socket, a timer) is closed in `onDisconnect`.
+ * A page kept no longer (past `max`, by `dropKeptPages()`, created again, its outlet gone with the component holding
+ * it) is destroyed: its components run `onDestroy`.
  *
- * @param options - `max`: the most pages kept, 10 by default; past it, the one left the longest ago is forgotten.
+ * @param options - `max`: the most pages kept, 10 by default; past it, the one left the longest ago is destroyed.
  * @returns The feature, for `provideRouter`.
  * @example
  * ```ts

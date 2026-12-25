@@ -14,6 +14,7 @@ import { withRouteProviders } from '../route-providers/route-providers.feature';
 import { withKeepAlive } from './keep-alive.feature';
 
 const REMOVALS = Symbol.for('xaendar.removals');
+const DISCARD = Symbol.for('xaendar.discard');
 
 /**
  * What the pages went through: their tag, `+` once connected, `-` once suspended, `x` once destroyed.
@@ -30,6 +31,11 @@ class Page extends HTMLElement {
 
   public disconnectedCallback(): void {
     log.push(`${this.localName} ${(globalThis as { [REMOVALS]?: number })[REMOVALS] ? 'x' : '-'}`);
+  }
+
+  public [DISCARD](): boolean {
+    log.push(`${this.localName} x`);
+    return true;
   }
 }
 
@@ -259,6 +265,71 @@ describe('withKeepAlive', () => {
     await router.navigate('/list');
 
     expect(page()).toBe(list);
+  });
+
+  describe('destroys a page it keeps no longer', () => {
+    /**
+     * What the pages of a tag went through since the start, which connected the first one, without the others.
+     *
+     * @param tag - The tag.
+     * @returns Its entries of the log.
+     */
+    const steps = (tag: string): string => log.filter(entry => entry.startsWith(tag)).map(entry => entry.slice(-1)).join('');
+
+    it('past the most kept', async () => {
+      await start('/list', withKeepAlive({ max: 1 }));
+      await router.navigate('/items/1');
+      expect(steps('list-page')).toBe('-');
+      await router.navigate('/');
+
+      expect(steps('list-page')).toBe('-x');
+      expect(steps('item-page')).toBe('+-');
+    });
+
+    it('created again with force or for other parameters', async () => {
+      await start('/list');
+      await router.navigate('/items/1');
+      await router.navigate('/list', { force: true });
+      expect(steps('list-page')).toBe('-x+');
+
+      await router.navigate('/items/2');
+      expect(steps('item-page')).toBe('+-x+');
+    });
+
+    it('dropped, or disposing of the router', async () => {
+      await start('/list');
+      await router.navigate('/');
+      dropKeptPages(router);
+      expect(steps('list-page')).toBe('-x');
+
+      await router.navigate('/list');
+      await router.navigate('/');
+      router[Symbol.dispose]();
+      expect(steps('list-page')).toBe('-x+-x');
+    });
+
+    it('with the components inside it, through the shadow roots', async () => {
+      await start('/admin/logs');
+      page().innerHTML = '<item-page></item-page><p></p>';
+      await router.navigate('/');
+      dropKeptPages(router);
+
+      expect(log.filter(entry => entry.endsWith('x'))).toEqual(['layout-page x', 'item-page x', 'logs-page x']);
+    });
+
+    it('as its outlet leaves the document, without waiting for a navigation, unless it is only moved', async () => {
+      await start('/list');
+      await router.navigate('/');
+      const parent = document.createElement('section');
+      document.body.append(parent);
+      parent.append(outlet);
+      await Promise.resolve();
+      expect(steps('list-page')).toBe('-');
+
+      parent.remove();
+      await Promise.resolve();
+      expect(steps('list-page')).toBe('-x');
+    });
   });
 
   describe('nested outlets', () => {

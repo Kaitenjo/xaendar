@@ -500,9 +500,15 @@ export const PROVIDE: unique symbol = Symbol('provide');
 export const SWAP: unique symbol = Symbol('swap');
 
 /**
- * The key of the method forgetting the pages kept: defined by `withKeepAlive()` only, called by `dropKeptPages()`.
+ * The key of the method destroying the pages kept: defined by `withKeepAlive()` only, called by `dropKeptPages()`.
  */
 export const DROP: unique symbol = Symbol('drop');
+
+/**
+ * The key of the method destroying the pages kept by the outlets gone: defined by `withKeepAlive()` only, called by
+ * `<xd-router-outlet>` as it leaves the document.
+ */
+export const SWEEP: unique symbol = Symbol('sweep');
 
 /**
  * An outlet as `withKeepAlive()` sees it.
@@ -709,9 +715,14 @@ export class Router {
   public [SWAP]?(outlet: KeepingOutlet, left: RouteRecord | undefined, shown: RouteRecord | undefined, forced: boolean): HTMLElement | undefined;
 
   /**
-   * Forgets the pages kept.
+   * Destroys the pages kept.
    */
   public [DROP]?(): void;
+
+  /**
+   * Destroys the pages kept by the outlets that are out of the document for good.
+   */
+  public [SWEEP]?(): void;
   /**
    * Whether no navigation was shown yet: `true` until the first URL is committed, refused included.
    */

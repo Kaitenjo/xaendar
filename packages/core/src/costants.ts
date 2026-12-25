@@ -375,6 +375,14 @@ export const _EXTERNAL_REMOVALS_KEY: unique symbol = Symbol.for('xaendar.removal
  */
 export const _HYDRATE_KEY: unique symbol = Symbol.for('xaendar.hydrate');
 /**
+ * The key of the method of a component destroying it while it is suspended, taken out of the document with the DOM APIs:
+ * nothing disconnects it a second time, so who keeps it aside calls it once it forgets it (`withKeepAlive()` of
+ * `@xaendar/router`, getting the same symbol from `Symbol.for`, without importing core).
+ *
+ * N.B. A key of the global symbol registry, which `@xaendar/router` reads: never change it.
+ */
+export const _DISCARD_KEY: unique symbol = Symbol.for('xaendar.discard');
+/**
  * The key marking an event replayed once the content it was recorded on is hydrated (see `replayEvents`): dispatched
  * with its default action prevented, since the browser performed the one of the event recorded, it tells a listener
  * that the prevention is the replay's, not another listener's. `@@routerLink` of `@xaendar/router-directives` reads it,

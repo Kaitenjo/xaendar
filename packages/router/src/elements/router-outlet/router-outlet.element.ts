@@ -1,5 +1,5 @@
 import { inject } from '@xaendar/di';
-import { ANCHOR, ELEMENTS, ErrorView, PENDING, PROVIDE, RELOADS, Router, SWAP, VIEWS } from '../../models/router/router.model';
+import { ANCHOR, ELEMENTS, ErrorView, PENDING, PROVIDE, RELOADS, Router, SWAP, SWEEP, VIEWS } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 
 /**
@@ -185,6 +185,8 @@ export class RouterOutlet extends HTMLElement {
     if (record && !(record instanceof ErrorView) && this._router![ELEMENTS].get(record) === this.firstElementChild) {
       this._router![ELEMENTS].delete(record);
     }
+
+    this._router![SWEEP]?.();
   }
 
   /**

@@ -9,7 +9,7 @@ import { rememberScroll } from '../../utils/remember-scroll/remember-scroll.util
  * Without a class (`null` or `undefined`, as a class loaded lazily before its module arrives), it creates nothing.
  *
  * With `keepAlive`, the component left when the class changes is kept out of the document with its state instead, one for
- * each class, and shown again when its class comes back: it runs `onDisconnect` and `onConnect` rather than `onDestroy`.
+ * each class, and shown again when its class comes back: it runs `onDisconnect` and `onConnect`, and `onDestroy` only once it is kept no longer.
  *
  * @template T - The component to create.
  */
@@ -30,8 +30,7 @@ export class ComponentOutlet<T extends CustomElement> extends CustomDirective {
   public accessor options!: InputSignal<CreateComponentOptionsWithOptionalTarget<T> | undefined>;
   /**
    * Whether the component left when the class changes is kept, to be shown again when its class comes back: `false` by
-   * default. The components kept are forgotten when the options change, once it is `false` and with the directive,
-   * without running their `onDestroy`: what a component opens out of itself is closed in its `onDisconnect`.
+   * default. The components kept are destroyed when the options change, once it is `false` and with the directive.
    */
   @Property<InputSignal<boolean>>(false)
   public accessor keepAlive!: InputSignal<boolean>;
