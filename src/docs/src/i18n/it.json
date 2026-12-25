@@ -188,7 +188,8 @@
       "reference/changelog": "Changelog",
       "reference/coming-from-angular": "Arrivando da Angular",
       "tools/internationalization": "Internazionalizzazione",
-      "tools/devtools": "Devtools"
+      "tools/devtools": "Devtools",
+      "tools/eslint": "ESLint"
     }
   },
   "pages": {
@@ -3428,8 +3429,8 @@
             "body": "Cambiare una dipendenza e riportarla al valore precedente nello stesso blocco programma comunque un’esecuzione, come mostra il pulsante “a++, a--”. Gli effetti devono essere idempotenti."
           },
           "callout3": {
-            "heading": "Scrivere un signal letto dall’effetto crea un ciclo infinito",
-            "p1": "Scrivere signal dentro un effetto è permesso, ma scriverne uno che l’effetto legge programma ogni volta una nuova esecuzione: la coda dei microtask non si svuota mai e la pagina si blocca. <code>update()</code> legge senza tracciare, quindi è sicuro per i signal che l’effetto non legge altrimenti."
+            "heading": "Un effetto non riparte per le proprie scritture",
+            "p1": "Scrivere signal dentro un effetto è permesso. Quando ne scrive uno che legge, la sua scrittura non lo fa ripartire, mentre lo fa ogni altra scrittura di quel signal: <code>total.set(total() + 1)</code> aggiunge una volta in più ogni volta che qualcun altro cambia <code>total</code>. <code>update()</code> legge il valore precedente senza dipenderne. Due effetti che scrivono ciascuno il signal letto dall’altro, ogni volta con un valore nuovo, non si fermano mai: la pagina si blocca."
           }
         },
         "summary": {
@@ -6062,6 +6063,32 @@
             "heading": "Pagine molto grandi",
             "body": "L’albero mostra i primi elementi di una pagina e dice quanti ne restano fuori. Anche la registrazione tiene solo gli ultimi aggiornamenti."
           }
+        }
+      },
+      "eslint": {
+        "eyebrow": "Strumenti",
+        "title": "ESLint",
+        "lead": "<code>@xaendar/eslint-plugin</code> trova nel codice TypeScript gli errori con signal, effetti e HTML che il compilatore accetta, e che si vedono solo come una pagina che non si aggiorna.",
+        "setup": {
+          "title": "Configurazione",
+          "p1": "Installa ESLint e il plugin, poi attiva le sue regole in <code>eslint.config.js</code>. La configurazione include il parser di TypeScript e legge i tipi dal <code>tsconfig.json</code> di ogni file, perché le regole riconoscono un signal dal suo tipo. Nulla del plugin arriva nell’applicazione.",
+          "p2": "Con le regole di altri, metti la configurazione dopo le loro, e cambia la gravità di una regola in un blocco successivo. Una riga che va bene così com’è prende <code>// eslint-disable-next-line @xaendar/no-unsafe-html</code>, con il motivo.",
+          "callout": {
+            "heading": "I template li controlla la build",
+            "body": "ESLint non legge i template. Lì <code>xd build</code>, <code>xd start</code> e l’editor segnalano i signal senza la chiamata, i listener che non fanno nulla, il <code>{ }</code> accanto a un testo in un attributo e le righe con un campo che hanno come chiave l’indice: vedi <a href=\"/it/reference/errors\">Messaggi di errore</a>."
+          }
+        },
+        "rules": {
+          "title": "Regole",
+          "p1": "La configurazione consigliata attiva ogni regola come errore.",
+          "noSignalMutation": "Il valore di un signal cambiato sul posto: un metodo come <code>push</code>, <code>sort</code> o <code>Map.set</code>, una proprietà assegnata, anche attraverso una costante che contiene il valore o nella funzione data a <code>update()</code>. Il signal contiene ancora lo stesso oggetto, quindi nulla di ciò che lo legge viene aggiornato. Un elemento, l’istanza di una classe e un oggetto con metodi sono esclusi: hanno uno stato proprio.",
+          "noReadAfterAwait": "Un signal letto dopo un <code>await</code> in un effetto, in un <code>computed</code>, nella sorgente di un <code>watch</code> o nei parametri di una <code>resource</code>: a quel punto il tracciamento è finito, e i suoi cambiamenti non fanno partire nulla. Un signal già letto prima dell’<code>await</code> può essere riletto. Per caricare dati, una <code>resource</code> scarta anche le risposte arrivate in ritardo.",
+          "noWriteInComputed": "Un signal scritto dalla funzione di un <code>computed</code>, dalla sorgente di un <code>watch</code> o dai parametri di una <code>resource</code>. Queste funzioni girano quando il loro valore viene letto, quindi la scrittura può arrivare tardi, più volte o mai.",
+          "noSelfWrite": "Un effetto che scrive un signal con un valore costruito da quello che legge. Dipende dal signal, quindi ogni altra scrittura gli fa aggiungere una volta in più, mentre la sua non lo fa ripartire. L’editor propone di scriverlo con <code>update()</code>. Riportare un signal nei suoi limiti, <code>page.set(Math.min(page(), last()))</code>, non viene segnalato: dà di nuovo lo stesso valore.",
+          "noReadInField": "Un campo il cui valore legge un signal. Il valore viene calcolato una volta, quando l’oggetto viene creato: in un componente gli input non sono ancora arrivati. Quando al campo serve proprio il primo valore, <code>untracked(() =&gt; …)</code> lo dichiara.",
+          "noUncalledSignal": "Un signal senza la chiamata in una stringa, o in una condizione, dove è sempre vero. La regola aggiunge la chiamata con <code>--fix</code>. Nei template lo stesso controllo lo fa la build.",
+          "requireUntracked": "Un effetto che emette un evento, o crea un custom element con <code>document.createElement</code> o scrivendo HTML, fuori da <code>untracked</code>. I listener e il codice dell’elemento girano subito, dentro l’effetto, che dipenderebbe da ogni signal che leggono. <code>createComponent</code> gira già senza tracciamento, e non viene segnalato.",
+          "noUnsafeHtml": "Un testo che diventa HTML e che non è né una costante del codice né il risultato di una funzione il cui nome dice che lo ripulisce (<code>sanitizeHtml</code>, <code>DOMPurify.sanitize</code>): <code>innerHTML</code>, <code>outerHTML</code>, <code>srcdoc</code>, <code>insertAdjacentHTML</code> e simili, e <code>trustHtml()</code>."
         }
       }
     },

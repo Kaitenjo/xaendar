@@ -188,7 +188,8 @@
       "reference/changelog": "Changelog",
       "reference/coming-from-angular": "Coming from Angular",
       "tools/internationalization": "Internationalization",
-      "tools/devtools": "Devtools"
+      "tools/devtools": "Devtools",
+      "tools/eslint": "ESLint"
     }
   },
   "pages": {
@@ -3428,8 +3429,8 @@
             "body": "Changing a dependency and changing it back in the same block still schedules a run, as the “a++, a--” button shows. Effects must be idempotent."
           },
           "callout3": {
-            "heading": "Writing a signal the effect reads loops forever",
-            "p1": "Writing signals inside an effect is allowed, but writing one the effect also reads schedules a new run every time: the microtask queue never empties and the page freezes. <code>update()</code> reads without tracking, so it is safe for signals the effect does not otherwise read."
+            "heading": "An effect is not run again by its own writes",
+            "p1": "Writing signals inside an effect is allowed. When it writes one it also reads, its own write does not run it again, while any other write of that signal does: <code>total.set(total() + 1)</code> adds once more each time someone else changes <code>total</code>. <code>update()</code> reads the previous value without depending on it. Two effects writing each the signal the other reads, with a new value every time, never stop: the page freezes."
           }
         },
         "summary": {
@@ -6062,6 +6063,32 @@
             "heading": "Very large pages",
             "body": "The tree shows the first elements of a page and says how many are left out. The recording, too, keeps the last updates only."
           }
+        }
+      },
+      "eslint": {
+        "eyebrow": "Developer tools",
+        "title": "ESLint",
+        "lead": "<code>@xaendar/eslint-plugin</code> finds in the TypeScript code the mistakes with signals, effects and HTML that the compiler accepts, and that show only as a page that does not update.",
+        "setup": {
+          "title": "Setting it up",
+          "p1": "Install ESLint and the plugin, then turn on its rules in <code>eslint.config.js</code>. The configuration includes the parser of TypeScript and reads the types from the <code>tsconfig.json</code> of each file, since the rules recognize a signal by its type. Nothing of the plugin reaches the application.",
+          "p2": "With the rules of others, put the configuration after theirs, and change the severity of a rule in a block that follows. A line that is right as it is takes <code>// eslint-disable-next-line @xaendar/no-unsafe-html</code>, with the reason.",
+          "callout": {
+            "heading": "The templates are checked by the build",
+            "body": "ESLint does not read the templates. <code>xd build</code>, <code>xd start</code> and the editor report there the signals without their call, the listeners that do nothing, the <code>{ }</code> beside a text in an attribute and the rows with a field tracked by index: see <a href=\"/en/reference/errors\">Error messages</a>."
+          }
+        },
+        "rules": {
+          "title": "Rules",
+          "p1": "The recommended configuration turns on every rule as an error.",
+          "noSignalMutation": "The value of a signal changed in place: a method such as <code>push</code>, <code>sort</code> or <code>Map.set</code>, a property assigned, also through a constant holding the value or in the function given to <code>update()</code>. The signal still holds the same object, so nothing reading it is updated. An element, an instance of a class and an object with methods are left out: they have a state of their own.",
+          "noReadAfterAwait": "A signal read after an <code>await</code> in an effect, a <code>computed</code>, the source of a <code>watch</code> or the parameters of a <code>resource</code>: the tracking is over by then, and its changes run nothing. A signal already read before the <code>await</code> can be read again. To load data, a <code>resource</code> also drops the answers that come late.",
+          "noWriteInComputed": "A signal written by the function of a <code>computed</code>, by the source of a <code>watch</code> or by the parameters of a <code>resource</code>. These functions run when their value is read, so the write may come late, more than once or never.",
+          "noSelfWrite": "An effect writing a signal with a value built from the one it reads. It depends on the signal, so any other write makes it add once more, while its own does not run it again. The editor offers to write it with <code>update()</code>. Bringing a signal back into its limits, <code>page.set(Math.min(page(), last()))</code>, is not reported: it gives the same value again.",
+          "noReadInField": "A field whose value reads a signal. The value is computed once, when the object is created: in a component the inputs have not been given yet. When the first value is what the field needs, <code>untracked(() =&gt; …)</code> says so.",
+          "noUncalledSignal": "A signal without its call in a string, or in a condition, where it is always true. The rule adds the call with <code>--fix</code>. In the templates the build does the same check.",
+          "requireUntracked": "An effect that dispatches an event, or creates a custom element with <code>document.createElement</code> or by writing HTML, outside <code>untracked</code>. The listeners and the code of the element run at once, inside the effect, which would depend on every signal they read. <code>createComponent</code> already runs untracked, and is not reported.",
+          "noUnsafeHtml": "A text that becomes HTML and is neither a constant of the code nor the result of a function whose name says it cleans it (<code>sanitizeHtml</code>, <code>DOMPurify.sanitize</code>): <code>innerHTML</code>, <code>outerHTML</code>, <code>srcdoc</code>, <code>insertAdjacentHTML</code> and the like, and <code>trustHtml()</code>."
         }
       }
     },

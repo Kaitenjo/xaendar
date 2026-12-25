@@ -1,0 +1,24 @@
+{
+  "name": "@xaendar/eslint-plugin",
+  "version": "1.5.2",
+  "type": "module",
+  "author": "Kaitenjo",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaitenjo/xaendar.git",
+    "directory": "packages/eslint-plugin"
+  },
+  "description": "ESLint rules for the mistakes with signals, effects and HTML that TypeScript accepts",
+  "xaendar": {
+    "target": "node"
+  },
+  "dependencies": {
+    "@typescript-eslint/parser": "^8.75.0",
+    "@typescript-eslint/utils": "^8.75.0"
+  },
+  "peerDependencies": {
+    "eslint": "^9.0.0 || ^10.0.0",
+    "typescript": "^6.0.3"
+  }
+}

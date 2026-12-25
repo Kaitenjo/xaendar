@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "eslint-plugin",
+    "claude-plugin"
+  ],
+  "en": "New package `@xaendar/eslint-plugin`: ESLint rules, with the types, for the mistakes TypeScript accepts. They report the value of a signal changed in place (`items().push(item)`), a signal read after an `await` in an effect, in the value of a field or without its call in a string, a signal written in a `computed` or by an effect with a value built from the one it reads, an event dispatched or a custom element created in an effect outside `untracked`, and HTML that is neither constant nor sanitized. `export default [xaendar.configs.recommended]` in `eslint.config.js` turns them all on.",
+  "it": "Nuovo pacchetto `@xaendar/eslint-plugin`: regole di ESLint, con i tipi, per gli errori che TypeScript accetta. Segnalano il valore di un signal cambiato sul posto (`items().push(item)`), un signal letto dopo un `await` in un effetto, nel valore di un campo o senza la chiamata in una stringa, un signal scritto in un `computed` o da un effetto con un valore costruito da quello che legge, un evento emesso o un custom element creato in un effetto fuori da `untracked`, e l’HTML che non è né costante né ripulito. `export default [xaendar.configs.recommended]` in `eslint.config.js` le attiva tutte."
+}

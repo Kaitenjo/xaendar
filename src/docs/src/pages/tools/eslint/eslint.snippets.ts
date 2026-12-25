@@ -1,0 +1,169 @@
+import type { SourceFile } from '../../../core/sources/source-files.utils';
+
+/**
+ * The snippet `eslint.config.js`, shown by the page tools/eslint.
+ */
+export const CONFIG: SourceFile = {
+  name: 'eslint.config.js',
+  lang: 'ts',
+  code: `import xaendar from '@xaendar/eslint-plugin';
+
+export default [xaendar.configs.recommended];`
+};
+
+/**
+ * The snippet `eslint.config.js` with the rules of others, shown by the page tools/eslint.
+ */
+export const CONFIG_WITH_OTHERS: SourceFile = {
+  name: 'eslint.config.js',
+  lang: 'ts',
+  code: `import js from '@eslint/js';
+import xaendar from '@xaendar/eslint-plugin';
+import { defineConfig } from 'eslint/config';
+import tseslint from 'typescript-eslint';
+
+export default defineConfig(
+  { ignores: ['dist/'] },
+  js.configs.recommended,
+  tseslint.configs.recommended,
+  xaendar.configs.recommended,
+  {
+    files: ['**/*.ts'],
+    rules: { '@xaendar/no-unsafe-html': 'warn' }
+  }
+);`
+};
+
+/**
+ * What the rule `no-signal-mutation` reports, and what to write, shown by the page tools/eslint.
+ */
+export const MUTATION: SourceFile = {
+  name: 'no-signal-mutation.ts',
+  lang: 'ts',
+  code: `private readonly _items = signal<string[]>([]);
+
+public add(item: string): void {
+  // ✗ the signal holds the same array: nothing is updated
+  this._items().push(item);
+  this._items.update(items => {
+    items.push(item);
+    return items;
+  });
+
+  // ✓ a new array
+  this._items.update(items => [...items, item]);
+}`
+};
+
+/**
+ * What the rule `no-read-after-await` reports, and what to write, shown by the page tools/eslint.
+ */
+export const AFTER_AWAIT: SourceFile = {
+  name: 'no-read-after-await.ts',
+  lang: 'ts',
+  code: `// ✗ a change of the language does not load again
+this.effect(async () => {
+  const user = await loadUser(this.userId());
+  this._greeting.set(greet(user, this.language()));
+});
+
+// ✓ read first
+this.effect(async () => {
+  const language = this.language();
+  const user = await loadUser(this.userId());
+  this._greeting.set(greet(user, language));
+});`
+};
+
+/**
+ * What the rule `no-write-in-computed` reports, and what to write, shown by the page tools/eslint.
+ */
+export const WRITE_IN_COMPUTED: SourceFile = {
+  name: 'no-write-in-computed.ts',
+  lang: 'ts',
+  code: `// ✗ counts how many times the value is computed, not the changes
+public readonly total = computed(() => {
+  this._changes.update(changes => changes + 1);
+  return this.price() * this.quantity();
+});
+
+// ✓ an effect acts, a computed only gives a value
+public readonly total = computed(() => this.price() * this.quantity());`
+};
+
+/**
+ * What the rule `no-self-write` reports, and what to write, shown by the page tools/eslint.
+ */
+export const SELF_WRITE: SourceFile = {
+  name: 'no-self-write.ts',
+  lang: 'ts',
+  code: `// ✗ whoever writes _visits makes the effect add one more
+this.effect(() => {
+  this.page();
+  this._visits.set(this._visits() + 1);
+});
+
+// ✓ update() reads the previous value without depending on it
+this.effect(() => {
+  this.page();
+  this._visits.update(visits => visits + 1);
+});`
+};
+
+/**
+ * What the rule `no-read-in-field` reports, and what to write, shown by the page tools/eslint.
+ */
+export const READ_IN_FIELD: SourceFile = {
+  name: 'no-read-in-field.ts',
+  lang: 'ts',
+  code: `@Property(0)
+public accessor price!: InputSignal<number>;
+
+// ✗ computed once, while the input still has its default value
+public readonly double = this.price() * 2;
+
+// ✓ follows the input
+public readonly double = computed(() => this.price() * 2);`
+};
+
+/**
+ * What the rule `no-uncalled-signal` reports, and what to write, shown by the page tools/eslint.
+ */
+export const UNCALLED: SourceFile = {
+  name: 'no-uncalled-signal.ts',
+  lang: 'ts',
+  code: `// ✗ writes the code of a function
+document.title = \`\${this.title} – Shop\`;
+
+// ✓
+document.title = \`\${this.title()} – Shop\`;`
+};
+
+/**
+ * What the rule `require-untracked` reports, and what to write, shown by the page tools/eslint.
+ */
+export const UNTRACKED: SourceFile = {
+  name: 'require-untracked.ts',
+  lang: 'ts',
+  code: `// ✗ the signals read by the listeners would run the effect again
+this.effect(() => this.moved.dispatch(this.position()));
+
+// ✓ read first, then dispatch
+this.effect(() => {
+  const position = this.position();
+  untracked(() => this.moved.dispatch(position));
+});`
+};
+
+/**
+ * What the rule `no-unsafe-html` reports, and what to write, shown by the page tools/eslint.
+ */
+export const UNSAFE_HTML: SourceFile = {
+  name: 'no-unsafe-html.ts',
+  lang: 'ts',
+  code: `// ✗ a comment can hold a script
+element.innerHTML = comment.text;
+
+// ✓ sanitized, or written by the template with @@innerHtml
+element.innerHTML = sanitizeHtml(comment.text);`
+};

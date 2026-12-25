@@ -61,6 +61,8 @@
     "@types/less": "^3.0.8",
     "@types/node": "^26.6.12",
     "@types/vscode": "^1.150.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "@typescript-eslint/utils": "^8.75.0",
     "@vitest/coverage-v8": "^5.1.2",
     "@vscode/vsce": "4.1.1",
     "depcheck": "^1.4.7",

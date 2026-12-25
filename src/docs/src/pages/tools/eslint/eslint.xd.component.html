@@ -1,0 +1,77 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+@import { AFTER_AWAIT, CONFIG, CONFIG_WITH_OTHERS, MUTATION, READ_IN_FIELD, SELF_WRITE, UNCALLED, UNSAFE_HTML, UNTRACKED, WRITE_IN_COMPUTED } from './eslint.snippets.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.tools.eslint.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.tools.eslint.title') }
+</h1>
+<p @@htmlTranslation(key="pages.tools.eslint.lead") class="lead" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.eslint.setup.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.eslint.setup.p1") />
+<docs-code snippet="tools/eslint-install.sh" />
+<docs-code snippet="{CONFIG}" />
+<p @@htmlTranslation(key="pages.tools.eslint.setup.p2") />
+<docs-code snippet="{CONFIG_WITH_OTHERS}" />
+<docs-callout @@htmlTranslation(key="pages.tools.eslint.setup.callout.body") kind="note"
+  heading="{i18n.translations().pages.tools.eslint.setup.callout.heading}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.eslint.rules.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.eslint.rules.p1") />
+
+<h3 id="no-signal-mutation">
+  <code>no-signal-mutation</code>
+</h3>
+<p @@htmlTranslation(key="pages.tools.eslint.rules.noSignalMutation") />
+<docs-code snippet="{MUTATION}" />
+
+<h3 id="no-read-after-await">
+  <code>no-read-after-await</code>
+</h3>
+<p @@htmlTranslation(key="pages.tools.eslint.rules.noReadAfterAwait") />
+<docs-code snippet="{AFTER_AWAIT}" />
+
+<h3 id="no-write-in-computed">
+  <code>no-write-in-computed</code>
+</h3>
+<p @@htmlTranslation(key="pages.tools.eslint.rules.noWriteInComputed") />
+<docs-code snippet="{WRITE_IN_COMPUTED}" />
+
+<h3 id="no-self-write">
+  <code>no-self-write</code>
+</h3>
+<p @@htmlTranslation(key="pages.tools.eslint.rules.noSelfWrite") />
+<docs-code snippet="{SELF_WRITE}" />
+
+<h3 id="no-read-in-field">
+  <code>no-read-in-field</code>
+</h3>
+<p @@htmlTranslation(key="pages.tools.eslint.rules.noReadInField") />
+<docs-code snippet="{READ_IN_FIELD}" />
+
+<h3 id="no-uncalled-signal">
+  <code>no-uncalled-signal</code>
+</h3>
+<p @@htmlTranslation(key="pages.tools.eslint.rules.noUncalledSignal") />
+<docs-code snippet="{UNCALLED}" />
+
+<h3 id="require-untracked">
+  <code>require-untracked</code>
+</h3>
+<p @@htmlTranslation(key="pages.tools.eslint.rules.requireUntracked") />
+<docs-code snippet="{UNTRACKED}" />
+
+<h3 id="no-unsafe-html">
+  <code>no-unsafe-html</code>
+</h3>
+<p @@htmlTranslation(key="pages.tools.eslint.rules.noUnsafeHtml") />
+<docs-code snippet="{UNSAFE_HTML}" />

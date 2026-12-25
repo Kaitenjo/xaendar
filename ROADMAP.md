@@ -47,7 +47,7 @@ destroys).
 | 13 | [Keep-alive of views](#13-keep-alive-of-views) | Vue (`<KeepAlive>`), Angular (`RouteReuseStrategy`), React (`<Activity>`) | P3 | ☐ |
 | 14 | [Server functions and full-stack meta-framework](#14-server-functions-and-full-stack-meta-framework) | React (Server Functions, Next.js), Vue (Nuxt), Angular (Analog), Lit/Stencil (none) | P3 | ☐ |
 | 15 | [`xd update`](#15-xd-update) | Angular (`ng update` schematics), Stencil | P2 | ☑ |
-| 16 | [Lint rules](#16-lint-rules) | Angular (`angular-eslint`), React (hooks, compiler), Vue (`eslint-plugin-vue`), Lit (`eslint-plugin-lit`) | P2 | ☐ |
+| 16 | [Lint rules](#16-lint-rules) | Angular (`angular-eslint`), React (hooks, compiler), Vue (`eslint-plugin-vue`), Lit (`eslint-plugin-lit`) | P2 | ☑ |
 | 17 | [Storybook and documentation tooling](#17-storybook-and-documentation-tooling) | every peer (Storybook framework packages) | P3 | ☐ |
 | 18 | [PWA and service worker](#18-pwa-and-service-worker) | Angular (`@angular/service-worker`), Vue/React (through Vite PWA) | P3 | ☐ |
 | 19 | [UI component library](#19-ui-component-library) | Angular Material, FAST (Fluent UI), Stencil (Ionic), Lit (Material Web, Shoelace/Web Awesome) | P3 | ☐ |
@@ -775,8 +775,16 @@ version and installs them with its package manager.
 
 ## 16. Lint rules
 
-**Missing.** `@xaendar/eslint-plugin`: signals read outside reactive contexts, effects writing their own sources,
-`@for` without `track`, missing `untracked`, unsafe `innerHTML`, template rules the compiler does not already report.
+**Done**, in two places:
+
+- The templates, in the compiler and the language service, so that the build and the editor report them without ESLint:
+  a signal or a function left without its call (error), a `{ }` beside a text in an attribute, a listener only reading a
+  signal, `track $index` on rows with a field (warnings).
+- The TypeScript code, in `@xaendar/eslint-plugin`: `no-signal-mutation`, `no-read-after-await`, `no-write-in-computed`,
+  `no-self-write`, `no-read-in-field`, `no-uncalled-signal`, `require-untracked`, `no-unsafe-html`.
+
+Left out on purpose: `@for` without `track` (it tracks the item itself), an effect bringing a signal it reads back into
+its limits, ESLint in the projects of `xd new`. Still missing: accessibility rules for the templates, an item of its own.
 
 ## 17. Storybook and documentation tooling
 

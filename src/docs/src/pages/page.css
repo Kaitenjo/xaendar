@@ -377,3 +377,8 @@ button.button {
     width: auto;
   }
 }
+
+/* Below the header, which stays over the page, when a link leads to the heading */
+[id] {
+  scroll-margin-top: 80px;
+}

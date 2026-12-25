@@ -77,6 +77,7 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `devtools` | browser; panel built by the CLI | types; peer core, optional peer di (types only) | the devtools `xd start` adds to the page: the agent reading the application and the panel, an application in a frame, which is the folder of the browser extension too |
 | `build-tools` | node | common, compiler, devtools (served), language-core, ssr-compiler, types | Vite plugin, `buildLibrary` |
 | `cli` | node | build-tools, common, compiler, language-core; peer internals; optional peer i18n (type-only, loaded at run time from the project) | the `xd` CLI |
+| `eslint-plugin` | node | — | ESLint rules, with types, for the mistakes with signals, effects and HTML TypeScript accepts; the ones of the templates are in `compiler` and `language-core` |
 | `vscode-client` | extension | — | VS Code extension, launches `language-server` |
 
 ### Rendering on the server

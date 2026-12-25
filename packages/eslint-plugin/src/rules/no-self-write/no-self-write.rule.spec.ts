@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { lint } from '../../testing/lint.testing';
+
+/**
+ * Gives the code the rule reports.
+ *
+ * @param code - The code linted.
+ * @returns The pieces of code, in order.
+ */
+const report = (code: string): readonly string[] => lint('no-self-write', code).messages.map(([text]) => text);
+
+describe('no-self-write', () => {
+  it.each<[code: string, reported: readonly string[]]>([
+    ['effect(() => a.set(a() + 1));', ['a.set(a() + 1)']],
+    ['effect(() => a.set((a() - 1) * 2));', ['a.set((a() - 1) * 2)']],
+    ['effect(() => { if (a() > 9) { a.set(a() - 1); } });', ['a.set(a() - 1)']],
+    ['effect(() => on.set(!on()));', ['on.set(!on())']],
+    ['effect(() => list.set([...list(), 1]));', ['list.set([...list(), 1])']],
+    ['effect(() => user.set({ ...user(), n: user().n + 1 }));', ['user.set({ ...user(), n: user().n + 1 })']],
+    ['effect(() => name.set(`${name()}!`));', ['name.set(`${name()}!`)']],
+    ['class Panel extends CustomElement { public n = signal(0); constructor() { super(); this.effect(() => this.n.set(this.n()! + 1)); } }', ['this.n.set(this.n()! + 1)']],
+    ['class Mark extends CustomDirective<HTMLElement> { public onInit() { this.effect(() => a.set(a() + 1)); } }', ['a.set(a() + 1)']],
+    ['const owner = {} as EffectOwner; owner.effect(() => a.set(-a()));', ['a.set(-a())']],
+    ['run(() => a.set(a() + 1));', ['a.set(a() + 1)']],
+    ['import { \'effect\' as quoted } from \'@xaendar/reactivity\'; quoted(() => a.set(a() + 1));', ['a.set(a() + 1)']]
+  ])('reports a value built from the one the effect reads: %s', (code, reported) => {
+    expect(report('const a = signal(1), on = signal(true), list = signal<number[]>([]), user = signal({ n: 1 }), name = signal(\'\'); ' + code)).toEqual(reported);
+  });
+
+  it.each<[code: string, reported: readonly string[]]>([
+    ['effect(() => { if (a() > 9) { a.set(9); } });', []],
+    ['effect(() => a.set(Math.min(a(), 9)));', []],
+    ['effect(() => a.set(b() + 1));', []],
+    ['effect(() => untracked(() => a.set(a() + 1)));', []],
+    ['effect(() => a.update(value => value + 1));', []],
+    ['effect(() => rows[one].set(rows[one]() + 1));', []],
+    ['effect(() => list.set([, 1]));', []],
+    ['const find = () => a; effect(() => find().set(find()() + 1));', []],
+    ['effect(() => (a.set as () => void)());', []],
+    ['const other = { effect: (fn: () => void) => fn() }; other.effect(() => a.set(a() + 1));', []],
+    ['const other = { on: (fn: () => void) => fn() }; other.on(() => a.set(a() + 1));', []],
+    ['const local = (fn: () => void) => fn(); local(() => a.set(a() + 1));', []],
+    ['effect(() => new Map([[1, 2]]).set(1, 2));', []]
+  ])('leaves out what gives the same value again, and what does not depend on the signal: %s', (code, reported) => {
+    expect(report('const a = signal(1), b = signal(1), list = signal<unknown[]>([]), rows = [a], user = signal({ n: 1 }), one = 1; ' + code)).toEqual(reported);
+  });
+
+  it('suggests update(), which reads the previous value', () => {
+    expect(lint('no-self-write', 'const a = signal(1); effect(() => a.set(a() * a()));').suggestions).toEqual(['const a = signal(1); effect(() => a.update(previous => previous * previous));']);
+    expect(lint('no-self-write', 'const user = signal({ n: 1 }); effect(() => user.set({ ...user(), n: 2 }));').suggestions)
+      .toEqual(['const user = signal({ n: 1 }); effect(() => user.update(previous => ({ ...previous, n: 2 })));']);
+  });
+});

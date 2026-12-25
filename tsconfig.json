@@ -31,6 +31,7 @@
       "@xaendar/di/devtools": ["./packages/di/src/devtools/index"],
       "@xaendar/directives": ["./packages/directives/src/public-api"],
       "@xaendar/directives/testing": ["./packages/directives/src/testing/index"],
+      "@xaendar/eslint-plugin": ["./packages/eslint-plugin/src/public-api"],
       "@xaendar/forms": ["./packages/forms/src/public-api"],
       "@xaendar/forms/testing": ["./packages/forms/src/testing/index"],
       "@xaendar/http": ["./packages/http/src/public-api"],
