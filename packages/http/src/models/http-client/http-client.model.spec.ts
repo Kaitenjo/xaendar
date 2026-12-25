@@ -147,6 +147,7 @@ describe('HttpClient in the browser', () => {
     expect(response.ok).toBe(true);
     expect(credentialed).toBe(false);
     expect(fetched[0].url).toBe('https://shop.example/api');
+    expect(await client.json('api')).toEqual({ ok: true });
     client[Symbol.dispose]();
   });
 });
@@ -306,5 +307,36 @@ describe('HttpClient on the server', () => {
     await alone.fetch('c');
     alone[Symbol.dispose]();
     expect(fetched[2].signal.aborted).toBe(true);
+  });
+
+  it('never settles the requests the end of the page aborts, whose rejection nobody handles would stop the server', async () => {
+    answer = request => new Promise((_, reject) => {
+      request.signal.addEventListener('abort', () => reject(request.signal.reason));
+    });
+    const page = new AbortController();
+    const settled = vi.fn();
+    for (const [signal, end] of [[page.signal, () => page.abort()], [undefined, (client: HttpClient) => client[Symbol.dispose]()]] as const) {
+      const client = await clientOf({ [PAGE]: pageOf({ signal }) }, withServerOrigin('http://internal:8080'));
+      for (const request of [client.fetch('a'), client.json('b'), client.text('c')]) {
+        request.then(settled, settled);
+      }
+
+      await vi.waitFor(() => expect(fetched.splice(0)).toHaveLength(3));
+      end(client);
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+
+    expect(settled).not.toHaveBeenCalled();
+  });
+
+  it('rejects the request its own signal aborts, or the server refuses, while the page goes on', async () => {
+    answer = request => new Promise((_, reject) => {
+      request.signal.addEventListener('abort', () => reject(request.signal.reason));
+    });
+    const client = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://internal:8080'));
+    await expect(client.json('a', AbortSignal.timeout(1))).rejects.toThrow('timeout');
+    const alone = await clientOf({ }, withServerOrigin('http://internal:8080'));
+    answer = () => new Response('', { status: 500 });
+    await expect(alone.text('https://api.example/a')).rejects.toMatchObject({ status: 500 });
   });
 });

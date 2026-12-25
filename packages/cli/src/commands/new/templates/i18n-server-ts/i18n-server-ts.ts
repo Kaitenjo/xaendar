@@ -67,21 +67,34 @@ const CONTENT_TYPES: Record<string, string> = {
  */
 const WORKER = \`
 const { parentPort, workerData } = require('node:worker_threads');
+// A rejection nothing handles would stop the worker, and every page it renders
+process.on('unhandledRejection', error => console.error(error));
+const running = new Map();
 const ready = Promise.all([import(workerData.common), import(workerData.entry)]).then(([{ toPageRequest }, { render }]) => {
   if (!render) {
     throw new Error(workerData.name + ' does not export render(url): export the function rendering a page on the server from src/entry-server.ts');
   }
 
-  return (url, headers) => render(url, toPageRequest(url, headers));
+  return (url, headers, signal) => render(url, toPageRequest(url, headers, undefined, signal));
 });
 ready.catch(() => undefined);
 parentPort.on('message', async ({ id, url, headers }) => {
+  if (!url) {
+    // The visitor of the page left
+    running.get(id)?.abort();
+    return;
+  }
+
+  const left = new AbortController();
+  running.set(id, left);
   try {
-    const page = await (await ready)(url, headers);
+    const page = await (await ready)(url, headers, left.signal);
     // The parts following a page go through a stream the server reads
     parentPort.postMessage({ id, page }, page.stream ? [page.stream] : []);
   } catch (error) {
     parentPort.postMessage({ id, error: error instanceof Error ? error.stack ?? error.message : String(error) });
+  } finally {
+    running.delete(id);
   }
 });
 \`;
@@ -133,7 +146,7 @@ type Site = {
   /**
    * Renders a page in the worker of its entry.
    */
-  render: (url: string, headers: IncomingHttpHeaders) => Promise<string | RenderedPage>
+  render: (url: string, headers: IncomingHttpHeaders, left: AbortSignal) => Promise<string | RenderedPage>
 };
 
 const manifest: LocaleManifest = JSON.parse(await readFile(join(DIST, 'i18n.json'), 'utf-8'));
@@ -147,7 +160,7 @@ const port = Number(process.env.PORT ?? 3000);
  *
  * @param entry - The absolute path of the entry built for the server.
  * @param name - What the entry is called in the messages of the worker.
- * @returns The function rendering the page of a URL for the headers of the request.
+ * @returns The function rendering the page of a URL for the headers of the request, until its signal aborts.
  */
 function createRenderer(entry: string, name: string): Site['render'] {
   let worker: Worker | undefined;
@@ -165,7 +178,7 @@ function createRenderer(entry: string, name: string): Site['render'] {
     pending.clear();
   };
 
-  return (url, headers) => {
+  return (url, headers, left) => {
     if (!worker) {
       const started = new Worker(WORKER, { eval: true, workerData: { common: import.meta.resolve('@xaendar/common'), entry: pathToFileURL(entry).href, name } });
       started.on('message', ({ id, page, error }: { id: number, page?: string | RenderedPage, error?: string }) => {
@@ -180,7 +193,10 @@ function createRenderer(entry: string, name: string): Site['render'] {
 
     const waiting = Promise.withResolvers<string | RenderedPage>();
     pending.set(++last, waiting);
-    worker.postMessage({ id: last, url, headers });
+    const id = last;
+    const rendering = worker;
+    rendering.postMessage({ id, url, headers });
+    left.addEventListener('abort', () => pending.has(id) && rendering.postMessage({ id }), { once: true });
     return waiting.promise;
   };
 }
@@ -351,13 +367,22 @@ function answerPage(response: ServerResponse, template: string, page: RenderedPa
       return;
     }
 
-    // The status refused left its reason phrase on the response, which the 500 would be sent with
+    // The status refused left its reason phrase on the response, and the headers before the refused one, which the 500 would be sent with
     response.statusMessage = '';
+    response.getHeaderNames().forEach(name => response.removeHeader(name));
     sendPage(response, template, { html: FALLBACK, status: 500 });
   }
 }
 
+/**
+ * Reports a rejection nothing handles, such as the one of a promise a component forgets, where Node would end the process:
+ * the page of one visitor never stops the server for the others.
+ */
+process.on('unhandledRejection', error => console.error(error));
+
 createServer(async (request, response) => {
+  // The browser reads a file as the type the server gives it, never as a script it looks like
+  response.setHeader('X-Content-Type-Options', 'nosniff');
   // The path with its query string, on the origin of any base it is resolved against
   const url = toSameOriginPath(request.url ?? '/');
   const { pathname, search } = new URL(url, 'http://localhost');
@@ -413,10 +438,19 @@ createServer(async (request, response) => {
     return;
   }
 
+  // The page of this visitor alone, which their cookies may change, unless its route gives another Cache-Control
+  response.setHeader('Cache-Control', 'private, no-cache');
+  // A visitor leaving aborts the page and its requests
+  const left = new AbortController();
+  response.once('close', () => left.abort());
   let page: RenderedPage;
   try {
-    page = toRenderedPage(await site.render(url, request.headers));
+    page = toRenderedPage(await site.render(url, request.headers, left.signal));
   } catch (error) {
+    if (left.signal.aborted) {
+      return;
+    }
+
     console.error(error);
     page = { html: FALLBACK, status: 500 };
   }

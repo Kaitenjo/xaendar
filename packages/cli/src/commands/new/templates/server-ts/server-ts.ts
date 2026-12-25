@@ -229,13 +229,22 @@ function answerPage(response: ServerResponse, page: RenderedPage, document?: str
       return;
     }
 
-    // The status refused left its reason phrase on the response, which the 500 would be sent with
+    // The status refused left its reason phrase on the response, and the headers before the refused one, which the 500 would be sent with
     response.statusMessage = '';
+    response.getHeaderNames().forEach(name => response.removeHeader(name));
     sendPage(response, { html: FALLBACK, status: 500 });
   }
 }
 
+/**
+ * Reports a rejection nothing handles, such as the one of a promise a component forgets, where Node would end the process:
+ * the page of one visitor never stops the server for the others.
+ */
+process.on('unhandledRejection', error => console.error(error));
+
 createServer(async (request, response) => {
+  // The browser reads a file as the type the server gives it, never as a script it looks like
+  response.setHeader('X-Content-Type-Options', 'nosniff');
   // The path with its query string, on the origin of any base it is resolved against
   const url = toSameOriginPath(request.url ?? '/');
   // A page xd prerender wrote, at the exact path and query string of its route
@@ -262,10 +271,19 @@ createServer(async (request, response) => {
     return;
   }
 
+  // The page of this visitor alone, which their cookies may change, unless its route gives another Cache-Control
+  response.setHeader('Cache-Control', 'private, no-cache');
+  // A visitor leaving aborts the page and its requests
+  const left = new AbortController();
+  response.once('close', () => left.abort());
   let page: RenderedPage;
   try {
-    page = toRenderedPage(await render(url, toPageRequest(url, request.headers)));
+    page = toRenderedPage(await render(url, toPageRequest(url, request.headers, undefined, left.signal)));
   } catch (error) {
+    if (left.signal.aborted) {
+      return;
+    }
+
     console.error(error);
     page = { html: FALLBACK, status: 500 };
   }

@@ -257,7 +257,7 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
     {
       name: 'toPageRequest',
       kind: 'function',
-      signature: 'function toPageRequest(url: string, headers: Readonly<Record<string, string | readonly string[] | undefined>>, secure?: boolean): Request',
+      signature: 'function toPageRequest(url: string, headers: Readonly<Record<string, string | readonly string[] | undefined>>, secure?: boolean, signal?: AbortSignal): Request',
       guides: ['tools/ssr/deployment']
     },
     {

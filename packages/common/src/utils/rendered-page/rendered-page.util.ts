@@ -197,6 +197,8 @@ export function toRenderedPage(value: string | RenderedPage): RenderedPage {
  * @param headers - The headers of the request, as `IncomingMessage.headers` of Node holds them.
  * @param secure - Whether the request came over TLS (`request.socket.encrypted` of Node), by default as its `:scheme`
  *   says.
+ * @param signal - Aborts the request once its visitor leaves, which `renderPage` then gives up on, with the requests of
+ *   the page.
  * @returns The request.
  *
  * @example
@@ -205,7 +207,7 @@ export function toRenderedPage(value: string | RenderedPage): RenderedPage {
  * const page = await render(url, toPageRequest(url, request.headers));
  * ```
  */
-export function toPageRequest(url: string, headers: Readonly<Record<string, string | readonly string[] | undefined>>, secure: boolean = headers[':scheme'] === 'https'): Request {
+export function toPageRequest(url: string, headers: Readonly<Record<string, string | readonly string[] | undefined>>, secure: boolean = headers[':scheme'] === 'https', signal?: AbortSignal): Request {
   const list = new Headers();
   for (const name of Object.keys(headers)) {
     const value = headers[name];
@@ -221,7 +223,7 @@ export function toPageRequest(url: string, headers: Readonly<Record<string, stri
   const authority = headers[':authority'];
   const scheme = secure ? 'https' : 'http';
   const origin = URL.parse(`${scheme}://${list.get('host') ?? (typeof authority === 'string' ? authority : '')}`)?.origin ?? `${scheme}://localhost`;
-  return new Request(new URL(url, origin), { headers: list });
+  return new Request(new URL(url, origin), { headers: list, signal });
 }
 
 /**

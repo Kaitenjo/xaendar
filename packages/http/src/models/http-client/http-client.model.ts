@@ -57,7 +57,7 @@ export type Sent = {
  * header of the request of the page is forwarded to the site (that origin, and `ssr.origin`, the one the browser loads
  * the page from) and, with `credentials: 'include'`, to the ones of `withForwardedCookies` only, as the browser sends
  * its cookies, never another header; the requests are aborted with the page, and once the page is over (the root of
- * its document disposed).
+ * its document disposed): their promises then never settle, as nothing is left to read them.
  *
  * @example
  * ```ts
@@ -101,7 +101,7 @@ export class HttpClient {
    * @returns A promise of the response, whatever its status; rejected when no response comes (the network, an abort).
    */
   public fetch(request: string | HttpRequest, signal?: AbortSignal): Promise<Response> {
-    return this[SEND](prepareRequest(request), signal).then(responseOf);
+    return this._whilePage(this[SEND](prepareRequest(request), signal).then(responseOf));
   }
 
   /**
@@ -113,8 +113,8 @@ export class HttpClient {
    * @returns A promise of the value, `undefined` for an empty body; rejected with an `HttpError` for a status out of
    *   200-299.
    */
-  public async json<Value = unknown>(request: string | HttpRequest, signal?: AbortSignal): Promise<Value> {
-    return await readJson(await this.fetch(request, signal)) as Value;
+  public json<Value = unknown>(request: string | HttpRequest, signal?: AbortSignal): Promise<Value> {
+    return this._whilePage(this.fetch(request, signal).then(readJson)) as Promise<Value>;
   }
 
   /**
@@ -124,8 +124,8 @@ export class HttpClient {
    * @param signal - Aborts the request.
    * @returns A promise of the text; rejected with an `HttpError` for a status out of 200-299.
    */
-  public async text(request: string | HttpRequest, signal?: AbortSignal): Promise<string> {
-    return readText(await this.fetch(request, signal));
+  public text(request: string | HttpRequest, signal?: AbortSignal): Promise<string> {
+    return this._whilePage(this.fetch(request, signal).then(readText));
   }
 
   /**
@@ -198,6 +198,32 @@ export class HttpClient {
 
     const response = await next(sent);
     return { response, credentialed };
+  }
+
+  /**
+   * Gives what a request answers, never settling once the page it belongs to is over on the server, which aborted it.
+   *
+   * N.B. Deliberate: rejected, the request a component makes without waiting for it (`onInit() { this.http.json(…).then(…) }`)
+   * would be an unhandled rejection, which ends the process of Node: any page answered before its request does, or left by
+   * its visitor, would stop the server for everyone.
+   *
+   * @template Value - The type of the answer.
+   * @param answer - The answer.
+   * @returns The answer, itself in the browser.
+   */
+  private _whilePage<Value>(answer: Promise<Value>): Promise<Value> {
+    if (!SERVER) {
+      return answer;
+    }
+
+    return answer.catch(error => {
+      const page = (this._document as unknown as { readonly [PAGE]?: ServerPage })[PAGE];
+      if (this._controller!.signal.aborted || page?.signal?.aborted) {
+        return new Promise<Value>(() => undefined);
+      }
+
+      throw error;
+    });
   }
 
   /**

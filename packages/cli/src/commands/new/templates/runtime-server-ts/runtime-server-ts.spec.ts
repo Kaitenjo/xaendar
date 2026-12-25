@@ -20,6 +20,18 @@ type FakeResponse = {
   body?: string | Buffer;
   headersSent: boolean;
   statusMessage: string;
+  /**
+   * The headers set before `writeHead`, which its own replace.
+   */
+  defaults: Record<string, string>;
+  /**
+   * Closes the response, as its visitor leaving does.
+   */
+  close?: () => void;
+  setHeader(name: string, value: string): void;
+  getHeaderNames(): string[];
+  removeHeader(name: string): void;
+  once(event: 'close', listener: () => void): void;
   writeHead(status: number, headers?: Record<string, string | string[]>): FakeResponse;
   end(body?: string | Buffer): void;
   destroy(): void;
@@ -36,6 +48,11 @@ type Render = (url: string, request: Request, options: { locale: string, base?: 
 type Send = (url: string, headers?: Record<string, string>, prepare?: (response: FakeResponse) => void) => Promise<FakeResponse>;
 
 /**
+ * Records what the servers listen to on their process.
+ */
+const PROCESS_ON = vi.fn();
+
+/**
  * Creates a response refusing a status out of range or a header holding a line break, as Node does.
  *
  * @returns The response.
@@ -44,6 +61,17 @@ function createResponse(): FakeResponse {
   const response: FakeResponse = {
     headersSent: false,
     statusMessage: '',
+    defaults: {},
+    setHeader(name, value) {
+      response.defaults[name] = value;
+    },
+    getHeaderNames: () => Object.keys(response.defaults),
+    removeHeader(name) {
+      delete response.defaults[name];
+    },
+    once(_event, listener) {
+      response.close = listener;
+    },
     writeHead(status, headers = {}) {
       if (status < 100 || status > 999) {
         throw new RangeError(`Invalid status code: ${status}`);
@@ -140,6 +168,7 @@ async function startServer(files: Record<string, string | Error>, entry: object 
     return entry;
   };
   const imports = {
+    process: { env: {}, on: PROCESS_ON },
     APP_DIR, readFile, importEntry,
     fillPageTemplate, getTextDirection, isRedirectPage, matchLocale, negotiateLocale, streamPageTemplate, toPageRequest, toRenderedPage, toSameOriginPath,
     Readable, pipeline,
@@ -203,6 +232,41 @@ afterEach(() => {
 });
 
 describe('runtimeServerTs()', () => {
+  it('aborts the page of a visitor leaving, answering and reporting nothing', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let leave: () => void;
+    render.mockImplementation(async (_url, request) => {
+      leave();
+      throw request.signal.reason;
+    });
+    const answer = await startServer(createPrefixed());
+    const response = await answer('/it/', {}, response => {
+      leave = () => response.close!();
+    });
+
+    expect(response.status).toBeUndefined();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('keeps running after a rejection nothing handles, reporting it', async () => {
+    PROCESS_ON.mockClear();
+    await startServer(createPrefixed());
+    const [event, report] = PROCESS_ON.mock.calls[0];
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    report('refused');
+
+    expect(event).toBe('unhandledRejection');
+    expect(error).toHaveBeenCalledWith('refused');
+    error.mockRestore();
+  });
+
+  it('keeps a rendered page out of the shared caches, and has the browser read every file as its type', async () => {
+    const answer = await startServer(createPrefixed());
+
+    expect((await answer('/it/')).defaults).toEqual({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-cache' });
+    expect((await answer('/assets/app.js')).defaults).toEqual({ 'X-Content-Type-Options': 'nosniff' });
+  });
+
   it('does not start without the languages, their templates or a render, nor with a prerendered.json it cannot read', async () => {
     await expect(startServer({})).rejects.toThrow('i18n.json');
     await expect(startServer({ 'dist/i18n.json': createPrefixed()['dist/i18n.json'] })).rejects.toThrow('index.html');

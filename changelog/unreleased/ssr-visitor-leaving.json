@@ -1,0 +1,10 @@
+{
+  "type": "feature",
+  "packages": [
+    "cli",
+    "common",
+    "ssr"
+  ],
+  "en": "The `server.ts` of `xd new --ssr` stops rendering a page, and aborts its requests, once its visitor leaves, instead of going on for up to ten seconds: `toPageRequest` takes a `signal`, and `renderPage` and `renderToStream` follow the one of the request. It also sends the rendered pages with `Cache-Control: private, no-cache`, unless a route gives its own, so that no proxy shows a user the page of another, and everything with `X-Content-Type-Options: nosniff`.",
+  "it": "Il `server.ts` di `xd new --ssr` smette di renderizzare una pagina, e annulla le sue richieste, quando il suo visitatore se ne va, invece di continuare fino a dieci secondi: `toPageRequest` accetta un `signal`, e `renderPage` e `renderToStream` seguono quello della richiesta. Inoltre invia le pagine renderizzate con `Cache-Control: private, no-cache`, a meno che una route dia il proprio, così nessun proxy mostra a un utente la pagina di un altro, e tutto con `X-Content-Type-Options: nosniff`."
+}

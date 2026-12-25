@@ -437,7 +437,55 @@ describe('renderToString', () => {
     });
   });
 
+  describe('the promise of an onInit', () => {
+    it('is not waited for, its rejection reported while the page is rendered and ignored once it is over', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const refused = new Error('refused');
+      const late = Promise.withResolvers<never>();
+      class RefusedDirective extends CustomDirective {
+        public async onInit(): Promise<void> {
+          throw refused;
+        }
+      }
+      _defineDirective('refused', RefusedDirective);
+      class RefusedElement extends CustomElement {
+        public onInit(): Promise<void> {
+          return late.promise;
+        }
+      }
+      customElements.define('refused-page', RefusedElement);
+      const waiting = Promise.withResolvers<boolean>();
+      class RefusedWaitDirective extends StructuralDirective {
+        public shouldRender(): Promise<boolean> {
+          return waiting.promise;
+        }
+      }
+      _defineDirective('refused-wait', RefusedWaitDirective);
+      _defineServerRender(RefusedElement, await compile('<p @@refused>a</p><b *refused-wait>c</b>', [], [], [imported('directive', 'refused', {}), imported('directive', 'refused-wait', {})]));
+
+      const html = renderToString(RefusedElement);
+      await vi.waitFor(() => expect(error.mock.calls).toEqual([[refused]]));
+      waiting.resolve(true);
+      expect(await html).toContain('<b>c</b>');
+      late.reject(new Error('late'));
+      await new Promise(resolve => setTimeout(resolve));
+
+      expect(error).toHaveBeenCalledOnce();
+      error.mockRestore();
+    });
+  });
+
   describe('signal', () => {
+    it('aborts with the one of the request too, which its visitor leaving aborts', async () => {
+      class LeftElement extends CustomElement { }
+      customElements.define('left-page', LeftElement);
+      _defineServerRender(LeftElement, await compile('<p>a</p>'));
+      const request = new Request('https://shop.example/', { signal: AbortSignal.abort(new Error('left')) });
+
+      await expect(ssr.renderPage(LeftElement, undefined, { request })).rejects.toThrow('left');
+      await expect(ssr.renderPage(LeftElement, undefined, { request, signal: AbortSignal.timeout(1000) })).rejects.toThrow('left');
+    });
+
     it('rejects with the reason of a signal aborted before the call, running no code of the component', async () => {
       const constructed = vi.fn();
       class AbortedElement extends CustomElement {
@@ -860,7 +908,7 @@ describe('renderToString', () => {
       try {
         const request = new Request('https://shop.example/shop/cart?step=2', { headers: { cookie: 'session=1' } });
         const page = await ssr.renderPage(GreetingElement, undefined, { url: '/cart?step=2', base: '/shop/', request, signal, state: { greeting: 'Hi' } });
-        expect(pages).toEqual([{ url: '/cart?step=2', base: '/shop/', signal, request }]);
+        expect(pages).toEqual([{ url: '/cart?step=2', base: '/shop/', signal: expect.any(AbortSignal), request }]);
         expect(page.headers).toEqual({ 'Cache-Control': 'no-store' });
         expect(page.status).toBe(302);
         expect(page.location).toBe('/shop/login');

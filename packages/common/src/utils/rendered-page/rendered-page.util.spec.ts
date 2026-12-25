@@ -24,6 +24,14 @@ describe('toPageRequest()', () => {
     expect([...request.headers.keys()]).toEqual(['cookie', 'host', 'x-forwarded-for']);
   });
 
+  it('aborts with the signal given, the one of a visitor leaving', () => {
+    const left = new AbortController();
+    const { signal } = toPageRequest('/a', {}, undefined, left.signal);
+    expect(signal.aborted).toBe(false);
+    left.abort();
+    expect(signal.aborted).toBe(true);
+  });
+
   it('reads a host as a host only, localhost for none or one that is none', () => {
     expect(toPageRequest('/a', {}).url).toBe('http://localhost/a');
     expect(toPageRequest('/a', { host: 'evil.example/path?x' }).url).toBe('http://evil.example/a');

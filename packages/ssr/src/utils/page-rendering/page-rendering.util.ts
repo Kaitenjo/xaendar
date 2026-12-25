@@ -55,7 +55,9 @@ export async function renderInPageLocale<Component extends CustomElement>(compon
 async function renderRequest<Component extends CustomElement>(component: Constructor<Component>, inputs: RenderInputs<Component> | undefined, options: RenderOptions | undefined, streamed: boolean, locale?: string): Promise<RenderedPage> {
   const state = options?.state;
   const nonce = options?.nonce;
-  const signal = options?.signal;
+  // The visitor leaving aborts the page too, when the server tells it (the signal toPageRequest gives the request)
+  const left = options?.request?.signal;
+  const signal = left && options.signal ? AbortSignal.any([options.signal, left]) : options?.signal ?? left;
   // An aborted request runs no code of the components
   signal?.throwIfAborted();
   // A bundle built for one locale (the `i18n` of `xaendar.json`) is served from its base and writes its language and direction

@@ -25,10 +25,27 @@ type FakeResponse = {
   body?: string | Buffer;
   headersSent: boolean;
   statusMessage: string;
+  /**
+   * The headers set before `writeHead`, which its own replace.
+   */
+  defaults: Record<string, string>;
+  /**
+   * Closes the response, as its visitor leaving does.
+   */
+  close?: () => void;
+  setHeader(name: string, value: string): void;
+  getHeaderNames(): string[];
+  removeHeader(name: string): void;
+  once(event: 'close', listener: () => void): void;
   writeHead(status: number, headers?: Record<string, string | string[]>): FakeResponse;
   end(body?: string | Buffer): void;
   destroy(): void;
 };
+
+/**
+ * Records what the servers listen to on their process.
+ */
+const PROCESS_ON = vi.fn();
 
 /**
  * Creates a response refusing a status out of range or a header holding a line break, as Node does.
@@ -39,6 +56,17 @@ function createResponse(): FakeResponse {
   const response: FakeResponse = {
     headersSent: false,
     statusMessage: '',
+    defaults: {},
+    setHeader(name, value) {
+      response.defaults[name] = value;
+    },
+    getHeaderNames: () => Object.keys(response.defaults),
+    removeHeader(name) {
+      delete response.defaults[name];
+    },
+    once(_event, listener) {
+      response.close = listener;
+    },
     writeHead(status, headers = {}) {
       if (status < 100 || status > 999) {
         throw new RangeError(`Invalid status code: ${status}`);
@@ -103,6 +131,11 @@ type Render = (locale: string, url: string, headers: Record<string, string>) => 
  */
 class FakeWorker {
   static instances: FakeWorker[] = [];
+  /**
+   * The pages whose visitor left, and what the server does while it renders one.
+   */
+  static left: number[] = [];
+  static leave: (() => void) | undefined;
   static render: Render = (locale, url) => `<p>${locale} ${url}</p>`;
   readonly handlers: Record<string, (value?: unknown) => void> = {};
   readonly locale: string;
@@ -117,8 +150,14 @@ class FakeWorker {
     return this;
   }
 
-  postMessage({ id, url, headers }: { id: number, url: string, headers: Record<string, string> }): void {
+  postMessage({ id, url, headers }: { id: number, url?: string, headers: Record<string, string> }): void {
+    if (!url) {
+      FakeWorker.left.push(id);
+      return;
+    }
+
     queueMicrotask(() => {
+      FakeWorker.leave?.();
       const page = FakeWorker.render(this.locale, url, headers);
       this.handlers['message']({ id, ...(page instanceof Error ? { error: page.message } : { page }) });
     });
@@ -157,6 +196,7 @@ async function startServer(files: Record<string, string | Error>, name = 'my-app
     return encoding ? content : Buffer.from(content);
   });
   const imports = {
+    process: { env: {}, on: PROCESS_ON },
     APP_DIR,
     resolveModule: (specifier: string) => `file:///modules/${specifier}.js`,
     readFile,
@@ -207,6 +247,45 @@ function createFiles(extra: Record<string, string | Error> = {}, manifest: objec
 }
 
 describe('i18nServerTs()', () => {
+  it('tells the worker of a visitor leaving while it renders the page, answering and reporting nothing', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { render } = FakeWorker;
+    FakeWorker.render = () => new Error('aborted');
+    const answer = await startServer(createFiles());
+    const response = await answer('/it/', {}, response => {
+      FakeWorker.leave = () => response.close!();
+    });
+    FakeWorker.leave = undefined;
+    FakeWorker.render = () => '<p></p>';
+    // The end of a page answered is not one its visitor left
+    (await answer('/it/')).close!();
+    FakeWorker.render = render;
+
+    expect(response.status).toBeUndefined();
+    expect(FakeWorker.left).toEqual([1]);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('keeps running after a rejection nothing handles, reporting it', async () => {
+    PROCESS_ON.mockClear();
+    await startServer(createFiles());
+    const [event, report] = PROCESS_ON.mock.calls[0];
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    report('refused');
+
+    expect(event).toBe('unhandledRejection');
+    expect(error).toHaveBeenCalledWith('refused');
+    error.mockRestore();
+  });
+
+  it('keeps a rendered page out of the shared caches, and has the browser read every file as its type', async () => {
+    const answer = await startServer(createFiles());
+
+    expect((await answer('/it/')).defaults).toEqual({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-cache' });
+    expect((await answer('/it/assets/app.js')).defaults).toEqual({ 'X-Content-Type-Options': 'nosniff' });
+  });
+
   it('leaves the server of a project without i18n as it is', () => {
     expect(serverTs('my-app-root')).not.toContain('negotiateLocale');
     expect(serverTs('my-app-root')).toContain('dist/client');
@@ -496,12 +575,13 @@ describe('i18nServerTs()', () => {
      *
      * @param entrySource - The source of the entry.
      * @param read - Reads the answer while the worker still runs.
+     * @param after - Sends the worker more messages after the request.
      * @returns What the worker answers to a request for `/it/`.
      */
-    async function run(entrySource: string, read = async (answer: { id: number, page?: unknown, error?: string }) => answer): Promise<{ id: number, page?: unknown, error?: string }> {
+    async function run(entrySource: string, read = async (answer: { id: number, page?: unknown, error?: string }) => answer, after?: (worker: Worker) => void): Promise<{ id: number, page?: unknown, error?: string }> {
       const dir = mkdtempSync(join(tmpdir(), 'xaendar-i18n-worker-'));
       try {
-        writeFileSync(join(dir, 'common.mjs'), 'export const toPageRequest = (url, headers) => ({ url, headers });');
+        writeFileSync(join(dir, 'common.mjs'), 'export const toPageRequest = (url, headers, _secure, signal) => ({ url, headers, signal, toJSON: () => ({ url, headers }) });');
         writeFileSync(join(dir, 'entry.mjs'), entrySource);
         const worker = new Worker(readWorkerCode(), {
           eval: true,
@@ -511,6 +591,7 @@ describe('i18nServerTs()', () => {
           worker.once('message', message => done(message));
           worker.once('error', fail);
           worker.postMessage({ id: 7, url: '/it/', headers: { a: 'b' } });
+          after?.(worker);
         }).then(read).finally(() => void worker.terminate());
       } finally {
         rmSync(dir, { recursive: true, force: true });
@@ -534,6 +615,15 @@ describe('i18nServerTs()', () => {
       });
 
       expect(parts).toEqual(['1', '2']);
+    });
+
+    it('aborts the page of a visitor leaving, whose other pages go on', async () => {
+      const answer = await run('export const render = (url, request) => new Promise((_, reject) => request.signal.addEventListener("abort", () => reject(new Error("left"))));', undefined, worker => {
+        worker.postMessage({ id: 8 });
+        worker.postMessage({ id: 7 });
+      });
+
+      expect(answer).toMatchObject({ id: 7, error: expect.stringContaining('left') });
     });
 
     it('answers the error of a page that fails, naming it', async () => {

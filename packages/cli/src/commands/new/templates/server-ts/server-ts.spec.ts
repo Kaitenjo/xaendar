@@ -67,10 +67,27 @@ type FakeResponse = {
   body?: string | Buffer;
   headersSent: boolean;
   statusMessage: string;
+  /**
+   * The headers set before `writeHead`, which its own replace.
+   */
+  defaults: Record<string, string>;
+  /**
+   * Closes the response, as its visitor leaving does.
+   */
+  close?: () => void;
+  setHeader(name: string, value: string): void;
+  getHeaderNames(): string[];
+  removeHeader(name: string): void;
+  once(event: 'close', listener: () => void): void;
   writeHead(status: number, headers?: Record<string, string | string[]>): FakeResponse;
   end(body?: string | Buffer): void;
   destroy(): void;
 };
+
+/**
+ * Records what the servers listen to on their process.
+ */
+const PROCESS_ON = vi.fn();
 
 /**
  * Creates a response refusing a status out of range or a header holding a line break, as Node does.
@@ -81,6 +98,17 @@ function createResponse(): FakeResponse {
   const response: FakeResponse = {
     headersSent: false,
     statusMessage: '',
+    defaults: {},
+    setHeader(name, value) {
+      response.defaults[name] = value;
+    },
+    getHeaderNames: () => Object.keys(response.defaults),
+    removeHeader(name) {
+      delete response.defaults[name];
+    },
+    once(_event, listener) {
+      response.close = listener;
+    },
     writeHead(status, headers = {}) {
       if (status < 100 || status > 999) {
         throw new RangeError(`Invalid status code: ${status}`);
@@ -147,7 +175,7 @@ function streamOf(...parts: (string | Error)[]): ReadableStream<string> {
 async function startServer(
   files: Record<string, string | Error>,
   render: (url: string, request?: Request) => Promise<string | RenderedPage> = async url => `<p>${url}</p>`
-): Promise<(url: string) => Promise<FakeResponse>> {
+): Promise<(url: string, prepare?: (response: FakeResponse) => void) => Promise<FakeResponse>> {
   const { outputText } = transpileModule(serverTs('my-app-root'), { compilerOptions: { target: ScriptTarget.ES2022, module: ModuleKind.ESNext } });
   // The module as the body of a function: its imports given as parameters, the handler returned rather than listening
   const body = outputText
@@ -171,6 +199,7 @@ async function startServer(
     return encoding ? content : Buffer.from(content);
   };
   const imports = {
+    process: { env: {}, on: PROCESS_ON },
     APP_DIR,
     APP_URL: pathToFileURL(join(APP_DIR, 'server.ts')).href,
     importEntry: async () => ({ render }),
@@ -193,8 +222,9 @@ async function startServer(
   };
   const AsyncFunction = (async () => undefined).constructor as new (...parameters: string[]) => (...values: unknown[]) => Promise<unknown>;
   const handler = await new AsyncFunction(...Object.keys(imports), body)(...Object.values(imports)) as (request: unknown, response: FakeResponse) => Promise<void>;
-  return async url => {
+  return async (url, prepare) => {
     const response = createResponse();
+    prepare?.(response);
     await handler({ url, headers: { host: 'localhost' } }, response);
     return response;
   };
@@ -211,6 +241,41 @@ function fileSystemError(code: string): Error {
 }
 
 describe('serverTs()', () => {
+  it('aborts the page of a visitor leaving, answering and reporting nothing', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let leave: () => void;
+    const answer = await startServer({ 'dist/client/index.html': TEMPLATE }, async (_url, request) => {
+      leave();
+      throw request!.signal.reason;
+    });
+    const response = await answer('/a', response => {
+      leave = () => response.close!();
+    });
+
+    expect(response.status).toBeUndefined();
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('keeps running after a rejection nothing handles, reporting it', async () => {
+    PROCESS_ON.mockClear();
+    await startServer({ 'dist/client/index.html': TEMPLATE, 'dist/client/app.js': 'x' });
+    const [event, report] = PROCESS_ON.mock.calls[0];
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    report('refused');
+
+    expect(event).toBe('unhandledRejection');
+    expect(error).toHaveBeenCalledWith('refused');
+    error.mockRestore();
+  });
+
+  it('keeps a rendered page out of the shared caches, and has the browser read every file as its type', async () => {
+    const answer = await startServer({ 'dist/client/index.html': TEMPLATE, 'dist/client/app.js': 'x' });
+
+    expect((await answer('/a')).defaults).toEqual({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-cache' });
+    expect((await answer('/app.js')).defaults).toEqual({ 'X-Content-Type-Options': 'nosniff' });
+  });
+
   it('renders the pages with the entry built for the server, in place of the outlet of the index.html of the build', () => {
     const content = serverTs('my-app-root');
 
@@ -271,7 +336,7 @@ describe('serverTs()', () => {
       const sendPage = vi.fn().mockImplementationOnce(() => {
         throw refused;
       });
-      const response = { headersSent, statusMessage: 'Found', destroy: vi.fn() };
+      const response = { headersSent, statusMessage: 'Found', destroy: vi.fn(), getHeaderNames: () => ['set-cookie'], removeHeader: vi.fn() };
       const answerPage = new Function('sendPage', 'FALLBACK', `${outputText}\nreturn answerPage;`)(sendPage, '<my-app-root></my-app-root>') as (response: unknown, page: RenderedPage) => void;
       answerPage(response, { html: '', status: 302, location: '/a\r\nb' });
       return { sendPage, response };
@@ -281,6 +346,7 @@ describe('serverTs()', () => {
     expect(fallback.sendPage).toHaveBeenLastCalledWith(fallback.response, { html: '<my-app-root></my-app-root>', status: 500 });
     expect(fallback.response.destroy).not.toHaveBeenCalled();
     expect(fallback.response).toHaveProperty('statusMessage', '');
+    expect(fallback.response.removeHeader).toHaveBeenCalledWith('set-cookie');
     const sent = answer(true);
     expect(sent.sendPage).toHaveBeenCalledTimes(1);
     expect(sent.response.destroy).toHaveBeenCalled();
@@ -309,7 +375,7 @@ describe('serverTs()', () => {
       '  const written = prerendered.get(url);'
     ].join('\n'));
     expect(content).toContain('  const { pathname } = new URL(url, \'http://localhost\');');
-    expect(content).toContain('page = toRenderedPage(await render(url, toPageRequest(url, request.headers)));');
+    expect(content).toContain('page = toRenderedPage(await render(url, toPageRequest(url, request.headers, undefined, left.signal)));');
   });
 
   it('falls back to the root component without content, which the browser renders, with a 500', () => {

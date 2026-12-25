@@ -507,7 +507,7 @@ function placeInTree(element: CustomElement, parent: ServerParentNode | null): v
  */
 function connectComponent(out: ServerOutput, tagName: string, Component: Constructor<CustomElement>, definition: ServerRenderDefinition | undefined, element: CustomElement, serializedInputs: string | undefined, inScope: boolean): void {
   _startResources(element);
-  element.onInit?.();
+  runOnInit(element);
   const waits = _endResourceWaits(element);
   if (!waits) {
     writeComponent(out, tagName, Component, definition, element, serializedInputs, inScope);
@@ -523,6 +523,21 @@ function connectComponent(out: ServerOutput, tagName: string, Component: Constru
 
   // The runs never reject: a resource failing ends in `error`, which the component renders. A page over writes nothing
   out.push(Promise.all(waits).then(() => (runtime as Partial<ServerRuntime>).ended ? [] : _renderInTry(runtime as Partial<ServerRuntime>, tryBlock, () => renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => writeComponent(output, tagName, Component, definition, element, serializedInputs, inScope)))))));
+}
+
+/**
+ * Runs the `onInit` of a component or of a directive. The page does not wait for the promise an `async` one gives, which
+ * nothing reads: its rejection is reported here, since Node ends the process of the server, and every page it renders,
+ * for one nobody handles. Once the page is over it is not even an error: its requests are aborted.
+ *
+ * @param owner - The component or the directive.
+ */
+function runOnInit(owner: { onInit?(): unknown }): void {
+  const result = owner.onInit?.();
+  if (result instanceof Promise) {
+    const runtime = _getComponentRuntime() as Partial<ServerRuntime>;
+    result.catch(error => runtime.ended || console.error(error));
+  }
 }
 
 /**
@@ -774,7 +789,7 @@ function applyDirectives(element: ServerElement, context: _Context, directives: 
       }
     }
 
-    directive.onInit?.();
+    runOnInit(directive);
     _applyHostAttributes(directive, element as unknown as Element);
     // Its listeners are added once the element hydrates: the contract records their events meanwhile
     if (collectHostListeners(Directive, (_getComponentRuntime() as Partial<ServerRuntime>).events)) {
