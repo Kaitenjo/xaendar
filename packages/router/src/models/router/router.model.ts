@@ -984,9 +984,8 @@ export class Router {
 
   /**
    * Scrolls to the element of the fragment of the first URL, once an outlet shows the page holding it: the browser
-   * looked for it when the document loaded, before the application rendered anything. A page the server rendered is
-   * adopted by its outlets, which never call this: the browser found its element. A reader who scrolled meanwhile stays
-   * where they are.
+   * looked for it when the document loaded, before the application rendered anything, and never in the shadow roots
+   * of a page the server rendered. A reader who scrolled meanwhile, or a page the browser scrolled, stays where it is.
    */
   public [ANCHOR](): void {
     const id = this._anchor;

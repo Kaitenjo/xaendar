@@ -265,6 +265,8 @@ export class RouterOutlet extends HTMLElement {
 
     this._link(this._router!, record);
     (element as Hydratable)[HYDRATE]?.();
+    // the browser looked for the fragment in the document only, not in the shadow roots the server rendered
+    this._router![ANCHOR]();
     return true;
   }
 
