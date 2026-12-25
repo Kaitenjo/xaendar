@@ -7504,6 +7504,10 @@
       "cause": "Con @xaendar/i18n installato. i18n.<attributo> su un elemento che non scrive alcun attributo statico con quel nome, oppure lo scrive legato a un’espressione o senza valore. Un ramo di un binding condizionale non conta.",
       "fix": "Scrivi l’attributo in modo statico con il suo testo, title=\"Close\"."
     },
+    "[Parser] i18n.onclick marks the attribute onclick of <button>, which is not a text for a page to show: its translation would be code or a restriction the browser applies, which a catalog must not write. Write it in the template alone": {
+      "cause": "Con @xaendar/i18n installato. L’attributo marcato è uno che il browser esegue o applica: un gestore di eventi (onclick), srcdoc, il sandbox o l’allow di un <iframe>, il content di un <meta http-equiv=\"refresh\">. Su un custom element si può marcare qualsiasi nome, come quello di un input.",
+      "fix": "Rimuovi il marcatore. Per tradurre un testo mostrato dal gestore, usa msg in un listener del componente."
+    },
     "[Parser] \"a b\" is not a valid id of a message: write the id after @@ with letters, digits and _ . : - only, e.g. i18n=\"Greeting of the home page@@home.greeting\"": {
       "cause": "Con @xaendar/i18n installato. Il testo dopo l’ultimo @@ del valore di i18n (o del secondo parametro di un @plural, o dell’opzione id di msg) contiene un carattere diverso da lettere, cifre, _, ., : e -.",
       "fix": "Usa un id fatto di quei caratteri, oppure omettilo: l’id sarà un hash del testo."
@@ -7567,6 +7571,10 @@
     "[Transform] The translation of the message \"greeting\" in the catalog of \"it\" is not valid: - <problem> (column 5) …": {
       "cause": "Con @xaendar/i18n installato. La traduzione non corrisponde al suo messaggio: un segnaposto o un elemento che non ha, uno che omette, un errore di sintassi nel formato dei cataloghi, o un plurale o un select che non corrisponde. L’errore elenca ogni problema, poi il messaggio e la traduzione. È sempre un errore, qualunque cosa dica missing.",
       "fix": "Correggi ciò che dice ogni problema e conserva i segnaposto e gli elementi del messaggio: una traduzione li sposta, non ne aggiunge né ne toglie."
+    },
+    "[Transform] The translation of the message \"help\" in the catalog of \"it\" gives the attribute href of <a> a URL running code, or loading a resource from an origin the message does not: javascript:…": {
+      "cause": "Con @xaendar/i18n installato. La traduzione di un URL marcato esegue codice (javascript:), oppure dà a un attributo che carica una risorsa nella pagina (il src di un <iframe>, l’href di un <link>) una pagina di un’origine diversa da quella del messaggio. I cataloghi tornano dai traduttori, quindi la build non si fida dei loro URL.",
+      "fix": "Correggi l’URL nel catalogo: un path del sito, o una pagina dell’origine che scrive il template."
     },
     "[Transform] The translation of the message \"greeting\" is a text in the catalog of \"it\": write it as one, \"greeting\": \"Hello\"": {
       "cause": "Con @xaendar/i18n installato. Il catalogo contiene per l’id un valore che non è una stringa (un numero, un oggetto).",

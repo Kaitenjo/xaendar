@@ -546,6 +546,11 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 - **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). `i18n.<attribute>` on an element that writes no static attribute with that name, or writes it bound to an expression or without a value (`… whose value is bound to an expression`, `… whose value is missing`). A branch of a conditional binding does not count.
 - **Fix:** Write the attribute statically with its text, `title="Close"`.
 
+### `[Parser] i18n.onclick marks the attribute onclick of <button>, which is not a text for a page to show: its translation would be code or a restriction the browser applies, which a catalog must not write. Write it in the template alone`
+
+- **Cause:** With @xaendar/i18n installed. The marked attribute is one the browser runs or applies: an event handler (onclick), srcdoc, the sandbox or allow of an <iframe>, the content of a <meta http-equiv="refresh">. On a custom element any name may be marked, as the one of an input.
+- **Fix:** Remove the marker. To translate a text the handler shows, use msg in a listener of the component.
+
 ### `[Parser] "a b" is not a valid id of a message: write the id after @@ with letters, digits and _ . : - only, e.g. i18n="Greeting of the home page@@home.greeting"`
 
 - **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). The text after the last `@@` of the value of `i18n` holds a character other than letters, digits, `_`, `.`, `:` and `-`.
@@ -859,6 +864,11 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 
 - **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin. The translation of a message is checked against the message of the template (`checkTranslation` of `@xaendar/i18n/compiler`), and the error lists every problem, then the message and its translation. It is always an error, whatever `missing` says. The translation must: be written in the format of the catalogs (escapes `\\ \{ \} \<`, `{name}`, `<N>…</N>`, `<N/>`; `#` is plain text, the count is `{count}`); write exactly the placeholders of the message (`{name}` of an interpolation: none added, none left out, one may be written twice) and each element `<N>` once, in the form of the message (`<N/>` only for an element with no content), in any order; be a text when the message is a text, and when it is a `@plural` or `@select` exactly one `{selector, plural, …}` / `{selector, select, …}` with the same selector and `other {…}`; use for a `@plural` the labels `=N` of the message (it may drop some, not add one) and the categories `zero`, `one`, `two`, `few`, `many`, `other` (a language may use more than the template, `few` and `many` for Russian), for a `@select` the keys of the message (dropped or not, never added) and `other`. An element of a `@plural` or `@select` is written at least once in the whole message and at most once in each branch. An attribute (`i18n.title`) has no placeholder.
 - **Fix:** Correct what each problem says, and keep the placeholders and the elements of the message: a translation moves them, it never adds or drops one.
+
+### `[Transform] The translation of the message "help" in the catalog of "it" gives the attribute href of <a> a URL running code, or loading a resource from an origin the message does not: javascript:…`
+
+- **Cause:** With @xaendar/i18n installed. The translation of a marked URL runs code (javascript:), or it gives an attribute loading a resource into the page (the src of an <iframe>, the href of a <link>) a page of another origin than the message. The catalogs come back from the translators, so the build does not trust their URLs.
+- **Fix:** Correct the URL in the catalog: a path of the site, or a page of the origin the template writes.
 
 ### `[Transform] The translation of the message "greeting" is a text in the catalog of "it": write it as one, "greeting": "Hello"`
 

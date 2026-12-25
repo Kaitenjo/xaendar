@@ -1510,6 +1510,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: '[Parser] i18n.onclick marks the attribute onclick of <button>, which is not a text for a page to show: its translation would be code or a restriction the browser applies, which a catalog must not write. Write it in the template alone',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
     message: '[Parser] "a b" is not a valid id of a message: write the id after @@ with letters, digits and _ . : - only, e.g. i18n="Greeting of the home page@@home.greeting"',
     page: 'tools/internationalization'
   },
@@ -1586,6 +1591,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'Build',
     message: '[Transform] The translation of the message "greeting" in the catalog of "it" is not valid: - <problem> (column 5) …',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: '[Transform] The translation of the message "help" in the catalog of "it" gives the attribute href of <a> a URL running code, or loading a resource from an origin the message does not: javascript:…',
     page: 'tools/internationalization'
   },
   {

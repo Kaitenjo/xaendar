@@ -89,6 +89,28 @@ describe('the transform of the i18n extension', () => {
     it('is translated apart from the content of the element', async () => {
       await expectSame('<button i18n="@@go" i18n.title="@@close" title="Close">Go</button>', { go: 'Vai', close: '  Chiudi ' }, '<button title="Chiudi">Vai</button>');
     });
+
+    it('may hold the URL of a page of the language, or of the origin the message loads a resource from', async () => {
+      await expectSame('<a i18n.href="@@u" href="/en">x</a>', { u: 'https://it.example/' }, '<a href="https://it.example/">x</a>');
+      await expectSame('<iframe i18n.src="@@u" src="https://video.example/en"></iframe>', { u: 'https://video.example/it' }, '<iframe src="https://video.example/it"></iframe>');
+      await expectSame('<iframe i18n.src="@@u" src="//video.example/en"></iframe>', { u: '/it.html' }, '<iframe src="/it.html"></iframe>');
+    });
+
+    it.each([
+      ['<a i18n.href="@@u" href="/en">x</a>', ' JavaScript:alert(1)'],
+      ['<img i18n.srcset="@@u" srcset="/en.png 1x" />', 'javascript:x 1x'],
+      ['<iframe i18n.src="@@u" src="/en.html"></iframe>', 'https://evil.example/'],
+      ['<iframe i18n.src="@@u" src="https://video.example/en"></iframe>', '//evil.example/']
+    ])('does not give %s the URL %j, whichever the build', (template, u) => {
+      const message = 'a URL running code, or loading a resource from an origin the message does not';
+      expect(() => transformed(template, { locale: 'it', catalog: { u } })).toThrow(message);
+      expect(() => transformed(template, { mode: 'runtime', sourceLocale: 'en', catalogs: { it: { u } } } as never)).toThrow(message);
+    });
+
+    it('keeps a URL the template writes itself', () => {
+      const template = '<a i18n.href="@@u" href="javascript:void(0)">x</a>';
+      expect(() => transformed(template, { locale: 'it', catalog: { u: 'javascript:void(0)' } })).not.toThrow();
+    });
   });
 
   describe('a @plural', () => {

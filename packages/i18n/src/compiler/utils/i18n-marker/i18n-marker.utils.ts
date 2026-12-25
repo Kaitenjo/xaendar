@@ -1,4 +1,6 @@
 import {
+  describeUnsafeAttribute,
+  describeUnsafeElementAttribute,
   readAttributeName,
   trimAsciiWhitespace,
   type AttributeNode,
@@ -123,9 +125,16 @@ export function takeI18n({ tagName, attributes, conditionalBindings }: Extension
  * @param key - The name of the attribute it marks, as the parser of the browser reads it (see `readAttributeName`).
  * @param attributes - The attributes of the element, the markers removed.
  * @param span - The span of the marker.
- * @throws If the element writes no such attribute, or it is bound or written without a value.
+ * @throws If the element writes no such attribute, or it is bound or written without a value, or the browser runs or
+ *   applies its value (`onclick`, `srcdoc`, the `sandbox` of an `<iframe>`).
  */
 function assertMarkedAttribute(tagName: string, name: string, key: string, attributes: readonly AttributeNode[], span: Span): void {
+  const read = (name: string): string | undefined => attributes.find(({ name: other, value }) => readAttributeName(other) === name.toLowerCase() && typeof value === 'string')?.value as string | undefined;
+  // N.B. Deliberate: not on a custom element, where the name may be the one of an input holding a text (`on-label`)
+  if (!tagName.includes('-') && (describeUnsafeAttribute(key) ?? describeUnsafeElementAttribute(tagName, key, { getAttribute: read }))) {
+    throw new Error(`${name} marks the attribute ${key} of <${tagName}>, which is not a text for a page to show: its translation would be code or a restriction the browser applies, which a catalog must not write. Write it in the template alone`, { cause: span });
+  }
+
   const written = attributes.filter(({ name, attribute }) => readAttributeName(attribute ?? name) === key);
   if (written.some(({ value, bare }) => typeof value === 'string' && !bare)) {
     return;

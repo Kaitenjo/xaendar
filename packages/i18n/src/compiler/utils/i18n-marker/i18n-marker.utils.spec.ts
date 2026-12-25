@@ -59,6 +59,20 @@ describe('takeI18n', () => {
     ]);
   });
 
+  it.each([
+    '<button i18n.onclick onclick="go()">x</button>',
+    '<iframe i18n.srcdoc srcdoc="<p>x</p>"></iframe>',
+    '<iframe i18n.sandbox sandbox="allow-forms"></iframe>',
+    '<meta http-equiv="refresh" i18n.content content="0;url=/en" />'
+  ])('refuses an attribute the browser runs or applies: %s', template => {
+    expect(() => parseElement(template)).toThrow('which is not a text for a page to show');
+  });
+
+  it('marks the content of a <meta>, and an input of a component named like a listener', () => {
+    expect(getI18nData(parseElement('<meta name="description" i18n.content content="Teas" />'))?.i18nAttributes).toHaveLength(1);
+    expect(getI18nData(parseElement('<x-toggle i18n.on-label on-label="On" />'))?.i18nAttributes).toHaveLength(1);
+  });
+
   it('marks the content and the attributes of an element together', () => {
     const node = parseElement('<a i18n i18n.title="d" title="Go">Home</a>');
     expect(getI18nData(node)?.i18n).toBeDefined();

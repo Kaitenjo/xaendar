@@ -36,7 +36,7 @@ export function translateAtRuntime(ast: readonly ASTNode[], sites: readonly Mess
   for (let i = 0; i < sites.length; i++) {
     const site = sites[i];
     const { message, owner } = site;
-    const translations = checkTranslations(message, options, 'template', report);
+    const translations = checkTranslations(message, options, 'template', report, message.kind === 'attribute' ? (owner as ElementNode).tagName : undefined);
     if (message.kind === 'attribute') {
       const attribute = findMarkedAttribute(owner as ElementNode, message.attribute!);
       // The text as the template writes it, which the page shows without a translation

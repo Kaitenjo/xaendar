@@ -146,3 +146,4 @@ export * from './type-checker/utils/scope/scope.utils';
 export type * from './types/span.type';
 export * from './utils/expression-reads/expression-reads.utils';
 export * from './utils/template-walker/template-walker.utils';
+export { describeUnsafeAttribute, describeUnsafeElementAttribute, holdsUnsafeUrl, holdsUrls, isResourceUrlAttribute, isUntrustedResourceUrl, readUrlOrigin } from '@xaendar/internals';

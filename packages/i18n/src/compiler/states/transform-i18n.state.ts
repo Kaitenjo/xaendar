@@ -5,9 +5,8 @@ import { readCatalogOptions } from '../utils/catalog-options/catalog-options.uti
 import { translateAtRuntime } from '../utils/runtime-translation/runtime-translation.utils';
 import { orderBranches } from '../utils/i18n-block/i18n-block.utils';
 import { collectMessageSites, findMarkedAttribute } from '../utils/message-extraction/message-extraction.utils';
-import { tidyMessageText } from '../utils/message-text/message-text.utils';
 import { buildTranslationNodes } from '../utils/translation-nodes/translation-nodes.utils';
-import { findTranslation, parseTranslation } from '../utils/translation-lookup/translation-lookup.utils';
+import { findTranslation, parseTranslation, readText } from '../utils/translation-lookup/translation-lookup.utils';
 
 /**
  * Writes the messages of a template as a catalog translates them (the `transform` function of the extension, which runs
@@ -79,10 +78,10 @@ export const transformI18n: ExtensionTransformFunction = (ast, { options, report
  */
 function translate(site: MessageSite, translation: string, locale: string): void {
   const { message, owner, nodes } = site;
-  const parsed = parseTranslation(message, translation, locale);
+  const parsed = parseTranslation(message, translation, locale, message.kind === 'attribute' ? (owner as ElementNode).tagName : undefined);
   if (message.kind === 'attribute') {
     // The source holds no placeholder, so neither does the translation: its texts are the value
-    findMarkedAttribute(owner as ElementNode, message.attribute!).value = tidyMessageText(parsed.map(node => (node as { value: string }).value).join(''));
+    findMarkedAttribute(owner as ElementNode, message.attribute!).value = readText(parsed);
   } else if (message.kind === 'text') {
     const element = owner as ElementNode;
     const { children } = element;

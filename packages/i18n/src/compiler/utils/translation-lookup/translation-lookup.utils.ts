@@ -1,9 +1,10 @@
-import type { ExtensionWarning } from '@xaendar/compiler/extension';
+import { holdsUnsafeUrl, holdsUrls, isResourceUrlAttribute, isUntrustedResourceUrl, readUrlOrigin, type ExtensionWarning } from '@xaendar/compiler/extension';
 import type { I18nBuildModeOptions } from '../../types/i18n-build-mode-options.type';
 import type { I18nRuntimeModeOptions } from '../../types/i18n-runtime-mode-options.type';
 import type { I18nMessage } from '../../types/i18n-message.type';
 import type { MessageNode } from '../../types/message-node.type';
 import { parseMessage } from '../message-parser/message-parser.utils';
+import { tidyMessageText } from '../message-text/message-text.utils';
 import { checkTranslation } from '../translation/translation.utils';
 
 /**
@@ -54,17 +55,59 @@ export function findTranslation(message: I18nMessage, options: Required<Pick<I18
  * @param message - The message.
  * @param translation - Its translation, in the format of the catalogs.
  * @param locale - The locale of the catalog.
+ * @param tagName - The tag name of the element whose attribute the message is, if it is one.
  * @returns The parts of the translation.
- * @throws If the translation is not valid, naming every problem (the span of the message is the cause).
+ * @throws If the translation is not valid, naming every problem, or gives an attribute a URL the message does not (see
+ *   {@link isUnsafeTranslatedUrl}): the span of the message is the cause.
  */
-export function parseTranslation(message: I18nMessage, translation: string, locale: string): readonly MessageNode[] {
+export function parseTranslation(message: I18nMessage, translation: string, locale: string, tagName?: string): readonly MessageNode[] {
   const problems = checkTranslation(message.text, translation);
   if (problems.length) {
     const list = problems.map(({ message: problem, column }) => `- ${problem}${column === undefined ? '' : ` (column ${column})`}`).join('\n');
     throw new Error(`The translation of the message "${message.id}" in the catalog of "${locale}" is not valid:\n${list}\nThe message is: ${message.text}\nIts translation is: ${translation}`, { cause: message.span });
   }
 
-  return parseMessage(translation, message.id);
+  const parts = parseMessage(translation, message.id);
+  if (tagName !== undefined && isUnsafeTranslatedUrl(tagName.toLowerCase(), message.attribute!.toLowerCase(), readText(parseMessage(message.text)), readText(parts))) {
+    throw new Error(`The translation of the message "${message.id}" in the catalog of "${locale}" gives the attribute ${message.attribute} of <${tagName}> a URL running code, or loading a resource from an origin the message does not: ${translation}`, { cause: message.span });
+  }
+
+  return parts;
+}
+
+/**
+ * Tells whether the translation of an attribute writes a URL its message has nothing of: one running code
+ * (`javascript:`), or, for an attribute loading a resource into the page (the `src` of an `<iframe>`), one of another
+ * origin than the message. A catalog comes back from the translators: a build in one language writes its texts as the
+ * template does its own, which no check reads.
+ *
+ * @param tagName - The tag name of the element, lowercase.
+ * @param name - The name of the attribute, lowercase.
+ * @param source - The value the template writes.
+ * @param value - Its translation.
+ * @returns `true` for a URL to refuse.
+ */
+function isUnsafeTranslatedUrl(tagName: string, name: string, source: string, value: string): boolean {
+  if (value === source) {
+    return false;
+  }
+
+  if (!isResourceUrlAttribute(tagName, name)) {
+    return holdsUrls(name) && holdsUnsafeUrl(name, value);
+  }
+
+  const origin = readUrlOrigin(source.startsWith('//') ? `https:${source}` : source);
+  return isUntrustedResourceUrl(value, origin === 'null' ? [] : [origin]);
+}
+
+/**
+ * Reads the text of an attribute, whose message holds no placeholder.
+ *
+ * @param parts - The parts of the message.
+ * @returns The text.
+ */
+export function readText(parts: readonly MessageNode[]): string {
+  return tidyMessageText(parts.map(part => (part as { value: string }).value).join(''));
 }
 
 /**
@@ -75,15 +118,16 @@ export function parseTranslation(message: I18nMessage, translation: string, loca
  * @param options - The options of the build: its catalogs, if any, and what to do with a missing translation.
  * @param origin - Where the message is written.
  * @param report - Reports a warning, with the span of the message.
+ * @param tagName - The tag name of the element whose attribute the message is, if it is one.
  * @returns The parts of each translation there is.
  * @throws As {@link findTranslation} and {@link parseTranslation}, naming the locale.
  */
-export function checkTranslations(message: I18nMessage, { catalogs = {}, missing }: Pick<I18nRuntimeModeOptions, 'catalogs' | 'missing'>, origin: MessageOrigin, report: (warning: ExtensionWarning) => void): Array<readonly MessageNode[]> {
+export function checkTranslations(message: I18nMessage, { catalogs = {}, missing }: Pick<I18nRuntimeModeOptions, 'catalogs' | 'missing'>, origin: MessageOrigin, report: (warning: ExtensionWarning) => void, tagName?: string): Array<readonly MessageNode[]> {
   const translations = new Array<readonly MessageNode[]>();
   for (const [locale, catalog] of Object.entries(catalogs)) {
     const translation = findTranslation(message, { locale, catalog, missing }, origin, report);
     if (translation !== undefined) {
-      translations.push(parseTranslation(message, translation, locale));
+      translations.push(parseTranslation(message, translation, locale, tagName));
     }
   }
 

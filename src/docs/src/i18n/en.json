@@ -7504,6 +7504,10 @@
       "cause": "With @xaendar/i18n installed. i18n.<attribute> on an element that writes no static attribute with that name, or writes it bound to an expression or without a value. A branch of a conditional binding does not count.",
       "fix": "Write the attribute statically with its text, title=\"Close\"."
     },
+    "[Parser] i18n.onclick marks the attribute onclick of <button>, which is not a text for a page to show: its translation would be code or a restriction the browser applies, which a catalog must not write. Write it in the template alone": {
+      "cause": "With @xaendar/i18n installed. The marked attribute is one the browser runs or applies: an event handler (onclick), srcdoc, the sandbox or allow of an <iframe>, the content of a <meta http-equiv=\"refresh\">. On a custom element any name may be marked, as the one of an input.",
+      "fix": "Remove the marker. To translate a text the handler shows, use msg in a listener of the component."
+    },
     "[Parser] \"a b\" is not a valid id of a message: write the id after @@ with letters, digits and _ . : - only, e.g. i18n=\"Greeting of the home page@@home.greeting\"": {
       "cause": "With @xaendar/i18n installed. The text after the last @@ of the value of i18n (or of the second parameter of a @plural, or the id option of msg) holds a character other than letters, digits, _, ., : and -.",
       "fix": "Use an id made of those characters, or leave it out: the id is then a hash of the text."
@@ -7567,6 +7571,10 @@
     "[Transform] The translation of the message \"greeting\" in the catalog of \"it\" is not valid: - <problem> (column 5) …": {
       "cause": "With @xaendar/i18n installed. The translation does not fit its message: a placeholder or element it does not have, one it drops, a syntax error in the format of the catalogs, or a plural or select that does not fit. The error lists every problem, then the message and its translation. It is always an error, whatever missing says.",
       "fix": "Correct what each problem says, and keep the placeholders and the elements of the message: a translation moves them, it never adds or drops one."
+    },
+    "[Transform] The translation of the message \"help\" in the catalog of \"it\" gives the attribute href of <a> a URL running code, or loading a resource from an origin the message does not: javascript:…": {
+      "cause": "With @xaendar/i18n installed. The translation of a marked URL runs code (javascript:), or it gives an attribute loading a resource into the page (the src of an <iframe>, the href of a <link>) a page of another origin than the message. The catalogs come back from the translators, so the build does not trust their URLs.",
+      "fix": "Correct the URL in the catalog: a path of the site, or a page of the origin the template writes."
     },
     "[Transform] The translation of the message \"greeting\" is a text in the catalog of \"it\": write it as one, \"greeting\": \"Hello\"": {
       "cause": "With @xaendar/i18n installed. The catalog holds a value that is not a string for the id (a number, an object).",
