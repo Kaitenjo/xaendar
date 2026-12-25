@@ -45,6 +45,11 @@ export type XaendarLibraryOptions = {
    */
   readonly wrappers?: readonly LibraryWrapper[];
   /**
+   * The stylesheets of its design tokens, absolute or relative to its folder (`src/tokens.css`), which its build puts
+   * together into the `tokens.css` of the package, listing the names in its manifests. Defaults to none.
+   */
+  readonly tokens?: readonly string[];
+  /**
    * Whether its templates warn about the events their elements do not declare, in place of the option of the project
    * (see `XaendarPluginOptions['strictEvents']`). Defaults to the option of the project.
    */

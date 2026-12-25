@@ -16,6 +16,7 @@ export * from './library-manifest/library-manifest-binding.type';
 export * from './library-manifest/library-manifest-content-template.type';
 export * from './library-manifest/library-manifest-declaration.type';
 export * from './library-manifest/library-manifest-input.type';
+export * from './library-manifest/library-manifest-token.type';
 export * from './library-manifest/library-manifest.type';
 export * from './library-package.type';
 export * from './member-declaration.type';

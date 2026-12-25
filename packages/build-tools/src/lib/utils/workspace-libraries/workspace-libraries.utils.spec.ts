@@ -46,6 +46,13 @@ describe('resolveWorkspaceLibraries()', () => {
     expect(none).not.toHaveProperty('entries');
   });
 
+  it('resolves the stylesheets of the design tokens of a library against its folder', () => {
+    const [declared, none] = resolveWorkspaceLibraries([{ name: '@acme/ui', root: 'libraries/ui', tokens: ['src/tokens.css'] }, { name: 'charts', root: 'libraries/charts' }], '/ws')!;
+
+    expect(declared.tokens).toEqual([`${declared.root}/src/tokens.css`]);
+    expect(none).not.toHaveProperty('tokens');
+  });
+
   it('keeps the frameworks a library writes wrappers for', () => {
     const [declared, none] = resolveWorkspaceLibraries([{ name: '@acme/ui', root: 'libraries/ui', wrappers: ['angular'] }, { name: 'charts', root: 'libraries/charts' }], '/ws')!;
 

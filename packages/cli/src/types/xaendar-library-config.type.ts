@@ -41,4 +41,9 @@ export type XaendarLibraryConfig = {
    * by `<library>/angular`, and Vue components, exported by `<library>/vue`. Defaults to none.
    */
   wrappers?: ('angular' | 'vue')[];
+  /**
+   * The stylesheets of its design tokens, relative to its folder (`["src/tokens.css"]`): its build publishes them as
+   * `<library>/tokens.css`, which an application lists in its `tokens`. Defaults to none.
+   */
+  tokens?: string[];
 };

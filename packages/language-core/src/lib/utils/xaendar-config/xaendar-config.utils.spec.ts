@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { findCompilerExtensionsProject, readCompilerExtensions, readCustomElements, readSecurity, readSsr, readStrictEvents, readTokens } from './xaendar-config.utils';
+import { findCompilerExtensionsProject, listTokenFiles, readCompilerExtensions, readCustomElements, readSecurity, readSsr, readStrictEvents, readTokens } from './xaendar-config.utils';
 
 let root: string;
 let counter = 0;
@@ -171,13 +171,28 @@ describe('readStrictEvents()', () => {
   });
 });
 
+describe('listTokenFiles()', () => {
+  it('reads the stylesheet a library of the workspace publishes from its sources, and knows the ones of every library', () => {
+    const libs = { '@acme/ui': { root: './libraries/ui', tokens: ['src/base.css', 'src/dark.css'] }, '@acme/charts': { root: 'libraries/charts', tokens: ['tokens.scss'] }, '@acme/none': { root: 'libraries/none' } };
+
+    expect(listTokenFiles({ tokens: ['@other/kit/tokens.css', '@acme/ui/tokens.css', 'src/tokens.css'], libs })).toEqual({
+      linked: ['@other/kit/tokens.css', 'libraries/ui/src/base.css', 'libraries/ui/src/dark.css', 'src/tokens.css'],
+      known: ['@other/kit/tokens.css', 'libraries/ui/src/base.css', 'libraries/ui/src/dark.css', 'src/tokens.css', 'libraries/charts/tokens.scss']
+    });
+  });
+
+  it('leaves out what is not written yet', () => {
+    expect(listTokenFiles({ libs: { a: null, b: { tokens: ['a.css'] }, c: { root: 'c', tokens: 'a.css' } } as never })).toEqual({ linked: [], known: [] });
+  });
+});
+
 describe('readTokens()', () => {
   it('reads the list of the nearest xaendar.json with its folder, for the libraries of a workspace too', () => {
     const dir = freshDir();
-    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ tokens: ['src/tokens.css'], libs: { ui: { root: 'libraries/ui' } } }));
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ tokens: ['src/tokens.css'], libs: { ui: { root: 'libraries/ui', tokens: ['src/ui.css'] } } }));
     mkdirSync(join(dir, 'libraries', 'ui'), { recursive: true });
 
-    expect(readTokens(join(dir, 'libraries', 'ui'))).toEqual({ tokens: ['src/tokens.css'], dir });
+    expect(readTokens(join(dir, 'libraries', 'ui'))).toEqual({ tokens: ['src/tokens.css', 'libraries/ui/src/ui.css'], dir });
   });
 
   it.each([{}, { tokens: [] }, { tokens: 'src/tokens.css' }, { tokens: [1] }])('returns undefined for %j', config => {

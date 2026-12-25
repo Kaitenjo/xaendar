@@ -1,0 +1,104 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import type { ConfigEnv, Plugin } from 'vite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { XaendarConfig } from '../../types/xaendar-config.type';
+import { createTokenPlugins, findUnloadedLibraryTokens } from './design-tokens.utils';
+
+const MANIFEST = { schemaVersion: 1, name: '@acme/ui', version: '1.0.0', xaendar: '1.0.0', ssr: false, exports: {}, declarations: {}, selectors: [] };
+const INSTALLED = {
+  'package.json': JSON.stringify({ name: 'app', dependencies: { '@acme/ui': '1.0.0' } }),
+  'node_modules/@acme/ui/package.json': JSON.stringify({ name: '@acme/ui', version: '1.0.0', exports: { './tokens.css': './tokens.css' }, xaendar: { manifest: './xaendar-manifest.json' } }),
+  'node_modules/@acme/ui/xaendar-manifest.json': JSON.stringify({ ...MANIFEST, tokens: [{ name: '--ui-accent', value: 'red' }, { name: '--ui-gap', value: '4px' }] }),
+  'node_modules/@acme/ui/tokens.css': ':root { --ui-accent: red; --ui-gap: 4px }'
+};
+const LIBS = { '@acme/kit': { root: 'libraries/kit', tokens: ['src/tokens.css'] }, '@acme/plain': { root: 'libraries/plain' } };
+const WORKSPACE = {
+  'package.json': JSON.stringify({ name: 'ws' }),
+  'libraries/kit/src/tokens.css': ':root { --kit-accent: red }',
+  'libraries/kit/src/kit.ts': 'import \'@acme/kit\';'
+};
+let dir: string;
+
+/**
+ * Writes files of the project.
+ *
+ * @param files - Their texts, by path.
+ */
+function write(files: Record<string, string>): void {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+}
+
+beforeEach(() => {
+  dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'xaendar-cli-tokens-')));
+  vi.spyOn(process, 'cwd').mockReturnValue(dir);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe('findUnloadedLibraryTokens()', () => {
+  it('finds none in a project whose libraries publish no token', () => {
+    write({ ...INSTALLED, 'node_modules/@acme/ui/xaendar-manifest.json': JSON.stringify(MANIFEST) });
+
+    expect(findUnloadedLibraryTokens(undefined, [], dir)).toEqual([]);
+  });
+
+  it('finds a library installed whose tokens nothing loads, unless the project gives a value to each', () => {
+    write({ ...INSTALLED, 'src/tokens.css': ':root { --ui-accent: blue }' });
+    expect(findUnloadedLibraryTokens(undefined, ['src/tokens.css'], dir)).toEqual(['@acme/ui']);
+    expect(findUnloadedLibraryTokens(undefined, ['@acme/ui/tokens.css', 'src/tokens.css'], dir)).toEqual([]);
+
+    write({ 'src/tokens.css': ':root { --ui-accent: blue; --ui-gap: 8px }' });
+    expect(findUnloadedLibraryTokens(undefined, ['src/tokens.css'], dir)).toEqual([]);
+  });
+
+  it.each([['src/main.ts', 'import \'@acme/ui/tokens.css\';'], ['src/styles.css', '@import "@acme/ui/tokens.css";']])('takes the tokens %s imports as loaded', (path, text) => {
+    write({ ...INSTALLED, [path]: text });
+
+    expect(findUnloadedLibraryTokens(undefined, [], dir)).toEqual([]);
+  });
+
+  it('finds a library of the workspace the project imports, whose tokens nothing loads', () => {
+    write(WORKSPACE);
+    expect(findUnloadedLibraryTokens({ libs: LIBS } as XaendarConfig, [], dir)).toEqual([]);
+
+    write({ 'src/app.xd.component.html': '@import { Kit } from \'@acme/kit\';' });
+    expect(findUnloadedLibraryTokens({ libs: LIBS } as XaendarConfig, [], dir)).toEqual(['@acme/kit']);
+    expect(findUnloadedLibraryTokens({ libs: LIBS } as XaendarConfig, ['libraries/kit/src/tokens.css'], dir)).toEqual([]);
+
+    // The missing stylesheet of a library declares nothing: its build reports it
+    expect(findUnloadedLibraryTokens({ libs: { '@acme/kit': { root: 'libraries/kit', tokens: ['src/none.css'] } } } as XaendarConfig, [], dir)).toEqual([]);
+  });
+});
+
+describe('createTokenPlugins()', () => {
+  it('adds the plugin of the design tokens when the project lists some', () => {
+    expect(createTokenPlugins(undefined).map(({ name }) => name)).toEqual(['xaendar:library-tokens']);
+    expect(createTokenPlugins({ tokens: ['src/tokens.css'] } as XaendarConfig).map(({ name }) => name)).toEqual(['xaendar:library-tokens', 'xaendar-design-tokens']);
+    expect(createTokenPlugins({ tokens: ['@acme/kit/tokens.css'], libs: LIBS } as XaendarConfig)).toHaveLength(2);
+  });
+
+  it('warns about the libraries whose tokens no page loads, but for the specs and the preview', () => {
+    write(INSTALLED);
+    const [{ configResolved, apply }] = createTokenPlugins(undefined) as [Plugin];
+    const logger = { warn: vi.fn() };
+    (configResolved as (config: unknown) => void)({ logger });
+
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith('@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add "@acme/ui/tokens.css" to the tokens of xaendar.json, before your own.');
+
+    const applies = apply as (config: object, env: ConfigEnv) => boolean;
+    const env: ConfigEnv = { command: 'build', mode: 'production' };
+    expect(applies({}, env)).toBe(false);
+    vi.stubEnv('VITEST', '');
+    expect(applies({}, env)).toBe(true);
+    expect(applies({}, { ...env, isPreview: true })).toBe(false);
+    vi.unstubAllEnvs();
+  });
+});

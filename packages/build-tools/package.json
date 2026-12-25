@@ -17,6 +17,7 @@
     "@jridgewell/remapping": "^2.3.5",
     "@xaendar/common": "1.5.2",
     "@xaendar/compiler": "1.5.2",
+    "@xaendar/design-tokens": "1.5.2",
     "@xaendar/devtools": "1.5.2",
     "@xaendar/language-core": "1.5.2",
     "@xaendar/ssr-compiler": "1.5.2",

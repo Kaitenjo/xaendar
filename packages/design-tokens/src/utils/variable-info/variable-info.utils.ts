@@ -1,8 +1,11 @@
 import { basename } from 'node:path';
+import type { DesignToken } from '../../types/design-token.type';
 import type { FileVariables } from '../../types/file-variables.type';
 import type { NamedVariable } from '../../types/named-variable.type';
 import type { ProjectVariables } from '../../types/project-variables.type';
 import type { Span } from '../../types/span.type';
+import { readStylesheetVariables } from '../stylesheet-variables/stylesheet-variables.utils';
+import { getThemeCondition } from '../theme-condition/theme-condition.utils';
 
 /**
  * The beginning of a custom property where a name is expected: after `var(`, or after the `style.` of a template.
@@ -51,4 +54,23 @@ export function findWrittenName(text: string, offset: number): Span | undefined 
   // A name is never far from what comes before it
   const match = WRITTEN_NAME.exec(text.slice(Math.max(0, offset - 200), offset));
   return match ? { start: offset - (match[1]?.length ?? 0), end: offset + /^[\w\-\u0080-\uffff]*/.exec(text.slice(offset))![0].length } : undefined;
+}
+
+/**
+ * Lists the design tokens a stylesheet declares, in its order, each once.
+ *
+ * @param css - The stylesheet.
+ * @returns The tokens.
+ */
+export function listDesignTokens(css: string): DesignToken[] {
+  const tokens = new Map<string, DesignToken & { readonly theme: boolean }>();
+  for (const { name, value, description, rules } of readStylesheetVariables(css, 'tokens.css').declarations) {
+    const theme = getThemeCondition(rules) !== undefined;
+    const known = tokens.get(name);
+    if (!known || (known.theme && !theme)) {
+      tokens.set(name, { name, value, theme, description: description ?? known?.description });
+    }
+  }
+
+  return Array.from(tokens.values(), ({ name, value, description }) => ({ name, value, ...(description && { description }) }));
 }

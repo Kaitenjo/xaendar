@@ -4,6 +4,7 @@ export type * from './types/css-variable-declaration.type';
 export type * from './types/css-variable-use.type';
 export type * from './types/design-token-project-options.type';
 export type * from './types/design-token-warning.type';
+export type * from './types/design-token.type';
 export type * from './types/design-tokens-options.type';
 export type * from './types/file-variables.type';
 export type * from './types/located-declaration.type';

@@ -33,7 +33,7 @@ describe('createPlugins()', () => {
   it('creates the babel plugin and the plugin of its helpers, followed by the xaendar plugin and the plugin of the cache', () => {
     const plugins = createPlugins();
 
-    expect(plugins.flat().map(plugin => (plugin as { name: string }).name)).toEqual(['babel', 'xaendar:babel-helpers', 'xaendar', 'xaendar:cache']);
+    expect(plugins.flat().map(plugin => (plugin as { name: string }).name)).toEqual(['babel', 'xaendar:babel-helpers', 'xaendar', 'xaendar:library-tokens', 'xaendar:cache']);
     expect(xaendarPlugin).toHaveBeenCalledTimes(1);
   });
 

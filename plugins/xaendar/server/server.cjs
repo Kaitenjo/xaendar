@@ -16677,9 +16677,9 @@ var require_parse2 = __commonJS({
                 const idx = prev.value.lastIndexOf("[");
                 const pre = prev.value.slice(0, idx);
                 const rest2 = prev.value.slice(idx + 2);
-                const posix3 = POSIX_REGEX_SOURCE[rest2];
-                if (posix3) {
-                  prev.value = pre + posix3;
+                const posix4 = POSIX_REGEX_SOURCE[rest2];
+                if (posix4) {
+                  prev.value = pre + posix4;
                   state.backtrack = true;
                   advance();
                   if (!bos.output && tokens.indexOf(prev) === 1) {
@@ -17200,7 +17200,7 @@ var require_picomatch = __commonJS({
         throw new TypeError("Expected pattern to be a non-empty string");
       }
       const opts = options || {};
-      const posix3 = utils.isWindows(options);
+      const posix4 = utils.isWindows(options);
       const regex = isState ? picomatch.compileRe(glob, options) : picomatch.makeRe(glob, options, false, true);
       const state = regex.state;
       delete regex.state;
@@ -17210,8 +17210,8 @@ var require_picomatch = __commonJS({
         isIgnored = picomatch(opts.ignore, ignoreOpts, returnState);
       }
       const matcher = (input, returnObject = false) => {
-        const { isMatch, match, output } = picomatch.test(input, regex, options, { glob, posix: posix3 });
-        const result = { glob, state, regex, posix: posix3, input, output, match, isMatch };
+        const { isMatch, match, output } = picomatch.test(input, regex, options, { glob, posix: posix4 });
+        const result = { glob, state, regex, posix: posix4, input, output, match, isMatch };
         if (typeof opts.onResult === "function") {
           opts.onResult(result);
         }
@@ -17236,7 +17236,7 @@ var require_picomatch = __commonJS({
       }
       return matcher;
     };
-    picomatch.test = (input, regex, options, { glob, posix: posix3 } = {}) => {
+    picomatch.test = (input, regex, options, { glob, posix: posix4 } = {}) => {
       if (typeof input !== "string") {
         throw new TypeError("Expected input to be a string");
       }
@@ -17244,7 +17244,7 @@ var require_picomatch = __commonJS({
         return { isMatch: false, output: "" };
       }
       const opts = options || {};
-      const format = opts.format || (posix3 ? utils.toPosixSlashes : null);
+      const format = opts.format || (posix4 ? utils.toPosixSlashes : null);
       let match = input === glob;
       let output = match && format ? format(input) : input;
       if (match === false) {
@@ -17253,14 +17253,14 @@ var require_picomatch = __commonJS({
       }
       if (match === false || opts.capture === true) {
         if (opts.matchBase === true || opts.basename === true) {
-          match = picomatch.matchBase(input, regex, options, posix3);
+          match = picomatch.matchBase(input, regex, options, posix4);
         } else {
           match = regex.exec(output);
         }
       }
       return { isMatch: Boolean(match), match, output };
     };
-    picomatch.matchBase = (input, glob, options, posix3 = utils.isWindows(options)) => {
+    picomatch.matchBase = (input, glob, options, posix4 = utils.isWindows(options)) => {
       const regex = glob instanceof RegExp ? glob : picomatch.makeRe(glob, options);
       return regex.test(path.basename(input));
     };
@@ -17449,9 +17449,9 @@ var require_micromatch = __commonJS({
       return [].concat(patterns).every((p2) => picomatch(p2, options)(str));
     };
     micromatch.capture = (glob, input, options) => {
-      let posix3 = utils.isWindows(options);
+      let posix4 = utils.isWindows(options);
       let regex = picomatch.makeRe(String(glob), { ...options, capture: true });
-      let match = regex.exec(posix3 ? utils.toPosixSlashes(input) : input);
+      let match = regex.exec(posix4 ? utils.toPosixSlashes(input) : input);
       if (match) {
         return match.slice(1).map((v2) => v2 === void 0 ? "" : v2);
       }
@@ -19903,19 +19903,19 @@ var require_out4 = __commonJS({
         return utils.path.convertPathToPattern(source);
       }
       FastGlob2.convertPathToPattern = convertPathToPattern;
-      let posix3;
-      (function(posix4) {
+      let posix4;
+      (function(posix5) {
         function escapePath2(source) {
           assertPatternsInput(source);
           return utils.path.escapePosixPath(source);
         }
-        posix4.escapePath = escapePath2;
+        posix5.escapePath = escapePath2;
         function convertPathToPattern2(source) {
           assertPatternsInput(source);
           return utils.path.convertPosixPathToPattern(source);
         }
-        posix4.convertPathToPattern = convertPathToPattern2;
-      })(posix3 = FastGlob2.posix || (FastGlob2.posix = {}));
+        posix5.convertPathToPattern = convertPathToPattern2;
+      })(posix4 = FastGlob2.posix || (FastGlob2.posix = {}));
       let win32;
       (function(win322) {
         function escapePath2(source) {
@@ -37097,8 +37097,21 @@ function readCompilerExtensions(fromDir) {
 }
 function readTokens(fromDir) {
   const config = readConfig(fromDir);
-  const tokens = config?.config.tokens;
-  return Array.isArray(tokens) && tokens.length && tokens.every((item) => typeof item === "string") ? { tokens, dir: config.dir } : void 0;
+  const tokens = config && listTokenFiles(config.config).known;
+  return tokens?.length ? { tokens, dir: config.dir } : void 0;
+}
+function listTokenFiles({ tokens, libs }) {
+  const published = /* @__PURE__ */ new Map();
+  for (const [name, library] of Object.entries(libs ?? {})) {
+    if (isTokenList(library?.tokens) && typeof library.root === "string") {
+      published.set(`${name}/tokens.css`, library.tokens.map((token) => import_node_path8.posix.join(library.root, token)));
+    }
+  }
+  const linked = isTokenList(tokens) ? tokens.flatMap((token) => published.get(token) ?? token) : [];
+  return { linked, known: Array.from(new Set(linked.concat(...published.values()))) };
+}
+function isTokenList(tokens) {
+  return Array.isArray(tokens) && tokens.every((item) => typeof item === "string");
 }
 function findCompilerExtensionsProject(fromDir) {
   const nearest = (0, import_typescript36.findConfigFile)(fromDir, import_typescript36.sys.fileExists, "package.json") ?? (0, import_typescript36.findConfigFile)(fromDir, import_typescript36.sys.fileExists, "xaendar.json");
@@ -39535,6 +39548,16 @@ var DesignTokenProject = class {
     const variables = this._mergeFiles(files);
     this._project = { files, variables };
     return variables;
+  }
+  /**
+   * Tells whether the pages load a stylesheet: the project lists it, or another file imports it.
+   *
+   * @param path - The path of the stylesheet.
+   * @returns `true` when they do.
+   */
+  loads(path) {
+    const file = resolvePosixPath2(path);
+    return this._follow(this.tokenFiles).has(file) || Array.from(this._readFiles()).some(([from, { imports }]) => imports.some((imported) => this._resolveImport(imported, from) === file));
   }
   /**
    * Forgets a file which changed, or was created or deleted, or every one.

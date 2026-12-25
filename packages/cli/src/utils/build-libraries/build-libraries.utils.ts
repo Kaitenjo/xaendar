@@ -1,4 +1,6 @@
 import { buildLibrary } from '@xaendar/build-tools';
+import { designTokens } from '@xaendar/design-tokens';
+import { listTokenFiles } from '@xaendar/language-core';
 import { readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { readCliVersion } from '../../commands/new/structure/structure';
@@ -17,7 +19,7 @@ import { assertNoLibraryStyles } from '../xaendar-config/xaendar-config.utils';
  * built after the ones it depends on, which it reads from their builds, as an application installing them does; the
  * others in the order of the `libs` of `xaendar.json`. A library not declaring `strictEvents` takes the one of the
  * workspace, and every one loads the compiler extensions the workspace lists (`compilerExtensions`) beside the ones of
- * its own dependencies; the `security` of the workspace does not apply, since the project using the library sets it.
+ * its own dependencies; the design tokens it reads are checked, against the ones of the workspace and of all its libraries; the `security` of the workspace does not apply, since the project using the library sets it.
  *
  * Exits the process with code `1` when no library has the name given, or a library depends on itself through the
  * libraries it depends on.
@@ -36,13 +38,14 @@ export async function buildLibraries(project: XaendarProject, name?: string): Pr
   }
 
   const version = readCliVersion();
+  const { known } = listTokenFiles(project.config);
   const outDirs = new Map<string, string>();
   for (const [libraryName, dependencies] of order.ordered) {
     const { root } = order.libraries.get(libraryName)!;
     assertNoLibraryStyles(libraryName, libs[libraryName]);
-    const { outDir, ssr, customElements, strictEvents = project.config.strictEvents, entry, entries, wrappers } = libs[libraryName];
+    const { outDir, ssr, customElements, strictEvents = project.config.strictEvents, entry, entries, wrappers, tokens } = libs[libraryName];
     const libraryOutDir = resolve(project.dir, outDir ?? `dist/${basename(root)}`);
-    const options = { name: libraryName, root, entry, entries, outDir: libraryOutDir, ssr: ssr === true, customElements, compilerExtensions: project.config.compilerExtensions, strictEvents, wrappers, plugins: [createBabelPlugin(), createCachePlugin(project.dir)], xaendarVersion: version };
+    const options = { name: libraryName, root, entry, entries, outDir: libraryOutDir, ssr: ssr === true, customElements, compilerExtensions: project.config.compilerExtensions, strictEvents, wrappers, tokens, plugins: [createBabelPlugin(), createCachePlugin(project.dir), ...(known.length ? [designTokens({ tokens: known, dir: project.dir })] : [])], xaendarVersion: version };
     await buildLibrary(dependencies.length ? Object.assign(options, { dependencies: toBuildDependencies(dependencies, outDirs) }) : options);
     outDirs.set(libraryName, libraryOutDir);
     console.log(`✔  ${libraryName} → ${libraryOutDir}`);

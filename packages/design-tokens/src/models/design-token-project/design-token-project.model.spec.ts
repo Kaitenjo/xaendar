@@ -143,4 +143,11 @@ describe('DesignTokenProject', () => {
 
     expect(Array.from(project.variables.declarations.keys())).toEqual(['--c', '--b']);
   });
+
+  it('tells whether the pages load a stylesheet: listed, or imported by another file', () => {
+    const dir = createTemporaryProject({ 'tokens.css': '@import "./gaps.css";', 'gaps.css': '', 'main.ts': 'import \'./main.css\';', 'main.css': '', 'other.css': '' });
+    const project = new DesignTokenProject({ dir, tokens: ['tokens.css'] });
+
+    expect(['tokens', 'gaps', 'main', 'other'].filter(name => project.loads(`${dir}/${name}.css`))).toEqual(['tokens', 'gaps', 'main']);
+  });
 });

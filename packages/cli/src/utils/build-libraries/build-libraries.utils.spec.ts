@@ -74,6 +74,19 @@ describe('buildLibraries()', () => {
     expect(console.log).toHaveBeenCalledWith(`✔  charts → ${resolve(dir, 'out/charts')}`);
   });
 
+  it('gives a library its design tokens, and checks every one against the ones of the workspace', async () => {
+    const project = writeWorkspace({
+      '@acme/ui': [{ root: 'libraries/ui', tokens: ['src/tokens.css'] }, {}],
+      charts: [{ root: 'libraries/charts' }, {}]
+    });
+    await buildLibraries(project);
+
+    expect(vi.mocked(buildLibrary).mock.calls.map(([{ tokens, plugins }]) => [tokens, plugins!.map(plugin => (plugin as { name: string }).name)])).toEqual([
+      [['src/tokens.css'], ['babel', 'xaendar:cache', 'xaendar-design-tokens']],
+      [undefined, ['babel', 'xaendar:cache', 'xaendar-design-tokens']]
+    ]);
+  });
+
   it('gives every library the compiler extensions the workspace lists', async () => {
     const project = writeWorkspace({
       '@acme/ui': [{ root: 'libraries/ui' }, {}],

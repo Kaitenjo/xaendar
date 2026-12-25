@@ -65,6 +65,13 @@ vi.mock('../library-package/library-package.utils', () => ({
   createLibraryPackageJson: vi.fn(() => ({ name: '@acme/ui' }))
 }));
 
+vi.mock('../library-tokens/library-tokens.utils', () => ({
+  LIBRARY_TOKENS: 'tokens.css',
+  addTokensToElements: vi.fn(),
+  addTokensToPackageJson: vi.fn(),
+  readLibraryTokens: vi.fn()
+}));
+
 import { loadCompilerExtensions } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { existsSync, realpathSync } from 'node:fs';
@@ -78,6 +85,7 @@ import { createCustomElementsManifest } from '../library-custom-elements/library
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
+import { addTokensToElements, addTokensToPackageJson, readLibraryTokens } from '../library-tokens/library-tokens.utils';
 import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers } from '../library-wrappers/library-wrappers.utils';
 import { buildLibrary } from './build-library';
 
@@ -214,6 +222,25 @@ describe('buildLibrary()', () => {
     vi.mocked(writeFile).mockClear();
     await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
     expect(vi.mocked(writeFile).mock.calls.map(([path]) => path)).not.toContain(`${OUT_DIR}/custom-elements.json`);
+  });
+
+  it('writes the design tokens of the library, listed in its manifests, read before the builds', async () => {
+    const options = { name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' };
+    const tokens = [{ name: '--ui-accent', value: 'red' }];
+    const manifest = { schemaVersion: '2.1.0' as const, modules: [] };
+    vi.mocked(readLibraryTokens).mockResolvedValueOnce({ css: ':root { --ui-accent: red }\n', tokens }).mockResolvedValueOnce({ css: '', tokens });
+    vi.mocked(createCustomElementsManifest).mockReturnValueOnce(manifest);
+    await buildLibrary(options);
+
+    expect(vi.mocked(readLibraryTokens).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(build).mock.invocationCallOrder[0]);
+    expect(addTokensToElements).toHaveBeenCalledExactlyOnceWith(manifest, ANALYSIS, tokens);
+    expect(addTokensToPackageJson).toHaveBeenCalledOnce();
+    expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/tokens.css`, ':root { --ui-accent: red }\n', 'utf-8');
+    expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/xaendar-manifest.json`, `${JSON.stringify({ schemaVersion: 1, tokens }, null, 2)}\n`, 'utf-8');
+
+    // A library of directives defines no element
+    await buildLibrary(options);
+    expect(addTokensToElements).toHaveBeenCalledOnce();
   });
 
   it('writes the wrappers of its elements for the frameworks the library lists', async () => {

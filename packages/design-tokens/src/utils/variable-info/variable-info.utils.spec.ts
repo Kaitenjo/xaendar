@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DesignTokenProject } from '../../models/design-token-project/design-token-project.model';
 import { createTemporaryProject } from '../../testing/temporary-project.testing';
 import { readFileVariables } from '../file-variables/file-variables.utils';
-import { describeVariable, findVariableAt, findWrittenName } from './variable-info.utils';
+import { describeVariable, findVariableAt, findWrittenName, listDesignTokens } from './variable-info.utils';
 
 describe('findVariableAt()', () => {
   it('finds the name declared, given a value to, or read at an offset', () => {
@@ -21,6 +21,16 @@ describe('describeVariable()', () => {
 
     expect(describeVariable('--a', variables)).toBe('```css\n/* tokens.css · :root */\n--a: red;\n/* tokens.css · .dark/** /x */\n--a: blue;\n```\n\nThe actions');
     expect(describeVariable('--b', variables)).toBeUndefined();
+  });
+});
+
+describe('listDesignTokens()', () => {
+  it('lists each token once, with the value of the page rather than the one of a theme, and its comment', () => {
+    expect(listDesignTokens('.dark { --a: black; --b: 1;\n  /* Only dark */\n  --c: 2 }\n:root {\n  /* The text */\n  --a: white;\n  --b: 3;\n}\n.light { --a: snow }')).toEqual([
+      { name: '--a', value: 'white', description: 'The text' },
+      { name: '--b', value: '3' },
+      { name: '--c', value: '2', description: 'Only dark' }
+    ]);
   });
 });
 

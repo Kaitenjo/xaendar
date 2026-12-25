@@ -1,16 +1,16 @@
 import { xaendarPlugin, type XaendarPluginOptions } from '@xaendar/build-tools';
-import { designTokens } from '@xaendar/design-tokens';
 import { resolve } from 'node:path';
 import type { PluginOption } from 'vite';
 import type { XaendarConfig } from '../types/xaendar-config.type';
 import { createBabelPlugin } from './babel-plugin/babel-plugin.utils';
 import { createCachePlugin } from './cache-plugin/cache-plugin.utils';
+import { createTokenPlugins } from './design-tokens/design-tokens.utils';
 import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xaendar-config/xaendar-config.utils';
 
 /**
  * Creates the bundler plugins used by the CLI: Babel (to transpile decorators) followed by the Xaendar compiler
- * plugin, configured from the `xaendar.json` of the project in the working directory, the one of its design tokens when the
- * file lists some (`tokens`), which checks the libraries of the workspace too, and the plugin putting the cache of Vite into
+ * plugin, configured from the `xaendar.json` of the project in the working directory, the ones of the
+ * design tokens (see `createTokenPlugins`), and the plugin putting the cache of Vite into
  * the `node_modules` of the project (see `createCachePlugin`).
  *
  * @param staticReport - Whether the build tells what keeps each interactive component in the bundle of the browser.
@@ -20,11 +20,10 @@ import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xae
  * @returns The plugins, in the order they must run.
  */
 export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOptions['i18n'], devtools?: boolean): PluginOption[] {
-  const { tokens, libs } = readXaendarConfig() ?? {};
   return [
     createBabelPlugin(),
     xaendarPlugin({ ...readPluginOptions(devtools), staticReport, ...(i18n && { i18n }) }),
-    ...(tokens?.length ? [designTokens({ tokens, dir: process.cwd(), folders: Object.values(libs ?? {}).map(({ root }) => root) })] : []),
+    ...createTokenPlugins(readXaendarConfig()),
     createCachePlugin()
   ];
 }

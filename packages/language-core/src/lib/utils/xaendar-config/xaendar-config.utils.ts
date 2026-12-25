@@ -1,7 +1,8 @@
 import type { LoadCompilerExtensionsOptions, SecurityOptions } from '@xaendar/compiler';
-import { dirname } from 'node:path';
+import { dirname, posix } from 'node:path';
 import { findConfigFile, readConfigFile, sys } from 'typescript';
 import type { CompilerExtensionsProject } from '../../types/compiler-extensions-project.type';
+import type { XaendarConfig } from '../../types/xaendar-config.type';
 import type { XaendarConfigFile } from '../../types/xaendar-config-file.type';
 import type { XaendarLibraryConfig } from '../../types/xaendar-library-config.type';
 import { normalizeFileName, resolvePosixPath } from '../path/path.utils';
@@ -85,9 +86,9 @@ export function readCompilerExtensions(fromDir: string): LoadCompilerExtensionsO
 }
 
 /**
- * Reads the stylesheets of the design tokens the nearest `xaendar.json` lists (`"tokens": ["src/tokens.css"]`), walking up from
- * a directory, with the folder of the file they are found from. They hold for the libraries of the workspace too, whose
- * components the project renders.
+ * Reads the stylesheets of the design tokens of the nearest `xaendar.json`, walking up from a directory: the ones the project
+ * lists (`"tokens": ["src/tokens.css"]`) and the ones of the libraries of the workspace (see {@link listTokenFiles}), with the
+ * folder of the file they are found from.
  *
  * @param fromDir - Directory to start searching for `xaendar.json` from, typically the directory of the file open.
  * @returns The list and the folder of the file, `undefined` when the file cannot be found or read, or lists none (a list
@@ -95,8 +96,38 @@ export function readCompilerExtensions(fromDir: string): LoadCompilerExtensionsO
  */
 export function readTokens(fromDir: string): { readonly tokens: readonly string[], readonly dir: string } | undefined {
   const config = readConfig(fromDir);
-  const tokens = config?.config.tokens;
-  return Array.isArray(tokens) && tokens.length && tokens.every(item => typeof item === 'string') ? { tokens, dir: config!.dir } : undefined;
+  const tokens = config && listTokenFiles(config.config).known;
+  return tokens?.length ? { tokens, dir: config!.dir } : undefined;
+}
+
+/**
+ * Lists the stylesheets of the design tokens of a workspace. The one a library of the workspace publishes
+ * (`@acme/ui/tokens.css`) is read from the sources of the library, as its components are.
+ *
+ * @param config - The content of `xaendar.json`.
+ * @returns The ones the pages of the project link, in order, and the ones known to its files, which add the ones of every
+ *   library.
+ */
+export function listTokenFiles({ tokens, libs }: Partial<Pick<XaendarConfig, 'tokens' | 'libs'>>): { readonly linked: string[], readonly known: string[] } {
+  const published = new Map<string, string[]>();
+  for (const [name, library] of Object.entries(libs ?? {})) {
+    if (isTokenList(library?.tokens) && typeof library.root === 'string') {
+      published.set(`${name}/tokens.css`, library.tokens.map(token => posix.join(library.root, token)));
+    }
+  }
+
+  const linked = isTokenList(tokens) ? tokens.flatMap(token => published.get(token) ?? token) : [];
+  return { linked, known: Array.from(new Set(linked.concat(...published.values()))) };
+}
+
+/**
+ * Tells whether a value of `xaendar.json` lists stylesheets: in the editor, the file may be half written.
+ *
+ * @param tokens - The value.
+ * @returns `true` for an array of strings.
+ */
+function isTokenList(tokens: unknown): tokens is readonly string[] {
+  return Array.isArray(tokens) && tokens.every(item => typeof item === 'string');
 }
 
 /**

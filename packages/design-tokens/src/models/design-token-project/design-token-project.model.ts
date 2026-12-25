@@ -96,6 +96,17 @@ export class DesignTokenProject {
   }
 
   /**
+   * Tells whether the pages load a stylesheet: the project lists it, or another file imports it.
+   *
+   * @param path - The path of the stylesheet.
+   * @returns `true` when they do.
+   */
+  public loads(path: string): boolean {
+    const file = resolvePosixPath(path);
+    return this._follow(this.tokenFiles).has(file) || Array.from(this._readFiles()).some(([from, { imports }]) => imports.some(imported => this._resolveImport(imported, from) === file));
+  }
+
+  /**
    * Forgets a file which changed, or was created or deleted, or every one.
    *
    * @param path - The path of the file, every one when left out.

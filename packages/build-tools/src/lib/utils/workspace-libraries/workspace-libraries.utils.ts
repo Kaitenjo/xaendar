@@ -34,7 +34,7 @@ export function resolveWorkspaceLibraries(libraries: readonly XaendarLibraryOpti
     return undefined;
   }
 
-  return libraries.map(({ name, root, entry = DEFAULT_ENTRY, entries, ssr = false, customElements = [], strictEvents, wrappers }) => {
+  return libraries.map(({ name, root, entry = DEFAULT_ENTRY, entries, ssr = false, customElements = [], strictEvents, wrappers, tokens }) => {
     const resolvedRoot = toRealPath(resolvePosixPath(cwd, root));
     const library: WorkspaceLibrary = { name, root: resolvedRoot, entry: toRealPath(resolvePosixPath(resolvedRoot, entry)), ssr, customElements };
     if (entries) {
@@ -47,6 +47,10 @@ export function resolveWorkspaceLibraries(libraries: readonly XaendarLibraryOpti
 
     if (wrappers) {
       Object.assign(library, { wrappers });
+    }
+
+    if (tokens) {
+      Object.assign(library, { tokens: tokens.map(token => resolvePosixPath(resolvedRoot, token)) });
     }
 
     return library;
