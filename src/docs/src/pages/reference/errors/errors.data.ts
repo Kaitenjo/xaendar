@@ -689,6 +689,31 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'components/outputs'
   },
   {
+    phase: 'TypeChecker',
+    message: '\'count\' is a signal or a function, not the value to write: call it to read its value, count().',
+    page: 'templates/text-interpolation'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '\'open\' is a signal or a function, always true: call it to read its value, open().',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'TypeChecker',
+    message: 'This listener does nothing: open() only reads the signal. Write it, as in open.set(…), or call a method of the component.',
+    page: 'templates/events'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '{ id() } is written as text: an attribute holds either a text or one expression. Write href="{ `/users/${id()}` }", or, to keep the braces, href="{ \'/users/{ id() }\' }".',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'TypeChecker',
+    message: 'The rows are tracked by their index: when the items are sorted, or one is added or removed before others, <input> keeps what the user wrote for another item. Track a key of the item, as in track item.id, or write track ($index) when the items never change place.',
+    page: 'templates/for'
+  },
+  {
     phase: 'Parser',
     message: '[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)',
     page: 'templates/binding'

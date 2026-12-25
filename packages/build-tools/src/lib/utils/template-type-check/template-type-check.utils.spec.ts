@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@xaendar/language-core', () => ({
-  getImportConflictDiagnostics: vi.fn()
+  getImportConflictDiagnostics: vi.fn(),
+  getBindingDiagnostics: vi.fn()
 }));
 
 vi.mock('../../plugin/plugin-utils/plugin.utils', () => ({
@@ -11,10 +12,11 @@ vi.mock('../../plugin/plugin-utils/plugin.utils', () => ({
   locateDiagnostic: vi.fn((diagnostic: string) => diagnostic === 'error-in' ? { start: 3, end: 4 } : undefined)
 }));
 
-import { getImportConflictDiagnostics } from '@xaendar/language-core';
-import type { LanguageService } from 'typescript';
+import { getBindingDiagnostics, getImportConflictDiagnostics } from '@xaendar/language-core';
+import { DiagnosticCategory, type LanguageService } from 'typescript';
 import { createRegistry, type ExtensionDirectiveCheckFunction } from '@xaendar/compiler';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
+import { describeDiagnostic, describeEventCheckDiagnostic } from '../../plugin/plugin-utils/plugin.utils';
 import { reportTemplateDiagnostics } from './template-type-check.utils';
 
 /**
@@ -40,6 +42,7 @@ const languageServiceWith = (...diagnostics: string[]) => ({ getSemanticDiagnost
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getImportConflictDiagnostics).mockReturnValue(undefined);
+  vi.mocked(getBindingDiagnostics).mockReturnValue(undefined);
 });
 
 describe('reportTemplateDiagnostics', () => {
@@ -51,6 +54,7 @@ describe('reportTemplateDiagnostics', () => {
     expect(reportTemplateDiagnostics(warn, state, languageService, CHECK)).toBeUndefined();
     expect(languageService.getSemanticDiagnostics).toHaveBeenCalledWith(CHECK.shimPath);
     expect(getImportConflictDiagnostics).toHaveBeenCalledWith(languageService, CHECK.shimPath, 3);
+    expect(getBindingDiagnostics).toHaveBeenCalledWith(languageService, CHECK.shimPath, 3, CHECK.typeCheck);
     expect(warn).not.toHaveBeenCalled();
     expect(state.logError).not.toHaveBeenCalled();
   });
@@ -63,12 +67,25 @@ describe('reportTemplateDiagnostics', () => {
     expect(warn).toHaveBeenCalledWith('/src/foo.xd.component.html\nwarning event-1');
   });
 
-  it('logs every other diagnostic, and the import conflicts, as errors', () => {
+  it('warns about the diagnostics that are warnings, as a listener doing nothing', () => {
+    const warn = vi.fn();
+    const state = { logError: vi.fn() };
+    vi.mocked(describeDiagnostic).mockReturnValueOnce('idle');
+    vi.mocked(describeEventCheckDiagnostic).mockReturnValueOnce(undefined);
+    vi.mocked(getBindingDiagnostics).mockReturnValue([{ category: DiagnosticCategory.Warning } as never]);
+
+    expect(reportTemplateDiagnostics(warn, state, languageServiceWith(), CHECK)).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith('/src/foo.xd.component.html\nidle');
+    expect(state.logError).not.toHaveBeenCalled();
+  });
+
+  it('logs every other diagnostic, the import conflicts and the values left uncalled, as errors', () => {
     const warn = vi.fn();
     const state = { logError: vi.fn() };
     vi.mocked(getImportConflictDiagnostics).mockReturnValue(['conflict' as never]);
+    vi.mocked(getBindingDiagnostics).mockReturnValue(['uncalled' as never]);
 
-    const errors = ['[TypeChecker] Failed to compile template - /src/foo.xd.component.html\ndescribed error-1', '[TypeChecker] Failed to compile template - /src/foo.xd.component.html\ndescribed conflict'];
+    const errors = ['[TypeChecker] Failed to compile template - /src/foo.xd.component.html\ndescribed error-1', '[TypeChecker] Failed to compile template - /src/foo.xd.component.html\ndescribed conflict', '[TypeChecker] Failed to compile template - /src/foo.xd.component.html\ndescribed uncalled'];
 
     expect(reportTemplateDiagnostics(warn, state, languageServiceWith('error-1', 'event-1'), CHECK)).toEqual(errors);
     expect(state.logError).toHaveBeenCalledWith('', errors[0]);

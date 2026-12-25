@@ -76,8 +76,8 @@ var require_is = __commonJS({
     function stringArray(value) {
       return array(value) && value.every((elem) => string(elem));
     }
-    function typedArray(value, check) {
-      return Array.isArray(value) && value.every(check);
+    function typedArray(value, check2) {
+      return Array.isArray(value) && value.every(check2);
     }
     function thenable(value) {
       return value && func(value.then);
@@ -4844,8 +4844,8 @@ var init_main = __esm({
         return value !== null && typeof value === "object";
       }
       Is2.objectLiteral = objectLiteral;
-      function typedArray(value, check) {
-        return Array.isArray(value) && value.every(check);
+      function typedArray(value, check2) {
+        return Array.isArray(value) && value.every(check2);
       }
       Is2.typedArray = typedArray;
     })(Is || (Is = {}));
@@ -4970,8 +4970,8 @@ var require_is3 = __commonJS({
     function stringArray(value) {
       return array(value) && value.every((elem) => string(elem));
     }
-    function typedArray(value, check) {
-      return Array.isArray(value) && value.every(check);
+    function typedArray(value, check2) {
+      return Array.isArray(value) && value.every(check2);
     }
     function objectLiteral(value) {
       return value !== null && typeof value === "object";
@@ -14459,11 +14459,11 @@ var require_is_glob = __commonJS({
       if (isExtglob(str)) {
         return true;
       }
-      var check = strictCheck;
+      var check2 = strictCheck;
       if (options && options.strict === false) {
-        check = relaxedCheck;
+        check2 = relaxedCheck;
       }
-      return check(str);
+      return check2(str);
     };
   }
 });
@@ -20938,13 +20938,13 @@ function getNodeScopes(node, registry) {
 }
 
 // ../packages/compiler/src/type-checker/utils/visit-nodes/visit-nodes.utils.ts
-function visitNodes(nodes, visit, registry) {
+function visitNodes(nodes, visit2, registry) {
   for (let i2 = 0; i2 < nodes.length; i2++) {
     const node = nodes[i2];
-    visit(node);
+    visit2(node);
     const nested = getNestedNodes(node, registry);
     for (let j = 0; nested && j < nested.length; j++) {
-      visitNodes(nested[j], visit, registry);
+      visitNodes(nested[j], visit2, registry);
     }
   }
 }
@@ -22060,12 +22060,12 @@ var ExtensionRegistry = class {
     }
     for (let i2 = 0; i2 < directives.length; i2++) {
       const directive = directives[i2];
-      const { module: module2, name: className, check, editor } = directive;
+      const { module: module2, name: className, check: check2, editor } = directive;
       if (typeof module2 !== "string" || !module2 || typeof className !== "string" || !className) {
         throw new Error(`Extension "${name}" describes a directive without the module and the name of its class, which tell it from another one with the same selector: ${example}`);
       }
-      if (check === void 0 ? !editor : typeof check !== "function") {
-        throw new Error(`Extension "${name}" describes the directive ${className} of ${module2} with ${check === void 0 ? "nothing" : "a check that is not a function"}: ${example}, or give it an editor`);
+      if (check2 === void 0 ? !editor : typeof check2 !== "function") {
+        throw new Error(`Extension "${name}" describes the directive ${className} of ${module2} with ${check2 === void 0 ? "nothing" : "a check that is not a function"}: ${example}, or give it an editor`);
       }
       let entries = this._directives.get(className);
       if (!entries) {
@@ -29214,6 +29214,11 @@ var TypeCheckContext = class extends CompilerContext {
    */
   _directiveArguments = null;
   /**
+   * The expressions whose values TypeScript accepts whatever they are (see {@link recordRenderedValue}): kept by the outermost scope, for
+   * the whole template, `null` while there is none.
+   */
+  _renderedValues = null;
+  /**
    * The `@import` statements of the template: kept by the outermost scope.
    */
   _importNodes = [];
@@ -29276,6 +29281,14 @@ var TypeCheckContext = class extends CompilerContext {
    */
   get directiveArguments() {
     return this.parent ? this.parent.directiveArguments : this._directiveArguments ?? void 0;
+  }
+  /**
+   * The expressions whose values TypeScript accepts whatever they are (see {@link recordRenderedValue}), read from the outermost scope.
+   *
+   * @returns The expressions, `undefined` when the template has none.
+   */
+  get renderedValues() {
+    return this.parent ? this.parent.renderedValues : this._renderedValues ?? void 0;
   }
   /**
    * The `@import` statements of the template, read from the outermost scope.
@@ -29385,11 +29398,11 @@ var TypeCheckContext = class extends CompilerContext {
    *
    * @param check - The spans of the binding and of its name, and the message of the warning.
    */
-  recordEventCheck(check) {
+  recordEventCheck(check2) {
     if (this.parent) {
-      this.parent.recordEventCheck(check);
+      this.parent.recordEventCheck(check2);
     } else {
-      this._eventChecks ? this._eventChecks.push(check) : this._eventChecks = [check];
+      this._eventChecks ? this._eventChecks.push(check2) : this._eventChecks = [check2];
     }
   }
   /**
@@ -29416,6 +29429,19 @@ var TypeCheckContext = class extends CompilerContext {
       this.parent.recordDirectiveArguments(checks);
     } else {
       this._directiveArguments ? this._directiveArguments.push(...checks) : this._directiveArguments = [...checks];
+    }
+  }
+  /**
+   * Records in the outermost scope an expression whose value TypeScript accepts whatever it is: a text, a condition or
+   * the call of a listener.
+   *
+   * @param value - The expression.
+   */
+  recordRenderedValue(value) {
+    if (this.parent) {
+      this.parent.recordRenderedValue(value);
+    } else {
+      this._renderedValues ? this._renderedValues.push(value) : this._renderedValues = [value];
     }
   }
   /**
@@ -31774,6 +31800,10 @@ function mappedInterpolation({ expression, cast, span }, context, suffix = "") {
   const written = { start, end: Math.min(cast?.span.end ?? end, span.end) };
   return mappedSegments(`${cast ? castExpression(expression, resolved, segments, cast) : resolved}${suffix}`, written, segments);
 }
+function mappedRenderedValue(interpolation, context, role = "text") {
+  context.recordRenderedValue({ start: getTemplateSpan(interpolation.expression).start, role });
+  return mappedInterpolation(interpolation, context, ";");
+}
 function resolveMappedExpression(expression, context, options, segments) {
   return resolveExpression(expression, context, Object.assign({ narrowedSignal: (name) => context.getNarrowedSignal(name), variableCall: (callee) => recordCall(context, callee) }, options), segments).expression;
 }
@@ -32477,7 +32507,7 @@ function typeCheckComponentAttributes(attributes, metadata, context, element) {
     if (attribute !== void 0) {
       assertSafeBinding(attributes[i2], element, context);
       if (typeof value !== "string") {
-        lines.push(line(mappedInterpolation(value, context, ";")));
+        lines.push(line(mappedRenderedValue(value, context)));
       }
       continue;
     }
@@ -32486,6 +32516,9 @@ function typeCheckComponentAttributes(attributes, metadata, context, element) {
     if (!property) {
       assertNotAliasedProperty(attributes[i2], metadata);
       assertSafeBinding(attributes[i2], element, context);
+      if (typeof value === "object") {
+        lines.push(line(mappedRenderedValue(value, context)));
+      }
     } else if (property.attribute !== void 0 && typeof value !== "object") {
       continue;
     } else {
@@ -32595,7 +32628,7 @@ function typeCheckNativeAttributes(attributes, element, context) {
     }
     assertSafeBinding(attributes[i2], element, context);
     if (typeof value !== "string") {
-      lines.push(line(mappedInterpolation(value, context, ";")));
+      lines.push(line(mappedRenderedValue(value, context)));
     }
   }
   ;
@@ -32604,8 +32637,7 @@ function typeCheckNativeAttributes(attributes, element, context) {
 function typeCheckClassBindings(classBindings, context) {
   const lines = new Array();
   for (let i2 = 0; i2 < classBindings.length; i2++) {
-    const { value } = classBindings[i2];
-    lines.push(line(mappedInterpolation(value, context, ";")));
+    lines.push(line(mappedRenderedValue(classBindings[i2].value, context, "condition")));
   }
   return lines;
 }
@@ -32699,6 +32731,7 @@ function typeCheckEvent(event, eventType, context) {
     }
     call = `${call}${separator}${argument}`;
   }
+  context.recordRenderedValue({ start: span.start, role: "listener" });
   const callLine = line(mappedSegments(`${call});`, span, segments));
   return readsOwnEvent || passesEvent(parameters) ? [
     plain("{"),
@@ -32975,7 +33008,7 @@ function typeCheckParameter(template, index, context, parts) {
 
 // ../packages/compiler/src/type-checker/states/type-check-text-and-interpolation/type-check-text-and-interpolation.state.ts
 function typeCheckTextAndInterpolation(node, _processNode, context) {
-  return node.type === 4 /* Interpolation */ ? [line(mappedInterpolation(node, context, ";"))] : [];
+  return node.type === 4 /* Interpolation */ ? [line(mappedRenderedValue(node, context))] : [];
 }
 
 // ../packages/compiler/src/type-checker/states/type-check-try/type-check-try.state.ts
@@ -33134,15 +33167,15 @@ function mayRenderElement(nodes) {
 
 // ../packages/compiler/src/type-checker/utils/variable-order/variable-order.utils.ts
 function checkVariableOrder(ast, registry) {
-  const check = { scopes: [], level: null, freeReads: /* @__PURE__ */ new Map(), renders: [], registry };
-  checkScope(ast, check);
-  checkRenders(check);
-  return check.errors;
+  const check2 = { scopes: [], level: null, freeReads: /* @__PURE__ */ new Map(), renders: [], registry };
+  checkScope(ast, check2);
+  checkRenders(check2);
+  return check2.errors;
 }
-function checkScope(nodes, check) {
-  check.scopes.push(declareNames(nodes, /* @__PURE__ */ new Map(), check.level));
-  checkNodes(nodes, check);
-  check.scopes.pop();
+function checkScope(nodes, check2) {
+  check2.scopes.push(declareNames(nodes, /* @__PURE__ */ new Map(), check2.level));
+  checkNodes(nodes, check2);
+  check2.scopes.pop();
 }
 function declareNames(nodes, names, level) {
   visitScopeDeclarations(nodes, "html", {
@@ -33157,35 +33190,35 @@ function declareOnce(names, name, declaration) {
     names.set(name, declaration);
   }
 }
-function checkTemplate(node, check) {
-  const { level } = check;
-  check.level = node;
+function checkTemplate(node, check2) {
+  const { level } = check2;
+  check2.level = node;
   const { parameters } = node;
   const names = new Map(parameters.map(({ name }) => [name, { position: null, level: node }]));
-  check.scopes.push(declareNames(node.children, names, node));
+  check2.scopes.push(declareNames(node.children, names, node));
   for (let i2 = 0; i2 < parameters.length; i2++) {
     const { initializer } = parameters[i2];
     if (initializer) {
-      checkReads(initializer, node.span, check);
+      checkReads(initializer, node.span, check2);
     }
   }
-  checkNodes(node.children, check);
-  check.scopes.pop();
-  check.level = level;
+  checkNodes(node.children, check2);
+  check2.scopes.pop();
+  check2.level = level;
 }
-function checkRender(node, check) {
+function checkRender(node, check2) {
   for (let i2 = 0; i2 < node.arguments.length; i2++) {
-    checkReads(node.arguments[i2], node.span, check);
+    checkReads(node.arguments[i2], node.span, check2);
   }
-  const template = resolve(node.callee, check)?.template;
+  const template = resolve(node.callee, check2)?.template;
   if (template) {
-    check.renders.push({ template, node, level: check.level });
+    check2.renders.push({ template, node, level: check2.level });
   } else {
-    checkReads(node.calleeExpression, node.calleeSpan, check);
+    checkReads(node.calleeExpression, node.calleeSpan, check2);
   }
 }
-function checkRenders(check) {
-  const { freeReads, renders } = check;
+function checkRenders(check2) {
+  const { freeReads, renders } = check2;
   for (let added = true; added; ) {
     added = false;
     for (let i2 = 0; i2 < renders.length; i2++) {
@@ -33193,7 +33226,7 @@ function checkRenders(check) {
       const reads = freeReads.get(template);
       if (reads?.size) {
         for (const [declaration, name] of reads) {
-          added = declaration.level !== level && addFreeRead(check, level, declaration, name) || added;
+          added = declaration.level !== level && addFreeRead(check2, level, declaration, name) || added;
         }
       }
     }
@@ -33205,119 +33238,119 @@ function checkRenders(check) {
       for (const [{ position, level: declarationLevel, let: letNode }, name] of reads) {
         if (declarationLevel === level && node.span.start < position) {
           const message = letNode ? `"${name}" is read by the template rendered by @render ${node.callee} before its @let: render the template after the @let, or read it from an event handler` : `"${name}" is read by the template rendered by @render ${node.callee} before the element it names is created: render the template after the element, or read the ref from an event handler`;
-          report(check, message, node.calleeSpan);
+          report(check2, message, node.calleeSpan);
         }
       }
     }
   }
 }
-function addFreeRead(check, level, declaration, name) {
-  let reads = check.freeReads.get(level);
+function addFreeRead(check2, level, declaration, name) {
+  let reads = check2.freeReads.get(level);
   if (!reads) {
     reads = /* @__PURE__ */ new Map();
-    check.freeReads.set(level, reads);
+    check2.freeReads.set(level, reads);
   }
   const added = !reads.has(declaration);
   reads.set(declaration, name);
   return added;
 }
-function checkNodes(nodes, check) {
+function checkNodes(nodes, check2) {
   for (let i2 = 0; i2 < nodes.length; i2++) {
     const node = nodes[i2];
     switch (node.type) {
       case 4 /* Interpolation */:
-        checkReads(node.expression, node.span, check);
+        checkReads(node.expression, node.span, check2);
         break;
       case 0 /* Element */:
-        checkElement(node, check);
+        checkElement(node, check2);
         break;
       case 5 /* If */:
-        checkIf(node, check);
+        checkIf(node, check2);
         break;
       case 8 /* For */:
-        checkFor(node, check);
+        checkFor(node, check2);
         break;
       case 9 /* Switch */:
-        checkReads(node.expression, node.span, check);
+        checkReads(node.expression, node.span, check2);
         for (let j = 0; j < node.children.length; j++) {
           const caseNode = node.children[j];
-          checkCaseValues(caseNode.condition, caseNode.conditionSpans, check);
-          checkScope(caseNode.children, check);
+          checkCaseValues(caseNode.condition, caseNode.conditionSpans, check2);
+          checkScope(caseNode.children, check2);
         }
         break;
       case 22 /* Hydrate */:
-        checkTriggers2(node.triggers, check);
-        checkTriggers2(node.prefetch, check);
-        checkScope(node.children, check);
+        checkTriggers2(node.triggers, check2);
+        checkTriggers2(node.prefetch, check2);
+        checkScope(node.children, check2);
         break;
       case 23 /* Client */:
-        checkScope(node.children, check);
+        checkScope(node.children, check2);
         if (node.placeholder) {
-          checkScope(node.placeholder.children, check);
+          checkScope(node.placeholder.children, check2);
         }
         break;
       case 25 /* Try */:
-        checkScope(node.children, check);
-        checkErrorScope(node.catch, check);
+        checkScope(node.children, check2);
+        checkErrorScope(node.catch, check2);
         break;
       case 27 /* Defer */:
-        checkDefer(node, check);
+        checkDefer(node, check2);
         break;
       case 32 /* Await */:
         for (let j = 0; j < node.resources.length; j++) {
-          checkReads(node.resources[j], node.resourceSpans[j], check);
+          checkReads(node.resources[j], node.resourceSpans[j], check2);
         }
-        checkScope(node.children, check);
+        checkScope(node.children, check2);
         if (node.loading) {
-          checkScope(node.loading.children, check);
+          checkScope(node.loading.children, check2);
         }
         if (node.error) {
-          checkErrorScope(node.error, check);
+          checkErrorScope(node.error, check2);
         }
         break;
       case 17 /* Template */:
-        checkTemplate(node, check);
+        checkTemplate(node, check2);
         break;
       case 18 /* Render */:
-        checkRender(node, check);
+        checkRender(node, check2);
         break;
       case 19 /* Let */:
-        checkReads(node.value, node.span, check);
+        checkReads(node.value, node.span, check2);
         break;
       case 33 /* Extension */:
-        checkExtension(node, check);
+        checkExtension(node, check2);
         break;
       default:
         break;
     }
   }
 }
-function checkExtension(node, check) {
-  const { expressions, scopes } = getNodeScopes(node, check.registry);
+function checkExtension(node, check2) {
+  const { expressions, scopes } = getNodeScopes(node, check2.registry);
   for (let i2 = 0; i2 < expressions.length; i2++) {
-    checkReads(expressions[i2].expression, expressions[i2].span, check);
+    checkReads(expressions[i2].expression, expressions[i2].span, check2);
   }
   for (let i2 = 0; i2 < scopes.length; i2++) {
     const { nodes, variables = [], expressions: scopeExpressions = [] } = scopes[i2];
-    const names = new Map(variables.map(({ name }) => [name, { position: null, level: check.level }]));
-    check.scopes.push(declareNames(nodes, names, check.level));
+    const names = new Map(variables.map(({ name }) => [name, { position: null, level: check2.level }]));
+    check2.scopes.push(declareNames(nodes, names, check2.level));
     for (let j = 0; j < scopeExpressions.length; j++) {
-      checkReads(scopeExpressions[j].expression, scopeExpressions[j].span, check);
+      checkReads(scopeExpressions[j].expression, scopeExpressions[j].span, check2);
     }
-    checkNodes(nodes, check);
-    check.scopes.pop();
+    checkNodes(nodes, check2);
+    check2.scopes.pop();
   }
 }
-function checkTriggers2(triggers, check) {
+function checkTriggers2(triggers, check2) {
   for (let i2 = 0; i2 < triggers.length; i2++) {
     const trigger = triggers[i2];
     switch (trigger.kind) {
       case "when":
-        checkReads(trigger.expressionNode, trigger.span, check);
+        checkReads(trigger.expressionNode, trigger.span, check2);
         break;
       case "visible":
         if (trigger.options) {
-          checkReads(trigger.options.expressionNode, trigger.options.span, check);
+          checkReads(trigger.options.expressionNode, trigger.options.span, check2);
         }
         break;
       default:
@@ -33325,167 +33358,167 @@ function checkTriggers2(triggers, check) {
     }
   }
 }
-function checkDefer(node, check) {
-  checkTriggers2(node.triggers, check);
-  checkTriggers2(node.prefetch, check);
-  const { level } = check;
-  check.level = node;
-  checkScope(node.children, check);
-  check.level = level;
+function checkDefer(node, check2) {
+  checkTriggers2(node.triggers, check2);
+  checkTriggers2(node.prefetch, check2);
+  const { level } = check2;
+  check2.level = node;
+  checkScope(node.children, check2);
+  check2.level = level;
   if (node.placeholder) {
-    checkScope(node.placeholder.children, check);
+    checkScope(node.placeholder.children, check2);
   }
-  check.level = node;
+  check2.level = node;
   if (node.loading) {
-    checkScope(node.loading.children, check);
+    checkScope(node.loading.children, check2);
   }
   if (node.error) {
-    checkErrorScope(node.error, check);
+    checkErrorScope(node.error, check2);
   }
-  check.level = level;
+  check2.level = level;
 }
-function checkElement(node, check) {
-  checkBindings(node, check);
+function checkElement(node, check2) {
+  checkBindings(node, check2);
   if (isStructuralElement(node)) {
-    checkScope(node.children, check);
+    checkScope(node.children, check2);
   } else {
-    checkNodes(node.children, check);
+    checkNodes(node.children, check2);
   }
 }
-function checkBindings(bindings, check) {
-  checkAttributes(bindings.attributes, check);
+function checkBindings(bindings, check2) {
+  checkAttributes(bindings.attributes, check2);
   const { classBindings, styleBindings, partBindings, directives, structuralDirectives } = bindings;
   if (classBindings?.length) {
     for (let i2 = 0; i2 < classBindings.length; i2++) {
       const { value, span } = classBindings[i2];
-      checkReads(value.expression, span, check);
+      checkReads(value.expression, span, check2);
     }
   }
   if (partBindings?.length) {
     for (let i2 = 0; i2 < partBindings.length; i2++) {
       const { value, span } = partBindings[i2];
-      checkReads(value.expression, span, check);
+      checkReads(value.expression, span, check2);
     }
   }
   if (styleBindings?.length) {
     for (let i2 = 0; i2 < styleBindings.length; i2++) {
       const { value, span } = styleBindings[i2];
-      checkReads(value.expression, span, check);
+      checkReads(value.expression, span, check2);
     }
   }
   for (let i2 = 0; i2 < bindings.conditionalBindings.length; i2++) {
-    checkConditionalBinding(bindings.conditionalBindings[i2], check);
+    checkConditionalBinding(bindings.conditionalBindings[i2], check2);
   }
   if (directives?.length) {
     for (let i2 = 0; i2 < directives.length; i2++) {
-      checkBindings(directives[i2], check);
+      checkBindings(directives[i2], check2);
     }
   }
   if (structuralDirectives?.length) {
     for (let i2 = 0; i2 < structuralDirectives.length; i2++) {
-      checkAttributes(structuralDirectives[i2].attributes, check);
+      checkAttributes(structuralDirectives[i2].attributes, check2);
     }
   }
 }
-function checkAttributes(attributes, check) {
+function checkAttributes(attributes, check2) {
   for (let i2 = 0; i2 < attributes.length; i2++) {
     const { value, span } = attributes[i2];
     if (typeof value === "object") {
-      checkReads(value.expression, span, check);
+      checkReads(value.expression, span, check2);
     }
   }
 }
-function checkConditionalBinding(node, check) {
+function checkConditionalBinding(node, check2) {
   if (node.type === 13 /* SwitchBinding */) {
-    checkReads(node.expression, node.span, check);
+    checkReads(node.expression, node.span, check2);
     for (let i2 = 0; i2 < node.branches.length; i2++) {
       const branch = node.branches[i2];
-      checkCaseValues(branch.condition, branch.conditionSpans, check);
-      checkBindings(branch, check);
+      checkCaseValues(branch.condition, branch.conditionSpans, check2);
+      checkBindings(branch, check2);
     }
   } else {
     for (let i2 = 0; i2 < node.branches.length; i2++) {
       const branch = node.branches[i2];
       if (branch.condition) {
-        checkReads(branch.condition, branch.span, check);
+        checkReads(branch.condition, branch.span, check2);
       }
-      checkBindings(branch, check);
+      checkBindings(branch, check2);
     }
   }
 }
-function checkCaseValues(values, spans, check) {
+function checkCaseValues(values, spans, check2) {
   if (values) {
     for (let i2 = 0; i2 < values.length; i2++) {
-      checkReads(validateExpression(values[i2], spans[i2].start).node, spans[i2], check);
+      checkReads(validateExpression(values[i2], spans[i2].start).node, spans[i2], check2);
     }
   }
 }
-function checkIf(node, check) {
+function checkIf(node, check2) {
   if (node.type !== 6 /* Else */) {
-    checkReads(node.conditionNode, node.span, check);
+    checkReads(node.conditionNode, node.span, check2);
   }
-  checkScope(node.children, check);
+  checkScope(node.children, check2);
   if (node.type !== 6 /* Else */ && node.alternate) {
-    checkIf(node.alternate, check);
+    checkIf(node.alternate, check2);
   }
 }
-function checkFor(node, check) {
-  checkReads(node.iterableExpression, node.span, check);
-  const names = new Map(getForVariables(node).map((name) => [name, { position: null, level: check.level }]));
-  check.scopes.push(declareNames(node.children, names, check.level));
+function checkFor(node, check2) {
+  checkReads(node.iterableExpression, node.span, check2);
+  const names = new Map(getForVariables(node).map((name) => [name, { position: null, level: check2.level }]));
+  check2.scopes.push(declareNames(node.children, names, check2.level));
   const reads = collectReads(node.trackExpression);
   for (let i2 = 0; i2 < reads.length; i2++) {
     const read = reads[i2];
-    const declaration = resolve(read.text, check);
+    const declaration = resolve(read.text, check2);
     if (typeof declaration?.position === "number") {
       const name = declaration.let ? `the @let "${read.text}"` : `the element ref "${read.text}"`;
-      report(check, `The track expression of a @for cannot read ${name}: it only reads the item of the @for and its implicit variables`, getTemplateSpan(read) ?? node.span);
+      report(check2, `The track expression of a @for cannot read ${name}: it only reads the item of the @for and its implicit variables`, getTemplateSpan(read) ?? node.span);
     }
   }
-  checkNodes(node.children, check);
-  check.scopes.pop();
+  checkNodes(node.children, check2);
+  check2.scopes.pop();
   if (node.empty) {
-    checkScope(node.empty.children, check);
+    checkScope(node.empty.children, check2);
   }
 }
-function checkErrorScope({ name, children }, check) {
+function checkErrorScope({ name, children }, check2) {
   const names = /* @__PURE__ */ new Map();
   if (name) {
-    names.set(name, { position: null, level: check.level });
+    names.set(name, { position: null, level: check2.level });
   }
-  check.scopes.push(declareNames(children, names, check.level));
-  checkNodes(children, check);
-  check.scopes.pop();
+  check2.scopes.push(declareNames(children, names, check2.level));
+  checkNodes(children, check2);
+  check2.scopes.pop();
 }
-function checkReads(expression, span, check) {
+function checkReads(expression, span, check2) {
   const reads = collectReads(expression);
   for (let i2 = 0; i2 < reads.length; i2++) {
     const read = reads[i2];
     const readSpan = getTemplateSpan(read) ?? span;
-    const declaration = resolve(read.text, check);
+    const declaration = resolve(read.text, check2);
     if (typeof declaration?.position !== "number") {
       continue;
     }
-    if (declaration.level !== check.level) {
-      addFreeRead(check, check.level, declaration, read.text);
+    if (declaration.level !== check2.level) {
+      addFreeRead(check2, check2.level, declaration, read.text);
     } else if (readSpan.start < declaration.position) {
       const message = declaration.let ? `"${read.text}" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it` : `"${read.text}" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it`;
-      report(check, message, readSpan);
+      report(check2, message, readSpan);
     }
   }
 }
-function resolve(name, check) {
-  for (let i2 = check.scopes.length - 1; i2 >= 0; i2--) {
-    const scope = check.scopes[i2];
+function resolve(name, check2) {
+  for (let i2 = check2.scopes.length - 1; i2 >= 0; i2--) {
+    const scope = check2.scopes[i2];
     if (scope.has(name)) {
       return scope.get(name);
     }
   }
   return void 0;
 }
-function report(check, message, span) {
-  check.errors ??= new Array();
-  check.errors.push(new Error(message, { cause: span }));
+function report(check2, message, span) {
+  check2.errors ??= new Array();
+  check2.errors.push(new Error(message, { cause: span }));
 }
 
 // ../packages/compiler/src/type-checker/type-checker/type-checker.ts
@@ -33631,7 +33664,7 @@ var TypeChecker = class {
       text: lines.map((line2) => line2.text).join("\n"),
       mappingTable: this.buildMappingTable(lines)
     };
-    const { variableCalls, eventChecks, exhaustiveSwitches, directiveArguments } = this._context;
+    const { variableCalls, eventChecks, exhaustiveSwitches, directiveArguments, renderedValues } = this._context;
     if (variableCalls?.length) {
       result.variableCalls = variableCalls;
     }
@@ -33643,6 +33676,9 @@ var TypeChecker = class {
     }
     if (directiveArguments?.length) {
       result.directiveArguments = directiveArguments;
+    }
+    if (renderedValues) {
+      result.renderedValues = renderedValues;
     }
     return result;
   }
@@ -35720,9 +35756,9 @@ function findEventCheck(typeCheck, span, code) {
     return void 0;
   }
   for (let i2 = 0; i2 < checks.length; i2++) {
-    const check = checks[i2];
-    if (span.start >= check.span.start && span.end <= check.span.end) {
-      return check;
+    const check2 = checks[i2];
+    if (span.start >= check2.span.start && span.end <= check2.span.end) {
+      return check2;
     }
   }
   return void 0;
@@ -37474,11 +37510,11 @@ function askExtensions(analysis, offset, hook, ask, report2) {
   return void 0;
 }
 function askDirectives(analysis, offset, hook, ask, report2) {
-  const check = analysis.typeCheck.directiveArguments?.find(({ argument: { span } }) => span.start <= offset && offset <= span.end);
-  if (!check) {
+  const check2 = analysis.typeCheck.directiveArguments?.find(({ argument: { span } }) => span.start <= offset && offset <= span.end);
+  if (!check2) {
     return void 0;
   }
-  const { argument, entries } = check;
+  const { argument, entries } = check2;
   const context = { ...toDirectiveContext(analysis), offset };
   for (let i2 = 0; i2 < entries.length; i2++) {
     const { extension, directive: { editor } } = entries[i2];
@@ -38144,7 +38180,7 @@ function addTarget(targets, span, declaration) {
 }
 
 // ../packages/language-core/src/lib/template-diagnostics/template-diagnostics.ts
-var import_typescript45 = __toESM(require_typescript(), 1);
+var import_typescript47 = __toESM(require_typescript(), 1);
 
 // ../packages/language-core/src/lib/template-imports/template-imports.ts
 function findUnusedImports(analysis) {
@@ -38202,6 +38238,66 @@ function organizeTemplateImports(source, analysis) {
   return organizeImports(source, { unused: unused && new Set(unused.map(({ key }) => key)), sort: true });
 }
 
+// ../packages/language-core/src/lib/template-lint-warnings/template-lint-warnings.ts
+var import_typescript43 = __toESM(require_typescript(), 1);
+var WRITTEN_INTERPOLATION = /\{([^{}]+)\}/g;
+var FIELDS = /* @__PURE__ */ new Set(["input", "select", "textarea"]);
+function getTemplateLintWarnings(ast, registry) {
+  const warnings = new Array();
+  walkTemplate(ast, [], {
+    attribute: (node) => checkAttribute(node, warnings),
+    forBlock: (node) => checkTrack(node, registry, warnings)
+  }, false, registry);
+  return warnings;
+}
+function checkAttribute({ name, value, valueSpan }, warnings) {
+  if (typeof value !== "string" || !valueSpan) {
+    return;
+  }
+  for (const { 0: text, 1: source, index } of value.matchAll(WRITTEN_INTERPOLATION)) {
+    if (readsName2(source)) {
+      const exact = valueSpan.end - valueSpan.start === value.length;
+      const span = exact ? { start: valueSpan.start + index, end: valueSpan.start + index + text.length } : valueSpan;
+      const template = value.replaceAll(WRITTEN_INTERPOLATION, (match, inner) => readsName2(inner) ? `\${${inner.trim()}}` : match);
+      warnings.push({
+        span,
+        message: `${text} is written as text: an attribute holds either a text or one expression. Write ${name}="{ \`${template}\` }", or, to keep the braces, ${name}="{ '${value.replaceAll("'", "\\'")}' }".`
+      });
+    }
+  }
+}
+function readsName2(source) {
+  if (!/^\s*[\p{ID_Start}$_]/u.test(source)) {
+    return false;
+  }
+  try {
+    validateExpression(source);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function checkTrack({ trackExpression, iterableExpression, implicitAliases, children }, registry, warnings) {
+  const span = getTemplateSpan(trackExpression);
+  if (!span || !(0, import_typescript43.isIdentifier)(trackExpression) || trackExpression.text !== "$index" && trackExpression.text !== implicitAliases.get("$index") || (0, import_typescript43.isArrayLiteralExpression)(iterableExpression) || (0, import_typescript43.isNumericLiteral)(iterableExpression)) {
+    return;
+  }
+  let field;
+  walkTemplate(children, [], {
+    element: ({ tagName }) => {
+      if (FIELDS.has(tagName)) {
+        field ??= tagName;
+      }
+    }
+  }, false, registry);
+  if (field) {
+    warnings.push({
+      span,
+      message: `The rows are tracked by their index: when the items are sorted, or one is added or removed before others, <${field}> keeps what the user wrote for another item. Track a key of the item, as in track item.id, or write track (${trackExpression.text}) when the items never change place.`
+    });
+  }
+}
+
 // ../packages/language-core/src/lib/template-part-warnings/template-part-warnings.ts
 function getExportPartsWarnings(ast, metadatas, read, registry) {
   const warnings = new Array();
@@ -38250,7 +38346,7 @@ function describeMissingPart(name, { selector, extends: extended }, names) {
 }
 
 // ../packages/language-core/src/lib/template-warnings/template-warnings.ts
-var import_typescript43 = __toESM(require_typescript(), 1);
+var import_typescript44 = __toESM(require_typescript(), 1);
 function getTemplateWarnings(ast, shadowingMembers, registry) {
   const warnings = new Array();
   const declared = new Set(shadowingMembers);
@@ -38282,32 +38378,32 @@ function findGlobalReads(expression) {
   return reads.filter(({ text }) => !guarded.has(text));
 }
 function collectGlobalReads(node, parent, reads, guarded) {
-  if ((0, import_typescript43.isTypeOfExpression)(node) && (0, import_typescript43.isIdentifier)(node.expression)) {
+  if ((0, import_typescript44.isTypeOfExpression)(node) && (0, import_typescript44.isIdentifier)(node.expression)) {
     guarded.add(node.expression.text);
-  } else if (!(0, import_typescript43.isIdentifier)(node)) {
+  } else if (!(0, import_typescript44.isIdentifier)(node)) {
     forEachExpressionChild(node, (child) => collectGlobalReads(child, node, reads, guarded));
   } else if (isBrowserOnlyGlobal(node.text) && !isMemberName2(node, parent)) {
     reads.push(node);
   }
 }
 function isMemberName2(node, parent) {
-  return ((0, import_typescript43.isPropertyAccessExpression)(parent) || (0, import_typescript43.isPropertyAssignment)(parent)) && parent.name === node;
+  return ((0, import_typescript44.isPropertyAccessExpression)(parent) || (0, import_typescript44.isPropertyAssignment)(parent)) && parent.name === node;
 }
 
 // ../packages/language-core/src/lib/utils/import-conflicts/import-conflicts.utils.ts
-var import_typescript44 = __toESM(require_typescript(), 1);
+var import_typescript45 = __toESM(require_typescript(), 1);
 var IMPORT_MEMBER_CONFLICT_CODE = 90001;
 function getImportConflictDiagnostics(languageService, shimPath, bodyLineOffset) {
   const program = languageService.getProgram();
   const shimFile = program.getSourceFile(shimPath);
   const checker = program.getTypeChecker();
-  const root = shimFile.statements.find(import_typescript44.isVariableStatement).declarationList.declarations[0];
+  const root = shimFile.statements.find(import_typescript45.isVariableStatement).declarationList.declarations[0];
   const rootType = checker.getTypeAtLocation(root);
   let diagnostics;
   for (let i2 = 0; i2 < shimFile.statements.length; i2++) {
     const statement = shimFile.statements[i2];
-    const namedBindings = (0, import_typescript44.isImportDeclaration)(statement) && shimFile.getLineAndCharacterOfPosition(statement.getStart(shimFile)).line >= bodyLineOffset ? statement.importClause?.namedBindings : void 0;
-    if (namedBindings && (0, import_typescript44.isNamespaceImport)(namedBindings)) {
+    const namedBindings = (0, import_typescript45.isImportDeclaration)(statement) && shimFile.getLineAndCharacterOfPosition(statement.getStart(shimFile)).line >= bodyLineOffset ? statement.importClause?.namedBindings : void 0;
+    if (namedBindings && (0, import_typescript45.isNamespaceImport)(namedBindings)) {
       diagnostics = checkConflict(diagnostics, namedBindings.name, checker, rootType, shimFile);
     } else if (namedBindings) {
       for (let j = 0; j < namedBindings.elements.length; j++) {
@@ -38326,11 +38422,97 @@ function checkConflict(diagnostics, name, checker, rootType, shimFile) {
     file: shimFile,
     start: name.getStart(shimFile),
     length: name.getWidth(shimFile),
-    category: import_typescript44.DiagnosticCategory.Error,
+    category: import_typescript45.DiagnosticCategory.Error,
     code: IMPORT_MEMBER_CONFLICT_CODE,
     messageText: `'${name.text}' is also a member of ${checker.typeToString(rootType)}: import it under another name (\u2026 as name), or rename the member.`
   });
   return diagnostics;
+}
+
+// ../packages/language-core/src/lib/utils/binding-diagnostics/binding-diagnostics.utils.ts
+var import_typescript46 = __toESM(require_typescript(), 1);
+var UNCALLED_VALUE_CODE = 90002;
+var IDLE_LISTENER_CODE = 90003;
+function getBindingDiagnostics(languageService, shimPath, bodyLineOffset, typeCheck) {
+  const program = languageService.getProgram();
+  const diagnostics = new Array();
+  const file = program.getSourceFile(shimPath);
+  visit(file, {
+    file,
+    checker: program.getTypeChecker(),
+    bodyLineOffset,
+    table: typeCheck.mappingTable,
+    roles: new Map(typeCheck.renderedValues?.map(({ start, role }) => [start, role])),
+    diagnostics
+  });
+  return diagnostics.length ? diagnostics : void 0;
+}
+function visit(node, search) {
+  if ((0, import_typescript46.isExpressionStatement)(node)) {
+    const role = findRole(node, search);
+    if (role === "listener") {
+      checkListener(node.expression, search);
+    } else if (role) {
+      check(node.expression, role === "condition", search);
+    }
+  } else if ((0, import_typescript46.isTemplateExpression)(node)) {
+    for (let i2 = 0; i2 < node.templateSpans.length; i2++) {
+      check(node.templateSpans[i2].expression, false, search);
+    }
+  } else if ((0, import_typescript46.isPrefixUnaryExpression)(node) && node.operator === import_typescript46.SyntaxKind.ExclamationToken) {
+    check(node.operand, true, search);
+  } else if ((0, import_typescript46.isBinaryExpression)(node) && node.operatorToken.kind === import_typescript46.SyntaxKind.PlusToken && search.checker.getTypeAtLocation(node).flags & import_typescript46.TypeFlags.StringLike) {
+    check(node.left, false, search);
+    check(node.right, false, search);
+  }
+  (0, import_typescript46.forEachChild)(node, (child) => visit(child, search));
+}
+function findRole(statement, { file, bodyLineOffset, table, roles }) {
+  const { line: line2, character } = file.getLineAndCharacterOfPosition(statement.getStart(file));
+  const mapping = table.get(line2 - bodyLineOffset)?.find(({ columnStart }) => columnStart === character);
+  return mapping && roles.get(mapping.original.start);
+}
+function check(expression, condition, { file, checker, diagnostics }) {
+  let value = expression;
+  while ((0, import_typescript46.isParenthesizedExpression)(value)) {
+    value = value.expression;
+  }
+  const types = getConstituents(checker.getTypeAtLocation(value));
+  if (condition ? types.every(isCallable) : types.some(isCallable)) {
+    const text = toTemplateMessage(value.getText(file));
+    const named = (0, import_typescript46.isIdentifier)(value) || (0, import_typescript46.isPropertyAccessExpression)(value);
+    diagnostics.push({
+      file,
+      start: value.getStart(file),
+      length: value.getWidth(file),
+      category: import_typescript46.DiagnosticCategory.Error,
+      code: UNCALLED_VALUE_CODE,
+      messageText: `${named ? `'${text}'` : "This expression"} is a signal or a function, ${condition ? "always true" : "not the value to write"}: call it to read its value${named ? `, ${text}()` : ""}.`
+    });
+  }
+}
+function checkListener(expression, { file, checker, diagnostics }) {
+  if (!(0, import_typescript46.isCallExpression)(expression)) {
+    return;
+  }
+  const { expression: callee } = expression;
+  if (getConstituents(checker.getTypeAtLocation(callee)).every((type) => isCallable(type) && type.getProperty("get"))) {
+    const text = toTemplateMessage(callee.getText(file));
+    diagnostics.push({
+      file,
+      start: callee.getStart(file),
+      length: callee.getWidth(file),
+      category: import_typescript46.DiagnosticCategory.Warning,
+      code: IDLE_LISTENER_CODE,
+      messageText: `This listener does nothing: ${text}() only reads the signal. Write it, as in ${text}.set(\u2026), or call a method of the component.`
+    });
+  }
+}
+function getConstituents(type) {
+  return type.isUnion() ? type.types : [type];
+}
+function isCallable(type) {
+  return type.getCallSignatures().length > 0;
 }
 
 // ../packages/language-core/src/lib/template-diagnostics/template-diagnostics.ts
@@ -38344,15 +38526,19 @@ function getTemplateDiagnostics({ analysis, error, ast, registry }, report2) {
   if (conflicts?.length) {
     shimDiagnostics.push(...conflicts);
   }
+  const bindings = getBindingDiagnostics(languageService, shimPath, bodyLineOffset, analysis.typeCheck);
+  if (bindings) {
+    shimDiagnostics.push(...bindings);
+  }
   const checks = checkDirectives(analysis, report2);
   const diagnostics = [
     ...errors.map((templateError) => toTemplateDiagnostic(templateError, ast, registry)),
     ...shimDiagnostics.map((diagnostic) => ({ diagnostic, span: locateDiagnostic(analysis, diagnostic) })).filter(({ span }) => !replacesTypeError(checks, span)).map(({ diagnostic, span }) => {
       const eventCheck = findEventCheck(analysis.typeCheck, span, diagnostic.code);
       if (eventCheck) {
-        return { span: eventCheck.nameSpan, message: eventCheck.message, category: import_typescript45.DiagnosticCategory.Warning };
+        return { span: eventCheck.nameSpan, message: eventCheck.message, category: import_typescript47.DiagnosticCategory.Warning };
       }
-      const message = (0, import_typescript45.flattenDiagnosticMessageText)(diagnostic.messageText, "\n");
+      const message = (0, import_typescript47.flattenDiagnosticMessageText)(diagnostic.messageText, "\n");
       return {
         span,
         message: describeVariableCall(analysis.typeCheck, span, diagnostic.code) ?? describeExhaustiveSwitch(analysis.typeCheck, span, diagnostic.code, message) ?? toTemplateMessage(message),
@@ -38364,24 +38550,28 @@ function getTemplateDiagnostics({ analysis, error, ast, registry }, report2) {
   if (checks) {
     for (let i2 = 0; i2 < checks.length; i2++) {
       const { span, message, severity } = checks[i2];
-      diagnostics.push({ span, message, category: severity === "error" ? import_typescript45.DiagnosticCategory.Error : import_typescript45.DiagnosticCategory.Warning });
+      diagnostics.push({ span, message, category: severity === "error" ? import_typescript47.DiagnosticCategory.Error : import_typescript47.DiagnosticCategory.Warning });
     }
   }
   const unused = findUnusedImports(analysis);
   if (unused) {
     for (let i2 = 0; i2 < unused.length; i2++) {
-      diagnostics.push({ span: unused[i2].span, message: `'${unused[i2].name}' is declared but never used.`, category: import_typescript45.DiagnosticCategory.Suggestion, unnecessary: true });
+      diagnostics.push({ span: unused[i2].span, message: `'${unused[i2].name}' is declared but never used.`, category: import_typescript47.DiagnosticCategory.Suggestion, unnecessary: true });
     }
   }
   const parts = getExportPartsWarnings(analysis.ast, analysis.metadatas, void 0, registry);
   for (let i2 = 0; i2 < parts.length; i2++) {
-    diagnostics.push({ ...parts[i2], category: import_typescript45.DiagnosticCategory.Warning });
+    diagnostics.push({ ...parts[i2], category: import_typescript47.DiagnosticCategory.Warning });
+  }
+  const mistakes = getTemplateLintWarnings(analysis.ast, registry);
+  for (let i2 = 0; i2 < mistakes.length; i2++) {
+    diagnostics.push({ ...mistakes[i2], category: import_typescript47.DiagnosticCategory.Warning });
   }
   const { ssr, shadowingMembers } = analysis;
   if (ssr) {
     const warnings = getTemplateWarnings(analysis.ast, shadowingMembers, registry);
     for (let i2 = 0; i2 < warnings.length; i2++) {
-      diagnostics.push({ ...warnings[i2], category: import_typescript45.DiagnosticCategory.Warning });
+      diagnostics.push({ ...warnings[i2], category: import_typescript47.DiagnosticCategory.Warning });
     }
   }
   diagnostics.push(...getExtensionDiagnostics(analysis, report2));
@@ -38391,7 +38581,7 @@ function toTemplateDiagnostic(error, ast, registry) {
   return {
     span: getErrorSpan(error, ast, registry),
     message: error instanceof TemplateError ? error.detail : error.message,
-    category: import_typescript45.DiagnosticCategory.Error
+    category: import_typescript47.DiagnosticCategory.Error
   };
 }
 function locateDiagnostic({ typeCheck, bodyLineOffset, ast, registry }, diagnostic) {
@@ -38416,7 +38606,7 @@ function getTemplateFormatting(source, options, registry) {
 }
 
 // ../packages/language-core/src/lib/template-hover/template-hover.ts
-var import_typescript46 = __toESM(require_typescript(), 1);
+var import_typescript48 = __toESM(require_typescript(), 1);
 function getTemplateHover(analysis, offset, report2) {
   const target = findDefinitionTarget(analysis, offset);
   const hover = target ? getDeclarationHover(analysis, target) : getTypeScriptHover(analysis, offset);
@@ -38472,17 +38662,17 @@ function readDeclaredParameters({ declaration }, languageService) {
   return tuple?.elements.map((element) => element.getText()).join(", ");
 }
 function findAccessorType(node, start) {
-  if ((0, import_typescript46.isPropertyDeclaration)(node) && (0, import_typescript46.isIdentifier)(node.name) && node.name.getStart() === start) {
+  if ((0, import_typescript48.isPropertyDeclaration)(node) && (0, import_typescript48.isIdentifier)(node.name) && node.name.getStart() === start) {
     return node.type;
   }
-  return node.pos <= start && start < node.end ? (0, import_typescript46.forEachChild)(node, (child) => findAccessorType(child, start)) : void 0;
+  return node.pos <= start && start < node.end ? (0, import_typescript48.forEachChild)(node, (child) => findAccessorType(child, start)) : void 0;
 }
 function findTemplateTuple(node) {
-  if ((0, import_typescript46.isTypeReferenceNode)(node) && (0, import_typescript46.isIdentifier)(node.typeName) && (node.typeName.text === "TemplateRef" || node.typeName.text === "ContentTemplate")) {
+  if ((0, import_typescript48.isTypeReferenceNode)(node) && (0, import_typescript48.isIdentifier)(node.typeName) && (node.typeName.text === "TemplateRef" || node.typeName.text === "ContentTemplate")) {
     const params = node.typeArguments?.[0];
-    return params && (0, import_typescript46.isTupleTypeNode)(params) ? params : void 0;
+    return params && (0, import_typescript48.isTupleTypeNode)(params) ? params : void 0;
   }
-  return (0, import_typescript46.forEachChild)(node, findTemplateTuple);
+  return (0, import_typescript48.forEachChild)(node, findTemplateTuple);
 }
 function getDeclarationHover({ languageService }, { span, definitions }) {
   const { fileName, span: declaration } = definitions[0];
@@ -38506,9 +38696,9 @@ function toMarkdown(quickInfo) {
     return void 0;
   }
   const sections = [`\`\`\`ts
-${(0, import_typescript46.displayPartsToString)(quickInfo.displayParts)}
+${(0, import_typescript48.displayPartsToString)(quickInfo.displayParts)}
 \`\`\``];
-  const documentation = (0, import_typescript46.displayPartsToString)(quickInfo.documentation);
+  const documentation = (0, import_typescript48.displayPartsToString)(quickInfo.documentation);
   if (documentation) {
     sections.push(documentation);
   }
@@ -38516,7 +38706,7 @@ ${(0, import_typescript46.displayPartsToString)(quickInfo.displayParts)}
   if (tags?.length) {
     for (let i2 = 0; i2 < tags.length; i2++) {
       const { name, text } = tags[i2];
-      const description = (0, import_typescript46.displayPartsToString)(text);
+      const description = (0, import_typescript48.displayPartsToString)(text);
       sections.push(description ? `*@${name}* \u2014 ${description}` : `*@${name}*`);
     }
   }
@@ -38524,7 +38714,7 @@ ${(0, import_typescript46.displayPartsToString)(quickInfo.displayParts)}
 }
 
 // ../packages/language-core/src/lib/template-semantic-tokens/template-semantic-tokens.ts
-var import_typescript47 = __toESM(require_typescript(), 1);
+var import_typescript49 = __toESM(require_typescript(), 1);
 var TEMPLATE_SEMANTIC_TOKEN_TYPES = ["property", "event", "decorator", "variable", "function"];
 var TEMPLATE_SEMANTIC_TOKEN_MODIFIERS = ["readonly"];
 function getTemplateSemanticTokens(analysis, report2) {
@@ -38566,7 +38756,7 @@ function getTemplateSemanticTokens(analysis, report2) {
     defer: (node) => addToken(tokens, node.error?.nameSpan, "variable", ["readonly"]),
     awaitBlock: (node) => addToken(tokens, node.error?.nameSpan, "variable", ["readonly"]),
     // The name a @render calls: an expression it calls is visited as one
-    render: (node) => (0, import_typescript47.isIdentifier)(node.calleeExpression) && addToken(tokens, node.calleeSpan, "function"),
+    render: (node) => (0, import_typescript49.isIdentifier)(node.calleeExpression) && addToken(tokens, node.calleeSpan, "function"),
     let: (node) => addToken(tokens, node.nameSpan, "variable", ["readonly"]),
     expression: (expression, variables) => collectVariableReads(expression, expression, variables, (span) => addToken(tokens, span, "variable", ["readonly"])),
     element: (node) => {
@@ -38605,8 +38795,8 @@ function collectExtensionTokens(tokens, extension, hook, read, report2) {
   }
 }
 function collectVariableReads(node, parent, variables, collect) {
-  const isMemberName3 = ((0, import_typescript47.isPropertyAccessExpression)(parent) || (0, import_typescript47.isPropertyAssignment)(parent)) && parent.name === node;
-  if ((0, import_typescript47.isIdentifier)(node) && !isMemberName3 && variables.has(node.text)) {
+  const isMemberName3 = ((0, import_typescript49.isPropertyAccessExpression)(parent) || (0, import_typescript49.isPropertyAssignment)(parent)) && parent.name === node;
+  if ((0, import_typescript49.isIdentifier)(node) && !isMemberName3 && variables.has(node.text)) {
     collect(getTemplateSpan(node));
   }
   forEachExpressionChild(node, (child) => collectVariableReads(child, node, variables, collect));
@@ -38618,7 +38808,7 @@ function addToken(tokens, span, type, modifiers = []) {
 }
 
 // ../packages/language-core/src/lib/template-usage/template-usage.ts
-var import_typescript48 = __toESM(require_typescript(), 1);
+var import_typescript50 = __toESM(require_typescript(), 1);
 
 // ../packages/language-server/src/lib/server-handlers/server-handlers.ts
 var import_promises = require("fs/promises");
@@ -38724,7 +38914,7 @@ var ProjectExtensions = class {
 // ../packages/language-server/src/lib/template-registry/template-registry.ts
 var import_fast_glob = __toESM(require_out4(), 1);
 var import_node_path16 = require("path");
-var import_typescript49 = __toESM(require_typescript(), 1);
+var import_typescript51 = __toESM(require_typescript(), 1);
 var COMPONENT_FILE_SUFFIX = ".xd.component.ts";
 var TemplateRegistry = class {
   /**
@@ -38787,7 +38977,7 @@ var TemplateRegistry = class {
     }
     let metadatas;
     try {
-      metadatas = await extractComponentsMetadataFromSourceFile((0, import_typescript49.createSourceFile)(componentPath, text, import_typescript49.ScriptTarget.Latest, true));
+      metadatas = await extractComponentsMetadataFromSourceFile((0, import_typescript51.createSourceFile)(componentPath, text, import_typescript51.ScriptTarget.Latest, true));
     } catch {
       return;
     }
@@ -38891,7 +39081,7 @@ var Debouncer = class {
 };
 
 // ../packages/language-server/src/lib/utils/lsp/lsp.utils.ts
-var import_typescript50 = __toESM(require_typescript(), 1);
+var import_typescript52 = __toESM(require_typescript(), 1);
 var import_node47 = __toESM(require_main3(), 1);
 
 // ../node_modules/vscode-uri/lib/esm/index.mjs
@@ -39242,11 +39432,11 @@ function getDocument(fileName, getOpenDocument) {
 }
 function toSeverity(category) {
   switch (category) {
-    case import_typescript50.DiagnosticCategory.Error:
+    case import_typescript52.DiagnosticCategory.Error:
       return import_node47.DiagnosticSeverity.Error;
-    case import_typescript50.DiagnosticCategory.Warning:
+    case import_typescript52.DiagnosticCategory.Warning:
       return import_node47.DiagnosticSeverity.Warning;
-    case import_typescript50.DiagnosticCategory.Suggestion:
+    case import_typescript52.DiagnosticCategory.Suggestion:
       return import_node47.DiagnosticSeverity.Hint;
     default:
       return import_node47.DiagnosticSeverity.Information;
@@ -39254,30 +39444,30 @@ function toSeverity(category) {
 }
 function toCompletionItemKind(kind) {
   switch (kind) {
-    case import_typescript50.ScriptElementKind.memberVariableElement:
-    case import_typescript50.ScriptElementKind.memberGetAccessorElement:
-    case import_typescript50.ScriptElementKind.memberSetAccessorElement:
+    case import_typescript52.ScriptElementKind.memberVariableElement:
+    case import_typescript52.ScriptElementKind.memberGetAccessorElement:
+    case import_typescript52.ScriptElementKind.memberSetAccessorElement:
       return import_node47.CompletionItemKind.Field;
-    case import_typescript50.ScriptElementKind.memberFunctionElement:
+    case import_typescript52.ScriptElementKind.memberFunctionElement:
       return import_node47.CompletionItemKind.Method;
-    case import_typescript50.ScriptElementKind.functionElement:
+    case import_typescript52.ScriptElementKind.functionElement:
       return import_node47.CompletionItemKind.Function;
-    case import_typescript50.ScriptElementKind.variableElement:
-    case import_typescript50.ScriptElementKind.letElement:
-    case import_typescript50.ScriptElementKind.constElement:
+    case import_typescript52.ScriptElementKind.variableElement:
+    case import_typescript52.ScriptElementKind.letElement:
+    case import_typescript52.ScriptElementKind.constElement:
       return import_node47.CompletionItemKind.Variable;
-    case import_typescript50.ScriptElementKind.classElement:
+    case import_typescript52.ScriptElementKind.classElement:
       return import_node47.CompletionItemKind.Class;
-    case import_typescript50.ScriptElementKind.directory:
+    case import_typescript52.ScriptElementKind.directory:
       return import_node47.CompletionItemKind.Folder;
-    case import_typescript50.ScriptElementKind.scriptElement:
+    case import_typescript52.ScriptElementKind.scriptElement:
       return import_node47.CompletionItemKind.File;
     case "event":
       return import_node47.CompletionItemKind.Event;
     case "component":
       return import_node47.CompletionItemKind.Class;
     case "directive":
-    case import_typescript50.ScriptElementKind.keyword:
+    case import_typescript52.ScriptElementKind.keyword:
       return import_node47.CompletionItemKind.Keyword;
     default:
       return import_node47.CompletionItemKind.Text;

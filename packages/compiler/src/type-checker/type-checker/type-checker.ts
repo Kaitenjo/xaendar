@@ -208,7 +208,7 @@ export class TypeChecker {
       text: lines.map(line => line.text).join('\n'),
       mappingTable: this.buildMappingTable(lines)
     };
-    const { variableCalls, eventChecks, exhaustiveSwitches, directiveArguments } = this._context;
+    const { variableCalls, eventChecks, exhaustiveSwitches, directiveArguments, renderedValues } = this._context;
     if (variableCalls?.length) {
       result.variableCalls = variableCalls;
     }
@@ -223,6 +223,10 @@ export class TypeChecker {
 
     if (directiveArguments?.length) {
       result.directiveArguments = directiveArguments;
+    }
+
+    if (renderedValues) {
+      result.renderedValues = renderedValues;
     }
 
     return result;

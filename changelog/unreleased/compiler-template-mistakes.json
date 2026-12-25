@@ -1,0 +1,12 @@
+{
+  "type": "feature",
+  "packages": [
+    "compiler",
+    "build-tools",
+    "language-core",
+    "vscode-client",
+    "claude-plugin"
+  ],
+  "en": "The build and the editor report mistakes in the templates that used to pass unnoticed. A signal or a function left without its call in a text, an attribute, a string or the condition of a class (`{ count }`, `class.on=\"{ open }\"`) is an error, as the text would show the code of the function; so is an unknown name in an attribute of a component that is not an input. A `{ }` beside a text in an attribute (`href=\"/users/{ id() }\"`), a listener that only reads a signal (`(click)=\"open()\"`) and a `@for` with `track $index` whose rows hold a field are warnings, each telling what to write; `track ($index)`, between parentheses, says that it is meant.",
+  "it": "La build e l’editor segnalano errori nei template che prima passavano inosservati. Un signal o una funzione senza la chiamata in un testo, in un attributo, in una stringa o nella condizione di una classe (`{ count }`, `class.on=\"{ open }\"`) è un errore, perché il testo mostrerebbe il codice della funzione; lo è anche un nome sconosciuto in un attributo di un componente che non è un input. Un `{ }` accanto a un testo in un attributo (`href=\"/users/{ id() }\"`), un listener che legge soltanto un signal (`(click)=\"open()\"`) e un `@for` con `track $index` le cui righe contengono un campo sono avvisi, ognuno con cosa scrivere; `track ($index)`, tra parentesi, dice che è voluto."
+}

@@ -1,5 +1,5 @@
 import { checkDirectiveArguments, createExtensionProject, replacesTypeError } from '@xaendar/compiler';
-import { getImportConflictDiagnostics } from '@xaendar/language-core';
+import { getBindingDiagnostics, getImportConflictDiagnostics } from '@xaendar/language-core';
 import type { VoidFunction } from '@xaendar/types';
 import * as typescript from 'typescript';
 import type { LanguageService } from 'typescript';
@@ -9,7 +9,8 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 
 /**
  * Reports the diagnostics of the type-check of a template: the events the elements do not declare are warnings, which
- * the binding hears when they bubble up to the element; every other diagnostic is an error, logged, and so is a symbol
+ * the binding hears when they bubble up to the element, and so is a listener doing nothing (see `getBindingDiagnostics`);
+ * every other diagnostic is an error, logged, a signal left uncalled among them, and so is a symbol
  * the template imports under the name of a member of the component, which makes the expressions reading it ambiguous.
  *
  * The compiler extensions then check the arguments of the directives they know (see `checkDirectiveArguments`), on the same
@@ -28,6 +29,11 @@ export function reportTemplateDiagnostics(warn: VoidFunction<[message: string]>,
   const conflicts = getImportConflictDiagnostics(languageService, shimPath, bodyLineOffset);
   if (conflicts?.length) {
     diagnostics.push(...conflicts);
+  }
+
+  const bindings = getBindingDiagnostics(languageService, shimPath, bodyLineOffset, typeCheck);
+  if (bindings) {
+    diagnostics.push(...bindings);
   }
 
   let errors: string[] | undefined;
@@ -54,8 +60,14 @@ export function reportTemplateDiagnostics(warn: VoidFunction<[message: string]>,
     const warning = describeEventCheckDiagnostic(templateSource, diagnostic, bodyLineOffset, typeCheck);
     if (warning) {
       warn(`${templatePath}\n${warning}`);
+      continue;
+    }
+
+    const description = describeDiagnostic(templateSource, diagnostic, bodyLineOffset, typeCheck);
+    if (diagnostic.category === typescript.DiagnosticCategory.Warning) {
+      warn(`${templatePath}\n${description}`);
     } else {
-      fail(describeDiagnostic(templateSource, diagnostic, bodyLineOffset, typeCheck));
+      fail(description);
     }
   }
 

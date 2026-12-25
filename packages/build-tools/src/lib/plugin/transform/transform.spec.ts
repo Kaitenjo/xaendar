@@ -27,6 +27,7 @@ vi.mock('@xaendar/language-core', async (importOriginal) => {
     ...actual,
     createShim: vi.fn(),
     getImportConflictDiagnostics: vi.fn(),
+    getBindingDiagnostics: vi.fn(),
     getLanguageService: vi.fn(),
     registerRealFile: vi.fn()
   };

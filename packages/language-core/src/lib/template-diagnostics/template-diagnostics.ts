@@ -1,6 +1,7 @@
 import { type ASTNode, describeExhaustiveSwitch, type ExtensionRegistry, describeVariableCall, findEventCheck, replacesTypeError, resolveTemplateSpan, type Span, TemplateError, toTemplateMessage } from '@xaendar/compiler';
 import { type Diagnostic, DiagnosticCategory, flattenDiagnosticMessageText } from 'typescript';
 import { findUnusedImports } from '../template-imports/template-imports';
+import { getTemplateLintWarnings } from '../template-lint-warnings/template-lint-warnings';
 import { getExportPartsWarnings } from '../template-part-warnings/template-part-warnings';
 import { getTemplateWarnings } from '../template-warnings/template-warnings';
 import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
@@ -9,6 +10,7 @@ import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateDiagnostic } from '../types/template-diagnostic.type';
 import { checkDirectives, getExtensionDiagnostics } from '../utils/extension-editor/extension-editor.utils';
 import { getImportConflictDiagnostics } from '../utils/import-conflicts/import-conflicts.utils';
+import { getBindingDiagnostics } from '../utils/binding-diagnostics/binding-diagnostics.utils';
 import { getEnclosingElementName, getErrorSpan, toTemplateSpan } from '../utils/template-span/template-span.utils';
 
 /**
@@ -42,6 +44,11 @@ export function getTemplateDiagnostics({ analysis, error, ast, registry }: Templ
   const conflicts = getImportConflictDiagnostics(languageService, shimPath, bodyLineOffset);
   if (conflicts?.length) {
     shimDiagnostics.push(...conflicts);
+  }
+
+  const bindings = getBindingDiagnostics(languageService, shimPath, bodyLineOffset, analysis!.typeCheck);
+  if (bindings) {
+    shimDiagnostics.push(...bindings);
   }
 
   // What the extensions say of the arguments of the directives they know, some instead of the type errors on them
@@ -84,6 +91,11 @@ export function getTemplateDiagnostics({ analysis, error, ast, registry }: Templ
   const parts = getExportPartsWarnings(analysis!.ast, analysis!.metadatas, undefined, registry);
   for (let i = 0; i < parts.length; i++) {
     diagnostics.push({ ...parts[i], category: DiagnosticCategory.Warning });
+  }
+
+  const mistakes = getTemplateLintWarnings(analysis!.ast, registry);
+  for (let i = 0; i < mistakes.length; i++) {
+    diagnostics.push({ ...mistakes[i], category: DiagnosticCategory.Warning });
   }
 
   const { ssr, shadowingMembers } = analysis!;

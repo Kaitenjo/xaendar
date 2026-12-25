@@ -231,6 +231,7 @@ export * from './type-checker/types/generated-line.type';
 export * from './type-checker/types/line-mapping.type';
 export * from './type-checker/types/line.type';
 export * from './type-checker/types/template-position.type';
+export type * from './type-checker/types/rendered-value.type';
 export * from './type-checker/types/type-checker-result.type';
 export * from './type-checker/types/type-checker-tolerant-result.type';
 export type * from './type-checker/types/variable-call.type';

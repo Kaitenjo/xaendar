@@ -105,6 +105,17 @@ describe('TypeCheckContext', () => {
     expect(new TypeCheckContext(svg, 'html').eventMap).toBe('globalThis.HTMLElementEventMap');
   });
 
+  it('keeps the expressions whose values TypeScript accepts whatever they are in the outermost scope', () => {
+    const root = new TypeCheckContext();
+    const child = new TypeCheckContext(root);
+    expect(child.renderedValues).toBeUndefined();
+
+    child.recordRenderedValue({ start: 1, role: 'text' });
+    root.recordRenderedValue({ start: 5, role: 'condition' });
+    expect(child.renderedValues).toEqual([{ start: 1, role: 'text' }, { start: 5, role: 'condition' }]);
+    expect(root.renderedValues).toBe(child.renderedValues);
+  });
+
   it('keeps the arguments of the directives the extensions know in the outermost scope', () => {
     const root = new TypeCheckContext();
     const child = new TypeCheckContext(new TypeCheckContext(root));

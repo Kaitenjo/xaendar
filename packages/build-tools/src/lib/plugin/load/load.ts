@@ -1,5 +1,5 @@
 import { type ASTNode, ASTNodeType, type ContextCache, type ExtensionWarning, type ImportNode, parseTemplate, resolveTemplateImports } from '@xaendar/compiler';
-import { getExportPartsWarnings, getTemplateWarnings } from '@xaendar/language-core';
+import { getExportPartsWarnings, getTemplateLintWarnings, getTemplateWarnings } from '@xaendar/language-core';
 import { dirname, resolve } from 'node:path';
 import { RESOLVED_DEVTOOLS_MODULE } from '../../costants/devtools-module';
 import { RELOAD_MODULE_CODE, RESOLVED_RELOAD_MODULE } from '../../costants/reload-module';
@@ -192,7 +192,7 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, request:
       }
     } else {
       const { metadatas } = await resolveTemplateImports(nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import), templateDir, cache);
-      const warnings = getExportPartsWarnings(nodes, metadatas, undefined, extensions);
+      const warnings = getExportPartsWarnings(nodes, metadatas, undefined, extensions).concat(getTemplateLintWarnings(nodes, extensions));
       for (let i = 0; i < warnings.length; i++) {
         context.warn(`${templatePath}\n${describeTemplateWarning(templateSource, warnings[i])}`);
       }

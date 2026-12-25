@@ -2420,7 +2420,7 @@
           "title": "Expressions",
           "p1": "Expressions refer to the members of the component by their bare name: write <code>items()</code>, not <code>this.items()</code>. They can use literals, operators, calls, ternaries, template literals, optional chaining and the usual browser globals (<code>Math</code>, <code>JSON</code>…), but no assignments (<code>++</code> and <code>--</code> included), arrow functions or <code>new</code>: logic belongs to the class. An expression TypeScript reads only by recovering from an error (<code>{ a ? b }</code>, <code>{ a. }</code>) is rejected.",
           "callout1": {
-            "body": "Signals are never unwrapped automatically: <code>{ count }</code> renders the signal function itself. Always call it: <code>{ count() }</code>."
+            "body": "Signals are never unwrapped automatically: <code>{ count }</code> is the function of the signal, not its value, and the build rejects it. Always call it: <code>{ count() }</code>."
           }
         },
         "specialCharacters": {
@@ -3715,7 +3715,7 @@
         "bindingAttributes": {
           "title": "Binding attributes",
           "example1": "Four attributes bound to the same page",
-          "p1": "The whole value has to be one expression: a template literal when you need text around it. The value is converted to a string and written with <code>setAttribute</code>, so <code>class</code> and <code>style</code> are bound like any other attribute, while <code>class.name</code> and <code>style.name</code> bind one class and one property, as shown in <a href=\"/en/components/styling\">Styling</a>; <code>null</code> and <code>undefined</code> have no opinion instead, and remove the attribute, unless a directive or the component writes it too (see below)."
+          "p1": "The whole value has to be one expression: a template literal when you need text around it (<code>href=\"/users/{ id() }\"</code> writes the braces as they are, and the build warns about it). The value is converted to a string and written with <code>setAttribute</code>, so <code>class</code> and <code>style</code> are bound like any other attribute, while <code>class.name</code> and <code>style.name</code> bind one class and one property, as shown in <a href=\"/en/components/styling\">Styling</a>; <code>null</code> and <code>undefined</code> have no opinion instead, and remove the attribute, unless a directive or the component writes it too (see below)."
         },
         "whichExpressionsAreReactive": {
           "title": "Which expressions are reactive",
@@ -4013,7 +4013,7 @@
         "edgeCases": {
           "title": "Edge cases",
           "example1": "Rows that move",
-          "p1": "Type notes next to Ada in both columns, then move the last person to the top. Tracked by identifier, the row of Ada moves with its field and its notes. Tracked by index, each row stays where it is and shows the person now at its position: the names move, but the notes stay in place, next to someone else. Track by a stable identifier, never by index, when the rows hold state.",
+          "p1": "Type notes next to Ada in both columns, then move the last person to the top. Tracked by identifier, the row of Ada moves with its field and its notes. Tracked by index, each row stays where it is and shows the person now at its position: the names move, but the notes stay in place, next to someone else. Track by a stable identifier, never by index, when the rows hold state: the build warns about an index tracking rows with a field, unless it is between parentheses, <code>track ($index)</code>, as here, which tells it is on purpose.",
           "example2": "An item replaced by a copy",
           "p2": "Replacing an item with a new object with the same key updates its row in place: the first column shows <em>APPLE</em>, in the same element. Tracking the item itself creates a new row for the new object, losing the state of the old one. A signal inside the item, as in the third column, updates the text without replacing the item at all.",
           "example3": "Two items with the same key",
@@ -4770,7 +4770,7 @@
           "title": "What a value becomes",
           "p1": "The value is converted to a string, with two exceptions: <code>null</code> and <code>undefined</code> become empty text.",
           "example1": "Values of every kind",
-          "p2": "The last row is the most common mistake: a signal is a function, and without the call the text shows the function itself. Nothing reports it, since showing a function is valid."
+          "p2": "The most common mistake is a signal without the call: it is a function, which a text would write as its code. The build and the editor report <code>{ count }</code> as an error, in an attribute and in a string (<code>{ `${count} items` }</code>) too: write <code>{ count() }</code>."
         },
         "summary": {
           "title": "Summary",
@@ -4783,7 +4783,7 @@
           "td5": "the items joined by commas",
           "td6": "objects",
           "td7": "a signal without the call",
-          "td8": "the source code of the function"
+          "td8": "an error of the build: call it"
         }
       }
     },
@@ -6327,6 +6327,26 @@
     "'valuechange' is not an event of <ex-quantity-picker>: the listener hears it only when it is dispatched on the element, or bubbles up to it from its content (composed, to leave a shadow root). Set \"strictEvents\": false in xaendar.json to turn this warning off.": {
       "cause": "A listener for an event that is neither an output of the component nor an event of its element: a different case, a misspelled name, or an event bubbling up from the content of the element. It is a warning: the build does not fail.",
       "fix": "Match the name of the accessor, letter by letter. For an event that bubbles up on purpose, keep the binding, or set \"strictEvents\": false in xaendar.json."
+    },
+    "'count' is a signal or a function, not the value to write: call it to read its value, count().": {
+      "cause": "A signal, or a method, without its parentheses in a text, an attribute or a string of the template: it would write the code of the function.",
+      "fix": "Call it: { count() }."
+    },
+    "'open' is a signal or a function, always true: call it to read its value, open().": {
+      "cause": "A signal, or a method, without its parentheses in the condition of a class or of a part, or after a !: a function is always true.",
+      "fix": "Call it: class.on=\"{ open() }\", { !open() }."
+    },
+    "This listener does nothing: open() only reads the signal. Write it, as in open.set(…), or call a method of the component.": {
+      "cause": "A warning: the handler of an event calls a signal without arguments, which gives its value and changes nothing.",
+      "fix": "Write the signal, as in (click)=\"open.set(true)\", or call a method of the component."
+    },
+    "{ id() } is written as text: an attribute holds either a text or one expression. Write href=\"{ `/users/${id()}` }\", or, to keep the braces, href=\"{ '/users/{ id() }' }\".": {
+      "cause": "A warning: a { } beside a text in the value of an attribute, which the browser gets as it is written.",
+      "fix": "Bind a template literal, as the message shows, or a string holding the braces when they are meant."
+    },
+    "The rows are tracked by their index: when the items are sorted, or one is added or removed before others, <input> keeps what the user wrote for another item. Track a key of the item, as in track item.id, or write track ($index) when the items never change place.": {
+      "cause": "A warning: a @for whose rows hold a field is tracked by $index, so that each field stays at its position while the items move.",
+      "fix": "Track a stable key of the item. When the items never move, write the index between parentheses, track ($index), and the warning goes."
     },
     "[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)": {
       "cause": "A <style> or a <script> in a template, anywhere, in an <svg> or in a standard <template> too.",

@@ -10,6 +10,7 @@ import type { SymbolImport } from '../../../types/symbol-import.type';
 import type { DirectiveArgumentCheck } from '../../types/directive-argument-check.type';
 import type { ElementEventMap } from '../../types/element-event-map.type';
 import type { EventCheck } from '../../types/event-check.type';
+import type { RenderedValue } from '../../types/rendered-value.type';
 import type { VariableCall } from '../../types/variable-call.type';
 import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
 
@@ -73,6 +74,11 @@ export class TypeCheckContext extends CompilerContext {
    * scope, for the whole template, `null` while there is none.
    */
   private _directiveArguments: DirectiveArgumentCheck[] | null = null;
+  /**
+   * The expressions whose values TypeScript accepts whatever they are (see {@link recordRenderedValue}): kept by the outermost scope, for
+   * the whole template, `null` while there is none.
+   */
+  private _renderedValues: RenderedValue[] | null = null;
   /**
    * The `@import` statements of the template: kept by the outermost scope.
    */
@@ -141,6 +147,15 @@ export class TypeCheckContext extends CompilerContext {
    */
   public get directiveArguments(): readonly DirectiveArgumentCheck[] | undefined {
     return this.parent ? this.parent.directiveArguments : this._directiveArguments ?? undefined;
+  }
+
+  /**
+   * The expressions whose values TypeScript accepts whatever they are (see {@link recordRenderedValue}), read from the outermost scope.
+   *
+   * @returns The expressions, `undefined` when the template has none.
+   */
+  public get renderedValues(): readonly RenderedValue[] | undefined {
+    return this.parent ? this.parent.renderedValues : this._renderedValues ?? undefined;
   }
 
   /**
@@ -295,6 +310,20 @@ export class TypeCheckContext extends CompilerContext {
       this.parent.recordDirectiveArguments(checks);
     } else {
       this._directiveArguments ? this._directiveArguments.push(...checks) : this._directiveArguments = [...checks];
+    }
+  }
+
+  /**
+   * Records in the outermost scope an expression whose value TypeScript accepts whatever it is: a text, a condition or
+   * the call of a listener.
+   *
+   * @param value - The expression.
+   */
+  public recordRenderedValue(value: RenderedValue): void {
+    if (this.parent) {
+      this.parent.recordRenderedValue(value);
+    } else {
+      this._renderedValues ? this._renderedValues.push(value) : this._renderedValues = [value];
     }
   }
 

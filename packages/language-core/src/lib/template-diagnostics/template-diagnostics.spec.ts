@@ -37,6 +37,14 @@ describe('getTemplateDiagnostics of an exportparts', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of the mistakes', () => {
+  it('warns about what the template most likely does not mean', async () => {
+    expect(await diagnose('<p title="Page {title}"></p>')).toEqual([
+      ['{title}', expect.stringContaining('{title} is written as text'), DiagnosticCategory.Warning]
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of the i18n markers', () => {
   const registry = createRegistry([i18nExtension]);
   const diagnoseWith = async (source: string, extensions?: typeof registry) => getTemplateDiagnostics(await project.analyze(source, extensions)).map(({ span, message, category }): [text: string, message: string, category: DiagnosticCategory] => [source.slice(span.start, span.end), message, category]);
@@ -383,7 +391,7 @@ describe('getTemplateDiagnostics', () => {
     }, TIMEOUT);
 
     it('rejects the binding of an event handler attribute, unless security allows it', async () => {
-      const source = '<div onclick="{ select }"></div>';
+      const source = '<div onclick="{ title }"></div>';
 
       expect(await diagnoseIn('unsafe-bindings', source)).toEqual([
         ['onclick', 'Binding onclick writes code the browser runs from a value of the application: listen to the click event instead, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.', DiagnosticCategory.Error]

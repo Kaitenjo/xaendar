@@ -2420,7 +2420,7 @@
           "title": "Espressioni",
           "p1": "Le espressioni si riferiscono ai membri del componente con il loro nome semplice: scrivi <code>items()</code>, non <code>this.items()</code>. Possono usare letterali, operatori, chiamate, ternari, template literal, optional chaining e i soliti globali del browser (<code>Math</code>, <code>JSON</code>…), ma niente assegnamenti (<code>++</code> e <code>--</code> compresi), arrow function o <code>new</code>: la logica sta nella classe. Un’espressione che TypeScript legge solo recuperando un errore (<code>{ a ? b }</code>, <code>{ a. }</code>) è rifiutata.",
           "callout1": {
-            "body": "I signal non vengono mai “scartati” automaticamente: <code>{ count }</code> renderizza la funzione del signal. Chiamalo sempre: <code>{ count() }</code>."
+            "body": "I signal non vengono mai “scartati” automaticamente: <code>{ count }</code> è la funzione del signal, non il suo valore, e la build lo rifiuta. Chiamalo sempre: <code>{ count() }</code>."
           }
         },
         "specialCharacters": {
@@ -3715,7 +3715,7 @@
         "bindingAttributes": {
           "title": "Legare gli attributi",
           "example1": "Quattro attributi legati alla stessa pagina",
-          "p1": "L’intero valore deve essere un’unica espressione: un template literal quando serve del testo intorno. Il valore viene convertito in stringa e scritto con <code>setAttribute</code>, quindi <code>class</code> e <code>style</code> si legano come qualsiasi altro attributo, mentre <code>class.name</code> e <code>style.name</code> legano una sola classe e una sola proprietà, come mostrato in <a href=\"/it/components/styling\">Stili</a>; <code>null</code> e <code>undefined</code> invece non esprimono un’opinione, e rimuovono l’attributo, a meno che lo scriva anche una direttiva o il componente (vedi sotto)."
+          "p1": "L’intero valore deve essere un’unica espressione: un template literal quando serve del testo intorno (<code>href=\"/users/{ id() }\"</code> scrive le graffe così come sono, e la build lo segnala con un avviso). Il valore viene convertito in stringa e scritto con <code>setAttribute</code>, quindi <code>class</code> e <code>style</code> si legano come qualsiasi altro attributo, mentre <code>class.name</code> e <code>style.name</code> legano una sola classe e una sola proprietà, come mostrato in <a href=\"/it/components/styling\">Stili</a>; <code>null</code> e <code>undefined</code> invece non esprimono un’opinione, e rimuovono l’attributo, a meno che lo scriva anche una direttiva o il componente (vedi sotto)."
         },
         "whichExpressionsAreReactive": {
           "title": "Quali espressioni sono reattive",
@@ -4013,7 +4013,7 @@
         "edgeCases": {
           "title": "Casi limite",
           "example1": "Righe che si spostano",
-          "p1": "Scrivi delle note accanto ad Ada in entrambe le colonne, poi sposta l’ultima persona in cima. Con la chiave sull’identificatore, la riga di Ada si sposta con il suo campo e le sue note. Con la chiave sull’indice ogni riga resta dov’è e mostra la persona che ora occupa la sua posizione: i nomi si spostano, ma le note restano al loro posto, accanto a qualcun altro. Usa come chiave un identificatore stabile, mai l’indice, quando le righe hanno uno stato.",
+          "p1": "Scrivi delle note accanto ad Ada in entrambe le colonne, poi sposta l’ultima persona in cima. Con la chiave sull’identificatore, la riga di Ada si sposta con il suo campo e le sue note. Con la chiave sull’indice ogni riga resta dov’è e mostra la persona che ora occupa la sua posizione: i nomi si spostano, ma le note restano al loro posto, accanto a qualcun altro. Usa come chiave un identificatore stabile, mai l’indice, quando le righe hanno uno stato: la build avvisa quando l’indice è la chiave di righe con un campo, a meno che non sia tra parentesi, <code>track ($index)</code>, come qui, per dire che è voluto.",
           "example2": "Un elemento sostituito da una copia",
           "p2": "Sostituire un elemento con un nuovo oggetto con la stessa chiave aggiorna la sua riga sul posto: la prima colonna mostra <em>APPLE</em>, nello stesso elemento. Usare come chiave l’elemento stesso crea una nuova riga per il nuovo oggetto, perdendo lo stato di quella vecchia. Un signal dentro l’elemento, come nella terza colonna, aggiorna il testo senza sostituire affatto l’elemento.",
           "example3": "Due elementi con la stessa chiave",
@@ -4770,7 +4770,7 @@
           "title": "Cosa diventa un valore",
           "p1": "Il valore viene convertito in stringa, con due eccezioni: <code>null</code> e <code>undefined</code> diventano testo vuoto.",
           "example1": "Valori di ogni tipo",
-          "p2": "L’ultima riga è l’errore più comune: un signal è una funzione, e senza la chiamata il testo mostra la funzione stessa. Nessuno lo segnala, perché mostrare una funzione è lecito."
+          "p2": "L’errore più comune è un signal senza la chiamata: è una funzione, di cui un testo scriverebbe il codice. La build e l’editor segnalano <code>{ count }</code> come errore, anche in un attributo e in una stringa (<code>{ `${count} elementi` }</code>): scrivi <code>{ count() }</code>."
         },
         "summary": {
           "title": "Riepilogo",
@@ -4783,7 +4783,7 @@
           "td5": "gli elementi separati da virgole",
           "td6": "oggetti",
           "td7": "un signal senza chiamata",
-          "td8": "il codice sorgente della funzione"
+          "td8": "un errore della build: chiamalo"
         }
       }
     },
@@ -6327,6 +6327,26 @@
     "'valuechange' is not an event of <ex-quantity-picker>: the listener hears it only when it is dispatched on the element, or bubbles up to it from its content (composed, to leave a shadow root). Set \"strictEvents\": false in xaendar.json to turn this warning off.": {
       "cause": "Un listener per un evento che non è né un output del componente né un evento del suo elemento: maiuscole diverse, un nome sbagliato, o un evento che risale dal contenuto dell’elemento. È un warning: la build non fallisce.",
       "fix": "Usa il nome dell’accessor, lettera per lettera. Per un evento che risale di proposito, tieni il binding, o imposta \"strictEvents\": false in xaendar.json."
+    },
+    "'count' is a signal or a function, not the value to write: call it to read its value, count().": {
+      "cause": "Un signal, o un metodo, senza le parentesi in un testo, in un attributo o in una stringa del template: scriverebbe il codice della funzione.",
+      "fix": "Chiamalo: { count() }."
+    },
+    "'open' is a signal or a function, always true: call it to read its value, open().": {
+      "cause": "Un signal, o un metodo, senza le parentesi nella condizione di una classe o di una part, o dopo un !: una funzione è sempre vera.",
+      "fix": "Chiamalo: class.on=\"{ open() }\", { !open() }."
+    },
+    "This listener does nothing: open() only reads the signal. Write it, as in open.set(…), or call a method of the component.": {
+      "cause": "Un avviso: l’handler di un evento chiama un signal senza argomenti, che ne dà il valore e non cambia nulla.",
+      "fix": "Scrivi il signal, come in (click)=\"open.set(true)\", o chiama un metodo del componente."
+    },
+    "{ id() } is written as text: an attribute holds either a text or one expression. Write href=\"{ `/users/${id()}` }\", or, to keep the braces, href=\"{ '/users/{ id() }' }\".": {
+      "cause": "Un avviso: un { } accanto a un testo nel valore di un attributo, che il browser riceve così come è scritto.",
+      "fix": "Usa un template literal, come mostra il messaggio, o una stringa che contiene le graffe quando sono volute."
+    },
+    "The rows are tracked by their index: when the items are sorted, or one is added or removed before others, <input> keeps what the user wrote for another item. Track a key of the item, as in track item.id, or write track ($index) when the items never change place.": {
+      "cause": "Un avviso: un @for le cui righe contengono un campo usa come chiave $index, quindi ogni campo resta alla sua posizione mentre gli elementi si spostano.",
+      "fix": "Usa come chiave un identificatore stabile dell’elemento. Se gli elementi non si spostano mai, scrivi l’indice tra parentesi, track ($index), e l’avviso sparisce."
     },
     "[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)": {
       "cause": "Uno <style> o uno <script> in un template, ovunque, anche in un <svg> o in un <template> standard.",
