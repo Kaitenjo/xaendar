@@ -22,7 +22,7 @@ export class UserCardComponent extends CustomElement {
   /**
    * The user: the request is sent again when \`userId\` changes, the previous one aborted.
    */
-  public readonly user = httpResource<User>(() => \`/api/users/\${this.userId()}\`, { owner: this });
+  public readonly user = httpResource<User>(() => \`/api/users/\${encodeURIComponent(this.userId())}\`, { owner: this });
 
   /**
    * Describes what the request failed with.

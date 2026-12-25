@@ -16,11 +16,13 @@ export class UserCardComponent extends CustomElement {
   @Property.required() public accessor userId!: InputSignal<string>;
   public readonly query = signal('');
 
-  public readonly user = httpResource<User>(() => `api/users/${this.userId()}`, { owner: this });
+  public readonly user = httpResource<User>(() => `api/users/${encodeURIComponent(this.userId())}`, { owner: this });
   public readonly results = httpResource<Product[]>(() => this.query() ? { url: 'api/search', params: { q: this.query() } } : undefined, { owner: this, defaultValue: [] });
   public readonly notes = httpResource(() => 'notes.txt', { owner: this, parse: response => response.text() });
 }
 ```
+
+A text in the path of a URL goes through `encodeURIComponent()` (or in `params`): the parameters of a route are decoded and written by whoever made the link, so `../admin` would reach another address of the API with the cookies of the user.
 
 ```html
 @await (user) {

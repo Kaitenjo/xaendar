@@ -279,7 +279,7 @@ export const RESOURCE_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototy
  * ```ts
  * readonly user = resource(
  *   () => this.userId(),
- *   ({ params, abortSignal }) => fetch(`/api/users/${params}`, { signal: abortSignal }).then(response => response.json()),
+ *   ({ params, abortSignal }) => fetch(`/api/users/${encodeURIComponent(params)}`, { signal: abortSignal }).then(response => response.json()),
  *   { owner: this }
  * );
  * ```

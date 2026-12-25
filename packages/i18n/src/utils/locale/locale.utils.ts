@@ -134,6 +134,9 @@ export const locale: Computed<string> = SERVER ? /* @__PURE__ */ withPageLocale(
  * Of two calls the last one wins: the promise of the one before resolves, changing nothing. A catalog that fails to load
  * leaves the locale as it is, and calling again tries again.
  *
+ * Never called while the server renders: the locale it gives is the one of the module, which every request shares, where the
+ * one of a page is its own (`RenderOptions.locale`).
+ *
  * @param tag - A BCP 47 language tag (`'it'`, `'en-gb'`), or `undefined` to go back to the locale of the environment.
  * @returns A promise resolving once the locale changed. It rejects with a `RangeError` for a tag that is no language tag, or
  *   that no locale of the application answers, and with the error of the catalog when it fails to load.
