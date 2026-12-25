@@ -40,6 +40,12 @@ export type XaendarConfig = {
    */
   styles?: string[];
   /**
+   * The stylesheets holding the design tokens of the project, the custom properties its components read, which its pages link
+   * (see `XaendarPluginOptions['tokens']`): files relative to the project, or files a package exports
+   * (`@acme/ui/tokens.css`).
+   */
+  tokens?: string[];
+  /**
    * The rendering on the server, when the project renders its pages there.
    */
   ssr?: XaendarSsrConfig;

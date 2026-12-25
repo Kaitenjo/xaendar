@@ -96,12 +96,19 @@ describe('createPlugins()', () => {
     expect(() => createPlugins()).toThrow('The library @acme/ui declares "styles" in xaendar.json: only the project has styles every component adopts');
   });
 
+  it('passes the stylesheets of the design tokens as they are written, which the plugin finds', () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app', tokens: ['@acme/ui/tokens.css', 'src/tokens.css'] }));
+    createPlugins();
+
+    expect(xaendarPlugin).toHaveBeenCalledWith(expect.objectContaining({ tokens: ['@acme/ui/tokens.css', 'src/tokens.css'] }));
+  });
+
   it('passes no custom elements nor rendering on the server when xaendar.json declares none or is missing', () => {
     createPlugins();
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app' }));
     createPlugins();
 
-    expect(vi.mocked(xaendarPlugin).mock.calls).toStrictEqual([[{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, devtools: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }], [{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, devtools: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }]]);
+    expect(vi.mocked(xaendarPlugin).mock.calls).toStrictEqual([[{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, devtools: undefined, styles: undefined, tokens: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }], [{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, devtools: undefined, styles: undefined, tokens: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }]]);
   });
 
   it('passes the libraries of the workspace, their folders resolved against it', () => {

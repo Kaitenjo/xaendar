@@ -1,4 +1,6 @@
 import { findPackageLibraries, loadCompilerExtensions, type LoadedCompilerExtensions } from '@xaendar/compiler';
+import { resolveTokenFile } from '@xaendar/language-core';
+import { Features } from 'lightningcss';
 import type { HookHandler, Plugin, UserConfig } from 'vite';
 import { DEVTOOLS_PACKAGE } from '../../costants/devtools-module';
 import { I18N_EXTENSION_NAME } from '../../costants/i18n-extension-name';
@@ -16,6 +18,15 @@ import { getLibraryAliases } from '../../utils/workspace-libraries/workspace-lib
  * The packages of Xaendar, bundled into the code of the server.
  */
 const XAENDAR_PACKAGE = /^@xaendar\//;
+
+/**
+ * What a project with design tokens leaves out of the changes Lightning CSS makes for older browsers.
+ *
+ * N.B. Deliberate: it writes `light-dark(a, b)` as two custom properties it sets beside each `color-scheme` of the
+ * stylesheets it reads. A `color-scheme` set by a `style`, or by the stylesheet of a component, sets none, and a token is
+ * resolved where it is declared: a dark part of a light page stayed light, in the build alone.
+ */
+const KEEP_LIGHT_DARK = Features.LightDark;
 
 /**
  * Vite plugin `config` hook: when the plugin renders on the server, sets the application type of Vite to `custom`, so
@@ -39,7 +50,9 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  * depends on (the ones of the library built, found from its folder), into `state.extensions`, which every compilation
  * reads: a package that cannot be loaded fails the build, naming it, and so does the options of an extension (`i18n`)
  * given for one that is not loaded. With the `i18n` option of a build holding every locale it reads and compiles the
- * catalogs, for the application and for the compiler extension (see `startI18nRuntime`).
+ * catalogs, for the application and for the compiler extension (see `startI18nRuntime`). With `tokens` it finds their files,
+ * and keeps Lightning CSS, which Vite minifies the stylesheets with, from rewriting `light-dark()` for older browsers (see
+ * {@link KEEP_LIGHT_DARK}).
  *
  * @param state - The shared plugin state, with the rendering on the server, the security, the libraries of the workspace
  *   and the library built, whose `packageLibraries` are set.
@@ -49,7 +62,7 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  *   {@link XaendarPluginError}, which a command shows alone, when a compiler extension cannot be loaded (see
  *   `loadCompilerExtensions`), the options of one that is not loaded are given, or a catalog cannot be read or compiled.
  */
-export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries' | 'compilerExtensionNames' | 'extensions' | 'extensionOptions' | 'i18n' | 'i18nRuntime' | 'localeHtml' | 'devtools'>, i18n?: XaendarPluginOptions['i18n']): NonNullable<HookHandler<Plugin['config']>> {
+export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries' | 'compilerExtensionNames' | 'extensions' | 'extensionOptions' | 'i18n' | 'i18nRuntime' | 'localeHtml' | 'devtools' | 'tokens' | 'tokenFiles'>, i18n?: XaendarPluginOptions['i18n']): NonNullable<HookHandler<Plugin['config']>> {
   return async function config(userConfig, { mode, command }) {
     // A preview serves a build, which holds none
     state.devtools &&= command === 'serve' && mode !== 'production';
@@ -73,6 +86,11 @@ export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'securi
       const { html, flag } = resolveLocaleBuild(state.i18n.locale, userConfig.base);
       state.localeHtml = html;
       config.define!.__XAENDAR_I18N__ = JSON.stringify(flag);
+    }
+
+    if (state.tokens?.length) {
+      state.tokenFiles = resolveTokens(state.tokens);
+      config.css = { lightningcss: { exclude: (userConfig.css?.lightningcss?.exclude ?? 0) | KEEP_LIGHT_DARK } };
     }
 
     if (state.ssr?.origin) {
@@ -110,6 +128,23 @@ export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'securi
   };
 }
 
+/**
+ * Finds the files of the design tokens.
+ *
+ * @param tokens - The `tokens` of the project, resolved from the directory Vite is launched from.
+ * @returns The paths of the files, in their order, each once.
+ * @throws A {@link XaendarPluginError} for the first one that is neither a file of the project nor of a package.
+ */
+function resolveTokens(tokens: readonly string[]): readonly string[] {
+  return [...new Set(tokens.map(token => {
+    const file = resolveTokenFile(token, process.cwd());
+    if (!file) {
+      throw new XaendarPluginError(`Cannot find ${token}, which tokens of xaendar.json lists: write the path of a stylesheet of the project, relative to the folder of the file, or of one an installed package exports (@acme/ui/tokens.css)`);
+    }
+
+    return file;
+  }))];
+}
 
 /**
  * Ensures every compiler extension the options give options to is one of the project: a compilation would ignore the

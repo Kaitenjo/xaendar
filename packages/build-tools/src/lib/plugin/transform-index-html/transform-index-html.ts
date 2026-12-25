@@ -1,10 +1,12 @@
 import { getTextDirection } from '@xaendar/common';
-import type { IndexHtmlTransformContext, IndexHtmlTransformHook } from 'vite';
+import { isAbsolute, relative } from 'node:path';
+import type { HtmlTagDescriptor, IndexHtmlTransformContext, IndexHtmlTransformHook } from 'vite';
 import { DEVTOOLS_MODULE_PATH } from '../../costants/devtools-module';
 import { RELOAD_MODULE_PATH } from '../../costants/reload-module';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { findPathLocale } from '../../utils/i18n-runtime/i18n-runtime.utils';
 import { writeLocaleHtml } from '../../utils/locale-html/locale-html.utils';
+import { toPosixPath } from '../../utils/path/path.utils';
 
 /**
  * Vite plugin `transformIndexHtml` hook. The dev server makes each page load, before the application, the module that lets it
@@ -19,23 +21,46 @@ import { writeLocaleHtml } from '../../utils/locale-html/locale-html.utils';
  * do, the dev server writes the locale of the path asked for, with its base, and the build leaves the page to the
  * `generateBundle` hook, which writes one per locale.
  *
- * @param state - The shared plugin state, whose `localeHtml` or `i18nRuntime` the `config` hook set from the option.
+ * It links the stylesheets of the design tokens (`tokens`) at the start of the `<head>`. It runs before Vite reads the page
+ * (`order: 'pre'`), which then bundles the stylesheets, or serves them, and writes every URL below its base.
+ *
+ * @param state - The shared plugin state, whose `localeHtml` or `i18nRuntime` and `tokenFiles` the `config` hook set from the options.
  * @returns The `transformIndexHtml` hook handler.
  */
-export function createTransformIndexHtmlHook(state: Pick<XaendarPluginState, 'localeHtml' | 'i18nRuntime' | 'devtools'>): IndexHtmlTransformHook {
+export function createTransformIndexHtmlHook(state: Pick<XaendarPluginState, 'localeHtml' | 'i18nRuntime' | 'devtools' | 'root' | 'tokenFiles'>): IndexHtmlTransformHook {
   return function transformIndexHtml(html, context) {
     const page = writePageLocale(state, html, context);
-    if (!context.server) {
-      return page;
+    const tags = new Array<HtmlTagDescriptor>();
+    if (context.server) {
+      // The devtools start before the application creates its signals and its components
+      const modules = state.devtools ? [RELOAD_MODULE_PATH, DEVTOOLS_MODULE_PATH] : [RELOAD_MODULE_PATH];
+      tags.push(...modules.map((src): HtmlTagDescriptor => ({ tag: 'script', attrs: { type: 'module', src }, injectTo: 'head-prepend' })));
     }
 
-    const base = context.server.config.base.replace(/\/$/, '');
-    return {
-      html: page,
-      // The devtools start before the application creates its signals and its components
-      tags: [RELOAD_MODULE_PATH, ...(state.devtools ? [DEVTOOLS_MODULE_PATH] : [])].map(path => ({ tag: 'script', attrs: { type: 'module', src: base + path }, injectTo: 'head-prepend' }))
-    };
+    if (state.tokenFiles) {
+      tags.push(...state.tokenFiles.map((file): HtmlTagDescriptor => ({ tag: 'link', attrs: { rel: 'stylesheet', href: toPageUrl(file, state.root, !!context.server) }, injectTo: 'head-prepend' })));
+    }
+
+    return tags.length ? { html: page, tags } : page;
   };
+}
+
+/**
+ * Gives the URL a page of the sources names a file by: its path below the root of Vite, else, for a file out of it (a
+ * package installed by the workspace), its absolute path, which the dev server serves below `/@fs/`.
+ *
+ * @param file - The path of the file.
+ * @param root - The root of Vite.
+ * @param served - Whether the dev server serves the page.
+ * @returns The URL, before the base of the application.
+ */
+function toPageUrl(file: string, root: string, served: boolean): string {
+  const path = toPosixPath(relative(root, file));
+  if (!path.startsWith('../') && !isAbsolute(path)) {
+    return `/${path}`;
+  }
+
+  return served ? `/@fs/${file.replace(/^\//, '')}` : file;
 }
 
 /**

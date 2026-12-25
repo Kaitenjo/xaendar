@@ -30,7 +30,7 @@ export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOption
  * patterns of the custom elements of other libraries (`"customElements": ["sl-*"]`), the compiler extensions the project
  * lists (`compilerExtensions`, which the plugin loads, with the ones of its dependencies), whether the templates warn about
  * the events their elements do not declare (`"strictEvents": false` turns the warning off), what the compiler checks in
- * the bindings that could run code (`security`), the stylesheets of the project (`styles`, resolved against it), the entry of the rendering on
+ * the bindings that could run code (`security`), the stylesheets of the project (`styles`, resolved against it) and the ones of its design tokens (`tokens`), the entry of the rendering on
  * the server, resolved against the project, when the project renders its pages there, with whether the build searches
  * the static components (`staticComponents`, `false` unless the file sets it to `true`) and the public origin of the site (`origin`), and the libraries of the
  * workspace (`libs`), which the project imports from their sources.
@@ -48,6 +48,7 @@ function readPluginOptions(devtools?: boolean): XaendarPluginOptions {
     security: config?.security,
     devtools: devtools && config?.devtools !== false,
     styles: config?.styles?.map(style => resolve(process.cwd(), style)),
+    tokens: config?.tokens,
     ssr,
     libraries: config?.libs && readLibraries(config.libs)
   };

@@ -110,6 +110,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     security: options.security ?? {},
     // A library shares its styles with its own stylesheets: the project alone has styles of its own
     styles: options.library ? [] : options.styles ?? [],
+    tokens: options.library ? undefined : options.tokens,
     minifyStyles: false,
     isBuild: false,
     root: process.cwd(),
@@ -141,7 +142,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     resolveId: createResolveIdHook(state),
     load: createLoadHook(state),
     transform: createTransformHook(state),
-    transformIndexHtml: createTransformIndexHtmlHook(state),
+    transformIndexHtml: { order: 'pre', handler: createTransformIndexHtmlHook(state) },
     generateBundle: options.ssr || options.i18n && !localeBuild ? { order: 'post', handler: createGenerateBundleHook(state) } : undefined,
     buildEnd: createBuildEndHook(state),
     watchChange: createWatchChangeHook(state),

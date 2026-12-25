@@ -62,6 +62,12 @@ const COMPILER_EXTENSIONS: ConfigRule = {
   expected: 'an array of the names of packages or of paths starting with "." that are not empty, as ["@acme/xaendar-forms", "./tools/compiler.js"]',
   test: value => isStrings(value) && value.every(item => item !== '')
 };
+// The stylesheets of the design tokens: a path of the project, or of a package
+const TOKENS: ConfigRule = {
+  kind: 'value',
+  expected: 'an array of the paths of stylesheets that are not empty, as ["@acme/ui/tokens.css", "src/tokens.css"]',
+  test: value => isStrings(value) && value.every(isFilled)
+};
 // The routes to prerender, or `true` for the route table of the entry
 const PRERENDER: ConfigRule = {
   kind: 'value',
@@ -151,6 +157,7 @@ const XAENDAR_CONFIG: ConfigRule = {
       fields: { urls: URL_SANITIZATION, resourceUrls: URL_SANITIZATION, trustedOrigins: STRINGS, rejectUnsafeBindings: BOOLEAN }
     },
     styles: STRINGS,
+    tokens: TOKENS,
     ssr: {
       kind: 'object',
       fields: { entry: SSR_ENTRY, prerender: PRERENDER, origin: ORIGIN, sitemap: SITEMAP, redirects: REDIRECTS, csp: STRING, outDir: STRING, staticComponents: BOOLEAN }

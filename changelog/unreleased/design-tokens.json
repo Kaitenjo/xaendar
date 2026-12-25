@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "cli",
+    "build-tools"
+  ],
+  "en": "`tokens` in `xaendar.json` lists the stylesheets holding the design tokens of the project, its own (`src/tokens.css`) or the ones a package exports (`@acme/ui/tokens.css`): every page links them, on the server too, and the build keeps `light-dark()` as it is written, so that `color-scheme` set on any element chooses the colors below it.",
+  "it": "`tokens` in `xaendar.json` elenca i fogli di stile con i design token del progetto, i suoi (`src/tokens.css`) o quelli che un pacchetto esporta (`@acme/ui/tokens.css`): ogni pagina li collega, anche sul server, e il build lascia `light-dark()` com’è scritto, così `color-scheme` impostato su un elemento sceglie i colori al suo interno."
+}

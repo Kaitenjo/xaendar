@@ -198,7 +198,7 @@ describe('xaendarPlugin()', () => {
 
     expect(state.i18n).toEqual({ locale: 'it' });
     state.localeHtml = { lang: 'it', dir: 'ltr' };
-    expect((plugin.transformIndexHtml as unknown as (html: string, context: object) => string)('<html></html>', { path: '/index.html' })).toBe('<html lang="it" dir="ltr"></html>');
+    expect((plugin.transformIndexHtml as unknown as { handler: (html: string, context: object) => string }).handler('<html></html>', { path: '/index.html' })).toBe('<html lang="it" dir="ltr"></html>');
   });
 
   it('makes a build holding every locale one of no locale, whose catalogs the config hook reads', () => {
