@@ -50,10 +50,9 @@ destroys).
 | 16 | [Lint rules](#16-lint-rules) | Angular (`angular-eslint`), React (hooks, compiler), Vue (`eslint-plugin-vue`), Lit (`eslint-plugin-lit`) | P2 | ☑ |
 | 17 | [Storybook and documentation tooling](#17-storybook-and-documentation-tooling) | every peer (Storybook framework packages) | P3 | ☐ |
 | 18 | [PWA and service worker](#18-pwa-and-service-worker) | Angular (`@angular/service-worker`), Vue/React (through Vite PWA) | P3 | ☐ |
-| 19 | [UI component library](#19-ui-component-library) | Angular Material, FAST (Fluent UI), Stencil (Ionic), Lit (Material Web, Shoelace/Web Awesome) | P3 | ☐ |
 
-Item 8 (a global error handler) was dropped by the owner after an analysis found it superfluous: do not propose it again. The
-other items keep their numbers.
+Item 8 (a global error handler) was dropped by the owner after an analysis found it superfluous, and item 19 (a UI
+component library) by the owner's choice: do not propose them again. The other items keep their numbers.
 
 P0: what an application meets at once and would otherwise rewrite by hand. P1: expected by teams choosing a framework.
 P2: quality of life and ecosystem. P3: large, optional, or better left to the ecosystem.
@@ -751,7 +750,7 @@ them, in the stylesheets too. A library publishes its own (`tokens` in `libs`): 
 `custom-elements.json`. No code reaches the browser. The page and the check are `@xaendar/design-tokens`, a package of its
 own, for any project built by Vite. The Theming page explains the themes.
 
-**Left out.** Tokens declared in TypeScript, which would weigh on the page. A palette or a scale of spaces (item 19). The
+**Left out.** Tokens declared in TypeScript, which would weigh on the page. A palette or a scale of spaces. The
 import from Figma. The type of the values, circular references, unused tokens, the names read by code
 (`getPropertyValue`) or built at run time. The editor outside a Xaendar project: it reads `xaendar.json`.
 
@@ -800,9 +799,3 @@ controls and docs; an API documentation generator for libraries.
 
 **Missing.** `xd add pwa`: web app manifest, service worker with precaching of the build's modules (the lazy chunks
 included), update prompt signal.
-
-## 19. UI component library
-
-**Missing.** A set of accessible, themable components (button, input, select, dialog, menu, tabs, table, toast) built
-on items 11 and 12, shipped as a Xaendar library through `buildLibrary`, also usable from other frameworks through
-item 5. Largest item: only after the CDK and tokens.
