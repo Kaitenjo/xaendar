@@ -1,5 +1,5 @@
 import { inject } from '@xaendar/di';
-import { ANCHOR, ELEMENTS, ErrorView, PENDING, PROVIDE, RELOADS, Router, VIEWS } from '../../models/router/router.model';
+import { ANCHOR, ELEMENTS, ErrorView, PENDING, PROVIDE, RELOADS, Router, SWAP, VIEWS } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 
 /**
@@ -84,7 +84,8 @@ function outletAbove(outlet: RouterOutlet): RouterOutlet | undefined {
  * outlet inside that element the route nested in it, and so on. It keeps its element while the route stays the same,
  * whatever the query, the fragment, the parameters or the data, and creates it again for another route or a navigation
  * with `force`. When a guard, a preload or the loading of its route (or of a route nested in it) throws, it shows the
- * `errorComponent` of the route instead. The element it replaces is destroyed, as a removal of the framework destroys components.
+ * `errorComponent` of the route instead. The element it replaces is destroyed, as a removal of the framework destroys
+ * components, unless `withKeepAlive()` keeps it.
  *
  * Rendered on the server by `@xaendar/ssr`, it holds the element of its route; in the browser it keeps it until the
  * router shows its first navigation, then adopts it when it is the element of the same route, starting its hydration,
@@ -99,6 +100,12 @@ export class RouterOutlet extends HTMLElement {
    */
   public depth = 0;
   /**
+   * The count of the navigations creating the elements again when it showed its element, `-1` before the first.
+   *
+   * @internal
+   */
+  public reloads = -1;
+  /**
    * The router, once connected.
    */
   private _router: Router | undefined;
@@ -107,13 +114,13 @@ export class RouterOutlet extends HTMLElement {
    */
   private _record: RouteRecord | ErrorView | undefined;
   /**
-   * The count of the navigations creating the elements again when it showed its element, `-1` before the first.
-   */
-  private _reloads = -1;
-  /**
    * Watches the route of its depth while connected.
    */
   private _watcher: Signal.subtle.Watcher | undefined;
+  /**
+   * The closest outlet above it, `undefined` for the outermost and until it connects.
+   */
+  private _above: RouterOutlet | undefined;
   /**
    * The record of the route of its depth, or the error page shown in its place: it reads the count of the navigations
    * creating the elements again too, so that the watcher hears both with one computation.
@@ -125,7 +132,7 @@ export class RouterOutlet extends HTMLElement {
    */
   public connectedCallback(): void {
     const router = this._router = inject(this, Router);
-    const parent = outletAbove(this);
+    const parent = this._above = outletAbove(this);
     const depth = this.depth = parent ? parent.depth + 1 : 0;
     const view = this._view = new Signal.Computed(() => {
       router[RELOADS]();
@@ -185,11 +192,18 @@ export class RouterOutlet extends HTMLElement {
    * watcher notifies once until `_update` watches again, so one update is queued for many changes.
    */
   private _queue(): void {
-    queueMicrotask(() => {
-      if (this.isConnected) {
-        this._update();
-      }
-    });
+    queueMicrotask(() => this._updateFromAbove());
+  }
+
+  /**
+   * Updates the outlets above it, then itself unless it left the document with the page of one of them: whatever the
+   * order the watchers were notified in, a page left keeps what its outlets show.
+   */
+  private _updateFromAbove(): void {
+    this._above?._updateFromAbove();
+    if (this.isConnected) {
+      this._update();
+    }
   }
 
   /**
@@ -204,24 +218,27 @@ export class RouterOutlet extends HTMLElement {
       return;
     }
 
-    if (record === this._record && reloads === this._reloads) {
+    if (record === this._record && reloads === this.reloads) {
       // inserted again with its element: the injector of its route may have been disposed of and created again since
       this._link(this._router!, record);
       return;
     }
 
     const elements = this._router![ELEMENTS];
-    if (this._reloads === -1 && record && this._adopt(record, elements)) {
-      this._reloads = reloads;
+    if (this.reloads === -1 && record && this._adopt(record, elements)) {
+      this.reloads = reloads;
       return;
     }
 
-    if (this._record && !(this._record instanceof ErrorView)) {
-      elements.delete(this._record);
+    const left = this._record instanceof ErrorView ? undefined : this._record;
+    if (left) {
+      elements.delete(left);
     }
 
+    const forced = reloads !== this.reloads;
     this._record = record;
-    this._reloads = reloads;
+    this.reloads = reloads;
+    const kept = this._router![SWAP]?.(this, left, record instanceof ErrorView ? undefined : record, forced);
     const host = globalThis as RemovalsHost;
     host[REMOVALS] = (host[REMOVALS] ?? 0) + 1;
     try {
@@ -233,7 +250,7 @@ export class RouterOutlet extends HTMLElement {
     // once the element left is destroyed, which still reads the values of its route
     this._link(this._router!, record);
     if (record?.component) {
-      const element = new record.component();
+      const element = kept ?? new record.component();
       // an error page has no `canDeactivate` guard to give its element to
       if (!(record instanceof ErrorView)) {
         elements.set(record, element);

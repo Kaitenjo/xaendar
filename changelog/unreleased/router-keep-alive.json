@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`withKeepAlive()` sets aside the page of a route declaring `keepAlive: true` when a navigation leaves it, and shows it again with its signals, its fields, its inner scroll and its nested pages, from a link as well as back or forward: at most `max` pages, 10 by default. `dropKeptPages(router)` forgets them, after a login or a logout.",
+  "it": "`withKeepAlive()` mette da parte la pagina di una route che dichiara `keepAlive: true` quando una navigazione la lascia, e la mostra di nuovo con i suoi signal, i suoi campi, il suo scroll interno e le pagine annidate, da un link come da indietro o avanti: al massimo `max` pagine, 10 di default. `dropKeptPages(router)` le dimentica, dopo un login o un logout."
+}

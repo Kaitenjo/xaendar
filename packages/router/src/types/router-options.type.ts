@@ -37,6 +37,10 @@ export type RouterOptions = {
    */
   readonly focus?: string | (() => Element | null | undefined);
   /**
+   * The most pages kept out of the document (`withKeepAlive`).
+   */
+  readonly maxKept?: number;
+  /**
    * The paths the server answers, which the router leaves to the browser.
    */
   readonly serverPaths?: readonly string[];

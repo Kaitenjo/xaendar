@@ -93,6 +93,8 @@ Il percorso è coperto a pezzi (spec di http, di `resource()` e di `renderToStri
       un ricaricamento della pagina e un `navigate(…, { replace: true })` li caricano di nuovo
       (`NavigationHistoryEntry.id` nuovo con replace, uguale con reload: verificalo nella console con
       `navigation.currentEntry.id`).
+- [ ] `withKeepAlive()` e `keepAlive` di `@@componentOutlet` in Firefox e Safari reali: tornando, la pagina ha campi,
+      schede e scroll interno di prima, senza salti visibili (provato in Chromium, anche con SSR).
 - [ ] `withRouteProviders()` in un'app vera: un servizio di una route `admin` senza componente condiviso tra `users` e
       `settings`, eliminato (`[Symbol.dispose]`) uscendo da `admin`, anche con `withViewTransitions()`; l'`onDestroy`
       della pagina lasciata lo legge ancora.

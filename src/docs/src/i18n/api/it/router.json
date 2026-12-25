@@ -193,6 +193,7 @@
       "preload": "<p>I valori caricati prima che la pagina sia mostrata, per chiave: ogni <a href=\"/it/reference/api/router/Preload\"><code>Preload</code></a> riceve il <a href=\"/it/reference/api/router/GuardContext\"><code>GuardContext</code></a> della navigazione e risponde il valore, subito o con una promise. Sono eseguiti dopo tutte le guard, tutti insieme, e la pagina li legge con <code>router.preloaded()</code>.</p>",
       "preloadOn": "<p>Ciò che della query conta per i preload della route: le chiavi i cui valori, tutti e nel loro ordine, li fanno eseguire di nuovo quando cambiano (<code>['page', 'sort']</code>), oppure <code>true</code> per ogni cambio della query. Solo i preload di questa route sono rieseguiti: il suo elemento resta, nessuna guard è chiamata e le altre route tengono i loro valori. Mai per il fragment.</p>",
       "preloadKeep": "<p>Per quanto tempo i valori precaricati dalla route sono riusati da uno spostamento indietro o avanti nella cronologia verso la voce che li ha mostrati, con <a href=\"/it/reference/api/router/withPreloadCache\"><code>withPreloadCache()</code></a>: i millisecondi da quando sono stati caricati (<code>5 * 60_000</code>), oppure <code>true</code> finché la voce è nella cronologia. Senza, o una volta scaduto, uno spostamento nella cronologia li precarica di nuovo; le guard sono eseguite in ogni caso.</p>",
+      "keepAlive": "<p>Se la pagina è tenuta quando una navigazione lascia la route, con <a href=\"/it/reference/api/router/withKeepAlive\"><code>withKeepAlive()</code></a>: il suo elemento esce dal documento con il suo stato, e la navigazione successiva verso la route con gli stessi parametri del path lo mostra di nuovo invece di crearne uno. Senza la feature non fa nulla.</p>",
       "errorComponent": "<p>La classe dell’elemento mostrato al posto della route, e delle route annidate, quando una loro guard, un preload o un caricamento lancia un errore: la navigazione arriva al suo URL e l’elemento legge <code>router.error()</code>. Vince la route più interna che ne dichiara uno, dalla route che fallisce verso l’esterno; altrimenti quello di <a href=\"/it/reference/api/router/withErrorComponent\"><code>withErrorComponent()</code></a>; altrimenti la navigazione fallisce. Una route senza <code>component</code> lo mostra nell’outlet usato dalle sue route annidate.</p>",
       "title": "<p>Il titolo della pagina, scritto in <code>document.title</code> una volta mostrata: una stringa, o una funzione <a href=\"/it/reference/api/router/RouteTitle\"><code>RouteTitle</code></a> del <a href=\"/it/reference/api/router/TitleContext\"><code>TitleContext</code></a> (i parametri, la query, i valori precaricati). Vince la route più interna che ne dichiara uno. Una route senza titolo, e una pagina d’errore, mostrano il titolo che il documento aveva prima che il router ne scrivesse uno, quello di <code>index.html</code>, mai il titolo della pagina lasciata; un titolo impostato dalla pagina stessa resta. Dove il server ha scritto nel documento il titolo della prima pagina (un’applicazione renderizzata sul server), quello di <code>index.html</code> non è più noto e una route simile lascia il titolo vuoto: lì conviene dare un titolo a ogni route.</p>",
       "status": "<p>Lo status della risposta della pagina renderizzata sul server: <code>404</code> per una route <code>**</code> che mostra una pagina non trovata, <code>410</code> per una pagina rimossa. Vince la route più interna che ne dichiara uno; <code>200</code> di default. Un redirect risponde <code>302</code>, una guard che rifiuta <code>403</code>, una pagina d’errore <code>404</code> per <a href=\"/it/reference/api/router/notFound\"><code>notFound()</code></a> e <code>500</code> per un altro errore. Il browser non lo legge mai.</p>",
@@ -674,6 +675,32 @@
       "keep": {
         "title": "Tenere i valori per indietro e avanti",
         "body": "<p>L’utente di una pagina riusato per cinque minuti, una pagina di documentazione finché la sua voce è nella cronologia.</p>"
+      }
+    }
+  },
+  "withKeepAlive": {
+    "summary": "Tiene le pagine delle route che lo chiedono quando una navigazione le lascia, e le mostra di nuovo con il loro stato.",
+    "description": "<p>Senza, lasciare una pagina la distrugge: tornandoci se ne crea un’altra, con i campi vuoti e la prima scheda aperta. Con questa feature la pagina di una route che dichiara <a href=\"/it/reference/api/router/ViewRoute\"><code>keepAlive</code></a> esce dal documento con i suoi signal, i suoi campi, lo scroll dei suoi elementi interni e le pagine annidate, e la navigazione successiva verso la route la mostra di nuovo, da un link come da indietro o avanti. I suoi componenti eseguono <code>onDisconnect</code> quando escono e <code>onConnect</code> quando tornano; nel frattempo i loro effect si fermano, e al ritorno sono eseguiti solo quelli i cui signal sono cambiati.</p><p>La pagina torna solo per gli stessi parametri del path: <code>/users/1</code> non è la pagina di <code>/users/2</code>. Una navigazione con <code>force</code> la crea di nuovo. Le guard e i preload sono eseguiti come per ogni navigazione, e con <a href=\"/it/reference/api/router/withRouteProviders\"><code>withRouteProviders()</code></a> i valori della route vivono finché la sua pagina è tenuta.</p><p><code>max</code> è il massimo di pagine tenute, 10 di default: oltre, quella lasciata da più tempo viene dimenticata. <strong>Una pagina dimenticata non esegue mai <code>onDestroy</code></strong>: chiudi in <code>onDisconnect</code> ciò che apre fuori da sé, come un socket o un timer. Il browser ricarica gli iframe di una pagina che torna e non le ridà il focus; un ricaricamento del documento non conserva nulla.</p>",
+    "members": {
+      "options": "<p><code>max</code>: il massimo di pagine tenute, 10 di default.</p>"
+    },
+    "usage": {
+      "keep": {
+        "title": "Tenere una lista mentre se ne leggono i dettagli",
+        "body": "<p>La lista torna con i suoi filtri e il suo scroll, dal tasto indietro o da un link. Dopo un logout le pagine tenute sono eliminate, così l’utente successivo non ne trova.</p>"
+      }
+    }
+  },
+  "dropKeptPages": {
+    "summary": "Dimentica le pagine tenute da <code>withKeepAlive()</code>.",
+    "description": "<p>La navigazione successiva verso ogni route ne crea di nuovo la pagina. Chiamala quando ciò che le pagine contengono non è più valido, soprattutto dopo un login o un logout, <strong>una volta conclusa la navigazione che lascia la pagina mostrata</strong>: anche quella viene tenuta. La pagina mostrata resta. Senza <a href=\"/it/reference/api/router/withKeepAlive\"><code>withKeepAlive()</code></a> non fa nulla.</p>",
+    "members": {
+      "router": "<p>Il router, come lo dà <code>inject(Router)</code>.</p>"
+    },
+    "usage": {
+      "logout": {
+        "title": "Eliminare le pagine al logout",
+        "body": "<p>Prima la navigazione verso la pagina di login, poi le pagine dell’utente uscito.</p>"
       }
     }
   },

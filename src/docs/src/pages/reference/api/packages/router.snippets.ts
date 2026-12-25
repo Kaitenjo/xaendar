@@ -642,6 +642,57 @@ defineRouterOutlet();
 };
 
 /**
+ * The snippet `main.ts` of a router keeping the page of a list, shown by the API reference of router and the router
+ * pattern.
+ */
+export const KEEP_ALIVE: SourceFile = {
+  name: 'main.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { defineRouterOutlet, provideRouter, withKeepAlive } from '@xaendar/router';
+import { loadSignals } from '@xaendar/signals';
+
+loadSignals();
+await provideRoot(provideRouter(
+  [
+    // Set aside when left: its filters and its scroll are there on return
+    { path: 'products', load: () => import('./app/products-page.xd.component').then(module => module.ProductsPageComponent), keepAlive: true },
+    { path: 'products/:id', load: () => import('./app/product-page.xd.component').then(module => module.ProductPageComponent) }
+  ],
+  // At most 5 pages, 10 without it
+  withKeepAlive({ max: 5 })
+));
+defineRouterOutlet();`
+};
+
+/**
+ * The snippet dropping the pages kept at the logout, shown by the API reference of router.
+ */
+export const DROP_KEPT_PAGES: SourceFile = {
+  name: 'app-header.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { Inject } from '@xaendar/di';
+import { dropKeptPages, Router } from '@xaendar/router';
+
+@WebComponent({
+  selector: 'app-header',
+  templateUrl: './app-header.xd.component.html'
+})
+export class AppHeaderComponent extends CustomElement {
+  @Inject(Router)
+  private accessor router!: Router;
+
+  public async logout(): Promise<void> {
+    await fetch('/api/logout', { method: 'POST' });
+    await this.router.navigate('/login');
+    // After the navigation: the page it left is kept too
+    dropKeptPages(this.router);
+  }
+}`
+};
+
+/**
  * The snippet `main.ts` of a router giving a route its providers, shown by the API reference of router and the router
  * pattern.
  */

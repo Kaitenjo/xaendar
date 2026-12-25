@@ -494,6 +494,27 @@ export const PREFETCH: unique symbol = Symbol('prefetch');
 export const PROVIDE: unique symbol = Symbol('provide');
 
 /**
+ * The key of the method keeping the page an outlet leaves and giving back the one it kept for the route shown: defined
+ * by `withKeepAlive()` only, called by `<xd-router-outlet>` before it empties itself.
+ */
+export const SWAP: unique symbol = Symbol('swap');
+
+/**
+ * The key of the method forgetting the pages kept: defined by `withKeepAlive()` only, called by `dropKeptPages()`.
+ */
+export const DROP: unique symbol = Symbol('drop');
+
+/**
+ * An outlet as `withKeepAlive()` sees it.
+ */
+export type KeepingOutlet = HTMLElement & {
+  /**
+   * The count of the navigations creating the elements again when it showed its element.
+   */
+  reloads: number;
+};
+
+/**
  * Whether a route of a table, or one nested in it, declares `providers`.
  *
  * @param records - The records of the routes.
@@ -675,6 +696,22 @@ export class Router {
    * @param view - The record of the route it shows, or the error page shown in its place; `undefined` for none.
    */
   public [PROVIDE]?(outlet: Node, view: RouteRecord | ErrorView | undefined): void;
+
+  /**
+   * Keeps the page an outlet leaves, and gives back the one kept for the route it shows now.
+   *
+   * @param outlet - The outlet, whose element is still the one it leaves.
+   * @param left - The record of the route it leaves, `undefined` for none or an error page.
+   * @param shown - The record of the route it shows, `undefined` for none or an error page.
+   * @param forced - Whether the navigation creates the elements again.
+   * @returns The element of the page kept, `undefined` to create one.
+   */
+  public [SWAP]?(outlet: KeepingOutlet, left: RouteRecord | undefined, shown: RouteRecord | undefined, forced: boolean): HTMLElement | undefined;
+
+  /**
+   * Forgets the pages kept.
+   */
+  public [DROP]?(): void;
   /**
    * Whether no navigation was shown yet: `true` until the first URL is committed, refused included.
    */
@@ -1532,6 +1569,24 @@ export class Router {
    * @internal
    */
   protected _forget?(record: RouteRecord): void;
+
+  /**
+   * Whether a page kept reads the values of a route: defined by `withKeepAlive()` only, called by
+   * `withRouteProviders()`.
+   *
+   * @param record - The record of the route.
+   * @returns Whether one does.
+   * @internal
+   */
+  protected _holds?(record: RouteRecord): boolean;
+
+  /**
+   * Disposes of the values of the routes nothing reads any more: defined by `withRouteProviders()` only, called by
+   * `withKeepAlive()`.
+   *
+   * @internal
+   */
+  protected _prune?(): void;
 
   /**
    * Calls the guards and the preloads of a navigation to an URL, following the redirects: defined by `withGuards()`

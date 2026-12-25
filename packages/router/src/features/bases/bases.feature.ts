@@ -294,5 +294,5 @@ function rebased(Base: typeof Router): typeof Router {
  * ```
  */
 export function withBases(bases: Readonly<Record<string, string>>, enter?: (key: string, base: string) => void | Promise<void>): RouterFeature {
-  return { order: 12, extend: rebased, options: { bases: normalizeBases(bases), enterBase: enter } };
+  return { order: 13, extend: rebased, options: { bases: normalizeBases(bases), enterBase: enter } };
 }
