@@ -1907,5 +1907,25 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'Build',
     message: 'The plugin pwa needs an index.html in the build for "pages": "shell", which <path> does not have: use "network" for pages the server answers.',
     page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: '✖  No xaendar.json found: run xd add storybook inside a project.',
+    page: 'tools/storybook'
+  },
+  {
+    phase: 'Build',
+    message: '✖  The project has Storybook already: <path>/.storybook exists.',
+    page: 'tools/storybook'
+  },
+  {
+    phase: 'Runtime',
+    message: 'The story <id> has no component to render: add `component` to the default export of its file, or a `render` to the story',
+    page: 'tools/storybook'
+  },
+  {
+    phase: 'Runtime',
+    message: 'The story <id> gives no value to "<input>", a required input of <Component>: add it to the args of the story, or to the ones of the default export of its file',
+    page: 'tools/storybook'
   }
 ];

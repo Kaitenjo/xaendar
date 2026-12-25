@@ -314,6 +314,106 @@ export const BUILD_TOOLS_API: ApiPackage = {
         { key: 'entries', snippets: ['api/build-tools/library-entries.json'] }
       ],
       guides: ['tools/build', 'tools/cli', 'tools/integrations']
+    },
+    {
+      name: 'createComponentDescriber',
+      kind: 'function',
+      signature: 'function createComponentDescriber(options?: ComponentDescriberOptions): () => Promise<Record<string, ComponentDescription>>',
+      guides: ['tools/storybook']
+    },
+    {
+      name: 'ComponentDescriberOptions',
+      kind: 'type',
+      signature: [
+        'type ComponentDescriberOptions = Pick<XaendarPluginOptions, \'compilerExtensions\' | \'libraries\'> & {',
+        '  dir?: string;',
+        '};'
+      ].join('\n'),
+      members: [
+        {
+          name: 'dir',
+          group: 'options',
+          signature: 'dir?: string'
+        },
+        {
+          name: 'libraries',
+          group: 'options',
+          signature: 'libraries?: XaendarPluginOptions[\'libraries\']'
+        },
+        {
+          name: 'compilerExtensions',
+          group: 'options',
+          signature: 'compilerExtensions?: readonly string[]'
+        }
+      ]
+    },
+    {
+      name: 'ComponentDescription',
+      kind: 'type',
+      signature: [
+        'type ComponentDescription = Pick<CustomElementsManifestDeclaration, \'name\' | \'description\' | \'deprecated\' | \'events\' | \'slots\' | \'cssParts\' | \'cssProperties\'> & {',
+        '  inputs: ComponentInputDescription[];',
+        '  methods: CustomElementsManifestMethod[];',
+        '};'
+      ].join('\n'),
+      members: [
+        {
+          name: 'inputs',
+          group: 'properties',
+          signature: 'inputs: ComponentInputDescription[]'
+        },
+        {
+          name: 'methods',
+          group: 'properties',
+          signature: 'methods: CustomElementsManifestMethod[]'
+        }
+      ]
+    },
+    {
+      name: 'ComponentInputDescription',
+      kind: 'type',
+      signature: [
+        'type ComponentInputDescription = CustomElementsManifestDocumented & {',
+        '  type?: string;',
+        '  kind: \'boolean\' | \'date\' | \'enum\' | \'function\' | \'number\' | \'object\' | \'string\';',
+        '  options?: Array<boolean | number | string>;',
+        '  default?: string;',
+        '  required?: true;',
+        '  model?: string;',
+        '};'
+      ].join('\n'),
+      members: [
+        {
+          name: 'type',
+          group: 'properties',
+          signature: 'type?: string'
+        },
+        {
+          name: 'kind',
+          group: 'properties',
+          signature: 'kind: \'boolean\' | \'date\' | \'enum\' | \'function\' | \'number\' | \'object\' | \'string\''
+        },
+        {
+          name: 'options',
+          group: 'properties',
+          signature: 'options?: Array<boolean | number | string>'
+        },
+        {
+          name: 'default',
+          group: 'properties',
+          signature: 'default?: string'
+        },
+        {
+          name: 'required',
+          group: 'properties',
+          signature: 'required?: true'
+        },
+        {
+          name: 'model',
+          group: 'properties',
+          signature: 'model?: string'
+        }
+      ]
     }
   ]
 };

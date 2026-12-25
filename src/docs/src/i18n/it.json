@@ -191,6 +191,7 @@
       "tools/devtools": "Devtools",
       "tools/design-tokens": "Design token",
       "tools/pwa": "Offline e installabile",
+      "tools/storybook": "Storybook",
       "tools/eslint": "ESLint"
     }
   },
@@ -5510,6 +5511,10 @@
           "title": "xd add pwa",
           "p1": "Il comando rende il progetto installabile e usabile offline: scrive il web app manifest, <code>src/pwa.ts</code>, che registra il service worker e dice quando è pronta una nuova versione, e <code>\"pwa\": true</code> in <code>xaendar.json</code>, poi installa <code>@xaendar/pwa</code>. I file che esistono già restano come sono. Vedi <a href=\"/it/tools/pwa\">Offline e installabile</a>."
         },
+        "xdAddStorybook": {
+          "title": "xd add storybook",
+          "p1": "Il comando aggiunge Storybook, un catalogo dei componenti del progetto nei loro stati: <code>.storybook</code>, gli script <code>storybook</code> e <code>build-storybook</code>, e i pacchetti, installati. <code>xd generate component</code> scrive poi una storia di ogni nuovo componente. Vedi <a href=\"/it/tools/storybook\">Storybook</a>."
+        },
         "xdComponent": {
           "title": "xd generate component",
           "p1": "Il comando crea una cartella con il nome del componente, con la classe, il template, il foglio di stile e una spec. Il nome viene usato come selettore, quindi deve essere un nome valido per un custom element; la classe prende lo stesso nome in PascalCase. Il foglio di stile ha il formato del progetto: il comando lo legge dal <code>xaendar.json</code> più vicino, risalendo dalla cartella di destinazione (<code>--path</code> o quella corrente), e scrive <code>user-card.xd.component.scss</code> per <code>scss</code>, con uno <code>styleUrl</code> che punta a esso. Senza <code>xaendar.json</code>, o senza il formato al suo interno, il foglio di stile è un file <code>.css</code>; un formato che la CLI non conosce ferma il comando.",
@@ -5553,7 +5558,9 @@
           "td19": "<code>xd update [versione]</code>",
           "td20": "Aggiorna tutti insieme i pacchetti di Xaendar e li installa.",
           "td21": "<code>xd add pwa</code>",
-          "td22": "Rende il progetto installabile e usabile offline."
+          "td22": "Rende il progetto installabile e usabile offline.",
+          "td23": "<code>xd add storybook</code>",
+          "td24": "Aggiunge Storybook, un catalogo dei componenti nei loro stati."
         },
         "xdPage": {
           "title": "xd generate page",
@@ -6207,6 +6214,44 @@
           "title": "Senza Xaendar",
           "p1": "<code>@xaendar/pwa</code> non dipende da nient’altro di Xaendar: qualsiasi applicazione costruita da Vite usa il suo plugin, con le impostazioni qui sopra e altre due.",
           "p2": "<code>pages</code> dice dove vengono renderizzate le pagine: <code>'shell'</code>, il default, nel browser, <code>'network'</code> sul server. <code>manifest</code> è il nome del web app manifest nella cartella pubblica, <code>false</code> per un progetto che collega il suo. Il manifest si scrive a mano, come nell’elenco qui sopra."
+        }
+      },
+      "storybook": {
+        "eyebrow": "Strumenti di sviluppo",
+        "title": "Storybook",
+        "lead": "Storybook mostra i componenti di un progetto uno alla volta, ciascuno negli stati che contano: vuoto, pieno, con un errore, con un testo troppo lungo. <code>xd add storybook</code> lo aggiunge a un progetto o a un workspace di librerie.",
+        "adding": {
+          "title": "Aggiungerlo a un progetto",
+          "p1": "Esegui il comando nel progetto, poi lo script che aggiunge:",
+          "p2": "Il comando scrive <code>.storybook</code>, gli script <code>storybook</code> e <code>build-storybook</code>, e installa i pacchetti. Da quel momento <code>xd generate component</code> scrive anche la prima storia di ogni nuovo componente.",
+          "p3": "I componenti sono compilati come fa <code>xd start</code>, con i design token e le librerie di <code>xaendar.json</code>. Niente di Storybook arriva nella build dell’applicazione, né nei pacchetti delle librerie."
+        },
+        "stories": {
+          "title": "Scrivere le storie",
+          "p1": "Le storie di un componente stanno in <code>&lt;nome&gt;.stories.ts</code>, accanto a lui. L’export di default indica il componente, ogni altro export è una storia:",
+          "p2": "<code>args</code> contiene i valori degli input, con il nome con cui li lega un template, controllati da TypeScript sul componente. Quelli in <code>meta</code> valgono per ogni storia.",
+          "p3": "Una storia che mostra più componenti insieme, o un componente con del contenuto nei suoi slot, mostra un piccolo componente scritto apposta, nella cartella delle storie: i template sono compilati, mai scritti in una stringa."
+        },
+        "panel": {
+          "title": "Provare un componente",
+          "li1": "<strong>Controls</strong>: un campo per ogni input, scelto in base al tipo. Cambiare un valore imposta l’input del componente sullo schermo, come farebbe un genitore: il componente non viene ricreato, e ciò che contiene resta. Un model cambiato dall’utente aggiorna il suo campo;",
+          "li2": "<strong>Actions</strong>: gli eventi del componente, ciascuno con il suo valore;",
+          "li3": "<strong>Docs</strong>: una pagina di riferimento per ogni componente, con i suoi input, eventi, slot, parti e proprietà CSS personalizzate. Sono letti dai sorgenti e dai loro commenti JSDoc, come il <code>custom-elements.json</code> di una libreria; il codice di ogni storia è mostrato come lo scriverebbe un template."
+        },
+        "interactions": {
+          "title": "Eseguire una storia",
+          "p1": "<code>play</code> viene eseguita una volta mostrata la storia, per portarla a uno stato che raggiunge solo l’utente. I suoi elementi sono in uno shadow root: cercali lì. Una <code>fn()</code> data come listener registra l’evento:",
+          "p2": "Il comportamento di un componente si verifica meglio con le sue <a href=\"/it/tools/testing\">spec</a>, più veloci ed eseguite da <code>xd test</code>."
+        },
+        "context": {
+          "title": "Ciò che serve attorno a un componente",
+          "p1": "Ciò che serve a ogni storia va in <code>.storybook/preview.ts</code>, che importa già il foglio di stile globale del progetto. Un componente che inietta un valore lo riceve da un decorator, che lo fornisce a un elemento che contiene la storia:",
+          "p2": "Niente dell’applicazione si avvia: né <code>bootstrap.ts</code>, né il router, né il service worker."
+        },
+        "publishing": {
+          "title": "Pubblicare il catalogo",
+          "p1": "<code>npm run build-storybook</code> scrive un sito statico in <code>storybook-static</code>, che qualsiasi server può servire.",
+          "p2": "In un workspace, <code>.storybook/main.ts</code> elenca le storie delle librerie presenti quando il comando è stato eseguito: aggiungi la cartella di quelle che arrivano dopo."
         }
       },
       "eslint": {
@@ -7778,6 +7823,22 @@
     "The plugin pwa needs an index.html in the build for \"pages\": \"shell\", which <path> does not have: use \"network\" for pages the server answers.": {
       "cause": "Il plugin usato fuori dalla CLI con <code>pages: 'shell'</code>, in una build senza pagine.",
       "fix": "Scrivi <code>pages: 'network'</code>, oppure togli l’opzione."
+    },
+    "✖  No xaendar.json found: run xd add storybook inside a project.": {
+      "cause": "xd add storybook fuori da ogni progetto: nessuna cartella, da quella corrente in su, contiene un xaendar.json.",
+      "fix": "Vai nella cartella del progetto ed eseguilo di nuovo."
+    },
+    "✖  The project has Storybook already: <path>/.storybook exists.": {
+      "cause": "xd add storybook in un progetto con una cartella <code>.storybook</code>.",
+      "fix": "Modifica il suo <code>main.ts</code>: <code>framework: '@xaendar/storybook'</code>, una volta installato il pacchetto."
+    },
+    "The story <id> has no component to render: add `component` to the default export of its file, or a `render` to the story": {
+      "cause": "L’export di default di un file di storie non indica alcun componente.",
+      "fix": "Scrivi <code>const meta: Meta&lt;CardComponent&gt; = { component: CardComponent }; export default meta;</code>."
+    },
+    "The story <id> gives no value to \"<input>\", a required input of <Component>: add it to the args of the story, or to the ones of the default export of its file": {
+      "cause": "Un input dichiarato con <code>@Property.required()</code> non ha valore nella storia, e un componente non viene mai creato senza.",
+      "fix": "Aggiungilo ad <code>args</code>: della storia, o di <code>meta</code> quando ogni storia può condividerlo."
     }
   }
 }

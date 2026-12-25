@@ -105,5 +105,38 @@
         "body": "<p>A library publishing helpers apart from its entry, such as the harnesses of its components for the specs of the applications, declares them in <code>entries</code>, here in the <code>libs</code> of <code>xaendar.json</code>. The <code>exports</code> of the package then hold <code>\"./testing\": { \"types\": \"./testing/index.d.ts\", \"default\": \"./testing/index.js\" }</code>, and a spec imports <code>@acme/ui/testing</code>: the entry <code>.</code>, which the application imports, does not export them, so its bundle never holds them.</p>"
       }
     }
+  },
+  "createComponentDescriber": {
+    "summary": "Creates what describes the components of a project from its sources.",
+    "description": "<p>For a tool showing the components at work, as <a href=\"/en/tools/storybook\">Storybook</a> does. An application has no <code>custom-elements.json</code>, which only the build of a library writes: the function returned gives the same descriptions, by selector (see <a href=\"/en/reference/api/build-tools/ComponentDescription\"><code>ComponentDescription</code></a>), of the components of the project and of the libraries of its workspace.</p><p>Calling it again reads only the files changed since, so a dev server can do it at each change. A module that cannot be read, which <code>xaendarPlugin()</code> reports, is left out.</p>"
+  },
+  "ComponentDescriberOptions": {
+    "summary": "The options of <code>createComponentDescriber()</code>.",
+    "description": "<p>Where the components are, for <a href=\"/en/reference/api/build-tools/createComponentDescriber\"><code>createComponentDescriber()</code></a>.</p>",
+    "members": {
+      "dir": "<p>The folder of the project, the one of its <code>tsconfig.json</code>. Defaults to the working directory.</p>",
+      "libraries": "<p>The libraries of the workspace, by the name of their package, as <code>xaendarPlugin()</code> takes them.</p>",
+      "compilerExtensions": "<p>The compiler extensions of the project: see the option of the same name of <a href=\"/en/reference/api/build-tools/xaendarPlugin\"><code>xaendarPlugin()</code></a>.</p>"
+    }
+  },
+  "ComponentDescription": {
+    "summary": "A component, as a tool showing it reads it.",
+    "description": "<p>What <code>custom-elements.json</code> tells of an element, in the shape of the Custom Elements Manifest: the name of the class, the text of its JSDoc comment, its events, its slots, its CSS parts and custom properties.</p>",
+    "members": {
+      "inputs": "<p>Its inputs, by the names a template binds them with (see <a href=\"/en/reference/api/build-tools/ComponentInputDescription\"><code>ComponentInputDescription</code></a>).</p>",
+      "methods": "<p>Its public methods.</p>"
+    }
+  },
+  "ComponentInputDescription": {
+    "summary": "An input of a component, with what a tool needs to let the user change it.",
+    "description": "<p>Besides its <code>name</code> and the <code>description</code> of its JSDoc comment:</p>",
+    "members": {
+      "type": "<p>The type of the values it accepts, as the source writes it. Absent for an input a directive of a compiled library declares.</p>",
+      "kind": "<p>The kind of its values, <code>null</code> and <code>undefined</code> aside: <code>enum</code> for the ones <code>options</code> lists, <code>object</code> for any other type.</p>",
+      "options": "<p>Its values, for a union of literals.</p>",
+      "default": "<p>Its value until it is assigned, as the source writes it.</p>",
+      "required": "<p><code>true</code> when the component needs it.</p>",
+      "model": "<p>The event telling its new value, for a model, which the component changes too (<code>valueChange</code>).</p>"
+    }
   }
 }

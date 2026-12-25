@@ -750,3 +750,13 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** The plugin used outside of the CLI with `pages: 'shell'`, in a build without pages.
 - **Fix:** Write `pages: 'network'`, or leave the option out.
+
+### `✖  No xaendar.json found: run xd add storybook inside a project.`
+
+- **Cause:** xd add storybook outside of any project: no folder from the current one up holds an xaendar.json.
+- **Fix:** Go to the folder of the project and run it again.
+
+### `✖  The project has Storybook already: <path>/.storybook exists.`
+
+- **Cause:** xd add storybook in a project with a `.storybook` folder.
+- **Fix:** Edit its `main.ts`: `framework: '@xaendar/storybook'`, once the package is installed.

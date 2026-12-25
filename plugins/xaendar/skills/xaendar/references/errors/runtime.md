@@ -362,3 +362,13 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 
 - **Cause:** Watcher.unwatch called with a signal the watcher does not watch, as one already unwatched.
 - **Fix:** Unwatch only the signals the watcher watches: Signal.subtle.introspectSources(watcher) lists them.
+
+### `` The story <id> has no component to render: add `component` to the default export of its file, or a `render` to the story ``
+
+- **Cause:** The default export of a file of stories names no component.
+- **Fix:** Write `const meta: Meta<CardComponent> = { component: CardComponent }; export default meta;`.
+
+### `The story <id> gives no value to "<input>", a required input of <Component>: add it to the args of the story, or to the ones of the default export of its file`
+
+- **Cause:** An input declared with `@Property.required()` has no value in the story, and a component is never created without it.
+- **Fix:** Add it to `args`: of the story, or of `meta` when every story can share it.

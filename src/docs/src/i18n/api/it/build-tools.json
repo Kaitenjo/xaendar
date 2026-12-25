@@ -105,5 +105,38 @@
         "body": "<p>Una libreria che pubblica degli helper separati dalla sua entry, come gli harness dei suoi componenti per le spec delle applicazioni, li dichiara in <code>entries</code>, qui nei <code>libs</code> di <code>xaendar.json</code>. Gli <code>exports</code> del pacchetto contengono allora <code>\"./testing\": { \"types\": \"./testing/index.d.ts\", \"default\": \"./testing/index.js\" }</code>, e una spec importa <code>@acme/ui/testing</code>: l’entry <code>.</code>, che l’applicazione importa, non li esporta, quindi il suo bundle non li contiene mai.</p>"
       }
     }
+  },
+  "createComponentDescriber": {
+    "summary": "Crea ciò che descrive i componenti di un progetto a partire dai suoi sorgenti.",
+    "description": "<p>Per uno strumento che mostra i componenti all’opera, come fa <a href=\"/it/tools/storybook\">Storybook</a>. Un’applicazione non ha un <code>custom-elements.json</code>, che scrive solo la build di una libreria: la funzione restituita dà le stesse descrizioni, per selettore (vedi <a href=\"/it/reference/api/build-tools/ComponentDescription\"><code>ComponentDescription</code></a>), dei componenti del progetto e delle librerie del suo workspace.</p><p>Chiamarla di nuovo legge solo i file cambiati nel frattempo, quindi un dev server può farlo a ogni modifica. Un modulo che non si può leggere, segnalato da <code>xaendarPlugin()</code>, viene tralasciato.</p>"
+  },
+  "ComponentDescriberOptions": {
+    "summary": "Le opzioni di <code>createComponentDescriber()</code>.",
+    "description": "<p>Dove si trovano i componenti, per <a href=\"/it/reference/api/build-tools/createComponentDescriber\"><code>createComponentDescriber()</code></a>.</p>",
+    "members": {
+      "dir": "<p>La cartella del progetto, quella del suo <code>tsconfig.json</code>. Di default la cartella di lavoro.</p>",
+      "libraries": "<p>Le librerie del workspace, per nome del pacchetto, come le riceve <code>xaendarPlugin()</code>.</p>",
+      "compilerExtensions": "<p>Le estensioni del compiler del progetto: vedi l’opzione omonima di <a href=\"/it/reference/api/build-tools/xaendarPlugin\"><code>xaendarPlugin()</code></a>.</p>"
+    }
+  },
+  "ComponentDescription": {
+    "summary": "Un componente, come lo legge uno strumento che lo mostra.",
+    "description": "<p>Ciò che <code>custom-elements.json</code> dice di un elemento, nella forma del Custom Elements Manifest: il nome della classe, il testo del suo commento JSDoc, i suoi eventi, i suoi slot, le sue parti e proprietà CSS personalizzate.</p>",
+    "members": {
+      "inputs": "<p>I suoi input, con i nomi con cui li lega un template (vedi <a href=\"/it/reference/api/build-tools/ComponentInputDescription\"><code>ComponentInputDescription</code></a>).</p>",
+      "methods": "<p>I suoi metodi pubblici.</p>"
+    }
+  },
+  "ComponentInputDescription": {
+    "summary": "Un input di un componente, con ciò che serve a uno strumento per farlo cambiare all’utente.",
+    "description": "<p>Oltre al suo <code>name</code> e alla <code>description</code> del suo commento JSDoc:</p>",
+    "members": {
+      "type": "<p>Il tipo dei valori che accetta, come lo scrive il sorgente. Assente per un input dichiarato da una direttiva di una libreria compilata.</p>",
+      "kind": "<p>Il genere dei suoi valori, a parte <code>null</code> e <code>undefined</code>: <code>enum</code> per quelli elencati da <code>options</code>, <code>object</code> per ogni altro tipo.</p>",
+      "options": "<p>I suoi valori, per un’unione di letterali.</p>",
+      "default": "<p>Il suo valore finché non viene assegnato, come lo scrive il sorgente.</p>",
+      "required": "<p><code>true</code> quando il componente ne ha bisogno.</p>",
+      "model": "<p>L’evento che comunica il suo nuovo valore, per un model, che cambia anche il componente (<code>valueChange</code>).</p>"
+    }
   }
 }
