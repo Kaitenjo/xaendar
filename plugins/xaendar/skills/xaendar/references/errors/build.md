@@ -665,3 +665,48 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** A warning of `xd build` and `xd start` on a table written with `defineRoutes` (`src/app.routes.ts [Ln 5, Col 11]`), with the rules of `checkRoutes`. The others: `"/users/:name": the same path as a route before it, which always matches first`; `"/docs/**/intro": the segments after "**" are never read, "**" takes the rest of the path`; `"/old/:id": its redirectTo "/users/:user" reads ":user", which its path does not give`.
 - **Fix:** Move the specific route before the general one (or give the general one a `canMatch`), remove the duplicate, end the path at `**`, name in `redirectTo` the parameters of the path.
+
+### `Nothing declares --app-acent, and var() gives no other value: the declaration reading it has no effect. Did you mean --app-accent?`
+
+- **Cause:** A `var()` without a second value reads a custom property no stylesheet declares and no template or script gives a value to. The name most like it is suggested when there is one.
+- **Fix:** Write the name as it is declared, declare it, or give `var()` a second value when it may be missing.
+
+### `Nothing declares --app-acent: var() always gives its other value. Did you mean --app-accent?`
+
+- **Cause:** A `var()` with a second value reads a name nothing declares, almost the one of a design token: the second value hides the mistake.
+- **Fix:** Write the name of the token.
+
+### `Nothing reads --app-acent: the value given to it has no effect. Did you mean --app-accent?`
+
+- **Cause:** A template (`style.--app-acent`) or a script (`setProperty`) gives a value to a name no stylesheet reads, almost the one of a design token.
+- **Fix:** Write the name of the token.
+
+### `--app-bg has a value only under .dark: elsewhere the declarations reading it have no effect. Declare it in :root too.`
+
+- **Cause:** A token is declared for a theme alone, while the other tokens of that theme have a value out of it too, and a `var()` without a second value reads it.
+- **Fix:** Declare it in `:root` too.
+
+### `--app-bg is registered as a color with @property: its light-dark() is chosen where it is declared, so a part of the page with another color-scheme keeps the color of the page. Remove the @property, or declare the two colors in the rules of each theme.`
+
+- **Cause:** A custom property registered as a `<color>` is computed on the element declaring it: what is inherited is one color, no longer the choice between two.
+- **Fix:** Remove the `@property`, unless the token is animated; else declare a color for each theme.
+
+### `Cannot find src/token.css, which the design tokens list: write the path of a stylesheet from <path>, as src/tokens.css, or the one a package installed exports, as @acme/ui/tokens.css.`
+
+- **Cause:** An entry of `tokens` is neither a file of the project nor one an installed package exports.
+- **Fix:** Correct the path, which starts from the folder of `xaendar.json`, or install the package.
+
+### `@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add "@acme/ui/tokens.css" to the tokens of xaendar.json, before your own.`
+
+- **Cause:** The project uses a library publishing design tokens, but neither `tokens` nor an import names its stylesheet, and the project does not declare all of them itself.
+- **Fix:** Add the stylesheet to `tokens`, or give every token of the library a value of yours.
+
+### `Cannot find <path>, which the tokens of the library @acme/ui list: write the path of a stylesheet from its folder, as src/tokens.css.`
+
+- **Cause:** An entry of `tokens` of a library, in `libs`, leads to no file.
+- **Fix:** Correct the path, which starts from the `root` of the library.
+
+### `The tokens of the library @acme/ui read ./a.woff2, a file its package does not hold: write its content in a data: URL, or an absolute URL.`
+
+- **Cause:** A stylesheet of the tokens of a library names a file with a relative `url()`. The package holds the stylesheet alone.
+- **Fix:** Write the content in a `data:` URL, or an absolute URL.

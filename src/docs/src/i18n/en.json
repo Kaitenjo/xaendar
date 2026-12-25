@@ -189,6 +189,7 @@
       "reference/coming-from-angular": "Coming from Angular",
       "tools/internationalization": "Internationalization",
       "tools/devtools": "Devtools",
+      "tools/design-tokens": "Design tokens",
       "tools/eslint": "ESLint"
     }
   },
@@ -2999,17 +3000,25 @@
       "theming": {
         "eyebrow": "Patterns",
         "title": "Theming",
-        "lead": "The shadow DOM keeps the selectors of the page out of components, but not inherited properties, and custom properties are inherited. A theme is therefore a set of custom properties declared on an ancestor, which the components read with <code>var()</code>.",
+        "lead": "The shadow DOM keeps the selectors of the page out of components, but not inherited properties, and custom properties are inherited. A theme is therefore a set of custom properties declared on an ancestor, which the components read with <code>var()</code>. The stylesheets declaring them are listed in <code>xaendar.json</code>: see <a href=\"/en/tools/design-tokens\">Design tokens</a>.",
         "tokensAndParts": {
           "title": "Tokens and parts",
           "example1": "Three themes and an accent",
           "p1": "The stage sets <code>data-theme</code> from a signal, and its stylesheet declares a set of tokens for each value. The cards declare no theme at all: they read <code>--card-bg</code>, <code>--card-text</code> and <code>--accent</code>, with a fallback for when no theme is set. The accent comes from a color field, bound straight into a <code>style</code> attribute with a template literal.",
           "p2": "The second card shows the other way in: its heading is exposed with <code>part=\"heading\"</code>, and the parent styles it with <code>::part(heading)</code>. Tokens suit values shared by many components; parts suit the cases where a component lets its users restyle one specific element. Both are described in <a href=\"/en/components/styling\">Styling</a>."
         },
+        "lightAndDark": {
+          "title": "Light and dark",
+          "p1": "<code>light-dark()</code> holds both colors in one declaration, and the browser picks one by the <code>color-scheme</code> of the element reading it. There is one list of tokens, not one for each theme, and no name can be missing from one of them.",
+          "example1": "One set of tokens, a scheme for each part",
+          "p2": "<code>color-scheme</code> is inherited: set on one element, as on the second card, it gives that part of the page a theme of its own, the components inside it included. It also changes scrollbars and form controls. <code>light-dark()</code> takes colors only; a theme with other values, or a third theme, declares its tokens under a selector such as <code>[data-theme=\"sepia\"]</code>, as in the example above."
+        },
         "aThemeForThe": {
           "title": "A theme for the whole application",
-          "p1": "This site keeps the theme in a module signal, writes it on <code>&lt;html data-theme&gt;</code>, and stores the choice. The tokens are declared on <code>:root</code> in the global stylesheet, so every component inherits them.",
-          "p2": "Components render after the scripts of the application are loaded. A small inline script in <code>index.html</code> applies the stored theme, or the one preferred by the system, before the first paint, so the page never flashes in the wrong colors."
+          "p1": "The <code>&lt;meta name=\"color-scheme\"&gt;</code> of <code>index.html</code> chooses for the whole page, as long as no stylesheet sets <code>color-scheme</code> on <code>:root</code>. <code>light dark</code> follows the system, also when it changes. Only a choice of the user needs code: a small inline script puts it back before the first paint, so the page never flashes in the wrong colors.",
+          "p2": "A module signal holds the choice, for the control showing it.",
+          "p3": "A page rendered on the server for each request can answer with the right colors at once: remember the choice in a cookie too (<code>document.cookie = `theme=${value}; path=/; max-age=31536000; samesite=lax`</code>), and write the meta from it.",
+          "p4": "The server does not know the choice when it renders the components, so a control showing it goes in a <a href=\"/en/tools/ssr/client-only\"><code>@client</code></a> block. A page written by <code>xd prerender</code> or kept by a shared cache is the same for everyone: there, the inline script does the work."
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -3020,6 +3029,14 @@
           "callout2": {
             "heading": "Only inherited properties cross the boundary",
             "body": "A theme cannot restyle the inside of a component with ordinary selectors. What the component does not read from a custom property, or expose as a part, stays as the component defines it."
+          },
+          "callout3": {
+            "heading": "A token made from another one",
+            "p1": "A token is computed where it is declared, and what is inherited is the result. A color derived from the accent on <code>:root</code> does not change when an element below gives the accent another value: declare it again there, or compute it in the component reading it."
+          },
+          "callout4": {
+            "heading": "Colors registered with @property",
+            "p1": "For the same reason, a token registered as a <code>&lt;color&gt;</code> loses its <code>light-dark()</code>: the page inherits the color chosen on <code>:root</code>. Register only the tokens you animate. In the stylesheet of a component, <code>@property</code> is ignored: it goes in a stylesheet of the page."
           }
         },
         "summary": {
@@ -3031,8 +3048,10 @@
           "td3": "<code>part=\"name\"</code> and <code>::part(name)</code>",
           "td4": "One element of a component, restyled from outside.",
           "td5": "Switching the set of tokens from a signal.",
-          "td6": "Inline script in <code>index.html</code>",
-          "td7": "The stored theme applied before the first paint."
+          "td6": "<code>&lt;meta name=\"color-scheme\"&gt;</code> and an inline script",
+          "td7": "The theme of the system, or the stored one, applied before the first paint.",
+          "td8": "<code>light-dark()</code> and <code>color-scheme</code>",
+          "td9": "Light and dark in one set of tokens, for the page or a part of it."
         }
       }
     },
@@ -5697,7 +5716,8 @@
           "li5": "<strong>Code actions</strong>: removing an unused import, and organizing the imports (<code>source.organizeImports</code>, Alt+Shift+O): unused ones removed, statements from the same module merged, all of them sorted. A comment written inside a statement is kept: the statement stays as written while what it imports does not change, and its comments follow it otherwise.",
           "li6": "<strong>Formatting</strong>: elements and blocks indented as the editor does; an opening tag longer than <code>xaendar.format.printWidth</code> (120 by default) fills each line with its items, and one holding a conditional binding or a comment is written one item per line. Only whitespace changes, never what the template renders: a space between two elements, or an interpolation and an element, written on one line is rendered, so they stay on that line. A comment stays on the line it is written on: after the binding, the <code>@case</code> or the <code>}</code> it follows, or on a line of its own. An <code>@import</code> statement holding one is left as written.",
           "li7": "<strong>Compiler extensions</strong>: the server loads the extensions of the project of each template (see <a href=\"/en/tools/compiler-extensions\">Writing a compiler extension</a>), so that their syntax is checked, completed and formatted as the compiler's own, and they may add keywords, hover, go to definition and semantic colors of their own. A change to <code>package.json</code>, <code>xaendar.json</code> or the module of an extension loads them again; new code of a module already loaded needs a window reload. The messages of <code>@xaendar/i18n</code> get their own: hover with the translations, go to definition in the catalogs, completions of <code>i18n</code> and its values, and diagnostics of missing or invalid translations (see <a href=\"/en/tools/internationalization\">Internationalization</a>).",
-          "li8": "<strong>Links of the router</strong>: in a project depending on <code>@xaendar/router</code> that registers its table, the <code>to</code> of <code>@@routerLink</code> and <code>@@prefetch</code> is completed with the paths of the routes, a target matching none is reported with the closest path, hover shows the route and its parameters, and go to definition opens its <code>path</code> (see <a href=\"/en/patterns/router\">Router</a>). The warnings about the table itself show in the build and the dev server, not in the editor."
+          "li8": "<strong>Links of the router</strong>: in a project depending on <code>@xaendar/router</code> that registers its table, the <code>to</code> of <code>@@routerLink</code> and <code>@@prefetch</code> is completed with the paths of the routes, a target matching none is reported with the closest path, hover shows the route and its parameters, and go to definition opens its <code>path</code> (see <a href=\"/en/patterns/router\">Router</a>). The warnings about the table itself show in the build and the dev server, not in the editor.",
+          "li9": "<strong>Design tokens</strong>: in a project whose <code>xaendar.json</code> lists <code>tokens</code>, the custom properties are proposed after <code>var(</code> and <code>style.</code>, shown on hover with their values, found, and checked, also in the <code>.css</code>, <code>.scss</code>, <code>.sass</code> and <code>.less</code> files. See <a href=\"/en/tools/design-tokens\">Design tokens</a>."
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -6063,6 +6083,48 @@
             "heading": "Very large pages",
             "body": "The tree shows the first elements of a page and says how many are left out. The recording, too, keeps the last updates only."
           }
+        }
+      },
+      "designTokens": {
+        "eyebrow": "Developer tools",
+        "title": "Design tokens",
+        "lead": "Design tokens are the values a design is made of, colors, spaces, fonts, written as custom properties of CSS. List their stylesheets in <code>xaendar.json</code>: every page loads them, and the names are checked where they are read.",
+        "listing": {
+          "title": "Listing the stylesheets",
+          "p1": "Tokens are plain CSS (Sass and Less too), with a comment where a name needs one. <code>tokens</code> lists files of the project, or files a package exports. For a light and a dark theme, see <a href=\"/en/patterns/theming\">Theming</a>.",
+          "p2": "There is nothing to link or import in <code>index.html</code>, and no code reaches the browser:",
+          "li1": "the pages link the stylesheets first in their <code>&lt;head&gt;</code>, in the order of the list, so the last one wins; an edit shows without reloading the page;",
+          "li2": "custom properties are inherited through shadow roots, so every component reads them with <code>var()</code>;",
+          "li3": "<code>light-dark()</code> stays as you write it, so a <code>color-scheme</code> set on any element chooses the colors below it. Vite alone would rewrite it for older browsers, and a part of the page could no longer have a theme of its own."
+        },
+        "names": {
+          "title": "The names are checked",
+          "p1": "CSS says nothing about a name written wrong: the declaration just has no effect. <code>xd start</code> and <code>xd build</code> warn about it. They are warnings: they never fail a build.",
+          "li1": "a name nothing declares, read by a <code>var()</code> without a second value;",
+          "li2": "a name nothing declares, almost the one of a token, read by a <code>var()</code> with a second value, which would hide the mistake;",
+          "li3": "a value given in a template or a script to a name nothing reads, almost the one of a token;",
+          "li4": "a token only one theme declares, so it has no value in the others;",
+          "li5": "a <code>light-dark()</code> in a token registered as a color with <code>@property</code>, which would no longer follow the <code>color-scheme</code> of a part of the page.",
+          "p2": "The names come from all the files of the project: stylesheets, <code>style</code> attributes, <code>style.--name</code> in the templates, <code>@HostAttribute('style.--name')</code>, <code>setProperty('--name', …)</code>, and <code>@cssprop --name</code> in the JSDoc of a component, for the ones its users set.",
+          "callout": {
+            "heading": "What is not seen",
+            "body": "A name built at run time from pieces, one read with <code>getPropertyValue()</code>, a stylesheet that does not pass through the build (a CDN, the <code>public</code> folder). When a name could come from there, nothing is reported, or a second value of <code>var()</code> says it may be missing. The type of a value, a token no one reads and one defined in terms of itself are not checked."
+          }
+        },
+        "editor": {
+          "title": "In the editor",
+          "p1": "The VS Code extension proposes the tokens after <code>var(</code> and <code>style.</code>, with their values, and shows on hover each value and its comment. It goes to the declaration, gives the same warnings and corrects a wrong name, in the templates, in the component files and in the stylesheets."
+        },
+        "libraries": {
+          "title": "The tokens of a library",
+          "p1": "A library of components publishes its tokens with <code>tokens</code> in its entry of <code>libs</code>. <code>xd build</code> puts the files together into the <code>tokens.css</code> of the package.",
+          "p2": "The application lists <code>@acme/ui/tokens.css</code> before its own file, where it can give any of those names another value. The stylesheet is never loaded on its own: if no page loads it, a warning says so.",
+          "p3": "The names, the values and the comments are also in <code>xaendar-manifest.json</code>, and in <code>custom-elements.json</code> each element lists the tokens its stylesheets and its template read, which tools such as Storybook show."
+        },
+        "frameworks": {
+          "title": "Without Xaendar",
+          "p1": "The plugin is a package of its own, <code>@xaendar/design-tokens</code>, and works in any project built by Vite, whatever its framework: it reads the <code>.vue</code>, <code>.svelte</code> and <code>.astro</code> files too, and scripts in JavaScript, TypeScript and JSX. It installs no other package.",
+          "p2": "<code>designTokens()</code> takes <code>tokens</code>, <code>dir</code>, the folder the paths start from (the root of Vite by default), and <code>folders</code>, other folders to check. With the CLI of Xaendar there is nothing to add: <code>xaendar.json</code> is enough. The editor features read <code>xaendar.json</code>, so they need a project of Xaendar."
         }
       },
       "eslint": {
@@ -7566,6 +7628,42 @@
     "The compiler extension \"@acme/icons\" failed while checking the module: <message>": {
       "cause": "The <code>checkModule</code> of an extension threw on a script of the project: it is a mistake of the extension, not of the script. A <code>check</code> of <code>directives</code> throwing says <code>failed while checking the arguments of a directive</code>. The editor logs it and goes on without the check.",
       "fix": "Report it to the package, or fix the extension when the project writes it: a problem of the project goes through <code>context.report()</code>, never through a throw."
+    },
+    "Nothing declares --app-acent, and var() gives no other value: the declaration reading it has no effect. Did you mean --app-accent?": {
+      "cause": "A <code>var()</code> without a second value reads a custom property no stylesheet declares and no template or script gives a value to. The name most like it is suggested when there is one.",
+      "fix": "Write the name as it is declared, declare it, or give <code>var()</code> a second value when it may be missing."
+    },
+    "Nothing declares --app-acent: var() always gives its other value. Did you mean --app-accent?": {
+      "cause": "A <code>var()</code> with a second value reads a name nothing declares, almost the one of a design token: the second value hides the mistake.",
+      "fix": "Write the name of the token."
+    },
+    "Nothing reads --app-acent: the value given to it has no effect. Did you mean --app-accent?": {
+      "cause": "A template (<code>style.--app-acent</code>) or a script (<code>setProperty</code>) gives a value to a name no stylesheet reads, almost the one of a design token.",
+      "fix": "Write the name of the token."
+    },
+    "--app-bg has a value only under .dark: elsewhere the declarations reading it have no effect. Declare it in :root too.": {
+      "cause": "A token is declared for a theme alone, while the other tokens of that theme have a value out of it too, and a <code>var()</code> without a second value reads it.",
+      "fix": "Declare it in <code>:root</code> too."
+    },
+    "--app-bg is registered as a color with @property: its light-dark() is chosen where it is declared, so a part of the page with another color-scheme keeps the color of the page. Remove the @property, or declare the two colors in the rules of each theme.": {
+      "cause": "A custom property registered as a <code>&lt;color&gt;</code> is computed on the element declaring it: what is inherited is one color, no longer the choice between two.",
+      "fix": "Remove the <code>@property</code>, unless the token is animated; else declare a color for each theme."
+    },
+    "Cannot find src/token.css, which the design tokens list: write the path of a stylesheet from <path>, as src/tokens.css, or the one a package installed exports, as @acme/ui/tokens.css.": {
+      "cause": "An entry of <code>tokens</code> is neither a file of the project nor one an installed package exports.",
+      "fix": "Correct the path, which starts from the folder of <code>xaendar.json</code>, or install the package."
+    },
+    "@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add \"@acme/ui/tokens.css\" to the tokens of xaendar.json, before your own.": {
+      "cause": "The project uses a library publishing design tokens, but neither <code>tokens</code> nor an import names its stylesheet, and the project does not declare all of them itself.",
+      "fix": "Add the stylesheet to <code>tokens</code>, or give every token of the library a value of yours."
+    },
+    "Cannot find <path>, which the tokens of the library @acme/ui list: write the path of a stylesheet from its folder, as src/tokens.css.": {
+      "cause": "An entry of <code>tokens</code> of a library, in <code>libs</code>, leads to no file.",
+      "fix": "Correct the path, which starts from the <code>root</code> of the library."
+    },
+    "The tokens of the library @acme/ui read ./a.woff2, a file its package does not hold: write its content in a data: URL, or an absolute URL.": {
+      "cause": "A stylesheet of the tokens of a library names a file with a relative <code>url()</code>. The package holds the stylesheet alone.",
+      "fix": "Write the content in a <code>data:</code> URL, or an absolute URL."
     }
   }
 }

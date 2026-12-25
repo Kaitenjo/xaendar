@@ -1,0 +1,4 @@
+[plugin xaendar-design-tokens] src/card/card.xd.component.css:3:14
+Nothing declares --app-acent, and var() gives no other value: the declaration reading it has no effect. Did you mean --app-accent?
+[plugin xaendar-design-tokens] src/card/card.xd.component.html:1:21
+Nothing reads --app-acent: the value given to it has no effect. Did you mean --app-accent?

@@ -10,7 +10,7 @@ Helps Claude Code write applications with Xaendar.
 | `/xaendar:check [folder]` | Runs `xd build` and reports the template, stylesheet and type errors of the project. |
 | `/xaendar:test [target]` | Writes and runs the specs with `xd test`: mounting with `createFixture`, inputs, outputs, providers, waiting for the effects. |
 | `xaendar-reviewer` agent | Reviews components, templates, directives and stores for constructs that compile but misbehave, and for the code conventions. |
-| `xaendar` LSP server | Runs `@xaendar/language-server` on `.xd.component.html` files: diagnostics, completions, hover, go to definition, code actions on imports and formatting. |
+| `xaendar` LSP server | Runs `@xaendar/language-server` on `.xd.component.html` files, and on the stylesheets for the design tokens: diagnostics, completions, hover, go to definition, code actions on imports and formatting. |
 
 ## Install
 

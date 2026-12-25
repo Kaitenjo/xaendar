@@ -1,0 +1,16 @@
+/* tokens.css: the hover color is computed on :root, with the accent of :root */
+:root {
+  --app-accent: #5b45e8;
+  --app-accent-hover: color-mix(in oklab, var(--app-accent), black 15%);
+}
+
+/* --app-accent-hover stays violet below here */
+.sales {
+  --app-accent: #0f9d58;
+}
+
+/* Declared again where the accent changes, it is computed with the new one */
+.sales {
+  --app-accent: #0f9d58;
+  --app-accent-hover: color-mix(in oklab, var(--app-accent), black 15%);
+}

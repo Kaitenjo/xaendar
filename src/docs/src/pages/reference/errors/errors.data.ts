@@ -1822,5 +1822,50 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'Build',
     message: 'The compiler extension "@acme/icons" failed while checking the module: <message>',
     page: 'tools/compiler-extensions'
+  },
+  {
+    phase: 'Build',
+    message: 'Nothing declares --app-acent, and var() gives no other value: the declaration reading it has no effect. Did you mean --app-accent?',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: 'Nothing declares --app-acent: var() always gives its other value. Did you mean --app-accent?',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: 'Nothing reads --app-acent: the value given to it has no effect. Did you mean --app-accent?',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: '--app-bg has a value only under .dark: elsewhere the declarations reading it have no effect. Declare it in :root too.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: '--app-bg is registered as a color with @property: its light-dark() is chosen where it is declared, so a part of the page with another color-scheme keeps the color of the page. Remove the @property, or declare the two colors in the rules of each theme.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: 'Cannot find src/token.css, which the design tokens list: write the path of a stylesheet from <path>, as src/tokens.css, or the one a package installed exports, as @acme/ui/tokens.css.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: '@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add "@acme/ui/tokens.css" to the tokens of xaendar.json, before your own.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: 'Cannot find <path>, which the tokens of the library @acme/ui list: write the path of a stylesheet from its folder, as src/tokens.css.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: 'The tokens of the library @acme/ui read ./a.woff2, a file its package does not hold: write its content in a data: URL, or an absolute URL.',
+    page: 'tools/design-tokens'
   }
 ];

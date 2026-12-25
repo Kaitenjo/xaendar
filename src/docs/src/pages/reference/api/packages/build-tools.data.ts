@@ -231,6 +231,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         '  readonly compilerExtensions?: readonly string[];',
         '  readonly strictEvents?: boolean;',
         '  readonly wrappers?: readonly (\'angular\' | \'vue\')[];',
+        '  readonly tokens?: readonly string[];',
         '  readonly plugins?: readonly PluginOption[];',
         '  readonly xaendarVersion: string;',
         '  readonly dependencies?: Readonly<Record<string, string>>;',
@@ -286,6 +287,11 @@ export const BUILD_TOOLS_API: ApiPackage = {
           name: 'wrappers',
           group: 'options',
           signature: 'readonly wrappers?: readonly (\'angular\' | \'vue\')[]'
+        },
+        {
+          name: 'tokens',
+          group: 'options',
+          signature: 'readonly tokens?: readonly string[]'
         },
         {
           name: 'plugins',

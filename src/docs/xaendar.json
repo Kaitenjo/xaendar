@@ -12,5 +12,8 @@
   "ssr": {
     "entry": "src/entry-server",
     "prerender": true
-  }
+  },
+  "tokens": [
+    "src/tokens.css"
+  ]
 }

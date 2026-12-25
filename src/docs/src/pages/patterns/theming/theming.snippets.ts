@@ -10,25 +10,48 @@ export const THEME_STORE: SourceFile = {
 import { signal } from '@xaendar/reactivity';
 
 /**
- * The themes of the application.
+ * The themes of the application, in the words of the \`color-scheme\` of CSS: \`light dark\` follows the system.
  */
-export type Theme = 'light' | 'dark';
+export type Theme = 'light dark' | 'light' | 'dark';
 
 /**
- * The current theme. The inline script of index.html has already applied the stored, or preferred, one.
+ * The meta of index.html choosing the colors of the page, which holds the stored theme already. The server has none.
  */
-export const theme = signal<Theme>(document.documentElement.dataset['theme'] === 'dark' ? 'dark' : 'light');
+const meta = typeof document === 'undefined'
+  ? null
+  : document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
 
 /**
- * Switches to the other theme, applies it to the page and remembers it.
+ * The current theme.
  */
-export function toggleTheme(): void {
-  theme.update(value => (value === 'dark' ? 'light' : 'dark'));
-  document.documentElement.dataset['theme'] = theme();
+export const theme = signal((meta?.content ?? 'light dark') as Theme);
+
+/**
+ * Applies a theme to the page and remembers it.
+ *
+ * @param value - The theme.
+ */
+export function setTheme(value: Theme): void {
+  theme.set(value);
+  meta!.content = value;
   try {
-    localStorage.setItem('theme', theme());
+    localStorage.setItem('theme', value);
   } catch {
     // Storage may be unavailable: the theme still applies, it is just not remembered
   }
+}`
+};
+
+/**
+ * The snippet `entry-server.ts`, shown by the page patterns/theming.
+ */
+export const THEME_SERVER: SourceFile = {
+  name: 'entry-server.ts',
+  lang: 'ts',
+  code: `export async function render(url: string, request?: Request): Promise<RenderedPage> {
+  const page = await renderPage(AppRootComponent, undefined, { url, request });
+  const theme = /(?:^|;\\s*)theme=(light|dark)(?:;|$)/.exec(request?.headers.get('cookie') ?? '')?.[1];
+  // It takes the place of the meta of index.html
+  return theme ? { ...page, meta: [...page.meta ?? [], { name: 'color-scheme', content: theme }] } : page;
 }`
 };

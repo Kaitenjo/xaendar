@@ -1,0 +1,6 @@
+:root {
+  /* The actions of the user */
+  --app-accent: light-dark(#5b45e8, #a79bff);
+  --app-surface: light-dark(#ffffff, #14161f);
+  --app-gap: 8px;
+}

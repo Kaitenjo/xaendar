@@ -43,7 +43,7 @@ destroys).
 | 9 | [Signal utilities](#9-signal-utilities) | Angular (`linkedSignal`, `toSignal`), Vue (`watch`, `shallowRef`), Lit (`@lit-labs/signals`) | P2 | ☑ |
 | 10 | [Transitions: View Transitions and list animations](#10-transitions-view-transitions-and-list-animations) | Vue (`<Transition>`, `<TransitionGroup>`), Angular (`animate.enter`/`leave`), React (`<ViewTransition>`) | P2 | ☑ |
 | 11 | [Component dev kit: overlays and virtual lists](#11-component-dev-kit-overlays-and-virtual-lists) | Angular CDK, Lit (`@lit-labs/virtualizer`), FAST | P2 | ☑ |
-| 12 | [Design tokens and theming](#12-design-tokens-and-theming) | FAST (`DesignToken`), Stencil/Lit (CSS parts and properties) | P2 | ☐ |
+| 12 | [Design tokens and theming](#12-design-tokens-and-theming) | FAST (`DesignToken`), Stencil/Lit (CSS parts and properties) | P2 | ☑ |
 | 13 | [Keep-alive of views](#13-keep-alive-of-views) | Vue (`<KeepAlive>`), Angular (`RouteReuseStrategy`), React (`<Activity>`) | P3 | ☐ |
 | 14 | [Server functions and full-stack meta-framework](#14-server-functions-and-full-stack-meta-framework) | React (Server Functions, Next.js), Vue (Nuxt), Angular (Analog), Lit/Stencil (none) | P3 | ☐ |
 | 15 | [`xd update`](#15-xd-update) | Angular (`ng update` schematics), Stencil | P2 | ☑ |
@@ -744,11 +744,16 @@ horizontal lists.
 
 ## 12. Design tokens and theming
 
-**Today.** The `patterns/theming` page; styles through shadow DOM, `part`, CSS custom properties.
+**Done.** Tokens are CSS, not TypeScript: `tokens` of `xaendar.json` lists their stylesheets, which every page links, with
+`light-dark()` kept as written so that a `color-scheme` on any element chooses the colors below it. The custom properties
+of the whole project are checked, five warnings and no error, and the editor completes, describes, finds and corrects
+them, in the stylesheets too. A library publishes its own (`tokens` in `libs`): `tokens.css`, `xaendar-manifest.json` and
+`custom-elements.json`. No code reaches the browser. The page and the check are `@xaendar/design-tokens`, a package of its
+own, for any project built by Vite. The Theming page explains the themes.
 
-**Missing.** A typed design-token API (tokens defined in TS, emitted as CSS custom properties, overridable per subtree
-and per color scheme), adoptable shared stylesheets for a design system, documentation of `::part` and `exportparts`
-conventions.
+**Left out.** Tokens declared in TypeScript, which would weigh on the page. A palette or a scale of spaces (item 19). The
+import from Figma. The type of the values, circular references, unused tokens, the names read by code
+(`getPropertyValue`) or built at run time. The editor outside a Xaendar project: it reads `xaendar.json`.
 
 ## 13. Keep-alive of views
 

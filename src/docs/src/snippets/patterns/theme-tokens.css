@@ -1,0 +1,7 @@
+:root {
+  --app-bg: light-dark(#ffffff, #0f1018);
+  --app-text: light-dark(#191b26, #e8e9f2);
+  --app-accent: light-dark(#5b45e8, #a79bff);
+  --app-shadow: 0 1px 4px light-dark(rgb(0 0 0 / 15%), rgb(0 0 0 / 60%));
+  --app-gap: 8px;
+}

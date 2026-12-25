@@ -1,0 +1,26 @@
+:host {
+  display: block;
+}
+
+select {
+  font: inherit;
+}
+
+.page {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: light-dark(#f7f7fb, #0f1018);
+  /* One declaration for both schemes: each element picks its color by the color-scheme it is under */
+  --card-bg: light-dark(#ffffff, #1b1d2a);
+  --card-text: light-dark(#191b26, #e8e9f2);
+  --card-border: light-dark(#e2e4ee, #2c2f42);
+  --accent: light-dark(#5b45e8, #7c6cf0);
+}
+
+.dark {
+  color-scheme: dark;
+}

@@ -1,0 +1,5 @@
+{
+  "libs": {
+    "@acme/ui": { "root": "libraries/ui", "tokens": ["src/tokens.css"] }
+  }
+}
