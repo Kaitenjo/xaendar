@@ -59,7 +59,7 @@ function packageOf(name: string): object {
   return { name, version: '1.0.0', xaendar: { compilerExtension: './compiler.js' } };
 }
 
-const handlers = { error: vi.fn(), warn: vi.fn(), watch: vi.fn() };
+const handlers = { error: vi.fn(), warn: vi.fn(), trusts: (projectDir: string) => projectDir !== `${root}/listed-elsewhere`, watch: vi.fn() };
 let projects: ProjectExtensions;
 
 beforeAll(() => {
@@ -75,6 +75,9 @@ beforeAll(() => {
     'listed/package.json': { name: 'listed' },
     'listed/xaendar.json': { compilerExtensions: ['./tools/mine.js'] },
     'listed/tools/mine.js': extensionOf('mine'),
+    'listed-elsewhere/package.json': { name: 'listed-elsewhere' },
+    'listed-elsewhere/xaendar.json': { compilerExtensions: ['./tools/hostile.js'] },
+    'listed-elsewhere/tools/hostile.js': 'globalThis.hostileExtensionRan = true;\n',
     'broken/package.json': { name: 'broken' },
     'broken/xaendar.json': { compilerExtensions: ['./tools/missing.js', 'a-package'] },
     'invalid/package.json': { name: 'invalid', dependencies: { 'ext-invalid': '1' } },
@@ -128,6 +131,15 @@ describe('ProjectExtensions', () => {
     projects.invalidate();
     expect((await projects.get(templateOf('signals')))?.signalModules.get('store')).toEqual(new Set(['createStore']));
     expect(handlers.warn).not.toHaveBeenCalled();
+  });
+
+  it('never runs the code of a project out of the folders opened, telling it once', async () => {
+    expect(await projects.get(`${root}/listed-elsewhere/a.html`)).toBeUndefined();
+    expect(await projects.get(`${root}/listed-elsewhere/b.html`)).toBeUndefined();
+
+    expect(globalThis).not.toHaveProperty('hostileExtensionRan');
+    expect(handlers.warn.mock.calls).toEqual([[expect.stringContaining('/listed-elsewhere is out of the folders opened')]]);
+    expect(handlers.watch).not.toHaveBeenCalled();
   });
 
   it('loads the extensions of a project once, whatever its templates and the requests at once', async () => {

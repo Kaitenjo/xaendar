@@ -103,6 +103,7 @@ export class XaendarLanguageServer {
   private readonly _projects = new ProjectExtensions({
     error: error => this._logError(error),
     warn: message => this._connection.console.warn(message),
+    trusts: projectDir => this._isOpened(projectDir),
     watch: files => void this._watchExtensionFiles(files)
   });
   /**
@@ -251,6 +252,8 @@ export class XaendarLanguageServer {
       await this._registry.indexFolder(folder);
     }
 
+    // The projects whose extensions may run are the ones of the folders opened
+    this._projects.invalidate();
     this._scheduleOpenTemplatesValidation();
   }
 
@@ -890,6 +893,21 @@ export class XaendarLanguageServer {
    */
   private _isIndexed(path: string): boolean {
     return this._workspaceRoots.some(root => relative(root, path).split(sep).every(segment => !segment.startsWith('.') && segment !== 'node_modules' && segment !== 'dist'));
+  }
+
+  /**
+   * Tells whether the user opened a project: its folder is inside one of the workspace, or holds it (the `src` of a project
+   * opened alone).
+   *
+   * @param projectDir - The folder of the project.
+   * @returns `true` if it is opened; `false` for every project of a client that opened no folder.
+   */
+  private _isOpened(projectDir: string): boolean {
+    const project = normalizeFileName(projectDir).replace(/\/?$/, '/');
+    return this._workspaceRoots.some(folder => {
+      const root = normalizeFileName(folder).replace(/\/?$/, '/');
+      return project.startsWith(root) || root.startsWith(project);
+    });
   }
 
   /**

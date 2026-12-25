@@ -38860,7 +38860,7 @@ var ProjectExtensions = class {
    *
    * @param templatePath - The path of the template.
    * @returns The registry of the extensions, `undefined` for a template of no project, of a project without extensions
-   *   or whose extensions cannot be loaded: it is analyzed as before.
+   *   out of the folders opened, or whose extensions cannot be loaded: it is analyzed as before.
    */
   get(templatePath) {
     const project = findCompilerExtensionsProject((0, import_node_path15.dirname)(templatePath));
@@ -38870,7 +38870,7 @@ var ProjectExtensions = class {
     const { projectDir, options } = project;
     const key = [projectDir, options.configDir ?? "", ...options.compilerExtensions ?? []].join("\0");
     const state = this._projects.getOrInsertComputed(key, () => ({ loading: void 0, loaded: /* @__PURE__ */ new Map(), watched: /* @__PURE__ */ new Set() }));
-    state.loading ??= this._load(state, projectDir, options);
+    state.loading ??= this._handlers.trusts(projectDir) ? this._load(state, projectDir, options) : this._refuse(projectDir);
     return state.loading;
   }
   /**
@@ -38896,6 +38896,16 @@ var ProjectExtensions = class {
       }
     }
     return false;
+  }
+  /**
+   * Leaves out the extensions of a project the user did not open, if it has some, and tells it.
+   *
+   * @param projectDir - The folder of the project.
+   * @returns No registry.
+   */
+  _refuse(projectDir) {
+    this._handlers.warn(`Xaendar: ${projectDir} is out of the folders opened, so the code of its compiler extensions does not run and the syntax they add is shown as errors: open the folder if you trust it`);
+    return Promise.resolve(void 0);
   }
   /**
    * Loads the extensions of a project, logging what goes wrong.
@@ -40374,6 +40384,7 @@ var XaendarLanguageServer = class {
   _projects = new ProjectExtensions({
     error: (error) => this._logError(error),
     warn: (message) => this._connection.console.warn(message),
+    trusts: (projectDir) => this._isOpened(projectDir),
     watch: (files) => void this._watchExtensionFiles(files)
   });
   /**
@@ -40503,6 +40514,7 @@ var XaendarLanguageServer = class {
       this._workspaceRoots.push(folder);
       await this._registry.indexFolder(folder);
     }
+    this._projects.invalidate();
     this._scheduleOpenTemplatesValidation();
   }
   /**
@@ -41047,6 +41059,20 @@ var XaendarLanguageServer = class {
    */
   _isIndexed(path) {
     return this._workspaceRoots.some((root) => (0, import_node_path25.relative)(root, path).split(import_node_path25.sep).every((segment) => !segment.startsWith(".") && segment !== "node_modules" && segment !== "dist"));
+  }
+  /**
+   * Tells whether the user opened a project: its folder is inside one of the workspace, or holds it (the `src` of a project
+   * opened alone).
+   *
+   * @param projectDir - The folder of the project.
+   * @returns `true` if it is opened; `false` for every project of a client that opened no folder.
+   */
+  _isOpened(projectDir) {
+    const project = normalizeFileName2(projectDir).replace(/\/?$/, "/");
+    return this._workspaceRoots.some((folder) => {
+      const root = normalizeFileName2(folder).replace(/\/?$/, "/");
+      return project.startsWith(root) || root.startsWith(project);
+    });
   }
   /**
    * Schedules the validation of every open template.

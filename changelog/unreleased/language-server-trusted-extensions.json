@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "vscode-client",
+    "claude-plugin",
+    "language-server"
+  ],
+  "en": "Security: the editor runs the compiler extensions of a project only when its folder is opened. A template of any other folder, such as a download, ran the code its `xaendar.json` names as soon as it was shown: now it is read without them, with a warning in the log. VS Code also tells why the extension is off in a folder you do not trust.",
+  "it": "Sicurezza: l'editor esegue le estensioni del compilatore di un progetto solo quando la sua cartella è aperta. Un template di un'altra cartella, come un download, eseguiva il codice indicato dal suo `xaendar.json` appena veniva mostrato: ora è letto senza, con un avviso nel log. Inoltre VS Code dice perché l'estensione è spenta in una cartella di cui non ti fidi."
+}

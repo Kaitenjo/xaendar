@@ -299,6 +299,18 @@ describe('XaendarLanguageServer', () => {
       expect(registry.build).toHaveBeenCalledWith([pathOf('file:///b'), pathOf('file:///c')]);
     });
 
+    it('lets the extensions of a project run only when it is in a folder opened, or holds one, read again as they change', async () => {
+      const { server } = setup();
+      server.onInitialize({ workspaceFolders: [{ uri: 'file:///work/app/src', name: 'src' }, { uri: 'file:///libs', name: 'libs' }] } as never);
+
+      const trusted = ['file:///work/app', 'file:///work/app/src/nested', 'file:///libs', 'file:///libs-hostile', 'file:///downloads/app'].map(uri => projects.handlers.trusts(pathOf(uri)));
+      expect(trusted).toEqual([true, true, true, false, false]);
+      projects.invalidate.mockClear();
+      await server.onDidChangeWorkspaceFolders({ added: [{ uri: 'file:///downloads', name: 'downloads' }], removed: [] });
+      expect(projects.invalidate).toHaveBeenCalledOnce();
+      expect(projects.handlers.trusts(pathOf('file:///downloads/app'))).toBe(true);
+    });
+
     it('validates the open templates also when the indexing fails', async () => {
       const { server } = setup(template());
       vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));

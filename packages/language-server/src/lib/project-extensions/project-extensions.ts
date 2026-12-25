@@ -12,6 +12,10 @@ import type { ProjectExtensionsState } from '../types/project-extensions-state.t
  * A project is the folder of the nearest `package.json` of a template with the list its `xaendar.json` gives (see
  * `findCompilerExtensionsProject`). Nothing here is global: two projects in one server have the registries of their own.
  *
+ * Only the extensions of a project the user opened are loaded (`trusts`): a template of another folder, reached from a
+ * link or opened alone (a download, an archive), would otherwise run the code its `xaendar.json` names as soon as it is
+ * shown.
+ *
  * Node never frees an ES module it imported: when the module of an extension changed, the new code is loaded under another
  * URL, but what it imports keeps its old code, so the user is told to reload the window.
  */
@@ -35,7 +39,7 @@ export class ProjectExtensions {
    *
    * @param templatePath - The path of the template.
    * @returns The registry of the extensions, `undefined` for a template of no project, of a project without extensions
-   *   or whose extensions cannot be loaded: it is analyzed as before.
+   *   out of the folders opened, or whose extensions cannot be loaded: it is analyzed as before.
    */
   public get(templatePath: string): Promise<ExtensionRegistry | undefined> {
     const project = findCompilerExtensionsProject(dirname(templatePath));
@@ -46,7 +50,7 @@ export class ProjectExtensions {
     const { projectDir, options } = project;
     const key = [projectDir, options.configDir ?? '', ...options.compilerExtensions ?? []].join('\0');
     const state = this._projects.getOrInsertComputed(key, () => ({ loading: undefined, loaded: new Map(), watched: new Set() }));
-    state.loading ??= this._load(state, projectDir, options);
+    state.loading ??= this._handlers.trusts(projectDir) ? this._load(state, projectDir, options) : this._refuse(projectDir);
     return state.loading;
   }
 
@@ -75,6 +79,17 @@ export class ProjectExtensions {
     }
 
     return false;
+  }
+
+  /**
+   * Leaves out the extensions of a project the user did not open, if it has some, and tells it.
+   *
+   * @param projectDir - The folder of the project.
+   * @returns No registry.
+   */
+  private _refuse(projectDir: string): Promise<undefined> {
+    this._handlers.warn(`Xaendar: ${projectDir} is out of the folders opened, so the code of its compiler extensions does not run and the syntax they add is shown as errors: open the folder if you trust it`);
+    return Promise.resolve(undefined);
   }
 
   /**

@@ -11,6 +11,10 @@ export type ProjectExtensionsHandlers = {
    */
   readonly warn: (message: string) => void;
   /**
+   * Tells whether the user opened a project, whose code may then run: loading its extensions imports their modules.
+   */
+  readonly trusts: (projectDir: string) => boolean;
+  /**
    * Asks the client to watch the files the extensions of a project are loaded from, which the server reloads them when they
    * change: told each time a project is loaded, with all its files.
    */

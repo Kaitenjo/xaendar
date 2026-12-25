@@ -35,6 +35,12 @@
     "onLanguage:scss",
     "onLanguage:typescript"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "The templates of a project are read with the compiler extensions its packages and its xaendar.json name, whose code runs in the editor: trust the folder to turn the extension on."
+    }
+  },
   "contributes": {
     "configuration": {
       "title": "Xaendar",
