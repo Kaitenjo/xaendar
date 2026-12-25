@@ -1,0 +1,287 @@
+import { extname } from 'node:path';
+import type { CssVariableDeclaration } from '../../types/css-variable-declaration.type';
+import type { StylesheetVariables } from '../../types/stylesheet-variables.type';
+
+/**
+ * What an interpolation of Sass (`#{$name}`) or Less (`@{name}`) is read as: a character no stylesheet holds.
+ */
+const INTERPOLATION = '\0';
+
+/**
+ * A custom property read by `var()`, its name and what follows it.
+ */
+const USE = /\bvar\(\s*(--[\w\-\u0080-\uffff\\]+)\s*([,)])/gi;
+
+/**
+ * The start of a declaration of a custom property.
+ */
+const DECLARATION = /^\s*(--[\w\-\u0080-\uffff\\]*)(\0|\s*:)/;
+
+/**
+ * An `@property` rule, its name.
+ */
+const PROPERTY_RULE = /^@property\s+(--[\w\-\u0080-\uffff\\]+)$/i;
+
+/**
+ * The stylesheet an at-rule loads.
+ */
+const IMPORT = /@(?:import|use|forward)\s+(?:\([^)]*\)\s*)?(?:url\(\s*)?["']([^"']+)["']/g;
+
+/**
+ * A comment of a stylesheet, by its offsets.
+ */
+type Comment = { readonly start: number, readonly end: number };
+
+/**
+ * A statement of a stylesheet, by its offsets, and the rules holding it.
+ */
+type Statement = { readonly start: number, readonly end: number, readonly rules: readonly string[] };
+
+/**
+ * Reads the custom properties of a stylesheet, as it is written: nothing is compiled, so the names keep their place, and a
+ * name Sass or Less makes with an interpolation is known by its beginning.
+ *
+ * @param text - The stylesheet.
+ * @param path - Its path, whose extension tells its language.
+ * @returns What it declares, registers, reads and imports.
+ */
+export function readStylesheetVariables(text: string, path: string): StylesheetVariables {
+  const extension = extname(path);
+  const { code, comments } = maskStylesheet(text, extension !== '.css');
+  const declarations = new Array<CssVariableDeclaration>();
+  const registered = new Map<string, { syntax: string, inherits: boolean }>();
+  const prefixes = new Array<string>();
+  const statements = extension === '.sass' ? splitLines(code, text) : splitStatements(code, text);
+  for (let i = 0; i < statements.length; i++) {
+    const { start, end, rules } = statements[i];
+    const source = code.slice(start, end);
+    const property = PROPERTY_RULE.exec(rules.at(-1) ?? '')?.[1];
+    if (property) {
+      const [, descriptor, value] = /^\s*([\w-]+)\s*:\s*([^]*?)\s*$/.exec(text.slice(start, end)) ?? [];
+      const registration = registered.get(property) ?? { syntax: '*', inherits: true };
+      registered.set(property, registration);
+      if (descriptor === 'syntax') {
+        registration.syntax = value.slice(1, -1);
+      } else if (descriptor === 'inherits') {
+        registration.inherits = value !== 'false';
+      }
+
+      continue;
+    }
+
+    const match = DECLARATION.exec(source);
+    if (!match) {
+      continue;
+    }
+
+    const [written, name, separator] = match;
+    if (separator === INTERPOLATION) {
+      prefixes.push(name);
+      continue;
+    }
+
+    const nameStart = start + written.indexOf(name);
+    const description = findDescription(text, comments, nameStart, end);
+    declarations.push({
+      name,
+      span: { start: nameStart, end: nameStart + name.length },
+      value: text.slice(start + written.length, end).trim(),
+      rules,
+      ...(description && { description })
+    });
+  }
+
+  return {
+    declarations,
+    registered,
+    prefixes,
+    uses: Array.from(code.matchAll(USE), ({ 0: written, 1: name, 2: next, index }) => {
+      const start = index + written.indexOf('--');
+      return { name, span: { start, end: start + name.length }, fallback: next === ',' };
+    }),
+    imports: Array.from(text.matchAll(IMPORT), ([, path]) => path)
+  };
+}
+
+/**
+ * Blanks what a stylesheet holds that is no code, keeping the offsets of the rest: the comments, the texts of the strings,
+ * the unquoted URLs, and the interpolations of Sass and Less, each character of which becomes {@link INTERPOLATION}.
+ *
+ * @param text - The stylesheet.
+ * @param preprocessed - Whether it is written in Sass or Less, which have interpolations and comments of a line.
+ * @returns The code, as long as the stylesheet, and its comments.
+ */
+function maskStylesheet(text: string, preprocessed: boolean): { readonly code: string, readonly comments: readonly Comment[] } {
+  const comments = new Array<Comment>();
+  let code = '';
+  let i = 0;
+  const blank = (end: number, char = ' '): void => {
+    code += char === ' ' ? text.slice(i, end).replace(/[^\n]/g, char) : char.repeat(end - i);
+    i = end;
+  };
+
+  while (i < text.length) {
+    const pair = text.slice(i, i + 2);
+    if (pair === '/*' || (preprocessed && pair === '//')) {
+      const close = pair === '/*' ? text.indexOf('*/', i + 2) + 2 : text.indexOf('\n', i) + 1;
+      const end = close > (pair === '/*' ? 1 : 0) ? close : text.length;
+      comments.push({ start: i, end });
+      blank(end);
+    } else if (preprocessed && (pair === '#{' || pair === '@{')) {
+      const end = text.indexOf('}', i) + 1;
+      blank(end || text.length, INTERPOLATION);
+    } else if (pair[0] === '"' || pair[0] === '\'') {
+      code += pair[0];
+      i++;
+      const end = /^(?:\\[^]|[^\\\n])*?(?=["'\n]|$)/.exec(text.slice(i))![0].length;
+      blank(i + skipOtherQuotes(text, i, end, pair[0]));
+      if (text[i] === pair[0]) {
+        code += pair[0];
+        i++;
+      }
+    } else if (/^url\(\s*[^\s"']/i.test(text.slice(i, i + 12))) {
+      code += text.slice(i, i + 4);
+      i += 4;
+      const end = text.indexOf(')', i);
+      blank(end < 0 ? text.length : end);
+    } else {
+      code += text[i];
+      i++;
+    }
+  }
+
+  return { code, comments };
+}
+
+/**
+ * Finds the length of a string, past the quotes of the other kind it holds.
+ *
+ * @param text - The stylesheet.
+ * @param start - The offset after the opening quote.
+ * @param length - The length up to the first quote or line break.
+ * @param quote - The opening quote.
+ * @returns The length up to the closing quote, or to the end of the line or of the stylesheet.
+ */
+function skipOtherQuotes(text: string, start: number, length: number, quote: string): number {
+  let end = start + length;
+  while (end < text.length && text[end] !== quote && text[end] !== '\n') {
+    end += text[end] === '\\' ? 2 : 1;
+  }
+
+  return Math.min(end, text.length) - start;
+}
+
+/**
+ * Splits a stylesheet into its declarations and the statements that are no rule, each with the rules holding it. The braces
+ * in the value of a custom property (`--config: { a: b }`) belong to it.
+ *
+ * @param code - The stylesheet, masked.
+ * @param text - The stylesheet, which the rules are read from.
+ * @returns The statements, in order.
+ */
+function splitStatements(code: string, text: string): Statement[] {
+  const statements = new Array<Statement>();
+  const rules = new Array<string>();
+  let start = 0;
+  for (let i = 0; i <= code.length; i++) {
+    const char = code[i];
+    if (char === '{') {
+      if (DECLARATION.test(code.slice(start, i))) {
+        i = skipBlock(code, i);
+      } else {
+        rules.push(readRule(code, text, start, i));
+        start = i + 1;
+      }
+    } else if (char === ';' || char === '}' || char === undefined) {
+      if (code.slice(start, i).trim()) {
+        statements.push({ start, end: i, rules: rules.slice() });
+      }
+
+      start = i + 1;
+      if (char === '}') {
+        rules.pop();
+      }
+    }
+  }
+
+  return statements;
+}
+
+/**
+ * Splits a stylesheet of the indented syntax of Sass into its lines, each with the lines holding it.
+ *
+ * @param code - The stylesheet, masked.
+ * @param text - The stylesheet.
+ * @returns The statements, in order.
+ */
+function splitLines(code: string, text: string): Statement[] {
+  const statements = new Array<Statement>();
+  const parents = new Array<{ readonly indent: number, readonly rule: string }>();
+  let start = 0;
+  for (const line of code.split('\n')) {
+    const end = start + line.length;
+    if (line.trim()) {
+      const indent = line.length - line.trimStart().length;
+      while (parents.length && parents.at(-1)!.indent >= indent) {
+        parents.pop();
+      }
+
+      statements.push({ start, end, rules: parents.map(({ rule }) => rule) });
+      parents.push({ indent, rule: readRule(code, text, start, end) });
+    }
+
+    start = end + 1;
+  }
+
+  return statements;
+}
+
+/**
+ * Reads the selector or the at-rule opening a block, without the comments before it.
+ *
+ * @param code - The stylesheet, masked.
+ * @param text - The stylesheet.
+ * @param start - The offset it starts from.
+ * @param end - The offset of its end.
+ * @returns The rule, its whitespace made single spaces.
+ */
+function readRule(code: string, text: string, start: number, end: number): string {
+  const masked = code.slice(start, end);
+  return text.slice(start + masked.length - masked.trimStart().length, end).trim().replace(/\s+/g, ' ');
+}
+
+/**
+ * Finds the end of a block.
+ *
+ * @param code - The stylesheet, masked.
+ * @param start - The offset of its opening brace.
+ * @returns The offset of the closing one, or of the last character of the stylesheet.
+ */
+function skipBlock(code: string, start: number): number {
+  let depth = 0;
+  for (let i = start; i < code.length; i++) {
+    if (code[i] === '{') {
+      depth++;
+    } else if (code[i] === '}' && !--depth) {
+      return i;
+    }
+  }
+
+  return code.length - 1;
+}
+
+/**
+ * Finds the comment describing a declaration: the one right before it, on a line of its own, else the one after it on its
+ * line.
+ *
+ * @param text - The stylesheet.
+ * @param comments - Its comments.
+ * @param start - The offset of the name declared.
+ * @param end - The offset of the end of the declaration.
+ * @returns What the comment says, on one line, `undefined` without one.
+ */
+function findDescription(text: string, comments: readonly Comment[], start: number, end: number): string | undefined {
+  const comment = comments.find(comment => comment.end <= start && !text.slice(comment.end, start).trim() && !text.slice(text.lastIndexOf('\n', comment.start - 1) + 1, comment.start).trim())
+    ?? comments.find(comment => comment.start >= end && /^;?[ \t]*$/.test(text.slice(end, comment.start)));
+  return comment && text.slice(comment.start, comment.end).replace(/^\/[*/]+|\*+\/\s*$/g, '').replace(/\s*\n\s*\**\s*/g, ' ').trim();
+}

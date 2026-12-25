@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { readStylesheetVariables } from './stylesheet-variables.utils';
+
+/**
+ * Reads a stylesheet and gives its declarations as `rules | name: value`.
+ *
+ * @param text - The stylesheet.
+ * @param path - Its path.
+ * @returns The declarations.
+ */
+function declared(text: string, path = 'a.css'): string[] {
+  return readStylesheetVariables(text, path).declarations.map(({ rules, name, value }) => `${rules.join(' > ')} | ${name}: ${value}`);
+}
+
+describe('readStylesheetVariables()', () => {
+  it('reads the declarations with their place, the rules holding them and their comment', () => {
+    const text = `/* the theme */
+:root {
+  /* The color
+   * of the actions */
+  --app-accent: #5b45e8;
+  --app-gap: 4px; /* between items */
+  color: red;
+}
+@media (prefers-color-scheme:  dark) { /* night */ :root { --app-accent: #fff } }`;
+    const { declarations } = readStylesheetVariables(text, 'a.css');
+
+    expect(declarations.map(({ name, value, rules, description }) => ({ name, value, rules, description }))).toEqual([
+      { name: '--app-accent', value: '#5b45e8', rules: [':root'], description: 'The color of the actions' },
+      { name: '--app-gap', value: '4px', rules: [':root'], description: 'between items' },
+      { name: '--app-accent', value: '#fff', rules: ['@media (prefers-color-scheme: dark)', ':root'], description: undefined }
+    ]);
+    expect(declarations.map(({ span }) => text.slice(span.start, span.end))).toEqual(['--app-accent', '--app-gap', '--app-accent']);
+  });
+
+  it('reads the properties var() reads, with their place, and whether it gives another value', () => {
+    const text = 'a { color: var( --a ); margin: var(--b, var(--c)) VAR(--d,); }';
+    const { uses } = readStylesheetVariables(text, 'a.css');
+
+    expect(uses.map(({ name, fallback }) => [name, fallback])).toEqual([['--a', false], ['--b', true], ['--c', false], ['--d', true]]);
+    expect(uses.map(({ span }) => text.slice(span.start, span.end))).toEqual(['--a', '--b', '--c', '--d']);
+  });
+
+  it('leaves out what is no code: comments, strings and URLs', () => {
+    const text = 'a { /* var(--a) */ content: "it\'s var(--b) \\" ; --x: 1"; background: url(data:x;--c:1) url("x;y") } /* open var(--d)';
+    const { declarations, uses } = readStylesheetVariables(text, 'a.css');
+
+    expect(declarations).toEqual([]);
+    expect(uses).toEqual([]);
+    expect(declared('a { content: "open\n; --a: 1 } b { background: url(open')).toEqual(['a | --a: 1']);
+  });
+
+  it('keeps the braces and the strings of a value', () => {
+    expect(declared(':root { --config: { a: { b: c } }; --text: "a;b"; --last: 1')).toEqual([':root | --config: { a: { b: c } }', ':root | --text: "a;b"', ':root | --last: 1']);
+    expect(declared(':root { --open: { a')).toEqual([':root | --open: { a']);
+  });
+
+  it('reads the properties registered with @property', () => {
+    const { registered, declarations } = readStylesheetVariables('@property --a { syntax: "<color>"; inherits: false; initial-value: red } @property --b { inherits: true; } @property --c { nothing }', 'a.css');
+
+    expect(Array.from(registered)).toEqual([['--a', { syntax: '<color>', inherits: false }], ['--b', { syntax: '*', inherits: true }], ['--c', { syntax: '*', inherits: true }]]);
+    expect(declarations).toEqual([]);
+  });
+
+  it('reads the stylesheets imported', () => {
+    expect(readStylesheetVariables('@import "a.css"; @import url("b.css") screen; @use \'c\' as x; @forward "d"; @import (reference) "e";', 'a.scss').imports).toEqual(['a.css', 'b.css', 'c', 'd', 'e']);
+  });
+
+  it('reads Sass and Less as they are written, a name made by an interpolation by its beginning', () => {
+    const { prefixes, uses } = readStylesheetVariables('// var(--no)\n:root { --app-#{$name}: 1; --#{$any}: 2; a: var(--app-#{$name}) var(--b) }', 'a.scss');
+
+    expect(prefixes).toEqual(['--app-', '--']);
+    expect(uses.map(({ name }) => name)).toEqual(['--b']);
+    expect(declared('.a-@{b} { --c: @d; } // --e: 1', 'a.less')).toEqual(['.a-@{b} | --c: @d']);
+    expect(declared('.a { --b: 1 } #{open', 'a.scss')).toEqual(['.a | --b: 1']);
+  });
+
+  it('reads the indented syntax of Sass by its lines', () => {
+    expect(declared(':root\n  --a: 1\n\n  .dark &\n    --a: 2\n.b\n  --c: 3', 'a.sass')).toEqual([':root | --a: 1', ':root > .dark & | --a: 2', '.b | --c: 3']);
+  });
+});
