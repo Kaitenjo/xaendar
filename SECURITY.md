@@ -2,7 +2,7 @@
 
 Xaendar takes security as a property to be attacked, not to be declared. On 25 and 26 December 2026 we spent two rounds trying to break our own packages: the browser runtime, the server rendering, the compiler, the CLI, the editor and the way the packages are published. This page says what we tried, what held, what did not, and what we have not tried.
 
-**What it covers.** The code of the branch at commit `45a74a81`, which the release after 1.5.2 will carry. The fixes listed below are not in 1.5.2.
+**What it covers.** The code of this repository after commit `45a74a81`, which the release after 1.5.2 will carry. The fixes listed below are not in 1.5.2.
 
 **What it is not.** The project tested itself: this is no audit by a third party, and no list of attacks proves that a weakness does not exist.
 
@@ -74,7 +74,7 @@ These look sound, but no attack was run: messages between the page and the devto
 
 ## What did not hold, and was fixed
 
-We found 18 weaknesses. All are fixed on the commit above; two were serious.
+We found 18 weaknesses. All are fixed; two were serious.
 
 | Severity | Weakness | Now |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ We found 18 weaknesses. All are fixed on the commit above; two were serious.
 | Medium | Rendered pages had no `Cache-Control`, so a shared cache could keep them | `private, no-cache` by default |
 | Medium | Links could leave the site when the page's own path started with `//` | They stay on the site |
 | Medium | A guard was not asked again when only a route parameter changed | It is asked again |
-| Medium | Visitors who never read their answer could fill the server's memory | Idle connections close after a minute |
+| Medium | Visitors who never read their answer could fill the server's memory | They are closed within two minutes |
 | Medium | A wrong `ssr.outDir` could make the build delete sources | Refused |
 | Low | Clicks before the hydration could submit twice | Replayed one at a time, none on a disabled control |
 | Low | Going back after a logout could show a guarded page again | Sent with `no-store` |
@@ -121,7 +121,24 @@ No framework can decide these for you:
 
 ## What keeps it true
 
-The attack scripts were throw-away. What stays is the test suite, which runs on every pull request: more than 13,000 tests with every line and branch covered, including the ones written for the weaknesses above. Some places to start from:
+Two suites run on every pull request.
+
+**The attacks themselves**, in [`attacks/`](attacks/README.md): 43 of them, run against the packages as they are published, on an application created with `xd new --ssr` and built for production. Anybody can run them again:
+
+```bash
+npm ci --ignore-scripts
+npm run build:schematics && npm run build:projects
+(cd attacks && npm ci --ignore-scripts && npx playwright install chromium)
+npm run test:attacks
+```
+
+- Each attack first checks that its way in is open, so that it cannot pass by attacking nothing. To check the suite itself we took 31 protections out of a copy of the packages and of the generated server: 29 made an attack get through, and without the other two a second protection still stopped it. Not every attack was checked this way.
+- It uses fewer random inputs than the rounds in the tables, to end in about three minutes. `--rounds` and `--seed` give it more, and others.
+- A few attacks of the tables were run by hand only: Storybook's development server and the search for secrets in the Git history.
+
+It paid for itself at once: while we wrote it, it found a case the two rounds had missed. A visitor leaving within a few milliseconds, while the server still looked for the page among its files, had the page rendered for nobody. It is fixed, and the attack now leaves that way too.
+
+**The tests of the packages**: more than 13,000, with every line and branch covered, including the ones written for the weaknesses above. Some places to start from:
 
 - URLs and HTML: [`url-sanitizer`](packages/directives/src/utils/url-sanitizer/url-sanitizer.utils.spec.ts), [`html-sanitizer`](packages/directives/src/utils/html-sanitizer/html-sanitizer.utils.spec.ts), [`security`](packages/core/src/utils/security/security.util.spec.ts)
 - Escaping on the server: [`escape`](packages/ssr/src/utils/escape/escape.util.spec.ts)
@@ -130,6 +147,5 @@ The attack scripts were throw-away. What stays is the test suite, which runs on 
 - The dev server and the editor: [`load`](packages/build-tools/src/lib/plugin/load/load.spec.ts), [`project-extensions`](packages/language-server/src/lib/project-extensions/project-extensions.spec.ts)
 
 ```bash
-npm ci --ignore-scripts
 npm run test:coverage
 ```

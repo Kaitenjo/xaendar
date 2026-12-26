@@ -1,0 +1,4 @@
+@import { InnerHtmlDirective } from "@xaendar/directives"
+
+<div id="strict" @@innerHtml(html="{ html() }")></div>
+<div id="wide" @@innerHtml(html="{ html() }" options="{ wide }")></div>

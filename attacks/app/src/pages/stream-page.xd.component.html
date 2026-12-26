@@ -1,0 +1,13 @@
+@import { InnerHtmlDirective } from "@xaendar/directives"
+@import { ChildBox } from "./child-box.xd.component"
+
+@await (answer) {
+  <b style="{ `color: ${ answer()?.text }` }" title="{ answer()?.text }">{ answer()?.text }</b>
+  <child-box text="{ answer()?.text ?? `` }" />
+  <div @@innerHtml(html="{ answer()?.text ?? `` }")></div>
+  <i>{ answer()?.filler }</i>
+} @loading {
+  <p>loading</p>
+} @error (error) {
+  <p>{ String(error) }</p>
+}

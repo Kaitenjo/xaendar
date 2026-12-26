@@ -29,6 +29,7 @@ npm run build:devtools      # the panel of the devtools (dist/@xaendar/devtools/
 npm test --prefix packages/devtools/panel   # the specs of its components
 npm test --prefix src/docs # the docs site's specs (happy-dom)
 npm run test:interop       # the wrappers of a library in an Angular and a Vue application (interop/), after build:projects
+npm run test:attacks       # the attacks of SECURITY.md on an application built by the packages (attacks/), after build:projects
 ```
 
 ## Workflow

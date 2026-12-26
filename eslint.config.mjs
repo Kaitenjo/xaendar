@@ -14,6 +14,7 @@ export default defineConfig(
       'interop/angular/**',
       'interop/library/**',
       'interop/vue/**',
+      'attacks/app/**',
       'src/docs/demos/**',
       'src/docs/public/demos/**',
       'src/docs/public/comparison/**',

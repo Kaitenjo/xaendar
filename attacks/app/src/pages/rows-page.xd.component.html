@@ -1,0 +1,3 @@
+<ul>@for (row of rows(); track row.key) { <li title="{ row.key }">{ row.text }</li> }</ul>
+<button id="reverse" (click)="reversed.set(rows().toReversed())">Reverse</button>
+<ol>@for (row of reversed(); track row.key) { <li>{ row.text }</li> }</ol>

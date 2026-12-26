@@ -1,0 +1,12 @@
+@import { AnimationDirective, ComponentOutlet, InnerHtmlDirective, PortalDirective, StyleDirective, VirtualRowsDirective } from "@xaendar/directives"
+@import lazy { LoginPage } from "./login-page.xd.component"
+
+<button id="add" style.width="{ width() }" style="height: 40px" (click)="count.set(count() + 1)">{ count() }</button>
+<div id="html" @@innerHtml(html="{ `<b>${ count() }</b>` }")></div>
+<div @@componentOutlet(component="{ outlet }")></div>
+<div @@style(value="{ ({ 'margin-left.px': count() }) }")>x</div>
+<aside @@portal>portal</aside>
+@await (answer) { <p id="late" style.width="{ width() }"><span @@innerHtml(html="{ `<b>late</b>` }")></span></p> } @loading { <i>loading</i> }
+@if (count() > 1) { <p id="animated" @@animation(enter="fade-in" leave="fade-out")>shown</p> }
+@defer (timer(50ms)) { <login-page /> } @placeholder { <p>placeholder</p> }
+<ul @@virtualRows(rows="{ rows }") style="height: 100px; overflow: auto">@for (row of rows(); track row) { <li>{ row }</li> }</ul>
