@@ -7273,6 +7273,10 @@
       "cause": "xd build o xd prerender con uno ssr.outDir che contiene l’outDir della configurazione di Vite (\"outDir\": \"dist\" con il browser in dist/client): la build del server svuota la sua cartella, e cancellerebbe la build del browser. Non viene costruito niente.",
       "fix": "Dai a ssr.outDir una cartella sua, dist/server di default."
     },
+    "✖  The folder of the build of the server, <path>/src, holds the sources of the project, <path>/src, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.": {
+      "cause": "xd build o xd prerender con uno ssr.outDir che contiene il progetto, la root di Vite, la sua cartella public, l’entry del server o un altro file TypeScript (\"outDir\": \"src\"): la build del server svuota la sua cartella, e cancellerebbe i sorgenti. Non viene costruito niente.",
+      "fix": "Dai a ssr.outDir una cartella sua, dist/server di default. Una cartella fuori dal progetto è ammessa, e non viene svuotata."
+    },
     "✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.": {
       "cause": "xd prerender con un index.html senza l’outlet dove il server scrive la pagina: ogni pagina verrebbe scritta senza il suo contenuto. Nessuna pagina viene scritta.",
       "fix": "Scrivi <!--xd-ssr--> nel <body> di index.html, dove va il componente radice."

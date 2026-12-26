@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { build, resolveConfig, type Rolldown } from 'vite';
 import type { LocaleBuild } from '../../types/locale-build.type';
@@ -15,7 +15,7 @@ import { readXaendarConfig, resolveSsrPaths } from '../xaendar-config/xaendar-co
  * `/` in place of the `index.html` of the build of the browser.
  *
  * Exits the process with code `1`, building nothing, when the folder of the build of the server holds the one of the
- * browser (`"outDir": "dist"`), whose files its build would remove, and once built when the build of the browser holds
+ * browser (`"outDir": "dist"`) or the sources of the project (`"outDir": "src"`), whose files its build would remove, and once built when the build of the browser holds
  * no `index.html`. The dependencies of the server build stay imports of the packages, so that the server loads a
  * single copy of `@xaendar/core`, the one of the project.
  *
@@ -36,17 +36,25 @@ export async function buildProject(staticReport?: boolean, i18n?: LocaleBuild | 
   const ssrPaths = ssr && { ...resolveSsrPaths(ssr), ...(locale && { outDir: locale.serverOutDir! }) };
   const inline = locale && { base: locale.base };
   let clientDir = '';
+  const sources = [process.cwd()];
   if (ssrPaths) {
     // The build of the server empties its folder: one holding the build of the browser would remove it
     if (locale) {
       clientDir = locale.outDir;
     } else {
-      const { root, build: { outDir: clientOutDir } } = await resolveConfig({}, 'build', 'production');
+      const { root, publicDir, build: { outDir: clientOutDir } } = await resolveConfig({}, 'build', 'production');
       clientDir = resolve(root, clientOutDir);
+      sources.push(resolve(root), publicDir);
     }
 
-    const path = relative(ssrPaths.outDir, clientDir);
-    if (path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path)) {
+    // N.B. Deliberate: emptied whatever Vite checks on its own (`emptyOutDir: true`), a folder holding the sources would lose them
+    const held = [...sources, ssrPaths.entry].find(path => path && isWithin(path, ssrPaths.outDir)) ?? (isWithin(ssrPaths.outDir, process.cwd()) ? await findModule(ssrPaths.outDir) : undefined);
+    if (held && !isWithin(clientDir, ssrPaths.outDir)) {
+      console.error(`✖  The folder of the build of the server, ${ssrPaths.outDir}, holds the sources of the project, ${held}, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.`);
+      process.exit(1);
+    }
+
+    if (isWithin(clientDir, ssrPaths.outDir)) {
       console.error(`✖  The folder of the build of the server, ${ssrPaths.outDir}, holds the one of the browser, ${clientDir}, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.`);
       process.exit(1);
     }
@@ -59,11 +67,12 @@ export async function buildProject(staticReport?: boolean, i18n?: LocaleBuild | 
   }
 
   const { entry, outDir } = ssrPaths;
-  // Never watched, whatever the configuration says: the build gives its files
+  // Never watched, whatever the configuration says: the build gives its files. A folder outside of the project is not
+  // emptied, as Vite does by default: it may hold more than the build
   const output = await build({
     plugins: createPlugins(undefined, i18n?.i18n),
     ...inline,
-    build: { ssr: entry, outDir, emptyOutDir: true, copyPublicDir: false, watch: null }
+    build: { ssr: entry, outDir, emptyOutDir: isWithin(outDir, process.cwd()), copyPublicDir: false, watch: null }
   }) as Rolldown.RolldownOutput | Rolldown.RolldownOutput[];
   if (runtime && runtime.url === 'prefix') {
     for (const language of runtime.locales) {
@@ -82,6 +91,30 @@ export async function buildProject(staticReport?: boolean, i18n?: LocaleBuild | 
   }
 
   return undefined;
+}
+
+/**
+ * Finds a TypeScript module in a folder: a build writes none, so the folder holds sources.
+ *
+ * @param folder - The folder, absolute, missing before the first build.
+ * @returns A promise resolving to the path of the first one found, `undefined` without any.
+ */
+async function findModule(folder: string): Promise<string | undefined> {
+  const files = await readdir(folder, { recursive: true }).catch((error: NodeJS.ErrnoException) => error.code === 'ENOENT' ? [] : Promise.reject(error));
+  const module = files.find(file => file.endsWith('.ts'));
+  return module && resolve(folder, module);
+}
+
+/**
+ * Tells whether a path is a folder or inside it.
+ *
+ * @param path - The path, absolute.
+ * @param folder - The folder, absolute.
+ * @returns `true` when it is.
+ */
+function isWithin(path: string, folder: string): boolean {
+  const inside = relative(folder, path);
+  return inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside);
 }
 
 /**

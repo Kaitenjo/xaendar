@@ -1,8 +1,9 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { build, resolveConfig } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('node:fs/promises', () => ({
+  readdir: vi.fn(),
   mkdir: vi.fn(),
   readFile: vi.fn(),
   writeFile: vi.fn()
@@ -49,8 +50,9 @@ const TEMPLATE = '<body><!--xd-ssr--></body>';
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(build).mockResolvedValue(undefined as unknown as Awaited<ReturnType<typeof build>>);
-  vi.mocked(resolveConfig).mockResolvedValue({ root: resolve('src'), build: { outDir: '../dist/client' } } as Awaited<ReturnType<typeof resolveConfig>>);
+  vi.mocked(resolveConfig).mockResolvedValue({ root: resolve('src'), publicDir: resolve('public'), build: { outDir: '../dist/client' } } as Awaited<ReturnType<typeof resolveConfig>>);
   vi.mocked(readFile).mockResolvedValue(Buffer.from(TEMPLATE));
+  vi.mocked(readdir).mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }));
   createPlugins.mockReturnValue(PLUGINS);
   vi.mocked(readXaendarConfig).mockReturnValue(undefined);
 });
@@ -132,6 +134,40 @@ describe('buildProject()', () => {
     expect(resolveConfig).toHaveBeenCalledWith({}, 'build', 'production');
     expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The folder of the build of the server, ${resolve(outDir)}, holds the one of the browser, ${resolve('dist/client')}, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.`);
     expect(build).not.toHaveBeenCalled();
+  });
+
+  it.each([['src', 'src'], ['src/server', 'src/server/entry'], ['public', 'public'], ['src/pages', 'src/pages/home/home.xd.component.ts']])('exits, building nothing, when the folder of the build of the server %s holds the sources of the project', async (outDir, held) => {
+    vi.mocked(readdir).mockResolvedValue(['home', 'home/home.xd.component.html', 'home/home.xd.component.ts'] as never);
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: outDir === 'src/server' ? held : 'src/entry-server', outDir } });
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(buildProject()).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The folder of the build of the server, ${resolve(outDir)}, holds the sources of the project, ${resolve(held)}, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.`);
+    expect(build).not.toHaveBeenCalled();
+  });
+
+  it('empties a folder holding a build, and gives the error of one it cannot read', async () => {
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server' } });
+    vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
+    vi.mocked(readdir).mockResolvedValueOnce(['entry-server.js', 'index.html'] as never);
+    await buildProject();
+    expect(build).toHaveBeenCalledTimes(2);
+
+    const refused = Object.assign(new Error('denied'), { code: 'EACCES' });
+    vi.mocked(readdir).mockRejectedValueOnce(refused);
+    await expect(buildProject()).rejects.toBe(refused);
+  });
+
+  it('does not empty a folder outside of the project, which may hold more than the build', async () => {
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server', outDir: '../dist' } });
+    vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
+
+    await buildProject();
+
+    expect(build).toHaveBeenLastCalledWith(expect.objectContaining({ build: expect.objectContaining({ outDir: resolve('../dist'), emptyOutDir: false }) }));
   });
 
   it.each(['dist/server', 'dist/client/server', '../dist'])('builds the server into %s, a folder apart from the browser one or inside it', async (outDir) => {
