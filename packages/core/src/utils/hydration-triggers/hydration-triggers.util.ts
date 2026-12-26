@@ -263,11 +263,13 @@ function addShadowRoots(parent: Element | ShadowRoot, roots: EventTarget[]): voi
  * @returns `true` when it holds `_SUBMIT_ATTRIBUTE`.
  */
 function isSubmitListened(node: EventTarget): boolean {
-  return !!(node as Partial<Element>).hasAttribute?.(_SUBMIT_ATTRIBUTE);
+  // not the property of the node: a form gives the field named `hasAttribute` in its place
+  return node instanceof Element && Element.prototype.hasAttribute.call(node, _SUBMIT_ATTRIBUTE);
 }
 
 /**
- * Stops recording events and replays the ones recorded, in order, on their targets still in the document: each one is
+ * Stops recording events and replays the ones recorded, in order, on their targets still in the document, the first one
+ * at once and each other one once the bindings the one before changed are written (see {@link replayNext}): each one is
  * dispatched again as a new event of the same kind, its default action prevented, since the browser already performed
  * the one of the event recorded, and marked with `_REPLAYED_KEY`.
  *
@@ -275,18 +277,33 @@ function isSubmitListened(node: EventTarget): boolean {
  */
 export function replayEvents(recorded: RecordedEvents): void {
   recorded.stop();
-  const { events } = recorded;
-  for (let i = 0; i < events.length; i++) {
-    replayEvent(events[i]);
-  }
+  replayNext(recorded.events);
+}
 
-  events.length = 0;
+/**
+ * Replays the first event of a list, taken out of it, then the others, each in a microtask of its own: the effects the
+ * listeners of an event schedule run before the next one, as between two events of a user. A button its first click
+ * disables gets no other click.
+ *
+ * @param events - The events.
+ */
+function replayNext(events: RecordedEvents['events']): void {
+  const event = events.shift();
+  if (event) {
+    try {
+      replayEvent(event);
+    } finally {
+      if (events.length) {
+        queueMicrotask(() => replayNext(events));
+      }
+    }
+  }
 }
 
 /**
  * Replays, once the code hydrating the page in this tick is done, the events the contract recorded that nothing replayed
  * yet: at the end of a hydration, so that the listeners of the components holding a target are all bound. They are
- * dispatched in the order they happened; the ones on a node that no longer exists are dropped, and the ones going through
+ * dispatched in the order they happened, each once the bindings the one before changed are written; the ones on a node that no longer exists are dropped, and the ones going through
  * an element still waiting to hydrate stay until it does.
  *
  * Stops the contract: from now on the listeners of the components, and the recording of what waits for a trigger, see the
@@ -406,19 +423,37 @@ export function waitedForTrigger(element: Element): boolean {
 }
 
 /**
- * Replays an event on its target, if it still exists, as a new event of the same kind, its default action prevented,
+ * Replays an event on its target, if it still exists and is no control disabled since, as a new event of the same kind, its default action prevented,
  * since the browser already performed the one of the event recorded, and marked with `_REPLAYED_KEY`, so that a
  * listener tells this prevention from another listener's.
  *
  * @param recorded - The event and its target.
  */
 function replayEvent({ event, target }: RecordedEvents['events'][number]): void {
-  if ((target as Node).isConnected) {
+  if ((target as Node).isConnected && !isDisabled(event, target)) {
     const replayed = recreateEvent(event);
     Object.defineProperty(replayed, _REPLAYED_KEY, { value: true });
     target.addEventListener(event.type, preventDefault, { capture: true, once: true });
     target.dispatchEvent(replayed);
   }
+}
+
+/**
+ * Tells whether an event is the click of a control now disabled, or the `submit` of one: the browser gives neither.
+ *
+ * @param event - The event recorded.
+ * @param target - Its target.
+ * @returns `true` when the browser would not dispatch it.
+ */
+function isDisabled(event: Event, target: EventTarget): boolean {
+  let control: Element | null | undefined;
+  if (event.type === 'submit') {
+    control = (event as SubmitEvent).submitter;
+  } else if (event.type === 'click' && target instanceof Element) {
+    control = Element.prototype.closest.call(target, 'button,input,select,textarea');
+  }
+
+  return !!control?.matches(':disabled');
 }
 
 /**
@@ -438,23 +473,28 @@ function recreateEvent(event: Event): Event {
 }
 
 /**
- * Replays the events of the contract whose path holds no element waiting to hydrate, keeping the others.
+ * Replays the first event of the contract whose path holds no element waiting to hydrate, then the next one in a
+ * microtask of its own (see {@link replayNext}), until the ones left all wait.
  */
 function replayReadyEvents(): void {
-  replayScheduled = false;
-  // Taken out before the replay: a replayed event hydrating a component makes it replay what is left, the events kept
-  // so far, which the element taking its own may have filtered meanwhile
+  // read again at each event: the one before may have hydrated a component, or made one take the events on it
   const events = contractEvents!;
-  contractEvents = undefined;
-  for (let i = 0; i < events.length; i++) {
-    waitsAround(events[i].path)
-      ? (contractEvents ??= []).push(events[i])
-      : replayEvent(events[i]);
+  const index = events.findIndex(({ path }) => !waitsAround(path));
+  if (index < 0) {
+    replayScheduled = false;
+    // Nothing left to replay: the events and the nodes of their paths are released
+    if (!events.length) {
+      contractEvents = undefined;
+    }
+
+    return;
   }
 
-  // Nothing left to replay: the events and the nodes of their paths are released
-  if (!contractEvents?.length) {
-    contractEvents = undefined;
+  try {
+    replayEvent(events.splice(index, 1)[0]);
+  } finally {
+    // after the effects its listeners scheduled
+    queueMicrotask(replayReadyEvents);
   }
 }
 

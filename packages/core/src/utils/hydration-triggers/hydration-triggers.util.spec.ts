@@ -76,6 +76,17 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+/**
+ * Waits for the events to be replayed, each in a microtask of its own.
+ *
+ * @returns A promise fulfilled once they are.
+ */
+async function replays(): Promise<void> {
+  for (let i = 0; i < 20; i++) {
+    await Promise.resolve();
+  }
+}
+
 describe('armTriggers', () => {
   it('fires load once the code running now is done, once, with its argument', () => {
     const fire = vi.fn();
@@ -527,7 +538,51 @@ describe('recordEvents', () => {
 });
 
 describe('replayEvents', () => {
-  it('stops recording and replays the events on their targets still in the document, their default action prevented', () => {
+  it('replays each event once what the one before scheduled ran, none on a control disabled meanwhile', async () => {
+    const parent = document.body.appendChild(document.createElement('div'));
+    parent.innerHTML = '<button><b></b></button><form data-xd-submit><button></button></form><a></a>';
+    const [button, send] = parent.querySelectorAll('button');
+    const inner = parent.querySelector('b')!;
+    const form = parent.querySelector('form')!;
+    const link = parent.querySelector('a')!;
+    const recorded = recordEvents([parent], () => undefined);
+    for (const target of [inner, inner, button, link, link]) {
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    }
+
+    form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true, submitter: send }));
+    form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true, submitter: send }));
+    form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
+    const calls = new Array<string>();
+    button.addEventListener('click', () => {
+      calls.push('click');
+      queueMicrotask(() => button.disabled = true);
+    });
+    link.addEventListener('click', () => calls.push('link'));
+    form.addEventListener('submit', () => {
+      calls.push('submit');
+      queueMicrotask(() => send.disabled = true);
+    });
+
+    replayEvents(recorded);
+    await replays();
+
+    expect(calls).toEqual(['click', 'link', 'link', 'submit', 'submit']);
+  });
+
+  it('keeps the submit of a form whose field has the name of a method', () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    form.setAttribute('data-xd-submit', '');
+    Object.defineProperty(form, 'hasAttribute', { value: document.createElement('input') });
+    const recorded = recordEvents([form], () => undefined);
+    const submit = new Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(submit);
+    expect(submit.defaultPrevented).toBe(true);
+    expect(recorded.events).toHaveLength(1);
+    recorded.stop();
+  });
+
+  it('stops recording and replays the events on their targets still in the document, their default action prevented', async () => {
     const parent = document.body.appendChild(document.createElement('div'));
     const button = parent.appendChild(document.createElement('button'));
     const removed = parent.appendChild(document.createElement('input'));
@@ -540,6 +595,7 @@ describe('replayEvents', () => {
     parent.addEventListener('input', event => replayed.push(event));
 
     replayEvents(recorded);
+    await replays();
 
     expect(replayed).toHaveLength(1);
     expect(replayed[0]).toBeInstanceOf(MouseEvent);
@@ -599,7 +655,7 @@ describe('deferElementHydration', () => {
     expect(replayed).toHaveBeenCalledOnce();
   });
 
-  it('starts an element waiting for an interaction at the first event on it, recorded to be replayed', () => {
+  it('starts an element waiting for an interaction at the first event on it, recorded to be replayed', async () => {
     const element = document.body.appendChild(document.createElement('x-a'));
     element.setAttribute('data-xd-hydrate', 'interaction');
     const start = vi.fn();
@@ -614,6 +670,7 @@ describe('deferElementHydration', () => {
     const replayed = vi.fn();
     element.addEventListener('click', replayed);
     replayElementEvents(element);
+    await replays();
     expect(replayed).toHaveBeenCalledTimes(2);
   });
 
@@ -721,7 +778,7 @@ describe('deferElementHydration', () => {
       vi.useFakeTimers();
     });
 
-    it('waits for the other triggers keeping the events of the contract, replayed with the ones that follow', () => {
+    it('waits for the other triggers keeping the events of the contract, replayed with the ones that follow', async () => {
       const element = document.body.appendChild(document.createElement('x-a'));
       element.setAttribute('data-xd-hydrate', 'idle');
       recordClick(element);
@@ -735,6 +792,7 @@ describe('deferElementHydration', () => {
       const replayed = vi.fn();
       element.addEventListener('click', replayed);
       replayElementEvents(element);
+      await replays();
       expect(replayed).toHaveBeenCalledTimes(2);
     });
 
@@ -754,7 +812,7 @@ describe('deferElementHydration', () => {
       replayContractEvents();
       expect(stop).toHaveBeenCalledOnce();
       expect(order).toEqual([]);
-      await Promise.resolve();
+      await replays();
 
       expect(order).toEqual(['x-a', 'x-b']);
       vi.useFakeTimers();
@@ -863,7 +921,7 @@ describe('deferElementHydration', () => {
       strict.addEventListener('touchstart', event => order.push(`${event.type}:${event.constructor.name}`));
 
       replayContractEvents();
-      await Promise.resolve();
+      await replays();
 
       expect(order).toEqual(['x-a', 'touchstart:Event', 'x-c']);
       vi.useFakeTimers();
@@ -941,7 +999,7 @@ describe('deferElementHydration', () => {
 
       outerWaits = false;
       replayContractEvents();
-      await Promise.resolve();
+      await replays();
       expect(clicks).toHaveBeenCalledTimes(2);
       vi.useFakeTimers();
     });

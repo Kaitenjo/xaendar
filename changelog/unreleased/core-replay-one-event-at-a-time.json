@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "The clicks and the submits of a user before a page hydrates are replayed one at a time, each once the bindings the one before changed are written, and none on a control disabled meanwhile: a button its first click disables, clicked four times while the code loads, paid four times.",
+  "it": "I click e gli invii di un utente prima che una pagina si idrati sono ripetuti uno alla volta, ognuno dopo che i binding cambiati dal precedente sono stati scritti, e nessuno su un controllo disabilitato nel frattempo: un pulsante che il primo click disabilita, cliccato quattro volte mentre il codice si carica, pagava quattro volte."
+}
