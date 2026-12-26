@@ -6,6 +6,10 @@ Xaendar takes security as a property to be attacked, not to be declared. Before 
 
 **What it is not.** The project tested itself: this is no audit by a third party, and no list of attacks proves that a weakness does not exist.
 
+## Reporting a vulnerability
+
+Report it privately with [GitHub's form](https://github.com/Kaitenjo/xaendar/security/advisories/new), never in a public issue: only the maintainers read it, and the fix is prepared there before anything is published. Say which package and version it is in, how to reproduce it, and what an attacker gets from it. The fix goes into the next release.
+
 ## What we hold ourselves to
 
 1. **Safe without configuration.** Text is escaped, dangerous URLs are removed, HTML is sanitized. Turning a protection off takes an explicit choice, such as `trustHtml()`.

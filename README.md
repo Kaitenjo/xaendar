@@ -131,6 +131,8 @@ npm start                       # http://localhost:4200
 
 ## Security
 
+To report a vulnerability, use [GitHub's private form](https://github.com/Kaitenjo/xaendar/security/advisories/new), never a public issue.
+
 [`SECURITY.md`](SECURITY.md) lists the attacks we ran against the packages, what held, what we fixed and what stays with the application.
 
 ## License
