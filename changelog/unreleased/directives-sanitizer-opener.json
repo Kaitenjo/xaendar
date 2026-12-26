@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "A link in the HTML `@@innerHtml` and `sanitizeHtml` keep no longer gives the page it opens a way to change the tab of the application: a `target` naming a window gets `rel=\"noopener\"`, and `rel` loses `opener`.",
+  "it": "Un link nell'HTML che `@@innerHtml` e `sanitizeHtml` conservano non dà più alla pagina che apre il modo di cambiare la scheda dell'applicazione: un `target` che nomina una finestra riceve `rel=\"noopener\"`, e `rel` perde `opener`."
+}

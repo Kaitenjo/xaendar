@@ -83,6 +83,12 @@ const VOID_ELEMENTS: ReadonlySet<string> = new Set(['area', 'base', 'br', 'col',
 const DROPPED_ELEMENTS: ReadonlySet<string> = new Set(['iframe', 'noembed', 'noframes', 'noscript', 'object', 'plaintext', 'script', 'style', 'template']);
 
 /**
+ * A `target` naming a window of its own, which gets `window.opener` unless `rel` says `noopener`: any but the names of
+ * the page, and `_blank`, whose window gets none.
+ */
+const NAMED_WINDOW = /^(?!_(?:blank|parent|self|top)$)[^]/i;
+
+/**
  * The most elements open one inside the other: an element opened deeper closes the innermost one first, so that the
  * searches of the elements open (the implied ends) take a bounded time per tag. A browser nests no deeper either
  * (Blink: 512).
@@ -249,6 +255,9 @@ export class HtmlSanitization {
    * Writes the attributes kept of a start tag: allowed, holding only URLs allowed, and never making an SVG animation
    * write an `href` (see `isSafeAnimationTarget`).
    *
+   * What a `target` opens gets no `window.opener`, with which its page would send the tab of the application elsewhere:
+   * `rel` loses `opener`, and gets `noopener` where the target is the name of a window, which `_blank` implies.
+   *
    * @param element - The name of the element.
    * @param attributes - The attributes of the tag, `null` without attributes.
    * @returns The attributes, each after a space.
@@ -259,16 +268,28 @@ export class HtmlSanitization {
       return written;
     }
 
+    let opened = attributes.some(({ name, value }) => name === 'target' && NAMED_WINDOW.test(value) && isAllowedAttribute(this._policy.attributes, element, name));
     for (let i = 0; i < attributes.length; i++) {
-      const { name, value } = attributes[i];
+      const { name } = attributes[i];
+      let { value } = attributes[i];
+      if (name === 'rel') {
+        const tokens = value.split(/\s+/).filter(token => token.toLowerCase() !== 'opener');
+        if (opened && !tokens.some(token => token.toLowerCase() === 'noopener')) {
+          tokens.push('noopener');
+        }
+
+        value = tokens.join(' ').trim();
+      }
+
       if (isAllowedAttribute(this._policy.attributes, element, name) && isSafeUrlAttribute(name, value, this._policy.urlSchemes) && isTrustedResource(element, name, value, this._policy.trustedOrigins) && isSafeAnimationTarget(element, name, value)) {
+        opened &&= name !== 'rel';
         written = `${written} ${name}="${value.replace(/["<>]/g, encodeAttributeCharacter)}"`;
       } else {
         (this._removedAttributes ??= new Set()).add(`${element}[${name}]`);
       }
     }
 
-    return written;
+    return opened ? `${written} rel="noopener"` : written;
   }
 
   /**
