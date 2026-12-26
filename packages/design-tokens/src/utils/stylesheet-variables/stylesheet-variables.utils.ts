@@ -29,6 +29,12 @@ const PROPERTY_RULE = /^@property\s+(--[\w\-\u0080-\uffff\\]+)$/i;
 const IMPORT = /@(?:import|use|forward)\s+(?:\([^)]*\)\s*)?(?:url\(\s*)?["']([^"']+)["']/g;
 
 /**
+ * How many rules a statement keeps of the ones holding it, the outer ones: far beyond what a stylesheet nests, so that a
+ * hostile one, whose statements would each copy thousands, does not exhaust the memory.
+ */
+const MAX_RULES = 64;
+
+/**
  * A comment of a stylesheet, by its offsets.
  */
 type Comment = { readonly start: number, readonly end: number };
@@ -194,6 +200,7 @@ function skipOtherQuotes(text: string, start: number, length: number, quote: str
 function splitStatements(code: string, text: string): Statement[] {
   const statements = new Array<Statement>();
   const rules = new Array<string>();
+  let deeper = 0;
   let start = 0;
   for (let i = 0; i <= code.length; i++) {
     const char = code[i];
@@ -201,7 +208,12 @@ function splitStatements(code: string, text: string): Statement[] {
       if (DECLARATION.test(code.slice(start, i))) {
         i = skipBlock(code, i);
       } else {
-        rules.push(readRule(code, text, start, i));
+        if (rules.length < MAX_RULES) {
+          rules.push(readRule(code, text, start, i));
+        } else {
+          deeper++;
+        }
+
         start = i + 1;
       }
     } else if (char === ';' || char === '}' || char === undefined) {
@@ -210,7 +222,9 @@ function splitStatements(code: string, text: string): Statement[] {
       }
 
       start = i + 1;
-      if (char === '}') {
+      if (char === '}' && deeper) {
+        deeper--;
+      } else if (char === '}') {
         rules.pop();
       }
     }
@@ -239,7 +253,9 @@ function splitLines(code: string, text: string): Statement[] {
       }
 
       statements.push({ start, end, rules: parents.map(({ rule }) => rule) });
-      parents.push({ indent, rule: readRule(code, text, start, end) });
+      if (parents.length < MAX_RULES) {
+        parents.push({ indent, rule: readRule(code, text, start, end) });
+      }
     }
 
     start = end + 1;

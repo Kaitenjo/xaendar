@@ -78,4 +78,14 @@ describe('readStylesheetVariables()', () => {
   it('reads the indented syntax of Sass by its lines', () => {
     expect(declared(':root\n  --a: 1\n\n  .dark &\n    --a: 2\n.b\n  --c: 3', 'a.sass')).toEqual([':root | --a: 1', ':root > .dark & | --a: 2', '.b | --c: 3']);
   });
+
+  it('keeps the outer rules of a statement nested deeper than any stylesheet, whose memory they would exhaust', () => {
+    const nested = readStylesheetVariables(`${'a{--a:1;'.repeat(20_000)}${'}'.repeat(20_000)}b{--b:2}`, 'a.css').declarations;
+    expect(nested).toHaveLength(20_001);
+    expect(nested[19_999].rules).toHaveLength(64);
+    expect(nested[20_000].rules).toEqual(['b']);
+
+    const indented = readStylesheetVariables(`${Array.from({ length: 70 }, (_, i) => `${' '.repeat(i)}.a`).join('\n')}\n${' '.repeat(70)}--a: 1\n.b\n --b: 2`, 'a.sass').declarations;
+    expect(indented.map(({ rules }) => rules.length)).toEqual([64, 1]);
+  });
 });

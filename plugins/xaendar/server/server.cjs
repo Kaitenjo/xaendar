@@ -39094,6 +39094,7 @@ var USE = /\bvar\(\s*(--[\w\-\u0080-\uffff\\]+)\s*([,)])/gi;
 var DECLARATION = /^\s*(--[\w\-\u0080-\uffff\\]*)(\0|\s*:)/;
 var PROPERTY_RULE = /^@property\s+(--[\w\-\u0080-\uffff\\]+)$/i;
 var IMPORT2 = /@(?:import|use|forward)\s+(?:\([^)]*\)\s*)?(?:url\(\s*)?["']([^"']+)["']/g;
+var MAX_RULES = 64;
 function readStylesheetVariables(text, path) {
   const extension = (0, import_node_path17.extname)(path);
   const { code, comments } = maskStylesheet(text, extension !== ".css");
@@ -39198,6 +39199,7 @@ function skipOtherQuotes(text, start, length, quote2) {
 function splitStatements(code, text) {
   const statements = new Array();
   const rules = new Array();
+  let deeper = 0;
   let start = 0;
   for (let i2 = 0; i2 <= code.length; i2++) {
     const char = code[i2];
@@ -39205,7 +39207,11 @@ function splitStatements(code, text) {
       if (DECLARATION.test(code.slice(start, i2))) {
         i2 = skipBlock(code, i2);
       } else {
-        rules.push(readRule(code, text, start, i2));
+        if (rules.length < MAX_RULES) {
+          rules.push(readRule(code, text, start, i2));
+        } else {
+          deeper++;
+        }
         start = i2 + 1;
       }
     } else if (char === ";" || char === "}" || char === void 0) {
@@ -39213,7 +39219,9 @@ function splitStatements(code, text) {
         statements.push({ start, end: i2, rules: rules.slice() });
       }
       start = i2 + 1;
-      if (char === "}") {
+      if (char === "}" && deeper) {
+        deeper--;
+      } else if (char === "}") {
         rules.pop();
       }
     }
@@ -39232,7 +39240,9 @@ function splitLines(code, text) {
         parents.pop();
       }
       statements.push({ start, end, rules: parents.map(({ rule }) => rule) });
-      parents.push({ indent: indent2, rule: readRule(code, text, start, end) });
+      if (parents.length < MAX_RULES) {
+        parents.push({ indent: indent2, rule: readRule(code, text, start, end) });
+      }
     }
     start = end + 1;
   }

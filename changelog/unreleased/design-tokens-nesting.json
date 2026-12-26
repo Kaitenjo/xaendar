@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "design-tokens",
+    "language-core"
+  ],
+  "en": "A stylesheet nesting thousands of rules no longer exhausts the memory of the editor or of the build reading its design tokens.",
+  "it": "Un foglio di stile con migliaia di regole annidate non esaurisce più la memoria dell'editor o della build che ne legge i design token."
+}
