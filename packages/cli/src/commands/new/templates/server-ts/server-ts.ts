@@ -289,7 +289,7 @@ createServer(async (request, response) => {
   }
 
   answerPage(response, page);
-  // Closes a connection nothing crosses for a minute: a visitor never reading a page would have the server hold it for good
+  // Closes a connection nothing crosses for a minute, or two while a page is left to send: a visitor never reading it would have the server hold it for good
 }).setTimeout(60_000).listen(port, () => console.log(\`Listening on http://localhost:\${port}\`));
 `;
 }
