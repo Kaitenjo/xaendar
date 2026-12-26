@@ -129,6 +129,10 @@ npm install --prefix src/docs   # the dependencies of the site
 npm start                       # http://localhost:4200
 ```
 
+## Security
+
+[`SECURITY.md`](SECURITY.md) lists the attacks we ran against the packages, what held, what we fixed and what stays with the application.
+
 ## License
 
 [MIT](LICENSE)
