@@ -33,6 +33,10 @@ type FakeResponse = {
    * Closes the response, as its visitor leaving does.
    */
   close?: () => void;
+  /**
+   * Whether its visitor left.
+   */
+  destroyed?: boolean;
   setHeader(name: string, value: string): void;
   getHeaderNames(): string[];
   removeHeader(name: string): void;
@@ -265,6 +269,19 @@ describe('i18nServerTs()', () => {
     expect(FakeWorker.left).toEqual([1]);
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
+  });
+
+  it('renders no page for a visitor who left while the files were read', async () => {
+    const { render } = FakeWorker;
+    FakeWorker.render = vi.fn(render);
+    const answer = await startServer(createFiles());
+    const response = await answer('/it/', {}, response => {
+      response.destroyed = true;
+    });
+
+    expect(response.status).toBeUndefined();
+    expect(FakeWorker.render).not.toHaveBeenCalled();
+    FakeWorker.render = render;
   });
 
   it('keeps running after a rejection nothing handles, reporting it', async () => {

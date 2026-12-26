@@ -438,6 +438,11 @@ createServer(async (request, response) => {
     return;
   }
 
+  // A visitor who left while the files were read: their response tells it no more
+  if (response.destroyed) {
+    return;
+  }
+
   // The page of this visitor alone, which their cookies may change, unless its route gives another Cache-Control
   response.setHeader('Cache-Control', 'private, no-cache');
   // A visitor leaving aborts the page and its requests

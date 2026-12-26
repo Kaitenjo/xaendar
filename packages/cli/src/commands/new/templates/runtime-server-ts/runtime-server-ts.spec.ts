@@ -28,6 +28,10 @@ type FakeResponse = {
    * Closes the response, as its visitor leaving does.
    */
   close?: () => void;
+  /**
+   * Whether its visitor left.
+   */
+  destroyed?: boolean;
   setHeader(name: string, value: string): void;
   getHeaderNames(): string[];
   removeHeader(name: string): void;
@@ -246,6 +250,17 @@ describe('runtimeServerTs()', () => {
 
     expect(response.status).toBeUndefined();
     expect(error).not.toHaveBeenCalled();
+  });
+
+  it('renders no page for a visitor who left while the files were read', async () => {
+    render.mockClear();
+    const answer = await startServer(createPrefixed());
+    const response = await answer('/it/', {}, response => {
+      response.destroyed = true;
+    });
+
+    expect(response.status).toBeUndefined();
+    expect(render).not.toHaveBeenCalled();
   });
 
   it('keeps running after a rejection nothing handles, reporting it', async () => {
