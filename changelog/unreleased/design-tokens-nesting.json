@@ -4,6 +4,6 @@
     "design-tokens",
     "language-core"
   ],
-  "en": "A stylesheet nesting thousands of rules no longer exhausts the memory of the editor or of the build reading its design tokens.",
-  "it": "Un foglio di stile con migliaia di regole annidate non esaurisce più la memoria dell'editor o della build che ne legge i design token."
+  "en": "A stylesheet nesting thousands of rules no longer exhausts the memory of the editor or of the build reading its design tokens, and one describing thousands of custom properties with comments is read at once rather than in seconds.",
+  "it": "Un foglio di stile con migliaia di regole annidate non esaurisce più la memoria dell'editor o della build che ne legge i design token, e uno che descrive migliaia di proprietà con i commenti è letto subito invece che in secondi."
 }

@@ -39093,7 +39093,7 @@ var INTERPOLATION = "\0";
 var USE = /\bvar\(\s*(--[\w\-\u0080-\uffff\\]+)\s*([,)])/gi;
 var DECLARATION = /^\s*(--[\w\-\u0080-\uffff\\]*)(\0|\s*:)/;
 var PROPERTY_RULE = /^@property\s+(--[\w\-\u0080-\uffff\\]+)$/i;
-var IMPORT2 = /@(?:import|use|forward)\s+(?:\([^)]*\)\s*)?(?:url\(\s*)?["']([^"']+)["']/g;
+var IMPORT2 = /@(?:import|use|forward)\s+(?:\([^()]*\)\s*)?(?:url\(\s*)?["']([^"']+)["']/g;
 var MAX_RULES = 64;
 function readStylesheetVariables(text, path) {
   const extension = (0, import_node_path17.extname)(path);
@@ -39263,8 +39263,28 @@ function skipBlock(code, start) {
   }
   return code.length - 1;
 }
+function firstCommentFrom(comments, offset) {
+  let low = 0;
+  let high = comments.length;
+  while (low < high) {
+    const middle = low + high >> 1;
+    if (comments[middle].start < offset) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
 function findDescription(text, comments, start, end) {
-  const comment = comments.find((comment2) => comment2.end <= start && !text.slice(comment2.end, start).trim() && !text.slice(text.lastIndexOf("\n", comment2.start - 1) + 1, comment2.start).trim()) ?? comments.find((comment2) => comment2.start >= end && /^;?[ \t]*$/.test(text.slice(end, comment2.start)));
+  const before = comments[firstCommentFrom(comments, start) - 1];
+  const after = comments[firstCommentFrom(comments, end)];
+  let comment;
+  if (before && !text.slice(before.end, start).trim() && !text.slice(text.lastIndexOf("\n", before.start - 1) + 1, before.start).trim()) {
+    comment = before;
+  } else if (after && /^;?[ \t]*$/.test(text.slice(end, after.start))) {
+    comment = after;
+  }
   return comment && text.slice(comment.start, comment.end).replace(/^\/[*/]+|\*+\/\s*$/g, "").replace(/\s*\n\s*\**\s*/g, " ").trim();
 }
 

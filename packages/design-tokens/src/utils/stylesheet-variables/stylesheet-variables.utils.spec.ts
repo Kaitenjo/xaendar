@@ -79,6 +79,15 @@ describe('readStylesheetVariables()', () => {
     expect(declared(':root\n  --a: 1\n\n  .dark &\n    --a: 2\n.b\n  --c: 3', 'a.sass')).toEqual([':root | --a: 1', ':root > .dark & | --a: 2', '.b | --c: 3']);
   });
 
+  it('reads thousands of descriptions, and of imports left open, in a time growing with their number', () => {
+    const start = performance.now();
+    const { declarations } = readStylesheetVariables(`:root {\n${'/* x */\n--a: 1; /* y */\n'.repeat(20_000)}`, 'a.css');
+    readStylesheetVariables('@import ('.repeat(40_000), 'a.css');
+    expect(declarations).toHaveLength(20_000);
+    expect(new Set(declarations.map(({ description }) => description))).toEqual(new Set(['x']));
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
   it('keeps the outer rules of a statement nested deeper than any stylesheet, whose memory they would exhaust', () => {
     const nested = readStylesheetVariables(`${'a{--a:1;'.repeat(20_000)}${'}'.repeat(20_000)}b{--b:2}`, 'a.css').declarations;
     expect(nested).toHaveLength(20_001);

@@ -26,7 +26,7 @@ const PROPERTY_RULE = /^@property\s+(--[\w\-\u0080-\uffff\\]+)$/i;
 /**
  * The stylesheet an at-rule loads.
  */
-const IMPORT = /@(?:import|use|forward)\s+(?:\([^)]*\)\s*)?(?:url\(\s*)?["']([^"']+)["']/g;
+const IMPORT = /@(?:import|use|forward)\s+(?:\([^()]*\)\s*)?(?:url\(\s*)?["']([^"']+)["']/g;
 
 /**
  * How many rules a statement keeps of the ones holding it, the outer ones: far beyond what a stylesheet nests, so that a
@@ -299,6 +299,29 @@ function skipBlock(code: string, start: number): number {
 }
 
 /**
+ * Finds the first comment starting from an offset, by halves: a stylesheet describing thousands of custom properties is
+ * read in a time growing with its size.
+ *
+ * @param comments - The comments, in order.
+ * @param offset - The offset.
+ * @returns The index of the comment, the number of comments when none starts from there.
+ */
+function firstCommentFrom(comments: readonly Comment[], offset: number): number {
+  let low = 0;
+  let high = comments.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (comments[middle].start < offset) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+
+  return low;
+}
+
+/**
  * Finds the comment describing a declaration: the one right before it, on a line of its own, else the one after it on its
  * line.
  *
@@ -309,7 +332,14 @@ function skipBlock(code: string, start: number): number {
  * @returns What the comment says, on one line, `undefined` without one.
  */
 function findDescription(text: string, comments: readonly Comment[], start: number, end: number): string | undefined {
-  const comment = comments.find(comment => comment.end <= start && !text.slice(comment.end, start).trim() && !text.slice(text.lastIndexOf('\n', comment.start - 1) + 1, comment.start).trim())
-    ?? comments.find(comment => comment.start >= end && /^;?[ \t]*$/.test(text.slice(end, comment.start)));
+  const before = comments[firstCommentFrom(comments, start) - 1] as Comment | undefined;
+  const after = comments[firstCommentFrom(comments, end)] as Comment | undefined;
+  let comment: Comment | undefined;
+  if (before && !text.slice(before.end, start).trim() && !text.slice(text.lastIndexOf('\n', before.start - 1) + 1, before.start).trim()) {
+    comment = before;
+  } else if (after && /^;?[ \t]*$/.test(text.slice(end, after.start))) {
+    comment = after;
+  }
+
   return comment && text.slice(comment.start, comment.end).replace(/^\/[*/]+|\*+\/\s*$/g, '').replace(/\s*\n\s*\**\s*/g, ' ').trim();
 }
