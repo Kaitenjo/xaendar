@@ -1,15 +1,24 @@
 {
   "name": "@xaendar/language-server",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "private": true,
+  "description": "Language server (LSP) of the Xaendar templates, bundled by the tools of the editors",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "language-server",
+    "lsp",
+    "templates"
+  ],
+  "homepage": "https://xaendar.eu/en/tools/language-service",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/language-server"
   },
-  "description": "",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "exports": {
     ".": "./src/public-api.ts"
   },

@@ -1,15 +1,28 @@
 {
   "name": "@xaendar/ssr",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Renders Xaendar components to HTML with Declarative Shadow DOM on the server, whole or streamed, for the browser to hydrate",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "ssr",
+    "server-side-rendering",
+    "declarative-shadow-dom",
+    "hydration",
+    "streaming"
+  ],
+  "homepage": "https://xaendar.eu/en/tools/ssr/overview",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/ssr"
   },
-  "description": "A library rendering Xaendar components to HTML with Declarative Shadow DOM on the server",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.0"
+  },
   "xaendar": {
     "target": "browser"
   },

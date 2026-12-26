@@ -1,21 +1,30 @@
 {
   "name": "@xaendar/language-core",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Language service of the Xaendar templates: completions, hover, definitions, diagnostics and formatting, for the editors and the build",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "language-service",
+    "templates",
+    "editor"
+  ],
+  "homepage": "https://xaendar.eu/en/tools/language-service",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/language-core"
   },
-  "description": "A library containing common functionalities for build tools and language service",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "exports": {
     ".": "./src/public-api.ts"
   },
   "xaendar": {
     "target": "node",
-    "dts": true
+    "dts": true,
+    "install": false
   },
   "dependencies": {
     "@xaendar/compiler": "1.5.2",

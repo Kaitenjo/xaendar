@@ -35,6 +35,11 @@ export type XaendarPackageJson = PackageJson & {
      */
     build?: boolean;
     /**
+     * The command the `README.md` of the published package gives to install it (`npm install --save-dev …`, `xd add …`):
+     * `npm install <name>` by default, `false` for a package only the others install.
+     */
+    install?: string | false;
+    /**
      * If `true`, all dependencies are bundled inline (not externalized).
      * Used for CLI executables that should be self-contained.
      */

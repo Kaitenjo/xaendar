@@ -1,15 +1,24 @@
 {
   "name": "@xaendar/forms",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Form controls made of Xaendar components: value, validators and touched, dirty and disabled states, in the native forms of the browser",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "forms",
+    "validation",
+    "form-associated",
+    "custom-elements"
+  ],
+  "homepage": "https://xaendar.eu/en/patterns/forms",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/forms"
   },
-  "description": "The forms of Xaendar: FormFieldDirective, the host directive making a component a control of the native forms, with its value, its validators and the touched, dirty and disabled states",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
     "target": "browser",
     "library": true,

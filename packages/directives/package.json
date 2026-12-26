@@ -1,15 +1,25 @@
 {
   "name": "@xaendar/directives",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Built-in directives of Xaendar: animations, shared elements, virtual lists, classes, styles, sanitized HTML, portals and focus",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "directives",
+    "animations",
+    "virtual-scroll",
+    "focus-trap",
+    "accessibility"
+  ],
+  "homepage": "https://xaendar.eu/en/directives/overview",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/directives"
   },
-  "description": "The built-in directives of Xaendar: the animations of the elements entering, leaving and moving, the rendering of HTML sanitized, the classes and the styles of an expression, and the focus of the keyboard in composite widgets and dialogs",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
     "target": "browser",
     "library": true,

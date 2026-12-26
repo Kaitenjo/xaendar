@@ -1,15 +1,25 @@
 {
   "name": "@xaendar/reactivity",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Signals read by calling them, on the TC39 Signals: signal, computed, effect, watch and resource, usable without a framework",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "signals",
+    "reactivity",
+    "computed",
+    "effect",
+    "tc39"
+  ],
+  "homepage": "https://xaendar.eu/en/signals/standalone",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/reactivity"
   },
-  "description": "Signals read by calling them, on the TC39 Signals: signal, computed, effect, watch, untracked and resource, with the ones made from events, observables and streams, usable without the components of Xaendar",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
     "target": "browser"
   },

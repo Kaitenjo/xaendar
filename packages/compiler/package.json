@@ -1,21 +1,30 @@
 {
   "name": "@xaendar/compiler",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Compiler of the Xaendar templates: turns their extended HTML into code creating the DOM once, checks their types and takes extensions",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "compiler",
+    "templates",
+    "type-checking"
+  ],
+  "homepage": "https://xaendar.eu/en/tools/compiler-extensions",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/compiler"
   },
-  "description": "A library for transpiling Xaendar Templates into JavaScript code",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
     "target": "node",
     "entries": {
       "./extension": "src/extension-api.ts",
       "./testing": "src/testing/index.ts"
-    }
+    },
+    "install": "npm install --save-dev @xaendar/compiler"
   },
   "dependencies": {
     "@xaendar/common": "1.5.2",

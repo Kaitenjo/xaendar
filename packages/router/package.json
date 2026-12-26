@@ -1,15 +1,25 @@
 {
   "name": "@xaendar/router",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Router for any web component on the Navigation API: routes as data, the state of the URL as signals, an outlet element",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "router",
+    "routing",
+    "navigation-api",
+    "spa",
+    "signals"
+  ],
+  "homepage": "https://xaendar.eu/en/patterns/router",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/router"
   },
-  "description": "Router for any web component on the Navigation API: routes as data, the state of the URL as signals, an outlet element",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
     "target": "browser",
     "compilerExtension": "./dist/compiler.js"

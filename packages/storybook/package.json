@@ -1,17 +1,30 @@
 {
   "name": "@xaendar/storybook",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Storybook for Xaendar components: stories typed on their inputs and events, live controls and the reference read from the sources",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "storybook",
+    "framework",
+    "stories",
+    "documentation"
+  ],
+  "homepage": "https://xaendar.eu/en/tools/storybook",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/storybook"
   },
-  "description": "Storybook for the components of a Xaendar project: stories typed on their inputs and events, controls changing them in place and the reference read from the sources",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.0"
+  },
   "xaendar": {
-    "target": "browser"
+    "target": "browser",
+    "install": "xd add storybook"
   },
   "dependencies": {
     "@storybook/builder-vite": "^11.1.0"

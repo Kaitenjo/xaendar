@@ -1,17 +1,27 @@
 {
   "name": "@xaendar/eslint-plugin",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "ESLint rules for the mistakes with signals, effects and HTML that TypeScript accepts",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "eslint",
+    "eslintplugin",
+    "eslint-plugin",
+    "signals"
+  ],
+  "homepage": "https://xaendar.eu/en/tools/eslint",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/eslint-plugin"
   },
-  "description": "ESLint rules for the mistakes with signals, effects and HTML that TypeScript accepts",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
-    "target": "node"
+    "target": "node",
+    "install": "npm install --save-dev eslint @xaendar/eslint-plugin"
   },
   "dependencies": {
     "@typescript-eslint/parser": "^8.75.0",

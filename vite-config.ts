@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { PackageJson } from 'type-fest';
 import ts from 'typescript';
@@ -68,7 +68,6 @@ export default function getViteConfig(name: string, dirName: string, options?: V
   const removedGlobalFiles = fileName === 'xaendar-signals' ? typeCheckFiles : [...typeCheckFiles, resolve(dirName, '../signals/src/globals.d.ts').replace(/\\/g, '/')];
   const plugins: PluginOption[] = [
     createGeneratePackageJsonPlugin(dirName, fileName, outDir, secondaryEntryPoints),
-    createCopyReadmePlugin(dirName, outDir),
     dts({
       exclude: [`**/packages/${fileName.split('-')[1]}/**/*.spec.ts`],
       include: [
@@ -264,25 +263,6 @@ function createGeneratePackageJsonPlugin(dirName: string, fileName: string, outD
 
       mkdirSync(outDir, { recursive: true });
       writeFileSync(join(outDir, 'package.json'), JSON.stringify(distPkg, null, 2));
-    }
-  };
-}
-
-/**
- * Creates the plugin that copies package `README.md` to the output folder.
- *
- * @param dirName Absolute path of the current package directory.
- * @param outDir Output root directory for the package.
- * @returns A Vite plugin that copies `README.md` if present.
- */
-function createCopyReadmePlugin(dirName: string, outDir: string): PluginOption {
-  return {
-    name: 'copy-readme',
-    writeBundle() {
-      const readmePath = resolve(dirName, 'README.md');
-      if (existsSync(readmePath)) {
-        copyFileSync(readmePath, resolve(outDir, 'README.md'));
-      }
     }
   };
 }

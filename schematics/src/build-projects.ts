@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, resolve } from 'node:path';
 import { build as tsupBuild } from 'tsup';
 import { TsConfigJson } from 'type-fest';
 import { build as viteBuild } from 'vite';
 import { buildExtensionProject } from './lib/build-extension.js';
+import { assertPackageMetadata, completePublishedPackage } from './lib/published-package.js';
 import { XaendarPackageJson } from './types/xaendar-package-json.type.js';
 
 const projectsPath = '../packages';
@@ -71,6 +72,13 @@ function buildProjects(projects: Map<string, Record<string, string>>): void {
 function buildProject(projectName: string): void {
   const projectPath = resolve(projectsPath, projectName);
   const pkg = getPackageJson(projectName);
+  try {
+    assertPackageMetadata(projectName, pkg);
+  } catch (err) {
+    console.error(`❌ @xaendar/${projectName} fallito:`, (err as Error).message);
+    process.exitCode = 1;
+    return;
+  }
 
   // Skip packages that are not meant to be built independently
   if (pkg.xaendar?.build === false) {
@@ -327,33 +335,6 @@ function markComplete(projectName: string): void {
       }
     }
   });
-}
-
-/**
- * Gives the built package what every published package carries, whichever tool built it (Vite, tsup, `xd build`):
- * the license and the author of its `package.json`, the version of Node of the root `package.json`, which the packages
- * need (the CLI, the build, the compiler, the rendering on the server), unless the project declares its own, being of use without
- * Xaendar, and the `LICENSE` file of the repository.
- *
- * @param projectName - The folder name of the project (e.g. `"compiler"`).
- * @param pkg - The `package.json` of the project.
- * @throws If the root `package.json` declares no version of Node, or a file cannot be read or written.
- */
-function completePublishedPackage(projectName: string, pkg: XaendarPackageJson): void {
-  const root: XaendarPackageJson = JSON.parse(readFileSync(resolve(projectsPath, '../package.json'), 'utf-8'));
-  const node = pkg.engines?.node ?? root.engines?.node;
-  if (!node) {
-    throw new Error('The root package.json declares no engines.node');
-  }
-
-  const outDir = resolve(projectsPath, '../dist/@xaendar', projectName);
-  const packageJsonPath = resolve(outDir, 'package.json');
-  const distPkg: XaendarPackageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8'));
-  distPkg.author = pkg.author;
-  distPkg.license = pkg.license;
-  distPkg.engines = { node };
-  writeFileSync(packageJsonPath, JSON.stringify(distPkg, null, 2), 'utf-8');
-  copyFileSync(resolve(projectsPath, '../LICENSE'), resolve(outDir, 'LICENSE'));
 }
 
 /**

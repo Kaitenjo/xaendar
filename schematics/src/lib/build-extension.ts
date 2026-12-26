@@ -183,7 +183,7 @@ function copyTypeScriptLibraries(outDir: string): void {
 
 /**
  * Writes the extension `package.json`, copying the manifest fields of the source one (`displayName`, `keywords`,
- * `repository`, `homepage`, `engines`, `activationEvents`, `contributes` and `capabilities`), and copies into output the `syntaxes`
+ * `repository`, `homepage`, `bugs`, `engines`, `activationEvents`, `contributes` and `capabilities`), and copies into output the `syntaxes`
  * folder holding the grammars it contributes plus the `README.md`, `LICENSE`, `icon.png` and `.vscodeignore` files,
  * when present.
  *
@@ -206,6 +206,7 @@ function writePackageJsonForExtensionProject(projectName: string, projectPath: s
     publisher: 'xaendar',
     repository: pkg.repository,
     homepage: pkg.homepage,
+    bugs: pkg.bugs,
     keywords: pkg.keywords,
     engines: pkg.engines,
     categories: ['Programming Languages', 'Linters'],

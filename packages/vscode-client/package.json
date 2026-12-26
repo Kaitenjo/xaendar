@@ -1,10 +1,7 @@
 {
   "name": "@xaendar/vscode-client",
-  "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
   "displayName": "Xaendar Language Service",
+  "version": "1.5.2",
   "description": "Language support for Xaendar templates: syntax highlighting, completion, diagnostics and formatting.",
   "keywords": [
     "xaendar",
@@ -12,20 +9,26 @@
     "template",
     "html"
   ],
+  "homepage": "https://xaendar.eu/en/tools/language-service",
+  "bugs": {
+    "url": "https://github.com/Kaitenjo/xaendar/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/vscode-client"
   },
-  "homepage": "https://github.com/Kaitenjo/xaendar#readme",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
+  "engines": {
+    "vscode": "^1.91.0"
+  },
   "exports": {
     ".": "./src/public-api.ts"
   },
   "xaendar": {
     "target": "extension"
-  },
-  "engines": {
-    "vscode": "^1.91.0"
   },
   "activationEvents": [
     "onLanguage:css",

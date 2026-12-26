@@ -1,15 +1,25 @@
 {
   "name": "@xaendar/core",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Declarative Web Components with fine-grained reactivity: components, directives and the runtime of their templates, without a virtual DOM",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "custom-elements",
+    "shadow-dom",
+    "signals",
+    "framework",
+    "decorators"
+  ],
+  "homepage": "https://xaendar.eu/en/overview",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/core"
   },
-  "description": "A library containing core utils such as webcomponent base classes and theming support",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
     "target": "browser"
   },

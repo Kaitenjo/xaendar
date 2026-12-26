@@ -1,15 +1,25 @@
 {
   "name": "@xaendar/http",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "HTTP requests as signals: httpResource and an HttpClient with interceptors, whose responses the server transfers to the browser",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "http",
+    "fetch",
+    "signals",
+    "interceptors",
+    "ssr"
+  ],
+  "homepage": "https://xaendar.eu/en/patterns/async-data",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/http"
   },
-  "description": "HTTP for Xaendar: httpResource, a resource fetching a request, and an HttpClient with interceptors given through DI, which forwards the cookies of the page rendered on the server and transfers its responses to the browser",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
     "target": "browser",
     "signals": {

@@ -177,4 +177,15 @@ describe('the links of the site', () => {
     }
     expect(count).toBeGreaterThan(50);
   });
+
+  it('point from the packages on npm at the pages of the site', () => {
+    const packages = `${SOURCES}/../../../packages`;
+    const names = ts.sys.getDirectories(packages);
+    expect(names.length).toBeGreaterThan(20);
+    for (const name of names) {
+      const { homepage } = JSON.parse(ts.sys.readFile(`${packages}/${name}/package.json`)!) as { homepage: string };
+      expect(homepage.startsWith(`${SITE_ORIGIN}/en/`), name).toBe(true);
+      expect(PATHS.has(homepage.slice(`${SITE_ORIGIN}/en/`.length)), `${name}: ${homepage}`).toBe(true);
+    }
+  });
 });

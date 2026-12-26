@@ -1,15 +1,24 @@
 {
   "name": "@xaendar/router-directives",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Links of the Xaendar router: @@routerLink, with its active class and aria-current, and @@prefetch, loading a page before it is opened",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "router",
+    "directives",
+    "links",
+    "prefetch"
+  ],
+  "homepage": "https://xaendar.eu/en/patterns/router",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/router-directives"
   },
-  "description": "The directives of the router of Xaendar: @@routerLink, the link to a route with the base of the application, its query, its active class, aria-current and the options of a navigation, and @@prefetch, loading the page of a link before it is followed",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
     "target": "browser",
     "library": true

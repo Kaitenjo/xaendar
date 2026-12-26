@@ -1,15 +1,24 @@
 {
   "name": "@xaendar/design-tokens",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Vite plugin linking the design tokens of a project to its pages and checking the custom properties its styles read, with any framework",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "vite-plugin",
+    "design-tokens",
+    "css-custom-properties",
+    "theming"
+  ],
+  "homepage": "https://xaendar.eu/en/tools/design-tokens",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/design-tokens"
   },
-  "description": "Links the design tokens of a project to its pages and checks the custom properties it reads, with Xaendar or any other framework built by Vite",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
@@ -18,7 +27,8 @@
   },
   "xaendar": {
     "target": "node",
-    "dts": true
+    "dts": true,
+    "install": "npm install --save-dev @xaendar/design-tokens"
   },
   "peerDependencies": {
     "vite": "^8.4.2"

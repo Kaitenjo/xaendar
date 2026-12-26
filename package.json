@@ -1,8 +1,18 @@
 {
   "name": "xaendar",
   "version": "1.5.2",
-  "author": "Kaitenjo",
+  "private": true,
+  "description": "Declarative Web Components with fine-grained reactivity: the monorepo of the @xaendar packages",
+  "homepage": "https://xaendar.eu",
+  "bugs": {
+    "url": "https://github.com/Kaitenjo/xaendar/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaitenjo/xaendar.git"
+  },
   "license": "MIT",
+  "author": "Kaitenjo",
   "type": "module",
   "scripts": {
     "build:claude-plugin": "npm run build:schematics && npm run build-claude-plugin --prefix schematics",

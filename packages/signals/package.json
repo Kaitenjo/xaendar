@@ -1,15 +1,24 @@
 {
   "name": "@xaendar/signals",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Polyfill of the TC39 Signals proposal: loadSignals() installs the global Signal, with State, Computed and the watchers",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "signals",
+    "tc39",
+    "polyfill",
+    "reactivity"
+  ],
+  "homepage": "https://xaendar.eu/en/signals/overview",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/signals"
   },
-  "description": "A library implementing a reactive system for Xaendar framework. This signal implementation is based on the TC39 Stage1 proposal for reactive primitives.",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
     "target": "browser"
   },

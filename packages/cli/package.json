@@ -1,17 +1,36 @@
 {
   "name": "@xaendar/cli",
   "version": "1.5.2",
-  "description": "Cli tool for Xaendar framework",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "The xd command of Xaendar: creates, serves, checks, tests, builds and updates applications and libraries of Web Components",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "cli",
+    "scaffolding",
+    "dev-server",
+    "testing"
+  ],
+  "homepage": "https://xaendar.eu/en/tools/cli",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/cli"
   },
+  "license": "MIT",
+  "author": "Kaitenjo",
   "type": "module",
   "bin": {
     "xd": "./bin/xd.mjs"
+  },
+  "xaendar": {
+    "target": "node",
+    "entry": "src/index.ts",
+    "entries": {
+      "./project": "src/project.ts"
+    },
+    "dts": false,
+    "executable": true,
+    "install": "npm install --global @xaendar/cli"
   },
   "dependencies": {
     "@babel/core": "^8.1.7",
@@ -29,15 +48,6 @@
   },
   "devDependencies": {
     "type-fest": "^5.10.0"
-  },
-  "xaendar": {
-    "target": "node",
-    "entry": "src/index.ts",
-    "entries": {
-      "./project": "src/project.ts"
-    },
-    "dts": false,
-    "executable": true
   },
   "peerDependencies": {
     "@xaendar/i18n": "1.5.2",
