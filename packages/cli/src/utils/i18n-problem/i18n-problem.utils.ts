@@ -2,7 +2,14 @@ import type { I18nProblem } from '../../types/i18n-problem.type';
 import { getLine } from '../source-position/source-position.utils';
 
 /**
- * Writes a problem as a line: the file and its line first, as the compilers do, then its severity and what is wrong.
+ * A control character but the tab and the line break: in the texts of a catalog a translator wrote, one printed as it is
+ * would have the terminal run what follows it (an escape changing colors, the title, the clipboard).
+ */
+const CONTROL = /(?![\t\n])\p{Cc}/gu;
+
+/**
+ * Writes a problem as a line: the file and its line first, as the compilers do, then its severity and what is wrong,
+ * its control characters written as escapes (`\\u001b`).
  *
  * @example
  * formatProblem({ file: 'src/home.xd.component.html', line: 3, severity: 'error', message: 'The id "a" is used twice' });
@@ -12,7 +19,7 @@ import { getLine } from '../source-position/source-position.utils';
  * @returns The line.
  */
 export function formatProblem({ file, line, severity, message }: I18nProblem): string {
-  return `${file}${line === undefined ? '' : `:${line}`}: ${severity}: ${message}`;
+  return `${file}${line === undefined ? '' : `:${line}`}: ${severity}: ${message}`.replace(CONTROL, character => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
 /**

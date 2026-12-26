@@ -6,6 +6,10 @@ describe('formatProblem()', () => {
     expect(formatProblem({ file: 'src/a.html', line: 3, severity: 'error', message: 'Wrong' })).toBe('src/a.html:3: error: Wrong');
     expect(formatProblem({ file: 'locale/it.json', severity: 'warning', message: 'Careful' })).toBe('locale/it.json: warning: Careful');
   });
+
+  it('writes the control characters of a catalog as escapes, which the terminal would run', () => {
+    expect(formatProblem({ file: 'locale/it.json', severity: 'error', message: 'The id "\u001b[31mx\u0007\u009b" is\n\tunknown' })).toBe('locale/it.json: error: The id "\\u001b[31mx\\u0007\\u009b" is\n\tunknown');
+  });
 });
 
 describe('describeFileError()', () => {

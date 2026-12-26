@@ -120,4 +120,10 @@ describe('parseXml', () => {
     expect(parseXml(`${'<a>'.repeat(64)}${'</a>'.repeat(64)}`).name).toBe('a');
     expect(fail(`${'<a>'.repeat(65)}${'</a>'.repeat(65)}`)).toContain('nest deeper than 64 levels');
   });
+
+  it('refuses the characters XML forbids written as they are, which a terminal would run', () => {
+    expect(fail('<a>\n<b id="\u001b[31m"/></a>')).toContain('line 2, column 8: U+001B is not a character XML allows');
+    expect(fail('<a>\uFFFE</a>')).toContain('U+FFFE is not a character XML allows');
+    expect(parseXml('<a>\t\u{1F600}</a>').children).toEqual(['\t\u{1F600}']);
+  });
 });

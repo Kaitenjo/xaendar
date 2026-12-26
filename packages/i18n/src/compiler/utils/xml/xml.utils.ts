@@ -22,6 +22,12 @@ const REFERENCE = /&(?:(#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z][A-Za-z0-9]*);)?/g;
 const SPACE = /[ \t\n]/;
 
 /**
+ * A character XML 1.0 allows nowhere in a document, not even written as it is (see {@link isXmlCharacter}): a control
+ * character, such as the escape a terminal reads a command after, a lone surrogate, `U+FFFE` or `U+FFFF`.
+ */
+const FORBIDDEN = /[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/u;
+
+/**
  * What a name of an element or an attribute may be: a letter, `_` or `:` then those and digits, `-`, `.` and the characters
  * above ASCII, which the names of other alphabets are made of.
  */
@@ -109,7 +115,8 @@ type OpenElement = {
 /**
  * Reads an XML document, the files the tools of translation write, safely: a document type declaration (`<!DOCTYPE`), which
  * is where entities and external files are declared, is refused, so no entity but the five of XML and the references to
- * characters is ever expanded and nothing is ever read from elsewhere than the text; nesting is limited, and the parsing is
+ * characters is ever expanded and nothing is ever read from elsewhere than the text; a character XML forbids is refused;
+ * nesting is limited, and the parsing is
  * iterative. Comments and processing instructions (the `<?xml?>` declaration) are skipped, the sections CDATA are text, and
  * the line breaks are read as `\n`, as XML says. The namespaces are not resolved: a name is read as written.
  *
@@ -152,6 +159,11 @@ export function parseXml(source: string): XmlElement {
 
     stack.at(-1)!.children.push(text);
   };
+
+  const forbidden = xml.search(FORBIDDEN);
+  if (forbidden !== -1) {
+    fail(forbidden, `U+${xml.charCodeAt(forbidden).toString(16).toUpperCase().padStart(4, '0')} is not a character XML allows`);
+  }
 
   while (index < xml.length) {
     if (xml[index] !== '<') {
