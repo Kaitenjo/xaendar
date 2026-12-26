@@ -1,0 +1,281 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.reference.security.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.reference.security.title') }
+</h1>
+<p class="lead">
+  { t(i18n.translations(), 'pages.reference.security.lead') }
+</p>
+<p @@htmlTranslation(key="pages.reference.security.scope") />
+
+<h2>
+  { t(i18n.translations(), 'pages.reference.security.principles.title') }
+</h2>
+<ul>
+  <li @@htmlTranslation(key="pages.reference.security.principles.li1") />
+  <li @@htmlTranslation(key="pages.reference.security.principles.li2") />
+  <li @@htmlTranslation(key="pages.reference.security.principles.li3") />
+  <li @@htmlTranslation(key="pages.reference.security.principles.li4") />
+  <li @@htmlTranslation(key="pages.reference.security.principles.li5") />
+</ul>
+
+<h2>
+  { t(i18n.translations(), 'pages.reference.security.attacks.title') }
+</h2>
+<p>
+  { t(i18n.translations(), 'pages.reference.security.attacks.p1') }
+</p>
+<h3>
+  { t(i18n.translations(), 'pages.reference.security.attacks.browser.title') }
+</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>
+          { t(i18n.translations(), 'pages.reference.security.attacks.th1') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.reference.security.attacks.th2') }
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.xss.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.xss.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.head.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.head.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.urls.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.urls.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.html.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.html.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.css.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.css.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.csp.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.csp.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.guard.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.guard.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.leave.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.leave.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.freeze.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.browser.freeze.how") />
+      </tr>
+    </tbody>
+  </table>
+</div>
+<h3>
+  { t(i18n.translations(), 'pages.reference.security.attacks.server.title') }
+</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>
+          { t(i18n.translations(), 'pages.reference.security.attacks.th1') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.reference.security.attacks.th2') }
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.redirect.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.redirect.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.files.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.files.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.mix.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.mix.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.cookies.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.cookies.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.smuggling.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.smuggling.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.exhaust.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.exhaust.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.errors.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.server.errors.how") />
+      </tr>
+    </tbody>
+  </table>
+</div>
+<h3>
+  { t(i18n.translations(), 'pages.reference.security.attacks.tools.title') }
+</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>
+          { t(i18n.translations(), 'pages.reference.security.attacks.th1') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.reference.security.attacks.th2') }
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.tools.template.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.tools.template.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.tools.translation.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.tools.translation.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.tools.xml.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.tools.xml.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.tools.folder.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.tools.folder.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.tools.dev.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.tools.dev.how") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.attacks.tools.supply.case") />
+        <td @@htmlTranslation(key="pages.reference.security.attacks.tools.supply.how") />
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>
+  { t(i18n.translations(), 'pages.reference.security.fixed.title') }
+</h2>
+<p>
+  { t(i18n.translations(), 'pages.reference.security.fixed.p1') }
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>
+          { t(i18n.translations(), 'pages.reference.security.fixed.th1') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.reference.security.fixed.th2') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.reference.security.fixed.th3') }
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.fixed.floating.severity") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.floating.weakness") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.floating.now") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.fixed.devFiles.severity") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.devFiles.weakness") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.devFiles.now") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.fixed.editor.severity") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.editor.weakness") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.editor.now") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.fixed.translation.severity") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.translation.weakness") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.translation.now") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.fixed.cache.severity") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.cache.weakness") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.cache.now") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.fixed.links.severity") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.links.weakness") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.links.now") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.fixed.params.severity") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.params.weakness") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.params.now") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.fixed.slow.severity") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.slow.weakness") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.slow.now") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.reference.security.fixed.outDir.severity") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.outDir.weakness") />
+        <td @@htmlTranslation(key="pages.reference.security.fixed.outDir.now") />
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p @@htmlTranslation(key="pages.reference.security.fixed.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.reference.security.untested.title') }
+</h2>
+<ul>
+  <li @@htmlTranslation(key="pages.reference.security.untested.browsers") />
+  <li @@htmlTranslation(key="pages.reference.security.untested.editor") />
+  <li @@htmlTranslation(key="pages.reference.security.untested.wrappers") />
+  <li @@htmlTranslation(key="pages.reference.security.untested.hours") />
+</ul>
+
+<h2>
+  { t(i18n.translations(), 'pages.reference.security.yours.title') }
+</h2>
+<p>
+  { t(i18n.translations(), 'pages.reference.security.yours.p1') }
+</p>
+<ul>
+  <li @@htmlTranslation(key="pages.reference.security.yours.authorization") />
+  <li @@htmlTranslation(key="pages.reference.security.yours.csrf") />
+  <li @@htmlTranslation(key="pages.reference.security.yours.paths") />
+  <li @@htmlTranslation(key="pages.reference.security.yours.trust") />
+  <li @@htmlTranslation(key="pages.reference.security.yours.messages") />
+  <li @@htmlTranslation(key="pages.reference.security.yours.extensions") />
+</ul>
+
+<h2>
+  { t(i18n.translations(), 'pages.reference.security.again.title') }
+</h2>
+<p @@htmlTranslation(key="pages.reference.security.again.p1") />
+<docs-code snippet="reference/security-attacks.sh" />
+<p @@htmlTranslation(key="pages.reference.security.again.p2") />

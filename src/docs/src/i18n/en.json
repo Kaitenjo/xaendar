@@ -185,6 +185,7 @@
       "reference/template-syntax": "Template syntax cheat sheet",
       "reference/errors": "Error encyclopedia",
       "reference/framework-comparison": "Framework comparison",
+      "reference/security": "Security manifesto",
       "reference/changelog": "Changelog",
       "reference/coming-from-angular": "Coming from Angular",
       "tools/internationalization": "Internationalization",
@@ -653,7 +654,7 @@
         "lead": "What Xaendar checks so that a value of the application does not run as code, what the project configures, and what a Content-Security-Policy must allow for a page written with Xaendar.",
         "summary": {
           "title": "What is checked",
-          "p1": "Each case says where Xaendar stops it, at compile time (the build and the editor) or at run time (in the browser and on the server), and the option changing it. The options are the <code>security</code> of the <code>xaendar.json</code> of the project.",
+          "p1": "Each case says where Xaendar stops it, at compile time (the build and the editor) or at run time (in the browser and on the server), and the option changing it. The options are the <code>security</code> of the <code>xaendar.json</code> of the project. The attacks these protections were tried against are in the <a href=\"/en/reference/security\">Security manifesto</a>.",
           "th1": "Case",
           "th2": "What Xaendar does",
           "th3": "Configuration",
@@ -2456,7 +2457,8 @@
         "div3": "<span class=\"card__title\">Compiled, type-checked templates</span> <span class=\"card__text\">Templates are compiled at build time and type-checked against the component class: mistakes fail the build.</span>",
         "div4": "<span class=\"card__title\">No virtual DOM</span> <span class=\"card__text\">The generated code binds each DOM node to the signals it reads. Nothing is diffed, nothing is re-rendered.</span>",
         "div5": "<span class=\"card__title\">Directives</span> <span class=\"card__text\">Attach reusable behavior to any element with custom directives, or decide whether it exists with structural ones.</span>",
-        "div6": "<span class=\"card__title\">Reactive queries</span> <span class=\"card__text\">Query the shadow DOM or the content passed to a component: results are signals that follow every DOM change.</span>"
+        "div6": "<span class=\"card__title\">Reactive queries</span> <span class=\"card__text\">Query the shadow DOM or the content passed to a component: results are signals that follow every DOM change.</span>",
+        "p1": "43 attacks run against the packages on every pull request, from XSS to hostile requests to the server: the <a href=\"/en/reference/security\">Security manifesto</a> says what we tried, what we found and what we have not tested."
       },
       "exploreTheDocumentation": {
         "title": "Explore the documentation",
@@ -3233,6 +3235,198 @@
         "reproduce": {
           "title": "Measuring again",
           "p1": "The pages and the script are in <code>src/docs/comparison</code> of the repository. From <code>src/docs</code>, these commands build the eight pages and write the figures of this page again. On another machine they will differ from the ones above: compare the gaps between the pages."
+        }
+      },
+      "security": {
+        "eyebrow": "Reference",
+        "title": "Security manifesto",
+        "lead": "We treat security as something to attack, not something to declare. Before Xaendar 1.6.0 we spent two rounds trying to break it. This page says what we tried, what we found and fixed, and what we have not tried.",
+        "scope": "It covers version 1.6.0. The project tested itself: this is no audit by a third party, and no list of attacks proves that a weakness does not exist. The full list is in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>; to use the protections in an application, see <a href=\"/en/components/security\">Security and CSP</a>.",
+        "principles": {
+          "title": "What we hold ourselves to",
+          "li1": "<strong>Safe without configuration.</strong> Text is escaped, dangerous URLs are removed, HTML is sanitized. Turning a protection off takes an explicit choice.",
+          "li2": "<strong>The same answer on the server and in the browser.</strong> What one refuses, the other refuses.",
+          "li3": "<strong>Refuse rather than guess.</strong> What cannot be proven safe is a build error or is left out.",
+          "li4": "<strong>Hostile input costs its size, not more.</strong> The data of a user must not stop a server or freeze a page.",
+          "li5": "<strong>Every weakness fixed in the packages leaves a test behind.</strong> So that it cannot come back unnoticed."
+        },
+        "attacks": {
+          "title": "Attacks that did not get through",
+          "p1": "No script ran, no file or secret leaked and no server stopped in any of these.",
+          "th1": "Attack",
+          "th2": "What we tried",
+          "browser": {
+            "title": "In the browser",
+            "xss": {
+              "case": "XSS through data",
+              "how": "28 payloads on 4 pages, before and after the hydration: text, attributes, SVG, links, inputs of components, streamed parts. No script ran."
+            },
+            "head": {
+              "case": "XSS through the head of the page",
+              "how": "180 loads with a hostile title, metas, links and structured data."
+            },
+            "urls": {
+              "case": "Dangerous URLs",
+              "how": "<code>javascript:</code> in changed case, with tabs and control characters, and <code>data:text/html</code>, in links, forms and frames."
+            },
+            "html": {
+              "case": "HTML from a user",
+              "how": "598,200 random documents given to <a href=\"/en/directives/inner-html\">@@innerHtml</a>, each parsed twice to look for mutations, and 18 imitating the markup of the framework. No script ran."
+            },
+            "css": {
+              "case": "CSS injection",
+              "how": "13,064 rules made of hostile fragments: none left its own declaration."
+            },
+            "csp": {
+              "case": "A strict Content-Security-Policy with Trusted Types",
+              "how": "Streaming, <code>@await</code>, <code>@defer</code>, portals, animations and virtual rows: no violation, no <code>unsafe-inline</code>, no <code>eval</code>."
+            },
+            "guard": {
+              "case": "Reaching a guarded page",
+              "how": "16 spellings of its URL and 3 races between slow guards: the page never showed."
+            },
+            "leave": {
+              "case": "Leaving the site through the router",
+              "how": "<code>javascript:</code>, <code>data:</code>, <code>blob:</code>, <code>user@host</code> and other origins given to <code>navigate()</code>."
+            },
+            "freeze": {
+              "case": "Freezing the page",
+              "how": "47 hostile texts of up to 80,000 repetitions: the time grows with the size only."
+            }
+          },
+          "server": {
+            "title": "On the server",
+            "redirect": {
+              "case": "Open redirects and header injection",
+              "how": "35 variants: double slashes, encoded slashes, line breaks. None left the site."
+            },
+            "files": {
+              "case": "Reading files and bypassing guards",
+              "how": "Encoded <code>../</code>, null bytes and <code>__proto__</code> on the static files, 12 shapes of a protected URL."
+            },
+            "mix": {
+              "case": "Mixing two users",
+              "how": "600 interleaved requests with different cookies: each received its own data only."
+            },
+            "cookies": {
+              "case": "Stealing cookies through an API",
+              "how": "An API redirecting to another site: <code>Cookie</code> and <code>Authorization</code> do not follow."
+            },
+            "smuggling": {
+              "case": "Malformed requests and forged headers",
+              "how": "19 raw requests with conflicting lengths and bad URLs, and a forged <code>Host</code> on a site declaring its origin."
+            },
+            "exhaust": {
+              "case": "Exhausting the server",
+              "how": "12,000 different URLs, 2,500 pages kept waiting, 1,120 streams cut half-way: the memory stayed flat."
+            },
+            "errors": {
+              "case": "Errors on purpose",
+              "how": "Exceptions in effects and timers, components nested without end: at most a 500 for that page."
+            }
+          },
+          "tools": {
+            "title": "In the compiler, the CLI and the packages",
+            "template": {
+              "case": "Code injection through a template",
+              "how": "60,000 random templates, for the browser and the server: none broke out of the generated code."
+            },
+            "translation": {
+              "case": "Code injection through a translation",
+              "how": "20,000 random translations: each gave back its exact text."
+            },
+            "xml": {
+              "case": "XML attacks in the catalogs",
+              "how": "External entities, entity expansion and 200,000 references: refused, or read in 0.3 seconds at most."
+            },
+            "folder": {
+              "case": "Escaping the folder and injecting commands",
+              "how": "31 hostile names and routes given to <code>xd generate</code> and <code>xd prerender</code>, and shell commands to <code>xd update</code>."
+            },
+            "dev": {
+              "case": "Attacking the development server from another site",
+              "how": "DNS rebinding, reads from another origin, hijacking its WebSocket: refused."
+            },
+            "supply": {
+              "case": "Secrets and tampered dependencies",
+              "how": "The contents of the 24 packages, the whole Git history and every lockfile: no secret, and every dependency from npm with its integrity hash."
+            }
+          }
+        },
+        "fixed": {
+          "title": "What we found, and fixed",
+          "p1": "The two rounds found 18 weaknesses. All of them were fixed before 1.6.0. These are the 9 of high and medium severity:",
+          "th1": "Severity",
+          "th2": "Weakness",
+          "th3": "In 1.6.0",
+          "floating": {
+            "severity": "High",
+            "weakness": "A request nobody awaited could stop the rendering server",
+            "now": "The error is reported and the server goes on"
+          },
+          "devFiles": {
+            "severity": "High, development only",
+            "weakness": "The development server could read files outside the project",
+            "now": "Only the templates and styles of its components"
+          },
+          "editor": {
+            "severity": "Medium",
+            "weakness": "Opening a template could run code named by a folder that was not opened",
+            "now": "Only the folders opened may run extensions"
+          },
+          "translation": {
+            "severity": "Medium",
+            "weakness": "A translation could give a link a dangerous URL",
+            "now": "The build fails"
+          },
+          "cache": {
+            "severity": "Medium",
+            "weakness": "A shared cache could keep a rendered page",
+            "now": "Sent as private unless a route says otherwise"
+          },
+          "links": {
+            "severity": "Medium",
+            "weakness": "Links could leave the site when the path of the page started with <code>//</code>",
+            "now": "They stay on the site"
+          },
+          "params": {
+            "severity": "Medium",
+            "weakness": "A guard was not asked again when only a parameter of the route changed",
+            "now": "It is asked again"
+          },
+          "slow": {
+            "severity": "Medium",
+            "weakness": "Visitors who never read their answer could fill the memory of the server",
+            "now": "Their connection is closed within two minutes"
+          },
+          "outDir": {
+            "severity": "Medium",
+            "weakness": "A wrong <code>ssr.outDir</code> could make the build delete sources",
+            "now": "Refused"
+          },
+          "p2": "The other 9, of low severity, are in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>."
+        },
+        "untested": {
+          "title": "What we have not tested",
+          "browsers": "Firefox, Safari, Windows and macOS: the attacks ran in Chromium on Linux.",
+          "editor": "A real session of VS Code, or of the browser extension of the devtools.",
+          "wrappers": "The Angular and Vue wrappers, which were only read.",
+          "hours": "Sessions lasting hours."
+        },
+        "yours": {
+          "title": "What stays with the application",
+          "p1": "No framework can decide these for you:",
+          "authorization": "<strong>Authorization belongs to the server.</strong> A guard in the browser decides what is shown, not who may read the data.",
+          "csrf": "<strong>Cross-site request forgery.</strong> There is no built-in token: an API using cookies needs <code>SameSite</code> and a token of its own.",
+          "paths": "<strong>Values in the paths of an API.</strong> The parameters of a route are decoded: pass them through <code>encodeURIComponent()</code>.",
+          "trust": "<strong>What you declare trusted.</strong> <code>trustHtml()</code> and its siblings turn the checks off for that value.",
+          "messages": "<strong>Error messages.</strong> The message of a failed <code>resource</code> with a key is sent to the page: keep internal details out of it.",
+          "extensions": "<strong>Extensions of the compiler</strong> run code during the build, as the plugins of Vite do: install them with the same care."
+        },
+        "again": {
+          "title": "Run the attacks yourself",
+          "p1": "43 attacks are a suite of the repository, in <a href=\"https://github.com/Kaitenjo/xaendar/tree/main/attacks\">attacks</a>. It builds an application with the packages, attacks its server, its pages in Chromium and the tools, and runs on every pull request:",
+          "p2": "It uses fewer random inputs than the numbers above, to end in about three minutes: <code>--rounds</code> gives it more, <code>--seed</code> gives it others. To check the suite itself, we took 31 protections out of a copy of the packages and of the server they generate: 29 made an attack get through, and a second protection still stopped the other two."
         }
       },
       "templateSyntax": {

@@ -185,6 +185,7 @@
       "reference/template-syntax": "Prontuario della sintassi",
       "reference/errors": "Enciclopedia degli errori",
       "reference/framework-comparison": "Confronto tra framework",
+      "reference/security": "Manifesto della sicurezza",
       "reference/changelog": "Changelog",
       "reference/coming-from-angular": "Arrivando da Angular",
       "tools/internationalization": "Internazionalizzazione",
@@ -653,7 +654,7 @@
         "lead": "Cosa controlla Xaendar perché un valore dell’applicazione non venga eseguito come codice, cosa configura il progetto, e cosa deve permettere una Content-Security-Policy per una pagina scritta con Xaendar.",
         "summary": {
           "title": "Cosa viene controllato",
-          "p1": "Ogni caso dice dove Xaendar lo ferma, in compilazione (la build e l’editor) o a runtime (nel browser e sul server), e l’opzione che lo cambia. Le opzioni sono la voce <code>security</code> dello <code>xaendar.json</code> del progetto.",
+          "p1": "Ogni caso dice dove Xaendar lo ferma, in compilazione (la build e l’editor) o a runtime (nel browser e sul server), e l’opzione che lo cambia. Le opzioni sono la voce <code>security</code> dello <code>xaendar.json</code> del progetto. Gli attacchi contro cui queste protezioni sono state provate sono nel <a href=\"/it/reference/security\">Manifesto della sicurezza</a>.",
           "th1": "Caso",
           "th2": "Cosa fa Xaendar",
           "th3": "Configurazione",
@@ -2456,7 +2457,8 @@
         "div3": "<span class=\"card__title\">Template compilati e tipizzati</span> <span class=\"card__text\">I template sono compilati in fase di build e verificati contro la classe del componente: gli errori fanno fallire la build.</span>",
         "div4": "<span class=\"card__title\">Nessun virtual DOM</span> <span class=\"card__text\">Il codice generato collega ogni nodo del DOM ai signal che legge. Niente viene confrontato, niente viene ri-renderizzato.</span>",
         "div5": "<span class=\"card__title\">Direttive</span> <span class=\"card__text\">Aggiungi comportamenti riutilizzabili a qualsiasi elemento con le direttive custom, o decidi se esiste con quelle strutturali.</span>",
-        "div6": "<span class=\"card__title\">Query reattive</span> <span class=\"card__text\">Interroga lo shadow DOM o il contenuto passato a un componente: i risultati sono signal che seguono ogni modifica del DOM.</span>"
+        "div6": "<span class=\"card__title\">Query reattive</span> <span class=\"card__text\">Interroga lo shadow DOM o il contenuto passato a un componente: i risultati sono signal che seguono ogni modifica del DOM.</span>",
+        "p1": "43 attacchi contro i pacchetti a ogni pull request, dall’XSS alle richieste ostili al server: il <a href=\"/it/reference/security\">Manifesto della sicurezza</a> dice cosa abbiamo provato, cosa abbiamo trovato e cosa non abbiamo provato."
       },
       "exploreTheDocumentation": {
         "title": "Esplora la documentazione",
@@ -3233,6 +3235,198 @@
         "reproduce": {
           "title": "Misurare di nuovo",
           "p1": "Le pagine e lo script sono in <code>src/docs/comparison</code> del repository. Da <code>src/docs</code>, questi comandi compilano le otto pagine e riscrivono i numeri di questa pagina. Su un’altra macchina saranno diversi da quelli sopra: confronta le differenze tra le pagine."
+        }
+      },
+      "security": {
+        "eyebrow": "Riferimento",
+        "title": "Manifesto della sicurezza",
+        "lead": "Trattiamo la sicurezza come qualcosa da attaccare, non da dichiarare. Prima di Xaendar 1.6.0 abbiamo dedicato due giri di prove a cercare di romperlo. Questa pagina dice cosa abbiamo provato, cosa abbiamo trovato e corretto, e cosa non abbiamo provato.",
+        "scope": "Riguarda la versione 1.6.0. Il progetto si è messo alla prova da solo: non è una verifica di terzi, e nessun elenco di attacchi dimostra che una falla non esista. L’elenco completo è in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>; per usare le protezioni in un’applicazione, vedi <a href=\"/it/components/security\">Sicurezza e CSP</a>.",
+        "principles": {
+          "title": "Cosa pretendiamo da noi stessi",
+          "li1": "<strong>Sicuro senza configurazione.</strong> Il testo è sempre neutralizzato, gli URL pericolosi rimossi, l’HTML ripulito. Per spegnere una protezione serve una scelta esplicita.",
+          "li2": "<strong>La stessa risposta sul server e nel browser.</strong> Ciò che uno rifiuta, lo rifiuta anche l’altro.",
+          "li3": "<strong>Rifiutare invece di indovinare.</strong> Ciò che non si può dimostrare sicuro è un errore di build o viene lasciato fuori.",
+          "li4": "<strong>Un input ostile costa quanto è grande, non di più.</strong> I dati di un utente non devono fermare un server né bloccare una pagina.",
+          "li5": "<strong>Ogni falla corretta nei pacchetti lascia un test.</strong> Così non può tornare senza che ce ne accorgiamo."
+        },
+        "attacks": {
+          "title": "Attacchi respinti",
+          "p1": "In nessuno di questi è stato eseguito uno script, è uscito un file o un segreto, o si è fermato un server.",
+          "th1": "Attacco",
+          "th2": "Cosa abbiamo provato",
+          "browser": {
+            "title": "Nel browser",
+            "xss": {
+              "case": "XSS attraverso i dati",
+              "how": "28 payload su 4 pagine, prima e dopo l’idratazione: testo, attributi, SVG, link, input dei componenti, parti in streaming. Nessuno script è stato eseguito."
+            },
+            "head": {
+              "case": "XSS attraverso l’head della pagina",
+              "how": "180 caricamenti con titolo, meta, link e dati strutturati ostili."
+            },
+            "urls": {
+              "case": "URL pericolosi",
+              "how": "<code>javascript:</code> con maiuscole alternate, tabulazioni e caratteri di controllo, e <code>data:text/html</code>, in link, form e frame."
+            },
+            "html": {
+              "case": "HTML di un utente",
+              "how": "598.200 documenti casuali dati a <a href=\"/it/directives/inner-html\">@@innerHtml</a>, ciascuno interpretato due volte per cercare mutazioni, e 18 che imitano il markup del framework. Nessuno script è stato eseguito."
+            },
+            "css": {
+              "case": "CSS injection",
+              "how": "13.064 regole fatte di frammenti ostili: nessuna è uscita dalla propria dichiarazione."
+            },
+            "csp": {
+              "case": "Una Content-Security-Policy rigida con Trusted Types",
+              "how": "Streaming, <code>@await</code>, <code>@defer</code>, portali, animazioni e righe virtuali: nessuna violazione, nessun <code>unsafe-inline</code>, nessun <code>eval</code>."
+            },
+            "guard": {
+              "case": "Raggiungere una pagina protetta",
+              "how": "16 modi di scriverne l’URL e 3 corse tra guard lenti: la pagina non si è mai vista."
+            },
+            "leave": {
+              "case": "Uscire dal sito tramite il router",
+              "how": "<code>javascript:</code>, <code>data:</code>, <code>blob:</code>, <code>user@host</code> e altre origini date a <code>navigate()</code>."
+            },
+            "freeze": {
+              "case": "Bloccare la pagina",
+              "how": "47 testi ostili fino a 80.000 ripetizioni: il tempo cresce solo con la dimensione."
+            }
+          },
+          "server": {
+            "title": "Sul server",
+            "redirect": {
+              "case": "Redirect aperti e header injection",
+              "how": "35 varianti: doppie barre, barre codificate, a capo. Nessuna è uscita dal sito."
+            },
+            "files": {
+              "case": "Leggere file e aggirare i guard",
+              "how": "<code>../</code> codificati, byte nulli e <code>__proto__</code> sui file statici, 12 forme di un URL protetto."
+            },
+            "mix": {
+              "case": "Mescolare due utenti",
+              "how": "600 richieste intrecciate con cookie diversi: ognuna ha ricevuto solo i propri dati."
+            },
+            "cookies": {
+              "case": "Rubare i cookie attraverso un’API",
+              "how": "Un’API che rimanda a un altro sito: <code>Cookie</code> e <code>Authorization</code> non la seguono."
+            },
+            "smuggling": {
+              "case": "Richieste malformate e header falsi",
+              "how": "19 richieste grezze con lunghezze in conflitto e URL errati, e un <code>Host</code> falso su un sito che dichiara la propria origine."
+            },
+            "exhaust": {
+              "case": "Esaurire il server",
+              "how": "12.000 URL diversi, 2.500 pagine tenute in attesa, 1.120 stream interrotti a metà: la memoria è rimasta stabile."
+            },
+            "errors": {
+              "case": "Errori provocati",
+              "how": "Eccezioni in effetti e timer, componenti annidati senza fine: al massimo un 500 per quella pagina."
+            }
+          },
+          "tools": {
+            "title": "Nel compilatore, nella CLI e nei pacchetti",
+            "template": {
+              "case": "Iniettare codice da un template",
+              "how": "60.000 template casuali, per browser e server: nessuno è uscito dal codice generato."
+            },
+            "translation": {
+              "case": "Iniettare codice da una traduzione",
+              "how": "20.000 traduzioni casuali: ognuna ha restituito esattamente il proprio testo."
+            },
+            "xml": {
+              "case": "Attacchi XML nei cataloghi",
+              "how": "Entità esterne, espansione delle entità e 200.000 riferimenti: rifiutati, o letti in 0,3 secondi al massimo."
+            },
+            "folder": {
+              "case": "Uscire dalla cartella e iniettare comandi",
+              "how": "31 nomi e route ostili dati a <code>xd generate</code> e <code>xd prerender</code>, e comandi di shell a <code>xd update</code>."
+            },
+            "dev": {
+              "case": "Attaccare il server di sviluppo da un altro sito",
+              "how": "DNS rebinding, letture da un’altra origine, dirottamento del suo WebSocket: rifiutati."
+            },
+            "supply": {
+              "case": "Segreti e dipendenze manomesse",
+              "how": "Il contenuto dei 24 pacchetti, tutta la storia di Git e ogni lockfile: nessun segreto, e ogni dipendenza viene da npm con il suo hash di integrità."
+            }
+          }
+        },
+        "fixed": {
+          "title": "Cosa abbiamo trovato, e corretto",
+          "p1": "I due giri hanno trovato 18 falle. Sono state corrette tutte prima della 1.6.0. Queste sono le 9 di gravità alta e media:",
+          "th1": "Gravità",
+          "th2": "Falla",
+          "th3": "Nella 1.6.0",
+          "floating": {
+            "severity": "Alta",
+            "weakness": "Una richiesta che nessuno aspettava poteva fermare il server di rendering",
+            "now": "L’errore viene segnalato e il server continua"
+          },
+          "devFiles": {
+            "severity": "Alta, solo in sviluppo",
+            "weakness": "Il server di sviluppo poteva leggere file fuori dal progetto",
+            "now": "Solo i template e gli stili dei suoi componenti"
+          },
+          "editor": {
+            "severity": "Media",
+            "weakness": "Aprire un template poteva eseguire codice indicato da una cartella non aperta",
+            "now": "Solo le cartelle aperte possono eseguire estensioni"
+          },
+          "translation": {
+            "severity": "Media",
+            "weakness": "Una traduzione poteva dare a un link un URL pericoloso",
+            "now": "La build fallisce"
+          },
+          "cache": {
+            "severity": "Media",
+            "weakness": "Una cache condivisa poteva conservare una pagina renderizzata",
+            "now": "Inviata come privata, salvo diversa indicazione di una route"
+          },
+          "links": {
+            "severity": "Media",
+            "weakness": "I link potevano uscire dal sito quando il percorso della pagina iniziava con <code>//</code>",
+            "now": "Restano nel sito"
+          },
+          "params": {
+            "severity": "Media",
+            "weakness": "Un guard non veniva richiamato quando cambiava solo un parametro della route",
+            "now": "Viene richiamato"
+          },
+          "slow": {
+            "severity": "Media",
+            "weakness": "I visitatori che non leggevano mai la risposta potevano riempire la memoria del server",
+            "now": "La loro connessione viene chiusa entro due minuti"
+          },
+          "outDir": {
+            "severity": "Media",
+            "weakness": "Un <code>ssr.outDir</code> errato poteva far cancellare i sorgenti dalla build",
+            "now": "Rifiutato"
+          },
+          "p2": "Le altre 9, di gravità bassa, sono in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>."
+        },
+        "untested": {
+          "title": "Cosa non abbiamo provato",
+          "browsers": "Firefox, Safari, Windows e macOS: gli attacchi sono stati eseguiti in Chromium su Linux.",
+          "editor": "Una sessione reale di VS Code, o dell’estensione del browser dei devtools.",
+          "wrappers": "I wrapper per Angular e Vue, di cui è stato solo letto il codice.",
+          "hours": "Sessioni di molte ore."
+        },
+        "yours": {
+          "title": "Cosa resta all’applicazione",
+          "p1": "Nessun framework può deciderle al posto tuo:",
+          "authorization": "<strong>L’autorizzazione spetta al server.</strong> Un guard nel browser decide cosa mostrare, non chi può leggere i dati.",
+          "csrf": "<strong>Cross-site request forgery.</strong> Non c’è un token integrato: un’API che usa i cookie ha bisogno di <code>SameSite</code> e di un token proprio.",
+          "paths": "<strong>Valori nei percorsi di un’API.</strong> I parametri di una route sono decodificati: passali da <code>encodeURIComponent()</code>.",
+          "trust": "<strong>Ciò che dichiari fidato.</strong> <code>trustHtml()</code> e le funzioni simili spengono i controlli per quel valore.",
+          "messages": "<strong>Messaggi di errore.</strong> Il messaggio di una <code>resource</code> con chiave che fallisce arriva alla pagina: non metterci dettagli interni.",
+          "extensions": "<strong>Le estensioni del compilatore</strong> eseguono codice durante la build, come i plugin di Vite: installale con la stessa cura."
+        },
+        "again": {
+          "title": "Rifai gli attacchi",
+          "p1": "43 attacchi sono una suite del repository, in <a href=\"https://github.com/Kaitenjo/xaendar/tree/main/attacks\">attacks</a>. Crea un’applicazione con i pacchetti, ne attacca il server, le pagine in Chromium e gli strumenti, e gira a ogni pull request:",
+          "p2": "Usa meno input casuali dei numeri qui sopra, per finire in circa tre minuti: <code>--rounds</code> gliene dà di più, <code>--seed</code> gliene dà altri. Per verificare la suite stessa abbiamo tolto 31 protezioni da una copia dei pacchetti e del server che generano: in 29 casi un attacco è passato, negli altri due una seconda protezione lo ha fermato comunque."
         }
       },
       "templateSyntax": {
