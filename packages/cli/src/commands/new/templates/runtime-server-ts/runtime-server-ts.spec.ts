@@ -149,7 +149,7 @@ async function startServer(files: Record<string, string | Error>, entry: object 
     .replaceAll('import.meta.url', '\'file:///app/server.ts\'')
     .replace('import(SERVER_ENTRY)', 'importEntry(SERVER_ENTRY)')
     .replace('createServer(', 'return (')
-    .replace(/\)\.listen\(.+\n$/, ');\n');
+    .replace(/\)\.setTimeout\(60_000\)\.listen\(.+\n$/, ');\n');
   const contents = new Map(Object.entries(files).map(([path, content]) => [resolve(APP_DIR, path), content]));
   const readFile = async (path: string, encoding?: 'utf-8'): Promise<string | Buffer> => {
     const content = contents.get(path);

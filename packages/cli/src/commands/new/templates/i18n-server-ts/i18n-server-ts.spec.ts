@@ -181,7 +181,7 @@ async function startServer(files: Record<string, string | Error>, name = 'my-app
     .replaceAll('import.meta.dirname', 'APP_DIR')
     .replaceAll('import.meta.resolve', 'resolveModule')
     .replace('createServer(', 'return (')
-    .replace(/\)\.listen\(.+\n$/, ');\n');
+    .replace(/\)\.setTimeout\(60_000\)\.listen\(.+\n$/, ');\n');
   const contents = new Map(Object.entries(files).map(([path, content]) => [resolve(APP_DIR, path), content]));
   const readFile = vi.fn(async (path: string, encoding?: 'utf-8'): Promise<string | Buffer> => {
     const content = contents.get(path);

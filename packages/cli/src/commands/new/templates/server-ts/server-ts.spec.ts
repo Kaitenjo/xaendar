@@ -184,7 +184,7 @@ async function startServer(
     .replaceAll('import.meta.url', 'APP_URL')
     .replace('await import(SERVER_ENTRY)', 'await importEntry(SERVER_ENTRY)')
     .replace('createServer(', 'return (')
-    .replace(/\)\.listen\(.+\n$/, ');\n');
+    .replace(/\)\.setTimeout\(60_000\)\.listen\(.+\n$/, ');\n');
   const contents = new Map(Object.entries(files).map(([path, content]) => [resolve(APP_DIR, path), content]));
   const readFile = async (path: string, encoding?: 'utf-8'): Promise<string | Buffer> => {
     const content = contents.get(path);
@@ -351,7 +351,7 @@ describe('serverTs()', () => {
     expect(sent.sendPage).toHaveBeenCalledTimes(1);
     expect(sent.response.destroy).toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith(refused);
-    expect(serverTs('my-app-root')).toContain('\n  answerPage(response, page);\n}).listen(');
+    expect(serverTs('my-app-root')).toContain('\n  answerPage(response, page);\n  // Closes');
     error.mockRestore();
   });
 
@@ -389,7 +389,7 @@ describe('serverTs()', () => {
     expect(content).toContain('const content = await readBuildFile(pathname);');
     expect(content).toContain('if (extension !== \'.html\' && Object.hasOwn(CONTENT_TYPES, extension)) {\n    response.writeHead(404).end();');
     expect(content).toContain('\'.html\': \'text/html; charset=utf-8\'');
-    expect(content).toContain('}).listen(port, () => console.log(`Listening on http://localhost:${port}`));');
+    expect(content).toContain('}).setTimeout(60_000).listen(port, () => console.log(`Listening on http://localhost:${port}`));');
   });
 
   it('reads the files of the build, a dot in their path or not, never index.html, a folder or a path that cannot be decoded', async () => {

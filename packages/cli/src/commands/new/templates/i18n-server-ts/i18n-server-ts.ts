@@ -456,6 +456,7 @@ createServer(async (request, response) => {
   }
 
   answerPage(response, site.template, page);
-}).listen(port, () => console.log(\`Listening on http://localhost:\${port}\`));
+  // Closes a connection nothing crosses for a minute: a visitor never reading a page would have the server hold it for good
+}).setTimeout(60_000).listen(port, () => console.log(\`Listening on http://localhost:\${port}\`));
 `;
 }
