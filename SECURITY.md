@@ -1,8 +1,8 @@
 # Security
 
-Xaendar takes security as a property to be attacked, not to be declared. On 25 and 26 December 2026 we spent two rounds trying to break our own packages: the browser runtime, the server rendering, the compiler, the CLI, the editor and the way the packages are published. This page says what we tried, what held, what did not, and what we have not tried.
+Xaendar takes security as a property to be attacked, not to be declared. Before version 1.6.0, on 25 and 26 December 2026, we spent two rounds trying to break our own packages: the browser runtime, the server rendering, the compiler, the CLI, the editor and the way the packages are published. This page says what we tried, what held, what did not, and what we have not tried.
 
-**What it covers.** The code of this repository after commit `45a74a81`, which the release after 1.5.2 will carry. The fixes listed below are not in 1.5.2.
+**What it covers.** Version 1.6.0. The attacks ran on its code before the release, and all the weaknesses below were fixed in it.
 
 **What it is not.** The project tested itself: this is no audit by a third party, and no list of attacks proves that a weakness does not exist.
 
@@ -74,7 +74,7 @@ These look sound, but no attack was run: messages between the page and the devto
 
 ## What did not hold, and was fixed
 
-We found 18 weaknesses. All are fixed; two were serious.
+We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were serious.
 
 | Severity | Weakness | Now |
 | --- | --- | --- |
