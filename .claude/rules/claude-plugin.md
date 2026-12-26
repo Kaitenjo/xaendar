@@ -15,3 +15,4 @@ paths:
 - The skills relying on it (`skills/check`, `new-component`, `new-directive`, `test`). A new pitfall goes in `agents/xaendar-reviewer.md`; a new convention in the Code conventions of `SKILL.md`, which the reviewer checks.
 
 After a change to `packages/language-server`, `language-core`, `design-tokens` or `compiler`, rebuild the bundled server (`npm run build:claude-plugin`) and commit `server/server.cjs`: CI and the release check it (`npm run check:claude-plugin`) and fail when it is not the one the sources build. `npm run release:claude-plugin` validates the plugin and pushes its tag (see the plugin's `README.md`).
+- A command of the CLI is `npx --no xd …`, never `npx xd …`, in the texts and in `allowed-tools`: the package named `xd` on npm is someone else's, which npx downloads without asking (no terminal) when `@xaendar/cli` is not installed.

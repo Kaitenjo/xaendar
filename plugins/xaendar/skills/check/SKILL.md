@@ -2,7 +2,7 @@
 name: check
 description: Compile and type-check a Xaendar project with xd build, which reports the template errors, the stylesheet errors and the type errors of the whole project. Use after editing Xaendar components, templates, directives or stylesheets, or before committing them.
 argument-hint: "[project folder]"
-allowed-tools: Bash(npx xd build*), Read, Grep, Glob
+allowed-tools: Bash(npx --no xd build*), Read, Grep, Glob
 ---
 
 # Check a Xaendar project
@@ -11,7 +11,7 @@ Arguments: `$ARGUMENTS` (the project folder, the one containing `vite.config.ts`
 
 1. **Build**: from the project folder, run:
    ```bash
-   npx xd build 2>&1
+   npx --no xd build 2>&1
    ```
    Collect:
    - every block starting with `Xaendar:`. Template errors name the template or component and carry a `[Lexer]`, `[Parser]` or `[TypeChecker]` message with `[Ln x, Col y]`. `[TypeChecker] Type check failed`, printed once the bundle is built, lists the type errors of the whole project as `tsc` prints them: `file(line,col): error TSxxxx: …`. TS2416 / "defines instance member function … as instance member accessor" comes from a member whose name clashes with `HTMLElement` (`title`, `remove`, `hidden`, `lang`, …): rename the member, and keep the attribute name with `alias`;
@@ -21,4 +21,4 @@ Arguments: `$ARGUMENTS` (the project folder, the one containing `vite.config.ts`
 
 3. **Report**: give the number of template errors, stylesheet errors and type errors, grouped by file, with `file:line`, plus what you fixed. If the build is clean, say so in one line. To run the specs too, use `/xaendar:test`.
 
-The build writes `dist/`; it changes nothing else. In a workspace (`libs` in `xaendar.json`), `xd build` builds and checks every library into `dist/<folder>`, not the project testing them: run `npx xd build <library>` to check one library only.
+The build writes `dist/`; it changes nothing else. In a workspace (`libs` in `xaendar.json`), `xd build` builds and checks every library into `dist/<folder>`, not the project testing them: run `npx --no xd build <library>` to check one library only.

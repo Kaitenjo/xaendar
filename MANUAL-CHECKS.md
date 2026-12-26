@@ -111,7 +111,7 @@ Il percorso è coperto a pezzi (spec di http, di `resource()` e di `renderToStri
       la coverage v8 funziona; prova anche le istanze Firefox e WebKit. Watch mode e HMR non sono mai stati provati.
 - [ ] Una spec con `userEvent.tab()` di `vitest/browser` e una con `tab()` di `@xaendar/core/testing` danno la stessa
       sequenza di focus su un dialog con `@@focusTrap`.
-- [ ] Playwright end to end: `webServer: 'npx xd start'` con `BROWSER=none`, i locator entrano negli shadow root; con
+- [ ] Playwright end to end: `webServer: 'npm start'` con `BROWSER=none`, i locator entrano negli shadow root; con
       `ssr`, contro `xd preview` o `server.ts`, una pagina idrata senza l'avviso `Xaendar: the server rendered` nella
       console (`page.on('console')`).
 - [ ] Entry secondarie delle librerie: dopo `npm run build:projects`, `dist/@xaendar/directives/package.json` e

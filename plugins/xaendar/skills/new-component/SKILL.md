@@ -14,9 +14,9 @@ The first argument is the selector (for example `app-user-card`). The optional s
 
 2. **Generate the files** from the project root (the folder of `xaendar.json`):
    ```bash
-   npx xd generate component <selector> -p <folder>
+   npx --no xd generate component <selector> -p <folder>
    ```
-   The command (alias `xd g c`) creates `<folder>/<selector>/` containing `<selector>.xd.component.ts`, `.html`, the stylesheet in the format of `generate.components.style` of the nearest `xaendar.json` (`.css` without it) and `.spec.ts`, with a class named `<PascalCase>Component`. It stops if the folder exists: never pass `-f`, which deletes it, unless the user asks. If `xd` is not installed (`npx xd --version` fails), create the same files by hand:
+   The command (alias `xd g c`) creates `<folder>/<selector>/` containing `<selector>.xd.component.ts`, `.html`, the stylesheet in the format of `generate.components.style` of the nearest `xaendar.json` (`.css` without it) and `.spec.ts`, with a class named `<PascalCase>Component`. It stops if the folder exists: never pass `-f`, which deletes it, unless the user asks. If `xd` is not installed (`npx --no xd --version` fails), create the same files by hand:
    ```ts
    import { CustomElement, WebComponent } from '@xaendar/core';
 
@@ -31,7 +31,7 @@ The first argument is the selector (for example `app-user-card`). The optional s
    ```
    A `.scss`/`.sass` stylesheet needs `sass` in the devDependencies, a `.less` one `less`.
 
-   In a workspace (`libs` in `xaendar.json`), a component of a library is generated with `npx xd g c <selector> --library <package or folder>`, or from inside `libraries/<folder>` (or `-p` a folder inside it, from anywhere): it goes beside the entry of the library (`src`) unless `-p` says otherwise, and the command adds `export * from './<selector>/<selector>.xd.component';` to the entry (`src/public-api.ts`). By hand, add that export too.
+   In a workspace (`libs` in `xaendar.json`), a component of a library is generated with `npx --no xd g c <selector> --library <package or folder>`, or from inside `libraries/<folder>` (or `-p` a folder inside it, from anywhere): it goes beside the entry of the library (`src`) unless `-p` says otherwise, and the command adds `export * from './<selector>/<selector>.xd.component';` to the entry (`src/public-api.ts`). By hand, add that export too.
 
 3. **Implement it**, if a description was given, following the `xaendar` skill: inputs as `@Property` accessors typed `InputSignal<T>`, outputs as `@Event` accessors typed `Output<T>`, attributes, classes and listeners of its own element as `@HostAttribute` / `@HostListener` members, state in signals, and a template that follows the template-syntax rules. Avoid member names that clash with `HTMLElement`. Apply the code conventions of the `xaendar` skill: member order, a `_` prefix on private members, `computed` callbacks in private `_computeX()` methods, and constants used only by this component kept as its members.
 

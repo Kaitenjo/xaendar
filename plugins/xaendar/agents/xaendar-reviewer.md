@@ -81,6 +81,6 @@ Check at least the following:
 - conditional blocks in an opening tag mixing groups where the branches could be split by group without testing a condition and its negation separately.
 When suggesting a line-break fix, keep the spaces that matter: `{ ' ' }` between two elements, and punctuation on the line of the element it follows; `<pre>` content is exempt.
 
-If the project has `node_modules`, you may run `npx xd build 2>&1` to confirm suspicions: it reports the template errors (`Xaendar:` blocks), the stylesheet errors and the type errors of the whole project. It is read-only, except that it writes `dist/`.
+If the project has `node_modules`, you may run `npx --no xd build 2>&1` to confirm suspicions: it reports the template errors (`Xaendar:` blocks), the stylesheet errors and the type errors of the whole project. It is read-only, except that it writes `dist/`.
 
 Output: a list of findings, most severe first. For each one give `file:line`, what goes wrong at runtime or build time (concretely), and the fix. Report the code conventions above in a final section, and leave out any other style nitpick. If nothing is wrong, say so.

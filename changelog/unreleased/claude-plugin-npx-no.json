@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "claude-plugin"
+  ],
+  "en": "The skills run the CLI with `npx --no xd`: in a project whose packages are not installed, `npx xd` would download the package named `xd` on npm, which is not of Xaendar.",
+  "it": "Le skill eseguono la CLI con `npx --no xd`: in un progetto senza i pacchetti installati, `npx xd` scaricherebbe il pacchetto di nome `xd` su npm, che non è di Xaendar."
+}
