@@ -3423,6 +3423,10 @@
           "messages": "<strong>Messaggi di errore.</strong> Il messaggio di una <code>resource</code> con chiave che fallisce arriva alla pagina: non metterci dettagli interni.",
           "extensions": "<strong>Le estensioni del compilatore</strong> eseguono codice durante la build, come i plugin di Vite: installale con la stessa cura."
         },
+        "report": {
+          "title": "Segnala una vulnerabilità",
+          "p1": "Hai trovato un modo per passare? Segnalalo in privato con <a href=\"https://github.com/Kaitenjo/xaendar/security/advisories/new\">il modulo di GitHub</a>, mai in una issue pubblica: lo leggono solo i manutentori. Indica in quale pacchetto e versione si trova, come riprodurlo e cosa ottiene un attaccante. La correzione esce con la release successiva."
+        },
         "again": {
           "title": "Rifai gli attacchi",
           "p1": "43 attacchi sono una suite del repository, in <a href=\"https://github.com/Kaitenjo/xaendar/tree/main/attacks\">attacks</a>. Crea un’applicazione con i pacchetti, ne attacca il server, le pagine in Chromium e gli strumenti, e gira a ogni pull request:",

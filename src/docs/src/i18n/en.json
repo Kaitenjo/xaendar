@@ -3423,6 +3423,10 @@
           "messages": "<strong>Error messages.</strong> The message of a failed <code>resource</code> with a key is sent to the page: keep internal details out of it.",
           "extensions": "<strong>Extensions of the compiler</strong> run code during the build, as the plugins of Vite do: install them with the same care."
         },
+        "report": {
+          "title": "Report a vulnerability",
+          "p1": "Did you find a way through? Report it privately with <a href=\"https://github.com/Kaitenjo/xaendar/security/advisories/new\">the form of GitHub</a>, never in a public issue: only the maintainers read it. Say which package and version it is in, how to reproduce it, and what an attacker gets from it. The fix goes into the next release."
+        },
         "again": {
           "title": "Run the attacks yourself",
           "p1": "43 attacks are a suite of the repository, in <a href=\"https://github.com/Kaitenjo/xaendar/tree/main/attacks\">attacks</a>. It builds an application with the packages, attacks its server, its pages in Chromium and the tools, and runs on every pull request:",
