@@ -13,7 +13,7 @@ export type LeavingHooks = {
    * Starts the exit of a node at the top of a scope being cleared, returning whether the node, or the one standing for it
    * (`removed`), stays, no longer removed by the scope.
    */
-  readonly start: (node: Element, removed: ChildNode, parentNode: Node, holder: _Context) => boolean;
+  readonly start: (node: Element, removed: Element, parentNode: Node, holder: _Context) => boolean;
   /**
    * Forgets a scope cleared, whose nodes are gone: the next handler registered in it marks it again.
    */

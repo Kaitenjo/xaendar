@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, CONTAINER_SLOTS, HEADER, LEAVE_HANDLER } from '../../costants';
+import { _DISCARD_KEY, CLEANUP, CONTAINER_SLOTS, HEADER, LEAVE_HANDLER } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
 import type { LeaveHandler } from '../../types/leave-handler.type';
@@ -381,19 +381,23 @@ describe('markLeavingScope', () => {
     clear(holder);
   });
 
-  it('lets a node leaving go with an ancestor removed, removing it from there once its handler settles', async () => {
+  it('lets a node leaving go with an ancestor removed, removing it from there and destroying its components once its handler settles', async () => {
     const { promise, resolve } = deferred();
     const { holder, scope, parent, element } = render(() => promise);
     const page = document.body.appendChild(document.createElement('main'));
     page.appendChild(parent);
+    const discarded = vi.fn();
+    Object.assign(element.appendChild(document.createElement('x-inner')), { [_DISCARD_KEY]: discarded });
     clear(scope, true, holder);
 
     page.remove();
 
     expect(element.isConnected).toBe(false);
+    expect(discarded).not.toHaveBeenCalled();
     resolve();
     await flush();
     expect(element.parentNode).toBeNull();
+    expect(discarded).toHaveBeenCalledOnce();
   });
 
   it('leaves a node leaving moved into another node where it is once its handler settles', async () => {

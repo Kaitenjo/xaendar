@@ -4,6 +4,7 @@ import type { LeaveHandler } from '../../types/leave-handler.type';
 import type { LeavingHooks } from '../../types/leaving-hooks.type';
 import type { LeavingNode } from '../../types/leaving-node.type';
 import { EMPTY_LAYOUT, installLeaving, pushCleanup, removeCleanup } from '../context/context.util';
+import { discard } from '../discard/discard.util';
 import { _removeNode } from '../node-removal/node-removal.util';
 import { reportError } from '../report-error/report-error.util';
 import { _rowsObserver } from '../rows-observer/rows-observer.util';
@@ -101,7 +102,7 @@ export function markLeavingScope(scope: _Context | null): void {
  * @param holder - The scope holding the block the node belonged to.
  * @returns `true` when the node stays, leaving or moved by the handler; `false` when it has to be removed at once.
  */
-function startLeaving(node: Element, removed: ChildNode, parentNode: Node, holder: _Context): boolean {
+function startLeaving(node: Element, removed: Element, parentNode: Node, holder: _Context): boolean {
   const handler = (node as Partial<Record<typeof LEAVE_HANDLER, LeaveHandler>>)[LEAVE_HANDLER];
   if (handler === undefined) {
     return false;
@@ -163,7 +164,7 @@ function startLeaving(node: Element, removed: ChildNode, parentNode: Node, holde
  * @param next - The sibling after it, before its handler ran.
  * @returns The wrapper, `null` when the node was moved elsewhere.
  */
-function wrapperOf(removed: ChildNode, parentNode: Node, previous: ChildNode | null, next: ChildNode | null): Element | null {
+function wrapperOf(removed: Element, parentNode: Node, previous: ChildNode | null, next: ChildNode | null): Element | null {
   const placed = previous === null ? parentNode.firstChild : previous.nextSibling;
   return placed !== null && placed !== next && placed.parentNode === parentNode && placed.nextSibling === next && placed.contains(removed) ? placed as Element : null;
 }
@@ -172,6 +173,9 @@ function wrapperOf(removed: ChildNode, parentNode: Node, previous: ChildNode | n
  * Removes a node once it has left (see {@link startLeaving}), or the node standing for it, when it is still in the node
  * it was inserted into: its handler settled, {@link LEAVE_TIMEOUT} passed, or the scope holding it is cleared. Only the
  * first of them counts.
+ *
+ * Removed from a tree taken out of the document meanwhile with the DOM APIs, the node tells its components nothing: they
+ * are suspended, or about to be, and destroyed here.
  *
  * @param leaving - The node leaving.
  * @param held - Whether the scope holding it is being cleared, running its cleanups, which drops them all.
@@ -194,6 +198,9 @@ function finishLeaving(leaving: LeavingNode, held: boolean): void {
     }
 
     _removeNode(parentNode, removed);
+    if (!parentNode.isConnected) {
+      discard(removed);
+    }
   }
 }
 
