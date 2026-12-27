@@ -1,6 +1,6 @@
 import { EffectOptions } from '@xaendar/reactivity';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
-import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, INSTALL_HOST_DIRECTIVES, OWN_CREATION, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
+import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, INSTALL_HOST_DIRECTIVES, IS_SUSPENDED, OWN_CREATION, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
 import { _scope, addOwnCleanup, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
@@ -72,6 +72,15 @@ export abstract class CustomDirective<T extends Element = Element> {
    * dispatched with on the host. `undefined` when the directive is applied from a template, which dispatches all of them.
    */
   private _exposedEvents?: ReadonlyMap<string, string>;
+
+  /**
+   * Whether the directive is suspended, from {@link DIRECTIVE_SUSPEND} to {@link DIRECTIVE_RESUME} (see
+   * {@link IS_SUSPENDED}).
+   *
+   * N.B. Deliberate, to save memory: declared only, so that a directive never suspended has no such field. Do not give it
+   * a value, nor ask the component of the context: a directive `createComponent` applies has none.
+   */
+  private declare _suspended?: boolean;
 
   /**
    * Sets the HTML element the directive is applied to, invoked by the
@@ -184,6 +193,7 @@ export abstract class CustomDirective<T extends Element = Element> {
    * what they did.
    */
   public [DIRECTIVE_SUSPEND](): void {
+    this._suspended = true;
     this.onDisconnect?.();
   }
 
@@ -192,7 +202,18 @@ export abstract class CustomDirective<T extends Element = Element> {
    * invokes `onConnect`, if declared, once the runtime resumed the effects created via {@link effect}.
    */
   public [DIRECTIVE_RESUME](): void {
+    this._suspended = false;
     this.onConnect?.();
+  }
+
+  /**
+   * Tells whether the directive is suspended, so that what it creates meanwhile waits for it to resume. A host directive
+   * asks its component, which resumes the effects of its host directives before telling them.
+   *
+   * @returns `true` while it is suspended.
+   */
+  public [IS_SUSPENDED](): boolean {
+    return this._exposedEvents === undefined ? this._suspended === true : (this._element as unknown as CustomElement)[IS_SUSPENDED]();
   }
 
   /**
@@ -217,7 +238,8 @@ export abstract class CustomDirective<T extends Element = Element> {
    * set, before `onInit`: the directive of an element never inserted subscribes nothing. So does one a host directive
    * creates before its component starts, called by the constructor of the component; it starts again each time the
    * component is inserted again after the framework destroyed it. While the component holding the element is suspended,
-   * removed with the DOM APIs, the effect is suspended too, and resumes with it (see `onDisconnect`).
+   * removed with the DOM APIs, the effect is suspended too, and resumes with it (see `onDisconnect`): one created
+   * meanwhile (code resuming after an `await`) runs once, then waits for it.
    *
    * @param fn - The side-effectful function to run. Any Signal read inside it
    *   is tracked as a dependency.
@@ -243,6 +265,10 @@ export abstract class CustomDirective<T extends Element = Element> {
     // The effect itself is the cleanup: no function is created only to dispose it
     const effect = _getComponentRuntime().effect(fn, options);
     addOwnCleanup(this._context, effect);
+    // Created while the component is out of the document (code resuming after an `await`): it waits for it to resume
+    if (this[IS_SUSPENDED]() && typeof effect !== 'function') {
+      effect.suspend?.();
+    }
 
     return () => releaseCleanup(this._context, effect);
   }

@@ -1275,6 +1275,42 @@ describe('CustomElement', () => {
       destroy(element);
     });
 
+    it('suspends the effects a host directive creates while it is suspended, not the ones created by an effect resuming', async () => {
+      const source = new Signal.State('a');
+      const runs = new Array<string>();
+      class Observing extends CustomDirective {
+        public onInit(): void {
+          this.effect(() => {
+            const value = source.get();
+            runs.push(`outer ${value}`);
+            this.effect(() => runs.push(`inner ${source.get()}`));
+          });
+        }
+      }
+      const { element } = defineSuspendable(source, {}, [Observing]);
+      document.body.appendChild(element);
+      element.remove();
+      const directive = (element as unknown as CustomElement).hostDirectives.get(Observing)!;
+      directive.effect(() => runs.push(`late ${source.get()}`));
+      expect(Signal.subtle.hasSinks(source)).toBe(false);
+
+      runs.length = 0;
+      source.set('b');
+      await flush();
+      expect(runs).toEqual([]);
+
+      document.body.appendChild(element);
+      expect(runs).toContain('outer b');
+      expect(runs).toContain('late b');
+      runs.length = 0;
+      source.set('c');
+      await flush();
+      // The first one, the one created as the outer one resumed, and the one it creates now
+      expect(runs.filter(run => run === 'inner c')).toHaveLength(3);
+      destroy(element);
+      expect(Signal.subtle.hasSinks(source)).toBe(false);
+    });
+
     it('stops and starts again its queries', () => {
       const source = new Signal.State('a');
       const { element } = defineSuspendable(source);

@@ -173,6 +173,11 @@ export const QUERIES = Symbol('Queries');
  */
 export const IS_RENDERED = Symbol('IsRendered');
 /**
+ * Key of the method of a `CustomElement` or of a `CustomDirective` telling whether it is suspended (see
+ * `CustomElement.onDisconnect`): what it creates meanwhile waits for it to resume.
+ */
+export const IS_SUSPENDED = Symbol('IsSuspended');
+/**
  * Key of the method of a `CustomElement` telling whether it has not started yet, waiting for its first connection or
  * its hydration: the effects its host directives create meanwhile, through its constructor, start with them.
  */

@@ -185,6 +185,32 @@ describe('CustomDirective', () => {
     clear(context);
   });
 
+  it('creates an effect while it is suspended waiting for the directive to resume, after a first run', async () => {
+    const source = new Signal.State(0);
+    const spy = vi.fn();
+    const directive = create(TestDirective);
+    const context = connect(directive);
+    directive[DIRECTIVE_SUSPEND]();
+    suspendScope(context);
+
+    // Code of the directive resuming after an await
+    directive.effect(() => spy(source.get()));
+    expect(spy.mock.calls).toEqual([[0]]);
+    expect(Signal.subtle.hasSinks(source)).toBe(false);
+    source.set(1);
+    await flush();
+    expect(spy).toHaveBeenCalledOnce();
+
+    directive[DIRECTIVE_RESUME]();
+    resumeScope(context);
+    expect(spy.mock.calls).toEqual([[0], [1]]);
+    directive.effect(() => spy(`resumed ${source.get()}`));
+    source.set(2);
+    await flush();
+    expect(spy.mock.calls.slice(2)).toEqual([['resumed 1'], [2], ['resumed 2']]);
+    clear(context);
+  });
+
   it('can be suspended and resumed without onDisconnect and onConnect', () => {
     const directive = create(class extends CustomDirective { });
 

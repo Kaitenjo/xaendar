@@ -2,7 +2,7 @@ import { keys } from '@xaendar/common';
 import { WRAPPED_ATTRIBUTE } from '@xaendar/internals';
 import { EffectOptions } from '@xaendar/reactivity';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
-import { _CLIENT_ATTRIBUTE, _DISCARD_KEY, _HYDRATE_ATTRIBUTE, _HYDRATE_KEY, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, OWN_CREATION, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
+import { _CLIENT_ATTRIBUTE, _DISCARD_KEY, _HYDRATE_ATTRIBUTE, _HYDRATE_KEY, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, IS_SUSPENDED, OWN_CREATION, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
 import { isInputSignal } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import type { ElementQuery } from '../../signals/types/element-query.type';
@@ -316,7 +316,7 @@ export class CustomElement extends HTMLElement {
     const effect = _getComponentRuntime().effect(fn, options);
     addOwnCleanup(this._context, effect);
     // Created while the component is out of the document (code resuming after an `await`): it waits for it to resume
-    if (this._state === 'suspended' && typeof effect !== 'function') {
+    if (this[IS_SUSPENDED]() && typeof effect !== 'function') {
       effect.suspend?.();
     }
 
@@ -445,6 +445,16 @@ export class CustomElement extends HTMLElement {
    */
   public [IS_RENDERED](): boolean {
     return this._state === 'rendered';
+  }
+
+  /**
+   * Tells whether the component is suspended (see `onDisconnect`), so that what it, or one of its host directives,
+   * creates meanwhile waits for it to resume.
+   *
+   * @returns `true` while it is suspended.
+   */
+  public [IS_SUSPENDED](): boolean {
+    return this._state === 'suspended';
   }
 
   /**
