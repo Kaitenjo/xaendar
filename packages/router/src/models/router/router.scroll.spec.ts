@@ -8,7 +8,7 @@ import { withAnnouncer } from '../../features/announcer/announcer.feature';
 import { withPreloads } from '../../features/preloads/preloads.feature';
 import type { RouterFeature } from '../../types/router-feature.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
-import { Router } from './router.model';
+import { RELOADS, Router } from './router.model';
 
 const ORIGIN = location.origin;
 
@@ -124,6 +124,37 @@ describe('Router scroll and announcements', () => {
     expect(scrollIntoView.mock.contexts).toEqual([deep, light]);
     // the browser asked first: it alone sets `:target`
     expect(navigation.scrolls).toEqual([`${ORIGIN}/#bio`, `${ORIGIN}/users/1#top%20section`]);
+  });
+
+  it('goes to the fragment shown again, for a link and `navigate`, adding no entry', async () => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    const router = await start('/users/1');
+    const deep = deepTarget('bio');
+    await router.navigate('#bio');
+    const { hash, matches } = router;
+    const shown = matches();
+    const reloads = router[RELOADS]();
+
+    await navigation.navigate(`${ORIGIN}/users/1#bio`).finished;
+    expect(await router.navigate('#bio')).toBe('done');
+    expect(scrollIntoView.mock.contexts).toEqual([deep, deep, deep]);
+    // the page stays as it is
+    expect(hash()).toBe('bio');
+    expect(matches()).toBe(shown);
+    expect(router[RELOADS]()).toBe(reloads);
+
+    // the top of the page
+    await navigation.navigate(`${ORIGIN}/users/1#`).finished;
+    navigation.scrolls.length = 0;
+    await navigation.navigate(`${ORIGIN}/users/1#`).finished;
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1#`]);
+    expect(navigation.history.map(({ url }) => url.slice(ORIGIN.length))).toEqual(['/users/1', '/users/1#bio', '/users/1#']);
+
+    // without a fragment there is nowhere to go
+    await router.navigate('/users/2');
+    navigation.scrolls.length = 0;
+    await expect(navigation.navigate(`${ORIGIN}/users/2`).finished).rejects.toThrow('Prevented');
+    expect(navigation.scrolls).toEqual([]);
   });
 
   it('gives the focus to the element of a fragment, by hand where the browser did not', async () => {

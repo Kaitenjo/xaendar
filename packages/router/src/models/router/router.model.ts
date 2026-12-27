@@ -1302,9 +1302,9 @@ export class Router {
    * @param options - The query added and its handling, the data of the navigation, whether it replaces the current
    *   history entry and whether it happens even to the current URL.
    * @returns A promise fulfilled with how the navigation ended once it did (`error` for an error page shown,
-   *   `same-url` at once for the page shown, which stops a navigation in progress to another one), rejected with what
-   *   a guard threw, the error of the loading of a route, or after too many redirects, when no `errorComponent` shows
-   *   it.
+   *   `same-url` at once for the URL shown, without a fragment to go to again, which stops a navigation in progress to
+   *   another one), rejected with what a guard threw, the error of the loading of a route, or after too many redirects,
+   *   when no `errorComponent` shows it.
    * @throws {TypeError} Before the router starts.
    */
   public navigate<const Target extends string>(target: RouteTarget<Target>, options: NavigateOptions = {}): Promise<NavigationOutcome> {
@@ -1314,12 +1314,13 @@ export class Router {
     }
 
     const url = this._resolve(target, options, new URL(readsCurrent(target, options) ? this._currentHref() : this._state.get().href));
-    if (!options.force && url.href === this._state.get().href) {
+    const keepScroll = options.scroll === 'preserve';
+    if (!options.force && url.href === this._state.get().href && (keepScroll || !url.href.includes('#'))) {
       this._return();
       return Promise.resolve('same-url');
     }
 
-    const ticket = new Ticket(!!options.force, options.viewTransition, options.scroll === 'preserve');
+    const ticket = new Ticket(!!options.force, options.viewTransition, keepScroll);
     const finished = finishedOf(navigation.navigate(url.href, {
       state: options.data,
       info: ticket,
@@ -1363,7 +1364,8 @@ export class Router {
   protected _return(): void {
     const { href } = this._state.get();
     if (this._overtaken() && this._navigating.get()!.url !== href) {
-      finishedOf(this._navigation!.navigate(href)).catch(ignore);
+      // keeping the scroll, refused with a fragment too
+      finishedOf(this._navigation!.navigate(href, { info: new Ticket(false, undefined, true) })).catch(ignore);
     }
   }
 
@@ -1540,7 +1542,8 @@ export class Router {
 
   /**
    * Intercepts a navigation of the document into the application. It refuses the current URL unless the navigation is
-   * forced, a reload or a move in the history. With guards, it shows the URL at once when they all let it go at once;
+   * forced, a reload or a move in the history, or goes to its fragment again (`#` too, the top of the page): a reader
+   * who scrolled away follows the same link of an index. With guards, it shows the URL at once when they all let it go at once;
    * else it prevents the navigation and issues it again once they let it (a move in the history is guarded while the
    * address bar shows it, then taken back when refused).
    *
@@ -1581,7 +1584,8 @@ export class Router {
     const data = event.destination.getState();
     const ticket = info instanceof Ticket ? info : undefined;
     const force = !!ticket?.force || navigationType === 'reload';
-    if (!force && navigationType !== 'traverse' && url.href === this._state.get().href) {
+    // `url.hash` is empty for `#`
+    if (!force && navigationType !== 'traverse' && url.href === this._state.get().href && (ticket?.keepScroll || !url.href.includes('#'))) {
       event.preventDefault();
       this._stay();
       return;

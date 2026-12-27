@@ -277,7 +277,7 @@ describe('Router', () => {
 
     it('refuses the current URL unless forced, which creates the elements again', async () => {
       const router = await start('/users/1?tab=a#bio');
-      expect(await router.navigate('users/1?tab=a#bio')).toBe('same-url');
+      expect(await router.navigate('users/1?tab=a#bio', { scroll: 'preserve' })).toBe('same-url');
       expect(await router.navigate('/users/1', { query: { tab: 'a' } })).toBe('done');
       expect(router.url()).toBe('/users/1?tab=a');
       expect(await router.navigate('/users/1', { query: { tab: 'a' } })).toBe('same-url');
@@ -395,6 +395,33 @@ describe('Router', () => {
         loaded();
         expect(await outcome).toBe('cancelled');
         expect(router.path()).toBe('/users/1');
+      });
+
+      it('takes the URL back to one with a fragment, not gone to again with `scroll: preserve`', async () => {
+        const router = await start('/users/1#bio', LAZY);
+        const outcome = router.navigate('/slow');
+        expect(await router.navigate('#bio', { scroll: 'preserve' })).toBe('same-url');
+        await flush();
+        expect(entries()).toEqual(['> /users/1#bio', '/slow']);
+        expect(navigation.scrolls).toEqual([]);
+        loaded();
+        expect(await outcome).toBe('cancelled');
+      });
+
+      it('goes to the fragment of the page shown, for `navigate` and a link, as to any page', async () => {
+        const router = await start('/users/1#bio', LAZY);
+        const outcome = router.navigate('/slow');
+        expect(await router.navigate('/users/1#bio', { data: 1 })).toBe('done');
+        expect(await outcome).toBe('cancelled');
+        expect(entries()).toEqual(['/users/1#bio', '/slow', '> /users/1#bio']);
+        expect(router.data()).toBe(1);
+
+        const again = router.navigate('/slow');
+        await navigation.dispatch(`${ORIGIN}/users/1#bio`, { navigationType: 'push', sourceElement: document.createElement('a') }).finished;
+        expect(await again).toBe('cancelled');
+        expect(entries()).toEqual(['/users/1#bio', '/slow', '/users/1#bio', '/slow', '> /users/1#bio']);
+        expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1#bio`, `${ORIGIN}/users/1#bio`]);
+        loaded();
       });
 
       it('takes the URL back when its routes cannot be loaded, once its promise is rejected', async () => {
