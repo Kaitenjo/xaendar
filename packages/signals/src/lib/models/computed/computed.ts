@@ -185,7 +185,7 @@ export class Computed<T = any> {
    * @see Signal algorithms — "Signal.Computed Constructor"
    */
   constructor(cb: (this: Computed<T>) => T, options?: Pick<SignalOptions<T>, 'equals'>) {
-    this.#callback = options?.equals ? { callback: cb, equals: options.equals } : cb;
+    this.#callback = options?.equals ? { callback: cb, equals: options.equals as unknown as ComparedCallback['equals'] } : cb;
     this.#sources = emptySmallSet();
     this.#sinks = emptySmallSet();
     this.#flags = DIRTY;

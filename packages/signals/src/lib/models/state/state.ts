@@ -178,7 +178,7 @@ export class State<T = any> {
     }
 
     const equals = this.#options?.equals;
-    if (!(equals ? equals.call(this, this.#value, newValue) : Object.is(this.#value, newValue))) {
+    if (!(equals ? equals.call(this as unknown as Signal.State<T>, this.#value, newValue) : Object.is(this.#value, newValue))) {
       this.#value = newValue;
       this.#changedAt = ++GLOBAL_STATE.version;
       // A Watcher whose notify throws does not keep the next sinks from being told: its exception is thrown afterwards
@@ -207,7 +207,7 @@ export class State<T = any> {
     if (empty && watched) {
       GLOBAL_STATE.frozen = true;
       try {
-        watched.call(this);
+        watched.call(this as unknown as Signal.State<T>);
       } catch (error) {
         // This log is not present in the TC39 spec, could be removed in next versions
         if (DEV_CODE && isDevMode()) {
@@ -244,7 +244,7 @@ export class State<T = any> {
     if (!smallSetSize(this.#sinks) && unwatched) {
       GLOBAL_STATE.frozen = true;
       try {
-        unwatched.call(this);
+        unwatched.call(this as unknown as Signal.State<T>);
       } catch (error) {
         // This log is not present in the TC39 spec, could be removed in next versions
         if (DEV_CODE && isDevMode()) {

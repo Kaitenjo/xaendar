@@ -133,12 +133,12 @@ export const CORE_API: ApiPackage = {
         {
           name: 'watched',
           group: 'options',
-          signature: 'watched?: () => void'
+          signature: 'watched?: (this: Signal.State<ActualValue>) => void'
         },
         {
           name: 'unwatched',
           group: 'options',
-          signature: 'unwatched?: () => void'
+          signature: 'unwatched?: (this: Signal.State<ActualValue>) => void'
         }
       ],
       usage: [
@@ -182,12 +182,12 @@ export const CORE_API: ApiPackage = {
         {
           name: 'watched',
           group: 'options',
-          signature: 'watched?: () => void'
+          signature: 'watched?: (this: Signal.State<ActualValue>) => void'
         },
         {
           name: 'unwatched',
           group: 'options',
-          signature: 'unwatched?: () => void'
+          signature: 'unwatched?: (this: Signal.State<ActualValue>) => void'
         }
       ],
       usage: [
@@ -1200,12 +1200,12 @@ export const CORE_API: ApiPackage = {
         {
           name: 'watched',
           group: 'properties',
-          signature: 'watched?: (this: Signal.State<ActualValue> | Signal.Computed<ActualValue>) => void'
+          signature: 'watched?: (this: Signal.State<ActualValue>) => void'
         },
         {
           name: 'unwatched',
           group: 'properties',
-          signature: 'unwatched?: (this: Signal.State<ActualValue> | Signal.Computed<ActualValue>) => void'
+          signature: 'unwatched?: (this: Signal.State<ActualValue>) => void'
         }
       ],
       usage: [

@@ -23,12 +23,18 @@ declare global {
        * Creates a new `State` signal.
        *
        * @param initialValue - The initial value of the signal.
-       * @param options - Optional configuration:
+       * @param options - Optional configuration, the functions called with this Signal as `this`:
        *   - `equals` — custom equality function; defaults to `Object.is`.
        *   - `watched`, or `Signal.subtle.watched` — called when the signal gains its first sink.
        *   - `unwatched`, or `Signal.subtle.unwatched` — called when the signal loses its last sink.
        */
-      constructor(value: T, options?: { equals?: (a: T, b: T) => boolean, watched?: () => void, unwatched?: () => void, [subtle.watched]?: () => void, [subtle.unwatched]?: () => void });
+      constructor(value: T, options?: {
+        equals?: (this: State<T>, a: T, b: T) => boolean,
+        watched?: (this: State<T>) => void,
+        unwatched?: (this: State<T>) => void,
+        [subtle.watched]?: (this: State<T>) => void,
+        [subtle.unwatched]?: (this: State<T>) => void
+      });
       /**
        * Returns the current value of the signal, registering this Signal as a
        * source of the innermost `Computed` currently being evaluated (if any).
@@ -75,11 +81,12 @@ declare global {
        * The Signal starts in the dirty state with an uninitialised value, so
        * the callback will be invoked on the first `get()`.
        *
-       * @param computeFn - Pure function evaluated lazily to produce the value.
+       * @param computeFn - Pure function evaluated lazily to produce the value,
+       *   invoked with this Signal as `this`.
        * @param options - Optional configuration:
        *   - `equals` — custom equality function; defaults to `Object.is`.
        */
-      constructor(computeFn: () => T, options?: { equals?: (a: T, b: T) => boolean, watched?: () => void, unwatched?: () => void });
+      constructor(computeFn: (this: Computed<T>) => T, options?: { equals?: (this: Computed<T>, a: T, b: T) => boolean });
       /**
        * Returns the current value of this Signal, re-evaluating the callback if
        * the cached value may be stale.
@@ -177,7 +184,7 @@ declare global {
          * first time a watched dependency changes after each `watch` call. No
          * Signals may be read or written inside this callback.
          */
-        constructor(notify: () => void);
+        constructor(notify: (this: Watcher) => void);
         /**
          * Adds the given Signals to the watched set and transitions the Watcher to
          * the watching state.

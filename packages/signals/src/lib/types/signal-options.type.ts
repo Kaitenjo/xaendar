@@ -1,6 +1,4 @@
-import { Computed } from '../models/computed/computed';
-import { State } from '../models/state/state';
-import { SignalEqual } from './signal-equal.type';
+import type { SignalEqual } from './signal-equal.type';
 
 /**
  * Configuration options for creating a `State` or `Computed` signal.
@@ -14,11 +12,12 @@ export type SignalOptions<T> = {
    */
   equals?: SignalEqual<T>;
   /**
-   * Callback called when isWatched becomes true, if it was previously false
+   * Callback called when isWatched becomes true, if it was previously false, with the `State` as `this`: a `Computed`
+   * has no such option.
    */
-  watched?: (this: State<T> | Computed<T>) => void;
+  watched?: (this: Signal.State<T>) => void;
   /**
-   * Callback called whenever isWatched becomes false, if it was previously true
+   * Callback called whenever isWatched becomes false, if it was previously true, with the `State` as `this`.
    */
-  unwatched?: (this: State<T> | Computed<T>) => void;
+  unwatched?: (this: Signal.State<T>) => void;
 }

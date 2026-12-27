@@ -124,7 +124,7 @@ function readKey<Value>(key: unknown, node: Signal.State<Value>, host: EventHost
 function change(model: ModelGetter, value: unknown): void {
   const node = model(NODE);
   const { name, event, equals } = model[MODEL_CHANGE];
-  if (equals.call(node as unknown as ThisParameterType<typeof equals>, untracked(() => node.get()), value)) {
+  if (equals.call(node, untracked(() => node.get()), value)) {
     return;
   }
 

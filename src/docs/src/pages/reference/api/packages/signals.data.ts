@@ -35,8 +35,8 @@ export const SIGNALS_API: ApiPackage = {
       signature: [
         'type SignalOptions<T> = {',
         '  equals?: SignalEqual<T>;',
-        '  watched?: (this: Signal.State<T> | Signal.Computed<T>) => void;',
-        '  unwatched?: (this: Signal.State<T> | Signal.Computed<T>) => void;',
+        '  watched?: (this: Signal.State<T>) => void;',
+        '  unwatched?: (this: Signal.State<T>) => void;',
         '};'
       ].join('\n'),
       members: [
@@ -48,12 +48,12 @@ export const SIGNALS_API: ApiPackage = {
         {
           name: 'watched',
           group: 'options',
-          signature: 'watched?: (this: Signal.State<T> | Signal.Computed<T>) => void'
+          signature: 'watched?: (this: Signal.State<T>) => void'
         },
         {
           name: 'unwatched',
           group: 'options',
-          signature: 'unwatched?: (this: Signal.State<T> | Signal.Computed<T>) => void'
+          signature: 'unwatched?: (this: Signal.State<T>) => void'
         }
       ],
       usage: [

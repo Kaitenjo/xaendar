@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals",
+    "reactivity",
+    "core"
+  ],
+  "en": "TypeScript knows the `this` of the functions given to a signal, an input or a model, and to a watcher: `watched` can start a timer or a listener writing the signal with `this.set()`, and the function given to `new Signal.subtle.Watcher()` can schedule `this.getPending()` and `this.watch()`. They needed a cast.",
+  "it": "TypeScript conosce il `this` delle funzioni passate a un signal, a un input o a un model, e a un watcher: `watched` può avviare un timer o un listener che scrive il signal con `this.set()`, e la funzione passata a `new Signal.subtle.Watcher()` può programmare `this.getPending()` e `this.watch()`. Prima serviva un cast."
+}

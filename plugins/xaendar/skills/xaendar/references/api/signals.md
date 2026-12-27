@@ -187,10 +187,10 @@ Installs the global Signal polyfill. It must run before @xaendar/core is loaded:
 ### SignalOptions (type)
 
 ```ts
-{ equals?: SignalEqual<T>; watched?: () => void; unwatched?: () => void }
+{ equals?: SignalEqual<T>; watched?: (this: Signal.State<T>) => void; unwatched?: (this: Signal.State<T>) => void }
 ```
 
-The options of signal() and of Signal.State. computed() only uses equals.
+The options of signal() and of Signal.State. computed() only uses equals. Each function is called with the `Signal.State` (`equals` of a computed: the `Signal.Computed`) as `this`, given to a method, not to an arrow function.
 
 ### SignalEqual, ExtractSignalType (type)
 

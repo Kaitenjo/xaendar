@@ -45,10 +45,10 @@ type SignalOptions<T> = {
   /**
    * Called when the signal gets its first reader.
    */
-  watched?: (this: Signal.State<T> | Signal.Computed<T>) => void;
+  watched?: (this: Signal.State<T>) => void;
   /**
    * Called when the signal loses its last reader.
    */
-  unwatched?: (this: Signal.State<T> | Signal.Computed<T>) => void;
+  unwatched?: (this: Signal.State<T>) => void;
 };`
 };

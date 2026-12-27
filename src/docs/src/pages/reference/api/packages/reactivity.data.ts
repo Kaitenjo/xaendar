@@ -31,13 +31,13 @@ export const REACTIVITY_API: ApiPackage = {
         {
           name: 'watched',
           group: 'options',
-          signature: 'watched?: (this: Signal.State<T> | Signal.Computed<T>) => void',
+          signature: 'watched?: (this: Signal.State<T>) => void',
           snippets: [SIGNAL_WATCHED]
         },
         {
           name: 'unwatched',
           group: 'options',
-          signature: 'unwatched?: (this: Signal.State<T> | Signal.Computed<T>) => void'
+          signature: 'unwatched?: (this: Signal.State<T>) => void'
         }
       ],
       usage: [
