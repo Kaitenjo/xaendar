@@ -35,7 +35,7 @@ export const COMPUTED_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.
  * @param options - Configuration options for the underlying signal: only `equals`.
  * @returns A {@link Computed} instance.
  */
-export function computed<Value = unknown>(value: (this: Signal.Computed<Value>) => Value, options?: Pick<SignalOptions<Value>, 'equals'>): Computed<Value> {
+export function computed<Value = unknown>(value: (this: Signal.Computed<Value>) => Value, options?: NoInfer<Pick<SignalOptions<Value>, 'equals'>>): Computed<Value> {
   // The getter keeps its node in its closure, and gives it when called with its key (see `signal`)
   const node = new Signal.Computed(value, options);
   return Object.setPrototypeOf((key?: unknown) => key === undefined || key !== NODE ? node.get() : node, COMPUTED_PROTOTYPE);

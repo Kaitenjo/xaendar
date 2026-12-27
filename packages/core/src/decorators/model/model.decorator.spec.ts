@@ -1,3 +1,4 @@
+import type { SignalEqual } from '@xaendar/signals';
 import type { AccessorDecorator, Function } from '@xaendar/types';
 import { describe, expect, it, vi } from 'vitest';
 import { INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, INTERNAL_REQUIRED_INPUTS } from '../../costants';
@@ -209,6 +210,7 @@ describe('types of @Model', () => {
       const aliased: DecoratorOf<Aliased<ModelSignal<boolean>, 'on'>> = Model(false, { alias: 'on' });
       const required: DecoratorOf<Aliased<ModelSignal<string>, 'name'>> = Model.required({ alias: 'name' });
       const options: DecoratorOf<ModelSignal<number>> = Model(0, { equals: Object.is, event: { bubbles: true } });
+      const compared: DecoratorOf<ModelSignal<number>> = Model(1, { equals: Object.is as SignalEqual<number> });
       // @ts-expect-error a model is not a plain input
       const input: DecoratorOf<InputSignal<number>> = Model(0);
       // @ts-expect-error the type of the accessor does not declare the alias
@@ -217,7 +219,7 @@ describe('types of @Model', () => {
       const missingRequired: DecoratorOf<Aliased<ModelSignal<string>, 'one'>> = Model.required();
       // @ts-expect-error a model has no transform
       const transformed: DecoratorOf<ModelSignal<number>> = Model(0, { transform: (value: string) => Number(value) });
-      return [plain, aliased, required, options, input, undeclared, missingRequired, transformed];
+      return [plain, aliased, required, options, compared, input, undeclared, missingRequired, transformed];
     };
 
     expect(check).toBeTypeOf('function');

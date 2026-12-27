@@ -21,4 +21,15 @@ describe('the types of the options of a signal', () => {
     expectTypeOf<ThisParameterType<NonNullable<ComputedOptions['equals']>>>().toEqualTypeOf<Signal.Computed<number>>();
     expectTypeOf<ThisParameterType<Notify>>().toEqualTypeOf<InstanceType<typeof Signal.subtle.Watcher>>();
   });
+
+  it('leave the type of the value to the value, whatever equals compares', () => {
+    const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.01;
+
+    expectTypeOf((options: { equals: typeof near }) => new Signal.State(1, options)).returns.toEqualTypeOf<Signal.State<number>>();
+    expectTypeOf(() => new Signal.State(false, { equals: Object.is })).returns.toEqualTypeOf<Signal.State<boolean>>();
+    expectTypeOf(() => new Signal.Computed(() => 1, { equals: near })).returns.toEqualTypeOf<Signal.Computed<number>>();
+    // Options with a type of their own, or a function reading its `this`, name the type of the value too
+    expectTypeOf((options: SignalOptions<number>) => new Signal.State(1, options)).returns.toEqualTypeOf<Signal.State<number>>();
+    expectTypeOf(() => new Signal.State(1, { watched() { queueMicrotask(() => this.set(2)); } })).returns.toEqualTypeOf<Signal.State<number>>();
+  });
 });

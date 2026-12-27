@@ -20,13 +20,13 @@ declare global {
        *   - `watched`, or `Signal.subtle.watched` — called when the signal gains its first sink.
        *   - `unwatched`, or `Signal.subtle.unwatched` — called when the signal loses its last sink.
        */
-      constructor(value: T, options?: {
+      constructor(value: T, options?: NoInfer<{
         equals?: (this: State<T>, a: T, b: T) => boolean,
         watched?: (this: State<T>) => void,
         unwatched?: (this: State<T>) => void,
         [subtle.watched]?: (this: State<T>) => void,
         [subtle.unwatched]?: (this: State<T>) => void
-      });
+      }>);
       /**
        * Returns the current value of the signal, registering this Signal as a
        * source of the innermost `Computed` currently being evaluated (if any).
@@ -78,7 +78,7 @@ declare global {
        * @param options - Optional configuration:
        *   - `equals` — custom equality function; defaults to `Object.is`.
        */
-      constructor(computeFn: (this: Computed<T>) => T, options?: { equals?: (this: Computed<T>, a: T, b: T) => boolean });
+      constructor(computeFn: (this: Computed<T>) => T, options?: NoInfer<{ equals?: (this: Computed<T>, a: T, b: T) => boolean }>);
       /**
        * Returns the current value of this Signal, re-evaluating the callback if
        * the cached value may be stale.

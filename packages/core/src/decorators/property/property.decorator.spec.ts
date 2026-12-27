@@ -1,3 +1,4 @@
+import type { SignalOptions } from '@xaendar/signals';
 import type { AccessorDecorator, Function } from '@xaendar/types';
 import { describe, expect, it, vi } from 'vitest';
 import { INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_REQUIRED_INPUTS } from '../../costants';
@@ -349,6 +350,8 @@ describe('types of @Property', () => {
       const aliased: DecoratorOf<Aliased<InputSignal<string>, 'user-id'>> = Property('', { alias: 'user-id' });
       const transformed: DecoratorOf<Aliased<InputSignal<number, string>, 'size'>> = Property(0, { alias: 'size', transform: (value: string) => Number(value) });
       const required: DecoratorOf<Aliased<InputSignal<string>, 'name'>> = Property.required({ alias: 'name' });
+      const compared: DecoratorOf<InputSignal<number>> = Property(1, {} as SignalOptions<number>);
+      const watched: DecoratorOf<InputSignal<number>> = Property(1, { watched() { queueMicrotask(() => this.set(2)); } });
       // @ts-expect-error the type of the accessor does not declare the alias
       const undeclared: DecoratorOf<InputSignal<string>> = Property('', { alias: 'other' });
       // @ts-expect-error the type of the accessor declares another alias
@@ -359,7 +362,7 @@ describe('types of @Property', () => {
       const missingRequired: DecoratorOf<Aliased<InputSignal<string>, 'one'>> = Property.required();
       // @ts-expect-error the type of the accessor does not declare the type the transform takes
       const untransformed: DecoratorOf<InputSignal<number>> = Property(0, { transform: (value: string) => Number(value) });
-      return [aliased, transformed, required, undeclared, different, missing, missingRequired, untransformed];
+      return [aliased, transformed, required, compared, watched, undeclared, different, missing, missingRequired, untransformed];
     };
 
     expect(check).toBeTypeOf('function');

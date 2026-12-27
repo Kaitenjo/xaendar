@@ -71,12 +71,15 @@ const SIGNAL_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.prototype
  * so that reading the signal costs nothing more; any other argument reads the value, as a function ignoring its
  * arguments does (`items.map(count)`). Do not give the getter properties of its own.
  *
+ * The options are in `NoInfer`, as the ones of every function creating a signal: `T` comes from the value alone, else
+ * the options of a `SignalOptions<number>`, or a `watched` reading its `this`, would make `signal(1, options)` a signal of `1`.
+ *
  * @template T - The type of the stored value. Defaults to `unknown`.
  * @param value - The initial value of the signal.
  * @param options - Configuration options for the signal.
  * @returns A {@link SignalType} instance.
  */
-export function signal<T = unknown>(value: T, options?: SignalOptions<T>): SignalType<T> {
+export function signal<T = unknown>(value: T, options?: NoInfer<SignalOptions<T>>): SignalType<T> {
   const node = new Signal.State(value, stateOptions(options));
   return Object.setPrototypeOf((key?: unknown) => key === undefined || key !== NODE ? node.get() : node, SIGNAL_PROTOTYPE);
 }

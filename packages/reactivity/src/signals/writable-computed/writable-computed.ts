@@ -128,7 +128,7 @@ type WritableNode = InstanceType<ReturnType<typeof defineWritableClass>>;
  * @param options - The `equals` the readers are told of a new value with.
  * @returns A {@link WritableComputed} instance.
  */
-export function writableComputed<Value = unknown>(callback: (this: Signal.Computed<Value>, previous: Value | undefined) => Value, options?: Pick<SignalOptions<Value>, 'equals'>): WritableComputed<Value> {
+export function writableComputed<Value = unknown>(callback: (this: Signal.Computed<Value>, previous: Value | undefined) => Value, options?: NoInfer<Pick<SignalOptions<Value>, 'equals'>>): WritableComputed<Value> {
   WritableClass ??= defineWritableClass();
   // The getter keeps its node in its closure, and gives it when called with its key (see `signal`)
   const node = new WritableClass(callback as WritableNode['callback'], options as Pick<SignalOptions<unknown>, 'equals'> | undefined);

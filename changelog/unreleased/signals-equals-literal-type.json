@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "`new Signal.State(1, { equals })` holds a `number` for TypeScript, no longer a signal of type `1` to which no other value could be given: the same for a boolean or a string.",
+  "it": "`new Signal.State(1, { equals })` contiene un `number` per TypeScript, non più un signal di tipo `1` a cui non si poteva assegnare nessun altro valore: lo stesso per un booleano o una stringa."
+}
