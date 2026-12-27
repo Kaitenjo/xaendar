@@ -166,6 +166,11 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** When rows render, a row writes the signal the items read (adding or replacing an item from a child component or a directive's onInit), and every render changes them again: the @for renders again after each write, and stops after 16 renders.
 - **Fix:** Compute the items in the component, before the @for renders them: a row should not write the list it belongs to. Without track, an item written again as another object is a new row, rendered again: track a key it keeps, as in track item.id.
 
+### `Error: A @render rendered 16 times in a row: its content keeps changing its template or its arguments`
+
+- **Cause:** When the content of a @render renders, it writes a signal the expression giving the template, or an argument, reads (an input set by a child component, a directive's onInit), and every render changes it again: the @render stops after 16 renders.
+- **Fix:** Compute the template and the arguments in the component, before the @render: its content should not write what they read.
+
 ### `Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one`
 
 - **Cause:** A branch of the @await changes, while it renders, the params of the resources it waits for (an input set by a child component, a directive's onInit), selecting another branch, whose render changes them again: the block stops after 16 renders.

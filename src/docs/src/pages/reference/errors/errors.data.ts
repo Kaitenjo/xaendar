@@ -1260,6 +1260,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'Error: A @render rendered 16 times in a row: its content keeps changing its template or its arguments',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'Runtime',
     message: 'Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one',
     page: 'templates/await'
   },

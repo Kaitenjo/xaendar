@@ -1,6 +1,6 @@
 import type { _Effect as Effect } from '@xaendar/reactivity';
 import { untracked } from '@xaendar/reactivity';
-import { _SSR_MARKERS, BRANCH, COMPONENT, CONTENT, HEADER, LAYOUT, PARENT, POSITION } from '../../costants';
+import { _SSR_MARKERS, BRANCH, COMPONENT, CONTENT, HEADER, LAYOUT, MAX_BLOCK_RENDERS, PARENT, POSITION } from '../../costants';
 import { _bindSite } from '../../signals/binding/binding';
 import type { _BoundTemplate } from '../../types/bound-template.type';
 import type { _Context } from '../../types/context.type';
@@ -11,6 +11,7 @@ import type { RenderTemplateRefConfig } from '../../types/render-template-ref-co
 import type { _Template } from '../../types/template.type';
 import { openBlock, takeOpenedBlock } from '../branch/branch.util';
 import { _declare, blockParent, clear, containerSlot, endBlockRender, getNodeStrategy, holdInstance, refresh, startBlockRender, update } from '../context/context.util';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _let } from '../let/let.util';
 
 /**
@@ -78,33 +79,23 @@ export function _renderTemplate(parentNode: Element, parentContext: _Context, re
 /**
  * Computes the arguments of a `@render`, then renders its instance, or updates it: the callback of the binding of
  * {@link _renderTemplate}, shared by every `@render` calling a template by name, which the compiler names in the
- * binding. Only the arguments are tracked. The instance, and where it renders until it does, live in the container of
- * the `@render` (see `CONTAINER_SLOTS`).
+ * binding. Only the arguments are tracked, read again once the instance changed (see {@link readArguments}). The
+ * instance, and where it renders until it does, live in the container of the `@render` (see `CONTAINER_SLOTS`).
  *
  * @param context - The context rendering the instance.
  * @param parentNode - The element the instance is rendered into, read by the first run alone.
  * @param config - The `@render`.
+ * @throws When the content keeps changing the arguments (see `MAX_BLOCK_RENDERS`).
  */
 export function _runRender(context: _Context, parentNode: Element | undefined, config: RenderTemplateConfig): void {
-  const { args, template } = config;
+  const { args } = config;
   const container = containerSlot(context, config.container);
-  const values = args ? args.call(context[COMPONENT], context) : NO_ARGUMENTS;
-
+  let values = readArguments(context, args);
   // The signals read while rendering or refreshing the instance are not dependencies of the arguments
-  untracked(() => {
-    const instance = context[container + CONTENT] as _Context | undefined;
-    if (instance) {
-      updateInstance(instance, template.parameters, values);
-      return;
-    }
-
-    const nodeStrategy = getNodeStrategy(context);
-    // The first run passes over the `<!---->` the server wrote before the instance, if any
-    nodeStrategy.separator(parentNode!, !!config.separated);
-    renderInstance(context, container, parentNode!, template, findDeclaringScope(context, config.depth), values, nodeStrategy);
-    // Rendered once: the container does not hold the node after it, which may be of another row of a @for
-    context[container + POSITION] = null;
-  });
+  for (let renders = 1; untracked(() => showTemplate(context, container, parentNode, config, values)); renders++) {
+    assertSettles(renders);
+    values = readArguments(context, args, values);
+  }
 }
 
 /**
@@ -134,30 +125,21 @@ export function _renderTemplateRef(parentNode: HTMLElement, parentContext: _Cont
  * @param context - The context rendering the instance.
  * @param _target - Unused: the `@render` keeps its state in its container.
  * @param config - The `@render`.
+ * @throws When the content keeps changing the template or the arguments (see `MAX_BLOCK_RENDERS`).
  */
 export function _runRenderRef(context: _Context, _target: unknown, config: RenderTemplateRefConfig): void {
   const { args, ref } = config;
   const component = context[COMPONENT];
   const container = containerSlot(context, config.container);
-  const bound = ref.call(component, context) ?? null;
-  const values = args ? args.call(component, context) : NO_ARGUMENTS;
-
+  let bound = ref.call(component, context) ?? null;
+  let values = readArguments(context, args);
   // The signals read while rendering or refreshing the instance are not dependencies of the template, nor of the arguments
-  untracked(() => {
-    const rendered = context[container + BRANCH];
-    const parentNode = blockParent(context[container + POSITION] as Node) as HTMLElement;
-    const nodeStrategy = getNodeStrategy(context);
-    if (rendered === -1) {
-      const block = takeOpenedBlock();
-      replaceInstance(context, container, parentNode, bound, values, nodeStrategy.adopt(parentNode, block, ''));
-      nodeStrategy.close(parentNode, block);
-    } else if (rendered !== bound) {
-      replaceInstance(context, container, parentNode, bound, values, nodeStrategy);
-    } else if (context[container + CONTENT]) {
-      // An instance is there only for a template
-      updateInstance(context[container + CONTENT] as _Context, bound!.template.parameters, values);
-    }
-  });
+  for (let renders = 1; untracked(() => showInstance(context, container, bound, values)); renders++) {
+    assertSettles(renders);
+    const again = ref.call(component, context) ?? null;
+    values = readArguments(context, args, again === bound ? values : undefined);
+    bound = again;
+  }
 }
 
 /**
@@ -188,6 +170,46 @@ export function _templateRef<Template>(context: _Context, depth: number, templat
 }
 
 /**
+ * Computes the arguments of a `@render`, tracked. They are read again after each render or refresh of the instance,
+ * whose content may write what they read (an input of its component, an `onInit`): the effect running is not notified of
+ * a write made during its own run.
+ *
+ * An argument built at each read (an object literal) differs then from the one the instance has though nothing changed:
+ * it differs from the one of another read as well, and the instance keeps its own, so that a component given it does not
+ * take it for another value.
+ *
+ * @param context - The context rendering the instance.
+ * @param args - The function computing the arguments, `undefined` for a `@render` passing none.
+ * @param shown - The arguments the instance has, when they are read again.
+ * @returns The arguments.
+ */
+function readArguments(context: _Context, args: RenderTemplateConfig['args'], shown?: readonly unknown[]): readonly unknown[] {
+  if (!args) {
+    return NO_ARGUMENTS;
+  }
+
+  const values = args.call(context[COMPONENT], context);
+  if (!shown || values.every((value, i) => Object.is(value, shown[i]))) {
+    return values;
+  }
+
+  const other = untracked(() => args.call(context[COMPONENT], context));
+  return values.map((value, i) => Object.is(value, other[i]) ? value : shown[i]);
+}
+
+/**
+ * Tells that the content of a `@render` changes what the `@render` reads at each render, instead of rendering forever.
+ *
+ * @param renders - How many times in a row the instance was rendered or refreshed, in one run of the effect.
+ * @throws At the last render allowed (see `MAX_BLOCK_RENDERS`).
+ */
+function assertSettles(renders: number): void {
+  if (renders === MAX_BLOCK_RENDERS) {
+    throw new Error(DEV_MODE ? `A @render rendered ${MAX_BLOCK_RENDERS} times in a row: its content keeps changing its template or its arguments` : '@render: endless renders');
+  }
+}
+
+/**
  * Finds the scope declaring a template, `depth` scopes up the chain of a context.
  *
  * @param context - The context.
@@ -204,8 +226,65 @@ function findDeclaringScope(context: _Context, depth: number | undefined): _Cont
 }
 
 /**
+ * Shows the template a `@render` calls by name: its instance is rendered by the first run, updated by the others.
+ *
+ * @param context - The context rendering the instance.
+ * @param container - The first slot of the container of the `@render`.
+ * @param parentNode - The element the instance is rendered into, read by the first run alone.
+ * @param config - The `@render`.
+ * @param values - The values of the arguments.
+ * @returns `true` when the instance was rendered or refreshed.
+ */
+function showTemplate(context: _Context, container: number, parentNode: Element | undefined, { template, depth, separated }: RenderTemplateConfig, values: readonly unknown[]): boolean {
+  const instance = context[container + CONTENT] as _Context | undefined;
+  if (instance) {
+    return updateInstance(instance, template.parameters, values);
+  }
+
+  const nodeStrategy = getNodeStrategy(context);
+  // The first run passes over the `<!---->` the server wrote before the instance, if any
+  nodeStrategy.separator(parentNode!, !!separated);
+  renderInstance(context, container, parentNode!, template, findDeclaringScope(context, depth), values, nodeStrategy);
+  // Rendered once: the container does not hold the node after it, which may be of another row of a @for
+  context[container + POSITION] = null;
+  return true;
+}
+
+/**
+ * Shows the template a `@render` calling an expression gives: its instance is updated when it is the one rendered
+ * already, replaced otherwise. The first render, run synchronously by {@link _renderTemplateRef}, gets its nodes with
+ * the strategy of the context: in a hydration, it adopts the ones of the server.
+ *
+ * @param context - The context rendering the instance.
+ * @param container - The first slot of the container of the `@render`.
+ * @param bound - The template, `null` to render none.
+ * @param values - The values of the arguments.
+ * @returns `true` when an instance was rendered, refreshed or destroyed.
+ */
+function showInstance(context: _Context, container: number, bound: _BoundTemplate<_Template> | null, values: readonly unknown[]): boolean {
+  const rendered = context[container + BRANCH];
+  if (rendered === bound) {
+    // An instance is there only for a template
+    return !!bound && updateInstance(context[container + CONTENT] as _Context, bound.template.parameters, values);
+  }
+
+  const parentNode = blockParent(context[container + POSITION] as Node) as HTMLElement;
+  const nodeStrategy = getNodeStrategy(context);
+  if (rendered === -1) {
+    const block = takeOpenedBlock();
+    replaceInstance(context, container, parentNode, bound, values, nodeStrategy.adopt(parentNode, block, ''));
+    nodeStrategy.close(parentNode, block);
+  } else {
+    replaceInstance(context, container, parentNode, bound, values, nodeStrategy);
+  }
+
+  return true;
+}
+
+/**
  * Renders the template a `@render` calling an expression gives in place of the previous one: its instance, if any, is
- * destroyed, and the new template, if any, is rendered, its content reading the scope declaring it.
+ * destroyed, and the new template, if any, is rendered, its content reading the scope declaring it. When its render
+ * throws, the `@render` shows none, and its next run renders it again.
  *
  * @param context - The context rendering the instance.
  * @param container - The first slot of the container of the `@render`.
@@ -220,10 +299,12 @@ function replaceInstance(context: _Context, container: number, parentNode: Eleme
     clear(previous);
   }
 
-  context[container + BRANCH] = bound;
+  // The template is the one shown only once rendered
+  context[container + BRANCH] = null;
   context[container + CONTENT] = null;
   if (bound) {
     const instance = renderInstance(context, container, parentNode, bound.template, bound.context, values, nodeStrategy);
+    context[container + BRANCH] = bound;
     // A refresh of the declaring scope reaches the instance through its containers only when it holds the rendering
     // one: a template given by another component (as content or as an input) is held by its declaring scope instead
     if (!isWithin(context, bound.context)) {
@@ -295,9 +376,10 @@ function isWithin(scope: _Context, ancestor: _Context): boolean {
  * @param values - The values of the arguments, one for each parameter passed. The ones past the parameters are left
  *   out, as the first render does: the slots after the parameters hold the variables and nodes of the instance (a
  *   template given as a value may declare fewer parameters than the `@render` passes arguments, as a function does).
+ * @returns `true` when a parameter changed.
  * @throws The first error thrown by a default value, once the instance is refreshed.
  */
-function updateInstance(instance: _Context, parameters: readonly number[], values: readonly unknown[]): void {
+function updateInstance(instance: _Context, parameters: readonly number[], values: readonly unknown[]): boolean {
   let changed: number[] | null = null;
   let failure: { error: unknown } | null = null;
   const { sites, bindings } = instance[LAYOUT];
@@ -332,6 +414,8 @@ function updateInstance(instance: _Context, parameters: readonly number[], value
   if (failure) {
     throw failure.error;
   }
+
+  return changed !== null;
 }
 
 /**

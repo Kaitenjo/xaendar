@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, CONTAINER_SLOTS, HEADER, LAYOUT, PARENT } from '../../costants';
+import { CLEANUP, CONTAINER_SLOTS, HEADER, LAYOUT, MAX_BLOCK_RENDERS, PARENT } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { LetBinding } from '../../types/let-binding.type';
 import type { RenderTemplateConfig } from '../../types/render-template-config.type';
@@ -12,6 +12,12 @@ await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
   loadSignals();
 });
+
+// `DEV_MODE` read through a getter, so that a spec checks the short message of a build for production
+const devMode = vi.hoisted(() => ({ value: true }));
+vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
+  return devMode.value;
+} }));
 
 const { _read, _scope, forEachChild, clear, mountNode, refresh, update } = await import('../context/context.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
@@ -400,9 +406,93 @@ describe('_renderTemplate', () => {
     const scopes = new Map([[first, 'first'], [second, 'second']]);
     expect(firstParent.innerHTML).toBe('<span>a 1</span>');
     expect(secondParent.innerHTML).toBe('<span>c 1</span>');
-    expect(args.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'second', 'second']);
+    expect(args.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'first', 'second', 'second', 'second', 'second']);
     expect(render).toHaveBeenCalledTimes(2);
     expect(render.mock.calls.map(call => call[1] === declarationContext)).toEqual([true, true]);
+  });
+});
+
+describe('a @render whose content writes what it reads', () => {
+  /**
+   * Creates a template writing its parameter into an `<i>`, and calling `write` with it at each render and refresh, as an
+   * `onInit` or the input of a component does.
+   */
+  const writing = (write: (label: unknown) => void): _Template => ({
+    render: (parentNode, parentContext, referenceNode, [label]) => {
+      const context = _scope(parentContext, ROW_LAYOUT);
+      context[HEADER] = label;
+      const node = document.createElement('i');
+      mountNode(node, parentNode, context, referenceNode, HEADER + 2);
+      _bindEffect(context, () => {
+        node.textContent = String(context[HEADER]);
+        write(context[HEADER]);
+      }, undefined, undefined, undefined, [LABEL]);
+      return context;
+    },
+    parameters: [LABEL]
+  });
+
+  /**
+   * Renders a template through each kind of `@render`, with the argument given.
+   */
+  const kinds: Array<[string, (parent: HTMLElement, template: _Template, arg: () => unknown) => void]> = [
+    ['calling it by name', (parent, template, arg) => _renderTemplate(parent, _scope(null, HOLDER), null, { template, args: () => [arg()] })],
+    ['of an expression', (parent, template, arg) => {
+      const scope = _scope(null, HOLDER);
+      _renderTemplateRef(parent, scope, null, { ref: () => _templateRef(scope, 0, template), args: () => [arg()], last: true });
+    }]
+  ];
+
+  it.each(kinds)('gives the instance the arguments its render, or its refresh, changed: a @render %s', async (_case, render) => {
+    const count = signal(0);
+    const parent = document.createElement('div');
+    render(parent, writing(label => label === 0 ? count.set(1) : label === 5 && count.set(6)), () => count());
+    expect(parent.innerHTML).toBe('<i>1</i>');
+
+    count.set(5);
+    await flush();
+    expect(parent.innerHTML).toBe('<i>6</i>');
+
+    count.set(7);
+    await flush();
+    expect(parent.innerHTML).toBe('<i>7</i>');
+  });
+
+  it.each(kinds)('gives the instance once an argument built at each read: a @render %s', async (_case, render) => {
+    const count = signal(0);
+    const given = vi.fn();
+    render(document.createElement('div'), writing(given), () => ({ count: count() }));
+    expect(given.mock.calls).toEqual([[{ count: 0 }]]);
+
+    count.set(1);
+    await flush();
+    expect(given.mock.calls).toEqual([[{ count: 0 }], [{ count: 1 }]]);
+  });
+
+  it.each(kinds)('throws once the content keeps changing the arguments, with a short message in a build for production: a @render %s', (_case, render) => {
+    const count = signal(0);
+    expect(() => render(document.createElement('div'), writing(label => count.set(Number(label) + 1)), () => count()))
+      .toThrow(`A @render rendered ${MAX_BLOCK_RENDERS} times in a row: its content keeps changing its template or its arguments`);
+
+    devMode.value = false;
+    try {
+      expect(() => render(document.createElement('div'), writing(label => count.set(Number(label) + 1)), () => count())).toThrow(new Error('@render: endless renders'));
+    } finally {
+      devMode.value = true;
+    }
+  });
+
+  it('renders the template its content chooses, with its own arguments', async () => {
+    const scope = _scope(null, HOLDER);
+    const shown = signal('a');
+    const templates: Record<string, _Template> = { a: writing(() => shown.set('b')), b: writing(() => undefined) };
+    const parent = document.createElement('div');
+    _renderTemplateRef(parent, _scope(null, HOLDER), null, { ref: () => _templateRef(scope, 0, templates[shown()]), args: () => [shown()], last: true });
+    expect(parent.innerHTML).toBe('<i>b</i>');
+
+    shown.set('a');
+    await flush();
+    expect(parent.innerHTML).toBe('<i>b</i>');
   });
 });
 
@@ -662,6 +752,28 @@ describe('_renderTemplateRef', () => {
     update(rowContext, HEADER, 'ok');
     refresh(rowContext, [0]);
     expect(parent.innerHTML).toBe('<span>a 1</span>');
+  });
+
+  it('renders again a template whose render threw, at the next change of what the @render reads', () => {
+    const declarationContext = _scope(null, HOLDER);
+    const { render, template } = createTemplate();
+    const rowContext = createRow(declarationContext, null);
+    const parent = document.createElement('div');
+    _renderTemplateRef(parent, rowContext, null, { ref: scope => scope[HEADER] ? _templateRef(declarationContext, 0, template) : null, args: scope => [scope[HEADER], 1], reads: [0], last: true });
+    render.mockImplementationOnce(() => {
+      throw new Error('broken');
+    });
+    // The error of the refresh is reported in a microtask
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(() => undefined);
+    update(rowContext, HEADER, 'a');
+    refresh(rowContext, [0]);
+    expect(queue).toHaveBeenCalledOnce();
+    queue.mockRestore();
+    expect(parent.innerHTML).toBe('');
+
+    update(rowContext, HEADER, 'b');
+    refresh(rowContext, [0]);
+    expect(parent.innerHTML).toBe('<span>b 1</span>');
   });
 
   it('clears an instance whose first render throws halfway, then throws its error', () => {
