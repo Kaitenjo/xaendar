@@ -1,0 +1,102 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { Registry } from './testing/npm.ts';
+import { createRepository, removeRepositories, type ScriptResult } from './testing/release-repository.ts';
+
+afterEach(removeRepositories);
+
+/**
+ * The packages built, each with the ones of the release it depends on: `core` as a peer.
+ */
+const PACKAGES = {
+  common: {},
+  core: { dependencies: { '@xaendar/common': '1.6.0', '@xaendar/types': '1.6.0' } },
+  forms: { peerDependencies: { '@xaendar/core': '1.6.0' } },
+  types: {}
+};
+
+/**
+ * Publishes {@link PACKAGES} at the version 1.6.0.
+ *
+ * @param registry - What the registry holds, and how it fails.
+ * @param env - The variables of the environment.
+ * @returns What the script printed, and the commands of npm it ran.
+ */
+function publish(registry: Partial<Registry> = {}, env: Record<string, string> = {}): ScriptResult & { commands: string[] } {
+  const { read, run } = createRepository({
+    'registry.json': JSON.stringify(registry),
+    'dist/@xaendar/vscode-client/package.json': '{ "name": "@xaendar/vscode-client", "version": "1.6.0" }',
+    ...Object.fromEntries(Object.entries(PACKAGES).map(([name, dependencies]) => [`dist/@xaendar/${name}/package.json`, JSON.stringify({ name: `@xaendar/${name}`, version: '1.6.0', ...dependencies })]))
+  });
+  // The tests may run in a workflow themselves
+  const result = run('publish.ts', [], { PUBLISH_PAUSE: '1', ACTIONS_ID_TOKEN_REQUEST_URL: '', ...env });
+  return { ...result, commands: (JSON.parse(read('registry.json')) as Registry).commands };
+}
+
+/**
+ * Keeps the packages a command names, in order.
+ *
+ * @param commands - The commands run.
+ * @param command - The command.
+ * @returns The names of the packages, without scope and version.
+ */
+function targetsOf(commands: readonly string[], command: string): string[] {
+  return commands.filter(line => line.startsWith(`${command} `)).map(line => line.slice(`${command} @xaendar/`.length, -'@1.6.0'.length));
+}
+
+describe('publish', () => {
+  it('publishes each package after the ones it depends on, the extension of the editor left out', () => {
+    const { status, commands } = publish();
+
+    expect(status).toBe(0);
+    expect(targetsOf(commands, 'publish')).toEqual(['common', 'types', 'core', 'forms']);
+  });
+
+  it('leaves out the packages already published', () => {
+    const { status, commands } = publish({ accepted: { '@xaendar/common@1.6.0': 0, '@xaendar/core@1.6.0': 0 } });
+
+    expect(status).toBe(0);
+    expect(targetsOf(commands, 'publish')).toEqual(['types', 'forms']);
+  });
+
+  it('publishes again after a failure of npm that passes', () => {
+    const { status, commands } = publish({ errors: { 'publish @xaendar/types@1.6.0': ['ENEEDAUTH', 'E502'] } });
+
+    expect(status).toBe(0);
+    expect(targetsOf(commands, 'publish')).toEqual(['common', 'types', 'types', 'types', 'core', 'forms']);
+  });
+
+  it('takes a package for not published only when npm says that there is none', () => {
+    const { status, commands } = publish({ accepted: { '@xaendar/common@1.6.0': 0 }, errors: { 'view @xaendar/common@1.6.0': ['E503', 'ETIMEDOUT'] } });
+
+    expect(status).toBe(0);
+    expect(targetsOf(commands, 'publish')).toEqual(['types', 'core', 'forms']);
+  });
+
+  it('goes on after a package npm accepted before and does not serve yet', () => {
+    const { status, output, commands } = publish({ accepted: { '@xaendar/common@1.6.0': 1 } });
+
+    expect(status).toBe(0);
+    expect(output).toContain('npm has already accepted @xaendar/common@1.6.0');
+    expect(targetsOf(commands, 'publish')).toEqual(['common', 'types', 'core', 'forms']);
+  });
+
+  it.each([
+    ['publish', 'Failed to publish @xaendar/types@1.6.0'],
+    ['view', 'npm does not tell whether @xaendar/types@1.6.0 is published']
+  ])('stops when npm keeps failing at a %s, telling how to go on', (command, message) => {
+    const { status, output, commands } = publish({ errors: { [`${command} @xaendar/types@1.6.0`]: ['E500', 'E500', 'E500', 'E500'] } });
+
+    expect(status).toBe(1);
+    expect(output).toContain('npm error code E500');
+    expect(output).toContain(`${message}, after 3 attempts. Once npm answers, --bump=none finishes the release`);
+    expect(targetsOf(commands, command).filter(name => name === 'types')).toHaveLength(3);
+    expect(targetsOf(commands, 'publish')).not.toContain('core');
+  });
+
+  it('asks who is logged in, except in a workflow, whose token npm asks for by itself', () => {
+    const login = 'whoami undefined';
+    expect(publish().commands[0]).toBe(login);
+    expect(publish({ errors: { [login]: ['ENEEDAUTH'] } })).toMatchObject({ status: 1, commands: [login] });
+    expect(publish({}, { GITHUB_ACTIONS: 'true', ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.example.invalid' }).commands).not.toContain(login);
+  });
+});

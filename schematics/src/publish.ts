@@ -1,6 +1,7 @@
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 /**
  * Base path to the distribution folder containing all scoped packages.
@@ -14,6 +15,17 @@ const DIST_FOLDER = '../dist/@xaendar';
  * (`vsce publish`).
  */
 const EXCLUDED_PROJECTS = ['vscode-client'];
+
+/**
+ * How many times npm is asked the same thing before the release stops: a request that fails, of the many each package
+ * takes, would leave the version on npm with some of its packages only.
+ */
+const ATTEMPTS = 3;
+
+/**
+ * The milliseconds between an attempt and the next one, 15 seconds unless `PUBLISH_PAUSE` gives another number.
+ */
+const PAUSE = Number(process.env['PUBLISH_PAUSE'] ?? 15_000);
 
 /**
  * Tells whether the packages are published by a GitHub Actions workflow through trusted publishing: npm exchanges the
@@ -108,20 +120,72 @@ function orderByDependencies(projects: readonly string[]): string[] {
 }
 
 /**
- * Tells whether the version of a built package is already on the registry, published by an earlier run of a release
- * that stopped at a later step: `npm view <name>@<version> version` prints the version when it exists, nothing when it
- * does not (a package never published fails, which counts as not published).
+ * Asks npm something until it answers, {@link ATTEMPTS} times at most, then stops the release.
  *
- * @param projectPath - The folder of the built package, holding its `package.json`.
- * @returns The name and version of the package, and whether that version is published.
+ * @param ask - Asks it once: gives the answer, or `undefined` when npm failed, having shown why.
+ * @param failure - What the release stops for when no attempt gets an answer.
+ * @returns The answer.
  */
-function readPublication(projectPath: string): { name: string, version: string, published: boolean } {
-  const { name, version } = readPackageJson(projectPath);
-  try {
-    return { name, version, published: execSync(`npm view ${name}@${version} version`, { stdio: 'pipe' }).toString().trim() === version };
-  } catch {
-    return { name, version, published: false };
+async function askNpm<T>(ask: () => T | undefined, failure: string): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    const answer = ask();
+    if (answer !== undefined) {
+      return answer;
+    }
+
+    if (attempt === ATTEMPTS) {
+      console.error(`❌ ${failure}, after ${ATTEMPTS} attempts. Once npm answers, --bump=none finishes the release`);
+      process.exit(1);
+    }
+
+    console.log(`⏳ npm failed: trying again in ${PAUSE / 1000} s`);
+    await sleep(PAUSE);
   }
+}
+
+/**
+ * Tells whether npm serves a version. Only its answer that there is none (`E404`) says that it does not: any other
+ * failure is of the registry or of the network.
+ *
+ * @param name - The name of the package.
+ * @param version - The version.
+ * @returns `true` when the version is served.
+ */
+function isServed(name: string, version: string): Promise<boolean> {
+  return askNpm(() => {
+    const { status, stdout, stderr } = spawnSync(`npm view ${name}@${version} version`, { shell: true, encoding: 'utf-8' });
+    if (status === 0 || stderr.includes('code E404')) {
+      return stdout.trim() === version;
+    }
+
+    console.error(stderr);
+    return undefined;
+  }, `npm does not tell whether ${name}@${version} is published`);
+}
+
+/**
+ * Publishes a built package. A version npm accepted before is as good as published, although it may not serve it yet:
+ * by the run of the release that stopped, or by an attempt whose answer was lost on the way.
+ *
+ * The terminal stays the one of npm, which asks there for the second factor of who releases from a computer: only the
+ * errors it writes are read, then shown.
+ *
+ * @param name - The name of the package.
+ * @param version - Its version.
+ * @param projectPath - The folder of the built package.
+ */
+async function publish(name: string, version: string, projectPath: string): Promise<void> {
+  console.log(`🚀 Publishing ${name}...`);
+  const message = await askNpm(() => {
+    const { status, stderr } = spawnSync('npm publish --access public', { shell: true, cwd: projectPath, encoding: 'utf-8', stdio: ['inherit', 'inherit', 'pipe'] });
+    if (stderr.includes('You cannot publish over the previously published versions')) {
+      return `⏭️  npm has already accepted ${name}@${version}\n`;
+    }
+
+    console.error(stderr);
+    return status === 0 ? `✅ ${name} published successfully\n` : undefined;
+  }, `Failed to publish ${name}@${version}`);
+  console.log(message);
 }
 
 /**
@@ -146,23 +210,12 @@ async function publishAll(): Promise<void> {
   console.log(`\n📦 Publishing ${packages.length} @xaendar package(s)...\n`);
 
   for (let i = 0; i < packages.length; i++) {
-    const project = packages[i];
-    const projectPath = resolve(DIST_FOLDER, project);
-    const { name, version, published } = readPublication(projectPath);
-    if (published) {
+    const projectPath = resolve(DIST_FOLDER, packages[i]);
+    const { name, version } = readPackageJson(projectPath);
+    if (await isServed(name, version)) {
       console.log(`⏭️  ${name}@${version} is already published\n`);
-      continue;
-    }
-
-    console.log(`🚀 Publishing @xaendar/${project}...`);
-
-    try {
-      execSync('npm publish --access public', { stdio: 'inherit', cwd: projectPath });
-      console.log(`✅ @xaendar/${project} published successfully\n`);
-    } catch (err) {
-      const error = err as Error;
-      console.error(`❌ Failed to publish @xaendar/${project}:`, error.message);
-      process.exit(1);
+    } else {
+      await publish(name, version, projectPath);
     }
   }
 
@@ -170,4 +223,4 @@ async function publishAll(): Promise<void> {
 }
 
 checkAuth();
-publishAll();
+await publishAll();

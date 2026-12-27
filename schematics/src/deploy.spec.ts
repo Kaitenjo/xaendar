@@ -6,7 +6,7 @@ import { createRepository, removeRepositories, type ScriptResult } from './testi
 afterEach(removeRepositories);
 
 /**
- * The scripts of the steps, each of which prints its name and its arguments in place of what it does.
+ * The scripts of the steps, each of which prints its name and its arguments instead of running.
  */
 const STEPS = [
   'check-release', 'publish-extension', 'check-dependencies', 'release-changelog', 'check-claude-plugin', 'typecheck-specs', 'typecheck-projects',
@@ -22,7 +22,7 @@ const STEPS = [
  * @returns What the release printed and the steps it ran.
  */
 function deploy(args: readonly string[], lockedVersion = '1.6.0', failing?: string): ScriptResult & { steps: string[] } {
-  const print = (name: string) => `console.log(['step:', '${name}', ...process.argv.slice(2)].join(' '));${name === failing ? ' process.exit(3);' : ''}`;
+  const print = (name: string) => `console.log(['▷ ${name}', ...process.argv.slice(2)].join(' '));${name === failing ? ' process.exit(3);' : ''}`;
   const { root, run } = createRepository({
     'package.json': '{ "version": "1.6.0" }',
     'package-lock.json': JSON.stringify({ version: lockedVersion, packages: { '': { version: lockedVersion } } }),
@@ -30,9 +30,9 @@ function deploy(args: readonly string[], lockedVersion = '1.6.0', failing?: stri
     'schematics/dist/deploy.ts': readFileSync(join(import.meta.dirname, 'deploy.ts'), 'utf-8'),
     'node_modules/vitest/vitest.mjs': print('vitest'),
     ...Object.fromEntries(STEPS.map(name => [`schematics/dist/${name}.js`, print(name)]))
-  }, print('npm'));
+  });
   const result = run(join(root, 'schematics/dist/deploy.ts'), args);
-  return { ...result, steps: result.output.split('\n').filter(line => line.startsWith('step: ')).map(line => line.slice('step: '.length)) };
+  return { ...result, steps: Array.from(result.output.matchAll(/^(?:▷ |(?=npm ))(.+)$/gm), ([, step]) => step) };
 }
 
 describe('deploy', () => {
