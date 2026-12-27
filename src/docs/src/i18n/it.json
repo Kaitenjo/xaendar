@@ -5872,7 +5872,7 @@
           "p4Li1": "il nome di un wrapper è il tag in Pascal case (<code>ui-card</code> è <code>UiCard</code>), e un’applicazione carica solo gli elementi di cui importa il wrapper;",
           "p4Li2": "un evento dà il <code>CustomEvent</code> del componente, con il valore in <code>detail</code>; solo gli output dei model danno direttamente il valore;",
           "p4Li3": "i figli vanno negli slot con il loro attributo <code>slot</code>, anche in Vue: <code>v-slot</code> è per i componenti di Vue;",
-          "p4Li4": "l’elemento, con i suoi metodi, è il <code>nativeElement</code> della direttiva in Angular, e il <code>$el</code> del componente in Vue;",
+          "p4Li4": "l’elemento, con i suoi metodi, è il riferimento del tag in un template di Angular (<code>#card</code>, poi <code>card.close()</code>) e il <code>nativeElement</code> della sua direttiva, e il <code>$el</code> del componente in Vue;",
           "p4Li5": "un componente che estende un elemento nativo (<code>extends</code>) non ha wrapper, e uno generico è tipizzato con <code>any</code>;",
           "p4Li6": "la vita di un componente è quella che ha in Xaendar: in <code>onInit</code> e nel primo render ogni input ha già il suo valore, compresi quelli obbligatori, anche in una pagina scritta da un server, e <code>onDestroy</code> viene eseguito quando Angular o Vue lo tolgono per sempre, finita la sua animazione di uscita, non quando lo spostano o lo tengono da parte. Un tag scritto senza il suo wrapper viene solo <a href=\"/it/components/lifecycle\">sospeso</a> quando il framework lo toglie: un componente pensato per qualsiasi framework libera le sue risorse in <code>onDisconnect</code>."
         },

@@ -12,6 +12,7 @@ import { UiCard, UiInput } from '@acme/ui/angular';
     <ui-card heading="Card" tone="blue" /> <!-- TS2322 -->
     <ui-card heading="Card" [colour]="1" /> <!-- NG8002 -->
     <ui-card heading="Card" (closed)="takeNumber($event.detail)" /> <!-- TS2345 -->
+    <ui-card #card heading="Card" (closed)="card.close(1)" /> <!-- TS2345 -->
     <ui-input [value]="1" /> <!-- TS2322 -->
     <ui-input (valueChange)="takeNumber($event)" /> <!-- TS2345 -->
   `

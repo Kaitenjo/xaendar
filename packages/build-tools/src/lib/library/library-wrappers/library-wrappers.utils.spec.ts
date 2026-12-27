@@ -147,8 +147,9 @@ describe('writeLibraryWrappers()', () => {
     // Not `globalThis.Signal`, which an element with that id is too
     expect(read('signals.js')).toContain('Object.hasOwn(globalThis, \'Signal\') || loadSignals();');
     expect(read('elements/server/ui-card.js')).toContain('if (typeof customElements !== \'undefined\') {\n  import(\'../../../card-0.js\');\n}');
-    expect(read('angular/index.d.ts')).toBe('export { UiCard } from \'./ui-card.js\';\nexport { UiTile } from \'./ui-tile.js\';\n');
-    // The types of the tags stay under the same path
+    expect(read('angular/index.js')).toBe('export { UiCard } from \'./ui-card.js\';\nexport { UiTile } from \'./ui-tile.js\';\n');
+    // With the types of the tags: the ones of the DOM for the references of Angular, the ones of Vue under the same path
+    expect(read('angular/index.d.ts')).toBe(`import type {} from '../../xaendar-elements.js';\n${read('angular/index.js')}`);
     expect(read('vue/index.d.ts')).toBe(`import type {} from '../../xaendar-vue.js';\n${read('vue/index.js')}`);
   });
 

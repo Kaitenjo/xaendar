@@ -13,7 +13,7 @@ import type { LibraryElement } from '../../types/library-element.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
 import type { LibraryWrapper } from '../../types/library-wrapper.type';
 import { ANGULAR_RUNTIME, createAngularDirective } from '../library-angular/library-angular.utils';
-import { VUE_DECLARATIONS } from '../library-element-types/library-element-types.utils';
+import { ELEMENTS_DECLARATIONS, VUE_DECLARATIONS } from '../library-element-types/library-element-types.utils';
 import { FORM_MODELS } from '../library-form-fields/library-form-fields.utils';
 import { createVueComponent, VUE_RUNTIME } from '../library-vue/library-vue.utils';
 import { toDocText } from '../library-wrapper-code/library-wrapper-code.utils';
@@ -180,8 +180,10 @@ export async function writeLibraryWrappers(outDir: string, wrappers: readonly El
     }
 
     const index = wrappers.map(({ name, selector }) => `export { ${name} } from './${selector}.js';\n`).join('');
-    // The types of the tags in the templates of Vue stay under the path they have without the wrappers
-    addModule(files, `${framework}/index`, { js: index, dts: framework === 'vue' ? `import type {} from '../../${VUE_DECLARATIONS.replace('.d.ts', '.js')}';\n${index}` : index });
+    // The types of the tags: Angular gives the one of the DOM to the reference of a tag (`#card`), the templates of Vue
+    // find theirs under the path they have without the wrappers
+    const tags = framework === 'angular' ? ELEMENTS_DECLARATIONS : VUE_DECLARATIONS;
+    addModule(files, `${framework}/index`, { js: index, dts: `import type {} from '../../${tags.replace('.d.ts', '.js')}';\n${index}` });
   }
 
   for (const [path, content] of Object.entries(files)) {
