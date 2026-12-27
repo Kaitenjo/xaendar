@@ -1,4 +1,4 @@
-import { toModelChangeEvent } from '@xaendar/internals';
+import { toModelChangeEvent, WRAPPED_ATTRIBUTE } from '@xaendar/internals';
 import type { ElementWrapper } from '../../types/element-wrapper.type';
 import type { GeneratedModule } from '../../types/generated-module.type';
 import { toAccess, toKey, writeDoc } from '../library-wrapper-code/library-wrapper-code.utils';
@@ -49,6 +49,12 @@ export declare function onChange<Value>(element: HTMLElement, name: string, call
  * is the value of the element for the forms of Angular (`ngModel`, `formControl`). The children of the tag stay the
  * ones of the element, in its slots.
  *
+ * Angular inserts an element before it writes its inputs: an attribute of the directive, set before the insertion, makes
+ * the element wait for its first render until the directive starts it, with its inputs written. A form gives its value
+ * later than an input, and `ngModel` later still, in a microtask after the `null` it writes first: an element with a
+ * model of the forms starts once their directives are ready, or after that microtask when one of them has given it no
+ * value yet.
+ *
  * N.B. Deliberate: the directive is written in the format Angular publishes its libraries in (the partial declarations
  * of `ɵɵngDeclareDirective`), which the compiler of every later version links, so that the build of a library needs
  * neither Angular nor its compiler. The events that are not of a model are outputs in the types only: Angular already
@@ -74,10 +80,12 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty }: Ele
     'import * as i0 from \'@angular/core\';',
     ...(form ? ['import * as i1 from \'@angular/forms\';'] : []),
     `import '#xaendar-elements/${selector}';`,
+    'import { start } from \'../lifecycle.js\';',
     ...(runtime.length ? [`import { ${runtime.join(', ')} } from './runtime.js';`] : []),
     '',
     `export class ${name} {`,
-    '  nativeElement = i0.inject(i0.ElementRef).nativeElement;'
+    '  nativeElement = i0.inject(i0.ElementRef).nativeElement;',
+    ...(form ? ['  _injector = i0.inject(i0.Injector);'] : [])
   ];
   for (const model of models) {
     lines.push(`  ${toKey(toModelChangeEvent(model.name))} = new i0.EventEmitter();`);
@@ -103,13 +111,19 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty }: Ele
 
   if (form) {
     lines.push(
-      '', '  writeValue(value) {', `    this.nativeElement.${form.name} = ${formEmpty === undefined ? 'value' : `value ?? ${formEmpty}`};`, '  }',
+      '', '  ngAfterContentInit() {',
+      '    // Read now: a directive of the forms needs this one to be created',
+      '    if (this._filled || !this._injector.get(i1.NgControl, null, { self: true, optional: true })) {', '      start(this.nativeElement);',
+      '    } else {', '      Promise.resolve().then(() => start(this.nativeElement));', '    }', '  }',
+      '', '  writeValue(value) {', '    this._filled ||= value != null;', `    this.nativeElement.${form.name} = ${formEmpty === undefined ? 'value' : `value ?? ${formEmpty}`};`, '  }',
       '', '  registerOnChange(callback) {', '    this._changed = callback;', '  }',
       '', '  registerOnTouched(callback) {', '    this.nativeElement.addEventListener(\'focusout\', callback);', '  }'
     );
     if (inputs.some(input => input.name === 'disabled')) {
       lines.push('', '  setDisabledState(disabled) {', '    this.nativeElement.disabled = disabled;', '  }');
     }
+  } else {
+    lines.push('', '  ngOnInit() {', '    start(this.nativeElement);', '  }');
   }
 
   const metadata = [
@@ -120,6 +134,7 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty }: Ele
     `selector: ${JSON.stringify(selector)}`,
     ...(inputs.length ? [`inputs: { ${inputs.map(input => `${toKey(input.name)}: ${JSON.stringify(input.name)}`).join(', ')} }`] : []),
     ...(models.length ? [`outputs: { ${models.map(model => toModelChangeEvent(model.name)).map(output => `${toKey(output)}: ${JSON.stringify(output)}`).join(', ')} }`] : []),
+    `host: { attributes: { ${JSON.stringify(WRAPPED_ATTRIBUTE)}: "" } }`,
     ...(form ? [`providers: [{ provide: i1.NG_VALUE_ACCESSOR, useExisting: i0.forwardRef(() => ${name}), multi: true }]`] : []),
     'ngImport: i0'
   ];
@@ -170,6 +185,8 @@ function writeDeclarations({ selector, className, module, type, name, doc, input
       lines.push('  setDisabledState(disabled: boolean): void;');
     }
   }
+
+  lines.push(`  ${form ? 'ngAfterContentInit' : 'ngOnInit'}(): void;`);
 
   const inputMap = inputs.map(input => `${JSON.stringify(input.name)}: { "alias": ${JSON.stringify(input.name)}; "required": ${input.required && input !== form}; };`).join(' ');
   const outputMap = [...models.map(model => toModelChangeEvent(model.name)), ...events.map(event => event.name)].map(output => `${JSON.stringify(output)}: ${JSON.stringify(output)};`).join(' ');

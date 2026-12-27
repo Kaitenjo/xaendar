@@ -8,3 +8,4 @@ export * from './tabbable/tabbable.util';
 export * from './tags/tags.util';
 export * from './unsafe-attribute/unsafe-attribute.util';
 export * from './url/url.util';
+export * from './wrapper/wrapper.util';

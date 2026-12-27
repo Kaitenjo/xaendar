@@ -5853,12 +5853,13 @@
           "p4Li2": "an event gives the <code>CustomEvent</code> of the component, its value in <code>detail</code>; only the outputs of the models give the value itself;",
           "p4Li3": "the children go to the slots by their <code>slot</code> attribute, in Vue too: <code>v-slot</code> is for the components of Vue;",
           "p4Li4": "the element, with its methods, is the <code>nativeElement</code> of the directive in Angular, and the <code>$el</code> of the component in Vue;",
-          "p4Li5": "a component extending a native element (<code>extends</code>) has no wrapper, and a generic one is typed with <code>any</code>."
+          "p4Li5": "a component extending a native element (<code>extends</code>) has no wrapper, and a generic one is typed with <code>any</code>.",
+          "p4Li6": "the life of a component is the one it has in Xaendar: in <code>onInit</code> and in the first render every input already has its value, required ones included, also in a page written by a server."
         },
         "hostServer": {
           "title": "When the host renders on the server",
           "p1": "The server of Angular, Nuxt or Next.js writes the tags of the components with the children the page gives them, readable before any script runs; the browser defines the elements, which render their shadow root. Reserve their space in the stylesheet of the page (<code>ui-card:not(:defined) { min-height: 8rem }</code>), so that nothing moves meanwhile.",
-          "li1": "<strong>Angular SSR</strong> and <strong>Nuxt</strong>, with the wrappers: nothing to do. On the server a wrapper does not import the element, whose class needs the DOM, and writes no input; in the browser the framework hydrates the tag, then assigns its inputs.",
+          "li1": "<strong>Angular SSR</strong> and <strong>Nuxt</strong>, with the wrappers: nothing to do. On the server a wrapper does not import the element, whose class needs the DOM, and writes no input; in the browser the framework hydrates the tag and assigns its inputs, then the element renders.",
           "li2": "<strong>Next.js</strong>: there is no wrapper for React, whose version 19 renders custom elements on its own. Define the elements in an effect, which never runs on the server, and render the tag once they are defined: React assigns an input only to an element that already has it.",
           "p2": "With no wrapper, the same holds for every other host: import the components in the browser only."
         },
@@ -5867,7 +5868,7 @@
           "p1": "Every section below runs the same panel, as a standalone application built with its own toolchain: it keeps a quantity, assigns it to the <code>value</code> input with the property binding of the framework, and updates it from the <code>changed</code> event. Only the syntax of the host changes. TypeScript does not know the tag of the component: declare it among the intrinsic elements of the host, as these do, typing the input with its value, <code>value?: number</code>, rather than with the <code>InputSignal</code> of the class. Open the code of a demo to read all of its files, from its entry point to its build configuration.",
           "angular": {
             "title": "Angular",
-            "p1": "Angular builds with its own toolchain, so the components come from a separate bundle. <code>CUSTOM_ELEMENTS_SCHEMA</code> tells the compiler to accept a tag it does not know. <code>[value]</code> assigns the property of the element, which writes the input, and <code>(changed)</code> adds the listener on the element, whatever the name of the event.",
+            "p1": "Angular builds with its own toolchain, so the components come from a separate bundle. <code>CUSTOM_ELEMENTS_SCHEMA</code> tells the compiler to accept a tag it does not know. <code>[value]</code> assigns the property of the element, which writes the input, and <code>(changed)</code> adds the listener on the element, whatever the name of the event. Angular inserts the element before assigning its inputs, so <code>onInit</code> and the first render read their initial value, <code>undefined</code> for a required one: only the wrappers of a library make the element wait.",
             "example1": "An Angular application, built with the Angular CLI"
           },
           "react": {

@@ -130,7 +130,7 @@ describe('writeLibraryWrappers()', () => {
     expect(readdirSync(`${outDir}/xaendar-wrappers`, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => toPosixPath(`${entry.parentPath}/${entry.name}`).slice(`${outDir}/xaendar-wrappers/`.length)).sort()).toEqual([
       'angular/index.d.ts', 'angular/index.js', 'angular/runtime.d.ts', 'angular/runtime.js', 'angular/ui-card.d.ts', 'angular/ui-card.js', 'angular/ui-tile.d.ts', 'angular/ui-tile.js',
       'elements/server/ui-card.js', 'elements/server/ui-tile.js', 'elements/ui-card.js', 'elements/ui-tile.js',
-      'signals.js', 'types.d.ts',
+      'lifecycle.js', 'signals.js', 'types.d.ts',
       'vue/index.d.ts', 'vue/index.js', 'vue/runtime.d.ts', 'vue/runtime.js', 'vue/ui-card.d.ts', 'vue/ui-card.js', 'vue/ui-tile.d.ts', 'vue/ui-tile.js'
     ]);
     expect(read('elements/ui-card.js')).toBe('import \'../signals.js\';\nimport \'../../card-0.js\';\n');
@@ -144,7 +144,7 @@ describe('writeLibraryWrappers()', () => {
     outDir = toPosixPath(mkdtempSync(`${tmpdir()}/xaendar-wrappers-`));
     await writeLibraryWrappers(outDir, collect({ selector: 'ui-card' }), ['vue']);
 
-    expect(readdirSync(`${outDir}/xaendar-wrappers`).sort()).toEqual(['elements', 'signals.js', 'types.d.ts', 'vue']);
+    expect(readdirSync(`${outDir}/xaendar-wrappers`).sort()).toEqual(['elements', 'lifecycle.js', 'signals.js', 'types.d.ts', 'vue']);
   });
 });
 

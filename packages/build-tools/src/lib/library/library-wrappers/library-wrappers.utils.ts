@@ -15,6 +15,7 @@ import { ANGULAR_RUNTIME, createAngularDirective } from '../library-angular/libr
 import { VUE_DECLARATIONS } from '../library-element-types/library-element-types.utils';
 import { createVueComponent, VUE_RUNTIME } from '../library-vue/library-vue.utils';
 import { toDocText } from '../library-wrapper-code/library-wrapper-code.utils';
+import { LIFECYCLE_MODULE } from '../library-wrapper-lifecycle/library-wrapper-lifecycle.utils';
 
 /**
  * The folder of the package holding the wrappers, a folder for each framework, and the modules defining the elements.
@@ -159,6 +160,7 @@ export async function writeLibraryWrappers(outDir: string, wrappers: readonly El
   // The signals must exist before the classes of the elements are evaluated, and the application may have loaded them
   const files: Record<string, string> = {
     'types.d.ts': TYPES_DECLARATIONS,
+    'lifecycle.js': LIFECYCLE_MODULE,
     'signals.js': 'import { loadSignals } from \'@xaendar/signals\';\n\nglobalThis.Signal ?? loadSignals();\n'
   };
   for (let i = 0; i < wrappers.length; i++) {

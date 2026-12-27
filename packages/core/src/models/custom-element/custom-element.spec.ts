@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { WRAPPED_ATTRIBUTE } from '@xaendar/internals';
 import type { Aliased, InputSignal, ModelSignal } from '@xaendar/core';
 import { effect, EffectOptions } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
@@ -761,6 +762,50 @@ describe('CustomElement', () => {
       expect(() => queued.forEach(callback => callback())).toThrow(error);
       destroy(holder);
       expect(calls).toEqual(['clear', 'dispose']);
+    });
+  });
+
+  describe('wrapper of another framework', () => {
+    /**
+     * Creates an element recording its hooks, marked as its wrapper does before inserting it.
+     */
+    function createWrapped() {
+      const calls = new Array<string>();
+      const { element } = createWithHooks({
+        onInit: () => calls.push('onInit'),
+        afterRender: () => calls.push('afterRender'),
+        onDestroy: () => calls.push('onDestroy')
+      });
+      element.setAttribute(WRAPPED_ATTRIBUTE, '');
+      return { element, calls };
+    }
+
+    /**
+     * Starts an element as its wrapper does once it has given it its inputs.
+     */
+    const start = (element: HTMLElement) => {
+      element.removeAttribute(WRAPPED_ATTRIBUTE);
+      (element as unknown as { connectedCallback(): void }).connectedCallback();
+    };
+
+    it('renders once the wrapper has given it its inputs, not as it is inserted', () => {
+      const { element, calls } = createWrapped();
+      document.body.appendChild(element);
+      expect(calls).toEqual([]);
+
+      start(element);
+      expect(calls).toEqual(['onInit', 'afterRender']);
+    });
+
+    it('is not destroyed by a removal before it starts, and starts once it is inserted again', () => {
+      const { element, calls } = createWrapped();
+      document.body.appendChild(element);
+      element.remove();
+      expect(calls).toEqual([]);
+
+      element.removeAttribute(WRAPPED_ATTRIBUTE);
+      document.body.appendChild(element);
+      expect(calls).toEqual(['onInit', 'afterRender']);
     });
   });
 

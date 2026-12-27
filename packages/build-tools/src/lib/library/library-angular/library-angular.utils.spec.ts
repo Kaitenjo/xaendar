@@ -52,12 +52,12 @@ describe('createAngularDirective()', () => {
   it('writes the directive assigning the inputs, its events read from the element and left out of its outputs', () => {
     const { js } = createAngularDirective(CARD);
 
-    expect(js).toContain('import * as i0 from \'@angular/core\';\nimport \'#xaendar-elements/ui-card\';\nimport { outputOf } from \'./runtime.js\';\n');
+    expect(js).toContain('import * as i0 from \'@angular/core\';\nimport \'#xaendar-elements/ui-card\';\nimport { start } from \'../lifecycle.js\';\nimport { outputOf } from \'./runtime.js\';\n');
     expect(js).toContain('  set heading(value) {\n    this.nativeElement.heading = value;\n  }');
     expect(js).toContain('  set closable(value) {\n    this.nativeElement.closable = value === \'\' || value;\n  }');
     expect(js).toContain('  set "aria-label"(value) {\n    this.nativeElement["aria-label"] = value;\n  }');
     expect(js).toContain('  get closed() {\n    return outputOf(this.nativeElement, "closed");\n  }');
-    expect(js).toContain('selector: "ui-card", inputs: { heading: "heading", closable: "closable", "aria-label": "aria-label" }, ngImport: i0 });');
+    expect(js).toContain('selector: "ui-card", inputs: { heading: "heading", closable: "closable", "aria-label": "aria-label" }, host: { attributes: { "data-xd-wrapped": "" } }, ngImport: i0 });');
     expect(js).not.toContain('@angular/forms');
     expect(js).not.toContain('constructor');
   });
@@ -79,9 +79,9 @@ describe('createAngularDirective()', () => {
 
     expect(js).toContain('  valueChange = new i0.EventEmitter();');
     expect(js).toContain('    onChange(this.nativeElement, "textChange", value => {\n      this._changed?.(value);\n      this.valueChange.emit(value);\n    });');
-    expect(js).toContain('  writeValue(value) {\n    this.nativeElement.value = value ?? \'\';\n  }');
+    expect(js).toContain('  writeValue(value) {\n    this._filled ||= value != null;\n    this.nativeElement.value = value ?? \'\';\n  }');
     expect(js).toContain('  setDisabledState(disabled) {');
-    expect(js).toContain('outputs: { valueChange: "valueChange" }, providers: [{ provide: i1.NG_VALUE_ACCESSOR, useExisting: i0.forwardRef(() => UiField), multi: true }]');
+    expect(js).toContain('outputs: { valueChange: "valueChange" }, host: { attributes: { "data-xd-wrapped": "" } }, providers: [{ provide: i1.NG_VALUE_ACCESSOR, useExisting: i0.forwardRef(() => UiField), multi: true }]');
     expect(dts).toContain('export declare class UiField implements i1.ControlValueAccessor {');
     // A form gives the value: the template needs no input
     expect(dts).toContain('{ "value": { "alias": "value"; "required": false; };');
@@ -98,10 +98,21 @@ describe('createAngularDirective()', () => {
     expect(dts).not.toContain('setDisabledState');
   });
 
+  it('starts the element once its inputs are written, one a form gives the value to once the form did', () => {
+    const card = createAngularDirective(CARD);
+    const field = createAngularDirective(FIELD);
+
+    expect(card.js).toContain('  ngOnInit() {\n    start(this.nativeElement);\n  }');
+    expect(card.dts).toContain('  ngOnInit(): void;');
+    expect(field.js).not.toContain('ngOnInit');
+    expect(field.js).toContain('    if (this._filled || !this._injector.get(i1.NgControl, null, { self: true, optional: true })) {\n      start(this.nativeElement);\n    } else {\n      Promise.resolve().then(() => start(this.nativeElement));\n    }');
+    expect(field.dts).toContain('  ngAfterContentInit(): void;');
+  });
+
   it('writes the directive of an element without inputs nor events', () => {
     const { js, dts } = createAngularDirective(DIVIDER);
 
-    expect(js).toContain('selector: "ui-divider", ngImport: i0 });');
+    expect(js).toContain('selector: "ui-divider", host: { attributes: { "data-xd-wrapped": "" } }, ngImport: i0 });');
     expect(js).not.toContain('./runtime.js');
     expect(dts).toContain('i0.ɵɵDirectiveDeclaration<UiDivider, "ui-divider", never, {  }, {  }, never, never, true, never>;');
   });

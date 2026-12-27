@@ -1,13 +1,13 @@
 import { Component, computed, signal, viewChild } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { UiCard, UiInput, UiList, UiSwitch } from '@acme/ui/angular';
+import { UiCard, UiInput, UiList, UiSwitch, UiUser } from '@acme/ui/angular';
 
 /**
  * Uses every kind of binding of the wrappers: inputs, events, `[(value)]`, `ngModel`, `formControl` and the element.
  */
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, ReactiveFormsModule, UiCard, UiInput, UiList, UiSwitch],
+  imports: [FormsModule, ReactiveFormsModule, UiCard, UiInput, UiList, UiSwitch, UiUser],
   template: `
     <ui-card [heading]="'Hi ' + name()" tone="danger" closable (closed)="closed.set($event.detail)">
       <p>Hello {{ name() }}</p>
@@ -18,6 +18,7 @@ import { UiCard, UiInput, UiList, UiSwitch } from '@acme/ui/angular';
     <ui-input id="control" [formControl]="control" />
     <ui-switch [(ngModel)]="on" />
     <ui-list [items]="['a', 'b']" (itemPicked)="picked.set($event.detail)" />
+    <ui-user [user]="user()" [team]="team()" />
     <pre>{{ state() }}</pre>
     <button id="set" (click)="name.set('Zoe'); email.set('zoe@acme.com')">Set</button>
     <button id="reset" (click)="control.reset(); control.disable()">Reset</button>
@@ -27,6 +28,8 @@ export class AppComponent {
   protected readonly card = viewChild.required(UiCard);
   protected readonly name = signal('Ada');
   protected readonly email = signal('ada@acme.com');
+  protected readonly user = signal({ name: 'Ada', roles: ['admin'] });
+  protected readonly team = signal('blue');
   protected readonly on = signal(true);
   protected readonly changes = signal(0);
   protected readonly closed = signal('');

@@ -74,6 +74,11 @@ describe('createVueComponent()', () => {
     expect(dts).toContain('export declare const UiDivider: ElementComponent<_Element, {}>;');
   });
 
+  it('makes the element of a page written by a server wait until the component is mounted', () => {
+    expect(VUE_RUNTIME.js).toContain('return h(tag, { \'data-xd-wrapped\': \'\' }, slots.default?.());');
+    expect(VUE_RUNTIME.js).toContain('onMounted(() => start(proxy.$el));');
+  });
+
   it.each([CARD, FIELD, DIVIDER])('writes modules without syntax errors for $selector', async wrapper => {
     const { js, dts } = createVueComponent(wrapper);
 

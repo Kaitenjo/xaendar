@@ -1,0 +1,30 @@
+import { WRAPPED_ATTRIBUTE } from '@xaendar/internals';
+
+/**
+ * The code the wrappers of every framework share: what they tell an element of its life, which the framework knows and
+ * the element does not.
+ *
+ * N.B. Deliberate: it reaches the element through its methods, without importing `@xaendar/core`, so that a server
+ * loading a wrapper loads no component.
+ */
+export const LIFECYCLE_MODULE = `/**
+ * Starts an element waiting for the inputs its framework writes once it is in the page. On a server it goes on waiting:
+ * its HTML holds the attribute, for the element to wait in the browser too.
+ */
+export function start(element) {
+  if (typeof customElements === 'undefined' || !element.hasAttribute('${WRAPPED_ATTRIBUTE}')) {
+    return;
+  }
+
+  element.removeAttribute('${WRAPPED_ATTRIBUTE}');
+  // Out of the page, or its class not loaded yet: the browser connects it then
+  if (element.isConnected) {
+    try {
+      element.connectedCallback?.();
+    } catch (error) {
+      // As the browser does for an element it connects: the framework goes on with the rest of the page
+      reportError(error);
+    }
+  }
+}
+`;

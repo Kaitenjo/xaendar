@@ -1,4 +1,5 @@
 import { keys } from '@xaendar/common';
+import { WRAPPED_ATTRIBUTE } from '@xaendar/internals';
 import { EffectOptions } from '@xaendar/reactivity';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
 import { _CLIENT_ATTRIBUTE, _DISCARD_KEY, _HYDRATE_ATTRIBUTE, _HYDRATE_KEY, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, OWN_CREATION, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
@@ -230,7 +231,8 @@ export class CustomElement extends HTMLElement {
    * - `hydrating`: written by the server and not rendered in the browser yet, so it waits for its first render: its
    *   declarative shadow root holds the HTML of the server, or the component renders only in the browser (see
    *   {@link _CLIENT_ATTRIBUTE});
-   * - `idle`: any other element not rendered yet;
+   * - `idle`: any other element not rendered yet, also in the document while its wrapper for another framework has
+   *   not given it its inputs (see `WRAPPED_ATTRIBUTE`);
    * - `rendering`: from the start of its render to the start of its queries, the ones created so far;
    * - `rendered`: from then to its removal from the DOM, a query signal created meanwhile starting at once (see
    *   {@link IS_RENDERED});
@@ -480,6 +482,10 @@ export class CustomElement extends HTMLElement {
    * query signals, binds the attributes, the classes and the events declared by `@HostAttribute`
    * and `@HostListener`, and finally invokes `afterRender`, if declared.
    *
+   * One inserted by its wrapper for another framework (Angular, a page Vue rendered on its server) waits until the
+   * wrapper has given it its inputs: the wrapper removes the attribute telling so and calls this method again (see
+   * `WRAPPED_ATTRIBUTE`).
+   *
    * Mounted by a template inside a `@try`, its error is thrown by the template, which the `@try` catches (see
    * `runConnection`).
    *
@@ -524,7 +530,8 @@ export class CustomElement extends HTMLElement {
    *
    * An element rendered on the server removed before hydrating, as the ones of a `@placeholder`, never started: only what
    * its constructor created is disposed. A component already destroyed, disconnected again by the element holding it
-   * as that element empties its shadow root, has nothing left to dispose.
+   * as that element empties its shadow root, has nothing left to dispose, nor has one removed while it waited for its
+   * wrapper, which can still be inserted again.
    *
    * An element the framework moved, with the row of a `@for` or with `@@portal`, stays as it is (see `_moveNode`): it is
    * in its new place already when the browser tells it that it was disconnected, then that it is connected.
@@ -546,6 +553,7 @@ export class CustomElement extends HTMLElement {
         }
         return;
 
+      case 'idle':
       case 'destroyed':
         return;
 
@@ -702,7 +710,8 @@ export class CustomElement extends HTMLElement {
     const state = this._state;
     // The guard of the whole hydration: without it, the bundle of an application not rendered on the server has none
     const hydrating = HYDRATION && state === 'hydrating';
-    if (hydrating && this._waitsForHydration()) {
+    // Its wrapper for another framework inserted it before giving it its inputs, and connects it once it has
+    if (hydrating ? this._waitsForHydration() : state === 'idle' && this.hasAttribute(WRAPPED_ATTRIBUTE)) {
       return;
     }
 

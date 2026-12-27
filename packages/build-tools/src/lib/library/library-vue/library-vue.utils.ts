@@ -1,3 +1,4 @@
+import { WRAPPED_ATTRIBUTE } from '@xaendar/internals';
 import type { ElementWrapper } from '../../types/element-wrapper.type';
 import type { GeneratedModule } from '../../types/generated-module.type';
 import { toKey, writeDoc } from '../library-wrapper-code/library-wrapper-code.utils';
@@ -6,12 +7,14 @@ import { toKey, writeDoc } from '../library-wrapper-code/library-wrapper-code.ut
  * The code the Vue components of the elements share.
  */
 export const VUE_RUNTIME: GeneratedModule = {
-  js: `import { camelize, defineComponent, h } from 'vue';
+  js: `import { camelize, defineComponent, getCurrentInstance, h, onMounted } from 'vue';
+import { start } from '../lifecycle.js';
 
 /**
  * Makes the Vue component rendering an element: its props are assigned to the properties of the element, a model updates
  * the \`v-model\` binding it (\`v-model\` alone for the one of the forms), and its content is the one of the element, whose
- * slots take the children by their \`slot\` attribute.
+ * slots take the children by their \`slot\` attribute. In a page written by a server the browser has the element before
+ * Vue assigns its props: an attribute the server writes makes it wait until the component is mounted.
  */
 export function wrapElement(name, tag, inputs, models, events, form) {
   const props = { ...inputs };
@@ -49,10 +52,16 @@ export function wrapElement(name, tag, inputs, models, events, form) {
         };
       }
 
+      const { proxy } = getCurrentInstance();
+      onMounted(() => start(proxy.$el));
       return () => {
+        if (typeof customElements === 'undefined') {
+          // The HTML of a server holds no property: Vue 3.4 would write each one as an attribute
+          return h(tag, { '${WRAPPED_ATTRIBUTE}': '' }, slots.default?.());
+        }
+
         const data = { ...listeners };
-        // The HTML of a server holds no property: Vue 3.4 would write each one as an attribute
-        for (const input in typeof customElements === 'undefined' ? {} : inputs) {
+        for (const input in inputs) {
           const prop = props[camelize(input)];
           const value = input === form && prop === undefined ? props.modelValue : prop;
           if (value !== undefined || given.has(input)) {

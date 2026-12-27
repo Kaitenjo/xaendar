@@ -121,7 +121,7 @@ async function serve(root) {
  * @param html - The HTML.
  */
 function checkServerHtml(html) {
-  for (const text of ['<ui-card', '<p>Hello Ada</p>', 'slot="footer"', '<ui-input id="model"', '<ui-switch', '<ui-list']) {
+  for (const text of ['<ui-card', '<p>Hello Ada</p>', 'slot="footer"', 'id="model"', '<ui-switch', '<ui-list', '<ui-user']) {
     if (!html.includes(text)) {
       throw new Error(`The HTML of the server does not contain ${text}:\n${html}`);
     }
@@ -171,6 +171,7 @@ async function drive(root, field, checkMore) {
     const state = { name: 'Ada', email: 'ada@acme.com', on: true, changes: 0, closed: '', picked: '' };
     await waitForState('The first state', state);
     await waitFor('The inputs at the start', readInputs, ['Hi Ada', 'danger', true, 'Ada', 'ada@acme.com', true, ['a', 'b']]);
+    await waitFor('The inputs in onInit and in the first render', () => [find('ui-user').startedWith, find('ui-user').shadowRoot.textContent.trim()], ['Ada of blue', 'Ada: admin']);
 
     find('#model').value.set('Bob');
     find(`#${field}`).value.set('bob@acme.com');
