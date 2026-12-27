@@ -71,4 +71,28 @@ describe('ServerTokenList', () => {
     expect(() => element.classList.add('')).toThrow(expect.objectContaining({ name: 'SyntaxError' }));
     expect(() => element.classList.toggle('a b')).toThrow(expect.objectContaining({ name: 'InvalidCharacterError' }));
   });
+
+  it('replaces a token at its place, once, telling whether the attribute held it', () => {
+    const element = new ServerElement();
+    element.className = 'a b c';
+
+    expect(element.classList.replace('b', 'x')).toBe(true);
+    expect(element.className).toBe('a x c');
+    expect(element.classList.replace('x', 'a')).toBe(true);
+    expect(element.className).toBe('a c');
+    expect(element.classList.replace('b', 'x')).toBe(false);
+    expect(() => element.classList.replace('a', '')).toThrow('The token must not be empty');
+  });
+
+  it('writes its value, and gives its tokens in order', () => {
+    const element = new ServerElement();
+    element.classList.value = 'a  b';
+    const seen = new Array<string>();
+    element.classList.forEach((token, index) => seen.push(`${index}${token}`));
+
+    expect(element.className).toBe('a  b');
+    expect(seen).toEqual(['0a', '1b']);
+    expect([...element.classList]).toEqual(['a', 'b']);
+    expect([element.classList.item(1), element.classList.item(2)]).toEqual(['b', null]);
+  });
 });

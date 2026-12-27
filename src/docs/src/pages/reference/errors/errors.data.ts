@@ -1295,6 +1295,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'closest() needs the tree of the page, which the server does not build (called on <section>): call it in an effect or in a listener, which run in the browser only. What the element shows before the scripts is written with its attributes, classList, style, dataset and textContent.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'Runtime',
     message: 'ProductPageComponent is not defined: decorate it with @WebComponent, and install the server DOM with loadServerDom() before importing its module',
     page: 'tools/ssr/overview'
   },

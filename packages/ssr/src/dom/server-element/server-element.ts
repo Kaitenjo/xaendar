@@ -1,4 +1,7 @@
+import { escapeRawText, escapeText, isRawTextElement } from '@xaendar/internals';
+import { defineReflectedProperties } from '../reflected-properties/reflected-properties.util';
 import type { ServerAttributeModel } from '../server-attribute-model/server-attribute-model';
+import { createServerDataset } from '../server-dataset/server-dataset';
 import { ServerStyleDeclaration } from '../server-style-declaration/server-style-declaration';
 import { ServerTokenList } from '../server-token-list/server-token-list';
 import type { ServerParentNode } from '../types/server-parent-node.type';
@@ -11,21 +14,17 @@ const INVALID_ATTRIBUTE_NAME_CHARACTER = /[\t\n\f\r \0/=>]/;
 
 /**
  * An element of the server DOM: the attributes of an element, in the order they are written, its classes, its inline
- * style, and the content a custom directive assigns to its `innerHTML`. What the runtime writes the bindings and the
- * directives of an element into, before writing its start tag. Its events are never listened to.
+ * style, and the content a custom directive assigns to its `innerHTML` or to its `textContent`. What the runtime writes
+ * the bindings and the directives of an element into, before writing its start tag. Its events are never listened to.
+ *
+ * The properties a browser reflects into the attributes of every HTML element are here too, some declared by the class, the
+ * others defined on its prototype (see {@link defineReflectedProperties}), with the methods that need the tree of the page,
+ * which tell that the server has none.
  *
  * It is constructed without arguments, as the constructor of `Element`, and its tag name is assigned right afterwards,
  * as `document.createElement` does in a browser.
  */
 export class ServerElement {
-  /**
-   * The classes of the element, held by its `class` attribute.
-   */
-  public readonly classList = new ServerTokenList(this, 'class');
-  /**
-   * The inline style of the element, held by its `style` attribute.
-   */
-  public readonly style = new ServerStyleDeclaration(this);
   /**
    * The content a custom directive assigns to the element, written right after its start tag as it is, without
    * escaping: `undefined` while nothing assigns it.
@@ -47,6 +46,112 @@ export class ServerElement {
    * The attributes of the element, by name, in the order they are written.
    */
   private readonly _attributes = new Map<string, string>();
+  /**
+   * The classes of the element (see {@link classList}).
+   */
+  private readonly _classList = new ServerTokenList(this, 'class');
+  /**
+   * The inline style of the element (see {@link style}).
+   */
+  private readonly _style = new ServerStyleDeclaration(this);
+  /**
+   * The parts of the element (see {@link part}), created when they are first read.
+   */
+  private _part?: ServerTokenList;
+  /**
+   * The `data-*` attributes of the element (see {@link dataset}), created when they are first read.
+   */
+  private _dataset?: Record<string, string | undefined>;
+  /**
+   * The text assigned to the element (see {@link textContent}).
+   */
+  private _text?: string;
+
+  static {
+    defineReflectedProperties(this.prototype);
+  }
+
+  /**
+   * The classes of the element, held by its `class` attribute.
+   *
+   * @returns The classes.
+   */
+  public get classList(): ServerTokenList {
+    return this._classList;
+  }
+
+  /**
+   * Writes the `class` attribute, as a browser does for a text assigned to the `classList`.
+   *
+   * @param value - The value.
+   */
+  public set classList(value: string) {
+    this.setAttribute('class', value);
+  }
+
+  /**
+   * The inline style of the element, held by its `style` attribute.
+   *
+   * @returns The inline style.
+   */
+  public get style(): ServerStyleDeclaration {
+    return this._style;
+  }
+
+  /**
+   * Writes the `style` attribute, as a browser does for a text assigned to the `style`.
+   *
+   * @param value - The declarations.
+   */
+  public set style(value: string) {
+    this.setAttribute('style', value);
+  }
+
+  /**
+   * The parts of the element the stylesheets around its shadow root reach (`::part()`), held by its `part` attribute.
+   *
+   * @returns The parts.
+   */
+  public get part(): ServerTokenList {
+    return this._part ??= new ServerTokenList(this, 'part');
+  }
+
+  /**
+   * Writes the `part` attribute.
+   *
+   * @param value - The value.
+   */
+  public set part(value: string) {
+    this.setAttribute('part', value);
+  }
+
+  /**
+   * The `data-*` attributes of the element, by their camelCase names.
+   *
+   * @returns The attributes.
+   */
+  public get dataset(): Record<string, string | undefined> {
+    return this._dataset ??= createServerDataset(this);
+  }
+
+  /**
+   * The text assigned to the element: the server does not build the content its template gives it.
+   *
+   * @returns The text, an empty string when none was assigned.
+   */
+  public get textContent(): string {
+    return this._text ?? '';
+  }
+
+  /**
+   * Writes a text as the content of the element, escaped, in place of the one assigned to `innerHTML`.
+   *
+   * @param value - The text, `null` for none.
+   */
+  public set textContent(value: string | null) {
+    this._text = String(value ?? '');
+    this.innerHTML = isRawTextElement(this.localName) ? escapeRawText(this._text, this.localName) : escapeText(this._text);
+  }
 
   /**
    * The `id` attribute, as the property of a browser reflects it: code writing `element.id` writes the attribute.
@@ -159,19 +264,20 @@ export class ServerElement {
   /**
    * Whether the element has the `hidden` attribute, as the property of a browser reflects it.
    *
-   * @returns `true` with the attribute.
+   * @returns `true` with the attribute, `'until-found'` with that value.
    */
-  public get hidden(): boolean {
-    return this.hasAttribute('hidden');
+  public get hidden(): boolean | 'until-found' {
+    const value = this.getAttribute('hidden');
+    return value === 'until-found' ? value : value !== null;
   }
 
   /**
-   * Writes the `hidden` attribute empty, or removes it.
+   * Writes the `hidden` attribute, empty or `until-found`, or removes it.
    *
-   * @param value - Whether the element is hidden.
+   * @param value - Whether the element is hidden, `'until-found'` for one a search in the page shows.
    */
-  public set hidden(value: boolean) {
-    this.toggleAttribute('hidden', !!value);
+  public set hidden(value: boolean | 'until-found') {
+    value ? this.setAttribute('hidden', value === 'until-found' ? value : '') : this.removeAttribute('hidden');
   }
 
   /**
@@ -231,6 +337,15 @@ export class ServerElement {
   }
 
   /**
+   * Tells whether the element has attributes.
+   *
+   * @returns `true` when it has at least one.
+   */
+  public hasAttributes(): boolean {
+    return this._attributes.size > 0;
+  }
+
+  /**
    * Tells whether the element has an attribute.
    *
    * @param name - The name of the attribute.
@@ -263,6 +378,19 @@ export class ServerElement {
   }
 
   /**
+   * Writes an attribute of a namespace, such as `xlink:href`: the HTML holds its name alone, from which the parser of the
+   * browser finds the namespace.
+   *
+   * @param _namespace - The namespace.
+   * @param name - The name of the attribute, with its prefix.
+   * @param value - The value.
+   * @throws As {@link setAttribute}.
+   */
+  public setAttributeNS(_namespace: string | null, name: string, value: string): void {
+    this.setAttribute(name, value);
+  }
+
+  /**
    * Removes an attribute.
    *
    * @param name - The name of the attribute.
@@ -292,13 +420,22 @@ export class ServerElement {
 
   /**
    * Gives the model holding an attribute read once, whose changes are written when the attribute is read (see
-   * `ServerAttributeModel`): the `classList` for `class`, the `style` for `style`.
+   * `ServerAttributeModel`): the `classList` for `class`, the `style` for `style`, the `part` for `part`.
    *
    * @param name - The name of the attribute.
    * @returns The model, `undefined` for another attribute.
    */
   private _modelOf(name: string): ServerAttributeModel<unknown> | undefined {
-    return name === 'style' ? this.style : name === 'class' ? this.classList : undefined;
+    switch (name) {
+      case 'style':
+        return this._style;
+      case 'class':
+        return this._classList;
+      case 'part':
+        return this._part;
+      default:
+        return undefined;
+    }
   }
 
   /**

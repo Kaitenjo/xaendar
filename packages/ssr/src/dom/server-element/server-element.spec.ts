@@ -42,6 +42,8 @@ describe('ServerElement', () => {
     expect(element.getAttribute('style')).toBe('display: none; -webkit-user-select: none;');
     expect(style.display).toBe('none');
 
+    element.hidden = 'until-found';
+    expect([element.hidden, element.getAttribute('hidden')]).toEqual(['until-found', 'until-found']);
     element.hidden = false;
     style.display = '';
     expect(element.hasAttribute('hidden')).toBe(false);
@@ -142,6 +144,44 @@ describe('ServerElement', () => {
 
     expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
     expect(element.getAttribute('style')!.startsWith('--v0: 1px; --v1: 2px;')).toBe(true);
+  });
+
+  it('writes its parts, and a text assigned to its parts, its classes or its style', () => {
+    const element = new ServerElement();
+    element.part.add('label');
+    element.part.add('icon');
+    expect(element.getAttribute('part')).toBe('label icon');
+    // The setters take a text, as the ones of a browser
+    Object.assign(element, { part: 'thumb', classList: 'a b', style: 'color: red' });
+
+    expect(element.part.contains('thumb')).toBe(true);
+    expect(element.classList.contains('b')).toBe(true);
+    expect(element.style.getPropertyValue('color')).toBe('red');
+    expect(element.getAttributeNames()).toEqual(['part', 'class', 'style']);
+  });
+
+  it('writes a text as its content, escaped as its tag asks', () => {
+    const element = new ServerElement();
+    element.localName = 'p';
+    expect(element.textContent).toBe('');
+    element.textContent = 'a < b';
+    expect([element.textContent, element.innerHTML]).toEqual(['a < b', 'a &lt; b']);
+    element.textContent = null;
+    expect([element.textContent, element.innerHTML]).toEqual(['', '']);
+
+    const style = new ServerElement();
+    style.localName = 'style';
+    style.textContent = 'a > b { color: red } </style>';
+    expect(style.innerHTML).toBe('a > b { color: red } <\\/style>');
+  });
+
+  it('tells whether it has attributes, and writes the ones of a namespace by their name', () => {
+    const element = new ServerElement();
+    expect(element.hasAttributes()).toBe(false);
+    element.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', '#icon');
+
+    expect(element.hasAttributes()).toBe(true);
+    expect(element.getAttribute('xlink:href')).toBe('#icon');
   });
 
   it('listens to no event and dispatches none', () => {

@@ -5313,7 +5313,8 @@
             "browser4": "le query, che restano al valore iniziale, gli element ref, <code>undefined</code> sul server, e il render di un componente creato con <code>createComponent</code>, che viene solo costruito, con gli input impostati una volta ai valori dati in quel momento.",
             "directives": {
               "title": "Direttive sul server",
-              "p1": "Ciò che una direttiva custom scrive su un elemento nativo, in <code>onInit</code> o con <code>@HostAttribute</code>, è nell’HTML della pagina. Usala per ciò che deve esserci prima degli script, come un attributo letto dagli screen reader o dai motori di ricerca:"
+              "p1": "Ciò che una direttiva custom scrive su un elemento nativo, in <code>onInit</code> o con <code>@HostAttribute</code>, è nell’HTML della pagina. Usala per ciò che deve esserci prima degli script, come un attributo letto dagli screen reader o dai motori di ricerca:",
+              "p2": "Lì l’elemento ha ciò che un browser riflette negli attributi di ogni elemento: <code>setAttribute()</code> e gli altri metodi degli attributi, <code>classList</code>, <code>part</code>, <code>style</code>, <code>dataset</code>, <code>role</code>, <code>ariaLabel</code> e le altre proprietà ARIA, <code>id</code>, <code>title</code>, <code>hidden</code>, <code>inert</code>, <code>tabIndex</code>, <code>draggable</code>, <code>popover</code>, più <code>innerHTML</code> e <code>textContent</code> per il contenuto. Le proprietà di un solo tag, come <code>disabled</code> o <code>value</code>, non vengono scritte: usa <code>setAttribute()</code>. Ciò che ha bisogno dell’albero della pagina, come <code>closest()</code>, <code>querySelector()</code>, <code>append()</code> o <code>getRootNode()</code>, lancia un errore che lo spiega: chiamalo in un effect. Lo stesso vale per <code>this</code> in un componente, di cui <code>innerHTML</code> e <code>textContent</code> non vengono scritti."
             },
             "globals": {
               "title": "I globali del browser",
@@ -7511,6 +7512,10 @@
     "ReferenceError: document is not defined": {
       "cause": "Sul server, il costruttore, un inizializzatore di campo o onInit di un componente che legge document, o un modulo che lo legge quando viene valutato: il DOM del server non ha document.",
       "fix": "Controlla prima typeof document, o sposta il codice in un effect o in afterRender, che girano solo nel browser."
+    },
+    "closest() needs the tree of the page, which the server does not build (called on <section>): call it in an effect or in a listener, which run in the browser only. What the element shows before the scripts is written with its attributes, classList, style, dataset and textContent.": {
+      "cause": "Sul server, il costruttore o onInit di una direttiva o di un componente chiama sul suo elemento un metodo che ha bisogno dell’albero della pagina o del suo layout (closest, matches, querySelector, append, getRootNode, getBoundingClientRect, focus…): il server scrive HTML e non costruisce alcun albero.",
+      "fix": "Chiamalo in un effect, che gira solo nel browser. Ciò che deve essere nell’HTML scrivilo con gli attributi dell’elemento, classList, style e dataset."
     },
     "ProductPageComponent is not defined: decorate it with @WebComponent, and install the server DOM with loadServerDom() before importing its module": {
       "cause": "renderToString() ha ricevuto una classe che il server non definisce come custom element: una classe senza @WebComponent.",

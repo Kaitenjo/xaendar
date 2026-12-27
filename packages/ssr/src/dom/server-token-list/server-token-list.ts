@@ -31,6 +31,43 @@ export class ServerTokenList extends ServerAttributeModel<Set<string>> {
   }
 
   /**
+   * Writes the attribute.
+   *
+   * @param value - The value.
+   */
+  public set value(value: string) {
+    this._owner.setAttribute(this._attribute, value);
+  }
+
+  /**
+   * Returns a token by its place.
+   *
+   * @param index - The place.
+   * @returns The token, `null` when there is none there.
+   */
+  public item(index: number): string | null {
+    return Array.from(this._read())[index] ?? null;
+  }
+
+  /**
+   * Calls a function for each token, in order.
+   *
+   * @param callback - Receives the token and its place.
+   */
+  public forEach(callback: (token: string, index: number) => void): void {
+    Array.from(this._read()).forEach((token, index) => callback(token, index));
+  }
+
+  /**
+   * Iterates the tokens, in order.
+   *
+   * @returns The iterator.
+   */
+  public [Symbol.iterator](): SetIterator<string> {
+    return this._read().values();
+  }
+
+  /**
    * Tells whether the attribute holds a token.
    *
    * @param token - The token.
@@ -97,6 +134,30 @@ export class ServerTokenList extends ServerAttributeModel<Set<string>> {
     }
 
     return force !== false;
+  }
+
+  /**
+   * Puts a token in place of another one, as `DOMTokenList.replace` does: at the place of the first of the two, once.
+   *
+   * @param token - The token to replace.
+   * @param replacement - The token replacing it.
+   * @returns Whether the attribute held the token.
+   * @throws A `SyntaxError` for an empty token, an `InvalidCharacterError` for a token holding whitespace.
+   */
+  public replace(token: string, replacement: string): boolean {
+    validate([token, replacement]);
+    if (!this._read().has(token)) {
+      return false;
+    }
+
+    const set = this._change();
+    const tokens = Array.from(set);
+    set.clear();
+    for (let i = 0; i < tokens.length; i++) {
+      set.add(tokens[i] === token ? replacement : tokens[i]);
+    }
+
+    return true;
   }
 
   /**

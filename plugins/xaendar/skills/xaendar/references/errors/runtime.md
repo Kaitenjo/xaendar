@@ -271,6 +271,11 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** On the server, the constructor, a field initializer or onInit of a component reading document (or window), or a module reading it when evaluated: the server DOM has no document.
 - **Fix:** Check typeof document first, or move the code to an effect or to afterRender, which only run in the browser.
 
+### `Error: closest() needs the tree of the page, which the server does not build (called on <section>): call it in an effect or in a listener, which run in the browser only. What the element shows before the scripts is written with its attributes, classList, style, dataset and textContent.`
+
+- **Cause:** On the server, the constructor or onInit of a directive or of a component calls on its element a method needing the tree of the page or its layout (closest, matches, querySelector, append, getRootNode, getBoundingClientRect, focus…): the server writes HTML and builds no tree.
+- **Fix:** Call it in an effect, which only runs in the browser. Write what must be in the HTML with the attributes of the element, its classList, style and dataset.
+
 ### `Error: ProductPageComponent is not defined: decorate it with @WebComponent, and install the server DOM with loadServerDom() before importing its module`
 
 - **Cause:** renderToString() received a class the server does not define as a custom element: a class without @WebComponent.
