@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { addToSmallSet, deleteFromSmallSet, emptySmallSet, findInSmallSet, forEachInSmallSet, smallSetHas, smallSetSize, smallSetToArray, type SmallSet } from '@xaendar/common';
-import { ARMED, CHANGED_WHILE_COMPUTING, CHECKED, CHECKING, CLEAN, COMPUTING, DIRTY, EVALUATED, FAILED, INCOMPLETE, ONE_READ, READ_SHIFT, SAME_SOURCES, STATE_BITS } from '../../costants/computed-flags.constant';
+import { ARMED, CHANGED_WHILE_COMPUTING, CHECKED, CHECKING, CLEAN, COMPUTING, DIRTY, EVALUATED, FAILED, INCOMPLETE, LINKING, ONE_READ, READ_SHIFT, SAME_SOURCES, STATE_BITS } from '../../costants/computed-flags.constant';
 import { ComparedCallback } from '../../types/compared-callback.type';
 import { ComputedState } from '../../types/computed-state.type';
 import { SignalOptions } from '../../types/signal-options.type';
@@ -45,7 +45,7 @@ export class Computed<T = any> {
   /**
    * The state of this Signal in the first two bits ({@link STATE_BITS}), then what its evaluations and the changes of its
    * sources left ({@link EVALUATED}, {@link FAILED}, {@link ARMED}, {@link CHANGED_WHILE_COMPUTING}, {@link CHECKING},
-   * {@link INCOMPLETE}, {@link SAME_SOURCES}).
+   * {@link INCOMPLETE}, {@link LINKING}, {@link SAME_SOURCES}).
    *
    * - `~dirty~`     — value is known to be stale or has never been evaluated.
    * - `~checked~`   — an indirect source changed; may or may not be stale.
@@ -217,8 +217,7 @@ export class Computed<T = any> {
     }
 
     if ((this.#flags & STATE_BITS) === COMPUTING) {
-      Computed.#markIncomplete();
-      throw new Error('Circular dependency detected while computing a Computed signal');
+      Computed.#throwCycle();
     }
 
     // ~clean~, and no State changed since: the cached value is the one to return
@@ -244,6 +243,16 @@ export class Computed<T = any> {
   }
 
   /**
+   * Stops a read closing a cycle, telling the Computed computing, if any, that its sources miss the signal it read.
+   *
+   * @throws The error of the cycle.
+   */
+  static #throwCycle(): never {
+    Computed.#markIncomplete();
+    throw new Error('Circular dependency detected while computing a Computed signal');
+  }
+
+  /**
    * Tells the Computed computing, if any, that its sources miss a signal it read (see {@link INCOMPLETE}).
    */
   static #markIncomplete(): void {
@@ -263,7 +272,7 @@ export class Computed<T = any> {
    * evaluation (the global version is another). Evaluated at every read, a Computed read through several others (diamonds)
    * ran once per path, exponentially, at the first read of a graph. One left `~checked~` by its last sink looks at them
    * too, unless its own evaluation made it so (no State changed since), when they do not tell. One in a cycle, or stopped
-   * by a stack overflow, is evaluated again at any change: a source may be missing from its sources. One that
+   * by a stack overflow, is evaluated again at any change, live or not: a source may be missing from its sources. One that
    * threw anything else is not: its error is kept as a value is.
    *
    * N.B. Deliberate: one pass, never a search from the first source after each evaluation, which cost the square of the
@@ -278,7 +287,7 @@ export class Computed<T = any> {
     const live = smallSetSize(computed.#sinks) !== 0;
     const changed = computed.#version !== version;
     let state = computed.#flags & STATE_BITS;
-    if (changed ? !live && computed.#flags & INCOMPLETE : !live && state !== CLEAN) {
+    if (changed ? computed.#flags & INCOMPLETE : !live && state !== CLEAN) {
       state = DIRTY;
     } else if (changed && !live && state === CLEAN) {
       state = CHECKED;
@@ -298,8 +307,17 @@ export class Computed<T = any> {
         for (let i = 0; i < size && (computed.#flags & STATE_BITS) === CHECKED; i++) {
           const source = items ? items.next().value! : Array.isArray(sources) ? sources[i] : sources as State | Computed;
           if (source instanceof Computed) {
-            // Computing or being brought up to date by a read not over yet, it is in a cycle, which the callback finds
-            source.#flags & CHECKING || (source.#flags & STATE_BITS) === COMPUTING ? Computed.#computeValue(computed) : Computed.#refresh(source);
+            if ((source.#flags & STATE_BITS) === COMPUTING) {
+              /*
+                A cycle for the one computing, which gets the error: this one stays stale, with the sources it had, and is
+                evaluated once that one is. Evaluated here, it would lose the source closing the cycle, and nothing would
+                tell it that the cycle is over
+              */
+              Computed.#throwCycle();
+            }
+
+            // Being brought up to date by a read not over yet, it is in a cycle, which the callback finds
+            source.#flags & CHECKING ? Computed.#computeValue(computed) : Computed.#refresh(source);
           }
 
           // Live, it was told of the changes it is to be evaluated for, not of the ones its own evaluation made
@@ -497,7 +515,7 @@ export class Computed<T = any> {
    */
   public addSink(sink: Computed<unknown> | Watcher, symbol: symbol) {
     assertPrivateContext(symbol);
-    if (smallSetSize(this.#sinks) === 0) {
+    if (smallSetSize(this.#sinks) === 0 && !(this.#flags & LINKING)) {
       // Without sinks it missed the changes of its sources: a State changed since its last evaluation may have made it
       // stale, ~checked~ already when its last sink left or not, which its sources tell once they are live too
       const state = this.#flags & STATE_BITS;
@@ -508,7 +526,12 @@ export class Computed<T = any> {
 
       // Watched by its own callback, it is a sink of the sources read until now, then of the next ones as it reads them
       Computed.#keepSourcesRead(this);
-      forEachInSmallSet(this.#sources, Computed.#linkSource, this);
+      try {
+        this.#flags |= LINKING;
+        forEachInSmallSet(this.#sources, Computed.#linkSource, this);
+      } finally {
+        this.#flags &= ~LINKING;
+      }
       if (missed) {
         Computed.#settleMissed(this);
       }

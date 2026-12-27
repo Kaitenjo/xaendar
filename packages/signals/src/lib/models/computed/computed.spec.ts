@@ -769,6 +769,80 @@ describe('Computed', () => {
       expect(() => first.get()).toThrow('Circular dependency');
     });
 
+    it.each([[[0]], [[1]], [[0, 1]]])('tells the watched ones of a cycle, %j of its two, once it is over', watched => {
+      const cyclic = new State(false);
+      const first: Computed<number> = new Computed(() => cyclic.get() ? second.get() : 1);
+      const second = new Computed(() => first.get());
+      const cycle = [first, second];
+      const notify = vi.fn();
+      const watchers = watched.map(i => {
+        const watcher = new Watcher(notify);
+        watcher.watch(cycle[i]);
+        cycle[i].get();
+        return watcher;
+      });
+
+      for (let i = 0; i < 2; i++) {
+        cyclic.set(true);
+        expect(notify).toHaveBeenCalledTimes(watched.length);
+        cycle.forEach(signal => expect(() => signal.get()).toThrow('Circular dependency'));
+        watchers.forEach(watcher => watcher.watch());
+        notify.mockClear();
+
+        cyclic.set(false);
+        expect(notify).toHaveBeenCalledTimes(watched.length);
+        expect(cycle.map(signal => signal.get())).toEqual([1, 1]);
+        watchers.forEach(watcher => watcher.watch());
+        notify.mockClear();
+      }
+    });
+
+    it('evaluates again when read, though watched, the one that closed a cycle that is over', () => {
+      const cyclic = new State(false);
+      const open = new State(false);
+      const first: Computed<number> = new Computed(() => cyclic.get() ? second.get() : 1);
+      const second = new Computed(() => open.get() ? first.get() : 0);
+      const watcher = new Watcher(() => { });
+      watcher.watch(first, second);
+      first.get();
+      second.get();
+
+      cyclic.set(true);
+      open.set(true);
+      expect(() => first.get()).toThrow('Circular dependency');
+      expect(() => second.get()).toThrow('Circular dependency');
+
+      cyclic.set(false);
+      expect(second.get()).toBe(1);
+    });
+
+    it('tells the cycle of two nodes a write left holding each other as sources, watched or not', () => {
+      const makeCycle = () => {
+        const cyclic = new State(false);
+        const first: Computed<number> = new Computed(() => cyclic.get() ? second.get() : 1);
+        const second = new Computed(() => {
+          const value = first.get();
+          untrack(() => cyclic.set(true));
+          return value;
+        });
+        expect(second.get()).toBe(1);
+        expect(first.get()).toBe(1);
+        return { cyclic, first };
+      };
+
+      const { first } = makeCycle();
+      new State(0).set(1);
+      expect(() => first.get()).toThrow('Circular dependency');
+
+      const { cyclic, first: watched } = makeCycle();
+      const notify = vi.fn();
+      new Watcher(notify).watch(watched);
+      expect(watched.get()).toBe(1);
+      cyclic.set(false);
+      expect(notify).toHaveBeenCalledOnce();
+      expect(watched.get()).toBe(1);
+    });
+
     it('takes no cycle for the one an exception stopped while it looked at its sources', () => {
       const state = new State(1);
       const left = new State(0, { unwatched: () => { throw new Error('unwatched'); } });

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "A cycle among watched `Computed` ends when the change that made it is undone: each one goes back to its value and tells its effects. The one closing the cycle kept throwing `Circular dependency detected`, and its effect kept showing the error.",
+  "it": "Un ciclo tra `Computed` osservati finisce quando si annulla la modifica che l'ha creato: ognuno torna al suo valore e avvisa i suoi effect. Quello che chiudeva il ciclo continuava a lanciare `Circular dependency detected`, e il suo effect a mostrare l'errore."
+}
