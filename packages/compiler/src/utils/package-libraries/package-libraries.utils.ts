@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import Module from 'node:module';
 import { dirname, posix } from 'node:path';
 import { LIBRARY_FORMAT } from '../../costants/library-format.constant';
 import type { CompilerExtensionEntry } from '../../types/compiler-extension-entry.type';
@@ -64,6 +65,14 @@ type ExtensionPackage = Pick<CompilerExtensionEntry, 'name' | 'version'> & {
   readonly root: string;
   readonly mtimeMs: number;
   readonly packageJson: PackageJson;
+};
+
+/**
+ * The `node:module` of a process yarn runs with Plug'n'Play: `findPnpApi` gives what knows the packages of the project a
+ * path belongs to, `null` for a path out of any.
+ */
+type PnpModule = typeof Module & {
+  readonly findPnpApi?: (path: string) => { readonly resolveToUnqualified: (name: string, issuer: string) => string | null } | null;
 };
 
 /**
@@ -769,13 +778,24 @@ export function findPackageRoot(dir: string): string | undefined {
 /**
  * Finds the root of the package a package imports by a name, as Node finds it: in the `node_modules` folder of its own
  * folder or of the nearest one above holding it. A linked package is found at its real path, the one TypeScript
- * resolves its files to.
+ * resolves its files to. A project installed by yarn with no `node_modules` (Plug'n'Play) tells where each one is.
  *
  * @param dir - The absolute path of the folder of the package importing it.
  * @param name - The name of the package.
  * @returns The root, with forward slashes, `undefined` when it is not installed.
  */
 export function findDependencyRoot(dir: string, name: string): string | undefined {
+  const pnp = (Module as PnpModule).findPnpApi?.(`${dir}/`);
+  if (pnp) {
+    try {
+      const root = pnp.resolveToUnqualified(name, `${dir}/`);
+      return root === null ? undefined : toPosixPath(root);
+    } catch {
+      // The package importing it does not declare it, or it is an optional one nobody installed
+      return undefined;
+    }
+  }
+
   let current = dir;
   while (!existsSync(`${current}/node_modules/${name}/package.json`)) {
     const parent = dirname(current);

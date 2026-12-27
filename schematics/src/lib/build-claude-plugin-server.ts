@@ -54,6 +54,8 @@ export async function buildClaudePluginServer(outDir: string): Promise<void> {
     platform: 'node',
     target: 'node18',
     bundle: true,
+    // The bundle is no module of the compiler: the extensions get the one of the project (see `findCompilerHost`)
+    define: { 'import.meta.url': 'undefined' },
     esbuildPlugins: [{
       name: 'xaendar-project-typescript',
       setup(build) {

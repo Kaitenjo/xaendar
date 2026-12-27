@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import Module from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, parse } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { LibraryManifest } from '../../types/library-manifest/library-manifest.type';
 import { findCompilerExtensionEntries, findCompilerExtensionEntry, findLibrary, findPackageExtensionEntries, findPackageLibraries, readLibrary, readLibraryClass, readLibraryMetadata } from './package-libraries.utils';
 
@@ -423,5 +424,43 @@ describe('findCompilerExtensionEntry()', () => {
   it('finds nothing for a package that is not installed or provides no extension', () => {
     expect(findCompilerExtensionEntry(app, 'not-installed')).toBeUndefined();
     expect(findCompilerExtensionEntry(app, 'plain')).toBeUndefined();
+  });
+});
+
+describe('the packages of a project installed by yarn with no node_modules', () => {
+  /**
+   * What the `node:module` of a process run by yarn holds besides (see `PnpModule`).
+   */
+  const pnpModule = Module as { findPnpApi?: (path: string) => object | null };
+
+  afterEach(() => {
+    delete pnpModule.findPnpApi;
+  });
+
+  it('are found where yarn tells, each from the package declaring it', () => {
+    const cache = `${root}/pnp/.yarn/cache`;
+    write({
+      'pnp/package.json': { name: 'pnp', dependencies: { '@acme/first': '1', '@acme/gone': '1', '@acme/builtin': '1' } },
+      'pnp/.yarn/cache/first/package.json': { name: '@acme/first', version: '1.0.0', dependencies: { '@acme/second': '1' }, xaendar: { compilerExtension: './compiler.js' } },
+      'pnp/.yarn/cache/first/compiler.js': 'export default {};\n',
+      'pnp/.yarn/cache/second/package.json': { name: '@acme/second', version: '2.0.0', xaendar: { compilerExtension: './compiler.js' } },
+      'pnp/.yarn/cache/second/compiler.js': 'export default {};\n'
+    });
+    const locations: Record<string, string | null> = { [`@acme/first from ${root}/pnp/`]: `${cache}/first`, [`@acme/second from ${cache}/first/`]: `${cache}/second`, [`@acme/builtin from ${root}/pnp/`]: null };
+    const api = {
+      resolveToUnqualified: (name: string, issuer: string): string | null => {
+        const location = locations[`${name} from ${issuer}`];
+        if (location === undefined) {
+          throw new Error(`${issuer} does not declare ${name}`);
+        }
+
+        return location;
+      }
+    };
+    pnpModule.findPnpApi = path => path.startsWith(`${root}/pnp/`) ? api : null;
+
+    expect(findCompilerExtensionEntries(`${root}/pnp`).map(({ name, file }) => [name, file])).toEqual([['@acme/first', `${cache}/first/compiler.js`], ['@acme/second', `${cache}/second/compiler.js`]]);
+    // A project out of the ones of yarn, whose node_modules are read
+    expect(findPackageLibraries(app)).toHaveLength(3);
   });
 });

@@ -1,17 +1,17 @@
 import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { EMPTY_REGISTRY } from '../../../costants/empty-registry.constant';
 import { EXTENSION_API_VERSION } from '../../../costants/extension-api-version.constant';
 import type { CompilerExtensionEntry } from '../../../types/compiler-extension-entry.type';
 import { findCompilerExtensionEntries, findPackageExtensionEntries } from '../../../utils/package-libraries/package-libraries.utils';
-import type { CompilerExtension } from '../../types/compiler-extension.type';
 import type { CompilerExtensionSource } from '../../types/compiler-extension-source.type';
+import type { CompilerExtension } from '../../types/compiler-extension.type';
 import type { ExtensionSignalExports } from '../../types/extension-signal-exports.type';
 import type { LoadCompilerExtensionsOptions } from '../../types/load-compiler-extensions-options.type';
 import type { LoadedCompilerExtensions } from '../../types/loaded-compiler-extensions.type';
 import { createRegistry } from '../create-registry/create-registry.utils';
 import { defineExtension } from '../define-extension/define-extension.utils';
+import { importExtensionModule } from '../import-extension-module/import-extension-module.utils';
 
 /**
  * What the loader holds of a module it loads: its entry, and how the messages name it.
@@ -47,8 +47,8 @@ const loaded = new Map<string, { readonly fingerprint: string, readonly extensio
 /**
  * Loads the compiler extensions of a project: the ones its `xaendar.json` lists (`compilerExtensions`, in the order they
  * are written), then the ones of the packages it depends on, directly or through another one providing an extension, sorted
- * by the name of their package (see `findCompilerExtensionEntries`). Each module is imported (`import()`, under its
- * modification time) and its default export, or its `extensions` export, taken: a `CompilerExtension`, as `defineExtension`
+ * by the name of their package (see `findCompilerExtensionEntries`). Each module is imported (see
+ * {@link importExtensionModule}) and its default export, or its `extensions` export, taken: a `CompilerExtension`, as `defineExtension`
  * returns it, or an array of them, each one checked as `defineExtension` and `createRegistry` check them. A package
  * listed that is a dependency too is loaded once, in the place it is listed. The signals the `package.json` of a package
  * declares (`xaendar.signals`) are an extension holding them alone, named by the path of the file
@@ -89,7 +89,7 @@ export async function loadCompilerExtensions(projectDir: string, options: LoadCo
     return cached.extensions;
   }
 
-  const extensions = loadCandidates(candidates, fingerprint);
+  const extensions = loadCandidates(candidates, fingerprint, projectDir);
   loaded.set(key, { fingerprint, extensions });
   try {
     return await extensions;
@@ -166,18 +166,19 @@ function findListed(specifier: string, configDir: string): Candidate[] {
  *
  * @param candidates - The modules, in the order they are loaded.
  * @param fingerprint - What identifies them.
+ * @param projectDir - The folder of the project.
  * @returns The extensions loaded.
  * @throws If a module cannot be imported or exports no valid extension, two extensions share a name, or they cannot be
  *   used together.
  */
-async function loadCandidates(candidates: readonly Candidate[], fingerprint: string): Promise<LoadedCompilerExtensions> {
+async function loadCandidates(candidates: readonly Candidate[], fingerprint: string, projectDir: string): Promise<LoadedCompilerExtensions> {
   const extensions = new Array<CompilerExtension>();
   const sources = new Array<CompilerExtensionSource>();
   const names = new Map<string, Candidate>();
   for (let i = 0; i < candidates.length; i++) {
     const candidate = candidates[i];
     const { entry: { name, file, version, mtimeMs, signals }, listed } = candidate;
-    const found = signals ? [createSignalExtension(name, signals)] : await importExtensions(candidate);
+    const found = signals ? [createSignalExtension(name, signals)] : await importExtensions(candidate, projectDir);
     for (let j = 0; j < found.length; j++) {
       const extension = found[j];
       const first = names.get(extension.name);
@@ -213,13 +214,15 @@ function createSignalExtension(name: string, { functions, types }: ExtensionSign
  * Imports a module and reads the extensions it exports, each one checked on its own.
  *
  * @param candidate - The module.
+ * @param projectDir - The folder of the project.
  * @returns The extensions, frozen.
  * @throws If it cannot be imported, exports none, or one is not valid.
  */
-async function importExtensions({ entry: { file, mtimeMs }, label }: Candidate): Promise<CompilerExtension[]> {
+async function importExtensions({ entry, label }: Candidate, projectDir: string): Promise<CompilerExtension[]> {
+  const { file } = entry;
   let exported: unknown;
   try {
-    const module = await import(/* @vite-ignore */ `${pathToFileURL(file).href}?v=${mtimeMs}`) as { readonly default?: unknown, readonly extensions?: unknown };
+    const module = await importExtensionModule(entry, projectDir);
     exported = module.default ?? module.extensions;
   } catch (error) {
     throw new Error(`Cannot load the compiler extension of ${label}, ${file}: ${(error as Error).message}`, { cause: error });

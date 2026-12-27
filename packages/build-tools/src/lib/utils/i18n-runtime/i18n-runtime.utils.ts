@@ -1,6 +1,5 @@
-import { findCompilerExtensionEntry } from '@xaendar/compiler';
+import { findCompilerExtensionEntry, importExtensionModule } from '@xaendar/compiler';
 import { relative } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { I18N_EXTENSION_NAME } from '../../costants/i18n-extension-name';
 import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import type { I18nRuntimeCatalogs, I18nRuntimeOptions } from '../../types/i18n-runtime-options.type';
@@ -165,7 +164,7 @@ function toTag(locale: string): string {
  */
 async function loadCatalogCompiler(dir: string): Promise<CatalogCompiler> {
   const entry = findCompilerExtensionEntry(dir, I18N_EXTENSION_NAME);
-  const module = entry && await import(/* @vite-ignore */ `${pathToFileURL(entry.file).href}?v=${entry.mtimeMs}`) as Partial<CatalogCompiler>;
+  const module = entry && await importExtensionModule(entry, dir) as Partial<CatalogCompiler>;
   if (!module?.compileCatalog || !module.nameMessages) {
     throw new XaendarPluginError(`The package ${I18N_EXTENSION_NAME} of the project${entry ? `, ${entry.file},` : ''} compiles no catalog, which the mode "runtime" of the i18n section of xaendar.json needs: update it with the other packages of Xaendar, \`npx @xaendar/cli@latest update\``);
   }

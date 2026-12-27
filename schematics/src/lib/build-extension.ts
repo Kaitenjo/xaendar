@@ -165,6 +165,8 @@ async function buildLanguageServerInto(
     platform: 'node',
     target: 'node18',
     bundle: true,
+    // The bundle is no module of the compiler: the extensions get the one of the project (see `findCompilerHost`)
+    define: { 'import.meta.url': 'undefined' },
     external: ['vscode'],
     dts: false,
     sourcemap: true,

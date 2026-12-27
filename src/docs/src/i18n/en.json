@@ -5989,7 +5989,7 @@
         "runningTheExtension": {
           "title": "Running the extension",
           "p1": "To work on the extension itself, build it from the repository and start it in a development window of VS Code.",
-          "p2": "It activates when an HTML or TypeScript file is opened, serves the templates (<code>.xd.component.html</code>) and the component files (<code>.xd.component.ts</code>), and starts the server over IPC. At startup the server indexes the <code>.xd.component.ts</code> files of the workspace, to know which component uses each template."
+          "p2": "It activates when an HTML or TypeScript file is opened, serves the templates (<code>.xd.component.html</code>) and the component files (<code>.xd.component.ts</code>), and starts the server over IPC. At startup the server indexes the <code>.xd.component.ts</code> files of the workspace, to know which component uses each template. It reads the packages of the project from <code>node_modules</code>: where yarn writes none (Plug’n’Play, its default), set <code>nodeLinker: pnpm</code> or <code>nodeLinker: node-modules</code> in <code>.yarnrc.yml</code>."
         },
         "syntaxHighlighting": {
           "title": "Syntax highlighting",
@@ -6129,7 +6129,7 @@
         },
         "publishing": {
           "title": "Publishing it",
-          "p1": "The module is an ES module for Node, built from the sources of the package, and the path of <code>xaendar.compilerExtension</code> names the built file (<code>./dist/compiler.js</code>): the path is read from the installed package, and must stay inside it. <code>@xaendar/compiler</code> is a peer dependency, optional for a package whose entry for the browser never imports the extension, as <code>@xaendar/i18n</code> and <code>@xaendar/router</code>, which give the extension an entry of its own (<code>@xaendar/i18n/compiler</code>, <code>@xaendar/router/compiler</code>) that no bundle of an application imports. The runtime the generated code calls, the modules <code>runtimeImports</code> names, is code for the browser and the server, an ordinary entry of the package.",
+          "p1": "The module is an ES module for Node, built from the sources of the package, and the path of <code>xaendar.compilerExtension</code> names the built file (<code>./dist/compiler.js</code>): the path is read from the installed package, and must stay inside it. <code>@xaendar/compiler</code> is a peer dependency, optional for a package whose entry for the browser never imports the extension, as <code>@xaendar/i18n</code> and <code>@xaendar/router</code>, which give the extension an entry of its own (<code>@xaendar/i18n/compiler</code>, <code>@xaendar/router/compiler</code>) that no bundle of an application imports. Where a package manager lets a package reach only what it declares, as yarn does, the build gives the extension its own compiler; any other package the extension imports belongs in the <code>dependencies</code>. The runtime the generated code calls, the modules <code>runtimeImports</code> names, is code for the browser and the server, an ordinary entry of the package.",
           "p2": "A library of a workspace compiles its templates when it is built, with the extensions of its workspace and of its dependencies: the package it publishes holds the generated code, so the applications installing it need the runtime of the extension and nothing of the compiler. An extension a library needs on the side of the consumer is not supported."
         },
         "edgeCases": {

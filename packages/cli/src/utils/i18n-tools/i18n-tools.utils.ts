@@ -1,5 +1,4 @@
-import { findCompilerExtensionEntry } from '@xaendar/compiler';
-import { pathToFileURL } from 'node:url';
+import { findCompilerExtensionEntry, importExtensionModule } from '@xaendar/compiler';
 import type { I18nTools } from '../../types/i18n-tools.type';
 
 /**
@@ -43,7 +42,7 @@ export async function loadI18nTools(dir: string): Promise<I18nTools> {
   }
 
   try {
-    return await import(/* @vite-ignore */ `${pathToFileURL(entry.file).href}?v=${entry.mtimeMs}`) as I18nTools;
+    return await importExtensionModule(entry, dir) as I18nTools;
   } catch (error) {
     throw new I18nCommandError(`Cannot load @xaendar/i18n, ${entry.file}: ${(error as Error).message}`, { cause: error });
   }

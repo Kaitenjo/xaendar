@@ -25,18 +25,15 @@
     "compilerExtension": "./dist/compiler.js"
   },
   "dependencies": {
-    "@xaendar/common": "1.5.2"
+    "@xaendar/common": "1.5.2",
+    "magic-string": "^1.4.5"
   },
   "peerDependencies": {
     "@xaendar/compiler": "1.5.2",
-    "@xaendar/reactivity": "1.5.2",
-    "magic-string": "^1.4.5"
+    "@xaendar/reactivity": "1.5.2"
   },
   "peerDependenciesMeta": {
     "@xaendar/compiler": {
-      "optional": true
-    },
-    "magic-string": {
       "optional": true
     }
   },
