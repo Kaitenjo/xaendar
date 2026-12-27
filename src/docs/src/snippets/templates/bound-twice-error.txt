@@ -5,4 +5,4 @@
 >…</p>
 
 Xaendar: Failed to compile template - /src/card/card.xd.component.html
-[Parser] [Ln 1, Col 2] - Attribute "title" is bound more than once on <p>
+[Parser] [Ln 3, Col 5] - Attribute "title" is bound more than once on <p>

@@ -4056,7 +4056,7 @@
           },
           "callout4": {
             "heading": "Un attributo booleano senza valore",
-            "body": "Un <code>disabled</code> statico scritto senza valore viene impostato a <code>\"true\"</code>: l’elemento è disabilitato, come previsto, ma l’attributo non vale <code>\"\"</code> come in HTML."
+            "body": "<code>disabled</code> scritto senza valore è <code>disabled=\"\"</code>, come in HTML: l’elemento è disabilitato. Un input di un componente vuole invece un valore, <code>open=\"{ true }\"</code>, a meno che non dichiari <code>@Attribute</code>."
           },
           "callout5": {
             "heading": "Un binding di classe richiede un’espressione",
@@ -4458,7 +4458,7 @@
           },
           "callout2": {
             "heading": "Un segno di minore nel testo",
-            "p1": "<code>&lt;</code> apre sempre un tag, e l’errore indica un punto successivo: scrivi invece <code>&amp;lt;</code>. <code>&gt;</code> è sicuro."
+            "p1": "<code>&lt;</code> apre sempre un tag, e l’errore indica quello che lo segue: scrivi invece <code>&amp;lt;</code>. <code>&gt;</code> è sicuro."
           },
           "callout3": {
             "heading": "Un commento non chiuso",
@@ -4466,7 +4466,7 @@
           },
           "callout4": {
             "heading": "Tag in maiuscolo",
-            "body": "<code>&lt;DIV&gt;</code> con <code>&lt;/DIV&gt;</code> compila e renderizza un <code>div</code>, come in HTML; basta che i due tag corrispondano."
+            "body": "Un tag si scrive in minuscolo: <code>&lt;DIV&gt;</code> è un errore, che dice di scrivere <code>&lt;div&gt;</code>. Hanno maiuscole solo gli elementi SVG che il browser chiama così, come <code>&lt;clipPath&gt;</code>. Il tag di un componente è il suo selector, <code>&lt;user-card&gt;</code>, non la sua classe: anche <code>&lt;UserCard&gt;</code> è un errore."
           }
         },
         "summary": {
@@ -4589,7 +4589,7 @@
           },
           "callout3": {
             "heading": "L’espressione di track di @for",
-            "body": "L’espressione di track di un <code>@for</code> legge solo l’item e le variabili implicite del ciclo: non può leggere un element ref."
+            "body": "L’espressione di track di un <code>@for</code> legge l’item, le variabili implicite del ciclo, i membri del componente e gli import: non può leggere un element ref."
           },
           "callout4": {
             "heading": "Dove si dichiara un ref",
@@ -4640,7 +4640,7 @@
           },
           "callout3": {
             "heading": "La track expression di @for",
-            "body": "La track expression di un <code>@for</code> legge solo l’item e le variabili implicite del ciclo: non può leggere una <code>@let</code>, nemmeno una dichiarata fuori dal ciclo."
+            "body": "La track expression di un <code>@for</code> legge l’item, le variabili implicite del ciclo, i membri del componente e gli import: non può leggere una <code>@let</code>, nemmeno una dichiarata fuori dal ciclo."
           },
           "callout4": {
             "heading": "Dove si dichiara una @let",
@@ -6663,12 +6663,12 @@
       "cause": "Un listener tra le parentesi di una direttiva strutturale.",
       "fix": "Scrivi il listener sul tag, fuori dalla direttiva."
     },
-    "[Parser] Expected closing tag input while file is over": {
-      "cause": "Un elemento mai chiuso: un elemento void senza />, o una stringa o un template literal mai chiusi in un’interpolazione.",
-      "fix": "Chiudi gli elementi void (<input />), e chiudi ogni stringa e template literal."
+    "[Parser] Expected closing tag div while file is over": {
+      "cause": "Un elemento che il template non chiude mai.",
+      "fix": "Scrivi il tag di chiusura (</div>), o chiudi con /> un elemento senza contenuto (<div />)."
     },
     "[Parser] <br> is a void element, which holds no content: close it with />, as <br />": {
-      "cause": "Un elemento void di HTML (<br>, <input>, <img>…) scritto con un contenuto o con un tag di chiusura: non contiene niente, quindi il browser non lo mostrerebbe mai, e l’HTML scritto dal server lo metterebbe accanto all’elemento.",
+      "cause": "Un elemento void di HTML (<br>, <input>, <img>…) scritto senza />, con un contenuto o con un tag di chiusura: non contiene niente, quindi il browser non lo mostrerebbe mai, e l’HTML scritto dal server lo metterebbe accanto all’elemento.",
       "fix": "Chiudi l’elemento con /> (<br />) e sposta il suo contenuto dopo."
     },
     "[Parser] Expected closing tag div, found DIV": {

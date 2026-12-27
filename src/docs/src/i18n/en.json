@@ -4056,7 +4056,7 @@
           },
           "callout4": {
             "heading": "A boolean attribute without a value",
-            "body": "A static <code>disabled</code> written without a value is set to <code>\"true\"</code>: the element is disabled, as expected, but the attribute does not read <code>\"\"</code> as in HTML."
+            "body": "<code>disabled</code> written without a value is <code>disabled=\"\"</code>, as in HTML: the element is disabled. An input of a component takes a value instead, <code>open=\"{ true }\"</code>, unless it declares <code>@Attribute</code>."
           },
           "callout5": {
             "heading": "A class binding needs an expression",
@@ -4458,7 +4458,7 @@
           },
           "callout2": {
             "heading": "A less-than sign in plain text",
-            "p1": "<code>&lt;</code> always opens a tag, and the error points somewhere after it: write <code>&amp;lt;</code> instead. <code>&gt;</code> is safe."
+            "p1": "<code>&lt;</code> always opens a tag, and the error points at what follows it: write <code>&amp;lt;</code> instead. <code>&gt;</code> is safe."
           },
           "callout3": {
             "heading": "An unclosed comment",
@@ -4466,7 +4466,7 @@
           },
           "callout4": {
             "heading": "Upper-case tags",
-            "body": "<code>&lt;DIV&gt;</code> with <code>&lt;/DIV&gt;</code> compiles and renders a <code>div</code>, as in HTML; only the two tags have to match."
+            "body": "A tag is written in lower case: <code>&lt;DIV&gt;</code> is an error, telling to write <code>&lt;div&gt;</code>. Only the SVG elements the browser names with capitals keep them, as <code>&lt;clipPath&gt;</code>. The tag of a component is its selector, <code>&lt;user-card&gt;</code>, not its class: <code>&lt;UserCard&gt;</code> is an error too."
           }
         },
         "summary": {
@@ -4589,7 +4589,7 @@
           },
           "callout3": {
             "heading": "The track expression of @for",
-            "body": "The track expression of a <code>@for</code> reads only the item and the implicit variables of the loop: it cannot read an element ref."
+            "body": "The track expression of a <code>@for</code> reads the item, the implicit variables of the loop, the members of the component and the imports: it cannot read an element ref."
           },
           "callout4": {
             "heading": "Where a ref is declared",
@@ -4640,7 +4640,7 @@
           },
           "callout3": {
             "heading": "The track expression of @for",
-            "body": "The track expression of a <code>@for</code> reads only the item and the implicit variables of the loop: it cannot read a <code>@let</code>, not even one declared outside of the loop."
+            "body": "The track expression of a <code>@for</code> reads the item, the implicit variables of the loop, the members of the component and the imports: it cannot read a <code>@let</code>, not even one declared outside of the loop."
           },
           "callout4": {
             "heading": "Where a @let is declared",
@@ -6663,12 +6663,12 @@
       "cause": "A listener inside the parentheses of a structural directive.",
       "fix": "Write the listener on the tag, outside the directive."
     },
-    "[Parser] Expected closing tag input while file is over": {
-      "cause": "An element never closed: a void element without />, or a string or template literal never closed in an interpolation.",
-      "fix": "Self-close void elements (<input />), and close every string and template literal."
+    "[Parser] Expected closing tag div while file is over": {
+      "cause": "An element the template never closes.",
+      "fix": "Write the closing tag (</div>), or self-close an element without content (<div />)."
     },
     "[Parser] <br> is a void element, which holds no content: close it with />, as <br />": {
-      "cause": "A void element of HTML (<br>, <input>, <img>…) written with content or with an end tag: it holds no content, so the browser would never show it, and the HTML the server writes would put it beside the element.",
+      "cause": "A void element of HTML (<br>, <input>, <img>…) written without />, with content or with an end tag: it holds no content, so the browser would never show it, and the HTML the server writes would put it beside the element.",
       "fix": "Self-close the element (<br />) and move its content after it."
     },
     "[Parser] Expected closing tag div, found DIV": {

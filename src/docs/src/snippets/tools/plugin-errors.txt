@@ -5,7 +5,8 @@ Xaendar: [TypeChecker] Failed to compile template - src/user-card/user-card.xd.c
 
 # A template that does not parse
 Xaendar: Failed to compile template - src/user-card/user-card.xd.component.html
-[Parser] [Ln 1, Col 2] - Expected closing tag input while file is over
+[Parser] [Ln 1, Col 2] - <input> is a void element, which holds no content: close it with />, as <input />
+ ---> <input type="text">
 
 # A type error in the TypeScript of the project: the build fails
 Xaendar: [TypeChecker] Type check failed

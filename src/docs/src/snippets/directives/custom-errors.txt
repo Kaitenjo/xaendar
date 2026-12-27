@@ -1,5 +1,5 @@
 <p @@exTint @@exTint(color="red")>…</p>
-[Parser] [Ln 2, Col 2] - Directive "exTint" is applied more than once on <p>
+[Parser] [Ln 2, Col 15] - Directive "exTint" is applied more than once on <p>
 
 <p @@exTint(shade="red")>…</p>
 [TypeChecker] Unknown property "shade" on @@exTint (TintDirective has no @Property with this name).

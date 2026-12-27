@@ -5,7 +5,7 @@ Error: Unable to resolve module path "./card.xd.component.ts" for "Card".
 Error: Unable to resolve module path "@my-lib/card" for "Card".
 
 @import Card from './card.xd.component.ts'                 a default import without braces
-[Lexer] [Ln 1, Col 12] - Expected { after @import
+[Lexer] [Ln 1, Col 10] - Expected { after @import
 
 @import { Crad } from './card.xd.component.ts'             a name the module does not export
 Module '"…/card.xd.component"' has no exported member 'Crad'.

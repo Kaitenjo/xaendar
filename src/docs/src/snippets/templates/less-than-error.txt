@@ -1,5 +1,5 @@
 <p>1 < 2</p>
 
 Xaendar: Failed to compile template - /src/math/math.xd.component.html
-[Lexer] [Ln 1, Col 13] - Unexpected character 'p' after '/': expected '>' to close self-closing tag
- ---> /p
+[Lexer] [Ln 1, Col 9] - A tag name starts with a letter, not '2': write a '<' in a text as &lt;
+ ---> <p>1 < 2</p>

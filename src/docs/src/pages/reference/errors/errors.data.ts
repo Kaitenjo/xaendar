@@ -155,7 +155,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
-    message: '[Parser] Expected closing tag input while file is over',
+    message: '[Parser] Expected closing tag div while file is over',
     page: 'templates/overview'
   },
   {

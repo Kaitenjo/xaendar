@@ -1,9 +1,9 @@
 @if(ready()) { … }
-[Lexer] [Ln 1, Col 4] - Unknown flow-control keyword
+[Lexer] [Ln 1, Col 2] - Unknown flow-control keyword
 
 <p>…</p>
 @else { … }
-[Parser] [Ln 2, Col 2] - No transition function for token of type ELSE
+[Parser] [Ln 2, Col 1] - @else must follow the block of an @if or of an @else if
 
 @if (user(); as u) { … }
-[Parser] [Ln 1, Col 2] - 'user(); as u' must be a single expression, got '; as u' after 'user()'.
+[Parser] [Ln 1, Col 12] - 'user(); as u' must be a single expression, got '; as u' after 'user()'.

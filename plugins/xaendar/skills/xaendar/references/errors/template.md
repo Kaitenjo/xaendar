@@ -226,14 +226,14 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 - **Cause:** Two element refs, @let or a ref and a @let with the same name in one scope, or one named like a variable of the block opening it: the item, an alias or an implicit variable of a @for, a parameter of the template, the error of a @catch or of an @error.
 - **Fix:** Rename one of them: a nested scope (a block, the row of a @for, the content of a template) can reuse the name. Only templates may share a name.
 
-### `[Parser] Expected closing tag input while file is over`
+### `[Parser] Expected closing tag div while file is over`
 
-- **Cause:** An element never closed: a void element without />, or a string or template literal never closed in an interpolation.
-- **Fix:** Self-close void elements (<input />), and close every string and template literal.
+- **Cause:** An element the template never closes.
+- **Fix:** Write the closing tag (</div>), or self-close an element without content (<div />).
 
 ### `[Parser] <br> is a void element, which holds no content: close it with />, as <br />`
 
-- **Cause:** A void element of HTML (<br>, <input>, <img>…) written with content or with an end tag: it holds no content, so the browser would never show it, and the HTML the server writes would put it beside the element.
+- **Cause:** A void element of HTML (<br>, <input>, <img>…) written without />, with content or with an end tag: it holds no content, so the browser would never show it, and the HTML the server writes would put it beside the element.
 - **Fix:** Self-close the element (<br />) and move its content after it.
 
 ### `[Parser] Expected closing tag div, found DIV`
