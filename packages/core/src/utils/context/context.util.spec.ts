@@ -1310,6 +1310,37 @@ describe('suspendScope and resumeScope', () => {
     clear(scope);
   });
 
+  it('resumes a scope while the refresh of another one runs as if none did, refreshing the scopes inside it at each variable changed', () => {
+    // The scope of a component, in the row of a @for that moves it: two @let read signals changed meanwhile
+    const component = _scope(null, layoutOf(['title', 'count'], 0, 1));
+    const signals = [new Signal.State<unknown>('one'), new Signal.State<unknown>(1)];
+    signals.forEach((signal, id) => _bindEffect(component, (scope: _Context) => {
+      if (update(scope, HEADER + id, signal.get())) {
+        propagate(scope, id);
+      }
+    }, component));
+    const child = addChild(component);
+    const inside = new Array<unknown[]>();
+    _bindEffect(child, (context: _Context) => inside.push([_read(context, 1, HEADER), _read(context, 1, HEADER + 1)]), child, undefined, undefined, [0, 1]);
+    suspendScope(component);
+    signals[0].set('two');
+    signals[1].set(2);
+    const row = _scope(null, layoutOf(['row']));
+    row[HEADER] = 'a';
+    _bindEffect(row, (context: _Context) => context[HEADER] === 'b' && resumeScope(component), row, undefined, undefined, [0]);
+    const after = bindVariables(row, [HEADER], [0]);
+    const others = bindVariables(row, [HEADER], [1]);
+
+    update(row, HEADER, 'b');
+    refresh(row, [0]);
+
+    expect(inside).toEqual([['one', 1], ['two', 1], ['two', 2]]);
+    // The refresh running goes on with its own identifiers alone
+    expect(after).toEqual([['a'], ['b']]);
+    expect(others).toEqual([['a']]);
+    clear(component);
+  });
+
   it('suspends and resumes the bindings and the cleanups of a branch rendered inline into the scope', () => {
     const signal = new Signal.State(0);
     const runs = new Array<number>();

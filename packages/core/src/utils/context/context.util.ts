@@ -56,19 +56,15 @@ export const STRUCTURAL_LAYOUT: _ScopeLayout = /* @__PURE__ */ Object.freeze({ s
 let changedIds: readonly number[] | null = null;
 
 /**
- * Whether a refresh is running (see {@link refresh}): the scopes it creates join {@link refreshedScopes}.
- */
-let refreshing = false;
-
-/**
  * The scopes the refresh running refreshed, and the ones it created, which render with the values already changed: none
- * is refreshed twice. Emptied once the outermost refresh is done.
+ * is refreshed twice. Emptied once the outermost refresh is done, replaced while a component resumes (see
+ * {@link resumeScope}).
  *
  * N.B. Deliberate, to save memory: a set of the module, alive only while a refresh runs, instead of a slot of every scope
  * holding the number of the last refresh, which every scope paid, the rows of a table included, though only a refresh
  * reads it. Do not give the scopes a slot for it again.
  */
-const refreshedScopes = new Set<_Context>();
+let refreshedScopes = new Set<_Context>();
 
 /**
  * The strategies getting the nodes of the scopes adopting the nodes of the server (see {@link getNodeStrategy}): a scope
@@ -223,7 +219,7 @@ export function _scope(parent: _Context | null, layout: _ScopeLayout, nodeStrate
   }
 
   // Created by a refresh running, the scope renders with the values already changed
-  if (refreshing) {
+  if (changedIds) {
     refreshedScopes.add(scope);
   }
 
@@ -423,16 +419,13 @@ export function propagate(scope: _Context, id: number): void {
  */
 export function refresh(scope: _Context, ids: readonly number[]): void {
   const outerIds = changedIds;
-  const outer = refreshing;
   changedIds = outerIds ? outerIds.concat(ids) : ids;
-  refreshing = true;
   try {
     refreshScope(scope);
   } finally {
     changedIds = outerIds;
-    refreshing = outer;
     // The outermost refresh is done: the next one refreshes every scope again
-    if (!outer) {
+    if (!outerIds) {
       refreshedScopes.clear();
     }
   }
@@ -934,10 +927,23 @@ export function suspendScope(scope: _Context): void {
  * the order of their containers, each one read when its turn comes, so that an effect of a block replacing its content
  * resumes the new one, rendered watching already, and never the one it cleared.
  *
+ * A refresh may be running, the one of a `@for` moving the row that holds the component: it is no refresh of this scope,
+ * so the effects run as if there were none. Joined to it, a second effect refreshing the same scopes, a `@let` and then
+ * another one, would leave them with the values the first one refreshed them with.
+ *
  * @param scope - The scope.
  */
 export function resumeScope(scope: _Context): void {
-  visitScope(scope, false);
+  const outerIds = changedIds;
+  const outerScopes = refreshedScopes;
+  changedIds = null;
+  refreshedScopes = new Set();
+  try {
+    visitScope(scope, false);
+  } finally {
+    changedIds = outerIds;
+    refreshedScopes = outerScopes;
+  }
 }
 
 /**
