@@ -1,3 +1,4 @@
+import type { PageVersion } from '../types/page-version.type';
 import type { WorkerConfig } from '../types/worker-config.type';
 import type { WorkerScope } from '../types/worker-scope.type';
 
@@ -173,11 +174,28 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
     await scope.clients.claim();
   };
 
+  /**
+   * Compares the version of a page with this one.
+   *
+   * @param scripts - The URLs of the modules of the page.
+   * @returns Which one the page is of.
+   */
+  const compare = async (scripts: readonly string[]): Promise<PageVersion> => {
+    const urls = scripts.map(url => toBuildUrl(new URL(url)));
+    if (urls.every(url => files.has(url))) {
+      return 'same';
+    }
+
+    const previous = await findPrevious();
+    return previous && urls.every(url => url in previous.files) ? 'older' : 'unknown';
+  };
+
   scope.addEventListener('install', event => event.waitUntil(install()));
   scope.addEventListener('activate', event => event.waitUntil(activate()));
-  scope.addEventListener('message', ({ data, ports }) => {
-    if (data?.type === 'pwa:has') {
-      ports[0].postMessage((data.scripts as string[]).every(url => files.has(toBuildUrl(new URL(url)))));
+  scope.addEventListener('message', event => {
+    const { data, ports } = event;
+    if (data?.type === 'pwa:version') {
+      event.waitUntil(compare(data.scripts).then(answer => ports[0].postMessage(answer)));
     }
   });
   scope.addEventListener('fetch', event => {
@@ -265,8 +283,9 @@ export function removeServiceWorker(scope: WorkerScope): void {
     await scope.registration.unregister();
   })()));
   scope.addEventListener('message', ({ data, ports }) => {
-    if (data?.type === 'pwa:has') {
-      ports[0].postMessage(false);
+    if (data?.type === 'pwa:version') {
+      // A page of this version registers no worker, so it does not ask
+      ports[0].postMessage('older');
     }
   });
 }

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PageVersion } from '../types/page-version.type';
 import { registerServiceWorker } from './register-service-worker';
 
 /** A worker being installed. */
@@ -35,18 +36,26 @@ class FakeContainer extends EventTarget {
   readonly register = vi.fn(async (_url: string, _options: object): Promise<FakeRegistration> => this.registration);
   readonly asked = new Array<string[]>();
 
-  /** Another worker takes over: `has` tells whether it knows the scripts of the page. */
-  async takeOver(has: boolean): Promise<void> {
+  /** A worker is in control, which gives the answer to the pages. */
+  control(answer: PageVersion): void {
     this.controller = {
       postMessage: ({ scripts }, [port]) => {
         this.asked.push(scripts);
-        port.postMessage(has);
+        port.postMessage(answer);
       }
     };
+  }
+
+  /** Another worker takes over. */
+  async takeOver(answer: PageVersion): Promise<void> {
+    this.control(answer);
     this.dispatchEvent(new Event('controllerchange'));
-    await new Promise(done => setTimeout(done, 20));
+    await answered();
   }
 }
+
+/** Waits for the answer of a worker. */
+const answered = () => new Promise(done => setTimeout(done, 20));
 
 let container: FakeContainer;
 const url = '/service-worker.js';
@@ -162,11 +171,11 @@ describe('registerServiceWorker', () => {
     updates.subscribe(listener);
     updates.subscribe(stopped)();
     // The first one of the page
-    await container.takeOver(true);
+    await container.takeOver('same');
     expect(container.asked).toEqual([[new URL('/assets/main.js', location.href).href]]);
     updates.apply();
     expect([updates.available, reload.mock.calls.length]).toEqual([false, 0]);
-    await container.takeOver(false);
+    await container.takeOver('older');
     expect([updates.available, listener.mock.calls.length, stopped.mock.calls.length]).toEqual([true, 1, 0]);
     updates.apply();
     expect(reload).toHaveBeenCalledOnce();
@@ -183,18 +192,33 @@ describe('registerServiceWorker', () => {
     const seen = new Array<boolean>();
     vi.spyOn(location, 'reload').mockImplementation(() => void seen.push(new NavigateEvent().canIntercept));
     const updates = registerServiceWorker({ url });
-    await container.takeOver(true);
-    await container.takeOver(true);
+    await container.takeOver('same');
+    await container.takeOver('same');
     updates.apply();
     expect([seen, new NavigateEvent().canIntercept]).toEqual([[false], true]);
   });
 
   it('takes a worker after another as a new version for a page with no script', async () => {
     const updates = registerServiceWorker({ url });
-    await container.takeOver(true);
+    await container.takeOver('same');
     expect(updates.available).toBe(false);
-    await container.takeOver(true);
+    await container.takeOver('same');
     expect(updates.available).toBe(true);
+  });
+
+  it.each(['older', 'unknown'] as const)('tells when a worker answering "%s" takes over', async answer => {
+    addScript('/assets/main.js');
+    const updates = registerServiceWorker({ url });
+    await container.takeOver(answer);
+    expect(updates.available).toBe(true);
+  });
+
+  it.each([['older', true], ['same', false], ['unknown', false]] as const)('asks the worker which took over before the call: "%s"', async (answer, available) => {
+    addScript('/assets/main.js');
+    container.control(answer);
+    const updates = registerServiceWorker({ url });
+    await answered();
+    expect([container.asked.length, updates.available]).toEqual([1, available]);
   });
 
   it('asks nothing when the worker leaves no other one', async () => {

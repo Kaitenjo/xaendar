@@ -1,3 +1,4 @@
+import type { PageVersion } from '../types/page-version.type';
 import type { ServiceWorkerOptions } from '../types/service-worker-options.type';
 import type { ServiceWorkerUpdates } from '../types/service-worker-updates.type';
 
@@ -142,33 +143,48 @@ function warnFailure({ target }: Event): void {
 }
 
 /**
- * Tells when the service worker of another version than the one of the page takes over: the first worker of a page just loaded has the
- * scripts the page runs, the one of a later build does not.
+ * Tells when the page is of an older version than the service worker in control: the one taking over, or the one that did before this
+ * function was called, by a module loaded late. A worker already there may be the older one instead, when the server released a version
+ * the browser has not installed yet: only its certain answer counts.
  *
  * @param container - The service workers of the page.
  * @param url - The URL of the worker.
  * @param changed - Called when the version of the page is an old one.
  */
 function watchVersions(container: ServiceWorkerContainer, url: string, changed: () => void): void {
+  const folder = new URL('.', url).href;
   let controlled = !!container.controller;
-  container.addEventListener('controllerchange', () => {
-    const folder = new URL('.', url).href;
+
+  /**
+   * Asks the worker in control which version the page is of.
+   *
+   * @param takesOver - Whether the worker takes over the page now.
+   */
+  const ask = (takesOver: boolean): void => {
     const scripts = Array.from(document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'), script => script.src).filter(src => src.startsWith(folder));
-    if (scripts.length) {
-      const { port1, port2 } = new MessageChannel();
-      port1.onmessage = ({ data }) => {
-        port1.close();
-        if (!data) {
-          changed();
-        }
-      };
-      // A worker removed at once leaves no controller
-      container.controller?.postMessage({ type: 'pwa:has', scripts }, [port2]);
-    } else if (controlled) {
+    if (takesOver && controlled && !scripts.length) {
       // No script tells the version of the page: a worker after another one is a new version
       changed();
+      return;
     }
 
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }: MessageEvent<PageVersion>) => {
+      port1.close();
+      if (data === 'older' || (takesOver && data === 'unknown')) {
+        changed();
+      }
+    };
+    // A worker removed at once leaves no controller
+    container.controller?.postMessage({ type: 'pwa:version', scripts }, [port2]);
+  };
+
+  if (controlled) {
+    ask(false);
+  }
+
+  container.addEventListener('controllerchange', () => {
+    ask(true);
     controlled = true;
   });
 }

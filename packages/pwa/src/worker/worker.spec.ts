@@ -43,7 +43,7 @@ type Started = {
   scope: WorkerScope;
   send: (type: 'install' | 'activate') => Promise<unknown>;
   ask: (url: string, init?: { method?: string, mode?: string, destination?: string, headers?: Record<string, string>, preload?: Response }) => Promise<Response> | undefined;
-  message: (data: unknown) => unknown[];
+  message: (data: unknown) => Promise<unknown[]>;
 };
 
 /** The config of a worker, its files told by their URLs alone: the hashes are the ones of the build. */
@@ -107,9 +107,15 @@ function start(run: (scope: WorkerScope) => void, folder = '/', hasPreload = tru
       } as never);
       return answer;
     },
-    message(data) {
+    async message(data) {
       const replies = new Array<unknown>();
-      listeners.get('message')!({ data, ports: [{ postMessage: (reply: unknown) => replies.push(reply) }] } as never);
+      let done: Promise<unknown> | undefined;
+      listeners.get('message')!({
+        data,
+        ports: [{ postMessage: (reply: unknown) => replies.push(reply) }],
+        waitUntil: (promise: Promise<unknown>) => done = promise
+      } as never);
+      await done;
       return replies;
     }
   };
@@ -174,7 +180,7 @@ describe('runServiceWorker', () => {
     expect(await read(worker.ask('/app[2]/a|b%5Ec.png'))).toBe('a%7Cb%5Ec.png');
     expect(await read(worker.ask('/app[2]/a|b^c.png'))).toBe('a%7Cb%5Ec.png');
     expect(await read(worker.ask('/app[2]/notes[1]', { mode: 'navigate' }))).toBe('notes%5B1%5D.html');
-    expect(worker.message({ type: 'pwa:has', scripts: [`${ORIGIN}/app%5B2%5D/photo[1].png`] })).toEqual([true]);
+    expect(await worker.message({ type: 'pwa:version', scripts: [`${ORIGIN}/app%5B2%5D/photo[1].png`] })).toEqual(['same']);
     expect(worker.ask('/app[2]/files[1]/a', { mode: 'navigate' })).toBeUndefined();
     await start(removeServiceWorker, '/app[2]/').send('activate');
     expect(await caches.keys()).toEqual([]);
@@ -426,12 +432,18 @@ describe('runServiceWorker', () => {
     }
   });
 
-  it('tells a page whether its scripts are the ones of the version', async () => {
-    const worker = await release('1');
-    expect(worker.message({ type: 'pwa:has', scripts: [`${ORIGIN}/assets/main.js`] })).toEqual([true]);
-    expect(worker.message({ type: 'pwa:has', scripts: [`${ORIGIN}/assets/main.js`, `${ORIGIN}/assets/old.js`] })).toEqual([false]);
-    expect(worker.message({ type: 'mine' })).toEqual([]);
-    expect(worker.message(undefined)).toEqual([]);
+  it('tells a page which version it is of by its scripts', async () => {
+    publish('/assets/old.js', 'old');
+    const ask = (worker: Started, ...names: string[]) => worker.message({ type: 'pwa:version', scripts: names.map(script => `${ORIGIN}/assets/${script}.js`) });
+    const first = await release('1', { files: ['./', 'assets/old.js'] });
+    // Of a version the server released meanwhile
+    expect(await ask(first, 'main')).toEqual(['unknown']);
+    const second = await release('2');
+    expect(await ask(second, 'main')).toEqual(['same']);
+    expect(await ask(second, 'old')).toEqual(['older']);
+    expect(await ask(second, 'old', 'gone')).toEqual(['unknown']);
+    expect(await second.message({ type: 'mine' })).toEqual([]);
+    expect(await second.message(undefined)).toEqual([]);
   });
 });
 
@@ -446,8 +458,8 @@ describe('removeServiceWorker', () => {
     await worker.send('activate');
     expect(await caches.keys()).toEqual(['pwa|/it/|1']);
     expect(worker.scope.registration.unregister).toHaveBeenCalledOnce();
-    expect(worker.message({ type: 'pwa:has', scripts: [] })).toEqual([false]);
-    expect(worker.message({ type: 'mine' })).toEqual([]);
-    expect(worker.message(undefined)).toEqual([]);
+    expect(await worker.message({ type: 'pwa:version', scripts: [] })).toEqual(['older']);
+    expect(await worker.message({ type: 'mine' })).toEqual([]);
+    expect(await worker.message(undefined)).toEqual([]);
   });
 });
