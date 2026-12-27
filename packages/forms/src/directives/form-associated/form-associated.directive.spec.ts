@@ -270,6 +270,33 @@ describe('FormAssociatedDirective', () => {
     expect(internals.setValidity).toHaveBeenLastCalledWith({ valueMissing: true }, 'Required', undefined);
   });
 
+  it('has no errors while its readonly attribute leaves it out of the validation of the browser, following it', async () => {
+    const internals = { ...fakeInternals(), willValidate: false };
+    const { element } = createField(field => {
+      field.form.setValue(field.value);
+      field.form.setValidators([value => value ? undefined : { valueMissing: 'Required' }]);
+    }, internals as unknown as ElementInternals);
+    element.value.set('');
+    element.setAttribute('readonly', '');
+    document.body.appendChild(element);
+    expect([element.form.willValidate(), element.form.errors()]).toEqual([false, []]);
+
+    internals.willValidate = true;
+    element.removeAttribute('readonly');
+    await flush();
+    await flush();
+    expect([element.form.willValidate(), element.form.errors()]).toEqual([true, [{ name: 'valueMissing', message: 'Required' }]]);
+
+    element.remove();
+    await flush();
+    document.body.appendChild(element);
+    internals.willValidate = false;
+    element.setAttribute('readonly', '');
+    await flush();
+    await flush();
+    expect(element.form.errors()).toEqual([]);
+  });
+
   it('writes the value before the validity, in one run, with no warning and no second run for the custom errors', async () => {
     const calls = new Array<string>();
     const internals = {

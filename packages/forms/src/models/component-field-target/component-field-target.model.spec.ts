@@ -16,7 +16,7 @@ type Bridge = ConstructorParameters<typeof ComponentFieldTarget>[0];
  */
 function bridgeOf(internals: Partial<ElementInternals> | null, source: (() => unknown) | null): Bridge {
   const errors = signal([{ name: 'valueMissing', message: 'Required' }]);
-  return { element: document.createElement('x-field'), internals, source, errors: errors.asReadonly(), disabled: signal(false), setCustomErrors: vi.fn(), update: vi.fn() } as unknown as Bridge;
+  return { element: document.createElement('x-field'), internals, source, errors: errors.asReadonly(), willValidate: signal(true), setCustomErrors: vi.fn(), update: vi.fn() } as unknown as Bridge;
 }
 
 describe('ComponentFieldTarget', () => {
@@ -74,12 +74,12 @@ describe('ComponentFieldTarget', () => {
     expect([...states]).toEqual(['checked']);
   });
 
-  it('is validated while the component is not disabled', () => {
+  it('is validated while its bridge tells the browser validates it', () => {
     const bridge = bridgeOf(null, null);
     const target = new ComponentFieldTarget(bridge);
     expect(target.willValidate()).toBe(true);
 
-    (bridge.disabled as ReturnType<typeof signal<boolean>>).set(true);
+    (bridge.willValidate as ReturnType<typeof signal<boolean>>).set(false);
     expect(target.willValidate()).toBe(false);
   });
 

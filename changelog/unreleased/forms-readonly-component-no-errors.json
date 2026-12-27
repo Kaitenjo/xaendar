@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "A component with `FormAssociatedDirective` and the `readonly` attribute now has no errors and is valid, for its own validators and for the ones of `@@formField`, as a read-only native field: the browser leaves it out of the validation. `willValidate()` of `FormAssociatedDirective` tells whether it is validated.",
+  "it": "Un componente con `FormAssociatedDirective` e l'attributo `readonly` ora non ha errori ed è valido, per i suoi validatori e per quelli di `@@formField`, come un campo nativo di sola lettura: il browser lo esclude dalla validazione. `willValidate()` di `FormAssociatedDirective` dice se viene validato."
+}

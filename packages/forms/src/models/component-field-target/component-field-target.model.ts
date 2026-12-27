@@ -66,13 +66,13 @@ export class ComponentFieldTarget implements FormFieldTarget {
   }
 
   /**
-   * Tells whether the component is validated: not while a `<fieldset disabled>` holding it or its own `disabled`
-   * attribute disables it, which the browser tells through `formDisabledCallback`.
+   * Tells whether the browser validates the component: not while a `<fieldset disabled>` holding it or its own `disabled`
+   * attribute disables it, nor while it has the `readonly` attribute.
    *
    * @returns `true` when it is validated.
    */
   public willValidate(): boolean {
-    return !this._bridge.disabled();
+    return this._bridge.willValidate();
   }
 
   /**

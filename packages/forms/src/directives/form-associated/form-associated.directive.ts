@@ -46,15 +46,23 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   public readonly disabled: ReadonlySignal<boolean>;
   /**
    * The errors the validators of the component find, the ones of `setValidators`: its own constraints, as the
-   * `required` of a native field. None while the component is {@link disabled}, which the browser leaves out of the
-   * validation, as the `validationMessage` of a disabled native field. The errors of the code using the component join
-   * them through `setCustomErrors`.
+   * `required` of a native field. None while the browser leaves the component out of the validation (see
+   * {@link willValidate}), as the `validationMessage` of a disabled or read-only native field. The errors of the code
+   * using the component join them through `setCustomErrors`.
    */
   public readonly errors: ReadonlySignal<readonly FormError[]>;
   /**
    * The signal behind `disabled`.
    */
   private readonly _disabled = signal(false);
+  /**
+   * Whether the element has the `readonly` attribute, which leaves it out of the validation with no callback telling it.
+   */
+  private readonly _readonly = signal(false);
+  /**
+   * Follows the `readonly` attribute, created with the first render: the DOM of the server has no observer.
+   */
+  private _observer?: MutationObserver;
   /**
    * The signal behind `errors`.
    */
@@ -162,6 +170,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * cannot do. Do not split it, nor read `_errors` in it.
    */
   public afterRender(): void {
+    this._followReadonly();
     this.element.addEventListener('input', this._onEdit, true);
     this.element.addEventListener('change', this._onEdit, true);
     this.element.addEventListener('invalid', this._onInvalid);
@@ -266,6 +275,17 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
+   * Tells whether the browser validates the component, as `willValidate` of a native field: not while it is
+   * {@link disabled} nor while it has the `readonly` attribute. Read in an effect or a computed signal, it is followed.
+   *
+   * @returns `true` when the component is validated.
+   */
+  public willValidate(): boolean {
+    this._readonly();
+    return !this._disabled() && (this.internals?.willValidate ?? true);
+  }
+
+  /**
    * Called when the browser disables or enables the element (the form, a `<fieldset disabled>`, its own `disabled`
    * attribute), forwarded by the component: sets the value {@link disabled} reads.
    *
@@ -302,15 +322,26 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
 
   /**
    * Gives the form the value of the signal, then the errors of the validators for it and the validity, none while the
-   * component is disabled: the run of the effect `afterRender` starts, and of {@link update}.
+   * browser does not validate the component: the run of the effect `afterRender` starts, and of {@link update}.
    */
   private _update(): void {
     const source = this._source();
     const value = source?.();
     this._writeValue(source, value);
-    const errors = this._disabled() ? NO_FORM_ERRORS : findFormErrors(this._validators(), value);
+    const errors = this.willValidate() ? findFormErrors(this._validators(), value) : NO_FORM_ERRORS;
     this._errors.set(errors);
     this._writeValidity(errors, this._findAnchor());
+  }
+
+  /**
+   * Follows the `readonly` attribute of the element, again at each connection.
+   */
+  private _followReadonly(): void {
+    const { element } = this;
+    const read = () => this._readonly.set(element.hasAttribute('readonly'));
+    read();
+    this._observer ??= new MutationObserver(read);
+    this._observer.observe(element, { attributes: true, attributeFilter: ['readonly'] });
   }
 
   /**
