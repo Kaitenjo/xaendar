@@ -1,4 +1,4 @@
-import { rmSync, writeFileSync } from 'node:fs';
+import { rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createTemporaryProject } from '../../testing/temporary-project.testing';
 import { DesignTokenProject } from './design-token-project.model';
@@ -159,6 +159,20 @@ describe('DesignTokenProject', () => {
 
     expect(project.variables.declarations.size).toBe(0);
     expect(project.getWarnings(`${dir}/a.css`)).toEqual([]);
+  });
+
+  it('reads neither a link to a device or to a file of the system, which never end, nor a file larger than anyone writes', () => {
+    const dir = createTemporaryProject({ 'a.css': 'a { --a: 1 }', 'large.css': 'a { --b: 1 }' });
+    symlinkSync('/dev/zero', `${dir}/zero.css`);
+    symlinkSync('/proc/self/status', `${dir}/system.css`);
+    symlinkSync('a.css', `${dir}/link.css`);
+    truncateSync(`${dir}/large.css`, 10 * 1024 * 1024 + 1);
+    const project = new DesignTokenProject({ dir, tokens: ['zero.css'] });
+
+    expect(Array.from(project.variables.declarations, ([name, declarations]) => [name, declarations.length])).toEqual([['--a', 2]]);
+    expect(project.readText(`${dir}/zero.css`)).toBeUndefined();
+    expect(project.readText(`${dir}/system.css`) ?? '').toBe('');
+    expect(project.readText(`${dir}/large.css`)).toBeUndefined();
   });
 
   it('reads the unsaved text of a file open in an editor', () => {

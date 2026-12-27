@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, extname } from 'node:path';
 import type { DesignTokenProjectOptions } from '../../types/design-token-project-options.type';
 import type { DesignTokenWarning } from '../../types/design-token-warning.type';
@@ -7,7 +7,7 @@ import type { LocatedDeclaration } from '../../types/located-declaration.type';
 import type { ProjectVariables } from '../../types/project-variables.type';
 import { readFileVariables } from '../../utils/file-variables/file-variables.utils';
 import { resolvePosixPath } from '../../utils/path/path.utils';
-import { isVariablesFile, listProjectFiles } from '../../utils/project-files/project-files.utils';
+import { isVariablesFile, listProjectFiles, readTextFile } from '../../utils/project-files/project-files.utils';
 import { resolveStylesheet } from '../../utils/stylesheet-imports/stylesheet-imports.utils';
 import { resolveTokenFile } from '../../utils/token-files/token-files.utils';
 import { getFileWarnings } from '../../utils/warnings/warnings.utils';
@@ -160,9 +160,8 @@ export class DesignTokenProject {
 
     let text = this._texts.get(file);
     if (text === undefined) {
-      try {
-        text = readFileSync(file, 'utf-8');
-      } catch {
+      text = readTextFile(file);
+      if (text === undefined) {
         return undefined;
       }
 

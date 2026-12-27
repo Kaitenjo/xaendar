@@ -1,4 +1,4 @@
-import { type Dirent, readdirSync } from 'node:fs';
+import { type Dirent, readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolvePosixPath } from '../path/path.utils';
 
 /**
@@ -22,6 +22,11 @@ export const STYLESHEET = new RegExp(`\\.(?:${STYLESHEET_EXTENSIONS})(?:$|\\?)`)
 const SKIPPED = /^(?:\.|(?:node_modules|dist|coverage)$)/;
 
 /**
+ * The size of the largest file read, in bytes: far beyond what anyone writes.
+ */
+const MAX_SIZE = 10 * 1024 * 1024;
+
+/**
  * Tells whether a file can hold custom properties, by its name.
  *
  * @param path - The path of the file.
@@ -39,6 +44,27 @@ export function isVariablesFile(path: string): boolean {
  */
 export function isStylesheet(path: string): boolean {
   return STYLESHEET.test(path);
+}
+
+/**
+ * Reads the text of a file of a project, or of a package it installs. Only a true file of a reasonable size is read: a
+ * project of others can hold a link to a device which never ends (`/dev/zero`), and opening it would exhaust the memory. So
+ * would the files Linux makes up as they are read (`/proc/self/pagemap`), which tell a size of zero: they are never opened.
+ *
+ * @param path - The path of the file.
+ * @returns The text, `undefined` when it cannot be read.
+ */
+export function readTextFile(path: string): string | undefined {
+  try {
+    const stats = statSync(path);
+    if (!stats.isFile() || stats.size > MAX_SIZE) {
+      return undefined;
+    }
+
+    return stats.size ? readFileSync(path, 'utf-8') : '';
+  } catch {
+    return undefined;
+  }
 }
 
 /**
