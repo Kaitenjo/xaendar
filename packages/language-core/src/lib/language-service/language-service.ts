@@ -72,7 +72,7 @@ export class ProjectLanguageService {
   /**
    * The shims removed, keyed by the absolute path of the virtual file: one written again with the same text (a component
    * compiled again, in the build of another language too) takes back its version, so that TypeScript keeps what it
-   * checked.
+   * checked. They are forgotten once TypeScript builds a Program without them, which keeps nothing of what it checked.
    */
   private readonly _removedVirtualFiles = new Map<string, VirtualFileEntry>();
   /**
@@ -315,10 +315,14 @@ export class ProjectLanguageService {
         this._readAgain();
         return `${this._version}-${lastEntryVersion}`;
       },
-      getScriptFileNames: () => [
-        ...new Set([...this._projectFileNames, ...this._realFiles]),
-        ...[...this._virtualFiles.keys()].sort(),
-      ],
+      getScriptFileNames: () => {
+        // Asked for to build a Program, which the shims removed until now are not part of
+        this._removedVirtualFiles.clear();
+        return [
+          ...new Set([...this._projectFileNames, ...this._realFiles]),
+          ...[...this._virtualFiles.keys()].sort(),
+        ];
+      },
       getScriptVersion: fileName => {
         const virtual = this._virtualFiles.get(fileName);
         const version = virtual ? String(virtual.version) : getOverlayVersion(fileName) ?? this._getRealFileVersion(fileName);

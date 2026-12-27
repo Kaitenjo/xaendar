@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["language-core", "language-server"],
+  "en": "Closing a template frees what the editor kept to check it: the memory no longer grows with every template opened during a session, by about 0.1 MB each.",
+  "it": "Chiudere un template libera ciò che l'editor teneva per controllarlo: la memoria non cresce più con ogni template aperto durante la sessione, di circa 0,1 MB ciascuno."
+}

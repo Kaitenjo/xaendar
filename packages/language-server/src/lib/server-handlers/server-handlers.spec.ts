@@ -458,6 +458,30 @@ describe('XaendarLanguageServer', () => {
       expect(registry.index).toHaveBeenCalledWith(pathOf(COMPONENT_URI));
     });
 
+    it('forgets the analysis of a template closed while it is made, publishing nothing of it', async () => {
+      const document = template();
+      const { server, connection, openDocuments } = setup(document);
+      vi.mocked(analyzeTemplate).mockImplementation(async () => {
+        openDocuments.delete(TEMPLATE_URI);
+        return analysisOf(document.getText());
+      });
+
+      expect(await server.validate(TEMPLATE_URI)).toBeUndefined();
+      expect(removeTemplateAnalysis).toHaveBeenCalledExactlyOnceWith(pathOf(TEMPLATE_URI));
+      expect(connection.sendDiagnostics).not.toHaveBeenCalled();
+    });
+
+    it('gives no analysis of a template closed while its diagnostics are sent', async () => {
+      const document = template();
+      const { server, connection, openDocuments } = setup(document);
+      vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf(document.getText()));
+      connection.sendDiagnostics.mockImplementation(async () => {
+        openDocuments.delete(TEMPLATE_URI);
+      });
+
+      expect(await server.validate(TEMPLATE_URI)).toBeUndefined();
+    });
+
     it('validates again the open templates whose analysis reads a template saved, created or deleted, leaving the others alone', async () => {
       const childPath = normalizeFileName(pathOf('file:///src/child.xd.component.html'));
       const unrelated = TextDocument.create('file:///src/unrelated.xd.component.html', 'html', 1, '<u></u>');
@@ -923,6 +947,17 @@ describe('XaendarLanguageServer', () => {
 
       expect(await server.onCompletion({ textDocument: { uri: TEMPLATE_URI }, position: { line: 0, character: 7 } })).toEqual([{ label: 'title', kind: CompletionItemKind.Field, sortText: '11' }]);
       expect(getTemplateCompletions).toHaveBeenCalledWith(result.analysis, 7);
+    });
+
+    it('forgets what a completion analyzed of a template closed meanwhile, proposing nothing', async () => {
+      const { server, openDocuments } = setup(template('<b>{ ti }</b>'));
+      vi.mocked(getTemplateExpressionCompletions).mockImplementation(async () => {
+        openDocuments.delete(TEMPLATE_URI);
+        return [{ name: 'title', kind: 'property' as never, sortText: '11' }];
+      });
+
+      expect(await server.onCompletion({ textDocument: { uri: TEMPLATE_URI }, position: { line: 0, character: 7 } })).toEqual([]);
+      expect(removeTemplateAnalysis).toHaveBeenCalledExactlyOnceWith(pathOf(TEMPLATE_URI));
     });
 
     it('proposes the keys of a key event after its dot', async () => {

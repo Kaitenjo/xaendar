@@ -11,6 +11,7 @@ import type { TemplateAnalysisResult } from '../types/template-analysis-result.t
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { ShimClass } from '../types/shim-class.type';
 import type { TemplateImport } from '../types/template-import.type';
+import type { TemplateShim } from '../types/template-shim.type';
 import { readProjectConfig } from '../utils/compiler-options/compiler-options.utils';
 import { startDiskReads } from '../utils/disk-reads/disk-reads.utils';
 import { NOT_IMPORTABLE } from '../utils/module-entries/module-entries.utils';
@@ -26,6 +27,13 @@ import { readCustomElements, readSecurity, readSsr, readStrictEvents } from '../
  * (see {@link getAnalysisKey}).
  */
 const lastAnalyses = new Map<string, TemplateAnalysis>();
+
+/**
+ * The shims registered for each template, by its normalized path, and by their name (see `createShim`): the one of its
+ * current version and the one of the version a completion was last asked on. They stay in the program of the project until
+ * the template is closed (see {@link removeTemplateAnalysis}).
+ */
+const templateShims = new Map<string, Map<string, TemplateShim>>();
 
 /**
  * The metadata cache of each TypeScript project, with the compiler options it resolves the modules with, serialized.
@@ -102,7 +110,8 @@ async function analyze(templatePath: string, source: string, components: Readonl
     const ssr = readSsr(templateDir);
     const { errors: typeCheckErrors, ...typeCheck } = await typeCheckTemplateTolerant(source, ast, metadatas, shadowingMembers, readCustomElements(templateDir), symbols, reactiveMembers, ssr, readStrictEvents(templateDir), readSecurity(templateDir)?.rejectUnsafeBindings, registry);
     const shim = createShim(classes, typeCheck, project, shimName);
-    
+    keepTemplateShim(templatePath, shimName, { project, path: shim.path });
+
     const analysis: TemplateAnalysis = {
       templatePath,
       source,
@@ -313,7 +322,8 @@ export function getTemplateProject(templatePath: string): ExtensionProject {
 }
 
 /**
- * Forgets the last successful analysis of a template, e.g. when it is closed.
+ * Forgets the last successful analysis of a template and takes its shims out of the program of its project, e.g. when it
+ * is closed: the analyses made of it before cannot be asked anything more.
  *
  * @param templatePath - The path of the template.
  */
@@ -325,6 +335,55 @@ export function removeTemplateAnalysis(templatePath: string): void {
       lastAnalyses.delete(analysisKey);
     }
   }
+
+  const shims = templateShims.get(key);
+  if (shims) {
+    templateShims.delete(key);
+    for (const shim of shims.values()) {
+      removeTemplateShim(shim);
+    }
+  }
+}
+
+/**
+ * Records a shim registered for a template, in place of the one it had under the same name, which is removed when it is
+ * another file: the component was renamed or moved, or the template belongs to another project.
+ *
+ * @param templatePath - The path of the template.
+ * @param name - The name of the shim.
+ * @param shim - The shim.
+ */
+function keepTemplateShim(templatePath: string, name: string, shim: TemplateShim): void {
+  const key = normalizeFileName(templatePath);
+  let shims = templateShims.get(key);
+  if (!shims) {
+    shims = new Map();
+    templateShims.set(key, shims);
+  }
+
+  const previous = shims.get(name);
+  shims.set(name, shim);
+  if (previous) {
+    removeTemplateShim(previous);
+  }
+}
+
+/**
+ * Takes a shim a template no longer needs out of the program of its project, unless a template has it: a shim is named
+ * after the component, whose class may have just been given another template.
+ *
+ * @param shim - The shim.
+ */
+function removeTemplateShim({ project, path }: TemplateShim): void {
+  for (const shims of templateShims.values()) {
+    for (const shim of shims.values()) {
+      if (shim.path === path && shim.project === project) {
+        return;
+      }
+    }
+  }
+
+  project.removeVirtualFile(path);
 }
 
 /**

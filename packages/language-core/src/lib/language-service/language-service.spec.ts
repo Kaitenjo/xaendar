@@ -258,6 +258,21 @@ describe('upsertVirtualFile() / removeVirtualFile()', () => {
     expect(hosts[0].getScriptFileNames()).toEqual(['/virtual.ts']);
   });
 
+  it('forgets a virtual file removed once TypeScript asks for the files of a program without it', async () => {
+    const { mod, ts } = await load();
+    const { hosts } = mockLanguageServiceFactory(ts);
+    vi.mocked(ts.createDocumentRegistry).mockReturnValue({} as never);
+    mod.getLanguageService({});
+    mod.upsertVirtualFile('/virtual.ts', 'content');
+    const first = hosts[0].getScriptVersion('/virtual.ts');
+
+    mod.removeVirtualFile('/virtual.ts');
+    expect(hosts[0].getScriptFileNames()).toEqual([]);
+    mod.upsertVirtualFile('/virtual.ts', 'content');
+
+    expect(hosts[0].getScriptVersion('/virtual.ts')).not.toBe(first);
+  });
+
   it('gives the virtual files in the order of their paths, whatever order they are written in', async () => {
     const { mod, ts } = await load();
     const { hosts } = mockLanguageServiceFactory(ts);

@@ -592,6 +592,12 @@ export class XaendarLanguageServer {
         ?? await getTemplateSourceBindingCompletions(templatePath, document.getText(), offset, registry, this._reportExtensionError)
         ?? (components && await getTemplateExpressionCompletions(templatePath, document.getText(), offset, components, context?.triggerCharacter, registry))
       : undefined;
+    if (!this._documents.get(textDocument.uri)) {
+      // Closed meanwhile: nothing else would forget the version analyzed for the completion
+      removeTemplateAnalysis(templatePath);
+      return [];
+    }
+
     // After `style.` a property of CSS can be written as well as a custom one
     if (completions || names) {
       return this._toCompletionItems(completions ?? [], document).concat(names ?? []);
@@ -617,7 +623,7 @@ export class XaendarLanguageServer {
    * Analyzes a template and publishes its diagnostics.
    *
    * @param uri - The URI of the template.
-   * @returns The analysis, `undefined` if the template is not open or no component uses it.
+   * @returns The analysis, `undefined` if the template is not open, or no longer once analyzed, or no component uses it.
    */
   public async validate(uri: string): Promise<TemplateAnalysisResult | undefined> {
     this._validations.cancel(uri);
@@ -639,6 +645,12 @@ export class XaendarLanguageServer {
     const registry = await this._projects.get(templatePath);
     const { version } = document;
     const result = await analyzeTemplate(templatePath, document.getText(), components, registry);
+    if (!this._documents.get(uri)) {
+      // Closed meanwhile: its diagnostics are cleared, and nothing else would forget this analysis
+      removeTemplateAnalysis(templatePath);
+      return undefined;
+    }
+
     this._analyses.set(uri, { version, result });
 
     await this._connection.sendDiagnostics({
@@ -655,7 +667,8 @@ export class XaendarLanguageServer {
       }).concat(this._tokens.getDiagnostics(document))
     });
 
-    return result;
+    // An analysis can be asked nothing more once its template is closed
+    return this._documents.get(uri) ? result : undefined;
   }
 
   /**

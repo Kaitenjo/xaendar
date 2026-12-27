@@ -236,6 +236,36 @@ describe('analyzeTemplate', () => {
     expect(await analyzeCompletionTemplate(path, '<div>', components)).toBeUndefined();
   }, TIMEOUT);
 
+  it('takes the shims of a template out of the program once it is removed, unless another template of the component has them', async () => {
+    project.write('src/closed.ts', 'export class Closed { title = \'\'; }\n');
+    const components = new Map([[project.path('src/closed.ts'), ['Closed']]]);
+    const [path, other] = [project.path('src/closed.html'), project.path('src/closed-other.html')];
+    const { analysis } = await analyzeTemplate(path, '<b>{ title }</b>', components);
+    const shims = () => analysis!.languageService.getProgram()!.getSourceFiles().map(({ fileName }) => fileName).filter(fileName => fileName.startsWith(`${project.path('src/closed.ts')}.`));
+    await analyzeCompletionTemplate(path, '<i>{ title }</i>', components);
+    await analyzeTemplate(other, '<b>{ title }</b>', components);
+    expect(shims()).toEqual([`${project.path('src/closed.ts')}.Closed.__completion__.ts`, `${project.path('src/closed.ts')}.Closed.__typecheck__.ts`]);
+
+    removeTemplateAnalysis(path);
+    expect(shims()).toEqual([`${project.path('src/closed.ts')}.Closed.__typecheck__.ts`]);
+    removeTemplateAnalysis(other);
+    expect(shims()).toEqual([]);
+    removeTemplateAnalysis(other);
+    expect(shims()).toEqual([]);
+  }, TIMEOUT);
+
+  it('replaces the shim of a template whose component is renamed', async () => {
+    project.write('src/renamed.ts', 'export class Before { title = \'\'; }\nexport class After { title = \'\'; }\n');
+    const path = project.path('src/renamed.html');
+    const before = (await analyzeTemplate(path, '<b>{ title }</b>', new Map([[project.path('src/renamed.ts'), ['Before']]]))).analysis!;
+    const after = (await analyzeTemplate(path, '<b>{ title }</b>', new Map([[project.path('src/renamed.ts'), ['After']]]))).analysis!;
+
+    const program = after.languageService.getProgram()!;
+    expect(program.getSourceFile(before.shimPath)).toBeUndefined();
+    expect(program.getSourceFile(after.shimPath)).toBeDefined();
+    removeTemplateAnalysis(path);
+  }, TIMEOUT);
+
   it('analyzes a template with nodes failing type-checking, collecting the error of each of them', async () => {
     const source = '<my-unknown></my-unknown>\n<b>{ title }</b><my-other></my-other>';
     const { analysis, error, ast } = await project.analyze(source);
