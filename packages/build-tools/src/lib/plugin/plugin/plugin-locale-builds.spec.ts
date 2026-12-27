@@ -33,7 +33,7 @@ beforeAll(() => {
   root = toPosixPath(realpathSync.native(mkdtempSync(join(tmpdir(), 'xaendar-plugin-locales-'))));
   const files: Record<string, unknown> = {
     'app/package.json': { name: 'app', dependencies: { '@xaendar/i18n': '^1.0.0' } },
-    'app/node_modules/@xaendar/i18n/package.json': { name: '@xaendar/i18n', version: '1.0.0', xaendar: { compilerExtension: './compiler.js' } },
+    'app/node_modules/@xaendar/i18n/package.json': { name: '@xaendar/i18n', xaendar: { compilerExtension: './compiler.js' } },
     'app/node_modules/@xaendar/i18n/compiler.js': 'export { default } from \'@xaendar/i18n/compiler\';\n'
   };
   for (const [path, content] of Object.entries(files)) {

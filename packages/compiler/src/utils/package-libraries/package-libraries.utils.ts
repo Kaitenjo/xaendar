@@ -334,7 +334,7 @@ function collectLibraries(dir: string, names: readonly string[], visited: Set<st
  * @param development - Whether the dependencies of the development count.
  * @returns The names.
  */
-function readDependencyNames(packageJson: PackageJson, development: boolean): string[] {
+export function readDependencyNames(packageJson: PackageJson, development: boolean): string[] {
   const groups = [packageJson.dependencies, packageJson.peerDependencies, packageJson.optionalDependencies];
   if (development) {
     groups.push(packageJson.devDependencies);
@@ -752,7 +752,7 @@ function getLibraryMetadata(library: PackageLibrary, key: string): LibraryCompon
  * @param dir - The absolute path of the folder.
  * @returns The root, with forward slashes, `undefined` when no folder above holds a `package.json`.
  */
-function findPackageRoot(dir: string): string | undefined {
+export function findPackageRoot(dir: string): string | undefined {
   let current = dir;
   while (!existsSync(`${current}/package.json`)) {
     const parent = dirname(current);
@@ -775,7 +775,7 @@ function findPackageRoot(dir: string): string | undefined {
  * @param name - The name of the package.
  * @returns The root, with forward slashes, `undefined` when it is not installed.
  */
-function findDependencyRoot(dir: string, name: string): string | undefined {
+export function findDependencyRoot(dir: string, name: string): string | undefined {
   let current = dir;
   while (!existsSync(`${current}/node_modules/${name}/package.json`)) {
     const parent = dirname(current);
@@ -795,7 +795,7 @@ function findDependencyRoot(dir: string, name: string): string | undefined {
  * @param root - The absolute path of the root of the package.
  * @returns Its content.
  */
-function readPackageJson(root: string): PackageJson {
+export function readPackageJson(root: string): PackageJson {
   return JSON.parse(readFileSync(`${root}/package.json`, 'utf-8'));
 }
 

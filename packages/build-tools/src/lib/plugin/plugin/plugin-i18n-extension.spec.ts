@@ -50,7 +50,7 @@ beforeAll(() => {
     'app/package.json': { name: 'app', dependencies: { '@xaendar/i18n': '^1.0.0' } },
     'app/src/foo.xd.component.html': MARKED,
     // The module is the real extension, built from the sources of the repository here
-    'app/node_modules/@xaendar/i18n/package.json': { name: '@xaendar/i18n', version: '1.0.0', xaendar: { compilerExtension: './compiler.js' } },
+    'app/node_modules/@xaendar/i18n/package.json': { name: '@xaendar/i18n', xaendar: { compilerExtension: './compiler.js' } },
     'app/node_modules/@xaendar/i18n/compiler.js': 'export { default } from \'@xaendar/i18n/compiler\';\n',
     // The same template in a project that does not depend on it
     'without/package.json': { name: 'without' },
@@ -277,7 +277,7 @@ describe('the i18n option of the plugin for the messages in code', () => {
     const source = "import { msg } from '@xaendar/i18n';\nenum Status { Open = 'open' }\nexport const label = (count: number) => msg({ id: 'status' })`Status: ${Status.Open}, ${count as number}`;\n";
     write({
       'enum/package.json': { name: 'enum', type: 'module', dependencies: { '@xaendar/i18n': '^1.0.0' } },
-      'enum/node_modules/@xaendar/i18n/package.json': { name: '@xaendar/i18n', version: '1.0.0', xaendar: { compilerExtension: './compiler.js' } },
+      'enum/node_modules/@xaendar/i18n/package.json': { name: '@xaendar/i18n', xaendar: { compilerExtension: './compiler.js' } },
       'enum/node_modules/@xaendar/i18n/compiler.js': 'export { default } from \'@xaendar/i18n/compiler\';\n',
       'enum/tsconfig.json': { compilerOptions: { strict: true, noEmit: true, target: 'esnext', module: 'esnext', moduleResolution: 'bundler', types: [], skipLibCheck: true, paths: { '@xaendar/i18n': ['./stubs/i18n.ts'] } }, include: ['src'] },
       'enum/stubs/i18n.ts': 'export declare function msg(options: { id: string }): (texts: TemplateStringsArray, ...values: unknown[]) => string;\n',

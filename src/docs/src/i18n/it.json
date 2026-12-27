@@ -5745,7 +5745,7 @@
         },
         "xdUpdate": {
           "title": "xd update",
-          "p1": "I pacchetti di Xaendar funzionano solo tutti alla stessa versione. Questo comando li aggiorna insieme, nel <code>package.json</code> del progetto e delle librerie di un workspace, poi li installa con il gestore di pacchetti del progetto, quello di cui trova il lockfile: npm, pnpm, yarn o bun. L’operatore davanti a ogni versione, come <code>^</code>, resta.",
+          "p1": "I pacchetti di Xaendar funzionano solo tutti alla stessa versione. Questo comando li aggiorna insieme, nel <code>package.json</code> del progetto e delle librerie di un workspace, poi li installa con il gestore di pacchetti del progetto, quello di cui trova il lockfile: npm, pnpm, yarn o bun. L’operatore davanti a ogni versione, come <code>^</code>, resta. Un pacchetto aggiornato da solo ferma <code>xd build</code>, <code>xd start</code> e <code>xd test</code> con un errore che lo nomina.",
           "p2": "Lancialo con <code>npx</code>, che prende la CLI dell’ultimo rilascio: così funziona anche in un progetto la cui CLI non ha ancora il comando. Senza una versione aggiorna all’ultima pubblicata; una parte di versione, come <code>1.6</code>, indica la più alta che comincia così. Una versione scritta in altro modo (<code>workspace:*</code>, un percorso, un tag) resta com’è e viene elencata. Quando l’installazione fallisce, o la interrompi con Ctrl+C, i file tornano come erano.",
           "p3": "Il comando non cambia il codice: le modifiche incompatibili di ogni rilascio sono nel <a href=\"/it/reference/changelog\">Changelog</a>, e <code>xd build</code> segnala cosa cambiare in un template o in un componente. Si ferma anche davanti a una libreria di componenti i cui template una versione precedente ha compilato in un codice che questa non esegue, e ne dice il nome: installa una versione della libreria costruita con questa. Solo l’ultimo rilascio riceve correzioni, comprese quelle di sicurezza: una correzione esce nella versione successiva, mai per una più vecchia.",
           "p4": "Dependabot e Renovate aggiornano di norma i pacchetti uno alla volta, e quelli <code>@xaendar/*</code> resterebbero a versioni diverse: raggruppali, così una sola pull request li aggiorna tutti. Per correggere una vulnerabilità Dependabot può comunque aprirne una su un solo pacchetto: chiudila ed esegui <code>npx @xaendar/cli@latest update</code>."
@@ -7807,6 +7807,10 @@
     "@acme/ui 1.0.0 was compiled by Xaendar 1.5.2, whose compiled templates this version does not run: install a version of @acme/ui built with this version of Xaendar, or build it again with xd build.": {
       "cause": "Una libreria di componenti costruita da una versione precedente di Xaendar: il codice in cui sono stati compilati i suoi template chiama funzioni di @xaendar/core che da allora sono cambiate, e i suoi componenti resterebbero vuoti.",
       "fix": "Installa una versione della libreria costruita con la versione di Xaendar del progetto; se la libreria è tua, costruiscila di nuovo con xd build."
+    },
+    "The packages of Xaendar must all have the same version: the compiler is 1.6.0, the project has @xaendar/router 1.6.1. Update them together with `npx @xaendar/cli@latest update`": {
+      "cause": "Un pacchetto di Xaendar è stato aggiornato da solo, a mano o da Dependabot o Renovate: il codice del compilatore chiama funzioni degli altri che esistono solo nella sua versione, e la pagina resterebbe bianca.",
+      "fix": "Aggiornali tutti insieme: npx @xaendar/cli@latest update. In Dependabot e Renovate metti @xaendar/* in un solo gruppo."
     },
     "<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)": {
       "cause": "Un avviso in sviluppo: una seconda classe dichiara un selettore che un'altra classe definisce già, come fanno due versioni di una libreria. Non viene definita globalmente.",

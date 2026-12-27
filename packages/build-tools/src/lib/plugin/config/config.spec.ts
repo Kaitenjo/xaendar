@@ -1,5 +1,5 @@
 import { findPackageLibraries, loadCompilerExtensions, type LoadedCompilerExtensions, type PackageLibrary } from '@xaendar/compiler';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { UserConfig } from 'vite';
@@ -42,6 +42,20 @@ describe('createConfigHook()', () => {
     expect(await run(createConfigHook({ security: {} }))).toEqual({ resolve: { dedupe: RUNTIME_PACKAGES }, define: { __XAENDAR_DEV__: 'true', __XAENDAR_HYDRATION__: 'false', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
     // the public origin of the site, when the project declares one
     expect(((await run(createConfigHook({ security: {}, ssr: { entry: 'entry-server.ts', origin: 'https://example.com' } }))) as { define: Record<string, string> }).define['__XAENDAR_ORIGIN__']).toBe('"https://example.com"');
+  });
+
+  it('fails for a package of Xaendar of another version than the compiler, before anything else reads the packages', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'xaendar-config-'));
+    mkdirSync(join(root, 'node_modules/@xaendar/core'), { recursive: true });
+    writeFileSync(join(root, 'package.json'), '{ "dependencies": { "@xaendar/core": "*" } }');
+    writeFileSync(join(root, 'node_modules/@xaendar/core/package.json'), '{ "version": "0.9.0" }');
+    vi.mocked(findPackageLibraries).mockClear();
+    try {
+      await expect(run(createConfigHook({ security: {}, library: { ...LIBRARY, root } }))).rejects.toThrow('the project has @xaendar/core 0.9.0');
+      expect(findPackageLibraries).not.toHaveBeenCalled();
+    } finally {
+      rmSync(root, { recursive: true });
+    }
   });
 
   it('turns the checks of development of core off in the mode production', async () => {

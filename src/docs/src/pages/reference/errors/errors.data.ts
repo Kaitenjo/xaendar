@@ -1079,6 +1079,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'tools/cli'
   },
   {
+    phase: 'Build',
+    message: 'The packages of Xaendar must all have the same version: the compiler is 1.6.0, the project has @xaendar/router 1.6.1. Update them together with `npx @xaendar/cli@latest update`',
+    page: 'tools/cli'
+  },
+  {
     phase: 'TypeChecker',
     message: 'Module \'"<path>"\' has no exported member \'Callout\'.',
     page: 'templates/imports'

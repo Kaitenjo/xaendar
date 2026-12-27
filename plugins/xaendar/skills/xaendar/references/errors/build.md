@@ -224,6 +224,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A library built by an earlier version of Xaendar: its compiled templates call functions of @xaendar/core that have changed since.
 - **Fix:** Install a version of the library built with the version of Xaendar of the project, or build it again with xd build when it is yours.
 
+### ``The packages of Xaendar must all have the same version: the compiler is 1.6.0, the project has @xaendar/router 1.6.1. Update them together with `npx @xaendar/cli@latest update```
+
+- **Cause:** One package of Xaendar was updated alone, by hand or by Dependabot or Renovate.
+- **Fix:** npx @xaendar/cli@latest update sets them all to the same version; group @xaendar/* in Dependabot and Renovate.
+
 ### `Error: The manifest of @acme/ui 1.0.0 has the format 3, which this version of Xaendar does not read: update the Xaendar packages of the project.`
 
 - **Cause:** A library built by a later version of Xaendar, whose manifest and compiled templates have a format this version does not know.

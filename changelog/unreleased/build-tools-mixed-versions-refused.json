@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "`xd build`, `xd start` and `xd test` stop when the packages of Xaendar of a project have different versions, as an update of one alone leaves them with pnpm, bun or yarn, naming the ones to update: the build used to succeed and the page could stay blank.",
+  "it": "`xd build`, `xd start` e `xd test` si fermano quando i pacchetti di Xaendar di un progetto hanno versioni diverse, come li lascia l'aggiornamento di uno solo con pnpm, bun o yarn, e nominano quelli da aggiornare: prima la build riusciva e la pagina poteva restare bianca."
+}

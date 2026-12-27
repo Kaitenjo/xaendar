@@ -37,7 +37,7 @@ function createProject(withoutTranslations: readonly string[] = [], replaced: Re
   const files: Record<string, string> = {
     'package.json': JSON.stringify({ name: 'app', dependencies: { '@xaendar/i18n': '^1.0.0' } }),
     'tsconfig.json': JSON.stringify({ include: ['src/**/*.ts'] }),
-    'node_modules/@xaendar/i18n/package.json': JSON.stringify({ name: '@xaendar/i18n', version: '1.0.0', xaendar: { compilerExtension: './compiler.js' } }),
+    'node_modules/@xaendar/i18n/package.json': JSON.stringify({ name: '@xaendar/i18n', xaendar: { compilerExtension: './compiler.js' } }),
     'node_modules/@xaendar/i18n/compiler.js': 'export * from \'@xaendar/i18n/compiler\';\nexport { default } from \'@xaendar/i18n/compiler\';\n',
     'src/home.xd.component.ts': COMPONENT('home'),
     'src/cart.xd.component.ts': COMPONENT('cart'),

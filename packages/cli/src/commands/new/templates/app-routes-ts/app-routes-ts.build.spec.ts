@@ -88,7 +88,7 @@ beforeAll(() => {
     }),
     'stubs/core.ts': CORE,
     'stubs/router-directives.ts': DIRECTIVES,
-    'node_modules/@xaendar/router/package.json': JSON.stringify({ name: '@xaendar/router', version: '1.0.0', xaendar: { compilerExtension: './compiler.js' } }),
+    'node_modules/@xaendar/router/package.json': JSON.stringify({ name: '@xaendar/router', xaendar: { compilerExtension: './compiler.js' } }),
     // The extension itself, from the sources of the repository: Vitest reads the module, a script for Node, which follows its aliases
     'node_modules/@xaendar/router/compiler.js': 'export { default } from \'@xaendar/router/compiler\';\n',
     [`src/${PAGES_FOLDER}/${HOME_PAGE}/${HOME_PAGE}.xd.component.ts`]: COMPONENT

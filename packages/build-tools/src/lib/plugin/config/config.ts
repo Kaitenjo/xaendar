@@ -8,6 +8,7 @@ import type { XaendarPluginOptions } from '../../types/xaendar-plugin-options.ty
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { findRuntimeEntries } from '../../utils/devtools/devtools.utils';
 import { findLibraryBuildLibraries, getPackageLibrariesConfig } from '../../utils/package-libraries/package-libraries.utils';
+import { assertPackageVersions } from '../../utils/package-versions/package-versions.utils';
 import { startI18nRuntime } from '../../utils/i18n-runtime/i18n-runtime.utils';
 import { resolveLocaleBuild } from '../../utils/locale-build/locale-build.utils';
 import { toRuntimeSecurity } from '../../utils/runtime-security/runtime-security.utils';
@@ -49,16 +50,19 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  * @param i18n - The `i18n` option of the plugin.
  * @returns The `config` hook handler.
  * @throws If a trusted origin of the security is not an origin, or the locale of the `i18n` option is no language tag; a
- *   {@link XaendarPluginError}, which a command shows alone, when a compiler extension cannot be loaded (see
+ *   {@link XaendarPluginError}, which a command shows alone, when the project has packages of Xaendar of another version
+ *   than the compiler (see `assertPackageVersions`), a compiler extension cannot be loaded (see
  *   `loadCompilerExtensions`), the options of one that is not loaded are given, or a catalog cannot be read or compiled.
  */
 export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries' | 'compilerExtensionNames' | 'extensions' | 'extensionOptions' | 'i18n' | 'i18nRuntime' | 'localeHtml' | 'devtools'>, i18n?: XaendarPluginOptions['i18n']): NonNullable<HookHandler<Plugin['config']>> {
   return async function config(userConfig, { mode, command }) {
     // A preview serves a build, which holds none
     state.devtools &&= command === 'serve' && mode !== 'production';
-    state.packageLibraries = state.library ? findLibraryBuildLibraries(state.library) : findPackageLibraries(process.cwd());
-    // The extensions listed in `xaendar.json` are resolved from where it is, the directory the commands run from
     const dir = state.library?.root ?? process.cwd();
+    // First: what reads the packages below fails otherwise for a mix of versions, without naming it
+    assertPackageVersions(dir);
+    state.packageLibraries = state.library ? findLibraryBuildLibraries(state.library) : findPackageLibraries(dir);
+    // The extensions listed in `xaendar.json` are resolved from where it is, the directory the commands run from
     try {
       state.extensions = await loadCompilerExtensions(dir, { compilerExtensions: state.compilerExtensionNames, configDir: process.cwd() });
     } catch (error) {

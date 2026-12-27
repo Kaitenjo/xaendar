@@ -5745,7 +5745,7 @@
         },
         "xdUpdate": {
           "title": "xd update",
-          "p1": "The packages of Xaendar work only with each other's same version. This command updates them all together, in the <code>package.json</code> of the project and of the libraries of a workspace, then installs them with the package manager of the project, the one whose lockfile it finds: npm, pnpm, yarn or bun. The operator before each version, such as <code>^</code>, stays.",
+          "p1": "The packages of Xaendar work only with each other's same version. This command updates them all together, in the <code>package.json</code> of the project and of the libraries of a workspace, then installs them with the package manager of the project, the one whose lockfile it finds: npm, pnpm, yarn or bun. The operator before each version, such as <code>^</code>, stays. A package updated alone stops <code>xd build</code>, <code>xd start</code> and <code>xd test</code> with an error naming it.",
           "p2": "Run it through <code>npx</code>, which takes the CLI of the last release: it works in a project whose own CLI does not have the command yet too. Without a version it updates to the last one published; a part of one, such as <code>1.6</code>, is the highest version beginning with it. A version written another way (<code>workspace:*</code>, a path, a tag) is left as it is and listed. When the installation fails, or is interrupted with Ctrl+C, the files go back to what they were.",
           "p3": "The command changes no code: the breaking changes of each release are in the <a href=\"/en/reference/changelog\">Changelog</a>, and <code>xd build</code> reports what a template or a component has to change. It also stops at a library of components whose templates an earlier version compiled to code this one does not run, naming it: install a version of the library built with this one. Only the last release receives fixes, security ones included: a fix comes out in the next version, never for an older one.",
           "p4": "Dependabot and Renovate update the packages one at a time by default, which would leave the <code>@xaendar/*</code> ones at different versions: group them, so that one pull request updates them all. Dependabot may still open one for a single package to fix a vulnerability: close it and run <code>npx @xaendar/cli@latest update</code>."
@@ -7807,6 +7807,10 @@
     "@acme/ui 1.0.0 was compiled by Xaendar 1.5.2, whose compiled templates this version does not run: install a version of @acme/ui built with this version of Xaendar, or build it again with xd build.": {
       "cause": "A library of components built by an earlier version of Xaendar: the code its templates were compiled to calls functions of @xaendar/core that have changed since, and its components would stay empty.",
       "fix": "Install a version of the library built with the version of Xaendar of the project; when the library is yours, build it again with xd build."
+    },
+    "The packages of Xaendar must all have the same version: the compiler is 1.6.0, the project has @xaendar/router 1.6.1. Update them together with `npx @xaendar/cli@latest update`": {
+      "cause": "One package of Xaendar was updated alone, by hand or by Dependabot or Renovate: the code of the compiler calls functions of the others, which exist only at its version, and the page would stay blank.",
+      "fix": "Update them all together: npx @xaendar/cli@latest update. In Dependabot and Renovate, put @xaendar/* in one group."
     },
     "<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)": {
       "cause": "A warning in development: a second class declares a selector another class already defines, as two versions of a library do. It is not defined globally.",
