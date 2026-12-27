@@ -237,10 +237,10 @@ export function addLibraryExport(entry: string, componentFile: string): void {
 }
 
 /**
- * Tells whether a directory belongs to the folder of a library.
+ * Tells whether a directory is a folder, as the one of a library, or inside it.
  *
  * @param dir - The directory.
- * @param root - The folder of the library.
+ * @param root - The folder.
  * @returns `true` when the directory is the folder or one of its descendants.
  */
 export function isInside(dir: string, root: string): boolean {

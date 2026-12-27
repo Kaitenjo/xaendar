@@ -1740,7 +1740,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
-    message: '✖  --locale it builds a project in one of its languages: the libraries of a workspace are built in none.',
+    message: '✖  --locale it builds the application in one of its languages: the libraries of a workspace are built in none.',
     page: 'tools/internationalization'
   },
   {

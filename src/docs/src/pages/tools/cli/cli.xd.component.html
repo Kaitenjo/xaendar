@@ -93,6 +93,14 @@
 <p @@htmlTranslation(key="pages.tools.cli.xdUpdate.p3") />
 
 <h2>
+  { t(i18n.translations(), 'pages.tools.cli.xdAddLibrary.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.cli.xdAddLibrary.p1") />
+<docs-code snippet="tools/library-build.sh" />
+<p @@htmlTranslation(key="pages.tools.cli.xdAddLibrary.p2") />
+<p @@htmlTranslation(key="pages.tools.cli.xdAddLibrary.p3") />
+
+<h2>
   { t(i18n.translations(), 'pages.tools.cli.xdAddPwa.title') }
 </h2>
 <docs-code snippet="tools/pwa-add.sh" />
@@ -191,6 +199,8 @@
           <code>xd b</code>
         </td>
         <td>
+          <code>--app</code>,
+          <code>--libs</code>,
           <code>--static-report</code>,
           <code>--locale</code>
         </td>
@@ -283,6 +293,13 @@
         <td>
           { t(i18n.translations(), 'pages.tools.cli.commandSummary.td20') }
         </td>
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td25") />
+        <td>
+          <code>--ssr</code>
+        </td>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td26") />
       </tr>
       <tr>
         <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td21") />

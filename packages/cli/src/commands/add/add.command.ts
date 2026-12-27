@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { createDirectory } from '../../utils/directory/directory.utils';
 import { addLibraryPaths, addLibraryToConfig, getLibraryPaths, hasLibraryPaths, LIBRARIES_FOLDER, toWorkspaceLibrary } from '../../utils/library/library.utils';
 import { createFiles } from '../../utils/scaffold/scaffold.utils';
-import { readProject, readProjectStyle } from '../../utils/xaendar-config/xaendar-config.utils';
+import { isWorkspace, readProject, readProjectStyle } from '../../utils/xaendar-config/xaendar-config.utils';
 import { buildLibraryStructure } from '../generate/library/library-structure/library-structure';
 import { readCliVersion } from '../new/structure/structure';
 import { addPwa } from './pwa/add-pwa';
@@ -42,7 +42,8 @@ export function addCommand(): Command {
 /**
  * Adds a library to the workspace holding the working directory: its folder, `libraries/<folder>`, with its sources and
  * its example component, its entry in the `libs` of `xaendar.json`, and the `paths` of `tsconfig.json` leading the name of
- * its package to its sources. A project without `libs` becomes a workspace, testing the library.
+ * its package to its sources. A project without `libs` becomes a workspace, whose `xd build` builds the libraries too: the
+ * command says so.
  *
  * Exits the process with code `1`, writing nothing, when no `xaendar.json` holds the working directory, when the name is
  * not valid or the workspace has a library of that name or folder already, or when `tsconfig.json` cannot be read as
@@ -91,4 +92,7 @@ function addLibrary(name: string, options: { ssr?: boolean }): void {
   }
 
   console.log(`✔  Library "${name}" added in ${root}`);
+  if (!isWorkspace(project.config)) {
+    console.log(`●  xd build now builds the application, then its libraries: xd build --app builds the application alone, xd build ${library.folder} the library.`);
+  }
 }

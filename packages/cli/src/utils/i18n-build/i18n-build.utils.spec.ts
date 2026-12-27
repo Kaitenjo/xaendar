@@ -335,7 +335,7 @@ describe('runI18nBuild()', () => {
   it('runs the command', async () => {
     const run = vi.fn(async () => undefined);
 
-    await runI18nBuild(run);
+    expect(await runI18nBuild(run)).toBe(true);
 
     expect(run).toHaveBeenCalledOnce();
     expect(process.exitCode).toBeUndefined();
@@ -344,9 +344,9 @@ describe('runI18nBuild()', () => {
   it.each([I18nCommandError, XaendarPluginError])('prints what the user can fix and sets the exit code (%o)', async Failure => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    await runI18nBuild(async () => {
+    expect(await runI18nBuild(async () => {
       throw new Failure('no catalog');
-    });
+    })).toBe(false);
 
     expect(error).toHaveBeenCalledWith('✖  no catalog');
     expect(process.exitCode).toBe(1);

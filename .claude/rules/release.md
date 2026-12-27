@@ -13,7 +13,7 @@ Driven from `schematics/` (its own TS project, `npm run build:schematics`): `pac
 
 ```bash
 npm run build:projects      # each package into dist/@xaendar/<name> by "xaendar.target": Vite (browser), tsup (node,
-                            # with declarations unless "xaendar.dts" is false), `xd build` for a "xaendar.library"
+                            # with declarations unless "xaendar.dts" is false), `xd build --libs` for a "xaendar.library"
                             # (directives, forms, router-directives: with their manifest and the secondary entries of
                             # "xaendar.entries"; built in a workspace of their own, then moved)
 npm run pack:projects       # each package built into output/, as npm and the Marketplace get it: `npm pack`, the extension as

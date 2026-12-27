@@ -79,7 +79,7 @@ async function buildLibrary() {
     throw new Error('dist/@xaendar is missing: run npm run build:projects first');
   });
   await Promise.all(packages.map(name => cp(join(PACKAGES, name), join(target, name), { recursive: true })));
-  await runOrFail(`"${process.execPath}" ../node_modules/@xaendar/cli/dist/cli.js build`, join(ROOT, 'library'));
+  await runOrFail(`"${process.execPath}" ../node_modules/@xaendar/cli/dist/cli.js build --libs`, join(ROOT, 'library'));
 }
 
 /**

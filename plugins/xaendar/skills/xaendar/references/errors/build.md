@@ -488,7 +488,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `✖  The folder of the build of @acme/ui, <path>/dist, holds the one of charts, <path>/dist/charts, which its build would empty: give each library an outDir of its own in the libs of xaendar.json.`
 
-- **Cause:** `xd build` in a workspace with two libraries whose `outDir` in `libs` is the same folder ("is the one of charts too"), or one inside the other (`"outDir": "dist"` with the others in `dist/<folder>`): the build of a library empties its folder first, which would remove the package of the other. Nothing is built, whichever library is asked for.
+- **Cause:** `xd build` in a workspace with two libraries whose `outDir` in `libs` is the same folder ("is the one of charts too"), or one inside the other (`"outDir": "dist"` with the others in `dist/<folder>`): the build of a library empties its folder first, which would remove the package of the other. The same with the folder of the application or of its server (`is the one of the application too`), when `xd build` builds it too. Nothing is built, whichever library is asked for.
 - **Fix:** Give each library a folder of its own, `dist/<folder>` by default.
 
 ### `✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.`
@@ -568,8 +568,13 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `✖  No workspace holds <path>: xd build ui builds a library of a workspace.`
 
-- **Cause:** xd build with the name of a library, outside of a workspace.
+- **Cause:** xd build with the name of a library, or with --libs (`builds the libraries of a workspace`), outside of a workspace.
 - **Fix:** Run it inside the workspace, or run xd build alone to build the project.
+
+### `✖  xd build ui --app asks for a library and for the application alone: leave out one of them.`
+
+- **Cause:** xd build with the name of a library and --app, which builds the application of the workspace without its libraries.
+- **Fix:** Keep the name to build the library, --app to build the application, or neither to build both.
 
 ### `✖  @acme/ui depends on itself, through the libraries of the workspace it depends on: a library is built after the ones it depends on.`
 
@@ -641,10 +646,10 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** `--locale` given to `xd build`, `xd prerender` or `xd start` in a project without the `i18n` section (`served in no language` for `xd start`).
 - **Fix:** Add the section, or leave `--locale` out.
 
-### `✖  --locale it builds a project in one of its languages: the libraries of a workspace are built in none.`
+### `✖  --locale it builds the application in one of its languages: the libraries of a workspace are built in none.`
 
-- **Cause:** `xd build --locale it` in a workspace (`libs` in xaendar.json): a library is built once, whatever the languages of an application.
-- **Fix:** Build the libraries without `--locale`.
+- **Cause:** `xd build ui --locale it`, or `xd build --libs --locale it`: a library is built once, whatever the languages of the application.
+- **Fix:** Leave out `--locale`, or build the application with it: `xd build --app --locale it`.
 
 ### `✖  The folder of the build, <path>, is the project or outside of it: with i18n each language is built into its own folder in it, give build.outDir of vite.config.ts a folder of the project, as dist.`
 

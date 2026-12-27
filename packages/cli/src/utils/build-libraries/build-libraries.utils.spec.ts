@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ResolvedConfig } from 'vite';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 vi.mock('@xaendar/build-tools', () => ({
   buildLibrary: vi.fn()
@@ -9,6 +10,10 @@ vi.mock('@xaendar/build-tools', () => ({
 
 vi.mock('../babel-plugin/babel-plugin.utils', () => ({
   createBabelPlugin: vi.fn(() => ({ name: 'babel' }))
+}));
+
+vi.mock('../build-config/build-config.utils', () => ({
+  resolveBuildConfig: vi.fn()
 }));
 
 vi.mock('../cache-plugin/cache-plugin.utils', () => ({
@@ -22,7 +27,8 @@ vi.mock('../../commands/new/structure/structure', () => ({
 import { buildLibrary } from '@xaendar/build-tools';
 import type { XaendarLibraryConfig } from '../../types/xaendar-library-config.type';
 import type { XaendarProject } from '../../types/xaendar-project.type';
-import { buildLibraries } from './build-libraries.utils';
+import { resolveBuildConfig } from '../build-config/build-config.utils';
+import { assertOutDirsApart, buildLibraries } from './build-libraries.utils';
 
 /**
  * Temporary directory holding the workspace.
@@ -200,28 +206,6 @@ describe('buildLibraries()', () => {
     expect(vi.mocked(buildLibrary).mock.calls.map(([options]) => options.name)).toEqual(['@acme/ui', 'charts']);
   });
 
-  it('exits before building when the folder of a library is the one of another or holds it, whichever library is built', async () => {
-    vi.spyOn(process, 'exit').mockImplementation(() => {
-      throw new Error('process.exit');
-    });
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-
-    for (const [outDir, message] of [
-      ['dist/charts', `charts, ${resolve(dir, 'dist/charts')}, is the one of @acme/ui too`],
-      ['dist', `@acme/ui, ${resolve(dir, 'dist')}, holds the one of charts, ${resolve(dir, 'dist/charts')}`]
-    ]) {
-      const project = writeWorkspace({
-        charts: [{ root: 'libraries/charts' }, {}],
-        '@acme/ui': [{ root: 'libraries/ui', outDir }, {}]
-      });
-      await expect(buildLibraries(project)).rejects.toThrow('process.exit');
-      await expect(buildLibraries(project, 'charts')).rejects.toThrow('process.exit');
-      expect(error.mock.calls.splice(0)).toEqual(Array(2).fill([`✖  The folder of the build of ${message}, which its build would empty: give each library an outDir of its own in the libs of xaendar.json.`]));
-    }
-
-    expect(buildLibrary).not.toHaveBeenCalled();
-  });
-
   it('exits before building when a library depends on itself through the libraries it depends on', async () => {
     vi.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('process.exit');
@@ -235,5 +219,55 @@ describe('buildLibraries()', () => {
     await expect(buildLibraries(project)).rejects.toThrow('process.exit');
     expect(error).toHaveBeenCalledWith('✖  @acme/ui depends on itself, through the libraries of the workspace it depends on: a library is built after the ones it depends on.');
     expect(buildLibrary).not.toHaveBeenCalled();
+  });
+});
+
+describe('assertOutDirsApart()', () => {
+  /**
+   * What is printed as the error, with the command exiting.
+   */
+  let error: MockInstance;
+
+  beforeEach(() => {
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+    vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(resolveBuildConfig).mockResolvedValue({ root: join(dir, 'src'), build: { outDir: '../dist' } } as ResolvedConfig);
+  });
+
+  it('accepts libraries built into folders of their own, inside the one of the application too, which is built first', async () => {
+    const project = writeWorkspace({ charts: [{ root: 'libraries/charts' }, {}], '@acme/ui': [{ root: 'libraries/ui/', outDir: 'out/ui' }, {}] });
+
+    await assertOutDirsApart(project, true);
+    await assertOutDirsApart(project, false);
+
+    expect(resolveBuildConfig).toHaveBeenCalledOnce();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the folder of another library', 'dist/charts', 'charts, {dir}/dist/charts, is the one of @acme/ui too'],
+    ['a folder holding the one of another library', 'dist', '@acme/ui, {dir}/dist, holds the one of charts, {dir}/dist/charts']
+  ])('exits when a library is built into %s', async (_, outDir, message) => {
+    const project = writeWorkspace({ charts: [{ root: 'libraries/charts' }, {}], '@acme/ui': [{ root: 'libraries/ui', outDir }, {}] });
+
+    await expect(assertOutDirsApart(project, false)).rejects.toThrow('process.exit');
+
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  The folder of the build of ${message.replaceAll('{dir}', () => dir)}, which its build would empty: give each library an outDir of its own in the libs of xaendar.json.`);
+  });
+
+  it('exits when a library is built into the folder of the application or of its server, or one holding it, only when the application is built too', async () => {
+    const project = writeWorkspace({ '@acme/ui': [{ root: 'libraries/ui', outDir: 'dist' }, {}] });
+    await assertOutDirsApart(project, false);
+
+    await expect(assertOutDirsApart(project, true)).rejects.toThrow('process.exit');
+    expect(error).toHaveBeenLastCalledWith(expect.stringContaining(`@acme/ui, ${join(dir, 'dist')}, is the one of the application too, which`));
+
+    vi.mocked(resolveBuildConfig).mockResolvedValue({ root: join(dir, 'src'), build: { outDir: '../public' } } as ResolvedConfig);
+    project.config.ssr = { entry: 'src/entry-server' };
+    await expect(assertOutDirsApart(project, true)).rejects.toThrow('process.exit');
+    expect(error).toHaveBeenLastCalledWith(expect.stringContaining(`@acme/ui, ${join(dir, 'dist')}, holds the one of the server of the application, ${join(dir, 'dist', 'server')}, which`));
   });
 });

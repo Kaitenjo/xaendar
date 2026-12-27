@@ -317,11 +317,12 @@ export async function removeLocaleManifest(serverDir: string): Promise<void> {
  * the command, `✖  <message>`, and setting the exit code to `1`: the stack of Node or Vite would tell the user nothing.
  *
  * @param run - The command.
- * @returns A promise resolving once the command ends.
+ * @returns A promise resolving once the command ends, to whether it did without such an error.
  */
-export async function runI18nBuild(run: () => Promise<void>): Promise<void> {
+export async function runI18nBuild(run: () => Promise<void>): Promise<boolean> {
   try {
     await run();
+    return true;
   } catch (error) {
     if (!(error instanceof I18nCommandError || error instanceof XaendarPluginError)) {
       throw error;
@@ -329,5 +330,6 @@ export async function runI18nBuild(run: () => Promise<void>): Promise<void> {
 
     console.error(`✖  ${error.message}`);
     process.exitCode = 1;
+    return false;
   }
 }

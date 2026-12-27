@@ -155,10 +155,10 @@ async function copyTemplate(clientDir: string, serverDir: string): Promise<void>
  *
  * @param staticReport - Whether each build tells what keeps each interactive component in the bundle of the browser.
  * @param only - The language to build, the tag the user gave to `--locale`, every one by default.
- * @returns A promise resolving once the project is built.
+ * @returns A promise resolving once the command ends, to whether the project is built, no error of the user printed.
  */
-export async function buildLocales(staticReport?: boolean, only?: string): Promise<void> {
-  await runI18nBuild(async () => {
+export function buildLocales(staticReport?: boolean, only?: string): Promise<boolean> {
+  return runI18nBuild(async () => {
     const plan = await readBuildPlan(only);
     if (!plan) {
       await buildProject(staticReport);

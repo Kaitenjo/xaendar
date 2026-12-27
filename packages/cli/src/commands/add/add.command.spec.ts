@@ -72,6 +72,15 @@ describe('addCommand()', () => {
     expect(console.log).toHaveBeenCalledWith(`✔  Library "@acme/ui" added in ${root}`);
   });
 
+  it('tells what xd build builds from now on when the project becomes a workspace, not for its next libraries', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    addCommand().parse(['library', '@acme/ui'], { from: 'user' });
+    addCommand().parse(['library', '@acme/forms'], { from: 'user' });
+
+    expect(log.mock.calls.flat().filter(line => line.includes('xd build'))).toEqual(['●  xd build now builds the application, then its libraries: xd build --app builds the application alone, xd build ui the library.']);
+  });
+
   it('adds a library named like a member every object inherits, which the workspace does not have', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     writeFileSync(join(workspace, 'xaendar.json'), JSON.stringify({ name: 'ws', libs: {} }));

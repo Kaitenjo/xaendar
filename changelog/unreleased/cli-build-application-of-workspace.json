@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "cli"
+  ],
+  "en": "In a project with libraries (`libs` in `xaendar.json`), `xd build` now builds the application, then the libraries: before, it built the libraries alone without saying so, and once `xd add library` had run the application could not be built any more. `xd build --app` builds the application alone, and `xd build --libs` the libraries alone, as a workspace without an application now needs. `--locale` and `--static-report` work there too.",
+  "it": "In un progetto con librerie (`libs` in `xaendar.json`), `xd build` ora compila l'applicazione, poi le librerie: prima compilava solo le librerie senza dirlo, e dopo `xd add library` l'applicazione non si poteva più compilare. `xd build --app` compila solo l'applicazione, e `xd build --libs` solo le librerie, come serve ora a un workspace senza applicazione. Anche `--locale` e `--static-report` vi funzionano."
+}

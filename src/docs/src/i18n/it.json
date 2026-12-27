@@ -5734,6 +5734,12 @@
           "p2": "Lancialo con <code>npx</code>, che prende la CLI dell’ultimo rilascio: così funziona anche in un progetto la cui CLI non ha ancora il comando. Senza una versione aggiorna all’ultima pubblicata. Una versione scritta in altro modo (<code>workspace:*</code>, un percorso, un tag) resta com’è e viene elencata. Quando l’installazione fallisce, i file tornano come erano.",
           "p3": "Il comando non cambia il codice: le modifiche incompatibili di ogni rilascio sono nel <a href=\"/it/reference/changelog\">Changelog</a>, e <code>xd build</code> segnala cosa cambiare in un template o in un componente. Solo l’ultimo rilascio riceve correzioni, comprese quelle di sicurezza: una correzione esce nella versione successiva, mai per una più vecchia."
         },
+        "xdAddLibrary": {
+          "title": "xd add library",
+          "p1": "Il comando aggiunge al progetto una libreria di componenti, in <code>libraries/&lt;cartella&gt;</code>: il suo <code>package.json</code>, la sua entry <code>src/public-api.ts</code>, un componente di esempio, la sua voce nei <code>libs</code> di <code>xaendar.json</code> e i <code>paths</code> di <code>tsconfig.json</code>, così i template e il codice del progetto la importano dai sorgenti con il nome del suo pacchetto, <code>@acme/ui</code>. Con <code>--ssr</code> la libreria viene compilata anche per il server. <code>xd test</code> esegue le sue spec insieme a quelle del progetto.",
+          "p2": "Da quel momento <code>xd build</code> compila l’applicazione, poi ogni libreria in un pacchetto pronto da pubblicare: <code>dist/&lt;cartella&gt;</code>, o l’<code>outDir</code> della sua voce in <code>libs</code>, una cartella tutta sua che la build svuota. <code>--app</code> compila solo l’applicazione e <code>--libs</code> solo le librerie, come serve a un workspace senza applicazione; il nome di una libreria, o della sua cartella, compila quella insieme alle librerie da cui dipende. <code>--locale</code> e <code>--static-report</code> riguardano l’applicazione.",
+          "p3": "L’applicazione viene compilata per prima perché la sua build svuota la propria cartella, <code>dist</code> senza <code>ssr</code>, compresi i pacchetti delle librerie che contiene. Anche <code>xd build --app</code> e <code>xd prerender</code> li cancellano: compila le librerie dopo, o dai loro un <code>outDir</code> altrove."
+        },
         "xdAddPwa": {
           "title": "xd add pwa",
           "p1": "Il comando rende il progetto installabile e usabile offline: scrive il web app manifest, <code>src/pwa.ts</code>, che registra il service worker e dice quando è pronta una nuova versione, e <code>\"pwa\": true</code> in <code>xaendar.json</code>, poi installa <code>@xaendar/pwa</code>. I file che esistono già restano come sono. Vedi <a href=\"/it/tools/pwa\">Offline e installabile</a>."
@@ -5767,7 +5773,7 @@
           "td1": "<code>xd new &lt;nome&gt;</code>",
           "td2": "Crea un progetto e ne installa le dipendenze; senza <code>--style</code> chiede il formato dei fogli di stile; con <code>--ssr</code>, il progetto renderizza le sue pagine sul server; con <code>--routing</code>, ha il router, le sue route e una prima pagina. Con <code>--i18n</code>, viene compilato una volta per lingua, con <code>--i18n runtime</code> una volta per tutte.",
           "td3": "Avvia il dev server di Vite con i plugin Xaendar. <code>--locale</code>: una lingua di un progetto con <code>i18n</code>.",
-          "td4": "Compila il progetto con i plugin Xaendar. Con <code>i18n</code>, una volta per lingua, in <code>dist/&lt;locale&gt;</code>; <code>--locale</code> ne compila una. Con <code>\"mode\": \"runtime\"</code>, una volta per tutte le lingue.",
+          "td4": "Compila il progetto con i plugin Xaendar, poi le sue librerie; <code>--app</code> o <code>--libs</code> compila solo una delle due parti, il nome di una libreria quella libreria. Con <code>i18n</code>, una volta per lingua, in <code>dist/&lt;locale&gt;</code>; <code>--locale</code> ne compila una. Con <code>\"mode\": \"runtime\"</code>, una volta per tutte le lingue.",
           "td5": "<code>xd generate component &lt;nome&gt;</code>, <code>xd g c</code>",
           "td6": "Crea la cartella di un componente, con un foglio di stile nel formato di <code>xaendar.json</code>.",
           "td7": "Versione e aiuto.",
@@ -5787,7 +5793,9 @@
           "td21": "<code>xd add pwa</code>",
           "td22": "Rende il progetto installabile e usabile offline.",
           "td23": "<code>xd add storybook</code>",
-          "td24": "Aggiunge Storybook, un catalogo dei componenti nei loro stati."
+          "td24": "Aggiunge Storybook, un catalogo dei componenti nei loro stati.",
+          "td25": "<code>xd add library &lt;nome&gt;</code>, <code>xd a l</code>",
+          "td26": "Aggiunge al progetto una libreria di componenti, che <code>xd build</code> compila in un pacchetto."
         },
         "xdPage": {
           "title": "xd generate page",
@@ -7524,8 +7532,8 @@
       "fix": "Dai a ssr.outDir una cartella sua, dist/server di default. Una cartella fuori dal progetto è ammessa, e non viene svuotata."
     },
     "✖  The folder of the build of @acme/ui, <path>/dist, holds the one of charts, <path>/dist/charts, which its build would empty: give each library an outDir of its own in the libs of xaendar.json.": {
-      "cause": "xd build in un workspace con due librerie il cui outDir in libs è la stessa cartella (\"is the one of charts too\"), o una dentro l’altra (\"outDir\": \"dist\" con le altre in dist/&lt;cartella&gt;): la build di una libreria svuota prima la sua cartella, e cancellerebbe il pacchetto dell’altra. Non viene compilato nulla, qualunque libreria sia richiesta.",
-      "fix": "Dai a ogni libreria una cartella tutta sua, dist/&lt;cartella&gt; per default."
+      "cause": "xd build in un workspace con due librerie il cui outDir in libs è la stessa cartella (\"is the one of charts too\"), o una dentro l’altra (\"outDir\": \"dist\" con le altre in dist/&lt;cartella&gt;): la build di una libreria svuota prima la sua cartella, e cancellerebbe il pacchetto dell’altra. Lo stesso vale per la cartella dell’applicazione o del suo server (\"is the one of the application too\"), quando xd build compila anche quella. Non viene compilato nulla, qualunque libreria sia richiesta.",
+      "fix": "Dai a ogni libreria una cartella tutta sua, dist/&lt;cartella&gt; per default. Una libreria può stare dentro la cartella dell’applicazione, che viene compilata prima."
     },
     "The outDir <path>/src of the library <path>/libraries/ui holds files no build of the library wrote: the build empties it first. Choose a folder of its own, such as dist/<library>, or delete this one if nothing in it is needed": {
       "cause": "xd build, o buildLibrary, con l’outDir di una libreria che esiste, non è vuoto e il cui package.json non nomina la libreria: una cartella di sorgenti, la build dell’applicazione o il pacchetto di un’altra libreria (\"holds the package @acme/forms\"). La build svuota la cartella, quindi si ferma prima di scrivere.",
@@ -7919,9 +7927,9 @@
       "cause": "--locale passato a xd build, xd prerender o xd start in un progetto senza la sezione i18n.",
       "fix": "Aggiungi la sezione, oppure ometti --locale."
     },
-    "✖  --locale it builds a project in one of its languages: the libraries of a workspace are built in none.": {
-      "cause": "xd build --locale it in un workspace (libs in xaendar.json): una libreria si compila una volta, qualunque siano le lingue di un’applicazione.",
-      "fix": "Compila le librerie senza --locale."
+    "✖  --locale it builds the application in one of its languages: the libraries of a workspace are built in none.": {
+      "cause": "xd build ui --locale it, o xd build --libs --locale it: una libreria si compila una volta, qualunque siano le lingue dell’applicazione.",
+      "fix": "Togli --locale, o usalo per compilare l’applicazione: xd build --app --locale it."
     },
     "✖  The folder of the build, <path>, is the project or outside of it: with i18n each language is built into its own folder in it, give build.outDir of vite.config.ts a folder of the project, as dist.": {
       "cause": "Un progetto con la sezione i18n la cui cartella di build è il progetto stesso o è fuori da esso: ogni lingua è compilata in <cartella>/<locale>, il che scriverebbe dentro il progetto. Con ssr, le cartelle di build del browser e del server devono condividere una cartella del progetto.",

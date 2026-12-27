@@ -5734,6 +5734,12 @@
           "p2": "Run it through <code>npx</code>, which takes the CLI of the last release: it works in a project whose own CLI does not have the command yet too. Without a version it updates to the last one published. A version written another way (<code>workspace:*</code>, a path, a tag) is left as it is and listed. When the installation fails, the files go back to what they were.",
           "p3": "The command changes no code: the breaking changes of each release are in the <a href=\"/en/reference/changelog\">Changelog</a>, and <code>xd build</code> reports what a template or a component has to change. Only the last release receives fixes, security ones included: a fix comes out in the next version, never for an older one."
         },
+        "xdAddLibrary": {
+          "title": "xd add library",
+          "p1": "The command adds a library of components to the project, in <code>libraries/&lt;folder&gt;</code>: its <code>package.json</code>, its entry <code>src/public-api.ts</code>, an example component, its entry in the <code>libs</code> of <code>xaendar.json</code> and the <code>paths</code> of <code>tsconfig.json</code>, so that the templates and the code of the project import it from its sources by the name of its package, <code>@acme/ui</code>. With <code>--ssr</code> the library is compiled for the server too. <code>xd test</code> runs its specs with the ones of the project.",
+          "p2": "From then on <code>xd build</code> builds the application, then each library into a package ready to be published: <code>dist/&lt;folder&gt;</code>, or the <code>outDir</code> of its entry in <code>libs</code>, a folder of its own which the build empties. <code>--app</code> builds the application alone and <code>--libs</code> the libraries alone, as a workspace holding no application needs; the name of a library, or of its folder, builds that one with the libraries it depends on. <code>--locale</code> and <code>--static-report</code> concern the application.",
+          "p3": "The application is built first because its build empties its folder, <code>dist</code> without <code>ssr</code>, the packages of the libraries in it included. <code>xd build --app</code> and <code>xd prerender</code> remove them too: build the libraries after them, or give them an <code>outDir</code> elsewhere."
+        },
         "xdAddPwa": {
           "title": "xd add pwa",
           "p1": "The command makes the project installable and usable offline: it writes the web app manifest, <code>src/pwa.ts</code>, which registers the service worker and tells when a new version is ready, and <code>\"pwa\": true</code> in <code>xaendar.json</code>, then installs <code>@xaendar/pwa</code>. The files that exist are left as they are. See <a href=\"/en/tools/pwa\">Offline and installable</a>."
@@ -5767,7 +5773,7 @@
           "td1": "<code>xd new &lt;name&gt;</code>",
           "td2": "Creates a project and installs its dependencies; asks the format of the stylesheets without <code>--style</code>; with <code>--ssr</code>, the project renders its pages on the server; with <code>--routing</code>, it has the router, its routes and a first page. With <code>--i18n</code>, it is built once for each of its languages, with <code>--i18n runtime</code> once for them all.",
           "td3": "Starts the Vite dev server with the Xaendar plugins. <code>--locale</code>: one language of a project with <code>i18n</code>.",
-          "td4": "Builds the project with the Xaendar plugins. With <code>i18n</code>, once for each language, into <code>dist/&lt;locale&gt;</code>; <code>--locale</code> builds one. With <code>\"mode\": \"runtime\"</code>, once for all the languages.",
+          "td4": "Builds the project with the Xaendar plugins, then its libraries; <code>--app</code> or <code>--libs</code> builds one of the two, the name of a library that library. With <code>i18n</code>, once for each language, into <code>dist/&lt;locale&gt;</code>; <code>--locale</code> builds one. With <code>\"mode\": \"runtime\"</code>, once for all the languages.",
           "td5": "<code>xd generate component &lt;name&gt;</code>, <code>xd g c</code>",
           "td6": "Creates a component folder, with a stylesheet in the format of <code>xaendar.json</code>.",
           "td7": "Version and help.",
@@ -5787,7 +5793,9 @@
           "td21": "<code>xd add pwa</code>",
           "td22": "Makes the project installable and usable offline.",
           "td23": "<code>xd add storybook</code>",
-          "td24": "Adds Storybook, a catalogue of the components in their states."
+          "td24": "Adds Storybook, a catalogue of the components in their states.",
+          "td25": "<code>xd add library &lt;name&gt;</code>, <code>xd a l</code>",
+          "td26": "Adds a library of components to the project, which <code>xd build</code> builds into a package."
         },
         "xdPage": {
           "title": "xd generate page",
@@ -7524,8 +7532,8 @@
       "fix": "Give ssr.outDir a folder of its own, dist/server by default. A folder outside of the project is allowed, and is not emptied."
     },
     "✖  The folder of the build of @acme/ui, <path>/dist, holds the one of charts, <path>/dist/charts, which its build would empty: give each library an outDir of its own in the libs of xaendar.json.": {
-      "cause": "xd build in a workspace with two libraries whose outDir in libs is the same folder (\"is the one of charts too\"), or one inside the other (\"outDir\": \"dist\" with the others in dist/&lt;folder&gt;): the build of a library empties its folder first, which would remove the package of the other. Nothing is built, whichever library is asked for.",
-      "fix": "Give each library a folder of its own, dist/&lt;folder&gt; by default."
+      "cause": "xd build in a workspace with two libraries whose outDir in libs is the same folder (\"is the one of charts too\"), or one inside the other (\"outDir\": \"dist\" with the others in dist/&lt;folder&gt;): the build of a library empties its folder first, which would remove the package of the other. The same with the folder of the application or of its server (\"is the one of the application too\"), when xd build builds it too. Nothing is built, whichever library is asked for.",
+      "fix": "Give each library a folder of its own, dist/&lt;folder&gt; by default. A library may be built inside the folder of the application, which is built first."
     },
     "The outDir <path>/src of the library <path>/libraries/ui holds files no build of the library wrote: the build empties it first. Choose a folder of its own, such as dist/<library>, or delete this one if nothing in it is needed": {
       "cause": "xd build, or buildLibrary, with the outDir of a library that is neither missing nor empty, and whose package.json does not name the library: a folder of sources, the build of the application, or the package of another library (\"holds the package @acme/forms\"). The build empties the folder, so it stops before writing anything.",
@@ -7919,9 +7927,9 @@
       "cause": "--locale given to xd build, xd prerender or xd start in a project without the i18n section.",
       "fix": "Add the section, or leave --locale out."
     },
-    "✖  --locale it builds a project in one of its languages: the libraries of a workspace are built in none.": {
-      "cause": "xd build --locale it in a workspace (libs in xaendar.json): a library is built once, whatever the languages of an application.",
-      "fix": "Build the libraries without --locale."
+    "✖  --locale it builds the application in one of its languages: the libraries of a workspace are built in none.": {
+      "cause": "xd build ui --locale it, or xd build --libs --locale it: a library is built once, whatever the languages of the application.",
+      "fix": "Leave out --locale, or build the application with it: xd build --app --locale it."
     },
     "✖  The folder of the build, <path>, is the project or outside of it: with i18n each language is built into its own folder in it, give build.outDir of vite.config.ts a folder of the project, as dist.": {
       "cause": "A project with the i18n section whose build folder is the project itself or outside of it: each language is built into <folder>/<locale>, which would write into the project. With ssr, the folders of the build of the browser and of the server must share a folder of the project.",

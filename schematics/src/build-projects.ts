@@ -288,7 +288,8 @@ async function buildLibraryProject(projectPath: string, pkg: XaendarPackageJson)
 }
 
 /**
- * Runs `xd build` from the sources of the CLI, with the `paths` of the repository, in a workspace.
+ * Runs `xd build --libs` from the sources of the CLI, with the `paths` of the repository, in a workspace: it holds no
+ * application.
  *
  * @param repositoryRoot - The root of the repository.
  * @param workspace - The folder of the workspace.
@@ -297,7 +298,7 @@ async function buildLibraryProject(projectPath: string, pkg: XaendarPackageJson)
  */
 function runCliBuild(repositoryRoot: string, workspace: string): Promise<void> {
   const tsx = createRequire(import.meta.url).resolve('tsx/cli');
-  const args = [tsx, '--tsconfig', resolve(repositoryRoot, 'tsconfig.json'), resolve(repositoryRoot, 'packages/cli/src/index.ts'), 'build'];
+  const args = [tsx, '--tsconfig', resolve(repositoryRoot, 'tsconfig.json'), resolve(repositoryRoot, 'packages/cli/src/index.ts'), 'build', '--libs'];
   return new Promise((resolvePromise, reject) => {
     const child = spawn(process.execPath, args, { cwd: workspace, stdio: 'inherit' });
     child.on('error', reject);
