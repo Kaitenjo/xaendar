@@ -26,12 +26,11 @@ describe('tsconfigJson()', () => {
     expect(JSON.parse(tsconfigJson(SERVER_RENDERING)).compilerOptions.rootDir).toBeUndefined();
   });
 
-  it('asks for no declarations, which an application does not publish: their checks would refuse types it can infer', () => {
+  it.each(['declaration', 'declarationMap', 'sourceMap', 'outDir'])('emits nothing and does not set %s: the checks of the declarations would refuse types an application can infer', option => {
     const { compilerOptions } = JSON.parse(tsconfigJson(CLIENT_RENDERING));
 
     expect(compilerOptions.noEmit).toBe(true);
-    expect(compilerOptions.declaration).toBeUndefined();
-    expect(compilerOptions.declarationMap).toBeUndefined();
+    expect(compilerOptions).not.toHaveProperty(option);
   });
 
   it('adds the types of Node and the server for a project rendering on the server', () => {

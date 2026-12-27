@@ -13,7 +13,8 @@ import type { ProjectRendering } from '../../types/project-rendering.type';
  *
  * The rendering of the project adds its own types after them, and the files outside of `src` it type-checks: for a project
  * rendering its pages on the server, the types of Node and `server.ts`. No `rootDir` is set, since nothing is emitted
- * (`noEmit`) and it would reject those files.
+ * (`noEmit`) and it would reject those files; neither are `outDir`, `sourceMap` nor `declaration`, the last of which would refuse
+ * the types a declaration cannot name, as the one inferred for a mixin of components.
  *
  * @param rendering - The rendering of the project, with the types it needs and the files it includes.
  * @returns The formatted JSON string.
@@ -42,8 +43,6 @@ export function tsconfigJson(rendering: Pick<ProjectRendering, 'types' | 'includ
       "ESNext",
       "DOM"
     ],
-    "outDir": "./dist",
-    "sourceMap": true,
     "isolatedModules": true,
     "moduleDetection": "force",
     "noUncheckedIndexedAccess": true,
