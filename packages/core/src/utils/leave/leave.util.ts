@@ -2,7 +2,7 @@ import { LEAVE_HANDLER, LEAVE_OWNER } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { _Context } from '../../types/context.type';
 import type { LeaveHandler } from '../../types/leave-handler.type';
-import { markLeavingScope } from '../context/context.util';
+import { markLeavingScope } from '../leaving/leaving.util';
 
 /**
  * An element holding the function registered with `onLeave`, and the directive that registered it.

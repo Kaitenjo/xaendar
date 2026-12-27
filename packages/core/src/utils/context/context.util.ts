@@ -1,6 +1,6 @@
 import type { _Effect as Effect } from '@xaendar/reactivity';
 import { _runBinding } from '@xaendar/reactivity';
-import { CLEANUP, COMPONENT, CONTAINER_SLOTS, CONTENT, HEADER, KEYS, LAYOUT, LEAVE_HANDLER, PARENT, PARENT_NODE } from '../../costants';
+import { CLEANUP, COMPONENT, CONTAINER_SLOTS, CONTENT, HEADER, KEYS, LAYOUT, PARENT, PARENT_NODE } from '../../costants';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import type { BindingSite } from '../../types/binding-site.type';
 import type { Binding } from '../../types/binding.type';
@@ -10,8 +10,7 @@ import type { _Context } from '../../types/context.type';
 import type { _DeclarationKind } from '../../types/declaration-kind.type';
 import type { Branch } from '../../types/if/branch.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
-import type { LeaveHandler } from '../../types/leave-handler.type';
-import type { LeavingNode } from '../../types/leaving-node.type';
+import type { LeavingHooks } from '../../types/leaving-hooks.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RenderFunction } from '../../types/render-function.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
@@ -19,7 +18,6 @@ import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _removeNode } from '../node-removal/node-removal.util';
 import { reportError } from '../report-error/report-error.util';
-import { _rowsObserver } from '../rows-observer/rows-observer.util';
 import { captureContext, isInTryScope } from '../try-scope/try-scope.util';
 
 /**
@@ -129,13 +127,6 @@ let inlineBranch: InlineBranch | null = null;
 let inlineStrategy: NodeStrategy = CREATE_NODES;
 
 /**
- * The longest time, in milliseconds, a node waits before leaving the DOM (see `onLeave`): once it has passed, the node
- * is removed even when the promise of its handler has not settled, so that a promise never settling does not keep it
- * forever.
- */
-export const LEAVE_TIMEOUT = 5000;
-
-/**
  * The number of cleanups up to which a slot holds them in an array of their exact number (see {@link pushCleanup}):
  * past it the array grows by itself, since copying it for each cleanup added would take a time growing with the square
  * of their number, as for a scope the code of the application gives thousands of components to.
@@ -156,47 +147,16 @@ const visitedSlots = /* @__PURE__ */ new Array<_Context | number>();
 let holedSlots: Array<_Context | number> | null = null;
 
 /**
- * The scopes whose nodes may have registered a handler with `onLeave`: clearing one of them reads the handler of the
- * nodes at its top (see {@link markLeavingScope}). `null` until the first handler is registered.
- *
- * N.B. Deliberate, to save memory and time: a set of the module, created by the first handler, instead of a slot of
- * every scope or a read of every node removed, which every scope and every node paid, though only the applications
- * animating the exit of their elements need it. Without handlers, clearing a scope costs one more comparison. Do not
- * give the scopes a slot for it, nor read the handler of every node. A scope leaves the set when it is cleared, since a
- * `WeakSet` gives back the room of an entry only when the entry is deleted: do not leave it to the garbage collector.
+ * What lets the nodes registered with `onLeave` wait before leaving the DOM, `null` until the first one is registered
+ * (see {@link installLeaving}): until then clearing a scope costs one more comparison.
  */
-let leavingScopes: WeakSet<_Context> | null = null;
+let leaving: LeavingHooks | null = null;
 
 /**
- * Whether a handler was registered without a scope telling where its element is (see {@link markLeavingScope}): from
- * then on, clearing any scope reads the handlers of the nodes at its top, which is slower, never wrong.
+ * What takes the node standing for one a directive placed elsewhere in the DOM, `null` until the first one is placed
+ * (see {@link installPlacedNodes}).
  */
-let everyScopeLeaves = false;
-
-/**
- * The nodes waiting before leaving the DOM (see `onLeave`): the blocks and the queries pass over them, as they are no
- * longer part of the template.
- *
- * N.B. Deliberate, to save memory: a set of the module instead of a mark on the nodes, so that telling a node leaves
- * costs nothing while none does (`size`). Do not mark the nodes.
- */
-const leavingNodes = new Set<Node>();
-
-/**
- * The nodes a template renders that a directive moved elsewhere, by the node standing for them there (see
- * {@link _placeNode}): clearing the scope they are at the top of handles that node as it handles the ones in place.
- * `null` until a node is placed.
- *
- * N.B. Deliberate, to save time: read only for a node at the top of a cleared scope that is no longer in its parent,
- * which nothing else reads. Do not read it for every node.
- */
-let placedNodes: WeakMap<Node, ChildNode> | null = null;
-
-/**
- * The comment inserted and removed at once beside a node starting to leave (see {@link wakeQueries}), created by the
- * first one.
- */
-let wakeMarker: Comment | null = null;
+let takePlacedNode: ((node: Element) => ChildNode | null) | null = null;
 
 /**
  * The component whose render function runs now, `undefined` outside of them (see {@link renderComponent}).
@@ -213,6 +173,27 @@ let renderedRoot: _Context | null = null;
  * render of a block waits for it (see {@link startBlockRender}).
  */
 let blockScope: _Context | null | undefined;
+
+/**
+ * Installs what lets the nodes registered with `onLeave` wait before leaving the DOM: the first one registered does (see
+ * `markLeavingScope`), so that an application registering none bundles none of it. Do not import `utils/leaving` here.
+ *
+ * @param hooks - The functions of `utils/leaving`.
+ */
+export function installLeaving(hooks: LeavingHooks): void {
+  leaving = hooks;
+}
+
+/**
+ * Installs what takes the node standing for one a directive placed elsewhere in the DOM, so that clearing the scope the
+ * node is at the top of removes what stands for it: the first node placed does (see `_placeNode`), so that an
+ * application placing none bundles none of it. Do not import `utils/placed-nodes` here.
+ *
+ * @param take - Takes the node standing for another one, `null` for a node that is not placed.
+ */
+export function installPlacedNodes(take: (node: Element) => ChildNode | null): void {
+  takePlacedNode = take;
+}
 
 /**
  * Creates the scope of an instance of a block: an array of the exact length of its layout, holding its header, then
@@ -561,11 +542,11 @@ export function bindingsBase(scope: _Context): number {
 export function clearInline(scope: _Context, branch: InlineBranch, detach: boolean, parentNode: Node | null, leave = false): void {
   const { base, nodes, sites, cleanup } = branch;
   if (detach) {
-    const leaves = leave && scopeLeaves(scope);
+    const leaves = leave && leaving !== null && leaving.holds(scope);
     for (let i = nodes.length - 1; i >= 0; i--) {
       const node = scope[base + nodes[i]] as Element | null | undefined;
       const current = node?.parentNode;
-      if (current && (parentNode === null || current === parentNode) && !(leaves && startLeaving(node!, node!, current, scope))) {
+      if (current && (parentNode === null || current === parentNode) && !(leaves && leaving!.start(node!, node!, current, scope))) {
         _removeNode(current, node!);
       }
     }
@@ -874,7 +855,7 @@ export function moveTo(scope: _Context, target: _Context): void {
  *
  * A block replacing what it shows (a branch of an `@if` or of a `@switch`, the rows of a `@for` gone) passes the scope
  * holding it: the nodes at the top of the scope registered with `onLeave` stay in the DOM, leaving (see
- * {@link startLeaving}), while everything else is disposed at once. Only the nodes at the top wait: the scopes inside
+ * {@link LeavingHooks}), while everything else is disposed at once. Only the nodes at the top wait: the scopes inside
  * this one, and the nodes inside the ones waiting, leave with them.
  *
  * @param scope - The scope.
@@ -889,15 +870,13 @@ export function clear(scope: _Context, detach = true, holder: _Context | null = 
   */
   const parentNode = scope[PARENT_NODE];
   if (detach && parentNode) {
-    const leaves = holder !== null && scopeLeaves(scope);
+    const leaves = holder !== null && leaving !== null && leaving.holds(scope);
     for (let i = nodesEnd(scope) - 1; i >= scope[LAYOUT].nodes; i--) {
       const node = scope[i] as Element | null | undefined;
-      if (node?.parentNode === parentNode) {
-        if (!(leaves && startLeaving(node, node, parentNode, holder!))) {
-          _removeNode(parentNode, node);
-        }
-      } else if (placedNodes !== null && node) {
-        clearPlaced(node, leaves ? holder : null);
+      // The node where it was inserted, or the one standing for it where a directive placed it
+      const removed = node?.parentNode === parentNode ? node : node && takePlacedNode?.(node);
+      if (removed && !(leaves && leaving!.start(node!, removed, removed.parentNode!, holder!))) {
+        _removeNode(removed.parentNode!, removed);
       }
     }
   }
@@ -931,9 +910,7 @@ export function clear(scope: _Context, detach = true, holder: _Context | null = 
   // A scope adopting nodes, cleared while the hydration runs, is not kept by the map of the strategies
   setStrategy(scope, CREATE_NODES);
   // Its nodes gone, it is marked again by the next handler registered in it: a mark left takes room in the set for good
-  if (leavingScopes !== null) {
-    leavingScopes.delete(scope);
-  }
+  leaving?.forget(scope);
 }
 
 /**
@@ -1045,7 +1022,7 @@ function visitCleanup(cleanup: Cleanup, suspending: boolean): void {
     try {
       suspending ? cleanup.suspend!() : cleanup.resume!();
     } catch (error) {
-      throwLater(error);
+      reportError(error);
     }
   }
 }
@@ -1060,7 +1037,7 @@ function resumeReporting(resumable: { resume(): void }): void {
   try {
     resumable.resume();
   } catch (error) {
-    throwLater(error);
+    reportError(error);
   }
 }
 
@@ -1103,35 +1080,13 @@ export function createAnchor(label: string, parentNode: Node, scope: _Context, r
 }
 
 /**
- * Marks the scope tracking the element a directive starting registers a handler on with `onLeave` (see
- * {@link leavingScopes}): the scope the directive starts in, or, for the scope the runtime creates to apply a branch of
- * a conditional binding, which tracks no node, the first scope up the chain of the declaring scopes it does not create
- * so: the one of the element. A scope holding the element in the area of a branch rendered inline is marked too.
- *
- * Without a scope, as for a handler registered outside of the start of a directive, or for the host directives of a
- * component, which start in a scope of their own while another template tracks their element, every scope reads the
- * handlers of its nodes from then on.
- *
- * @param scope - The scope the directive starts in, `null` when none is known.
- */
-export function markLeavingScope(scope: _Context | null): void {
-  leavingScopes ??= new WeakSet();
-  let current = scope;
-  while (current && current[LAYOUT] === EMPTY_LAYOUT) {
-    current = current[PARENT];
-  }
-
-  current === null ? everyScopeLeaves = true : leavingScopes.add(current);
-}
-
-/**
  * Tells whether a node is leaving the DOM, waiting for its handler (see `onLeave`).
  *
  * @param node - The node.
  * @returns `true` while the node is leaving.
  */
 export function isLeaving(node: Node): boolean {
-  return leavingNodes.size !== 0 && leavingNodes.has(node);
+  return leaving !== null && leaving.has(node);
 }
 
 /**
@@ -1159,7 +1114,7 @@ export function nextStaying(node: Node | null): Node | null {
  * @returns The elements as they are while no node is leaving, otherwise the ones staying.
  */
 export function withoutLeaving<Found extends Element>(elements: Found[]): Found[] {
-  return leavingNodes.size === 0 ? elements : elements.filter(element => !insideLeaving(element));
+  return leaving === null ? elements : leaving.without(elements);
 }
 
 /**
@@ -1169,7 +1124,7 @@ export function withoutLeaving<Found extends Element>(elements: Found[]): Found[
  * @returns `true` when the element goes with a node leaving.
  */
 export function goesWithLeaving(element: Element): boolean {
-  return leavingNodes.size !== 0 && insideLeaving(element);
+  return leaving !== null && leaving.goesWith(element);
 }
 
 /**
@@ -1197,7 +1152,7 @@ function isInline(content: Container): content is InlineBranch {
  * @param slot - The slot.
  * @param cleanup - The cleanup.
  */
-function pushCleanup(scope: _Context, slot: number, cleanup: Cleanup): void {
+export function pushCleanup(scope: _Context, slot: number, cleanup: Cleanup): void {
   const current = scope[slot] as Cleanup | Cleanup[] | null | undefined;
   if (!Array.isArray(current)) {
     scope[slot] = current ? [current, cleanup] : cleanup;
@@ -1206,242 +1161,6 @@ function pushCleanup(scope: _Context, slot: number, cleanup: Cleanup): void {
   } else {
     current.push(cleanup);
   }
-}
-
-/**
- * Records that a node a template renders stands elsewhere in the DOM, at a node holding it, as `@@portal` of
- * `@xaendar/directives` moves an element: clearing the scope the node is at the top of handles the node standing for
- * it as the ones in place, removing it, or keeping it while the node leaves (see `onLeave`). The scope takes charge of
- * it then, which {@link _releasePlacedNode} tells.
- *
- * @param node - The node, rendered by a template.
- * @param placed - The node standing for it where it is.
- */
-export function _placeNode(node: Element, placed: ChildNode): void {
-  placedNodes ??= new WeakMap();
-  placedNodes.set(node, placed);
-}
-
-/**
- * Forgets a node placed elsewhere (see {@link _placeNode}), telling whether the directive placing it still handles it:
- * not when clearing the scope it is at the top of took charge of the node standing for it, which it removes.
- *
- * @param node - The node.
- * @returns `true` when the node was still placed: the directive puts it back, or removes what stands for it.
- */
-export function _releasePlacedNode(node: Element): boolean {
-  return placedNodes !== null && placedNodes.delete(node);
-}
-
-/**
- * Removes the node standing for a node at the top of a cleared scope that a directive placed elsewhere (see
- * {@link _placeNode}), or keeps it while the node leaves.
- *
- * @param node - The node at the top of the scope, no longer in its parent.
- * @param holder - The scope holding the block, when the scope's nodes may leave; `null` to remove at once.
- */
-function clearPlaced(node: Element, holder: _Context | null): void {
-  const placed = placedNodes!.get(node);
-  const parentNode = placed?.parentNode;
-  if (!parentNode) {
-    return;
-  }
-
-  placedNodes!.delete(node);
-  if (!(holder !== null && startLeaving(node, placed!, parentNode, holder))) {
-    _removeNode(parentNode, placed!);
-  }
-}
-
-/**
- * Tells whether the nodes at the top of a scope may have registered a handler with `onLeave` (see
- * {@link leavingScopes}).
- *
- * @param scope - The scope.
- * @returns `true` when clearing the scope reads the handlers of its nodes.
- */
-function scopeLeaves(scope: _Context): boolean {
-  return leavingScopes !== null && (everyScopeLeaves || leavingScopes.has(scope));
-}
-
-/**
- * Starts the exit of a node at the top of a scope being cleared, when it registered a handler with `onLeave`: calls the
- * handler and, when it returns a promise, keeps the node in the DOM, leaving, until the promise settles or
- * {@link LEAVE_TIMEOUT} passes, held by the scope holding the block, which removes it at once when it is cleared. The
- * queries stop finding it at once (see {@link wakeQueries}).
- *
- * An error the handler throws, or a promise it rejects with, is reported as the one of an effect, in a microtask of its
- * own, and the node leaves anyway. A value that is not a promise lets it go at once, as none. A handler wrapping
- * `removed` where it is leaves through the wrapper, which stands for it from then on. A handler moving it elsewhere (a
- * layer above the page) takes charge of it: the block no longer removes it.
- *
- * @param node - The node.
- * @param removed - The node removed once it left: the node, or the one standing for it elsewhere (see
- *   {@link _placeNode}).
- * @param parentNode - The node `removed` is inserted into.
- * @param holder - The scope holding the block the node belonged to.
- * @returns `true` when the node stays, leaving or moved by the handler; `false` when it has to be removed at once.
- */
-function startLeaving(node: Element, removed: ChildNode, parentNode: Node, holder: _Context): boolean {
-  const handler = (node as Partial<Record<typeof LEAVE_HANDLER, LeaveHandler>>)[LEAVE_HANDLER];
-  if (handler === undefined) {
-    return false;
-  }
-
-  const previous = removed.previousSibling;
-  const next = removed.nextSibling;
-  let result: unknown;
-  try {
-    result = handler(node);
-  } catch (error) {
-    throwLater(error);
-  }
-
-  // Only a promise keeps the node: anything else lets it go at once
-  const promise = typeof (result as Partial<Promise<void>> | null | undefined)?.then === 'function' ? result as Promise<void> : undefined;
-  let leavingNode: Element = node;
-  let leavingRemoved = removed;
-  if (removed.parentNode !== parentNode) {
-    // Wrapped where it is, as to animate its collapse, the node leaves through the wrapper in its place
-    const wrapper = wrapperOf(removed, parentNode, previous, next);
-    if (wrapper === null) {
-      promise?.then(undefined, throwLater);
-      return true;
-    }
-
-    leavingNode = wrapper;
-    leavingRemoved = wrapper;
-    if (!promise) {
-      _removeNode(parentNode, wrapper);
-      return true;
-    }
-  }
-
-  if (!promise) {
-    return false;
-  }
-
-  const leaving: LeavingNode = { node: leavingNode, removed: leavingRemoved, parentNode, holder, timer: undefined, dispose: disposeLeaving, suspend: finishLeavingNow };
-  leavingNodes.add(leavingNode);
-  pushCleanup(holder, CLEANUP, leaving);
-  leaving.timer = setTimeout(finishLeaving, LEAVE_TIMEOUT, leaving, false);
-  promise.then(() => finishLeaving(leaving, false), (error: unknown) => {
-    throwLater(error);
-    finishLeaving(leaving, false);
-  });
-
-  wakeQueries(parentNode, leavingRemoved);
-  return true;
-}
-
-/**
- * Finds the element a handler wrapped a node leaving into, where the node was (see {@link startLeaving}): between the
- * siblings the node had, holding it. A node moved elsewhere, a sibling holding it included, has none.
- *
- * @param removed - The node leaving, no longer in its parent.
- * @param parentNode - The node it was inserted into.
- * @param previous - The sibling before it, before its handler ran.
- * @param next - The sibling after it, before its handler ran.
- * @returns The wrapper, `null` when the node was moved elsewhere.
- */
-function wrapperOf(removed: ChildNode, parentNode: Node, previous: ChildNode | null, next: ChildNode | null): Element | null {
-  const placed = previous === null ? parentNode.firstChild : previous.nextSibling;
-  return placed !== null && placed !== next && placed.parentNode === parentNode && placed.nextSibling === next && placed.contains(removed) ? placed as Element : null;
-}
-
-/**
- * Removes a node once it has left (see {@link startLeaving}), or the node standing for it, when it is still in the node
- * it was inserted into: its handler settled, {@link LEAVE_TIMEOUT} passed, or the scope holding it is cleared. Only the
- * first of them counts.
- *
- * @param leaving - The node leaving.
- * @param held - Whether the scope holding it is being cleared, running its cleanups, which drops them all.
- */
-function finishLeaving(leaving: LeavingNode, held: boolean): void {
-  const { node, removed, parentNode, holder } = leaving;
-  if (!leavingNodes.delete(node)) {
-    return;
-  }
-
-  clearTimeout(leaving.timer);
-  if (!held) {
-    removeCleanup(holder, leaving);
-  }
-
-  if (removed.parentNode === parentNode) {
-    // The rows beside it take its place: not when all of them go with the scope holding them
-    if (!held) {
-      _rowsObserver(parentNode)?.rowsChange(true);
-    }
-
-    _removeNode(parentNode, removed);
-  }
-}
-
-/**
- * Removes a node leaving at once, as the scope holding the block it belonged to is cleared (see `LeavingNode.dispose`).
- *
- * N.B. Deliberate, to save memory: a function of the module, called with the node leaving as `this`, instead of a
- * closure created for each node. Do not create the `dispose` in {@link startLeaving}.
- *
- * @param this - The node leaving.
- */
-function disposeLeaving(this: LeavingNode): void {
-  finishLeaving(this, true);
-}
-
-/**
- * Removes a node leaving at once, as the component holding the scope it is held by is suspended (see
- * `LeavingNode.suspend`): a suspended component holds no timer, and its exit would go on out of the document anyway.
- *
- * @param this - The node leaving.
- */
-function finishLeavingNow(this: LeavingNode): void {
-  finishLeaving(this, false);
-}
-
-/**
- * Wakes the queries observing the DOM a node starting to leave is in: the node stays, so nothing tells them it changed.
- * A comment is inserted beside it and removed at once, a change of the children of its node, which the queries observe,
- * and they read the DOM again, leaving out the nodes leaving (see {@link withoutLeaving}).
- *
- * N.B. Deliberate, to save memory and time: a change of the DOM the observers of the queries already watch, instead of
- * a list of the queries of every component to notify, which every query would join. Do not register the queries.
- *
- * @param parentNode - The node the node leaving is inserted into.
- * @param node - The node leaving.
- */
-function wakeQueries(parentNode: Node, node: Node): void {
-  wakeMarker ??= document.createComment('');
-  parentNode.insertBefore(wakeMarker, node);
-  parentNode.removeChild(wakeMarker);
-}
-
-/**
- * Tells whether an element is leaving the DOM, or inside a node leaving it.
- *
- * @param element - The element.
- * @returns `true` when the element goes with a node leaving.
- */
-function insideLeaving(element: Element): boolean {
-  for (const node of leavingNodes) {
-    if (node.contains(element)) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-/**
- * Reports an error in a microtask of its own, as the one of an effect, so that what threw it goes on.
- *
- * @param error - The error.
- */
-function throwLater(error: unknown): void {
-  queueMicrotask(() => {
-    throw error;
-  });
 }
 
 /**

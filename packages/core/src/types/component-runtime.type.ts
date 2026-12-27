@@ -8,9 +8,9 @@ import type { Unlistener } from './unlistener.type';
 /**
  * How the components and the custom directives create what is bound to their lifecycle: the effects of
  * `CustomElement.effect` and of `CustomDirective.effect`, the components of `createComponent`, where `getTransferState`
- * reads the transfer state, and what `onLeave` registers. The one of the browser is the default: the server rendering replaces it
- * while it runs the code of the components, so that an effect does not run, a component is not rendered into a document
- * the server does not have, and the transfer state is the one of the page being rendered. It is the host of the signals too
+ * reads the transfer state, and what `onLeave` registers. The one of the browser is the default: the server rendering
+ * replaces it while it runs the code of the components, so that an effect does not run, a component is not rendered into a
+ * document the server does not have, and the transfer state is the one of the page being rendered. It is the host of the signals too
  * (`_ReactivityHost` of `@xaendar/reactivity`), which takes its `effect`, `resource` and `adoptResource`.
  */
 export type _ComponentRuntime = {
@@ -46,8 +46,10 @@ export type _ComponentRuntime = {
    */
   readonly getTransferState: typeof _readPageTransferState;
   /**
-   * Registers the function called when the runtime is about to remove an element (see `onLeave`): nothing is removed on
-   * the server.
+   * Registers the function called when the runtime is about to remove an element (see `onLeave`), in place of the
+   * registration of the browser: only the server rendering gives one, registering nothing, as nothing is removed there.
+   * The one of the browser has none, so that `onLeave` alone links the registration and an application not calling it
+   * leaves it out of its bundle.
    */
-  readonly onLeave: typeof registerLeave;
+  readonly onLeave?: typeof registerLeave;
 };

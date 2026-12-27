@@ -43,6 +43,10 @@ export type ServerRuntime = _ComponentRuntime & {
    */
   readonly createComponent: NonNullable<_ComponentRuntime['createComponent']>;
   /**
+   * Registers nothing: the server removes no element.
+   */
+  readonly onLeave: NonNullable<_ComponentRuntime['onLeave']>;
+  /**
    * Takes a resource created with an owner (see {@link ServerRuntime.resources}), started at once when its owner is
    * started, else kept until it is.
    */

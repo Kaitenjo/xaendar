@@ -7,7 +7,6 @@ import { CustomElement } from '../../models/custom-element/custom-element';
 import type { _ComponentRuntime } from '../../types/component-runtime.type';
 import { createComponent } from '../component-creation/component-creation.util';
 import { EMPTY_LAYOUT, _scope } from '../context/context.util';
-import { registerLeave } from '../leave/leave.util';
 import { onLeave } from '../on-leave/on-leave.util';
 import { _defineRender } from '../render-registry/render-registry.util';
 import { _readPageTransferState } from '../transfer-state/transfer-state.util';
@@ -58,13 +57,13 @@ describe('component runtime', () => {
     }
   });
 
-  it('is the one of the browser by default, which leaves the creation of the components to createComponent', () => {
+  it('is the one of the browser by default, which leaves the creation of the components to createComponent and the registration of the handlers to onLeave', () => {
     const runtime = _getComponentRuntime();
 
     expect(runtime.effect).toBe(createEffect);
     expect(runtime.createComponent).toBeUndefined();
     expect(runtime.getTransferState).toBe(_readPageTransferState);
-    expect(runtime.onLeave).toBe(registerLeave);
+    expect(runtime.onLeave).toBeUndefined();
   });
 
   it('returns the runtime it replaces', () => {

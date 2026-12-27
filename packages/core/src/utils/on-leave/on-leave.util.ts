@@ -1,4 +1,5 @@
-import { _getComponentRuntime } from '../component-runtime/component-runtime.util';
+import { getActiveRuntime } from '../active-runtime/active-runtime.util';
+import { registerLeave } from '../leave/leave.util';
 
 /**
  * Registers on an element the function the runtime calls when it is about to remove it, so that the element can leave
@@ -40,5 +41,5 @@ import { _getComponentRuntime } from '../component-runtime/component-runtime.uti
  *   to remove it at once.
  */
 export function onLeave(element: Element, handler: (element: Element) => Promise<void> | void): void {
-  _getComponentRuntime().onLeave(element, handler);
+  (getActiveRuntime()?.onLeave ?? registerLeave)(element, handler);
 }

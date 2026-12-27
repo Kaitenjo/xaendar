@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core"],
+  "en": "Smaller bundles: an application using neither `onLeave` nor `@@animation` no longer holds the code letting an element leave the page with an animation: 1.2 KB less, 0.5 KB compressed.",
+  "it": "Bundle più piccoli: un'applicazione che non usa né `onLeave` né `@@animation` non contiene più il codice che fa uscire un elemento dalla pagina con un'animazione: 1,2 KB in meno, 0,5 KB compressi."
+}

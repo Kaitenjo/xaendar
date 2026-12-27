@@ -19,7 +19,8 @@ vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importO
   return devMode.value;
 } }));
 
-const { _read, _scope, clear, containerSlot, ELEMENT_LAYOUT, EMPTY_LAYOUT, markLeavingScope, mountNode, nodesEnd, refresh, update } = await import('../context/context.util');
+const { _read, _scope, clear, containerSlot, ELEMENT_LAYOUT, EMPTY_LAYOUT, mountNode, nodesEnd, refresh, update } = await import('../context/context.util');
+const { markLeavingScope } = await import('../leaving/leaving.util');
 // The namespace of the module, whose members are live bindings, read by the spec of the bounds
 const forModule = await import('./for.util');
 const { _for, _iterationVariables } = forModule;

@@ -67,6 +67,16 @@ const RESOURCE_CODE = ['RESOURCE_PROTOTYPE', 'ResourceNode', 'STANDALONE'];
 const AWAIT_CODE = ['_runAwait', 'rankOf', 'takeFailure'];
 
 /**
+ * What the runtime keeps only to let the elements registered with `onLeave` wait before leaving the DOM.
+ */
+const LEAVE_CODE = ['registerLeave', 'startLeaving', 'finishLeaving', 'wakeQueries', 'leavingScopes'];
+
+/**
+ * What the runtime keeps only for the elements a directive places elsewhere in the DOM, as `@@portal` does.
+ */
+const PLACED_NODES_CODE = ['placedNodes'];
+
+/**
  * The explanations of the errors a build for development throws, which one for production replaces with a short message,
  * or leaves out with the check of a mistake of the code.
  */
@@ -157,6 +167,13 @@ describe('the bundle of @xaendar/core', () => {
     const exports = ['CustomElement', 'WebComponent'];
     expect(found(await bundle(exports, true), HYDRATION_CODE)).toEqual(HYDRATION_CODE);
     expect(found(await bundle(exports), HYDRATION_CODE)).toEqual([]);
+  });
+
+  it('leaves the exit of the elements out of an application not calling onLeave, and the elements placed elsewhere out of one placing none', async () => {
+    const exports = ['CustomElement', 'CustomDirective', 'WebComponent', 'Directive', 'Query', '_if', '_switch', '_for', '_renderPlainElement', '_renderDirectiveElement', '_renderStructuralElement', '_scope'];
+    expect(found(await bundle(exports), LEAVE_CODE.concat(PLACED_NODES_CODE))).toEqual([]);
+    expect(found(await bundle(exports.concat('onLeave')), LEAVE_CODE.concat(PLACED_NODES_CODE))).toEqual(LEAVE_CODE);
+    expect(found(await bundle(exports.concat('_placeNode')), LEAVE_CODE.concat(PLACED_NODES_CODE))).toEqual(PLACED_NODES_CODE);
   });
 
   it('leaves the host styling and the host listeners out of an application not declaring them', async () => {
