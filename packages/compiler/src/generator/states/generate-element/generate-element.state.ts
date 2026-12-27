@@ -227,7 +227,7 @@ function describeOnlyText(node: ElementNode, nodeName: string, structural: boole
     return toStringLiteral(onlyChild.value);
   }
 
-  return onlyChild.type === ASTNodeType.Interpolation && childrenNamespace === generatorContext.namespace && getTextSeparators(children, node.tagName, childrenNamespace)[0] ? declareTextBinding(onlyChild, nodeName, '0', generatorContext) : undefined;
+  return onlyChild.type === ASTNodeType.Interpolation && childrenNamespace === generatorContext.namespace && getTextSeparators(children, node.tagName, childrenNamespace, generatorContext)[0] ? declareTextBinding(onlyChild, nodeName, '0', generatorContext) : undefined;
 }
 
 /**

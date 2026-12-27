@@ -41,5 +41,10 @@ export const SSR_MARKERS = {
    * A `@defer`, holding its `@placeholder`, if any, which the browser adopts and replaces with the content of the block
    * once a trigger fires: `<!--xd-d-->…<!--/xd-d-->`.
    */
-  defer: 'xd-d'
+  defer: 'xd-d',
+  /**
+   * A `@render` calling an expression, holding the instance of the template it gives, if any:
+   * `<!--xd-r-->…<!--/xd-r-->`.
+   */
+  render: 'xd-r'
 } as const;

@@ -2,6 +2,7 @@ import type { _EffectCallback as EffectCallback } from '@xaendar/reactivity';
 import { BRANCH, CONTENT, POSITION } from '../../costants';
 import { _bindSite } from '../../signals/binding/binding';
 import type { BindingSite } from '../../types/binding-site.type';
+import type { BlockPosition } from '../../types/block-position.type';
 import type { _Context } from '../../types/context.type';
 import type { Branch } from '../../types/if/branch.type';
 import type { Branches } from '../../types/if/branches.type';
@@ -13,8 +14,8 @@ import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { isInTryScope } from '../try-scope/try-scope.util';
 
 /**
- * The block an `@if`, a `@switch` or an `@await` opened, read by its first run, which adopts the nodes of the server
- * (see {@link showBranch}).
+ * The block an `@if`, a `@switch`, an `@await` or a `@render` of an expression opened, read by its first run, which
+ * adopts the nodes of the server (see {@link takeOpenedBlock}).
  *
  * N.B. Deliberate, to save memory: the first run is synchronous, inside {@link openBlock}, so the block travels through a
  * variable of the module, set by `openBlock` and read at once, instead of the state of the block: what it says of the
@@ -24,9 +25,10 @@ import { isInTryScope } from '../try-scope/try-scope.util';
 let openedBlock: NodeBlock | null = null;
 
 /**
- * Opens a block rendering one of its branches at a time (an `@if`, a `@switch`, an `@await`): gets its nodes with the
- * strategy of the context (adopting, in a hydration, the ones of the server between its markers), prepares its
- * container, `-1` in its branch until the first run, and runs its binding, whose first run renders the branch selected.
+ * Opens a block rendering one of its branches at a time (an `@if`, a `@switch`, an `@await`), or the template an
+ * expression gives (a `@render`): gets its nodes with the strategy of the context (adopting, in a hydration, the ones of
+ * the server between its markers), prepares its container, `-1` in its branch until the first run, and runs its binding,
+ * whose first run renders the branch selected, or the template.
  *
  * @param parentNode - The parent HTML element the block renders into.
  * @param parentContext - The context of the scope holding the block.
@@ -34,9 +36,9 @@ let openedBlock: NodeBlock | null = null;
  * @param config - The block, a constant of the module of the template.
  * @param label - The text of the anchor created for the block.
  * @param kind - The marker the server writes around the block.
- * @param run - The callback of the binding, selecting the branch and rendering it.
+ * @param run - The callback of the binding, selecting what the block shows and rendering it.
  */
-export function openBlock<Config extends Branches & BindingSite>(parentNode: HTMLElement, parentContext: _Context, referenceNode: Comment | null, config: Config, label: string, kind: string, run: EffectCallback<_Context, unknown, Config>): void {
+export function openBlock<Config extends BlockPosition & BindingSite>(parentNode: HTMLElement, parentContext: _Context, referenceNode: Comment | null, config: Config, label: string, kind: string, run: EffectCallback<_Context, unknown, Config>): void {
   const block = getNodeStrategy(parentContext).block(parentContext, parentNode, referenceNode, label, kind, config.last, config.slot);
   const container = containerSlot(parentContext, config.container);
   parentContext[container + BRANCH] = -1;
@@ -47,6 +49,18 @@ export function openBlock<Config extends Branches & BindingSite>(parentNode: HTM
   } finally {
     openedBlock = null;
   }
+}
+
+/**
+ * Takes the block being opened (see {@link openBlock}): the first run of its binding reads it once, before rendering
+ * what may open other blocks.
+ *
+ * @returns The block.
+ */
+export function takeOpenedBlock(): NodeBlock {
+  const block = openedBlock!;
+  openedBlock = null;
+  return block;
 }
 
 /**
@@ -64,8 +78,7 @@ export function showBranch(context: _Context, config: Branches, selected: number
   const container = containerSlot(context, config.container);
   const active = context[container + BRANCH] as number | null;
   if (active === -1) {
-    const block = openedBlock!;
-    openedBlock = null;
+    const block = takeOpenedBlock();
     const nodeStrategy = getNodeStrategy(context);
     const parentNode = blockParent(context[container + POSITION] as Node);
     // The marker of the server holds the index of the branch it rendered, none when it rendered none

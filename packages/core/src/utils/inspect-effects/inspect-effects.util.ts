@@ -45,6 +45,7 @@ const BLOCKS: Readonly<Record<string, string>> = {
   _runAwait: '@await',
   _runLet: '@let',
   _runRender: '@render',
+  _runRenderRef: '@render',
   _runConditionalBinding: '@if on a tag',
   _updateText: 'text',
   checkWhen: 'when',

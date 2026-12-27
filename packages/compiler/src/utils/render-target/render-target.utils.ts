@@ -9,6 +9,19 @@ import type { ElementNamespace } from '../../types/element-namespace.type';
 const NAMESPACE_NAMES: Readonly<Record<ElementNamespace, string>> = { html: 'HTML', svg: 'SVG', mathml: 'MathML' };
 
 /**
+ * Tells whether a `@render` calls a template declared in its scope or in an enclosing one by name, whose content is
+ * rendered once, in place of the `@render`: any other one calls an expression (see {@link getRenderedTemplate}), and
+ * is a block, whose content changes with the template it gives.
+ *
+ * @param node - The `@render`.
+ * @param context - The context of the scope of the `@render`.
+ * @returns `true` when it calls a template by name.
+ */
+export function rendersTemplateByName(node: Pick<RenderNode, 'callee' | 'calleeExpression'>, context: Pick<CompilerContext, 'getTemplateNamespace'>): boolean {
+  return isIdentifier(node.calleeExpression) && !!context.getTemplateNamespace(node.callee);
+}
+
+/**
  * Tells which template a `@render` renders by name: the name it calls, when it refers to a template declared in its
  * scope or in an enclosing one, whose content must be created in the namespace the `@render` creates its elements in.
  * Any other `@render` calls an expression whose value is a template (`@render rowTemplate()(item)`, or the name of a
@@ -23,14 +36,14 @@ const NAMESPACE_NAMES: Readonly<Record<ElementNamespace, string>> = { html: 'HTM
  * @throws If the template creates its content in another namespace, or several templates are declared with its name.
  */
 export function getRenderedTemplate(node: Pick<RenderNode, 'callee' | 'calleeSpan' | 'calleeExpression'>, context: Pick<CompilerContext, 'getTemplateNamespace' | 'assertSingleTemplate'>, namespace: ElementNamespace): string | undefined {
-  const { callee, calleeSpan } = node;
-  const templateNamespace = isIdentifier(node.calleeExpression) ? context.getTemplateNamespace(callee) : undefined;
-  if (!templateNamespace) {
+  if (!rendersTemplateByName(node, context)) {
     return undefined;
   }
 
+  const { callee, calleeSpan } = node;
   context.assertSingleTemplate(callee, calleeSpan);
 
+  const templateNamespace = context.getTemplateNamespace(callee)!;
   if (templateNamespace !== namespace) {
     throw new Error(`Template "${callee}" is declared among ${NAMESPACE_NAMES[templateNamespace]} elements, and its content cannot be rendered among ${NAMESPACE_NAMES[namespace]} elements: declare it in the namespace it is rendered in`, { cause: calleeSpan });
   }

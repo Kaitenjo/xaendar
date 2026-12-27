@@ -1,7 +1,7 @@
 /**
- * Where a block of a template (`@if`, `@switch`, `@for`, `@try`, `@defer`, `@hydrate`, an element structural directives
- * are applied to) is rendered among the nodes of its parent, as the compiler finds it: a member of the constant of the
- * module describing the block.
+ * Where a block of a template (`@if`, `@switch`, `@for`, `@try`, `@defer`, `@hydrate`, a `@render` of an expression, an
+ * element structural directives are applied to) is rendered among the nodes of its parent, as the compiler finds it: a
+ * member of the constant of the module describing the block.
  *
  * N.B. Deliberate, to save memory: the last block of an element, of a shadow root, or of the content of a block itself
  * the last one, has no anchor, a `Comment` and its object per instance of the block, which a block in every cell of a

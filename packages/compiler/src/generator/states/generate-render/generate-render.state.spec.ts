@@ -81,9 +81,10 @@ describe('generateRender', () => {
 
   it('renders the template a name not referring to a template holds, a member computed by a function of the module', async () => {
     const context = new GeneratorContext(cache);
-    await generateRender(parse('@render rowTemplate(1)'), 'root', '0', context, null, false);
+    const { code } = await generateRender(parse('@render rowTemplate(1)'), 'root', '0', context, null, false);
 
-    expect(context.constantDeclarations).toEqual(['const render0$render = { ref: render0$ref, args: render0$args, update: _runRender, effect: 0 };']);
+    expect(code).toEqual(['_renderTemplateRef(root, context, null, render0$render);']);
+    expect(context.constantDeclarations).toEqual(['const render0$render = { ref: render0$ref, args: render0$args, update: _runRenderRef, effect: 0 };']);
     expect(context.functionDeclarations).toEqual(['function render0$ref(context) {\n  return this.rowTemplate;\n}', 'function render0$args(context) {\n  return [1];\n}']);
   });
 
@@ -93,12 +94,25 @@ describe('generateRender', () => {
     context.addIdentifier('item', 'variable');
     await generateRender(parse('@render templates.pick(row)(item)'), 'root', '0', context, null, false);
 
-    expect(context.constantDeclarations).toEqual(['const render0$render = { ref: render0$ref, args: render0$args, reads: _reads0, update: _runRender, effect: 0 };']);
+    expect(context.constantDeclarations).toEqual(['const render0$render = { ref: render0$ref, args: render0$args, reads: _reads0, update: _runRenderRef, effect: 0 };']);
     expect(context.functionDeclarations).toEqual([
       'function render0$ref(context) {\n  return _read(context, 0, 5).pick(_templateRef(context, 0, template_row_0$template));\n}',
       'function render0$args(context) {\n  return [_read(context, 0, 6)];\n}'
     ]);
     expect(context.readsDeclarations).toEqual(['const _reads0 = [0, 1];']);
+  });
+
+  it('gives the block of an expression the slot of its anchor, none to the last one of its parent, never separated from a text', async () => {
+    const root = new GeneratorContext(cache);
+    const context = new GeneratorContext(root);
+    context.tracksNodes = true;
+    await generateRender(parse('@render row()()'), 'for0', '0', context, 'anchor', true);
+    await generateRender(parse('@render row()()'), 'if0', '1', context, null, true, true);
+
+    expect(root.constantDeclarations).toEqual([
+      'const for0__render0$render = { ref: for0__render0$ref, slot: 5, update: _runRenderRef, effect: 0 };',
+      'const if0__render1$render = { ref: if0__render1$ref, last: true, container: 1, update: _runRenderRef, effect: 1 };'
+    ]);
   });
 
   it('throws for a template creating its content in another namespace', async () => {

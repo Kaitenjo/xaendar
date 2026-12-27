@@ -15,16 +15,16 @@ describe('generateServerRender', () => {
     });
   });
 
-  it('renders an instance of the template an expression gives, or a name not referring to a template holds', () => {
+  it('renders an instance of the template an expression gives, or a name not referring to a template holds, between the markers of its block', () => {
     const context = new GeneratorContext(cache);
     context.addIdentifier('row', 'template', 'template_row_0');
     context.addTemplate('row', 'html');
 
     expect(generateServerRender(parseTemplate('@render rowTemplate()(item)')[0] as RenderNode, { id: 'root' }, '0', context)).toEqual({
-      pieces: [{ statement: '_ssrRenderTemplateRef(out, this.rowTemplate(), [this.item]);' }]
+      pieces: [{ html: '<!--xd-r-->' }, { statement: '_ssrRenderTemplateRef(out, this.rowTemplate(), [this.item]);' }, { html: '<!--/xd-r-->' }]
     });
-    expect(generateServerRender(parseTemplate('@render pick(row)()')[0] as RenderNode, { id: 'root' }, '0', context)).toEqual({
-      pieces: [{ statement: '_ssrRenderTemplateRef(out, this.pick(_templateRef(context, 0, template_row_0)), []);' }]
+    expect(generateServerRender(parseTemplate('@render pick(row)()')[0] as RenderNode, { id: 'root' }, '0', context, undefined, true)).toEqual({
+      pieces: [{ html: '<!--xd-r-->' }, { statement: '_ssrRenderTemplateRef(out, this.pick(_templateRef(context, 0, template_row_0)), []);' }]
     });
   });
 });

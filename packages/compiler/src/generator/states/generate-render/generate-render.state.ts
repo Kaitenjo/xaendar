@@ -2,7 +2,7 @@ import type { RenderNode } from '../../../parser/types/nodes/render-node.type';
 import { getRenderedTemplate } from '../../../utils/render-target/render-target.utils';
 import { GeneratorContext } from '../../context/context';
 import type { GeneratorTransitionFunctionReturnType } from '../../types/generator-transition-function-return-type.type';
-import { appendContainer } from '../../utils/block-position/block-position.utils';
+import { allocateBlockSlot, appendBlockPosition, appendContainer } from '../../utils/block-position/block-position.utils';
 import { getBlockIdentifier, joinVariables, resolveExpression } from '../../utils/generator/generator.utils';
 import { declareExpression } from '../../utils/module-code/module-code.utils';
 
@@ -23,8 +23,9 @@ import { declareExpression } from '../../utils/module-code/module-code.utils';
  * function div0__render1$args(context) { return [_read(context, 0, 6), _read(context, 0, 7)]; }
  *
  * A `@render` calling an expression (`@render rowTemplate()(item)`, or the name of a variable or of a member holding a
- * template) names a function of the module computing the template instead (`ref: div0__render1$ref`), a template read
- * as a value (see `_templateRef`), computed again like the arguments: the runtime replaces the instance when it changes.
+ * template) is a block, a `_renderTemplateRef(...)` call whose constant (`RenderTemplateRefConfig`) names a function of
+ * the module computing the template instead (`ref: div0__render1$ref`), a template read as a value (see `_templateRef`),
+ * computed again like the arguments: the runtime replaces the instance when it changes, before the anchor of the block.
  *
  * @param node - The `RenderNode` to process.
  * @param parentNode - Variable name of the parent DOM node.
@@ -33,10 +34,12 @@ import { declareExpression } from '../../utils/module-code/module-code.utils';
  * @param anchor - The name of the anchor variable the instance is rendered before, or `null` to append it.
  * @param separated - Whether the server separates the instance from the text preceding it with `<!---->`, which the
  *   hydration passes over.
+ * @param last - Whether the `@render` is the last node of its parent, where a block needs no anchor (see
+ *   `isLastRenderedChild`).
  * @returns The generated code.
  * @throws If the template the name refers to creates its content in another namespace.
  */
-export async function generateRender(node: RenderNode, parentNode: string, index: string, generatorContext: GeneratorContext, anchor: string | null, separated: boolean): Promise<GeneratorTransitionFunctionReturnType> {
+export async function generateRender(node: RenderNode, parentNode: string, index: string, generatorContext: GeneratorContext, anchor: string | null, separated: boolean, last = false): Promise<GeneratorTransitionFunctionReturnType> {
   const template = getRenderedTemplate(node, generatorContext, generatorContext.namespace);
   const renderKey = getBlockIdentifier('render', parentNode, index);
   const args = new Array<string>();
@@ -64,7 +67,7 @@ export async function generateRender(node: RenderNode, parentNode: string, index
     members.push(`args: ${declareExpression(generatorContext, `${renderKey}$args`, `[${args.join(', ')}]`)}`);
   }
 
-  if (separated) {
+  if (template && separated) {
     members.push('separated: true');
   }
 
@@ -73,7 +76,11 @@ export async function generateRender(node: RenderNode, parentNode: string, index
     members.push(`reads: ${reads}`);
   }
 
+  if (!template) {
+    appendBlockPosition(members, last, allocateBlockSlot(generatorContext, last));
+  }
+
   appendContainer(members, generatorContext);
-  const config = generatorContext.declareBinding(`${renderKey}$render`, members, '_runRender', false)!;
-  return { code: [`_renderTemplate(${parentNode}, context, ${anchor}, ${config});`] };
+  const config = generatorContext.declareBinding(`${renderKey}$render`, members, template ? '_runRender' : '_runRenderRef', false)!;
+  return { code: [`${template ? '_renderTemplate' : '_renderTemplateRef'}(${parentNode}, context, ${anchor}, ${config});`] };
 }

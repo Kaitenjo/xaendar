@@ -4,6 +4,7 @@ import { CLEANUP, CONTAINER_SLOTS, HEADER, LAYOUT, PARENT } from '../../costants
 import type { _Context } from '../../types/context.type';
 import type { LetBinding } from '../../types/let-binding.type';
 import type { RenderTemplateConfig } from '../../types/render-template-config.type';
+import type { RenderTemplateRefConfig } from '../../types/render-template-ref-config.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 import type { _Template } from '../../types/template.type';
 
@@ -14,7 +15,7 @@ await vi.hoisted(async () => {
 
 const { _read, _scope, forEachChild, clear, mountNode, refresh, update } = await import('../context/context.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
-const { _parameter, _renderTemplate, _runRender, _templateRef } = await import('./template.util');
+const { _parameter, _renderTemplate, _renderTemplateRef, _runRenderRef, _templateRef } = await import('./template.util');
 const { _for } = await import('../for/for.util');
 const { _runLet } = await import('../let/let.util');
 const { _bindEffect } = await import('../../signals/binding/binding');
@@ -187,10 +188,7 @@ describe('_renderTemplate', () => {
     expect(parent.innerHTML).toBe('<!--anchor-->');
   });
 
-  it.each([
-    ['calling it by name', (template: _Template) => ({ template, depth: 1 })],
-    ['of an expression', (template: _Template) => ({ ref: (scope: _Context) => _templateRef(scope, 1, template) })]
-  ])('renders the row of a @for before the first node of the next one, an element or a text: a @render %s', async (_case, called) => {
+  it('renders the row of a @for before the first node of the next one, an element or a text', async () => {
     const render = (parentNode: Element, parentContext: _Context, referenceNode: Node | null, [label]: readonly unknown[]) => {
       const context = _scope(parentContext, ROW_LAYOUT);
       const node = label === 'b' ? document.createTextNode('b') : document.createElement('i');
@@ -206,7 +204,7 @@ describe('_renderTemplate', () => {
       track: (_scope, item) => item as string,
       block: (parentNode, parentContext, values, index, referenceNode) => {
         const row = _scope(parentContext, HOLDER);
-        _renderTemplate(parentNode, row, referenceNode, { ...called({ render, parameters: [LABEL] }), args: () => [values[index]] });
+        _renderTemplate(parentNode, row, referenceNode, { template: { render, parameters: [LABEL] }, depth: 1, args: () => [values[index]] });
         return row;
       },
       slot: HEADER
@@ -584,7 +582,7 @@ describe('_templateRef', () => {
   });
 });
 
-describe('_renderTemplate of an expression giving the template', () => {
+describe('_renderTemplateRef', () => {
   it('renders the template the expression gives, in the scope declaring it, owned by the rendering context', () => {
     const declarationContext = _scope(null, HOLDER, undefined, { name: 'declaring' });
     const renderingContext = _scope(null, HOLDER, undefined, { name: 'rendering' });
@@ -593,7 +591,7 @@ describe('_renderTemplate of an expression giving the template', () => {
     const ref = vi.fn(() => bound);
     const parent = document.createElement('div');
 
-    _renderTemplate(parent, renderingContext, null, { ref, args: () => ['a', 1] });
+    _renderTemplateRef(parent, renderingContext, null, { ref, args: () => ['a', 1], last: true });
 
     expect(parent.innerHTML).toBe('<span>a 1</span>');
     expect(ref.mock.contexts[0]).toEqual({ name: 'rendering' });
@@ -602,14 +600,13 @@ describe('_renderTemplate of an expression giving the template', () => {
     expect(parent.innerHTML).toBe('');
   });
 
-  it('renders nothing while the expression gives no template, passing over the separator of the server once', async () => {
+  it('renders nothing while the expression gives no template', async () => {
     const shown = signal<unknown>(null);
     const { template } = createTemplate();
     const bound = _templateRef(_scope(null, HOLDER), 0, template);
-    const separator = vi.spyOn(CREATE_NODES, 'separator');
     const parent = document.createElement('div');
 
-    _renderTemplate(parent, _scope(null, HOLDER), null, { ref: () => shown() as never, args: () => ['a', 1], separated: true });
+    _renderTemplateRef(parent, _scope(null, HOLDER), null, { ref: () => shown() as never, args: () => ['a', 1], last: true });
     expect(parent.innerHTML).toBe('');
 
     shown.set(undefined);
@@ -619,8 +616,6 @@ describe('_renderTemplate of an expression giving the template', () => {
     shown.set(bound);
     await flush();
     expect(parent.innerHTML).toBe('<span>a 1</span>');
-    expect(separator).toHaveBeenCalledExactlyOnceWith(parent, true);
-    separator.mockRestore();
   });
 
   it('clears an instance whose render throws halfway, its nodes and its effects, and renders the next template given', async () => {
@@ -651,7 +646,7 @@ describe('_renderTemplate of an expression giving the template', () => {
     const rowContext = createRow(declarationContext, 'ok');
     const refs: Record<string, unknown> = { ok: _templateRef(declarationContext, 0, template), broken: _templateRef(declarationContext, 0, broken), none: null };
     const parent = document.createElement('div');
-    _renderTemplate(parent, rowContext, null, { ref: scope => refs[scope[HEADER] as string] as never, args: () => ['a', 1], reads: [0] });
+    _renderTemplateRef(parent, rowContext, null, { ref: scope => refs[scope[HEADER] as string] as never, args: () => ['a', 1], reads: [0], last: true });
 
     update(rowContext, HEADER, 'broken');
     refresh(rowContext, [0]);
@@ -678,9 +673,48 @@ describe('_renderTemplate of an expression giving the template', () => {
     const holder = _scope(null, HOLDER);
     const parent = document.createElement('div');
 
-    expect(() => _renderTemplate(parent, holder, null, { template: { render, parameters: [] } })).toThrow('broken');
+    expect(() => _renderTemplateRef(parent, holder, null, { ref: () => _templateRef(holder, 0, { render, parameters: [] }) as never, last: true })).toThrow('broken');
     expect(parent.innerHTML).toBe('');
     expect(childrenOf(holder)).toEqual([]);
+  });
+
+  it('renders another template in its place, before what follows the @render: another node, or the next row of a @for, itself inserted before', async () => {
+    const declarationContext = _scope(null, HOLDER);
+    const element = (tag: string): _Template => ({
+      render: (parentNode, parentContext, referenceNode, [label]) => {
+        const context = _scope(parentContext, ROW_LAYOUT);
+        const node = document.createElement(tag);
+        node.textContent = String(label);
+        mountNode(node, parentNode, context, referenceNode, HEADER + 2);
+        return context;
+      },
+      parameters: [LABEL]
+    });
+    const [plain, bold] = [_templateRef(declarationContext, 0, element('i')), _templateRef(declarationContext, 0, element('b'))];
+    const shown = signal<typeof plain | null>(null);
+    const items = signal(['b', 'd']);
+    const list = document.createElement('div');
+    _renderTemplateRef(list, _scope(null, HOLDER), null, { ref: () => shown(), args: () => ['head'] });
+    _for(list, _scope(null, { size: HEADER + 4, nodes: HEADER, containers: HEADER + 1 }), null, {
+      items: () => items(),
+      track: (_scope, item) => item as string,
+      block: (parentNode, parentContext, values, index, referenceNode) => {
+        const row = _scope(parentContext, { size: HEADER + 1 + CONTAINER_SLOTS, nodes: HEADER, containers: HEADER + 1 });
+        _renderTemplateRef(parentNode, row, referenceNode as Comment | null, { ref: () => shown(), args: () => [values[index]], slot: HEADER });
+        return row;
+      },
+      slot: HEADER
+    });
+    expect(list.innerHTML).toBe('<!--render--><!--render--><!--render--><!--for-->');
+
+    shown.set(plain);
+    await flush();
+    items.set(['d', 'c', 'b']);
+    await flush();
+    shown.set(bold);
+    await flush();
+
+    expect(list.innerHTML).toBe('<b>head</b><!--render--><b>d</b><!--render--><b>c</b><!--render--><b>b</b><!--render--><!--for-->');
   });
 
   it('refreshes an instance another scope renders with the scope declaring the template, until the instance is cleared', () => {
@@ -702,8 +736,8 @@ describe('_renderTemplate of an expression giving the template', () => {
     const secondHolder = _scope(null, HOLDER);
     const first = document.createElement('div');
     const second = document.createElement('div');
-    _renderTemplate(first, firstHolder, null, { ref: () => bound as never });
-    _renderTemplate(second, secondHolder, null, { ref: () => bound as never });
+    _renderTemplateRef(first, firstHolder, null, { ref: () => bound as never, last: true });
+    _renderTemplateRef(second, secondHolder, null, { ref: () => bound as never, last: true });
     // A scope declaring no instance rendered elsewhere is refreshed as before
     refresh(_scope(null, layoutOf('other')), [0]);
 
@@ -740,7 +774,7 @@ describe('_renderTemplate of an expression giving the template', () => {
     });
     const bound = _templateRef(declarationContext, 0, { render, parameters: [] } as _Template);
     const parent = document.createElement('div');
-    _renderTemplate(parent, declarationContext, null, { ref: () => bound as never });
+    _renderTemplateRef(parent, declarationContext, null, { ref: () => bound as never, last: true });
 
     update(declarationContext, HEADER, 'b');
     refresh(declarationContext, [0]);
@@ -759,19 +793,19 @@ describe('_renderTemplate of an expression giving the template', () => {
     const parent = document.createElement('div');
     const anchor = parent.appendChild(document.createComment('anchor'));
 
-    _renderTemplate(parent, _scope(null, HOLDER), anchor, { ref: () => current() as never, args: () => [label(), 1] });
+    _renderTemplateRef(parent, _scope(null, HOLDER), anchor, { ref: () => current() as never, args: () => [label(), 1] });
     const [instance] = first.instances;
 
     label.set('b');
     await flush();
     expect(first.render).toHaveBeenCalledOnce();
-    expect(parent.innerHTML).toBe('<span>b 1</span><!--anchor-->');
+    expect(parent.innerHTML).toBe('<span>b 1</span><!--render--><!--anchor-->');
 
     current.set(_templateRef(declarationContext, 0, second.template));
     await flush();
     expect(nodesOf(instance)).toEqual([]);
     expect(second.render).toHaveBeenCalledOnce();
-    expect(parent.innerHTML).toBe('<span>b 1</span><!--anchor-->');
+    expect(parent.innerHTML).toBe('<span>b 1</span><!--render--><!--anchor-->');
     expect(parent.firstChild).not.toBe(first.instances[0][HEADER + 2]);
 
     current.set(_templateRef(declarationContext, 0, second.template));
@@ -782,7 +816,7 @@ describe('_renderTemplate of an expression giving the template', () => {
 
     current.set(null);
     await flush();
-    expect(parent.innerHTML).toBe('<!--anchor-->');
+    expect(parent.innerHTML).toBe('<!--render--><!--anchor-->');
   });
 
   it.each(['anchor', null])('renders another template in its place when a refresh of its scope gives it: before the anchor, or at the end of the element (%s)', anchorText => {
@@ -790,15 +824,15 @@ describe('_renderTemplate of an expression giving the template', () => {
     const templates = [createTemplate().template, createTemplate().template];
     let shown = 0;
     // The binding in a slot of the scope, as the compiler writes it, which a refresh runs again without its target
-    const config: RenderTemplateConfig = { ref: () => _templateRef(declarationContext, 0, templates[shown]), args: () => [shown, 1], reads: [0], effect: 0, update: _runRender };
+    const config: RenderTemplateRefConfig = { ref: () => _templateRef(declarationContext, 0, templates[shown]), args: () => [shown, 1], reads: [0], effect: 0, update: _runRenderRef, ...(anchorText ? {} : { last: true }) };
     const scope = _scope(null, { size: HEADER + 4, nodes: HEADER, sites: [config], bindings: HEADER, containers: HEADER + 1 });
     const parent = document.createElement('div');
     const anchor = anchorText ? parent.appendChild(document.createComment(anchorText)) : null;
-    _renderTemplate(parent, scope, anchor, config);
+    _renderTemplateRef(parent, scope, anchor, config);
 
     shown = 1;
     refresh(scope, [0]);
 
-    expect(parent.innerHTML).toBe(`<span>1 1</span>${anchorText ? '<!--anchor-->' : ''}`);
+    expect(parent.innerHTML).toBe(`<span>1 1</span>${anchorText ? '<!--render--><!--anchor-->' : ''}`);
   });
 });

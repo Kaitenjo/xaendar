@@ -250,7 +250,7 @@ export class ServerGenerator {
   private _generateNodes(nodes: readonly ASTNode[], parent: ServerParent, generatorContext: GeneratorContext): Required<ServerTransitionResult> {
     const pieces = new Array<ServerCodePiece>();
     const functionsToProcess = new Map<string, ServerFunctionToProcess>();
-    const separators = getTextSeparators(nodes, parent.tag, generatorContext.namespace);
+    const separators = getTextSeparators(nodes, parent.tag, generatorContext.namespace, generatorContext);
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
       // An extension tells how it renders its own nodes: the function it gives for their kind, which no table of the compiler holds

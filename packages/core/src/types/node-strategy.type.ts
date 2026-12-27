@@ -53,7 +53,7 @@ export type NodeStrategy = {
    */
   text(context: _Context, parentNode: Node, referenceNode: Node | null, value: string, separated: boolean, slot?: number): Text;
   /**
-   * Passes over the `<!---->` the server wrote before a `@render`, whose content follows it.
+   * Passes over the `<!---->` the server wrote before a `@render` calling a template by name, whose content follows it.
    *
    * @param parentNode - The node the content is rendered into.
    * @param separated - Whether the server wrote one.

@@ -4,7 +4,7 @@ import { Parser } from '../../parser/parser/parser';
 import type { RenderNode } from '../../parser/types/nodes/render-node.type';
 import type { ElementNamespace } from '../../types/element-namespace.type';
 import { CompilerContext } from '../../models/compiler-context/compiler-context.model';
-import { getRenderedTemplate } from './render-target.utils';
+import { getRenderedTemplate, rendersTemplateByName } from './render-target.utils';
 
 const parseRender = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse()[0] as RenderNode;
 
@@ -21,6 +21,16 @@ const templates = (namespace: ElementNamespace, repeated = false) => {
 
   return context;
 };
+
+describe('rendersTemplateByName', () => {
+  it('tells a template of the scope called by name from an expression whose value is a template', () => {
+    const renders = (template: string) => rendersTemplateByName(parseRender(template), templates('html'));
+
+    expect(renders('@render row(item)')).toBe(true);
+    expect(renders('@render other(item)')).toBe(false);
+    expect(renders('@render row()(item)')).toBe(false);
+  });
+});
 
 describe('getRenderedTemplate', () => {
   it('returns the name of a template creating its content in the namespace of the @render', () => {

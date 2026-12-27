@@ -108,6 +108,7 @@ const testInputs: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   counter: { start: 'start' },
   crossed: { value: 'internalValue', initialValue: 'value' },
   picker: { template: 'template' },
+  panel: { body: 'body' },
   titled: { title: 'title' },
   sized: { size: 'size' },
   '@@later': { allow: 'allow' },
@@ -2536,6 +2537,70 @@ describe('templates passed as content', () => {
     await flush();
 
     expect(pickerElement.shadowRoot!.querySelector('p')!.innerHTML).toBe('<i>x</i>');
+  });
+
+  it('renders another template, or one given later, before what follows the @render, the nodes of the server adopted', async () => {
+    /**
+     * A panel rendering the template of its input `body`, if any, between a text and a footer, and in each of its rows.
+     */
+    class Panel extends CustomElement {
+      public declare body: () => unknown;
+      public rows = signal([1, 2]);
+
+      constructor() {
+        super();
+        initBody(this);
+      }
+    }
+    const initBody = declareInput(Panel, 'body', null);
+
+    /**
+     * A page choosing which of its templates the panel renders.
+     */
+    class Page extends CustomElement {
+      public tab = signal('home');
+    }
+
+    const panel = await register('panel', Panel, () => 'Tabs @render body()()end<footer>Foot</footer>@for (row of rows(); track row) {@render body()()}', ['body', 'rows']);
+    const page = await register('page', Page, child => `<template home()>Home<b>1</b></template><template about()><i>About</i></template><${child('panel')} body="{ tab() === 'home' ? home : tab() === 'about' ? about : null }"></${child('panel')}>`, ['tab']);
+    const mount = async (serve = (served: string) => served) => {
+      onServer = true;
+      const host = load(serve(await renderToString(page.Server)));
+      onServer = false;
+      return { host: host as Page, root: host.shadowRoot!.querySelector(tag('client', 'panel'))!.shadowRoot! };
+    };
+    const { host, root } = await mount();
+    const bold = Array.from(root.querySelectorAll('b'));
+    const html = () => root.innerHTML.replace(/<!--.*?-->/g, '|');
+    const shown = (content: string) => `Tabs ${content}|end<footer>Foot</footer>${content}|${content}|`;
+    panel.define();
+    page.define();
+    await flush();
+
+    expect(Array.from(root.querySelectorAll('b'))).toEqual(bold);
+    expect(html()).toBe(shown('Home<b>1</b>'));
+    expect(console.warn).not.toHaveBeenCalled();
+
+    host.tab.set('about');
+    await flush();
+    expect(html()).toBe(shown('<i>About</i>'));
+
+    host.tab.set('none');
+    await flush();
+    expect(html()).toBe(shown(''));
+
+    host.tab.set('home');
+    await flush();
+    expect(html()).toBe(shown('Home<b>1</b>'));
+
+    // A proxy stripped the marker opening the first one: it is created in its place, the others adopted
+    const stripped = await mount(served => served.replace('<!--xd-r-->', ''));
+    await flush();
+    expect(console.warn).toHaveBeenCalled();
+    expect(stripped.root.innerHTML.replace(/<!--.*?-->/g, '|')).toBe(shown('Home<b>1</b>'));
+    stripped.host.tab.set('about');
+    await flush();
+    expect(stripped.root.innerHTML.replace(/<!--.*?-->/g, '|')).toBe(shown('<i>About</i>'));
   });
 });
 

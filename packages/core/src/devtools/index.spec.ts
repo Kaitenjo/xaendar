@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { _Effect as Effect } from '@xaendar/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HEADER, INSTALL_HOST_DIRECTIVES } from '../costants';
+import { CONTAINER_SLOTS, HEADER, INSTALL_HOST_DIRECTIVES } from '../costants';
 import type { CustomElement as CustomElementType } from '../models/custom-element/custom-element';
 import type { DevtoolsHook } from '../types/devtools/devtools-hook.type';
 import type { NodeStrategy } from '../types/node-strategy.type';
@@ -26,7 +26,7 @@ const { bindWhen } = await import('../utils/when-binding/when-binding.util');
 const { createFixture, destroyFixtures } = await import('../utils/component-fixture/component-fixture.util');
 const { _createEffect: createEffect } = await import('@xaendar/reactivity');
 const { claimShadowRoot } = await import('../utils/claim-nodes/claim-nodes.util');
-const { describeEffect, getAppliedDirectives, getEffects, getLifecycleState, getSignalKind, getSignalNode, inspectMembers, isComponent, isWritableSignal, readSignal, writeSignal } = await import('./index');
+const { describeEffect, getAppliedDirectives, getEffects, getLifecycleState, getSignalKind, getSignalNode, inspectMembers, isComponent, isEffect, isWritableSignal, readSignal, writeSignal } = await import('./index');
 
 type Class = abstract new (...args: never[]) => object;
 
@@ -214,6 +214,15 @@ describe('@xaendar/core/devtools', () => {
     expect(describeEffect(effects[8])).toEqual({ kind: 'host', label: 'host title', owner: element, node: element });
   });
 
+  it('finds the effects of a branch rendered in the scope of its block with no slot for its cleanups', () => {
+    const context = _scope(null, { size: HEADER + 1 + CONTAINER_SLOTS, nodes: HEADER, containers: HEADER + 1 } as never);
+    const inlineSite = { update: () => void count(), effect: 0, name: 'inline' };
+    const branch = { base: HEADER, size: 1, nodes: [], sites: [inlineSite], condition: () => true, block: () => _bindSite(context, inlineSite as never) };
+    _if(document.createElement('div'), context, null, { branches: [branch] } as never);
+
+    expect(names(getEffects({ _context: context, _hostDirectivesContext: null } as never))).toEqual(['inline']);
+  });
+
   it('describes an effect of no component, a long one cut, and the one of a resource', () => {
     const effect = createEffect(() => void 'a text long enough for its source to be cut where the label of an effect ends, well after eighty characters');
     const run = vi.fn((_effect: Effect, start: () => void) => start());
@@ -234,6 +243,20 @@ describe('@xaendar/core/devtools', () => {
     _bindEffect(scope, () => { count(); }, scope, { element });
 
     expect(describeEffect(run.mock.calls[0][0])).toEqual({ kind: 'binding', label: 'binding', owner: undefined, node: element });
+  });
+
+  it('tells an effect from a computed signal and any other value, and names both kinds of @render', () => {
+    const scope = _scope(null, { size: HEADER, nodes: HEADER } as never);
+    const run = vi.fn((_effect: Effect, start: () => void) => start());
+    hook.effect = run;
+    _bindEffect(scope, function _runRender() { count(); }, scope);
+    _bindEffect(scope, function _runRenderRef() { count(); }, scope);
+    const effects = run.mock.calls.map(([effect]) => effect);
+
+    expect(names(effects)).toEqual(['@render', '@render']);
+    expect(effects.every(isEffect)).toBe(true);
+    expect(isEffect(getSignalNode(computed(() => 1)))).toBe(false);
+    expect(isEffect(undefined)).toBe(false);
   });
 
   it('finds the components, their state and the directives of an element', () => {

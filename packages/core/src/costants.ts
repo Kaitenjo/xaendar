@@ -458,7 +458,12 @@ export const _SSR_MARKERS = {
    * `<!--xd-a:0-->…<!--/xd-a-->`. A `@loading` a later part of a streamed page replaces holds the number of the part too:
    * `<!--xd-a:1:3-->`.
    */
-  await: 'xd-a'
+  await: 'xd-a',
+  /**
+   * A `@render` calling an expression, holding the instance of the template it gives, if any:
+   * `<!--xd-r-->…<!--/xd-r-->`.
+   */
+  render: 'xd-r'
 } as const;
 
 /**

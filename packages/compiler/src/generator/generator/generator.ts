@@ -155,7 +155,7 @@ export class Generator {
         generatedCode.push(...indent(rootDeclarations.code));
       }
 
-      const rootSeparators = getTextSeparators(this._ast, undefined, generatorContext.namespace);
+      const rootSeparators = getTextSeparators(this._ast, undefined, generatorContext.namespace, generatorContext);
       for (let i = 0; i < this._ast.length; i++) {
         const result = await this._processNode(this._ast[i], ROOT_NODE, i.toString(), generatorContext, null, rootSeparators[i], isLastRenderedChild(this._ast, i));
         if (result) {
@@ -214,7 +214,7 @@ export class Generator {
           generatedCode.push(...indent(declarations.code));
         }
 
-        const separators = getTextSeparators(node.children, parentTag, context.namespace);
+        const separators = getTextSeparators(node.children, parentTag, context.namespace, context);
         const functionBody = new Array<string>;
         context.tracksNodes = createsContext || inline;
         for (let i = 0; i < node.children.length; i++) {
