@@ -1,4 +1,4 @@
-import { describeVariable, DesignTokenProject, type DesignTokenWarning, findVariableAt, findWrittenName } from '@xaendar/design-tokens';
+import { describeVariable, DesignTokenProject, type DesignTokenWarning, findPageDeclaration, findVariableAt, findWrittenName } from '@xaendar/design-tokens';
 import { readDocumentOverlay, readTokens, type TemplateDefinition } from '@xaendar/language-core';
 import { dirname } from 'node:path';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
@@ -87,14 +87,18 @@ export class TokenSupport {
 
     const range = toRange(document, span);
     const { tokens, declarations } = project.variables;
-    return Array.from(declarations, ([name, [{ value }]]) => ({
-      label: name,
-      kind: COLOR.test(value) ? CompletionItemKind.Color : CompletionItemKind.Variable,
-      detail: value,
-      sortText: `${tokens.has(name) ? 0 : 1}${name}`,
-      documentation: { kind: MarkupKind.Markdown, value: describeVariable(name, project.variables)! },
-      textEdit: { range, newText: name }
-    }));
+    return Array.from(declarations, ([name, located]) => {
+      // What a component declares for itself is not the value of the page
+      const { value } = findPageDeclaration(tokens.get(name) ?? located);
+      return {
+        label: name,
+        kind: COLOR.test(value) ? CompletionItemKind.Color : CompletionItemKind.Variable,
+        detail: value,
+        sortText: `${tokens.has(name) ? 0 : 1}${name}`,
+        documentation: { kind: MarkupKind.Markdown, value: describeVariable(name, project.variables)! },
+        textEdit: { range, newText: name }
+      };
+    });
   }
 
   /**

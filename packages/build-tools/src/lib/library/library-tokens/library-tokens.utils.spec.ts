@@ -49,6 +49,12 @@ describe('readLibraryTokens()', () => {
     expect(tokens).toEqual([{ name: '--ui-gap', value: '4px' }, { name: '--ui-accent', value: 'light-dark(blue, cyan)', description: 'The actions' }, { name: '--ui-danger', value: '#f00' }]);
   });
 
+  it('gives a token a stylesheet declares again the value the page uses, the last one', async () => {
+    const { tokens } = (await read({ 'src/base.css': '/* The actions */\n:root { --ui-accent: blue }\n', 'src/brand.css': ':root { --ui-accent: red }\n.dark { --ui-accent: pink }\n' }))!;
+
+    expect(tokens).toEqual([{ name: '--ui-accent', value: 'red' }]);
+  });
+
   it('leaves the build of the library after it in production, in a shell setting no NODE_ENV', async () => {
     vi.stubEnv('NODE_ENV', undefined);
 

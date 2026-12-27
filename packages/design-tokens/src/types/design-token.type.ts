@@ -7,7 +7,8 @@ export type DesignToken = {
    */
   readonly name: string;
   /**
-   * The value the page gives it, as written: the one of a theme when only themes declare it.
+   * The value the page gives it, as written, the last one when it is declared again: the one of a theme when only themes
+   * declare it.
    */
   readonly value: string;
   /**

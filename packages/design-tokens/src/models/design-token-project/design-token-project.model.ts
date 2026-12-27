@@ -184,33 +184,35 @@ export class DesignTokenProject {
    * @returns The custom properties of each file, by its path.
    */
   private _readFiles(): Map<string, FileVariables> {
-    return this._follow([...this.tokenFiles, ...this.paths]);
+    return new Map([...this._follow(this.tokenFiles), ...this._follow(this.paths)]);
   }
 
   /**
    * Reads some files and the stylesheets they import, at any depth.
    *
    * @param paths - The paths of the files.
-   * @returns The custom properties of each file, by its path.
+   * @returns The custom properties of each file, by its path, in the order of the cascade: a stylesheet comes after the ones
+   *   it imports, and where the last of the files loading it puts it.
    */
-  private _follow(paths: readonly string[]): Map<string, FileVariables> {
+  private _follow(paths: Iterable<string>): Map<string, FileVariables> {
     const files = new Map<string, FileVariables>();
-    // The set grows while it is read
-    const pending = new Set(paths);
-    for (const path of pending) {
-      const variables = this.readFile(path);
+    // From the last one, whose declarations win, back to the first
+    const pending = Array.from(paths);
+    while (pending.length) {
+      const path = pending.pop()!;
+      const variables = files.has(path) ? undefined : this.readFile(path);
       if (variables) {
         files.set(path, variables);
         for (const imported of variables.imports) {
           const found = this._resolveImport(imported, path);
           if (found) {
-            pending.add(found);
+            pending.push(found);
           }
         }
       }
     }
 
-    return files;
+    return new Map(Array.from(files).reverse());
   }
 
   /**

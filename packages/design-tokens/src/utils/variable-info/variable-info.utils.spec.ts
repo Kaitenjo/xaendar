@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DesignTokenProject } from '../../models/design-token-project/design-token-project.model';
 import { createTemporaryProject } from '../../testing/temporary-project.testing';
 import { readFileVariables } from '../file-variables/file-variables.utils';
-import { describeVariable, findVariableAt, findWrittenName, listDesignTokens } from './variable-info.utils';
+import { describeVariable, findVariableAt, findPageDeclaration, findWrittenName, listDesignTokens } from './variable-info.utils';
 
 describe('findVariableAt()', () => {
   it('finds the name declared, given a value to, or read at an offset', () => {
@@ -31,6 +31,27 @@ describe('listDesignTokens()', () => {
       { name: '--b', value: '3' },
       { name: '--c', value: '2', description: 'Only dark' }
     ]);
+  });
+
+  it('leaves out the custom properties only an animation or a @function gives a value to', () => {
+    expect(listDesignTokens('@keyframes turn { to { --angle: 1turn; --a: 2 } } @function --half(--x) { --y: 2; result: calc(var(--x) / var(--y)) } :root { --a: 1 }')).toEqual([{ name: '--a', value: '1' }]);
+  });
+});
+
+describe('findPageDeclaration()', () => {
+  it.each([
+    [':root { --a: old } :root { --a: new }', 'new'],
+    [':root { --a: new } .dark { --a: dark } @media print { :root { --a: print } } @keyframes x { to { --a: end } } @include x { :root { --a: mixin } }', 'new'],
+    ['@media screen { :root { --a: new } }', 'new'],
+    [':root { --a: new } @layer base { :root { --a: base } }', 'new'],
+    ['@theme { --a: old } @layer base { :root { --a: new } }', 'new'],
+    ['.dark { --a: dark } .light { --a: light }', 'dark']
+  ])('finds the value of the page in %s', (css, value) => {
+    expect(findPageDeclaration(readFileVariables(css, '/a.css').declarations).value).toBe(value);
+  });
+
+  it('takes the first one in Stylus, whose rules are not known', () => {
+    expect(findPageDeclaration(readFileVariables(':root\n  --a white\n.dark\n  --a black', '/a.styl').declarations).value).toBe('white');
   });
 });
 

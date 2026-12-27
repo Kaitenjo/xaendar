@@ -136,6 +136,15 @@ describe('XaendarLanguageServer with design tokens', () => {
     expect(await server.onDefinition(at('src/app.scss', 'var(--app'))).toEqual([]);
   }, TIMEOUT);
 
+  it('proposes a token declared again with the value the page uses, not the one a theme or a component gives it', async () => {
+    writeFileSync(join(root, 'xaendar.json'), JSON.stringify({ tokens: ['src/tokens.css', 'src/brand.css'] }));
+    writeFileSync(join(root, 'src/brand.css'), ':root { --app-accent: red }\n.dark { --app-accent: pink }');
+    writeFileSync(join(root, 'src/card.css'), ':host { --app-accent: green }');
+    const { server, at } = await open('src/app.scss');
+
+    expect((await server.onCompletion(at('src/app.scss', 'var(--app'))).find(({ label }) => label === '--app-accent')?.detail).toBe('red');
+  }, TIMEOUT);
+
   it('proposes the custom properties of the project, the tokens first, and in a template the ones of CSS too', async () => {
     const { server, at } = await open('src/app.scss', 'src/app.xd.component.html');
     const items = await server.onCompletion(at('src/app.scss', 'var(--app'));

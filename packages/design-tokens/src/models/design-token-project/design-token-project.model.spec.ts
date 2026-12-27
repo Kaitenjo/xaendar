@@ -126,6 +126,23 @@ describe('DesignTokenProject', () => {
     expect(Array.from(new DesignTokenProject({ dir: `${dir}/app`, tokens: [], folders: ['../ui', 'lib', '../none', 'a.css'] }).paths, path => path.slice(dir.length + 1)).sort()).toEqual(['app/a.css', 'app/lib/b.css', 'ui/c.css']);
   });
 
+  it('gives the declarations of a token in the order of the cascade, whichever files are read first', () => {
+    const dir = createTemporaryProject({
+      'base.css': '@import "./palette.css"; @import "./more.css"; :root { --a: 3 }',
+      'palette.css': ':root { --a: 1 }',
+      'more.css': '@import "./base.css"; :root { --a: 2 }',
+      'brand.css': '@import "./palette.css"; :root { --a: 4 }',
+      'app.css': ':host { --a: 5 }'
+    });
+    const read = (...tokens: string[]): (string[] | undefined)[] => {
+      const { variables } = new DesignTokenProject({ dir, tokens });
+      return [variables.tokens, variables.declarations].map(names => names.get('--a')?.map(({ value }) => value));
+    };
+
+    expect(read('base.css', 'brand.css')).toEqual([['2', '3', '1', '4'], ['2', '3', '1', '4', '5']]);
+    expect(read('palette.css', 'base.css')).toEqual([['1', '2', '3'], expect.arrayContaining(['5'])]);
+  });
+
   it('follows the stylesheet a package gives to the language of each file', () => {
     const dir = createTemporaryProject({
       'a.css': '@import "ui";', 'b.scss': '@use "ui";',

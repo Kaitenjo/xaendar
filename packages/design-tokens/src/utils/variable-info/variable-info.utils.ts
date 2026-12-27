@@ -1,4 +1,5 @@
 import { basename } from 'node:path';
+import type { CssVariableDeclaration } from '../../types/css-variable-declaration.type';
 import type { DesignToken } from '../../types/design-token.type';
 import type { FileVariables } from '../../types/file-variables.type';
 import type { NamedVariable } from '../../types/named-variable.type';
@@ -11,6 +12,21 @@ import { getThemeCondition } from '../theme-condition/theme-condition.utils';
  * The beginning of a custom property where a name is expected: after `var(`, or after the `style.` of a template.
  */
 const WRITTEN_NAME = /(?:\bvar\(\s*|(?<=\s)style[.:])(-[\w\-\u0080-\uffff]*)?$/;
+
+/**
+ * An at-rule whose declarations hold in the page whatever its theme is: a layer, or the screen.
+ */
+const PAGE_RULE = /^@(?:layer|theme|media (?:screen|all))\b/i;
+
+/**
+ * An at-rule putting its declarations in a layer, as the `@theme` of Tailwind does.
+ */
+const LAYER = /^@(?:layer|theme)\b/i;
+
+/**
+ * An at-rule holding the steps of an animation.
+ */
+const KEYFRAMES = /^@(?:-\w+-)?keyframes\b/i;
 
 /**
  * Finds the custom property written at an offset of a file: one it declares, gives a value to, or reads.
@@ -57,20 +73,60 @@ export function findWrittenName(text: string, offset: number): Span | undefined 
 }
 
 /**
- * Lists the design tokens a stylesheet declares, in its order, each once.
+ * Finds the declaration giving a custom property the value of the page, as the cascade does: the last one always holding, the
+ * ones out of a `@layer` before the others. When there is none, as for a token only themes declare, the first one.
+ *
+ * @param declarations - The declarations of the custom property, in the order the page reads them, at least one.
+ * @returns The declaration.
+ */
+export function findPageDeclaration<T extends CssVariableDeclaration>(declarations: readonly T[]): T {
+  let found = declarations[0];
+  let foundPrecedence = getPrecedence(found.rules);
+  for (const declaration of declarations) {
+    const precedence = getPrecedence(declaration.rules);
+    if (precedence && precedence >= foundPrecedence) {
+      found = declaration;
+      foundPrecedence = precedence;
+    }
+  }
+
+  return found;
+}
+
+/**
+ * Lists the design tokens a stylesheet declares, in its order, each once. A custom property only an animation changes is none.
  *
  * @param css - The stylesheet.
  * @returns The tokens.
  */
 export function listDesignTokens(css: string): DesignToken[] {
-  const tokens = new Map<string, DesignToken & { readonly theme: boolean }>();
-  for (const { name, value, description, rules } of readStylesheetVariables(css, 'tokens.css').declarations) {
-    const theme = getThemeCondition(rules) !== undefined;
-    const known = tokens.get(name);
-    if (!known || (known.theme && !theme)) {
-      tokens.set(name, { name, value, theme, description: description ?? known?.description });
+  const tokens = new Map<string, CssVariableDeclaration[]>();
+  for (const declaration of readStylesheetVariables(css, 'tokens.css').declarations) {
+    const others = tokens.get(declaration.name);
+    if (others) {
+      others.push(declaration);
+    } else if (!declaration.rules.some(rule => KEYFRAMES.test(rule))) {
+      tokens.set(declaration.name, [declaration]);
     }
   }
 
-  return Array.from(tokens.values(), ({ name, value, description }) => ({ name, value, ...(description && { description }) }));
+  return Array.from(tokens, ([name, declarations]) => {
+    const { value, description = declarations.find(other => other.description)?.description } = findPageDeclaration(declarations);
+    return { name, value, ...(description && { description }) };
+  });
+}
+
+/**
+ * Tells how much a declaration counts for the value of the page.
+ *
+ * @param rules - The rules holding it, from the outermost.
+ * @returns 0 when it does not always hold, or it is not known whether it does (a theme, `@keyframes`, a mixin, Stylus, whose
+ *   declarations have no rules), 1 in a layer, 2 out of any.
+ */
+function getPrecedence(rules: readonly string[]): number {
+  if (!rules.length || getThemeCondition(rules) !== undefined || rules.some(rule => rule.startsWith('@') && !PAGE_RULE.test(rule))) {
+    return 0;
+  }
+
+  return rules.some(rule => LAYER.test(rule)) ? 1 : 2;
 }
