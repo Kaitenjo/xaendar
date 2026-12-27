@@ -33,7 +33,7 @@ export class VirtualWindow<Item = unknown> {
    */
   public readonly rows;
   /**
-   * Gives all the items, as the application holds them.
+   * Gives all the items, as the application holds them, read again only when the signals they come from change.
    */
   public readonly items: () => readonly Item[];
   /**
@@ -85,11 +85,11 @@ export class VirtualWindow<Item = unknown> {
       throw new RangeError(`virtualRows needs the height of a row in pixels as "size", greater than 0: it is ${size}`);
     }
 
-    this.items = items;
+    this.items = computed(items);
     this.measure = measure;
     this.overscan = overscan;
     this.end = signal(initial);
-    this.rows = computed(() => items().slice(this.start(), this.end()));
+    this.rows = computed(() => this.items().slice(this.start(), this.end()));
     this._size = size;
     this._track = track;
     this._sizes = new RowSizes(size);
@@ -160,6 +160,75 @@ export class VirtualWindow<Item = unknown> {
   public offsetOf(index: number): number {
     const count = this.place(untracked(this.items)).length;
     return this._sizes.offsetOf(Math.min(index, count));
+  }
+
+  /**
+   * Gives the places of some rows, to find how far they go as the items change ({@link shiftOf}).
+   *
+   * @param first - The index of the item of the first one.
+   * @param last - The index of the item of the last one.
+   * @returns The distances of their tops from the one of the list, by what identifies their items, in order: of the items
+   * nothing tells from one another, the first one.
+   */
+  public placesOf(first: number, last: number): Map<unknown, number> {
+    const items = this.place(untracked(this.items));
+    const places = new Map<unknown, number>();
+    for (let i = first; i <= last && i < items.length; i++) {
+      const key = this._track(items[i], i);
+      if (!places.has(key)) {
+        places.set(key, this._sizes.offsetOf(i));
+      }
+    }
+
+    return places;
+  }
+
+  /**
+   * Tells how far some rows went as the items changed, by the first one of them still in the list. They are looked for from
+   * where they were outwards: a log cut at one end moved them little, and of two lines alike the nearest is taken.
+   *
+   * @param places - The places they had, at least one.
+   * @param index - The index the first one had.
+   * @param added - How many items more the list has.
+   * @returns The distance, `0` when none is left, or they are no longer in the same order: a sort leaves nothing to follow.
+   */
+  public shiftOf(places: ReadonlyMap<unknown, number>, index: number, added: number): number {
+    const items = this.place(untracked(this.items));
+    const [[key, place]] = places;
+    // Changed on one side of them alone, the first one is found at once
+    const same = [index, index + added].find(i => this.keyOf(i) === key);
+    if (same !== undefined) {
+      return this._sizes.offsetOf(same) - place;
+    }
+
+    const from = Math.min(index, items.length - 1);
+    const found = new Map<unknown, number>();
+    for (let step = 0; step < items.length * 2 && found.size < places.size; step++) {
+      // The item at the index, then one before it and one after it, further at each step
+      const i = from + (step % 2 ? -(step + 1) : step) / 2;
+      if (i >= 0 && i < items.length) {
+        const key = this._track(items[i], i);
+        if (places.has(key) && !found.has(key)) {
+          found.set(key, i);
+        }
+      }
+    }
+
+    let shift: number | undefined;
+    let previous = -1;
+    for (const [key, place] of places) {
+      const i = found.get(key);
+      if (i !== undefined) {
+        if (i < previous) {
+          return 0;
+        }
+
+        shift ??= this._sizes.offsetOf(i) - place;
+        previous = i;
+      }
+    }
+
+    return shift ?? 0;
   }
 
   /**

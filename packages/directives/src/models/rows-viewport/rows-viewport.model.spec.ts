@@ -99,21 +99,25 @@ async function setup({ count = 1000, by = 'around' as 'around' | 'itself' | 'pag
   document.body.append(view);
   view.append(list);
   const heightOf = (item: number) => (heights.get(item) ?? 10);
-  Object.defineProperty(scroller, 'scrollTop', { configurable: true, get: () => state.scrollTop, set: (top: number) => state.scrollTop = top });
+  // As the browser does, a scroll past the end of a list now shorter is brought back to it
+  const scrollTop = () => state.scrollTop = state.shown ? Math.max(0, Math.min(state.scrollTop, contentHeight() - state.height)) : state.scrollTop;
+  Object.defineProperty(scroller, 'scrollTop', { configurable: true, get: scrollTop, set: (top: number) => state.scrollTop = top });
+  Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => contentHeight() });
   Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => state.shown ? state.height : 0 });
   const contentHeight = () => {
     const { before, after } = window.room();
     return before + Array.from(list.children, row => heightOf(Number(row.textContent)) + gap).reduce((sum, height) => sum + height, 0) + after + 10;
   };
   const scrollBy = vi.fn(({ top }: ScrollToOptions) => {
-    state.scrollTop = Math.max(0, Math.min(state.scrollTop + top!, contentHeight() - state.height));
+    state.scrollTop = scrollTop() + top!;
+    scrollTop();
   });
   Object.assign(scroller, { scrollBy });
   vi.stubGlobal('innerHeight', state.height);
   // The page scrolls the list from the top of the window, the others from 100
   const top = by === 'page' ? 0 : 100;
   view.getBoundingClientRect = () => box(top, 100);
-  const edge = () => by === 'itself' ? top : top - state.scrollTop;
+  const edge = () => by === 'itself' ? top : top - scrollTop();
   list.getBoundingClientRect = () => box(edge(), by === 'itself' ? 100 : contentHeight());
   list.getClientRects = () => (state.shown ? [box(0, 1)] : []) as unknown as DOMRectList;
   const render = effect(() => {
@@ -125,7 +129,7 @@ async function setup({ count = 1000, by = 'around' as 'around' | 'itself' | 'pag
       row.getBoundingClientRect = () => {
         const index = [...list.children].indexOf(row);
         const above = [...list.children].slice(0, index).reduce((sum, { textContent }) => sum + heightOf(Number(textContent)) + gap, 0);
-        return state.shown ? box(top - state.scrollTop + 5 + window.room().before + above, heightOf(item)) : box(0, 0);
+        return state.shown ? box(top - scrollTop() + 5 + window.room().before + above, heightOf(item)) : box(0, 0);
       };
       if (list.children[position] !== row) {
         list.insertBefore(row, list.children[position] ?? null);
@@ -316,6 +320,65 @@ describe('RowsViewport', () => {
     await change([1, ...items()]);
     expect(shown()[0]).toBe(1);
     expect(scrollBy).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps them there as well when the list keeps only its last items, or is filtered, and not when it is sorted', async () => {
+    const { items, placeOf, scroll, scrollBy, viewport, window } = await setup();
+    const change = async (next: number[]) => {
+      items.set(next);
+      viewport.follow(window as unknown as VirtualWindowType);
+      await settle();
+    };
+    await scroll(505);
+    const place = placeOf(55)!;
+    await change([...items().slice(10), ...range(1000, 1009)]);
+    expect(placeOf(55)).toBe(place);
+    await change([...range(-5, -1), ...items().slice(0, -5)]);
+    expect(placeOf(55)).toBe(place);
+
+    // The first row in view, 50, goes too: the next one stays
+    const next = placeOf(51)!;
+    await change(items().filter(item => item % 2 || item > 60));
+    expect(placeOf(51)).toBe(next);
+
+    scrollBy.mockClear();
+    await change(items().toReversed());
+    await change([]);
+    await change(range(0, 999));
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it('keeps them there when a filter leaves the list shorter than its scroll', async () => {
+    const { items, placeOf, scroll, viewport, window } = await setup();
+    await scroll(5005);
+    const place = placeOf(500);
+    items.set(items().filter(item => item % 5 === 0));
+    viewport.follow(window as unknown as VirtualWindowType);
+    await settle();
+    expect(place).toBe(0);
+    expect(placeOf(500)).toBe(place);
+  });
+
+  it('keeps them there when the height measured of a row above is lost with its item', async () => {
+    const { heights, items, placeOf, scroll, viewport, window } = await setup({ measure: true, overscan: 2 });
+    heights.set(3, 50);
+    await resize();
+    await scroll(505);
+    const place = placeOf(50);
+    expect(place).toBe(40);
+    const change = async (next: number[]) => {
+      items.set(next);
+      viewport.follow(window as unknown as VirtualWindowType);
+      await settle();
+    };
+    await change(items().with(3, -3));
+    expect(placeOf(50)).toBe(place);
+
+    // A row above changes height, and the items change before the next frame
+    heights.set(44, 30);
+    await resize();
+    await change([...items(), 1000]);
+    expect(placeOf(50)).toBe(place);
   });
 
   it('brings a row to the edge of the view asked for', async () => {

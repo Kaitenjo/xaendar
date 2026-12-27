@@ -5,13 +5,25 @@ import { findScroller } from '../../utils/scroller/scroller.utils';
 import type { VirtualWindow } from '../virtual-window/virtual-window.model';
 
 /**
- * The first row in view, kept from one change of the items to the next.
+ * The rows in view, kept from one change of the items to the next.
  */
 type Anchor = {
+  /**
+   * The items they are of.
+   */
+  readonly items: readonly unknown[];
+  /**
+   * The index of the first one.
+   */
   readonly index: number;
-  readonly key: unknown;
-  readonly offset: number;
-  readonly count: number;
+  /**
+   * The place of each one, by what identifies its item, in order.
+   */
+  readonly places: ReadonlyMap<unknown, number>;
+  /**
+   * How far the view was from the top of the first row of the list.
+   */
+  readonly scrolled: number;
 };
 
 /**
@@ -83,7 +95,7 @@ export class RowsViewport implements RowScroller {
    */
   private _queued = false;
   /**
-   * The first row in view at the last refresh.
+   * The rows in view, at the last refresh or since a height measured.
    */
   private _anchor?: Anchor | undefined;
   /**
@@ -217,12 +229,18 @@ export class RowsViewport implements RowScroller {
     if (this._scroller) {
       this._readInset();
       const height = this._readHeight();
-      if (this._measure() || height !== this._height) {
+      const measured = this._measure();
+      if (measured || height !== this._height) {
         this._stale = true;
         this._requestFrame();
         if (height && this._target?.top !== undefined) {
           this._height = height;
           this._aim(this._window!);
+        }
+
+        // The items may change before the next frame
+        if (measured) {
+          this._readAnchor(this._window!);
         }
       }
     }
@@ -233,9 +251,9 @@ export class RowsViewport implements RowScroller {
    */
   private _update(): void {
     const window = this._window!;
-    const height = this._height = this._readHeight();
+    this._height = this._readHeight();
     // A list not laid out (a tab not shown, a DOM of tests) keeps the rows it has
-    if (!height) {
+    if (!this._height) {
       return;
     }
 
@@ -243,14 +261,25 @@ export class RowsViewport implements RowScroller {
       this._keepAnchor(window);
     }
 
-    const scrolled = this._scrolled();
-    const first = window.indexAt(scrolled);
-    const last = window.indexAt(scrolled + height);
-    this._anchor = { index: first, key: window.keyOf(first), offset: window.offsetOf(first), count: window.items().length };
+    const { first, last } = this._readAnchor(window);
     const focused = this._focused();
     if (window.show(first, last)) {
       queueMicrotask(() => this._rendered(focused));
     }
+  }
+
+  /**
+   * Reads which rows are in view, and keeps their places for when the items change ({@link _keepAnchor}).
+   *
+   * @param window - The part of the list rendered.
+   * @returns The indexes of the items of the first one and of the last one.
+   */
+  private _readAnchor(window: VirtualWindow): { first: number, last: number } {
+    const scrolled = this._scrolled();
+    const first = window.indexAt(scrolled);
+    const last = window.indexAt(scrolled + this._height);
+    this._anchor = { items: window.items(), index: first, places: window.placesOf(first, last), scrolled };
+    return { first, last };
   }
 
   /**
@@ -364,21 +393,24 @@ export class RowsViewport implements RowScroller {
   }
 
   /**
-   * Keeps the rows in view where they are when items are added or removed above them, as the browser does for a list
-   * rendered whole. At the top of the list the new items are shown.
+   * Keeps the rows in view where they are when the items above them change, as the browser does for a list rendered whole.
+   * At the top of the list the new items are shown.
    *
    * @param window - The part of the list rendered.
    */
   private _keepAnchor(window: VirtualWindow): void {
     const anchor = this._anchor;
-    const added = anchor ? window.items().length - anchor.count : 0;
-    if (!anchor || !added || this._scrolled() <= 0) {
+    const items = window.items();
+    if (!anchor?.places.size || anchor.items === items) {
       return;
     }
 
-    const index = anchor.index + added;
-    if (window.keyOf(index) === anchor.key && window.keyOf(anchor.index) !== anchor.key) {
-      this._scrollBy(window.offsetOf(index) - anchor.offset);
+    const scrolled = this._scrolled();
+    if (scrolled > 0) {
+      // A list now shorter than its scroll was brought to its end by the browser: the distance counts from where it was
+      const { scrollHeight, scrollTop } = this._scroller!;
+      const lost = scrollTop + this._height >= scrollHeight - 1 ? Math.max(0, anchor.scrolled - scrolled) : 0;
+      this._scrollBy(window.shiftOf(anchor.places, anchor.index, items.length - anchor.items.length) + lost);
     }
   }
 

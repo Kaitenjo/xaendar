@@ -14,7 +14,7 @@ export type VirtualRowsOptions<Item> = {
    */
   measure?: boolean;
   /**
-   * What tells an item from the others when `measure` keeps its height, and when items are added above the ones shown:
+   * What tells an item from the others when `measure` keeps its height, and when the items around the ones shown change:
    * the item itself by default. Give the key of the `track` of the `@for` when the items are replaced by new objects.
    */
   track?: (item: Item, index: number) => unknown;

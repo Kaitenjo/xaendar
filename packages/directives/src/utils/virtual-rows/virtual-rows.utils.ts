@@ -30,7 +30,7 @@ export function virtualRows<Item>(items: () => readonly Item[], options: Virtual
   const window = new VirtualWindow(items, options);
   return Object.assign(() => window.rows(), {
     start: () => window.start(),
-    total: () => items().length,
+    total: () => window.items().length,
     scrollTo: (index: number, scroll = {}) => window.scrollTo(index, scroll),
     _window: window as unknown as VirtualWindow
   } satisfies Pick<VirtualRows<Item>, 'start' | 'total' | 'scrollTo' | '_window'>);

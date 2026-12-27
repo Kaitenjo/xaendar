@@ -87,6 +87,54 @@ describe('VirtualWindow', () => {
     expect(window.offsetOf(4)).toBe(60);
   });
 
+  it('tells how far some rows went as the items changed, unless they are gone or in another order', () => {
+    const items = signal(range(10));
+    const window = new VirtualWindow(() => items(), { size: 10, measure: true });
+    window.setHeight(1, 30);
+    const places = window.placesOf(4, 6);
+    expect([...places]).toEqual([[4, 60], [5, 70], [6, 80]]);
+    expect(window.placesOf(8, 20).size).toBe(2);
+    const shift = (next: number[]) => {
+      items.set(next);
+      return window.shiftOf(places, 4, next.length - 10);
+    };
+
+    expect(shift([...range(10).slice(2), 10, 11])).toBe(-40);
+    expect(shift([1, 5, 6])).toBe(-40);
+    expect(shift([0, 0, ...range(10)])).toBe(20);
+    expect(shift([6, 5, 4])).toBe(0);
+    expect(shift([1, 2])).toBe(0);
+    expect(shift([])).toBe(0);
+  });
+
+  it('takes the nearest ones for the rows of items nothing tells from one another', () => {
+    const lines = Array.from({ length: 100 }, (_, index) => `line ${index % 25}`);
+    const items = signal(lines);
+    const window = new VirtualWindow(() => items(), { size: 10 });
+    const places = window.placesOf(48, 52);
+    expect([...places]).toEqual([['line 23', 480], ['line 24', 490], ['line 0', 500], ['line 1', 510], ['line 2', 520]]);
+    expect(window.placesOf(48, 75).get('line 23')).toBe(480);
+
+    items.set([...items().slice(3), 'line 0', 'line 1', 'line 2']);
+    expect(window.shiftOf(places, 48, 0)).toBe(-30);
+    items.set(lines);
+    expect(window.shiftOf(places, 48, 25)).toBe(0);
+    items.set([...lines.slice(0, 20), ...lines]);
+    expect(window.shiftOf(places, 48, 20)).toBe(200);
+  });
+
+  it('reads the items again only when they change', () => {
+    const items = signal(range(10));
+    const read = vi.fn(() => items().filter(item => item % 2));
+    const window = new VirtualWindow(read, { size: 10 });
+    expect([window.rows(), window.room(), window.keyOf(1), window.offsetOf(9)]).toEqual([[1, 3, 5, 7, 9], { before: 0, after: 0 }, 3, 50]);
+    expect(read).toHaveBeenCalledTimes(1);
+
+    items.set(range(4));
+    expect(window.rows()).toEqual([1, 3]);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it('scrolls to a row once the list is shown, and at once while it is', () => {
     const window = new VirtualWindow(() => range(10), { size: 10 });
     const scroller = { scrollTo: vi.fn() };
