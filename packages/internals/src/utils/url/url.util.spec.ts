@@ -63,6 +63,32 @@ describe('isUnsafeUrl()', () => {
   });
 });
 
+describe('isUnsafeUrl() of a URL shown as media', () => {
+  it.each([
+    ['data:image/svg+xml,%3csvg%3e'],
+    ['data:image/svg+xml;utf8,<svg></svg>'],
+    ['data:image/svg+xml;base64,PHN2Zz4='],
+    ['data:image/x-icon;base64,AAAB'],
+    ['data:audio/webm;codecs=opus;base64,GkXf'],
+    ['DATA:video/webm;codecs=vp8,opus;base64,GkXf'],
+    ['data:text/vtt;base64,V0VCVlRU'],
+    ['data:text/vtt,WEBVTT']
+  ])('tells %j runs no code', url => {
+    expect(isUnsafeUrl(url, true)).toBe(false);
+  });
+
+  it.each([
+    [`java${TAB}script:alert(1)`],
+    ['vbscript:msgbox(1)'],
+    ['data:text/html,<script>alert(1)</script>'],
+    ['data:text/vtt+html,<script>alert(1)</script>'],
+    ['data:application/xhtml+xml,<html/>'],
+    ['data:,image/png']
+  ])('tells %j runs code', url => {
+    expect(isUnsafeUrl(url, true)).toBe(true);
+  });
+});
+
 describe('holdsUrls()', () => {
   it('tells the attributes holding one URL or a list of them', () => {
     expect(holdsUrls('href')).toBe(true);
@@ -83,6 +109,18 @@ describe('holdsUnsafeUrl()', () => {
     expect(holdsUnsafeUrl('srcset', 'a.png 1x, javascript:alert(1) 2x')).toBe(true);
     expect(holdsUnsafeUrl('srcset', 'a ((), javascript:alert(1) 1x')).toBe(true);
     expect(holdsUnsafeUrl('imagesrcset', 'a.png 1x, b.png 2x')).toBe(false);
+  });
+
+  it.each([['src'], ['poster'], ['background'], ['srcset'], ['imagesrcset']])('keeps an SVG image in %s, where the browser runs none of its code', name => {
+    expect(holdsUnsafeUrl(name, 'data:image/svg+xml;base64,PHN2Zz4=')).toBe(false);
+    expect(holdsUnsafeUrl(name, 'data:text/html;base64,PHN2Zz4=')).toBe(true);
+  });
+
+  it('refuses an SVG image in an attribute opening it, or loading it as a resource', () => {
+    expect(holdsUnsafeUrl('href', 'data:image/svg+xml;base64,PHN2Zz4=')).toBe(true);
+    expect(holdsUnsafeUrl('ping', '/track data:image/svg+xml;base64,PHN2Zz4=')).toBe(true);
+    expect(holdsUnsafeUrl('src', 'data:image/svg+xml;base64,PHN2Zz4=', true)).toBe(true);
+    expect(holdsUnsafeUrl('src', 'data:image/png;base64,iVBORw0KGgo=', true)).toBe(false);
   });
 
   it('checks every URL of a ping', () => {

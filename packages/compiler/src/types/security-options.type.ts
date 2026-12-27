@@ -11,8 +11,8 @@ export interface SecurityOptions {
   /**
    * How a URL bound to an attribute loading or opening it (`href="{ url() }"`, the images of a `srcset`, the URLs of a
    * `ping`) is checked (see `UrlSanitization`): a URL running code (`javascript:`, `vbscript:`, a `data:` URL that is not
-   * an image, an audio or a video) is left out, with a warning in development, or written with a warning. Defaults to
-   * `'remove'`.
+   * an image, an audio or a video, or an SVG image outside of the attributes showing it) is left out, with a warning in
+   * development, or written with a warning. Defaults to `'remove'`.
    */
   readonly urls?: UrlSanitization;
   /**

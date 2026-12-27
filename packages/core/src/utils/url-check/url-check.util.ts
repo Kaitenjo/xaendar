@@ -8,8 +8,9 @@ import { SECURITY } from '../security/security.util';
  * Checks the value bound to an attribute holding URLs (`href`, `src`, `srcset`, `ping`…), on the client and on the
  * server, as the `security` of the project asks (see `SECURITY`), whoever compiled the template, the project or one of
  * its libraries: the compiler only tells which attributes hold URLs.
- * - The `urls` of `security`: a URL running code (`javascript:`, `vbscript:`, a `data:` URL that is not a media, see
- *   `holdsUnsafeUrl`) is written with a warning (`'warn'`), or left out (`'remove'`).
+ * - The `urls` of `security`: a URL running code (`javascript:`, `vbscript:`, a `data:` URL that is not a media, or an
+ *   SVG image where it is opened rather than shown, see `holdsUnsafeUrl`) is written with a warning (`'warn'`), or left
+ *   out (`'remove'`).
  * - The `resourceUrls` of `security`, for an attribute loading a resource into the page (the `src` of an `<iframe>`…):
  *   an absolute URL whose origin is not one of the `trustedOrigins` (see `isUntrustedResourceUrl`), the same way.
  *
@@ -34,7 +35,7 @@ export function _checkUrl(name: string, value: unknown, resource?: boolean): unk
 
   const text = String(value);
   const { urls, resourceUrls } = SECURITY;
-  if (urls !== 'off' && !trusted && holdsUnsafeUrl(name.toLowerCase(), text) && reject(name, value, urls, `runs code (${text})`, 'Bind a URL of the application, or mark it with trustUrl() when the application trusts it', 'urls') === null) {
+  if (urls !== 'off' && !trusted && holdsUnsafeUrl(name.toLowerCase(), text, resource) && reject(name, value, urls, `runs code (${text})`, 'Bind a URL of the application, or mark it with trustUrl() when the application trusts it', 'urls') === null) {
     return null;
   }
 

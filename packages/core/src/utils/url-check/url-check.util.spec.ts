@@ -65,6 +65,20 @@ describe('_checkUrl', () => {
     expect(warn).toHaveBeenLastCalledWith('Xaendar: the URL bound to src loads a resource from an origin the application does not trust (data:text/html,<p>): src is left out, as "security": { "resourceUrls": "remove" } in xaendar.json asks.');
   });
 
+  it('writes the data: URL of an SVG image or of a recording where the browser shows it, not where it opens it', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const logo = 'data:image/svg+xml,%3csvg%3e';
+    const recording = 'data:audio/webm;codecs=opus;base64,GkXf';
+
+    expect(_checkUrl('src', logo)).toBe(logo);
+    expect(_checkUrl('srcset', `${logo} 2x`)).toBe(`${logo} 2x`);
+    expect(_checkUrl('src', recording)).toBe(recording);
+    expect(warn).not.toHaveBeenCalled();
+    expect(_checkUrl('href', logo)).toBeNull();
+    expect(_checkUrl('src', logo, true)).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
   it('checks every image of a srcset and every URL of a ping', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { _checkUrl: check } = await loadWith(REMOVING);

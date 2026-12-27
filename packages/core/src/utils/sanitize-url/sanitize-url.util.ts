@@ -6,10 +6,11 @@ import { SECURITY } from '../security/security.util';
 /**
  * Checks a URL the application is about to use outside of a template, as a redirect (`location.href`), a `window.open`
  * or an attribute written by its own code: the URL itself when it runs no code, `null` when it does (`javascript:`,
- * `vbscript:`, a `data:` URL that is not an image, an audio or a video). The check a template applies to the URLs it
- * binds (see `urls` of the `security` of `xaendar.json`), made always, whatever `urls` asks: calling it is asking for
- * it. The equivalent of `sanitize(SecurityContext.URL, url)` of the `DomSanitizer` of Angular, which prefixes an unsafe
- * URL with `unsafe:` instead.
+ * `vbscript:`, a `data:` URL that is not an image, an audio or a video in base64, or an SVG image, whose scripts run
+ * where it is opened). The check a template applies to the URLs it binds to `href` (see `urls` of the `security` of
+ * `xaendar.json`), made always, whatever `urls` asks: calling it is asking for it. The equivalent of
+ * `sanitize(SecurityContext.URL, url)` of the `DomSanitizer` of Angular, which prefixes an unsafe URL with `unsafe:`
+ * instead.
  *
  * A URL marked with `trustUrl` or `trustResourceUrl` is given back as it is.
  *

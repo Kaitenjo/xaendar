@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["internals", "core"],
+  "en": "An imported SVG icon under 4 KB, a QR code drawn as SVG, a voice message or a video recorded by `MediaRecorder`, a small `.ico`, `.mov`, `.m4a` or `.vtt` bound to `src`, `srcset` or `poster` is shown: its `data:` URL is no longer left out as one running code, since the browser runs none of its scripts there. In `href` and in the `src` of a frame an SVG `data:` URL is still left out.",
+  "it": "Un'icona SVG importata sotto i 4 KB, un codice QR disegnato come SVG, un messaggio vocale o un video registrato da `MediaRecorder`, un piccolo `.ico`, `.mov`, `.m4a` o `.vtt` collegato a `src`, `srcset` o `poster` ora si vede: il suo URL `data:` non viene più escluso come se eseguisse codice, dato che lì il browser non esegue nessuno dei suoi script. In `href` e nello `src` di un frame un URL `data:` SVG resta escluso."
+}

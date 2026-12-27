@@ -12,6 +12,12 @@ const URL_ATTRIBUTES: ReadonlySet<string> = new Set([
 const IMAGE_LIST_ATTRIBUTES: ReadonlySet<string> = new Set(['imagesrcset', 'srcset']);
 
 /**
+ * The attributes whose URL the browser shows as an image, an audio, a video or their captions, unless they load a
+ * resource (the `src` of an `<iframe>`, see {@link RESOURCE_URL_ATTRIBUTES}).
+ */
+const MEDIA_ATTRIBUTES: ReadonlySet<string> = new Set(['background', 'imagesrcset', 'poster', 'src', 'srcset']);
+
+/**
  * The attributes of each element loading a resource into the page, as a document, a plugin, a stylesheet or the base of
  * the other URLs: what it loads runs with the page, so it must come from the application or from an origin it trusts,
  * as Angular checks its resource URLs.
@@ -37,10 +43,17 @@ const SCHEME_RELATIVE = /^[/\\]{2}/;
 const URL_SEPARATOR = /[ \t\n\f\r]+/;
 
 /**
- * The URLs `data:` of an image, an audio or a video in base64, which run no code (an SVG image, which can, is not among
- * them).
+ * The URLs `data:` of an image, an audio or a video in base64, which run no code wherever they are opened (an SVG image,
+ * which can in a link or in a frame, is not among them).
  */
 const DATA_MEDIA_URL = /^data:(?:image[/](?:avif|bmp|gif|jpeg|jpg|png|tiff|webp)|video[/](?:mpeg|mp4|ogg|webm)|audio[/](?:mp3|mpeg|oga|ogg|opus|wav));base64,[a-z0-9+/]+=*$/i;
+
+/**
+ * The URLs `data:` running no code where the browser shows them as media (see {@link MEDIA_ATTRIBUTES}): any image, an
+ * SVG one included, whose scripts an `<img>` never runs, any audio or video, and the captions of a `<track>`, with any
+ * parameter (`;codecs=opus`, `;utf8`) and encoding.
+ */
+const SHOWN_DATA_URL = /^data:(?:(?:audio|image|video)[/]|text[/]vtt[;,])/i;
 
 /**
  * The scheme of a URL: letters, digits, `+`, `-` and `.` after a letter, up to a `:`.
@@ -112,9 +125,11 @@ export function isMediaDataUrl(url: string): boolean {
  * URL, is safe. The URL is read as the browser reads it (see {@link cleanUrl}).
  *
  * @param url - The URL, as an attribute holds it.
+ * @param shown - Whether the browser shows the URL as an image, an audio or a video, where every `data:` URL of one is
+ *   safe, an SVG image included.
  * @returns `true` for a URL running code.
  */
-export function isUnsafeUrl(url: string): boolean {
+export function isUnsafeUrl(url: string, shown = false): boolean {
   const cleaned = cleanUrl(url);
   switch (readUrlScheme(cleaned)) {
     case 'javascript':
@@ -122,7 +137,7 @@ export function isUnsafeUrl(url: string): boolean {
       return true;
 
     case 'data':
-      return !isMediaDataUrl(cleaned);
+      return !(shown ? SHOWN_DATA_URL.test(cleaned) : isMediaDataUrl(cleaned));
 
     default:
       return false;
@@ -142,18 +157,21 @@ export function holdsUrls(name: string): boolean {
 
 /**
  * Tells whether the value of an attribute holding URLs (see {@link holdsUrls}) holds one running code (see
- * {@link isUnsafeUrl}): any image of a `srcset`, any URL of a `ping`, the value itself for the others.
+ * {@link isUnsafeUrl}): any image of a `srcset`, any URL of a `ping`, the value itself for the others. An attribute
+ * showing an image, an audio or a video holds any `data:` URL of one, unless it loads a resource.
  *
  * @param name - The name of the attribute, lowercase.
  * @param value - The value of the attribute.
+ * @param resource - Whether the attribute loads a resource into the page (see {@link isResourceUrlAttribute}).
  * @returns `true` when a URL of the value runs code.
  */
-export function holdsUnsafeUrl(name: string, value: string): boolean {
+export function holdsUnsafeUrl(name: string, value: string, resource = false): boolean {
+  const shown = !resource && MEDIA_ATTRIBUTES.has(name);
   if (IMAGE_LIST_ATTRIBUTES.has(name)) {
-    return !everySrcsetUrl(value, url => !isUnsafeUrl(url));
+    return !everySrcsetUrl(value, url => !isUnsafeUrl(url, shown));
   }
 
-  return name === 'ping' ? value.split(URL_SEPARATOR).some(isUnsafeUrl) : isUnsafeUrl(value);
+  return name === 'ping' ? value.split(URL_SEPARATOR).some(url => isUnsafeUrl(url)) : isUnsafeUrl(value, shown);
 }
 
 /**
