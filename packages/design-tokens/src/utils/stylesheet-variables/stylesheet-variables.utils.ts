@@ -50,6 +50,46 @@ const PARAMETER = /(?:^|,)\s*(--[\w\-\u0080-\uffff\\]+)/g;
 const FUNCTION_BODY = /^@function\s+--/i;
 
 /**
+ * A declaration whose name begins with an interpolation (`#{$name}: red`).
+ */
+const MADE_DECLARATION = /^\s*\0[\0\w\-\u0080-\uffff]*\s*:/;
+
+/**
+ * A string of a preprocessor beginning as a custom property. A key of a map (`('--ink': red)`) is a whole name, which a mixin
+ * declares; any other can be only the beginning of one: a prefix given to a mixin, or what an interpolation goes on.
+ */
+const NAME_STRING = /(['"])(--[\w\-\u0080-\uffff]+)(?:\1(\s*:)?|[#@]\{|\$\()/g;
+
+/**
+ * Where a name comes from out of a string, up to its end: the value of a variable (`$prefix: --app-`, `name = --ink` in
+ * Stylus), the list of a loop, what a function returns, and the arguments of a mixin (`@include set(--ink, red)`, and
+ * `.set(--ink, red)`, `+set(--ink, red)` or `set(--ink, red)` alone at the start of a line).
+ */
+const NAME_SOURCE = /(?:[$@][\w-]+\s*:|=|@(?:each|include|mixin|return)\b|(?:^[^\S\n]*|[.#+])[\w-]+\()(?:[(,:]\s*|[^{};\n])*/gm;
+
+/**
+ * A name written there, whole or its beginning, but the ones read with `var()`, the keys of a map and the modifiers of a class.
+ */
+const NAME_WORD = /(?<!\bvar\(\s*)(?<![\w\-&\0])--(?:[\w\-\u0080-\uffff]+(?![\w\-\u0080-\uffff]|\s*:)|(?=\0))/g;
+
+/**
+ * A key of a map out of a string (`(--ink: red)`), which is a whole name.
+ */
+const NAME_KEY = /[(,]\s*(--[\w\-\u0080-\uffff]+)\s*:/g;
+
+/**
+ * Any custom property, made by a string: `'--' + $name` or `'--#{$name}'`. After a plus, or in an interpolation going on from
+ * something, it is the modifier of a class (`$block + '--' + $modifier`).
+ */
+const ANY_NAME = /(?<!\+\s*|[\w&}-]#\{\s*)(['"])--(?:\1\s*\+|[#@]\{|\$\()/;
+
+/**
+ * The two dashes alone in a string, which are the beginning of a name (`$prefix: '--'`) or the separator of a class: neither the
+ * content of an element nor what a selector looks for.
+ */
+const DASHES = /(?<!(?:[=+]|\bcontent\s*:)\s*|[\w&}-]#\{\s*)(['"])--\1/;
+
+/**
  * The path of a stylesheet an at-rule loads, in quotes or in a `url()` without them.
  */
 const PATH = /(?:url\(\s*)?["']([^"']+)["']|url\(\s*([^"'()\s]+)/;
@@ -96,6 +136,7 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
   const registered = new Map<string, { syntax: string, inherits: boolean }>();
   const prefixes = new Array<string>();
   const known = Array.from(code.matchAll(FUNCTION_RULE), ([, parameters]) => Array.from(parameters.matchAll(PARAMETER), ([, name]) => name)).flat();
+  let makesNames = false;
   const stylus = extension.startsWith('.styl');
   const statements = stylus ? splitLines(code, text, comments, /[\n;{}]/) : ['.sass', '.sss'].includes(extension) ? splitLines(code, text, comments, '\n') : splitStatements(code, text, comments);
   for (let i = 0; i < statements.length; i++) {
@@ -116,6 +157,7 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
 
     const match = (stylus ? STYLUS_DECLARATION : DECLARATION).exec(code.slice(start, end + 1));
     if (!match) {
+      makesNames ||= MADE_DECLARATION.test(code.slice(start, end + 1));
       continue;
     }
 
@@ -141,6 +183,12 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
     });
   }
 
+  if (extension !== '.css') {
+    const made = readMadeNames(removeComments(text, comments, 0, text.length), code, makesNames);
+    known.push(...made.known);
+    prefixes.push(...made.prefixes);
+  }
+
   return {
     declarations,
     registered,
@@ -163,6 +211,36 @@ export function readUses(code: string, offset: number): CssVariableUse[] {
     const start = offset + index + written.indexOf('--');
     return { name, span: { start, end: start + name.length }, fallback: next === ',' };
   });
+}
+
+/**
+ * Reads the names a stylesheet of a preprocessor can declare wholly made by an interpolation (`#{$name}: red`), of which the
+ * declaration says nothing: they are written where they come from, often in another file than the mixin declaring them.
+ *
+ * @param text - The stylesheet, without its comments.
+ * @param code - The stylesheet, masked.
+ * @param makesNames - Whether it holds such a declaration: two dashes alone are the beginning of any name only there, since
+ *   elsewhere they are most often the ones of the modifiers of BEM.
+ * @returns The whole names, and the beginnings of the others.
+ */
+function readMadeNames(text: string, code: string, makesNames: boolean): Pick<StylesheetVariables, 'known' | 'prefixes'> {
+  const known = new Array<string>();
+  const prefixes = ANY_NAME.test(text) || (makesNames && DASHES.test(text)) ? ['--'] : [];
+  for (const [, , name, key] of text.matchAll(NAME_STRING)) {
+    (key ? known : prefixes).push(name);
+  }
+
+  for (const [, key] of code.matchAll(NAME_KEY)) {
+    known.push(key);
+  }
+
+  for (const [source] of code.matchAll(NAME_SOURCE)) {
+    for (const [word] of source.matchAll(NAME_WORD)) {
+      prefixes.push(word);
+    }
+  }
+
+  return { known, prefixes };
 }
 
 /**
@@ -191,7 +269,8 @@ function maskStylesheet(text: string, preprocessed: boolean): { readonly code: s
       comments.push({ start: i, end });
       blank(end);
     } else if (preprocessed && /[#@]\{|\$\(/.test(pair)) {
-      const end = text.indexOf(pair === '$(' ? ')' : '}', i) + 1;
+      // An interpolation may hold a string with another one
+      const end = pair === '$(' ? text.indexOf(')', i) + 1 : skipBlock(text, i + 1) + 1;
       blank(end || text.length, INTERPOLATION);
     } else if (pair[0] === '"' || pair[0] === '\'') {
       code += pair[0];
@@ -331,14 +410,27 @@ function splitLines(code: string, text: string, comments: readonly Comment[], se
  * @returns The rule, its whitespace made single spaces.
  */
 function readRule(text: string, comments: readonly Comment[], start: number, end: number): string {
-  let rule = '';
+  return removeComments(text, comments, start, end).trim().replace(/\s+/g, ' ');
+}
+
+/**
+ * Leaves the comments out of a piece of a stylesheet.
+ *
+ * @param text - The stylesheet.
+ * @param comments - Its comments.
+ * @param start - The offset the piece starts from.
+ * @param end - The offset of its end.
+ * @returns The piece without them.
+ */
+function removeComments(text: string, comments: readonly Comment[], start: number, end: number): string {
+  let kept = '';
   let from = start;
   for (let i = firstCommentFrom(comments, start); i < comments.length && comments[i].start < end; i++) {
-    rule += text.slice(from, comments[i].start);
+    kept += text.slice(from, comments[i].start);
     from = comments[i].end;
   }
 
-  return (rule + text.slice(from, end)).trim().replace(/\s+/g, ' ');
+  return kept + text.slice(from, end);
 }
 
 /**

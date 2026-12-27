@@ -45,6 +45,13 @@ describe('DesignTokenProject', () => {
     })).toEqual([]);
   });
 
+  it('knows the names an interpolation of Sass wholly makes, whose mixin is in another file', () => {
+    expect(check('a { x: var(--a) var(--b-1) var(--none) }', undefined, {
+      'mixin.scss': '@mixin vars($map) { @each $name, $value in $map { #{$name}: #{$value} } }',
+      'a.scss': 'a { @include vars((\'--a\': 1)); @include sizes(\'--b\') }'
+    })).toEqual(['--none | Nothing declares --none, and var() gives no other value: the declaration reading it has no effect.']);
+  });
+
   it('knows the parameters of a @function where it reads them', () => {
     expect(check('@function --shadow(--tint, --size: 2px) { result: 0 var(--size) 4px var(--tint) }')).toEqual([]);
   });

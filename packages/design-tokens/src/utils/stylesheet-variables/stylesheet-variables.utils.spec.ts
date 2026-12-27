@@ -92,6 +92,43 @@ describe('readStylesheetVariables()', () => {
     expect(declared('.a { --b: 1 } #{open', 'a.scss')).toEqual(['.a | --b: 1']);
   });
 
+  it.each([
+    ['@each $k, $v in (\'--ink\': red, "--b" : 1, --c: 2) { #{$k}: #{$v} }', ['--ink', '--b', '--c'], []],
+    ['$prefix: \'--app-\' !default; $other: --ui-;', [], ['--app-', '--ui-']],
+    ['@include vars(\'--app\', $map)', [], ['--app']],
+    ['a { #{\'--app-\' + $k}: 1; #{"--ui-#{$k}"}: 2; b: c }', [], ['--app-', '--ui-']],
+    ['@function name($k) { @return \'--\' + $k }', [], ['--']],
+    ['a { #{"--#{$k}"}: 1 }', [], ['--']],
+    ['$p: \'--\'; a { #{$p}#{$k}: 1 }', [], ['--']],
+    ['@include set(--ink, red); @include ns.set(\n  $name: --paper,\n  $value: (a: 1)\n);', [], ['--ink', '--paper']],
+    ['@each $k in --a, --b { c: d } $list: --e --f; @mixin set($name: --g) { #{$name}: 1 }', [], ['--a', '--b', '--e', '--f', '--g']],
+    ['$name: --#{$k}; $other: --app-#{$k}; @function name($k) { @return --#{$k} }', [], ['--', '--app-', '--']],
+    ['$a: var(--no, 1); $b: card--big; $c: &--#{$k}; @include x(#{$block}--big); :root { --no: 1; transition: --no 1s }', [], []],
+    ['$separator: \'--\'; .a#{$separator}b { #{$side}: 1 }', [], ['--']],
+    ['$separator: \'--\'; .a#{$separator}b { color: red }', [], []],
+    ['.a#{\'--\' + $k}, #{$block + \'--\' + $k} { #{$side}-top: 1 }', [], []],
+    ['a[class*=\'--\'] { content: \'--\'; #{$side}: 1 }', [], []],
+    ['// #{\'--\' + $k}\n/* \'--a\': 1 */ a { content: \'-- a\' }', [], []]
+  ])('reads the names an interpolation wholly makes where they come from: %s', (text, known, prefixes) => {
+    const read = readStylesheetVariables(text, 'a.scss');
+
+    expect([read.known, read.prefixes]).toEqual([known, prefixes]);
+  });
+
+  it('reads where they come from the names Less, PostCSS and Stylus wholly make, which CSS does not', () => {
+    expect(readStylesheetVariables('@name: ~\'--ink\'; @other: ~\'--@{k}\'; a { @{name}: red }', 'a.less').prefixes).toEqual(['--', '--ink']);
+    expect(readStylesheetVariables('$name: --ink; a { $(name): red }', 'a.pcss').prefixes).toEqual(['--ink']);
+    expect(readStylesheetVariables('.set(@name) { @{name}: red } a { .set(--ink) }', 'a.less').prefixes).toEqual(['--ink']);
+    expect(readStylesheetVariables('=set($name)\n  #{$name}: red\na\n  +set(--ink)\n  --no: red\n  $a: 1\n  --b: 2', 'a.sass').prefixes).toEqual(['--ink']);
+    expect(readStylesheetVariables('name = --ink\na\n  set(--b, red)\n  --no red', 'a.styl').prefixes).toEqual(['--ink', '--b']);
+    expect(readStylesheetVariables('name = \'--ink\'\na\n  {name} red', 'a.styl').prefixes).toEqual(['--ink']);
+    expect(readStylesheetVariables('a { content: \'--ink\' }', 'a.css').prefixes).toEqual([]);
+  });
+
+  it('keeps the rules after an interpolation holding a string with another one', () => {
+    expect(declared('a { #{"--#{$k}"}: 1; } b { --c: #{"#{$d}"}; }', 'a.scss')).toEqual(['b | --c: #{"#{$d}"}']);
+  });
+
   it('reads the indented syntax of Sass by its lines', () => {
     expect(declared(':root\n  --a: 1\n\n  .dark &\n    --a: 2\n.b\n  --c: 3', 'a.sass')).toEqual([':root | --a: 1', ':root > .dark & | --a: 2', '.b | --c: 3']);
   });
