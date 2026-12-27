@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "core"
+  ],
+  "en": "`loadBuiltInElements(() => import('@ungap/custom-elements'))` of the new `@xaendar/core/polyfills`, awaited by `main.ts`, loads the polyfill of the customized built-in elements only in the browsers lacking them, as Safari. There the components with `extends` of a page rendered on the server now hydrate, and the ones an `@if` or a `@for` removes run `onDestroy`: with the polyfill imported by itself they did neither.",
+  "it": "`loadBuiltInElements(() => import('@ungap/custom-elements'))` del nuovo `@xaendar/core/polyfills`, atteso da `main.ts`, carica il polyfill dei customized built-in element solo nei browser che non li supportano, come Safari. Lì i componenti con `extends` di una pagina renderizzata sul server ora si idratano, e quelli rimossi da un `@if` o da un `@for` eseguono `onDestroy`: con il polyfill importato da solo non accadeva né l'uno né l'altro."
+}

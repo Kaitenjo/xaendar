@@ -38,7 +38,7 @@ export type ViteConfigOptions = {
   external?: (string | RegExp)[],
   /**
    * A declaration file of the package (path relative to its directory) declaring the modules an application imports without
-   * a package of theirs, such as the ones a plugin writes: it is published as it is, next to the declarations of the main
+   * declarations of theirs, such as the ones a plugin writes: it is published as it is, next to the declarations of the main
    * entry, which reference it.
    */
   ambientDeclarations?: string,

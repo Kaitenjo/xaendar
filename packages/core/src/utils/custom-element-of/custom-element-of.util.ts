@@ -24,7 +24,8 @@ const CLASSES = new WeakMap<Constructor<HTMLElement>, Constructor<CustomElement>
  * `CustomElement`, the same functions, and its constructor initializes the element as the one of `CustomElement` does:
  * `instanceof CustomElement` holds for its elements too.
  *
- * Safari does not support customized built-in elements: a page needing them there loads a polyfill first.
+ * Safari does not support customized built-in elements: a page needing them there loads a polyfill first, with
+ * `loadBuiltInElements` of `@xaendar/core/polyfills`.
  *
  * @example
  * ```ts

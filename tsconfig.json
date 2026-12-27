@@ -22,6 +22,7 @@
       "@xaendar/internals": ["./packages/internals/src/public-api"],
       "@xaendar/core": ["./packages/core/src/public-api"],
       "@xaendar/core/devtools": ["./packages/core/src/devtools/index"],
+      "@xaendar/core/polyfills": ["./packages/core/src/polyfills/index"],
       "@xaendar/core/testing": ["./packages/core/src/testing/index"],
       "@xaendar/router/compiler": ["./packages/router/src/compiler/index"],
       "@xaendar/router/testing": ["./packages/router/src/testing/index"],

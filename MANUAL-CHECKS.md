@@ -81,6 +81,9 @@ Il percorso è coperto a pezzi (spec di http, di `resource()` e di `renderToStri
 
 - [ ] Upload con un corpo `ReadableStream` (`body: file.stream()`) in Chrome: parte (serve HTTP/2 lato server). Firefox e
       Safari non supportano i corpi in streaming: lì la richiesta fallisce comunque, da documentare se serve.
+- [ ] Safari vero (qui provato solo WebKitGTK): con `loadBuiltInElements(() => import('@ungap/custom-elements'))` in
+      `main.ts`, un `<button is="…">` di una pagina renderizzata sul server risponde al click, e tolto da un `@if` esegue
+      il suo `onDestroy`.
 
 ## 9. Router: passo 9 della roadmap
 

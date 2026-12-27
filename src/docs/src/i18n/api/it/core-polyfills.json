@@ -1,0 +1,15 @@
+{
+  "loadBuiltInElements": {
+    "summary": "Carica un polyfill dei customized built-in element dove il browser non li supporta, come Safari, e fa funzionare i componenti con esso.",
+    "description": "<p>Un componente che dichiara <code>extends</code> (vedi <a href=\"/it/reference/api/core/customElementOf\"><code>customElementOf()</code></a>) è un customized built-in element, che Safari non supporta. <code>loadBuiltInElements()</code> carica il polyfill solo lì: negli altri browser non scarica nulla.</p><p>Dà anche al polyfill ciò che da solo non ha: gli elementi dentro gli shadow root di una pagina renderizzata sul server si idratano, e il polyfill ne esegue il ciclo di vita appena vengono inseriti o rimossi, anche nel template di un altro componente con <code>extends</code>, come fa un browser, così un componente rimosso da un <code>@if</code> o da un <code>@for</code> esegue il suo <code>onDestroy</code>.</p><p>Va attesa prima di caricare i moduli dei componenti e qualsiasi altro modulo che importi <code>@xaendar/core</code>: le loro classi estendono quelle degli elementi nativi che il polyfill sostituisce. Quando <code>load</code> fallisce, la promise viene rifiutata con il suo errore.</p><p>Resta un limite: il ciclo di vita degli elementi che il tuo codice inserisce o rimuove con <code>innerHTML</code> viene eseguito un microtask dopo.</p>",
+    "members": {
+      "load": "<p>Carica il polyfill, come <code>@ungap/custom-elements</code>: uno che segue gli elementi con un <code>MutationObserver</code>.</p>"
+    },
+    "usage": {
+      "main": {
+        "title": "In main.ts",
+        "body": "<p>Dopo <code>loadSignals()</code>, prima del modulo che definisce i componenti. Il polyfill si installa con <code>npm install @ungap/custom-elements</code>.</p>"
+      }
+    }
+  }
+}

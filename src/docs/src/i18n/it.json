@@ -253,7 +253,7 @@
           "p6": "Il decoratore definisce la classe con <code>customElements.define(selettore, Classe, { extends: 'button' })</code>. La classe non eredita da <code>CustomElement</code>, di cui condivide i membri, eppure <code>instanceof CustomElement</code> vale per i suoi elementi. Sul server, un elemento senza template viene scritto senza shadow root: il browser ne imposta gli input quando lo idrata, prima del suo <code>onInit</code>.",
           "callout1": {
             "heading": "Safari",
-            "body": "Safari non supporta i customized built-in element. Una pagina che ne ha bisogno lì carica un polyfill, come <code>@ungap/custom-elements</code>, prima dei moduli che li definiscono: <code>main.ts</code> lo importa per primo."
+            "body": "Safari non supporta i customized built-in element. Una pagina che ne ha bisogno lì carica un polyfill, come <code>@ungap/custom-elements</code>, con <a href=\"/it/reference/api/core/polyfills/loadBuiltInElements\"><code>loadBuiltInElements()</code></a> di <code>@xaendar/core/polyfills</code>, che <code>main.ts</code> attende prima dei moduli che li definiscono: solo Safari lo scarica, e lì si idratano anche i componenti di una pagina renderizzata sul server."
           },
           "callout2": {
             "heading": "happy-dom",
@@ -3100,6 +3100,7 @@
         "packages": {
           "@xaendar/core": "Componenti, direttive, i loro decoratori, le loro classi base e i tipi di input, model e query.",
           "@xaendar/reactivity": "I signal: signal, computed, effect, untracked e resource, le funzioni per osservarli, attendere e convertirli, e i loro tipi. Con i componenti di Xaendar e senza.",
+          "@xaendar/core/polyfills": "Ciò che serve ai componenti nei browser a cui manca una funzionalità: loadBuiltInElements, per i customized built-in element in Safari.",
           "@xaendar/core/testing": "Gli strumenti delle spec: createFixture, che monta un componente, i suoi input e i suoi eventi, whenStable, che ne aspetta gli aggiornamenti e le risorse, destroyFixtures, e i blocchi @defer pilotati a mano con getDeferBlocks e setDeferBlockBehavior.",
           "@xaendar/signals": "Il Signal globale della proposta TC39, installato da loadSignals, su cui si basano i signal di @xaendar/reactivity.",
           "@xaendar/di": "La dependency injection per qualsiasi web component: token, provider dichiarati dagli elementi o dalla radice, valori iniettati con @Inject o inject() e cercati risalendo l’albero, attraverso gli shadow root.",

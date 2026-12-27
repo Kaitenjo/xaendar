@@ -28,7 +28,7 @@ import { SERVER } from '../../utils/server-flag/server-flag.util';
  * With `extends`, the component is a customized built-in element: it is defined on the native element it extends, whose
  * class its own extends through `customElementOf`, and templates write it with the tag of that element and its selector
  * as `is` (`<button is="my-button">`). Safari does not support customized built-in elements: a page needing them there
- * loads a polyfill first.
+ * loads a polyfill first, with `loadBuiltInElements` of `@xaendar/core/polyfills`.
  *
  * The form callbacks the browser calls on a form-associated element (`formResetCallback`, `formDisabledCallback`…) the
  * component does not declare are forwarded to the host directives declaring them, and a host directive declaring one

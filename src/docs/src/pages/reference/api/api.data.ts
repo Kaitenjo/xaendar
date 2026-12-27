@@ -4,6 +4,7 @@ import type { SourceFile } from '../../../core/sources/source-files.utils';
 import { BUILD_TOOLS_API } from './packages/build-tools.data';
 import { COMMON_NODE_API } from './packages/common-node.data';
 import { COMMON_API } from './packages/common.data';
+import { CORE_POLYFILLS_API } from './packages/core-polyfills.data';
 import { CORE_TESTING_API } from './packages/core-testing.data';
 import { CORE_API } from './packages/core.data';
 import { DI_API } from './packages/di.data';
@@ -102,7 +103,7 @@ export type ApiSymbol = {
 /**
  * The documented packages, and the secondary entry points documented as packages of their own.
  */
-export type ApiPackageName = '@xaendar/core' | '@xaendar/reactivity' | '@xaendar/core/testing' | '@xaendar/signals' | '@xaendar/di'
+export type ApiPackageName = '@xaendar/core' | '@xaendar/reactivity' | '@xaendar/core/polyfills' | '@xaendar/core/testing' | '@xaendar/signals' | '@xaendar/di'
   | '@xaendar/router' | '@xaendar/router/testing' | '@xaendar/router/compiler' | '@xaendar/router-directives' | '@xaendar/http' | '@xaendar/i18n' | '@xaendar/i18n/compiler' | '@xaendar/build-tools' | '@xaendar/ssr' | '@xaendar/ssr/dom'
   | '@xaendar/ssr/testing' | '@xaendar/common' | '@xaendar/common/node' | '@xaendar/types';
 
@@ -164,7 +165,7 @@ export type ApiPackageTexts = Readonly<Record<string, ApiSymbolTexts>>;
 /**
  * Every documented package, in the order of the API reference.
  */
-export const API: readonly ApiPackage[] = [CORE_API, REACTIVITY_API, CORE_TESTING_API, SIGNALS_API, DI_API, ROUTER_API, ROUTER_TESTING_API, ROUTER_COMPILER_API, ROUTER_DIRECTIVES_API, HTTP_API, I18N_API, I18N_COMPILER_API, BUILD_TOOLS_API, SSR_API, SSR_DOM_API, SSR_TESTING_API, COMMON_API, COMMON_NODE_API, TYPES_API];
+export const API: readonly ApiPackage[] = [CORE_API, REACTIVITY_API, CORE_POLYFILLS_API, CORE_TESTING_API, SIGNALS_API, DI_API, ROUTER_API, ROUTER_TESTING_API, ROUTER_COMPILER_API, ROUTER_DIRECTIVES_API, HTTP_API, I18N_API, I18N_COMPILER_API, BUILD_TOOLS_API, SSR_API, SSR_DOM_API, SSR_TESTING_API, COMMON_API, COMMON_NODE_API, TYPES_API];
 
 /**
  * Names the files of a package: its texts (`src/i18n/api/<lang>/<file>.json`) and its snippets

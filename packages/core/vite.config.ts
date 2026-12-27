@@ -4,7 +4,10 @@ import getViteConfig from '../../vite-config.js';
 export default defineConfig(getViteConfig('@xaendar/core', import.meta.dirname, { 
   secondaryEntryPoints: { 
     devtools: 'src/devtools/index.ts',
+    polyfills: 'src/polyfills/index.ts',
     testing: 'src/testing/index.ts'
   }, 
-  removeGlobalDeclarations: true 
+  removeGlobalDeclarations: true,
+  // Referenced by the declarations of the main entry, which every application imports
+  ambientDeclarations: 'src/ungap-custom-elements.d.ts'
 }));

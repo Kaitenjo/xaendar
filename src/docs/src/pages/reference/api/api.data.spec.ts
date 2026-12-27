@@ -11,6 +11,7 @@ import { API, findApiSymbol, packageFile, searchSymbols, symbolPath } from './ap
 const ENTRY_POINTS: Readonly<Record<ApiPackageName, string>> = {
   '@xaendar/core': 'packages/core/src/public-api.ts',
   '@xaendar/reactivity': 'packages/reactivity/src/public-api.ts',
+  '@xaendar/core/polyfills': 'packages/core/src/polyfills/index.ts',
   '@xaendar/core/testing': 'packages/core/src/testing/index.ts',
   '@xaendar/signals': 'packages/signals/src/public-api.ts',
   '@xaendar/di': 'packages/di/src/public-api.ts',
