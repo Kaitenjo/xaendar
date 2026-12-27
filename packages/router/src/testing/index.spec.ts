@@ -46,4 +46,16 @@ describe('installFakeNavigation', () => {
     await navigation.back().finished;
     expect(navigation.currentEntry.index).toBe(0);
   });
+
+  it('refuses every key to `traverseTo` in the task preventing a move, as Chromium does', async () => {
+    using navigation = installFakeNavigation('https://example.com/');
+    await navigation.navigate('https://example.com/next').finished;
+    const { key } = navigation.entries()[0];
+    navigation.addEventListener('navigate', event => event.preventDefault(), { once: true });
+    await expect(navigation.back().finished).rejects.toThrow('Prevented');
+    await expect(navigation.traverseTo(key).finished).rejects.toThrow('No entry has the key');
+    await new Promise(resolve => setTimeout(resolve));
+    await navigation.traverseTo(key).finished;
+    expect(navigation.currentEntry.index).toBe(0);
+  });
 });
