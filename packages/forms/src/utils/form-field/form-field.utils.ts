@@ -139,7 +139,8 @@ export function isNativeFormField(element: Element): element is NativeFormField 
 
 /**
  * Reads the value of a native field, as Angular's value accessors give it: `checked` for a checkbox or a radio, a number
- * or `null` when empty for a number or a range, the values chosen for a multiple select, the text otherwise.
+ * or `null` when empty for a number or a range, the `FileList` of a file field, whose `value` is a made-up path, the values
+ * chosen for a multiple select, the text otherwise.
  *
  * @param field - The field.
  * @returns Its value.
@@ -192,6 +193,8 @@ function readInputValue(input: HTMLInputElement): unknown {
     case 'number':
     case 'range':
       return input.value === '' ? null : Number(input.value);
+    case 'file':
+      return input.files;
     default:
       return input.value;
   }

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { findFormErrors, isNativeFormField, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, readNativeErrors, readNativeValue, validityMessage, writeFormValidity, writeState } from './form-field.utils';
+import { maxLength, required } from '../validators/validators.utils';
 
 /**
  * An `ElementInternals` recording the calls, which happy-dom lacks.
@@ -106,6 +107,18 @@ describe('form control', () => {
     expect(readNativeValue(select)).toEqual(['a', 'c']);
     expect(readNativeValue(document.createElement('select'))).toBe('');
     expect(readNativeValue(textarea)).toBe('text');
+  });
+
+  it('reads the files of a file field, which the validators count, rather than the path the browser makes up', () => {
+    const field = input('file');
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['a'], 'one.png'));
+    field.files = transfer.files;
+
+    expect(readNativeValue(field)).toBe(field.files);
+    expect((readNativeValue(field) as FileList)[0].name).toBe('one.png');
+    expect(findFormErrors([maxLength(1), required()], readNativeValue(field))).toBe(NO_FORM_ERRORS);
+    expect(findFormErrors([required()], readNativeValue(input('file')))).toHaveLength(1);
   });
 
   it('reads the error its own constraints give a native field, with the message of the browser, after clearing the custom one', () => {
