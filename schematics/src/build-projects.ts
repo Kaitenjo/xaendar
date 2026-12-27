@@ -240,6 +240,7 @@ function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackage
         import: `./dist/${projectName}.js`,
         require: `./dist/${projectName}.js`
       },
+      './package.json': './package.json',
       ...options.entries
     },
     main: `./dist/${projectName}.js`,

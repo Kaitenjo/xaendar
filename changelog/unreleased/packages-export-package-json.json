@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools", "cli", "common", "compiler", "core", "internals", "language-core", "signals", "ssr", "ssr-compiler", "types"],
+  "en": "Every package exports its `package.json`: a tool looking for the folder or the version of one with `require.resolve('@xaendar/core/package.json')` finds it, instead of stopping with `ERR_PACKAGE_PATH_NOT_EXPORTED`.",
+  "it": "Ogni pacchetto esporta il suo `package.json`: uno strumento che ne cerca la cartella o la versione con `require.resolve('@xaendar/core/package.json')` lo trova, invece di fermarsi con `ERR_PACKAGE_PATH_NOT_EXPORTED`."
+}

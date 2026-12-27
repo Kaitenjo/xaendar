@@ -213,7 +213,8 @@ function createGeneratePackageJsonPlugin(dirName: string, fileName: string, outD
         '.': {
           types: `./dist/${fileName}.d.ts`,
           default: `./dist/${fileName}.js`
-        }
+        },
+        './package.json': './package.json'
       };
       for (const entryPoint of Object.keys(secondaryEntryPoints)) {
         exports[`./${entryPoint}`] = {
