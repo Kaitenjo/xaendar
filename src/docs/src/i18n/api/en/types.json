@@ -135,10 +135,10 @@
   },
   "MethodDecorator": {
     "summary": "The type of a standard method decorator, which can replace the method with another of the same type.",
-    "description": "<p>A standard (TC39) decorator applied to a method. It receives the method and the context TypeScript passes to method decorators, and returns a replacement of the same type, or nothing to keep the method.</p><p><code>Method</code> extends <a href=\"/en/reference/api/types/Function\"><code>Function</code></a> of this package, not the global one: its default, <code>(...args: any[]) =&gt; void</code>, accepts any method.</p>",
+    "description": "<p>A standard (TC39) decorator applied to a method. It receives the method and the context TypeScript passes to method decorators, and returns a replacement of the same type, or nothing to keep the method.</p><p><code>Method</code> extends <a href=\"/en/reference/api/types/Function\"><code>Function</code></a> of this package, not the global one: without type arguments it is <code>(...args: any[]) =&gt; void</code>, which every method extends.</p>",
     "members": {
       "T": "<p>The class declaring the method.</p>",
-      "Method": "<p>The type of the method, which the replacement must have too. A wide type, such as <code>(...args: any[]) =&gt; unknown</code>, makes the decorator apply to any method.</p>",
+      "Method": "<p>The type of the method, which the replacement must have too. <code>(...args: any[]) =&gt; any</code> makes the decorator apply to any method, except the ones declared to return <code>never</code> or a type predicate (<code>value is T</code>). The replacement must be assignable to the method it takes the place of, so <code>unknown</code> or <code>void</code> as the return type leaves out the methods returning a value.</p>",
       "Metadata": "<p>The shape of the metadata the decorators of the class store, so that <code>context.metadata</code> is typed: see <a href=\"/en/reference/api/types/DecoratorMetadataContext\"><code>DecoratorMetadataContext</code></a>. Defaults to the untyped <code>DecoratorMetadataObject</code>.</p>"
     },
     "usage": {

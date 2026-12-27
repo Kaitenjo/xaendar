@@ -444,7 +444,7 @@ export const METHOD_DECORATOR: SourceFile = {
 /**
  * Logs every call of a method, with its arguments.
  */
-const Logged: MethodDecorator<object, (...args: any[]) => unknown> = (method, context) => {
+const Logged: MethodDecorator<object, (...args: any[]) => any> = (method, context) => {
   return function (this: unknown, ...args: unknown[]): unknown {
     console.log(\`\${String(context.name)}(\${args.join(', ')})\`);
     return method.apply(this, args);
@@ -465,10 +465,13 @@ class Cart {
    *
    * @param id - The id of the product.
    * @param quantity - How many to add.
+   * @returns How many the cart holds now.
    */
   @Logged
-  public add(id: string, quantity: number): void {
-    this.quantities.set(id, (this.quantities.get(id) ?? 0) + quantity);
+  public add(id: string, quantity: number): number {
+    const total = (this.quantities.get(id) ?? 0) + quantity;
+    this.quantities.set(id, total);
+    return total;
   }
 }
 

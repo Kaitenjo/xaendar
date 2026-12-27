@@ -8,7 +8,9 @@ import type { DecoratorMetadataContext } from './decorator-metadata-context.type
  * replacement method or `void` to leave the original unchanged.
  *
  * @template T - The class that owns the decorated method.
- * @template Method - The type of the method being decorated.
+ * @template Method - The type of the method being decorated: `(...args: any[]) => any` for a decorator of any method.
+ *   The replacement must be assignable to the method, so with `unknown` or `void` as its return type the decorator does not
+ *   apply to the methods returning a value.
  * @template Metadata - The shape of the metadata of the class (see {@link DecoratorMetadataContext}).
  */
 export type MethodDecorator<

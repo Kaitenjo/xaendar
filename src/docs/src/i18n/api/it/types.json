@@ -135,10 +135,10 @@
   },
   "MethodDecorator": {
     "summary": "Il tipo di un decoratore di metodo standard, che può sostituire il metodo con un altro dello stesso tipo.",
-    "description": "<p>Un decoratore standard (TC39) applicato a un metodo. Riceve il metodo e il contesto che TypeScript passa ai decoratori di metodo, e restituisce un sostituto dello stesso tipo, oppure nulla per mantenere il metodo.</p><p><code>Method</code> estende <a href=\"/it/reference/api/types/Function\"><code>Function</code></a> di questo pacchetto, non quello globale: il suo default, <code>(...args: any[]) =&gt; void</code>, accetta qualsiasi metodo.</p>",
+    "description": "<p>Un decoratore standard (TC39) applicato a un metodo. Riceve il metodo e il contesto che TypeScript passa ai decoratori di metodo, e restituisce un sostituto dello stesso tipo, oppure nulla per mantenere il metodo.</p><p><code>Method</code> estende <a href=\"/it/reference/api/types/Function\"><code>Function</code></a> di questo pacchetto, non quello globale: senza argomenti di tipo è <code>(...args: any[]) =&gt; void</code>, che ogni metodo estende.</p>",
     "members": {
       "T": "<p>La classe che dichiara il metodo.</p>",
-      "Method": "<p>Il tipo del metodo, che deve avere anche il sostituto. Un tipo ampio, come <code>(...args: any[]) =&gt; unknown</code>, fa applicare il decoratore a qualsiasi metodo.</p>",
+      "Method": "<p>Il tipo del metodo, che deve avere anche il sostituto. <code>(...args: any[]) =&gt; any</code> fa applicare il decoratore a qualsiasi metodo, tranne quelli dichiarati con ritorno <code>never</code> o con un predicato di tipo (<code>value is T</code>). Il sostituto deve essere assegnabile al metodo di cui prende il posto, quindi <code>unknown</code> o <code>void</code> come tipo di ritorno esclude i metodi che restituiscono un valore.</p>",
       "Metadata": "<p>La forma dei metadata che i decoratori della classe vi salvano, così che <code>context.metadata</code> sia tipizzato: vedi <a href=\"/it/reference/api/types/DecoratorMetadataContext\"><code>DecoratorMetadataContext</code></a>. Il default è il <code>DecoratorMetadataObject</code> non tipizzato.</p>"
     },
     "usage": {
