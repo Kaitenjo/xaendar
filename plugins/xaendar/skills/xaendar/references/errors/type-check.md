@@ -104,6 +104,11 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A signal, or a method, without its parentheses in the condition of a class or of a part, or after a !: a function is always true.
 - **Fix:** Call it: class.on="{ open() }", { !open() }.
 
+### `'count' is a signal or a function, not the value expected here: call it to read its value, count().`
+
+- **Cause:** A signal, or a method, without its parentheses where its value is expected: an input of a component or of a directive, a style property, the list of a @for, an argument of a call.
+- **Fix:** Call it: quantity="{ count() }".
+
 ### `This listener does nothing: open() only reads the signal. Write it, as in open.set(…), or call a method of the component.`
 
 - **Cause:** A warning: the handler of an event calls a signal without arguments, which gives its value and changes nothing.

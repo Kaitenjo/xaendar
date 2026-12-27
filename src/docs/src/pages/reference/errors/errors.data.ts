@@ -700,6 +700,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
+    message: '\'count\' is a signal or a function, not the value expected here: call it to read its value, count().',
+    page: 'components/inputs'
+  },
+  {
+    phase: 'TypeChecker',
     message: 'This listener does nothing: open() only reads the signal. Write it, as in open.set(…), or call a method of the component.',
     page: 'templates/events'
   },

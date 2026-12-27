@@ -6798,6 +6798,10 @@
       "cause": "Un signal, o un metodo, senza le parentesi nella condizione di una classe o di una part, o dopo un !: una funzione è sempre vera.",
       "fix": "Chiamalo: class.on=\"{ open() }\", { !open() }."
     },
+    "'count' is a signal or a function, not the value expected here: call it to read its value, count().": {
+      "cause": "Un signal, o un metodo, senza le parentesi dove è atteso il suo valore: un input di un componente o di una direttiva, una proprietà di stile, la lista di un @for, un argomento di una chiamata.",
+      "fix": "Chiamalo: quantity=\"{ count() }\"."
+    },
     "This listener does nothing: open() only reads the signal. Write it, as in open.set(…), or call a method of the component.": {
       "cause": "Un avviso: l’handler di un evento chiama un signal senza argomenti, che ne dà il valore e non cambia nulla.",
       "fix": "Scrivi il signal, come in (click)=\"open.set(true)\", o chiama un metodo del componente."

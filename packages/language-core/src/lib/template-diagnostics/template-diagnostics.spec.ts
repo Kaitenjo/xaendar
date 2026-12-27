@@ -598,6 +598,29 @@ describe('getTemplateDiagnostics', () => {
     ]);
   }, TIMEOUT);
 
+  it('tells to call a signal left uncalled where its value is expected, on the signal', async () => {
+    const app = readFileSync(project.path('src/app.ts'), 'utf8');
+    project.write('src/app.ts', [
+      'import { CustomElement, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-app\', templateUrl: \'./app.html\' })',
+      'export class App extends CustomElement {',
+      '  count!: () => number;',
+      '  text!: () => string;',
+      '  rows!: () => string[];',
+      '  double(value: number): number { return value * 2; }',
+      '}'
+    ].join('\n'));
+    const uncalled = (name: string): [string, string, DiagnosticCategory] => [name, `'${name}' is a signal or a function, not the value expected here: call it to read its value, ${name}().`, DiagnosticCategory.Error];
+    const source = '@import { Child } from \'./child\';\n<my-child label="{ text }" size="{ count }"></my-child>\n<p style.width.px="{ count }" style.color="{ text }">{ double(count) }</p>\n@for (row of rows; track row) { { row } }';
+
+    expect(await diagnose(source)).toEqual([uncalled('text'), uncalled('count'), uncalled('count'), uncalled('text'), uncalled('count'), uncalled('rows')]);
+    // The call would not give the value expected
+    expect(await diagnose('@import { Child } from \'./child\';\n<my-child label="{ count }"></my-child>')).toEqual([
+      ['label="{ count }"', 'Type \'() => number\' does not satisfy the expected type \'string\'.', DiagnosticCategory.Error]
+    ]);
+    project.write('src/app.ts', app);
+  }, TIMEOUT);
+
   it('reports the errors of the compiler on the name of the element, directive or attribute they refer to', async () => {
     expect(await diagnose('@import { Child } from \'./child\';\n<my-child></my-child>')).toEqual([
       ['my-child', 'my-child is missing the following required properties:\n ● label', DiagnosticCategory.Error]

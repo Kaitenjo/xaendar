@@ -1,4 +1,4 @@
-import { type ASTNode, describeExhaustiveSwitch, type ExtensionRegistry, describeVariableCall, findEventCheck, replacesTypeError, resolveTemplateSpan, type Span, TemplateError, toTemplateMessage } from '@xaendar/compiler';
+import { type ASTNode, describeExhaustiveSwitch, describeUncalledSignal, describeVariableCall, type ExtensionRegistry, findEventCheck, replacesTypeError, resolveTemplateSpan, type Span, TemplateError, toTemplateMessage } from '@xaendar/compiler';
 import { type Diagnostic, DiagnosticCategory, flattenDiagnosticMessageText } from 'typescript';
 import { findUnusedImports } from '../template-imports/template-imports';
 import { getTemplateLintWarnings } from '../template-lint-warnings/template-lint-warnings';
@@ -25,7 +25,8 @@ import { getEnclosingElementName, getErrorSpan, toTemplateSpan } from '../utils/
  * identifier or of a piece of an expression, the member or the part of the expression it covers, or the whole binding
  * otherwise; its message names the members of the component as the template does, without the `root.` of the shim. A diagnostic of a line of the shim not
  * mapped onto the template falls on the tag name of the element enclosing the closest mapped line before it. The call of
- * a variable of the template whose value is not a function is told as such (see `describeVariableCall`), and the name of
+ * a variable of the template whose value is not a function is told as such (see `describeVariableCall`), a signal left
+ * uncalled where its value is expected too (see `describeUncalledSignal`), and the name of
  * an event its element does not declare is a warning on the name (see `findEventCheck`), and the values the cases of a
  * `@switch` ending with `@default never;` leave uncovered are named (see `describeExhaustiveSwitch`). The extensions of the
  * compiler add the problems they find in the arguments of the directives they know (see `ExtensionDirective.check`), which
@@ -68,7 +69,7 @@ export function getTemplateDiagnostics({ analysis, error, ast, registry }: Templ
         const message = flattenDiagnosticMessageText(diagnostic.messageText, '\n');
         return {
           span,
-          message: describeVariableCall(analysis!.typeCheck, span, diagnostic.code) ?? describeExhaustiveSwitch(analysis!.typeCheck, span, diagnostic.code, message) ?? toTemplateMessage(message),
+          message: describeVariableCall(analysis!.typeCheck, span, diagnostic.code) ?? describeUncalledSignal(diagnostic) ?? describeExhaustiveSwitch(analysis!.typeCheck, span, diagnostic.code, message) ?? toTemplateMessage(message),
           category: diagnostic.category,
           code: diagnostic.code
         };

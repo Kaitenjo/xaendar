@@ -1,5 +1,5 @@
-import { type RenderedValue, toTemplateMessage, type TypeCheckResult } from '@xaendar/compiler';
-import { type Diagnostic, DiagnosticCategory, type Expression, forEachChild, isBinaryExpression, isCallExpression, isExpressionStatement, isIdentifier, isParenthesizedExpression, isPrefixUnaryExpression, isPropertyAccessExpression, isTemplateExpression, type LanguageService, type Node, type SourceFile, SyntaxKind, type Type, type TypeChecker, TypeFlags } from 'typescript';
+import { describeUncalledValue, type RenderedValue, toTemplateMessage, type TypeCheckResult } from '@xaendar/compiler';
+import { type Diagnostic, DiagnosticCategory, type Expression, forEachChild, isBinaryExpression, isCallExpression, isExpressionStatement, isParenthesizedExpression, isPrefixUnaryExpression, isTemplateExpression, type LanguageService, type Node, type SourceFile, SyntaxKind, type Type, type TypeChecker, TypeFlags } from 'typescript';
 
 /**
  * The code of the diagnostic reporting a signal, or a function, a template writes without calling it.
@@ -129,15 +129,13 @@ function check(expression: Expression, condition: boolean, { file, checker, diag
 
   const types = getConstituents(checker.getTypeAtLocation(value));
   if (condition ? types.every(isCallable) : types.some(isCallable)) {
-    const text = toTemplateMessage(value.getText(file));
-    const named = isIdentifier(value) || isPropertyAccessExpression(value);
     diagnostics.push({
       file,
       start: value.getStart(file),
       length: value.getWidth(file),
       category: DiagnosticCategory.Error,
       code: UNCALLED_VALUE_CODE,
-      messageText: `${named ? `'${text}'` : 'This expression'} is a signal or a function, ${condition ? 'always true' : 'not the value to write'}: call it to read its value${named ? `, ${text}()` : ''}.`
+      messageText: describeUncalledValue(value, condition ? 'always true' : 'not the value to write')
     });
   }
 }

@@ -238,6 +238,7 @@ export type * from './type-checker/types/variable-call.type';
 export * from './type-checker/utils/event-checks/event-checks.utils';
 export * from './type-checker/utils/exhaustive-switch/exhaustive-switch.utils';
 export * from './type-checker/utils/mapping-resolver/mapping-resolver.utils';
+export * from './type-checker/utils/uncalled-values/uncalled-values.utils';
 export * from './type-checker/utils/variable-calls/variable-calls.utils';
 export * from './types';
 export * from './types/compile-options.type';

@@ -5,7 +5,7 @@ import { resolveExpression, ROOT_NODE } from '../../../generator/utils/generator
 import { TypeCheckContext } from '../../models/context/context';
 import type { Line } from '../../types/line.type';
 import { ProcessNode } from '../../types/type-checker-process-node.type';
-import { indentLines, line, mapped, plain } from '../../utils/line-builder/line-builder.utils';
+import { indentLines, line, mapped, parenthesized, plain } from '../../utils/line-builder/line-builder.utils';
 import { mappedExpression } from '../../utils/mapped-expression/mapped-expression.utils';
 import { typeCheckScope } from '../../utils/scope/scope.utils';
 
@@ -55,7 +55,7 @@ export function typeCheckAwait(node: AwaitNode, processNode: ProcessNode, contex
   const conditions = new Array<string>();
   for (let i = 0; i < resources.length; i++) {
     // TypeScript reports a value of another shape on the type: mapped onto the resource too
-    lines.push(line('(', mappedExpression(resources[i], context, resourceSpans[i]), ') ', mapped(`satisfies ${AWAIT_RESOURCE}`, resourceSpans[i]), ';'));
+    lines.push(line(parenthesized(mappedExpression(resources[i], context, resourceSpans[i])), ' ', mapped(`satisfies ${AWAIT_RESOURCE}`, resourceSpans[i]), ';'));
     const reference = writeReference(resources[i], context);
     if (reference) {
       conditions.push(`${reference}.hasValue()`);

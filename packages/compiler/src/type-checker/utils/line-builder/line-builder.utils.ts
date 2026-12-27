@@ -2,11 +2,12 @@ import { Span } from '../../../types/span.type.js';
 import type { LineMapping } from '../../types/line-mapping.type.js';
 import type { LinePart } from '../../types/line-part.type';
 import type { Line } from '../../types/line.type.js';
+import type { MappedPart } from '../../types/mapped-part.type';
 
 /**
  * Marks a text fragment as originating from a span in the template source.
  */
-export function mapped(text: string, span: Span): LinePart {
+export function mapped(text: string, span: Span): MappedPart {
   return { text, span };
 }
 
@@ -21,8 +22,23 @@ export function mapped(text: string, span: Span): LinePart {
  * @param segments - The finer mappings of the parts of the fragment.
  * @returns The mapped fragment.
  */
-export function mappedSegments(text: string, span: Span, segments: readonly LineMapping[]): LinePart {
+export function mappedSegments(text: string, span: Span, segments: readonly LineMapping[]): MappedPart {
   return { text, span, segments };
+}
+
+/**
+ * Writes a mapped fragment between parentheses, mapped with it: TypeScript reports some errors on the value it checks from
+ * the parenthesis opening it, as the one of a signal left uncalled.
+ *
+ * @param fragment - The fragment, mapped with the parts of its text.
+ * @returns The fragment between parentheses.
+ */
+export function parenthesized({ text, span, segments }: MappedPart): MappedPart {
+  return {
+    text: `(${text})`,
+    span,
+    segments: segments?.map(({ columnStart, columnEnd, original }) => ({ columnStart: columnStart + 1, columnEnd: columnEnd + 1, original }))
+  };
 }
 
 /**

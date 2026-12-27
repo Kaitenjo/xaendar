@@ -806,6 +806,21 @@ describe('describeDiagnostic()', () => {
     expect(result).toBe('[Ln 1, Col 1] - \'line\' is a template variable, not a signal: remove the parentheses and read it as line, since the variables of a template (@for, @let, parameters of a template) hold their values\n ---> line');
   });
 
+  it('tells to call a signal left uncalled where its value is expected', () => {
+    vi.mocked(resolveTemplateSpan).mockReturnValue({ start: 0, end: 4 } as unknown as Span);
+    const file = createSourceFile('shim.ts', '(root.line) satisfies number;', ScriptTarget.ESNext, true);
+    const diagnostic = {
+      code: 1360,
+      messageText: 'Type \'Signal_2<number>\' does not satisfy the expected type \'number\'.',
+      file,
+      start: 0,
+      length: 11,
+      relatedInformation: [{ code: 6212, messageText: 'Did you mean to call this expression?', file, start: 0, length: 11 }]
+    } as unknown as Diagnostic;
+
+    expect(describeDiagnostic(templateSource, diagnostic, 0, typeCheck)).toBe('[Ln 1, Col 1] - \'line\' is a signal or a function, not the value expected here: call it to read its value, line().\n ---> line');
+  });
+
   it('names the values the cases of a @switch ending with @default never; leave uncovered', () => {
     vi.mocked(resolveTemplateSpan).mockReturnValue({ start: 0, end: 4 } as unknown as Span);
     const diagnostic = {

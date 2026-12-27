@@ -1,8 +1,6 @@
-import type { Span } from '../../types/span.type.js';
-import type { LineMapping } from './line-mapping.type.js';
+import type { MappedPart } from './mapped-part.type.js';
 
 /**
- * A fragment of a line: a static string, or a text mapped onto the span of the template it comes from,
- * optionally together with finer mappings of its parts.
+ * A fragment of a line: a static string, or a text mapped onto the template.
  */
-export type LinePart = string | { text: string; span: Span; segments?: readonly LineMapping[] };
+export type LinePart = string | MappedPart;

@@ -1,0 +1,12 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "build-tools",
+    "language-core",
+    "vscode-client",
+    "claude-plugin"
+  ],
+  "en": "A signal given without its call to an input, to a style property, to a `@for` or to an argument (`items=\"{ users }\"`) is told as such by the build and the editor: the message says to write `users()`, instead of naming the types of the signals, and the editor underlines the signal, not the name of the tag.",
+  "it": "Un signal dato senza chiamarlo a un input, a una proprietà di stile, a un `@for` o a un argomento (`items=\"{ users }\"`) è segnalato come tale dalla build e dall’editor: il messaggio dice di scrivere `users()`, invece di nominare i tipi dei signal, e l’editor sottolinea il signal, non il nome del tag."
+}

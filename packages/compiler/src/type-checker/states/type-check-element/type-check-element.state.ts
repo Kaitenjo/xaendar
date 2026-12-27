@@ -37,7 +37,7 @@ import type { NativeEvents } from '../../types/native-events.type';
 import { ProcessNode } from '../../types/type-checker-process-node.type';
 import { castExpression } from '../../utils/cast/cast.utils';
 import { typeCheckExhaustiveDefault, typeCheckSwitchHeader } from '../../utils/exhaustive-switch/exhaustive-switch.utils';
-import { indentLines, line, mapped, mappedSegments, plain } from '../../utils/line-builder/line-builder.utils';
+import { indentLines, line, mapped, mappedSegments, parenthesized, plain } from '../../utils/line-builder/line-builder.utils';
 import { mappedCaseValue, mappedExpression, mappedInterpolation, mappedRenderedValue } from '../../utils/mapped-expression/mapped-expression.utils';
 import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
 import { getInstantiationSuffix, INSTANCE, typeCheckScope } from '../../utils/scope/scope.utils';
@@ -726,7 +726,7 @@ function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: strin
     const { value } = attributes[i];
     const property = findInferringProperty(attributes[i], metadata);
     if (property && typeof value === 'object') {
-      addValue(property, '(', mappedInterpolation(value, context), ')');
+      addValue(property, parenthesized(mappedInterpolation(value, context)));
     } else if (property) {
       addValue(property, literals ? toStringLiteral(value as string) : '\'\' as string');
     }
@@ -1001,7 +1001,7 @@ function typeCheckComponentAttributes(attributes: AttributeNode[], metadata: Com
 
       if (typeof value === 'object') {
         // `satisfies` and the type are mapped onto the binding, as TypeScript reports a value that doesn't satisfy the type on `satisfies`
-        lines.push(plain('{'), ...indentLines([line('(', mappedInterpolation(value, context), ') ', mapped(`satisfies ${property.type}`, span), ';')]), plain('}'));
+        lines.push(plain('{'), ...indentLines([line(parenthesized(mappedInterpolation(value, context)), ' ', mapped(`satisfies ${property.type}`, span), ';')]), plain('}'));
       } else {
         // A static value is checked as its literal, so that it fits an input typed by a union of literals
         lines.push(line(mapped(`${toStringLiteral(value)} satisfies ${property.type};`, span)));
@@ -1223,7 +1223,8 @@ function typeCheckStyleBindings(styleBindings: StyleBindingNode[], context: Type
 
   for (let i = 0; i < styleBindings.length; i++) {
     const { value, unit } = styleBindings[i];
-    lines.push(line('(', mappedInterpolation(value, context, unit ? ') satisfies number | null | undefined;' : ') satisfies string | number | null | undefined;')));
+    const checked = parenthesized(mappedInterpolation(value, context));
+    lines.push(line(checked, ' ', mapped(`satisfies ${unit ? 'number' : 'string | number'} | null | undefined;`, checked.span)));
   }
 
   return lines;

@@ -7,6 +7,7 @@ import type { Span } from '../../../types/span.type';
 import type { TypeCheckContext } from '../../models/context/context';
 import type { LineMapping } from '../../types/line-mapping.type';
 import type { LinePart } from '../../types/line-part.type';
+import type { MappedPart } from '../../types/mapped-part.type';
 import type { RenderedValue } from '../../types/rendered-value.type';
 import { castExpression } from '../cast/cast.utils';
 import { mapped, mappedSegments } from '../line-builder/line-builder.utils';
@@ -28,7 +29,7 @@ export const ROOT_OPTIONS: ResolveExpressionOptions = { resolver: 'root', preser
  * @param options - The options of the resolution, reading the members of the component through `root` by default.
  * @returns The mapped fragment.
  */
-export function mappedExpression(expression: Expression, context: TypeCheckContext, span: Span, suffix = '', options = ROOT_OPTIONS): LinePart {
+export function mappedExpression(expression: Expression, context: TypeCheckContext, span: Span, suffix = '', options = ROOT_OPTIONS): MappedPart {
   const segments = new Array<LineMapping>();
   const resolved = resolveMappedExpression(expression, context, options, segments);
   return mappedSegments(`${resolved}${suffix}`, span, segments);
@@ -45,7 +46,7 @@ export function mappedExpression(expression: Expression, context: TypeCheckConte
  * @param suffix - Text following the expression in the fragment, e.g. the `;` closing a statement.
  * @returns The mapped fragment.
  */
-export function mappedInterpolation({ expression, cast, span }: InterpolationNode, context: TypeCheckContext, suffix = ''): LinePart {
+export function mappedInterpolation({ expression, cast, span }: InterpolationNode, context: TypeCheckContext, suffix = ''): MappedPart {
   const segments = new Array<LineMapping>();
   const resolved = resolveMappedExpression(expression, context, ROOT_OPTIONS, segments);
   // The expression of a two-way binding is the call of its target, `count()`, only `count` written in the template
@@ -63,7 +64,7 @@ export function mappedInterpolation({ expression, cast, span }: InterpolationNod
  * @param role - How the template uses the value.
  * @returns The mapped statement.
  */
-export function mappedRenderedValue(interpolation: InterpolationNode, context: TypeCheckContext, role: RenderedValue['role'] = 'text'): LinePart {
+export function mappedRenderedValue(interpolation: InterpolationNode, context: TypeCheckContext, role: RenderedValue['role'] = 'text'): MappedPart {
   context.recordRenderedValue({ start: getTemplateSpan(interpolation.expression)!.start, role });
   return mappedInterpolation(interpolation, context, ';');
 }

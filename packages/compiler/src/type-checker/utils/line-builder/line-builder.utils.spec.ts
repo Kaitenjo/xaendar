@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { indentLines, line, mapped, mappedSegments, plain } from './line-builder.utils';
+import { indentLines, line, mapped, mappedSegments, parenthesized, plain } from './line-builder.utils';
 
 describe('line-builder utils', () => {
   const span = { start: 1, end: 4 };
@@ -36,6 +36,17 @@ describe('line-builder utils', () => {
         { columnStart: 4, columnEnd: 13, original: span },
         { columnStart: 9, columnEnd: 12, original: identifier }
       ]
+    });
+  });
+
+  it('writes a fragment between parentheses, mapped with them', () => {
+    const identifier = { start: 10, end: 13 };
+
+    expect(parenthesized(mapped('abc', span))).toEqual({ text: '(abc)', span });
+    expect(parenthesized(mappedSegments('root.foo', span, [{ columnStart: 5, columnEnd: 8, original: identifier }]))).toEqual({
+      text: '(root.foo)',
+      span,
+      segments: [{ columnStart: 6, columnEnd: 9, original: identifier }]
     });
   });
 
