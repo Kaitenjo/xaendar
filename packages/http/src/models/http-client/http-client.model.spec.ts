@@ -54,8 +54,8 @@ async function clientOf(document: Omit<TestDocument, 'nodeType' | 'parentNode'>,
 /**
  * A page rendered on the server, answering a request with the given headers.
  */
-function pageOf(options: { readonly base?: string, readonly cookie?: string, readonly signal?: AbortSignal, readonly url?: string } = {}): ServerPage {
-  const headers = options.cookie ? { cookie: options.cookie } : undefined;
+function pageOf(options: { readonly base?: string, readonly cookie?: string, readonly language?: string, readonly signal?: AbortSignal, readonly url?: string } = {}): ServerPage {
+  const headers = { ...(options.cookie && { cookie: options.cookie }), ...(options.language && { 'accept-language': options.language }) };
   return { base: options.base ?? '/', signal: options.signal, request: new Request(options.url ?? 'http://10.0.0.5:3000/shop/cart', { headers }) };
 }
 
@@ -256,6 +256,31 @@ describe('HttpClient on the server', () => {
     await proxied.fetch({ url: 'https://cdn.example/orders', credentials: 'include' });
     expect(fetched[2].headers.get('cookie')).toBe('session=abc');
     expect(seen).toEqual([null, null]);
+  });
+
+  it('forwards the languages of the visitor to the origins of the site, unless the request gives one, with the cookies or without', async () => {
+    const client = await clientOf({ [PAGE]: pageOf({ language: 'it-IT,it;q=0.9' }) }, withServerOrigin('http://internal:8080'), withForwardedCookies(['https://api.shop.example']));
+    await client.fetch('api/greeting');
+    await client.fetch({ url: 'api/greeting', credentials: 'omit' });
+    await client.fetch('https://api.shop.example/greeting');
+    await client.fetch({ url: 'api/greeting', headers: { 'Accept-Language': 'fr' } });
+    await client.fetch('https://partner.example/greeting');
+    const signed = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc', language: 'it' }) }, withServerOrigin('http://internal:8080'));
+    await signed.fetch('api/greeting');
+    expect(fetched.map(request => request.headers.get('accept-language'))).toEqual(['it-IT,it;q=0.9', 'it-IT,it;q=0.9', 'it-IT,it;q=0.9', 'fr', null, 'it']);
+    expect(fetched.map(request => request.headers.get('cookie'))).toEqual([null, null, null, null, null, 'session=abc']);
+  });
+
+  it('tells that an answer depending on the language is not transferable when the server did not send the one of the visitor', async () => {
+    answer = () => new Response('{}', { headers: { Vary: 'Accept-Language' } });
+    const client = await clientOf({ [PAGE]: pageOf({ language: 'it' }) }, withServerOrigin('http://internal:8080'));
+    expect(await transferableOf(client, 'api/greeting')).toBe(true);
+    expect(await transferableOf(client, 'https://partner.example/greeting')).toBe(false);
+    expect(await transferableOf(client, { url: 'https://partner.example/greeting', headers: { 'Accept-Language': 'fr' } })).toBe(true);
+    // The browser of a visitor telling none tells none to the API either
+    const silent = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://internal:8080'));
+    expect(await transferableOf(silent, 'api/greeting')).toBe(true);
+    expect(fetched.at(-1)!.headers.get('accept-language')).toBeNull();
   });
 
   it('forwards nothing for a request without cookies, nor for a page without request', async () => {

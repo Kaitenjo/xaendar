@@ -56,7 +56,8 @@ export type Sent = {
  * `Host` the request names elsewhere, which anyone writes (a request without such an origin throws); the `Cookie`
  * header of the request of the page is forwarded to the site (that origin, and `ssr.origin`, the one the browser loads
  * the page from) and, with `credentials: 'include'`, to the ones of `withForwardedCookies` only, as the browser sends
- * its cookies, never another header; the requests are aborted with the page, and once the page is over (the root of
+ * its cookies; the `Accept-Language` of that request to the same origins, whatever the credentials, unless the request
+ * gives one; never another header; the requests are aborted with the page, and once the page is over (the root of
  * its document disposed): their promises then never settle, as nothing is left to read them.
  *
  * @example
@@ -142,15 +143,17 @@ export class HttpClient {
     let url: URL;
     let aborted = signal;
     // On the server: the origin the browser loads the page from, the one relative URLs are resolved against (the same
-    // without withServerOrigin), and the cookie of the page
+    // without withServerOrigin), the cookie and the languages of the visitor of the page
     let loaded: string | undefined;
     let own: string | undefined;
     let cookie: string | null | undefined;
+    let language: string | null | undefined;
     if (SERVER && page) {
       loaded = DEV && (globalThis as Record<symbol, unknown>)[DEV_SERVER] === true ? requestOrigin(page) ?? SITE_ORIGIN : SITE_ORIGIN;
       own = options.origin ?? loaded;
       url = serverUrl(request.url, page, own);
       cookie = page.request?.headers.get('cookie');
+      language = page.request?.headers.get('accept-language');
       const signals = [this._controller!.signal];
       if (signal) {
         signals.push(signal);
@@ -180,10 +183,20 @@ export class HttpClient {
         // N.B. Deliberate: the cookie added to the request reaching fetch, after the interceptors, whose URL decides it:
         // an interceptor sending the request elsewhere (`new Request(other, request)` keeps its headers) would carry it
         const forwarded = !!cookie && !reaching.headers.has('cookie') && forwardsTo(site, origin, credentials, options.cookieOrigins);
-        reached = { credentialed, forwarded, cookies: credentials !== 'omit' && (site || loaded === undefined) };
-        if (forwarded) {
+        const spoken = reaching.headers.has('accept-language');
+        // A visitor sending none (a crawler) sends none with the requests of the page either
+        const follows = !spoken && (site || options.cookieOrigins.includes(origin));
+        reached = { credentialed, forwarded, cookies: credentials !== 'omit' && (site || loaded === undefined), language: spoken ? 'request' : follows ? 'page' : undefined };
+        if (forwarded || follows && language) {
           const headers = new Headers(reaching.headers);
-          headers.set('cookie', cookie!);
+          if (forwarded) {
+            headers.set('cookie', cookie!);
+          }
+
+          if (follows && language) {
+            headers.set('accept-language', language);
+          }
+
           reaching = new Request(reaching, { headers });
         }
       }

@@ -239,8 +239,8 @@ interceptors provided through DI.
   refused at first. `@try` does not catch the errors of resources; without `@error`, `reportError`, as `@defer`.
 - `@xaendar/http` (peers `di` and `reactivity`; `core` at first, before the signals had their own package): `provideHttp(...features)`,
   `withInterceptors([...])` (functions `(request, next, context)`, `context.inject` bound to the document as the
-  guards'), `httpResource(request, options)` giving a `resource`. On the server it forwards the cookies of the request
-  to its own origin only (or an explicit list), resolves relative URLs against the request's origin or `ssr.origin`,
+  guards'), `httpResource(request, options)` giving a `resource`. On the server it forwards the cookies and the language of
+  the request to its own origin only (or an explicit list), resolves relative URLs against the request's origin or `ssr.origin`,
   aborts with the page, and transfers the GET responses keyed by method, URL, credentials and headers, the ones to
   a request carrying the cookies of the page only when no cache may give the page to others.
 
@@ -257,10 +257,11 @@ interceptors provided through DI.
    origin of the request, which its `Host` header names (anyone writes it: the server would call that host with the
    cookies of the user); only the development server, told by its mark on `globalThis` and not by the mode of the build,
    uses the request's. The transfer leaves out a request carrying the cookies of the page when the
-   `Cache-Control` of the page lets a cache share it, an answer saying it depends on the cookies when the server cannot know
-   the visitor's (a prerendered page, a link of another site), one with an `Authorization` or a `Cookie` of its own (an
-   interceptor's too) and one that failed (core's `key` may give `undefined`), and with `parse` transfers
-   only with `transfer: true` (its value may be what JSON cannot carry).
+   `Cache-Control` of the page lets a cache share it, an answer saying it depends on the cookies when the server cannot
+   know the visitor's (a prerendered page, a link of another site) or on a language its request had not, one with an
+   `Authorization` or a `Cookie` of its own (an interceptor's too) and one that failed (core's `key` may give
+   `undefined`), and with `parse` transfers only with `transfer: true` or a `key` (its value may be what JSON cannot
+   carry).
 
 ## 3. Component testing utilities
 

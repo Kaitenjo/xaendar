@@ -13,7 +13,7 @@ function pageOf(request: Record<string, string> | null = {}, headers?: ServerPag
  * A request to the site, as the server sends it for a visitor without cookies.
  */
 function reach(given: Partial<ReachedRequest> = {}): ReachedRequest {
-  return { credentialed: false, forwarded: false, cookies: true, ...given };
+  return { credentialed: false, forwarded: false, cookies: true, language: 'page', ...given };
 }
 
 /**
@@ -56,5 +56,17 @@ describe('isTransferable()', () => {
     for (const site of ['none', 'same-origin', 'same-site']) {
       expect(isTransferable(pageOf({ 'sec-fetch-site': site }), answer({ Vary: 'Cookie' }), reach({ forwarded: true }))).toBe(true);
     }
+  });
+
+  it('refuses an answer depending on the language when the request did not have the one of the visitor', () => {
+    const answers = [answer({ Vary: 'Origin, Accept-Language' }), answer({ Vary: '*' }), answer({ Vary: 'Origin' }), answer()];
+    const transferable = (page: ServerPage, language: ReachedRequest['language']): boolean[] => answers.map(response => isTransferable(page, response, reach({ cookies: false, language })));
+    expect(transferable(pageOf(), 'page')).toEqual([true, true, true, true]);
+    expect(transferable(pageOf(), undefined)).toEqual([false, false, true, true]);
+    // The language of the first visitor, in a page others receive
+    expect(transferable(pageOf({}, { 'cache-control': 'public' }), 'page')).toEqual([false, false, true, true]);
+    // The request gives its own, in the browser as on the server
+    expect(transferable(pageOf(null), 'request')).toEqual([true, true, true, true]);
+    expect(transferable(pageOf(null), undefined)).toEqual([false, false, true, true]);
   });
 });

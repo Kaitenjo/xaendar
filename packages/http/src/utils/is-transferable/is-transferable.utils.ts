@@ -17,6 +17,11 @@ export type ReachedRequest = {
    * Whether the browser sends it the cookies of the site.
    */
   readonly cookies: boolean;
+  /**
+   * The one its languages come from: the `request` itself, whose `Accept-Language` is the same in the browser, or the
+   * `page`, whose visitor's they are; `undefined` when the server does not tell them to its origin.
+   */
+  readonly language: 'request' | 'page' | undefined;
 };
 
 /**
@@ -43,7 +48,13 @@ export function isTransferable(page: ServerPage, response: Response, reached: Re
   // site opened it, which the browser follows without the `SameSite=Strict` cookies it then sends with the requests of
   // the page. An answer that says it depends on them is the one of a guest
   const unknown = shared || page.request!.headers.get('sec-fetch-site') === 'cross-site';
-  return !(unknown && reached.cookies && isPersonal(response));
+  if (unknown && reached.cookies && isPersonal(response)) {
+    return false;
+  }
+
+  // The browser sends every request the languages of its visitor, which the one of the server may not have
+  const spoken = reached.language === 'request' || reached.language === 'page' && !shared;
+  return spoken || !varies(response, 'accept-language');
 }
 
 /**
@@ -75,8 +86,26 @@ function isShared(page: ServerPage): boolean {
  * @param response - The response.
  * @returns `true` when another visitor may get another one.
  */
-function isPersonal({ headers }: Response): boolean {
-  return /(?:^|,)\s*(?:cookie|\*)\s*(?:,|$)/i.test(headers.get('vary') ?? '') || isPrivate(headers.get('cache-control') ?? '');
+function isPersonal(response: Response): boolean {
+  return varies(response, 'cookie') || isPrivate(response.headers.get('cache-control') ?? '');
+}
+
+/**
+ * Tells whether a response says that it depends on a header of its request, `Vary: *` standing for any.
+ *
+ * @param response - The response.
+ * @param header - The name of the header, in lower case.
+ * @returns `true` when another value of the header may get another response.
+ */
+function varies(response: Response, header: string): boolean {
+  for (const name of (response.headers.get('vary') ?? '').split(',')) {
+    const varying = name.trim().toLowerCase();
+    if (varying === header || varying === '*') {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
