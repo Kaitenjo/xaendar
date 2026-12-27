@@ -91,6 +91,11 @@ describe('installPackages()', () => {
 
   it.each([['SIGINT', 130, 0], ['SIGHUP', 129, 0], ['SIGTERM', 143, 1]] as const)('waits for the package manager to end after %s', async (signal, code, sent) => {
     const listeners = process.listenerCount(signal);
+    vi.mocked(spawn).mockImplementation(() => {
+      // Listened to already: the package manager may be interrupted as soon as it starts
+      expect(process.listenerCount(signal)).toBe(listeners + 1);
+      return child as never;
+    });
     const installed = installPackages('npm', root);
     process.emit(signal, signal);
     // The terminal sent the signal to the package manager as well, but for the one another program sends
@@ -99,6 +104,13 @@ describe('installPackages()', () => {
     expect(await installed).toBe(false);
     expect(process.exitCode).toBe(code);
     expect(process.listenerCount(signal)).toBe(listeners);
+  });
+
+  it('gives the exit code of the signal which ended the package manager, told before its own', async () => {
+    const installed = installPackages('npm', root);
+    child.emit('close', null, 'SIGINT');
+    expect(await installed).toBe(false);
+    expect(process.exitCode).toBe(130);
   });
 
   it('installs through the shell of Windows, which has no exec', async () => {

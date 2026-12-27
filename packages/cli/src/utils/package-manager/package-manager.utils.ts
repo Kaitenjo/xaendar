@@ -70,10 +70,7 @@ const INTERRUPTIONS = ['SIGHUP', 'SIGINT', 'SIGTERM'] as const;
  */
 export async function installPackages(manager: PackageManager, dir: string): Promise<boolean> {
   const command = INSTALL_COMMANDS[manager];
-  // Through the shell, as on Windows a package manager is a script the system does not run by itself. The other ones become the package
-  // manager (`exec`): a signal sent to a shell waiting for it would leave it running alone
-  const child = spawn(process.platform === 'win32' ? command : `exec ${command}`, { cwd: dir, shell: true, stdio: 'inherit' });
-  let interruption: typeof INTERRUPTIONS[number] | undefined;
+  let interruption: NodeJS.Signals | undefined;
   const interrupt = (signal: typeof INTERRUPTIONS[number]): void => {
     interruption = signal;
     // The terminal sends the others to the package manager too, which would take a second one as the order to leave its work halfway
@@ -82,12 +79,18 @@ export async function installPackages(manager: PackageManager, dir: string): Pro
     }
   };
 
+  // Before the package manager starts: a signal sent in between would end the command, its files left as it wrote them
   INTERRUPTIONS.forEach(signal => process.on(signal, interrupt));
+  // Through the shell, as on Windows a package manager is a script the system does not run by itself. The other ones become the package
+  // manager (`exec`): a signal sent to a shell waiting for it would leave it running alone
+  const child = spawn(process.platform === 'win32' ? command : `exec ${command}`, { cwd: dir, shell: true, stdio: 'inherit' });
   // A program that cannot be started has no exit code
-  const [status]: (number | null)[] = await once(child, 'close').catch(() => [null]);
+  const [status, endedBy] = await once(child, 'close').catch(() => [null, null]) as [status: number | null, endedBy: NodeJS.Signals | null];
   INTERRUPTIONS.forEach(signal => process.off(signal, interrupt));
-  if (status !== 0 && interruption) {
-    process.exitCode = 128 + constants.signals[interruption];
+  // The end of the package manager can be told before the signal both received
+  const signal = interruption ?? endedBy;
+  if (status !== 0 && signal) {
+    process.exitCode = 128 + constants.signals[signal];
   }
 
   return status === 0;
