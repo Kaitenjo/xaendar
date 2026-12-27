@@ -999,15 +999,14 @@ function visitSites(scope: _Context, sites: readonly BindingSite[], base: number
   for (let i = 0; i < sites.length; i++) {
     const effect = scope[base + sites[i].effect!] as Effect | null | undefined;
     if (effect) {
-      suspending ? effect.suspend() : resumeReporting(effect);
+      visitReporting(effect, suspending);
     }
   }
 }
 
 /**
  * Suspends or resumes a cleanup of a scope (see {@link suspendScope}): the effect of a binding, the scope a cleanup holds,
- * or an object suspending itself, whose error (the `onDisconnect` of a directive) is reported in a microtask, so that
- * the rest of the component is suspended all the same. A function, a listener of a node of the component, stays as it
+ * or an object suspending itself. A function, a listener of a node of the component, stays as it
  * is.
  *
  * @param cleanup - The cleanup.
@@ -1020,28 +1019,26 @@ function visitCleanup(cleanup: Cleanup, suspending: boolean): void {
 
   if ('reads' in cleanup) {
     if (cleanup.effect) {
-      suspending ? cleanup.effect.suspend() : resumeReporting(cleanup.effect);
+      visitReporting(cleanup.effect, suspending);
     }
   } else if ('scope' in cleanup) {
     visitScope(cleanup.scope, suspending);
-  } else if (suspending ? cleanup.suspend : cleanup.resume) {
-    try {
-      suspending ? cleanup.suspend!() : cleanup.resume!();
-    } catch (error) {
-      reportError(error);
-    }
+  } else {
+    visitReporting(cleanup, suspending);
   }
 }
 
 /**
- * Resumes an effect or an object, reporting its error as the one of a run of the queue of the effects, in a microtask,
- * so that the rest of the component resumes all the same.
+ * Suspends or resumes an effect or an object, reporting its error (the `unwatched` callback of a signal, the
+ * `onDisconnect` of a directive) as the one of a run of the queue of the effects, in a microtask, so that the rest of the
+ * component is suspended or resumed all the same.
  *
- * @param resumable - The effect or the object.
+ * @param item - The effect or the object, passed over when it has nothing to do.
+ * @param suspending - `true` to suspend it, `false` to resume it.
  */
-function resumeReporting(resumable: { resume(): void }): void {
+function visitReporting(item: { suspend?(): void; resume?(): void }, suspending: boolean): void {
   try {
-    resumable.resume();
+    suspending ? item.suspend?.() : item.resume?.();
   } catch (error) {
     reportError(error);
   }
@@ -1178,7 +1175,21 @@ export function pushCleanup(scope: _Context, slot: number, cleanup: Cleanup): vo
  */
 function disposeSites(scope: _Context, sites: readonly BindingSite[], base: number): void {
   for (let i = 0; i < sites.length; i++) {
-    (scope[base + sites[i].effect!] as Effect | null | undefined)?.dispose();
+    disposeReporting(scope[base + sites[i].effect!] as Effect | null | undefined);
+  }
+}
+
+/**
+ * Disposes the effect of a binding, reporting its error (the `unwatched` callback of a signal) in a microtask: it stops
+ * neither the other effects from being disposed, nor what comes after them.
+ *
+ * @param effect - The effect, if any.
+ */
+export function disposeReporting(effect: Effect | null | undefined): void {
+  try {
+    effect?.dispose();
+  } catch (error) {
+    reportError(error);
   }
 }
 
@@ -1509,7 +1520,7 @@ function rerunBinding(binding: Binding): void {
     return;
   }
 
-  binding.effect?.dispose();
+  disposeReporting(binding.effect);
   binding.effect = effect;
 }
 
@@ -1539,7 +1550,7 @@ function rerunSite(scope: _Context, site: BindingSite, base: number): void {
     return;
   }
 
-  previous?.dispose();
+  disposeReporting(previous);
   scope[slot] = effect;
 }
 

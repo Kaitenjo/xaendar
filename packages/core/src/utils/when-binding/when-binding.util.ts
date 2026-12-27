@@ -2,7 +2,7 @@ import type { _Effect as Effect } from '@xaendar/reactivity';
 import { _runBinding } from '@xaendar/reactivity';
 import type { Cleanup } from '../../types/cleanup.type';
 import type { _Context } from '../../types/context.type';
-import { addCleanup, removeCleanup } from '../context/context.util';
+import { addCleanup, disposeReporting, removeCleanup } from '../context/context.util';
 
 /**
  * Binds the `when` expression of a block waiting for its triggers (`@defer`, `@hydrate`), as `_bindEffect` binds an
@@ -42,6 +42,6 @@ export function unbindWhen(context: _Context, cleanup: Cleanup | null): void {
   if (cleanup) {
     removeCleanup(context, cleanup);
     // The binding of an expression reading variables holds its effect, which a refresh may have replaced
-    ('reads' in cleanup ? cleanup.effect : cleanup as Effect)?.dispose();
+    disposeReporting('reads' in cleanup ? cleanup.effect : cleanup as Effect);
   }
 }

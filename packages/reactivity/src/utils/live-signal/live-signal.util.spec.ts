@@ -5,7 +5,7 @@ import { effect } from '../../signals/effect/effect';
 import { NODE } from '../../signals/node/node.symbol';
 import { signal } from '../../signals/signal/signal';
 import type { LiveNode } from '../../types/live-node.type';
-import { deliver, liveSignal } from './live-signal.util';
+import { connect, deliver, liveSignal } from './live-signal.util';
 
 loadSignals();
 
@@ -143,5 +143,20 @@ describe('liveSignal', () => {
     const value = liveSignal(() => undefined, () => 1) as unknown as (key: unknown) => unknown;
     expect(value(NODE)).toBeInstanceOf(Signal.State);
     expect([0].map(value)).toEqual([1]);
+  });
+});
+
+describe('connect', () => {
+  it('closes what it opened when the unwatched callback of a signal it read to open it throws', () => {
+    const room = signal('news', { unwatched: () => { throw new Error('closing'); } });
+    let opened: AbortSignal | undefined;
+    const close = connect({} as LiveNode, abortSignal => {
+      room();
+      opened = abortSignal;
+    });
+
+    expect(close).toThrow('closing');
+
+    expect(opened!.aborted).toBe(true);
   });
 });

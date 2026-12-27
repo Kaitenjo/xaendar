@@ -4,9 +4,9 @@ import { DIRTY } from '../../costants/computed-flags.constant';
 import type { SignalOptions } from '../../types/signal-options.type';
 import type { StateOptions } from '../../types/state-options.type';
 import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
-import { forEachSettled } from '../../utils/for-each-settled/for-each-settled';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { ADD_SINK, ADD_SOURCE, CHANGED_SINCE, GET_SINKS, HAS_SINKS, NOTIFY, REMOVE_SINK, SET_STATE } from '../../utils/internal-methods/internal-methods';
+import { walk } from '../../utils/walk/walk';
 import { UNWATCHED, WATCHED } from '../../utils/watched-symbols/watched-symbols';
 import { Computed } from '../computed/computed';
 import { Watcher } from '../watcher/watcher';
@@ -176,7 +176,7 @@ export class State<T = any> {
       this.#value = newValue;
       this.#changedAt = ++GLOBAL_STATE.version;
       // A Watcher whose notify throws does not keep the next sinks from being told: its exception is thrown afterwards
-      forEachSettled(this.#sinks, markSinkDirty, undefined);
+      walk(this.#sinks, markSinkDirty, this);
     }
   }
 
@@ -215,15 +215,15 @@ export class State<T = any> {
   /**
    * Removes a sink from the internal sinks set.
    *
-   * Called by `Watcher.prototype.unwatch` when tearing down the live
-   * dependency chain. If the sinks set becomes empty after removal, the
-   * caller is responsible for propagating the removal up through this
-   * Signal's sources. A node that is not a sink changes nothing: `unwatched` runs once.
+   * Called by `Watcher.prototype.unwatch` and by the evaluation of a
+   * `Computed` when tearing down the live dependency chain. A node that is
+   * not a sink changes nothing: `unwatched` runs once.
    *
    * @param sink - The dependent node to remove.
+   * @returns `undefined`: it has no source to leave in turn (see `walk`), as a `Computed` does.
    * @internal
    */
-  public [REMOVE_SINK](sink: Computed | Watcher): void {
+  public [REMOVE_SINK](sink: Computed | Watcher): undefined {
     if (!smallSetHas(this.#sinks, sink)) {
       return;
     }
@@ -253,6 +253,6 @@ export class State<T = any> {
  *
  * @param sink - The sink.
  */
-function markSinkDirty(sink: Computed<unknown> | Watcher): void {
+function markSinkDirty(sink: Computed<unknown> | Watcher): undefined {
   sink instanceof Computed ? sink[SET_STATE](DIRTY) : sink[NOTIFY]();
 }

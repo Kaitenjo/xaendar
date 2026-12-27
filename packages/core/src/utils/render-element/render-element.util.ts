@@ -36,7 +36,7 @@ import type { TextBinding } from '../../types/text-binding.type';
 import { _addAppliedDirective } from '../applied-directives/applied-directives.util';
 import { _prepareAttributes, removeTemplateAttribute, writeTemplateAttribute } from '../attribute-binding/attribute-binding.util';
 import { _setContentTemplates } from '../content-templates/content-templates.util';
-import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, EMPTY_LAYOUT, getNodeStrategy, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode } from '../context/context.util';
+import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, disposeReporting, EMPTY_LAYOUT, getNodeStrategy, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _setElementRef } from '../element-refs/element-refs.util';
 import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-directives/host-directives.util';
@@ -913,7 +913,7 @@ function disposeStructuralRun(this: StructuralDirectiveRun): void {
   const others = element.others as readonly StructuralDirectiveRun[];
   this.evaluation++;
   // No effect when its first evaluation threw
-  (this.effect as Effect | null)?.dispose();
+  disposeReporting(this.effect as Effect | null);
   element.others = others.length === 1 ? null : others.filter(other => other !== this);
   queueStructuralUpdate(element);
 }

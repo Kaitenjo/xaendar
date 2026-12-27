@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHECKED, CLEAN, COMPUTING, DIRTY } from '../../costants/computed-flags.constant';
+import { untrack } from '../../subtle';
 import { setDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { ADD_SINK, ADD_SOURCE, GET_SINKS, GET_SOURCES, GET_STATE, HAS_SINKS, HAS_SOURCES, NOTIFY, REMOVE_SINK, SET_STATE } from '../../utils/internal-methods/internal-methods';
-import { untrack } from '../../subtle';
 import { State } from '../state/state';
 import { Watcher } from '../watcher/watcher';
 import { Computed } from './computed';
@@ -104,6 +104,32 @@ describe('Computed', () => {
 
       expect(notify).toHaveBeenCalledTimes(20000);
       expect(chain.every((total, i) => total.get() === i + 2)).toBe(true);
+    });
+
+    it('is no longer watched, with every Computed of a chain of any length, once the Watchers left', () => {
+      const unwatched = vi.fn();
+      const state = new State(1, { unwatched });
+      const { chain } = makeChain(() => state.get());
+
+      // From the first one, each kept live by the next one, until the last one
+      chain.forEach(total => total[GET_SINKS]().find(sink => sink instanceof Watcher)?.unwatch(total));
+
+      expect(unwatched).toHaveBeenCalledOnce();
+      expect(chain.some(total => total[HAS_SINKS]())).toBe(false);
+    });
+
+    it('is watched through a chain of thousands evaluated one after the other, not watched', () => {
+      const state = new State(1);
+      const chain = new Array<Computed<number>>();
+      for (let i = 0; i < 4000; i++) {
+        const previous = chain[i - 1];
+        chain.push(new Computed(() => (previous ?? state).get() + 1));
+        chain[i].get();
+      }
+
+      new Watcher(vi.fn()).watch(chain[3999]);
+
+      expect(state[HAS_SINKS]()).toBe(true);
     });
 
     it('tells along a chain of any length that nothing changed', () => {
@@ -1046,10 +1072,10 @@ describe('Computed', () => {
     it('removes itself from sources sinks when last sink is removed', () => {
       const state = new State(1);
       const computed = new Computed(() => state.get());
-      const watcher = makeMockWatcher();
-      computed[ADD_SINK](watcher);
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(computed);
       computed.get(); // build sources
-      computed[REMOVE_SINK](watcher);
+      watcher.unwatch(computed);
       expect(state[GET_SINKS]()).not.toContain(computed);
     });
 
@@ -1114,11 +1140,11 @@ describe('Computed', () => {
       const unwatched = vi.fn();
       const state = new State(1, { unwatched });
       const computed = new Computed(() => state.get());
-      const watcher = makeMockWatcher();
-      computed[ADD_SINK](watcher);
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(computed);
       computed.get();
-      computed[REMOVE_SINK](watcher);
-      computed[REMOVE_SINK](watcher);
+      watcher.unwatch(computed);
+      expect(computed[REMOVE_SINK](watcher)).toBeUndefined();
       expect(unwatched).toHaveBeenCalledOnce();
     });
   });

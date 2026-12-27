@@ -74,6 +74,7 @@ const { _removeStyling, _setExpressionStyling, _setStyling } = await import('../
 const { _getAppliedDirectives } = await import('../applied-directives/applied-directives.util');
 const { _getElementRef, _queryElementRef } = await import('../element-refs/element-refs.util');
 const { _hasAttributeState } = await import('../attribute-state/attribute-state.util');
+const { getContentTemplate } = await import('../content-templates/content-templates.util');
 const { _bindHostAttributes } = await import('../host-bindings/host-bindings.util');
 const { onLeave } = await import('../on-leave/on-leave.util');
 
@@ -207,7 +208,7 @@ class AsyncVisibleDirective extends VisibleDirective {
  * Structural directive rendering the element while a signal of its class, which it reads itself, is positive.
  */
 class GateDirective extends StructuralDirective {
-  public static readonly source = signal(1);
+  public static source = signal(1);
   public static readonly evaluations = vi.fn();
 
   public shouldRender(): boolean {
@@ -645,6 +646,16 @@ describe('_renderElement', () => {
 
     expect(element.tagName).toBe('DIV');
     expect(element.parentNode).toBe(parent);
+  });
+
+  it('gives the element the templates passed to it as content', () => {
+    const parent = document.createElement('div');
+    const context = createRoot();
+    const template = { render: () => context, parameters: [] };
+
+    _renderElement(parent, context, null, { tagName: 'x-list', templates: [{ name: 'row', template }] });
+
+    expect(getContentTemplate(parent.firstChild!, 'row')).toEqual({ template, context });
   });
 
   it('creates a standard <template> holding its static content, which the code using it clones', () => {
@@ -2340,6 +2351,36 @@ describe('_renderElement', () => {
         enabled.set(true);
         await settle();
         expect(target(parent)).toBeNull();
+      });
+
+      it('creates the element when the structural directive returning false is destroyed, though the unwatched callback of a signal it read throws', async () => {
+        const enabled = signal(true);
+        const { source } = GateDirective;
+        GateDirective.source = signal(0, { unwatched: () => { throw new Error('closing'); } });
+        const parent = document.createElement('section');
+        renderStructural(parent, createRoot(), {
+          structuralConditionalBindings: [{
+            branches: [{ condition: () => enabled(), structuralDirectives: [structural('gate')] }]
+          }]
+        });
+        expect(target(parent)).toBeNull();
+        const errors = new Array<unknown>();
+        const queue = queueMicrotask;
+        const spy = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+          try {
+            task();
+          } catch (error) {
+            errors.push(error);
+          }
+        }));
+
+        enabled.set(false);
+        await settle();
+        spy.mockRestore();
+        GateDirective.source = source;
+
+        expect(target(parent)).not.toBeNull();
+        expect(errors).toEqual([new Error('closing')]);
       });
 
       it('takes off the element a structural directive whose first evaluation threw once its branch is no longer selected', async () => {

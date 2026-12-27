@@ -1373,6 +1373,41 @@ describe('suspendScope and resumeScope', () => {
     clearInline(scope, branch, true, null);
   });
 
+  it('reports the error of an unwatched callback as it suspends, runs bindings again or clears, the other effects going on', () => {
+    const tasks = new Array<() => void>();
+    const makeScope = () => {
+      const failing = () => new Signal.State(0, { unwatched: () => { throw new Error('closing'); } });
+      const signals = [failing(), failing(), new Signal.State(0)];
+      const reading = { signals };
+      const sites = signals.map((_, i): BindingSite => ({ update: () => reading.signals[i]?.get(), effect: i, reads: [0] }));
+      const scope = _scope(null, { size: HEADER + 4, nodes: HEADER + 1, variables: ['row'], sites, bindings: HEADER + 1 });
+      sites.forEach(site => _bindSite(scope, site, null));
+      const own = failing();
+      _bindEffect(scope, () => reading.signals.length && own.get(), null, undefined, undefined, [0]);
+      const isWatched = () => [...signals, own].some(signal => Signal.subtle.hasSinks(signal));
+      return { reading, scope, isWatched };
+    };
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => { tasks.push(task); });
+
+    try {
+      const runAgain = (scope: _Context) => {
+        refresh(scope, [0]);
+        // The bindings read no signal any longer: they have no effect to suspend
+        suspendScope(scope);
+      };
+      for (const leave of [suspendScope, clear, runAgain]) {
+        const { reading, scope, isWatched } = makeScope();
+        expect(isWatched()).toBe(true);
+        reading.signals = [];
+        leave(scope);
+        expect(isWatched()).toBe(false);
+        expect(tasks.splice(0).map(task => expect(task).toThrow('closing'))).toHaveLength(3);
+      }
+    } finally {
+      queue.mockRestore();
+    }
+  });
+
   it('reports the error of an effect or of an object resuming, and of an object suspending, the others going on', async () => {
     const signal = new Signal.State(0);
     const runs = new Array<number>();

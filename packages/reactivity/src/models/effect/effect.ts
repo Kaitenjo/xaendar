@@ -178,7 +178,16 @@ function defineEffectClass() {
       }
 
       const watcher = this._watcher = createEffectWatcher(order);
-      watcher.watch(this);
+      try {
+        watcher.watch(this);
+      } catch (error) {
+        // The `watched` callback of a signal threw: the effect is watched all the same, and its run is not undone. The
+        // error is reported in a microtask, as the one of an effect run by the queue
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+
       try {
         // Returns at once when the effect is clean
         this.get();
@@ -216,7 +225,8 @@ function defineEffectClass() {
      * never runs again, also when a run was already queued. An effect already disposed is left as it is, `onCleanup`
      * included, as a disposer called twice (a cleanup and the code of the application) expects.
      *
-     * @throws The exception thrown by `onCleanup`: the effect is disposed all the same.
+     * @throws The exception thrown by `onCleanup`, or by the `unwatched` callback of a signal it read: the effect is
+     *   disposed all the same.
      */
     public dispose(): void {
       const watcher = this._watcher;
@@ -247,6 +257,8 @@ function defineEffectClass() {
      *
      * N.B. Deliberate, to save memory: the effect keeps no flag, a suspended one being the one keeping its watcher
      * without being watched, which the signal tells (`hasSinks`): nothing else reads an effect. Do not add a field.
+     *
+     * @throws The exception thrown by the `unwatched` callback of a signal it read: the effect is suspended all the same.
      */
     public suspend(): void {
       if (this._watcher && Signal.subtle.hasSinks(this)) {
@@ -259,7 +271,8 @@ function defineEffectClass() {
      * that the callback runs at once, untracked by a computation running around it, when a signal it read changed while
      * it was suspended, and only then. An effect disposed or watched already is left as it is.
      *
-     * @throws The exception thrown by the run: the effect stays watched, as one whose run throws in the queue does.
+     * @throws The exception thrown by the run, or by the `watched` callback of a signal it reads: the effect stays
+     *   watched, as one whose run throws in the queue does.
      */
     public resume(): void {
       const watcher = this._watcher;
@@ -267,8 +280,12 @@ function defineEffectClass() {
         return;
       }
 
-      watcher.watch(this);
-      Signal.subtle.currentComputed() ? Signal.subtle.untrack(() => this.get()) : this.get();
+      try {
+        watcher.watch(this);
+      } finally {
+        // Watched all the same when a `watched` callback throws: it shows the changes made while it was suspended
+        Signal.subtle.currentComputed() ? Signal.subtle.untrack(() => this.get()) : this.get();
+      }
     }
   };
 }

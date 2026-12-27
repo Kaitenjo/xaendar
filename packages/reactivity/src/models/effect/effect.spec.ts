@@ -461,6 +461,48 @@ describe('createEffect', () => {
       effect.dispose();
     });
 
+    it('shows what changed meanwhile and stays watched when the watched callback of a signal throws as it resumes', async () => {
+      let fails = false;
+      const prices = new Signal.State(0, {
+        watched: () => {
+          if (fails) {
+            throw new Error('opening');
+          }
+        }
+      });
+      const news = new Signal.State(0);
+      let shown = 0;
+      const effect = createEffect(() => { shown = prices.get() + news.get(); });
+      effect.suspend();
+      news.set(5);
+      fails = true;
+
+      expect(() => effect.resume()).toThrow('opening');
+      expect(shown).toBe(5);
+      news.set(7);
+      await flush();
+      expect(shown).toBe(7);
+      effect.dispose();
+    });
+
+    it('is watched all the same, the error reported, when the watched callback of a signal its first run read throws', async () => {
+      const prices = new Signal.State(1, { watched: () => { throw new Error('opening'); } });
+      const news = new Signal.State(1);
+      const tasks = new Array<() => void>();
+      const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => { tasks.push(task); });
+      let shown = 0;
+      const effect = _runBinding(() => { shown = prices.get() + news.get(); }, undefined);
+      queue.mockRestore();
+
+      expect(shown).toBe(2);
+      expect(tasks.map(task => expect(task).toThrow('opening'))).toHaveLength(1);
+      prices.set(3);
+      news.set(4);
+      await flush();
+      expect(shown).toBe(7);
+      effect!.dispose();
+    });
+
     it('suspends and resumes the effect of a binding', async () => {
       const state = new Signal.State(0);
       const callback = vi.fn(() => state.get());

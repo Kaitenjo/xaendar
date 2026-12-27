@@ -3705,7 +3705,7 @@
         },
         "watchedAndUnwatched": {
           "title": "watched e unwatched",
-          "p1": "<code>watched</code> viene eseguita quando il signal acquisisce il primo dipendente attivo — un effetto o un binding del template, direttamente o tramite signal derivati. <code>unwatched</code> viene eseguita quando perde l’ultimo. Sono il posto giusto per avviare e fermare ciò che alimenta il signal: un timer, una sottoscrizione, un listener.",
+          "p1": "<code>watched</code> viene eseguita quando il signal acquisisce il primo dipendente attivo — un effetto o un binding del template, direttamente o tramite signal derivati. <code>unwatched</code> viene eseguita quando perde l’ultimo. Sono il posto giusto per avviare e fermare ciò che alimenta il signal: un timer, una sottoscrizione, un listener. Un errore lanciato da una delle due non ferma né il componente né le callback degli altri signal: viene segnalato come errore non gestito. Solo un <code>effect()</code>, o un binding eseguito di nuovo, che comincia a leggere il signal riceve l’errore dalla lettura.",
           "example1": "Un orologio che avanza solo quando è visibile"
         },
         "edgeCases": {
@@ -7097,6 +7097,10 @@
     "Cannot unwatch a signal that is not being watched": {
       "cause": "Watcher.unwatch chiamato con un signal che il watcher non osserva, come uno già rimosso.",
       "fix": "Rimuovi solo i signal che il watcher osserva: Signal.subtle.introspectSources(watcher) li elenca."
+    },
+    "Cannot watch something that is not a signal": {
+      "cause": "Watcher.watch chiamato con qualcosa che non è né un Signal.State né un Signal.Computed, come la funzione restituita da signal() o computed().",
+      "fix": "Passa i signal della proposta, oppure osserva ciò che restituiscono signal() e computed() con watch() o effect() di @xaendar/reactivity."
     },
     "Tag <Widget> is not a valid custom element name. Custom element names must: …": {
       "cause": "Un nome di componente, o un nome di progetto seguito da -root, che non è un nome valido per un custom element.",

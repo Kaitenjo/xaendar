@@ -10,7 +10,7 @@ import type { RenderTemplateConfig } from '../../types/render-template-config.ty
 import type { RenderTemplateRefConfig } from '../../types/render-template-ref-config.type';
 import type { _Template } from '../../types/template.type';
 import { openBlock, takeOpenedBlock } from '../branch/branch.util';
-import { _declare, blockParent, clear, containerSlot, endBlockRender, getNodeStrategy, holdInstance, refresh, startBlockRender, update } from '../context/context.util';
+import { _declare, blockParent, clear, containerSlot, disposeReporting, endBlockRender, getNodeStrategy, holdInstance, refresh, startBlockRender, update } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _let } from '../let/let.util';
 
@@ -437,7 +437,7 @@ function writeParameter(instance: _Context, site: LetBinding, slot: number, valu
   const effect = instance[slot] as Effect | null | undefined;
   if (value !== undefined) {
     if (effect !== undefined) {
-      effect?.dispose();
+      disposeReporting(effect);
       instance[slot] = undefined;
     }
 

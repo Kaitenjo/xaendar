@@ -3705,7 +3705,7 @@
         },
         "watchedAndUnwatched": {
           "title": "watched and unwatched",
-          "p1": "<code>watched</code> runs when the signal gains its first live dependent — an effect or a template binding, directly or through computed signals. <code>unwatched</code> runs when it loses the last one. They are the place to start and stop whatever feeds the signal: a timer, a subscription, an event listener.",
+          "p1": "<code>watched</code> runs when the signal gains its first live dependent — an effect or a template binding, directly or through computed signals. <code>unwatched</code> runs when it loses the last one. They are the place to start and stop whatever feeds the signal: a timer, a subscription, an event listener. An error one of them throws stops neither the component nor the callbacks of the other signals: it is reported as an uncaught error. Only an <code>effect()</code>, or a binding running again, that starts reading the signal gets the error from the read.",
           "example1": "A clock that only ticks while it is displayed"
         },
         "edgeCases": {
@@ -7097,6 +7097,10 @@
     "Cannot unwatch a signal that is not being watched": {
       "cause": "Watcher.unwatch called with a signal the watcher does not watch, as one already unwatched.",
       "fix": "Unwatch only the signals the watcher watches: Signal.subtle.introspectSources(watcher) lists them."
+    },
+    "Cannot watch something that is not a signal": {
+      "cause": "Watcher.watch called with something that is neither a Signal.State nor a Signal.Computed, such as the function signal() or computed() returns.",
+      "fix": "Pass the signals of the proposal, or watch what signal() and computed() return with watch() or effect() of @xaendar/reactivity."
     },
     "Tag <Widget> is not a valid custom element name. Custom element names must: …": {
       "cause": "A component name, or a project name followed by -root, that is not a valid custom element name.",

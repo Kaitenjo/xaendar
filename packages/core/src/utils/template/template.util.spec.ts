@@ -524,6 +524,31 @@ describe('_renderTemplate of a template with a default value', () => {
     expect(parent.textContent).toBe('default. 1');
   });
 
+  it('takes the value of the argument when the unwatched callback of a signal its default value read throws, reporting the error', async () => {
+    const label = signal<string | undefined>(undefined);
+    const suffix = signal('!', { unwatched: () => { throw new Error('closing'); } });
+    const { template } = createDefaultedTemplate(() => `default${suffix()}`);
+    const parent = document.createElement('div');
+    _renderTemplate(parent, _scope(null, HOLDER), null, { template, args: () => [label(), 1] });
+    const schedule = queueMicrotask;
+    const errors = new Array<unknown>();
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => schedule(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+
+    label.set('b');
+    await flush();
+    await flush();
+    queue.mockRestore();
+
+    expect(parent.textContent).toBe('b 1');
+    expect(errors).toEqual([new Error('closing')]);
+  });
+
   it('keeps the default value running while the argument stays undefined, an argument after it changing', async () => {
     const count = signal(1);
     const { template, value } = createDefaultedTemplate(() => 'default');

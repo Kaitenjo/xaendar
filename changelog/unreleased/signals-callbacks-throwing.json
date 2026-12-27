@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals",
+    "reactivity",
+    "core"
+  ],
+  "en": "An error thrown by the `watched` or `unwatched` callback of a signal stops neither the callbacks of the other signals nor the component reading it, rendered, put back in the page and removed all the same: it left the other connections open, the component in memory, or a binding no longer updated.",
+  "it": "Un errore lanciato dalla callback `watched` o `unwatched` di un signal non ferma né le callback degli altri signal né il componente che lo legge, mostrato, rimesso nella pagina e tolto comunque: lasciava aperte le altre connessioni, il componente in memoria o un binding non più aggiornato."
+}

@@ -5,6 +5,7 @@ import { WatcherState } from '../../types/watcher-state.type';
 import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { ADD_SINK, GET_SOURCES, GET_STATE, HAS_SOURCES, NOTIFY, REMOVE_SINK, SET_STATE } from '../../utils/internal-methods/internal-methods';
+import { walk } from '../../utils/walk/walk';
 import { Computed } from '../computed/computed';
 import { State } from '../state/state';
 
@@ -125,6 +126,8 @@ export class Watcher {
    *
    * @param signals - The `State` and `Computed` signals to start watching, none to only re-arm the Watcher.
    * @throws If `frozen` is `true` at the time of the call.
+   * @throws If one of them is not a Signal: none is watched.
+   * @throws The first exception a `watched` callback threw: every Signal is watched all the same, and the Watcher armed.
    *
    * @see Signal algorithms — 'Method: Signal.subtle.Watcher.prototype.watch(...signals)'
    */
@@ -133,18 +136,32 @@ export class Watcher {
       throw new Error('Cannot watch signals while frozen');
     }
 
+    // Before any of them is watched: an error leaves the Watcher as it was
     for (let i = 0; i < signals.length; i++) {
-      const signal = signals[i];
-      // Watched already: the call only re-arms the Watcher for it, as in the proposal
-      if (smallSetHas(this.#signals, signal)) {
-        continue;
+      if (!(signals[i] instanceof State || signals[i] instanceof Computed)) {
+        throw new TypeError('Cannot watch something that is not a signal');
       }
-
-      this.#signals = addToSmallSet(this.#signals, signal);
-      signal[ADD_SINK](this);
     }
 
-    this[SET_STATE]('watching');
+    try {
+      walk(signals, Watcher.#watchSignal, this);
+    } finally {
+      this.#state = 'watching';
+    }
+  }
+
+  /**
+   * Watches a Signal, passing over one watched already, as the proposal does: the call only re-arms the Watcher for it.
+   *
+   * @param signal - The Signal.
+   * @param owner - The Watcher.
+   */
+  static #watchSignal(signal: State<unknown> | Computed<unknown>, owner: object): undefined {
+    const watcher = owner as Watcher;
+    if (!smallSetHas(watcher.#signals, signal)) {
+      watcher.#signals = addToSmallSet(watcher.#signals, signal);
+      signal[ADD_SINK](watcher);
+    }
   }
 
   /**
@@ -163,7 +180,8 @@ export class Watcher {
    *
    * @param signals - One or more `State` signals to stop watching.
    * @throws If `frozen` is `true` at the time of the call.
-   * @throws If any of the given Signals is not currently being watched.
+   * @throws If any of the given Signals is not currently being watched: none is left.
+   * @throws The first exception an `unwatched` callback threw: every Signal is left all the same.
    *
    * @see Signal algorithms — 'Method: Signal.subtle.Watcher.prototype.unwatch(...signals)'
    */
@@ -172,19 +190,22 @@ export class Watcher {
       throw new Error('Cannot unwatch signals while frozen');
     }
 
+    // Before any of them is left: an error leaves the Watcher as it was
     for (let i = 0; i < signals.length; i++) {
-      const signal = signals[i];
-      if (!smallSetHas(this.#signals, signal)) {
+      if (!smallSetHas(this.#signals, signals[i])) {
         throw new Error('Cannot unwatch a signal that is not being watched');
       }
+    }
 
-      this.#signals = deleteFromSmallSet(this.#signals, signal);
-      signal[REMOVE_SINK](this);
+    for (let i = 0; i < signals.length; i++) {
+      this.#signals = deleteFromSmallSet(this.#signals, signals[i]);
     }
 
     if (!smallSetSize(this.#signals)) {
-      this[SET_STATE]('waiting')
+      this[SET_STATE]('waiting');
     }
+
+    walk(signals, unlinkSource, this);
   }
 
   /**
@@ -265,6 +286,17 @@ function collectPending(signal: State<unknown> | Computed<unknown>, pending: Com
       pending.push(signal);
     }
   }
+}
+
+/**
+ * Removes a sink from a source: the Watcher from a Signal it watched, or a Computed no longer live from one it reads.
+ *
+ * @param source - The source.
+ * @param sink - The sink.
+ * @returns The sources the source is to leave in turn (see `walk`), `undefined` when none is to be.
+ */
+function unlinkSource(source: State | Computed, sink: object): SmallSet<State | Computed> | undefined {
+  return source[REMOVE_SINK](sink as Computed | Watcher);
 }
 
 /**

@@ -90,6 +90,19 @@ describe('unbindWhen', () => {
     expect(context[CLEANUP]).toBeNull();
   });
 
+  it('reports the error of the unwatched callback of a signal the expression read, the block that fired going on', () => {
+    const context = _scope(null, EMPTY_LAYOUT);
+    const ready = signal(true, { unwatched: () => { throw new Error('closing'); } });
+    const cleanup = bindWhen(context, () => { ready(); }, {}, undefined);
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockReturnValue();
+
+    unbindWhen(context, cleanup);
+    const [[report]] = queue.mock.calls;
+    queue.mockRestore();
+
+    expect(report).toThrow('closing');
+  });
+
   it('does nothing for an expression the context holds nothing for', () => {
     const context = _scope(null, EMPTY_LAYOUT);
 

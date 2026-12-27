@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
-import { GET_SINKS, GET_SOURCES, GET_STATE, HAS_SOURCES, NOTIFY, SET_STATE } from '../../utils/internal-methods/internal-methods';
+import { GET_SINKS, GET_SOURCES, GET_STATE, HAS_SINKS, HAS_SOURCES, NOTIFY, SET_STATE } from '../../utils/internal-methods/internal-methods';
 import { Computed } from '../computed/computed';
 import { State } from '../state/state';
 import { Watcher } from './watcher';
@@ -97,6 +97,94 @@ describe('Watcher', () => {
       expect(notify).toHaveBeenCalledTimes(2);
       watcher.unwatch(first);
       expect(watcher[GET_SOURCES]()).toEqual([second]);
+    });
+  });
+
+  describe('callbacks throwing', () => {
+    /**
+     * Three States whose callbacks record what is open, the ones named in `failing` throwing.
+     */
+    const makeConnections = () => {
+      const open = new Set<string>();
+      const failing = new Set<string>();
+      const states = ['prices', 'news', 'chat'].map(name => new State(0, {
+        watched: () => {
+          if (failing.has(name)) {
+            throw new Error(`opening ${name}`);
+          }
+
+          open.add(name);
+        },
+        unwatched: () => {
+          if (failing.has(name)) {
+            throw new Error(`closing ${name}`);
+          }
+
+          open.delete(name);
+        }
+      }));
+
+      return { open, failing, states };
+    };
+
+    it('leaves every signal though an unwatched callback throws, then throws the first exception', () => {
+      const { open, failing, states } = makeConnections();
+      const total = new Computed(() => states.reduce((sum, state) => sum + state.get(), 0));
+      const outer = new Computed(() => total.get());
+      const watcher = new Watcher(vi.fn());
+      watcher.watch(outer);
+      outer.get();
+      expect([...open]).toEqual(['prices', 'news', 'chat']);
+
+      failing.add('prices').add('chat');
+      expect(() => watcher.unwatch(outer)).toThrow('closing prices');
+
+      expect([...open]).toEqual(['prices', 'chat']);
+      expect(states.some(state => state[HAS_SINKS]())).toBe(false);
+      expect(watcher[GET_STATE]()).toBe('waiting');
+
+      failing.clear();
+      watcher.watch(...states);
+      failing.add('prices');
+      expect(() => watcher.unwatch(...states)).toThrow('closing prices');
+      expect(watcher[HAS_SOURCES]()).toBe(false);
+      expect([...open]).toEqual(['prices']);
+    });
+
+    it('watches every signal and is armed though a watched callback throws, then throws the first exception', () => {
+      const { open, failing, states } = makeConnections();
+      const notify = vi.fn();
+      const watcher = new Watcher(notify);
+      const total = new Computed(() => states.reduce((sum, state) => sum + state.get(), 0));
+      const other = new State(0);
+      total.get();
+
+      failing.add('prices').add('chat');
+      expect(() => watcher.watch(total, other)).toThrow('opening prices');
+
+      expect([...open]).toEqual(['news']);
+      states[2].set(5);
+      expect(notify).toHaveBeenCalledOnce();
+      expect(total.get()).toBe(5);
+      watcher.watch();
+      other.set(1);
+      expect(notify).toHaveBeenCalledTimes(2);
+    });
+
+    it('watches or leaves no signal when one cannot be', () => {
+      const state = new State(0);
+      const notify = vi.fn();
+      const watcher = new Watcher(notify);
+      const notSignal = (() => 1) as unknown as State;
+      watcher.watch(state);
+      state.set(1);
+
+      const other = new State(0);
+      expect(() => watcher.watch(other, notSignal)).toThrow('Cannot watch something that is not a signal');
+      expect(other[HAS_SINKS]()).toBe(false);
+      expect(watcher[GET_STATE]()).toBe('waiting');
+      expect(() => watcher.unwatch(state, other)).toThrow('Cannot unwatch');
+      expect(watcher[GET_SOURCES]()).toEqual([state]);
     });
   });
 

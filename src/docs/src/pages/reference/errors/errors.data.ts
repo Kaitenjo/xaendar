@@ -1389,6 +1389,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'signals/effects'
   },
   {
+    phase: 'Signals',
+    message: 'Cannot watch something that is not a signal',
+    page: 'signals/effects'
+  },
+  {
     phase: 'CLI',
     message: 'Tag <Widget> is not a valid custom element name. Custom element names must: …',
     page: 'tools/cli'

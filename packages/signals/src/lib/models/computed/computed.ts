@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { addToSmallSet, deleteFromSmallSet, emptySmallSet, findInSmallSet, forEachInSmallSet, smallSetHas, smallSetSize, smallSetToArray, type SmallSet } from '@xaendar/common';
+import { addToSmallSet, deleteFromSmallSet, emptySmallSet, findInSmallSet, smallSetHas, smallSetSize, smallSetToArray, type SmallSet } from '@xaendar/common';
 import { ARMED, CHANGED_WHILE_COMPUTING, CHECKED, CHECKING, CLEAN, COMPUTING, DIRTY, EVALUATED, FAILED, INCOMPLETE, LINKING, ONE_READ, READ_SHIFT, SAME_SOURCES, STATE_BITS } from '../../costants/computed-flags.constant';
 import { ComparedCallback } from '../../types/compared-callback.type';
 import { ComputedState } from '../../types/computed-state.type';
 import { SignalOptions } from '../../types/signal-options.type';
 import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
-import { forEachSettled } from '../../utils/for-each-settled/for-each-settled';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { ADD_SINK, ADD_SOURCE, CHANGED_SINCE, GET_SINKS, GET_SOURCES, GET_STATE, HAS_SINKS, HAS_SOURCES, NOTIFY, REMOVE_SINK, SET_STATE } from '../../utils/internal-methods/internal-methods';
 import { walk } from '../../utils/walk/walk';
@@ -446,7 +445,7 @@ export class Computed<T = any> {
     }
 
     if (Computed.#markStale(this, newState)) {
-      walk(this.#sinks, Computed.#tellSink);
+      walk(this.#sinks, Computed.#tellSink, this);
     }
   }
 
@@ -499,6 +498,8 @@ export class Computed<T = any> {
    * @internal
    */
   public [ADD_SINK](sink: Computed<unknown> | Watcher) {
+    let failed = false;
+    let error: unknown;
     if (smallSetSize(this.#sinks) === 0 && !(this.#flags & LINKING)) {
       // Without sinks it missed the changes of its sources: a State changed since its last evaluation may have made it
       // stale, ~checked~ already when its last sink left or not, which its sources tell once they are live too
@@ -510,20 +511,32 @@ export class Computed<T = any> {
 
       // Watched by its own callback, it is a sink of the sources read until now, then of the next ones as it reads them
       Computed.#keepSourcesRead(this);
-      try {
-        this.#flags |= LINKING;
-        forEachInSmallSet(this.#sources, Computed.#linkSource, this);
-      } finally {
-        this.#flags &= ~LINKING;
+      const sources = smallSetToArray(this.#sources);
+      this.#flags |= LINKING;
+      /*
+        N.B. Deliberate: the loop is written here, not given to `walk`, as the one of `#refresh`: linking a chain, each of
+        its Computed takes one frame of the stack, not three. A `watched` callback throwing leaves the other sources to
+        link, and the sink registered: it is told of the next changes
+      */
+      for (let i = 0; i < sources.length; i++) {
+        try {
+          sources[i][ADD_SINK](this);
+        } catch (err) {
+          if (!failed) {
+            failed = true;
+            error = err;
+          }
+        }
       }
+      this.#flags &= ~LINKING;
       if (missed) {
         Computed.#settleMissed(this);
       }
     }
 
     /*
-      The sink read the value this Signal had: left ~clean~ on a stale Signal, it would keep that value, never told of the
-      next changes, which stop here (a computed read, then written by the code its reader runs before being watched)
+      The sink read the value this Signal had: left ~clean~ on a stale Signal, it would keep that value, never told of
+      the next changes, which stop here (a computed read, then written by the code its reader runs before being watched)
     */
     if (Computed.#isNotClean(this) && sink instanceof Computed && !Computed.#isNotClean(sink)) {
       sink[SET_STATE](CHECKED);
@@ -531,9 +544,13 @@ export class Computed<T = any> {
 
     // Stale, it told the sinks it had, if any: the next change reaching it must be told to this one
     if (Computed.#armStale(this)) {
-      walk(this.#sources, Computed.#armStale);
+      walk(this.#sources, Computed.#armStale, this);
     }
     this.#sinks = addToSmallSet(this.#sinks, sink);
+
+    if (failed) {
+      throw error;
+    }
   }
 
   /**
@@ -568,28 +585,26 @@ export class Computed<T = any> {
   }
 
   /**
-   * Removes a sink from the internal sinks set.
-   *
-   * If the sinks set becomes empty after removal, propagates the removal
-   * recursively up through `#sources`, tearing down the live dependency
-   * chain and allowing garbage collection of un-watched nodes. A node that is
-   * not a sink changes nothing: the chain is torn down once.
+   * Removes a sink from the internal sinks set. A node that is not a sink changes nothing.
    *
    * @param sink - The dependent node to remove.
+   * @returns The sources this Signal is to leave too, having lost its last sink, so that the live dependency chain is torn
+   * down and un-watched nodes can be collected (see `walk`); `undefined` when it has others, or had none.
    * @internal
    */
-  public [REMOVE_SINK](sink: Computed | Watcher) {
+  public [REMOVE_SINK](sink: Computed | Watcher): SmallSet<State<unknown> | Computed<unknown>> | undefined {
     if (!smallSetHas(this.#sinks, sink)) {
-      return;
+      return undefined;
     }
 
     this.#sinks = deleteFromSmallSet(this.#sinks, sink);
-
-    if (smallSetSize(this.#sinks) === 0) {
-      // Unwatched by its own callback, it leaves the sources read until now, the others once the evaluation is over
-      Computed.#keepSourcesRead(this);
-      forEachInSmallSet(this.#sources, Computed.#unlinkSource, this);
+    if (smallSetSize(this.#sinks)) {
+      return undefined;
     }
+
+    // Unwatched by its own callback, it leaves the sources read until now, the others once the evaluation is over
+    Computed.#keepSourcesRead(this);
+    return this.#sources;
   }
 
   /**
@@ -673,7 +688,7 @@ export class Computed<T = any> {
     if (live && !sameSources) {
       // An `unwatched` callback throwing leaves the evaluation to end: ~computing~ for good, every later read was a cycle
       try {
-        forEachSettled(previousSources, smallSetSize(computed.#sinks) ? Computed.#unlinkSourceNotRead : Computed.#unlinkSource, computed);
+        walk(previousSources, Computed.#unlinkSource, computed);
       } catch (err) {
         failed = true;
         error = err;
@@ -697,14 +712,14 @@ export class Computed<T = any> {
       */
       if (smallSetSize(computed.#sinks)) {
         try {
-          forEachSettled(computed.#sources, Computed.#refreshStale, undefined);
+          walk(computed.#sources, Computed.#refreshStale, computed);
         } catch (err) {
           failed = true;
           error = err;
         }
       }
       computed.#flags &= ~CHANGED_WHILE_COMPUTING;
-      walk(computed.#sources, Computed.#armStale);
+      walk(computed.#sources, Computed.#armStale, computed);
     }
 
     computed[SET_STATE](CLEAN);
@@ -720,7 +735,7 @@ export class Computed<T = any> {
         Watchers are skipped: they were already notified when this Signal left ~clean~,
         notifying them again from a recalculation would schedule a run with nothing pending
       */
-      forEachSettled(computed.#sinks, Computed.#markSinkDirty, undefined);
+      walk(computed.#sinks, Computed.#markSinkDirty, computed);
     } else {
       Computed.#propagateClean(computed);
     }
@@ -777,7 +792,7 @@ export class Computed<T = any> {
    * @see Signal algorithms — "Algorithm: recalculate dirty computed Signal"
    */
   static #propagateClean(computed: Computed): void {
-    walk(computed.#sinks, Computed.#cleanSink);
+    walk(computed.#sinks, Computed.#cleanSink, computed);
   }
 
   /**
@@ -856,7 +871,7 @@ export class Computed<T = any> {
    *
    * @param sink - The sink.
    */
-  static #markSinkDirty(sink: Computed<unknown> | Watcher): void {
+  static #markSinkDirty(sink: Computed<unknown> | Watcher): undefined {
     if (sink instanceof Computed) {
       sink[SET_STATE](DIRTY);
     }
@@ -867,7 +882,7 @@ export class Computed<T = any> {
    *
    * @param source - The source; a State is never stale.
    */
-  static #refreshStale(source: State<unknown> | Computed<unknown>): void {
+  static #refreshStale(source: State<unknown> | Computed<unknown>): undefined {
     if (Computed.#isStale(source) && !((source as Computed).#flags & CHECKING)) {
       Computed.#refresh(source as Computed);
     }
@@ -890,39 +905,16 @@ export class Computed<T = any> {
   }
 
   /**
-   * Makes a Computed becoming live a sink of one of its sources (see `ADD_SINK`).
+   * Removes a sink from a source: a Computed no longer live, or a live one from a source of its previous evaluation, unless
+   * it still reads it (see `#computeValue`).
    *
-   * @template Value - The type of the value of the Computed.
    * @param source - The source.
-   * @param computed - The Computed.
+   * @param sink - The sink.
+   * @returns The sources the source is to leave in turn (see `walk`), `undefined` when none is to be.
    */
-  static #linkSource<Value>(source: State<unknown> | Computed<unknown>, computed: Computed<Value>): void {
-    source[ADD_SINK](computed);
-  }
-
-  /**
-   * Removes a Computed no longer live from the sinks of one of its sources (see `REMOVE_SINK`).
-   *
-   * @template Value - The type of the value of the Computed.
-   * @param source - The source.
-   * @param computed - The Computed.
-   */
-  static #unlinkSource<Value>(source: State<unknown> | Computed<unknown>, computed: Computed<Value>): void {
-    source[REMOVE_SINK](computed);
-  }
-
-  /**
-   * Removes a live Computed from the sinks of a source of its previous evaluation it no longer reads (see
-   * `#computeValue`).
-   *
-   * @template Value - The type of the value of the Computed.
-   * @param source - The source of the previous evaluation.
-   * @param computed - The Computed.
-   */
-  static #unlinkSourceNotRead<Value>(source: State<unknown> | Computed<unknown>, computed: Computed<Value>): void {
-    if (!smallSetHas(computed.#sources, source)) {
-      source[REMOVE_SINK](computed);
-    }
+  static #unlinkSource(source: State<unknown> | Computed<unknown>, sink: object): SmallSet<State<unknown> | Computed<unknown>> | undefined {
+    const computed = sink as Computed<unknown>;
+    return smallSetSize(computed.#sinks) && smallSetHas(computed.#sources, source) ? undefined : source[REMOVE_SINK](computed);
   }
 }
 

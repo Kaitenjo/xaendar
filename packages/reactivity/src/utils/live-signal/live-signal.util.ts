@@ -204,8 +204,12 @@ export function connect(node: LiveNode, open: (abortSignal: AbortSignal) => void
     }
   });
   return () => {
-    effect.dispose();
-    controller.abort();
+    try {
+      effect.dispose();
+    } finally {
+      // Closed all the same when the `unwatched` callback of a signal `open` read throws
+      controller.abort();
+    }
   };
 }
 

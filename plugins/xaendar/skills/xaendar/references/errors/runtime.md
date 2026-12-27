@@ -388,6 +388,11 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** Watcher.unwatch called with a signal the watcher does not watch, as one already unwatched.
 - **Fix:** Unwatch only the signals the watcher watches: Signal.subtle.introspectSources(watcher) lists them.
 
+### `Cannot watch something that is not a signal`
+
+- **Cause:** Watcher.watch called with something that is neither a Signal.State nor a Signal.Computed, such as the function signal() or computed() returns.
+- **Fix:** Pass the signals of the proposal, or watch what signal() and computed() return with watch() or effect() of @xaendar/reactivity.
+
 ### `Cannot store <url>: the server answers with something else than the file of the build.`
 
 - **Cause:** The server answered the service worker with another content than the file of the build: the page of a login, a file a CDN still has of the version before, or an `index.html` it changes, with a nonce, a script or the name of the user. The version is not installed, and the one before goes on.
