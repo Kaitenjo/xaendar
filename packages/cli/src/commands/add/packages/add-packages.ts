@@ -25,8 +25,9 @@ export const PROJECT_PACKAGES: ReadonlyMap<string, readonly string[]> = new Map(
  * {@link PROJECT_PACKAGES}.
  *
  * @param names - The names of the packages, with the scope or without: `@xaendar/router`, `router`.
+ * @returns A promise resolving once the packages are installed.
  */
-export function addProjectPackages(names: readonly string[]): void {
+export async function addProjectPackages(names: readonly string[]): Promise<void> {
   const project = readProject(process.cwd());
   if (!project) {
     console.error('✖  No xaendar.json found: run xd add inside a project.');
@@ -47,7 +48,7 @@ export function addProjectPackages(names: readonly string[]): void {
 
   const packages = Array.from(folders, folder => `@xaendar/${folder}`);
   const writer = createProjectWriter(project.dir);
-  const installed = addPackages(project.dir, writer, { dependencies: pinPackages(packages) });
+  const installed = await addPackages(project.dir, writer, { dependencies: pinPackages(packages) });
   if (!writer.written.length) {
     console.log(`✔  Nothing to add: package.json has ${packages.join(', ')}.`);
   } else if (installed) {

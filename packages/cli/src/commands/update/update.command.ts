@@ -24,7 +24,7 @@ function toVersion(value: string): string {
 /**
  * The `xd update` command: updates the packages of Xaendar a project depends on, all to the same version, in the
  * `package.json` of the project and of the libraries of a workspace, then installs them with the package manager of the
- * project. When the installation fails the files are put back as they were.
+ * project. When the installation fails, or is interrupted, the files are put back as they were.
  *
  * It runs with `npx @xaendar/cli@latest update`, so that a project whose CLI does not have it is updated too: the CLI of
  * the project never takes this command (see `index.ts`).
@@ -36,7 +36,7 @@ export function updateCommand(): Command {
     .description('Update the packages of Xaendar of the project, all together')
     .argument('[version]', 'The version, or the tag, to update to', toVersion, 'latest')
     .option('--dry-run', 'Print what would change, writing and installing nothing')
-    .action((wanted: string, { dryRun }: { readonly dryRun?: boolean }) => {
+    .action(async (wanted: string, { dryRun }: { readonly dryRun?: boolean }) => {
       const project = readProject(process.cwd());
       const dir = project?.dir ?? process.cwd();
       const files = new Set([dir, ...Object.values(project?.config.libs ?? {}).map(({ root }) => resolve(dir, root))]
@@ -56,7 +56,7 @@ export function updateCommand(): Command {
       }
 
       const { version } = published;
-      const originals = new Map<string, string>();
+      const originals = new Map<string, string | Buffer>();
       const updates = new Map<string, string>();
       for (const path of files) {
         const original = readFileSync(path, 'utf-8');
@@ -85,17 +85,20 @@ export function updateCommand(): Command {
       }
 
       const { manager, lockfile } = findPackageManager(dir);
-      if (manager === 'npm' && lockfile) {
-        const original = readFileSync(lockfile, 'utf-8');
+      if (lockfile) {
+        // Its bytes: the one of bun can be binary. Every package manager may have written it when a later step fails
+        const original = readFileSync(lockfile);
         originals.set(lockfile, original);
-        updates.set(lockfile, unlockPackages(original));
+        if (manager === 'npm') {
+          updates.set(lockfile, unlockPackages(original.toString()));
+        }
       }
 
       updates.forEach((text, path) => writeFileSync(path, text));
-      if (!installPackages(manager, dir)) {
+      if (!await installPackages(manager, dir)) {
         originals.forEach((text, path) => writeFileSync(path, text));
-        console.error(`✖  ${manager} install failed: the files of the project are back as they were.`);
-        process.exitCode = 1;
+        console.error(`✖  ${manager} install failed: the files of the project are back as they were. If it stopped halfway, run ${manager} install to complete node_modules again.`);
+        process.exitCode ??= 1;
         return;
       }
 

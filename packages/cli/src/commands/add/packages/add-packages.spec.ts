@@ -7,7 +7,7 @@ import { addCommand } from '../add.command';
 import { PROJECT_PACKAGES } from './add-packages';
 
 vi.mock('../../new/structure/structure', () => ({ readCliVersion: () => '1.2.3' }));
-vi.mock('../../../utils/package-manager/package-manager.utils', () => ({ findPackageManager: () => ({ manager: 'npm' }), installPackages: vi.fn(() => true) }));
+vi.mock('../../../utils/package-manager/package-manager.utils', () => ({ findPackageManager: () => ({ manager: 'npm' }), installPackages: vi.fn(async () => true) }));
 
 /** Temporary project the command runs in. */
 let dir: string;
@@ -33,7 +33,7 @@ beforeEach(() => {
 afterEach(() => {
   process.exitCode = undefined;
   vi.restoreAllMocks();
-  vi.mocked(installPackages).mockClear().mockReturnValue(true);
+  vi.mocked(installPackages).mockClear().mockResolvedValue(true);
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -59,7 +59,7 @@ describe('xd add <packages...>', () => {
   });
 
   it('tells a failed installation', async () => {
-    vi.mocked(installPackages).mockReturnValue(false);
+    vi.mocked(installPackages).mockResolvedValue(false);
     await add('forms');
     expect(log.slice(1)).toEqual(['✖  npm install failed: run it again to install @xaendar/forms.']);
     expect(process.exitCode).toBe(1);

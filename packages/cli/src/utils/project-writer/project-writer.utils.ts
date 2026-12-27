@@ -72,9 +72,9 @@ function pinRanges({ dependencies = {}, devDependencies = {} }: PackageAdditions
  * @param dir - The folder of the project.
  * @param writer - What writes the file.
  * @param additions - What to add.
- * @returns Whether every package is installed.
+ * @returns A promise of whether every package is installed.
  */
-export function addPackages(dir: string, { write }: ProjectWriter, additions: PackageAdditions): boolean {
+export async function addPackages(dir: string, { write }: ProjectWriter, additions: PackageAdditions): Promise<boolean> {
   const path = resolve(dir, 'package.json');
   const text = readFileSync(path, 'utf-8');
   const packageJson: PackageAdditions = JSON.parse(text);
@@ -101,9 +101,9 @@ export function addPackages(dir: string, { write }: ProjectWriter, additions: Pa
 
   if (added.length) {
     const { manager } = findPackageManager(dir);
-    if (!installPackages(manager, dir)) {
+    if (!await installPackages(manager, dir)) {
       console.error(`✖  ${manager} install failed: run it again to install ${added.join(', ')}.`);
-      process.exitCode = 1;
+      process.exitCode ??= 1;
       return false;
     }
   }

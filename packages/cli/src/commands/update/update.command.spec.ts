@@ -43,7 +43,7 @@ beforeEach(() => {
   }
 
   vi.mocked(findPublishedVersion).mockReturnValue({ version: '1.6.0' });
-  vi.mocked(installPackages).mockReturnValue(true);
+  vi.mocked(installPackages).mockResolvedValue(true);
   vi.mocked(findPackageManager).mockReturnValue({ manager: 'npm' });
 });
 
@@ -77,8 +77,11 @@ describe('xd update', () => {
 
   it('updates a project without xaendar.json to the version given, leaving the lockfile of another package manager alone', async () => {
     write('package.json', { dependencies: { '@xaendar/core': '1.5.2' } });
-    vi.mocked(findPackageManager).mockReturnValue({ manager: 'pnpm', lockfile: join(root, 'pnpm-lock.yaml') });
+    const lockfile = join(root, 'pnpm-lock.yaml');
+    writeFileSync(lockfile, 'lockfileVersion: 9');
+    vi.mocked(findPackageManager).mockReturnValue({ manager: 'pnpm', lockfile });
     await run(['1.6.0']);
+    expect(readFileSync(lockfile, 'utf-8')).toBe('lockfileVersion: 9');
     expect(findPublishedVersion).toHaveBeenLastCalledWith('1.6.0', root);
     expect(versionsOf('package.json')).toEqual({ '@xaendar/core': '1.6.0' });
   });
@@ -102,7 +105,7 @@ describe('xd update', () => {
     write('package-lock.json', lockfile);
     vi.mocked(findPackageManager).mockReturnValue({ manager: 'npm', lockfile: join(root, 'package-lock.json') });
     const readLockfile = () => JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf-8'));
-    vi.mocked(installPackages).mockImplementation(() => {
+    vi.mocked(installPackages).mockImplementation(async () => {
       expect(versionsOf('package.json')).toEqual({ '@xaendar/core': '1.6.0' });
       // npm chooses the versions of the packages again
       expect(readLockfile()).toEqual({ packages: { 'node_modules/vite': {} } });
@@ -111,8 +114,31 @@ describe('xd update', () => {
     await run();
     expect(versionsOf('package.json')).toEqual({ '@xaendar/core': '1.5.2' });
     expect(readLockfile()).toEqual(lockfile);
-    expect(printed.at(-1)).toBe('✖  npm install failed: the files of the project are back as they were.');
+    expect(printed.at(-1)).toBe('✖  npm install failed: the files of the project are back as they were. If it stopped halfway, run npm install to complete node_modules again.');
     expect(process.exitCode).toBe(1);
+
+    // Interrupted, with the exit code of its signal
+    vi.mocked(installPackages).mockImplementation(async () => {
+      process.exitCode = 130;
+      return false;
+    });
+    await run();
+    expect(versionsOf('package.json')).toEqual({ '@xaendar/core': '1.5.2' });
+    expect(process.exitCode).toBe(130);
+  });
+
+  it('puts back the lockfile of any package manager, written before the step that failed', async () => {
+    const lockfile = join(root, 'bun.lockb');
+    const original = Buffer.from([0x23, 0xff, 0xfe, 0x00]);
+    writeFileSync(lockfile, original);
+    vi.mocked(findPackageManager).mockReturnValue({ manager: 'bun', lockfile });
+    vi.mocked(installPackages).mockImplementation(async () => {
+      expect(readFileSync(lockfile)).toEqual(original);
+      writeFileSync(lockfile, 'new');
+      return false;
+    });
+    await run();
+    expect(readFileSync(lockfile)).toEqual(original);
   });
 
   it('fails outside a project, for a version never published and for one that is none', async () => {

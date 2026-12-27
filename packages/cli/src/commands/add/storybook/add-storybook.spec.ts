@@ -7,7 +7,7 @@ import { gitignore } from '../../new/templates/gitignore/gitignore';
 import { addCommand } from '../add.command';
 
 vi.mock('../../new/structure/structure', () => ({ readCliVersion: () => '1.2.3' }));
-vi.mock('../../../utils/package-manager/package-manager.utils', () => ({ findPackageManager: () => ({ manager: 'npm' }), installPackages: vi.fn(() => true) }));
+vi.mock('../../../utils/package-manager/package-manager.utils', () => ({ findPackageManager: () => ({ manager: 'npm' }), installPackages: vi.fn(async () => true) }));
 
 /** Temporary project the command runs in. */
 let dir: string;
@@ -47,7 +47,7 @@ afterEach(() => {
   process.chdir(cwd);
   process.exitCode = undefined;
   vi.restoreAllMocks();
-  vi.mocked(installPackages).mockClear().mockReturnValue(true);
+  vi.mocked(installPackages).mockClear().mockResolvedValue(true);
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -87,7 +87,7 @@ describe('xd add storybook', () => {
 
   it('tells a failed installation, in a project without a .gitignore', async () => {
     rmSync(join(dir, '.gitignore'));
-    vi.mocked(installPackages).mockReturnValue(false);
+    vi.mocked(installPackages).mockResolvedValue(false);
     await add();
     expect(log).toContain('✖  npm install failed: run it again to install @storybook/addon-docs, @xaendar/storybook, storybook.');
     expect(log).toContain('●  Files written:\n   .storybook/main.ts\n   .storybook/preview.ts\n   package.json');

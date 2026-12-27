@@ -1,5 +1,7 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync } from 'node:fs';
+import { constants } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import type { PackageManager } from '../../types/package-manager.type';
 
@@ -40,15 +42,44 @@ export function findPackageManager(dir: string): { readonly manager: PackageMana
 }
 
 /**
+ * The signals ending a command from outside: the terminal closed, Ctrl+C, the end asked by another program.
+ */
+const INTERRUPTIONS = ['SIGHUP', 'SIGINT', 'SIGTERM'] as const;
+
+/**
  * Installs the dependencies of a project, showing what the package manager prints.
+ *
+ * A signal ending the command ends the package manager alone: the installation has failed, and the command goes on to put its
+ * files back or to tell what is left to do. The exit code is then the one a shell gives a command ended by that signal (`130`
+ * for Ctrl+C), which the caller leaves as it is.
  *
  * @param manager - The package manager.
  * @param dir - The folder of the project.
- * @returns Whether it succeeded.
+ * @returns A promise of whether it succeeded, resolved once the package manager has ended.
  */
-export function installPackages(manager: PackageManager, dir: string): boolean {
-  // Through the shell, as on Windows a package manager is a script the system does not run by itself
-  return spawnSync(`${manager} install`, { cwd: dir, shell: true, stdio: 'inherit' }).status === 0;
+export async function installPackages(manager: PackageManager, dir: string): Promise<boolean> {
+  const command = `${manager} install`;
+  // Through the shell, as on Windows a package manager is a script the system does not run by itself. The other ones become the package
+  // manager (`exec`): a signal sent to a shell waiting for it would leave it running alone
+  const child = spawn(process.platform === 'win32' ? command : `exec ${command}`, { cwd: dir, shell: true, stdio: 'inherit' });
+  let interruption: typeof INTERRUPTIONS[number] | undefined;
+  const interrupt = (signal: typeof INTERRUPTIONS[number]): void => {
+    interruption = signal;
+    // The terminal sends the others to the package manager too, which would take a second one as the order to leave its work halfway
+    if (signal === 'SIGTERM') {
+      child.kill(signal);
+    }
+  };
+
+  INTERRUPTIONS.forEach(signal => process.on(signal, interrupt));
+  // A program that cannot be started has no exit code
+  const [status]: (number | null)[] = await once(child, 'close').catch(() => [null]);
+  INTERRUPTIONS.forEach(signal => process.off(signal, interrupt));
+  if (status !== 0 && interruption) {
+    process.exitCode = 128 + constants.signals[interruption];
+  }
+
+  return status === 0;
 }
 
 /**

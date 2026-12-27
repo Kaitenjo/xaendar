@@ -1,11 +1,12 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, parse } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { findPackageManager, findPublishedVersion, installPackages } from './package-manager.utils';
 
-vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
+vi.mock('node:child_process', () => ({ spawn: vi.fn(), spawnSync: vi.fn() }));
 
 /**
  * Has the next program end as given.
@@ -51,13 +52,64 @@ describe('findPackageManager()', () => {
 });
 
 describe('installPackages()', () => {
-  it('installs in the folder, telling whether it succeeded', () => {
-    ends({ status: 0 });
-    expect(installPackages('pnpm', root)).toBe(true);
-    expect(spawnSync).toHaveBeenCalledExactlyOnceWith('pnpm install', { cwd: root, shell: true, stdio: 'inherit' });
+  /**
+   * The package manager running.
+   */
+  let child: EventEmitter & { kill: Mock };
 
-    ends({ status: null });
-    expect(installPackages('npm', root)).toBe(false);
+  beforeEach(() => {
+    child = Object.assign(new EventEmitter(), { kill: vi.fn() });
+    vi.mocked(spawn).mockReturnValue(child as never);
+  });
+
+  afterEach(() => {
+    process.exitCode = undefined;
+  });
+
+  it('installs in the folder, telling whether it succeeded', async () => {
+    const installed = installPackages('pnpm', root);
+    child.emit('close', 0);
+    expect(await installed).toBe(true);
+    expect(spawn).toHaveBeenCalledExactlyOnceWith('exec pnpm install', { cwd: root, shell: true, stdio: 'inherit' });
+
+    const failed = installPackages('npm', root);
+    child.emit('close', 1);
+    expect(await failed).toBe(false);
+
+    const notStarted = installPackages('npm', root);
+    child.emit('error', new Error('spawn EAGAIN'));
+    expect(await notStarted).toBe(false);
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it.each([['SIGINT', 130, 0], ['SIGHUP', 129, 0], ['SIGTERM', 143, 1]] as const)('waits for the package manager to end after %s', async (signal, code, sent) => {
+    const listeners = process.listenerCount(signal);
+    const installed = installPackages('npm', root);
+    process.emit(signal, signal);
+    // The terminal sent the signal to the package manager as well, but for the one another program sends
+    expect(child.kill).toHaveBeenCalledTimes(sent);
+    child.emit('close', null);
+    expect(await installed).toBe(false);
+    expect(process.exitCode).toBe(code);
+    expect(process.listenerCount(signal)).toBe(listeners);
+  });
+
+  it('installs through the shell of Windows, which has no exec', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    const installed = installPackages('npm', root);
+    Object.defineProperty(process, 'platform', platform);
+    child.emit('close', 0);
+    expect(await installed).toBe(true);
+    expect(spawn).toHaveBeenCalledExactlyOnceWith('npm install', { cwd: root, shell: true, stdio: 'inherit' });
+  });
+
+  it('leaves the exit code of an installation that succeeded all the same', async () => {
+    const installed = installPackages('npm', root);
+    process.emit('SIGINT', 'SIGINT');
+    child.emit('close', 0);
+    expect(await installed).toBe(true);
+    expect(process.exitCode).toBeUndefined();
   });
 });
 

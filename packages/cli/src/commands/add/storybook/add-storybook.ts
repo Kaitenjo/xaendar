@@ -53,7 +53,7 @@ export async function addStorybook(): Promise<void> {
     writer.write(gitignorePath, `${gitignore.trimEnd()}\n\n# Storybook\n${BUILD_FOLDER}\n`);
   }
 
-  const installed = addPackages(dir, writer, {
+  const installed = await addPackages(dir, writer, {
     scripts: { 'build-storybook': 'storybook build', storybook: 'storybook dev -p 6006' },
     devDependencies: { '@storybook/addon-docs': STORYBOOK_VERSION, ...pinPackages(['@xaendar/storybook']), storybook: STORYBOOK_VERSION }
   });

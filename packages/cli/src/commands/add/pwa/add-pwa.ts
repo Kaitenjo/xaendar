@@ -52,7 +52,7 @@ export async function addPwa(): Promise<void> {
 
   create(resolve(root, 'pwa.ts'), pwaTs());
   const imported = importPwa(resolve(root, 'bootstrap.ts'), write);
-  const installed = addPackages(project.dir, writer, { dependencies: pinPackages(['@xaendar/pwa']) });
+  const installed = await addPackages(project.dir, writer, { dependencies: pinPackages(['@xaendar/pwa']) });
   console.log(`${installed ? '✔  Service worker and web app manifest added' : '●  Files written'}:\n${written.map(path => `   ${path}`).join('\n')}`);
   if (!imported) {
     console.log("●  Import './pwa' from the module starting the application, once loadSignals() ran: it registers the service worker.");
