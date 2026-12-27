@@ -170,6 +170,33 @@ describe('HttpClient on the server', () => {
     expect(fetched.map(request => request.url)).toEqual(['http://internal:8080/shop/api/cart', 'http://internal:8080/health', 'http://cdn.example/a.json', 'https://other.example/data']);
   });
 
+  it('reads a URL as the browser does on the page, a scheme without slashes being a path of a site with that scheme', async () => {
+    flags.origin = 'https://shop.example';
+    const urls = ['https:evil.example/feed', 'https:/evil.example/feed', ' HTTPS:evil.example/feed', 'http:evil.example/feed', '//evil.example/feed', '/\\evil.example/feed', '/.//evil.example/feed', '//shop.example/feed', '?q=1#a', 'https:?q=1', 'https:', 'https://evil.example/feed', 'data:,a'];
+    const base = 'https://shop.example/app/';
+    for (const origin of ['https://shop.example', 'http://internal:8080']) {
+      const client = await clientOf({ [PAGE]: pageOf({ base: '/app/' }) }, withServerOrigin(origin));
+      for (const url of urls) {
+        await client.fetch(url);
+        const { origin: site, href, pathname, search, hash } = new URL(url, base);
+        // An absolute URL is requested as it is written
+        expect(fetched.at(-1)!.url, url).toBe(site === 'https://shop.example' ? `${origin}${pathname}${search}${hash}` : href);
+      }
+    }
+  });
+
+  it('never leaves the site for a scheme without slashes when it does not know the one of the site', async () => {
+    const client = await clientOf({ [PAGE]: pageOf({ base: '/app/' }) }, withServerOrigin('http://internal:8080'));
+    await client.fetch('https:evil.example/feed');
+    await client.fetch('http:/evil.example/feed');
+    await client.fetch('//cdn.example/a.json');
+    expect(fetched.map(request => request.url)).toEqual(['http://internal:8080/app/evil.example/feed', 'http://internal:8080/evil.example/feed', 'http://cdn.example/a.json']);
+    const without = await clientOf({ [PAGE]: pageOf() });
+    await expect(without.fetch('https:evil.example/feed')).rejects.toThrow('the relative URL "https:evil.example/feed"');
+    await expect(without.fetch('//cdn.example/a.json')).rejects.toThrow('the relative URL');
+    await expect(without.fetch('http://')).rejects.toThrow(TypeError);
+  });
+
   it('resolves against ssr.origin, never the origin of the request out of development', async () => {
     flags.origin = 'https://shop.example';
     const client = await clientOf({ [PAGE]: pageOf() });

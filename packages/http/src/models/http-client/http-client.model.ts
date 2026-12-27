@@ -152,7 +152,7 @@ export class HttpClient {
     if (SERVER && page) {
       loaded = DEV && (globalThis as Record<symbol, unknown>)[DEV_SERVER] === true ? requestOrigin(page) ?? SITE_ORIGIN : SITE_ORIGIN;
       own = options.origin ?? loaded;
-      url = serverUrl(request.url, page, own);
+      url = serverUrl(request.url, page, own, loaded);
       language = page.request?.headers.get('accept-language');
       const signals = [this._controller!.signal];
       if (signal) {
@@ -322,22 +322,47 @@ function requestOrigin(page: ServerPage): string | undefined {
 }
 
 /**
- * Resolves the URL of a request on the server.
+ * Resolves the URL of a request on the server, as the browser does on the page: a relative one is of the site, taken to
+ * the origin the server reaches it by.
+ *
+ * N.B. Deliberate: what is relative is told by the resolution, never by `URL.canParse(url)`: `https:host/path`, without
+ * slashes, is an absolute URL alone and a path of the page on a site with that scheme. An application checking the origin
+ * of an URL it receives, as the browser reads it, would have the server send the request to a host it refuses.
  *
  * @param url - The URL, as the request gives it.
  * @param page - The page.
- * @param origin - The origin of the site, `undefined` when none is known.
+ * @param own - The origin the server reaches the site by, `undefined` when none is known.
+ * @param loaded - The origin the browser loads the page from, `undefined` when none is known.
  * @returns The absolute URL.
- * @throws For a relative URL without an origin of the site.
+ * @throws For a relative URL without an origin of the site, and for one that is not valid.
  */
-function serverUrl(url: string, page: ServerPage, origin: string | undefined): URL {
-  if (URL.canParse(url)) {
-    return new URL(url);
+function serverUrl(url: string, page: ServerPage, own: string | undefined, loaded: string | undefined): URL {
+  const absolute = URL.parse(url, 'http://page.invalid');
+  if (absolute?.href === URL.parse(url, 'https://page.invalid')?.href) {
+    // Neither reads one that is not valid, which throws
+    return absolute ?? new URL(url);
   }
 
-  if (origin === undefined) {
+  if (own === undefined) {
     throw new Error(`@xaendar/http: the server resolves the relative URL "${url}" against the origin of the site, which the project does not give: set "ssr.origin" in xaendar.json, or give provideHttp(withServerOrigin('https://…'))`);
   }
 
-  return new URL(url, new URL(page.base, origin));
+  const base = new URL(page.base, loaded ?? own);
+  let resolved = new URL(url, base);
+  if (loaded === undefined) {
+    // The scheme of the site is not known: `https:host/path` is read as a page on https does, a path
+    base.protocol = resolved.protocol;
+    resolved = new URL(url, base);
+  }
+
+  if (resolved.origin !== base.origin) {
+    return resolved;
+  }
+
+  // Part by part: resolved again, a path starting with two slashes would name a host
+  const target = new URL(own);
+  target.pathname = resolved.pathname;
+  target.search = resolved.search;
+  target.hash = resolved.hash;
+  return target;
 }
