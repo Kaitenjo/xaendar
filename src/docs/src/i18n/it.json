@@ -7523,6 +7523,14 @@
       "cause": "xd build o xd prerender con uno ssr.outDir che contiene il progetto, la root di Vite, la sua cartella public, l’entry del server o un altro file TypeScript (\"outDir\": \"src\"): la build del server svuota la sua cartella, e cancellerebbe i sorgenti. Non viene costruito niente.",
       "fix": "Dai a ssr.outDir una cartella sua, dist/server di default. Una cartella fuori dal progetto è ammessa, e non viene svuotata."
     },
+    "✖  The folder of the build of @acme/ui, <path>/dist, holds the one of charts, <path>/dist/charts, which its build would empty: give each library an outDir of its own in the libs of xaendar.json.": {
+      "cause": "xd build in un workspace con due librerie il cui outDir in libs è la stessa cartella (\"is the one of charts too\"), o una dentro l’altra (\"outDir\": \"dist\" con le altre in dist/&lt;cartella&gt;): la build di una libreria svuota prima la sua cartella, e cancellerebbe il pacchetto dell’altra. Non viene compilato nulla, qualunque libreria sia richiesta.",
+      "fix": "Dai a ogni libreria una cartella tutta sua, dist/&lt;cartella&gt; per default."
+    },
+    "The outDir <path>/src of the library <path>/libraries/ui holds files no build of the library wrote: the build empties it first. Choose a folder of its own, such as dist/<library>, or delete this one if nothing in it is needed": {
+      "cause": "xd build, o buildLibrary, con l’outDir di una libreria che esiste, non è vuoto e il cui package.json non nomina la libreria: una cartella di sorgenti, la build dell’applicazione o il pacchetto di un’altra libreria (\"holds the package @acme/forms\"). La build svuota la cartella, quindi si ferma prima di scrivere.",
+      "fix": "Dai alla libreria una cartella tutta sua, dist/&lt;cartella&gt; per default. Se nella cartella non serve più nulla, per esempio dopo aver rinominato la libreria, cancellala a mano."
+    },
     "✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.": {
       "cause": "xd prerender con un index.html senza l’outlet dove il server scrive la pagina: ogni pagina verrebbe scritta senza il suo contenuto. Nessuna pagina viene scritta.",
       "fix": "Scrivi <!--xd-ssr--> nel <body> di index.html, dove va il componente radice."

@@ -1480,6 +1480,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: '✖  The folder of the build of @acme/ui, <path>/dist, holds the one of charts, <path>/dist/charts, which its build would empty: give each library an outDir of its own in the libs of xaendar.json.',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'Build',
+    message: 'The outDir <path>/src of the library <path>/libraries/ui holds files no build of the library wrote: the build empties it first. Choose a folder of its own, such as dist/<library>, or delete this one if nothing in it is needed',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
     message: '✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.',
     page: 'tools/ssr/overview'
   },

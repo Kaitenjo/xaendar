@@ -1,7 +1,7 @@
 import { loadCompilerExtensions } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { existsSync } from 'node:fs';
-import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, readdir, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'vite';
 import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata-registry';
 import type { BuildLibraryOptions } from '../../types/build-library-options.type';
@@ -54,7 +54,8 @@ let queue: Promise<unknown> = Promise.resolve();
  * @param options - The library, its options, the folder of the package and the plugins transpiling the decorators.
  * @returns A promise resolving once the package is written.
  * @throws If the library cannot be read or compiled, or its declarations cannot be emitted, checked before anything is
- *   written, its folder of the package is not one the build may empty (see {@link assertSafeOutDir}), or its
+ *   written, its folder of the package is not one the build may empty (see {@link assertSafeOutDir} and
+ *   {@link assertPackageFolder}), or its
  *   `package.json` names another package (see {@link assertPackageName}).
  */
 export function buildLibrary(options: BuildLibraryOptions): Promise<void> {
@@ -77,6 +78,7 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   assertSafeOutDir(outDir, library.root, toRealPath(resolvePosixPath(process.cwd(), '.')));
   const packageJson: LibraryPackageJson = JSON.parse(await readFile(`${library.root}/package.json`, 'utf-8'));
   assertPackageName(packageJson, library);
+  await assertPackageFolder(outDir, library);
   const program = createLibraryProgram(library, outDir);
   const analysis = await analyzeLibrary(library, program);
   // The same ones the Xaendar plugin loads for the build (they are loaded once per project), so a failure comes before any work
@@ -94,6 +96,8 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   const external = createExternalMatcher(packageJson, xaendarPackages);
 
   await build(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, false));
+  // First of all: the next build of the library may empty this folder, even when this one stops halfway (see assertPackageFolder)
+  await writeFile(`${outDir}/package.json`, `${JSON.stringify({ name: library.name })}\n`, 'utf-8');
   if (library.ssr) {
     await build(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, true));
   }
@@ -148,6 +152,43 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
 function assertSafeOutDir(outDir: string, root: string, cwd: string): void {
   if (isWithin(root, outDir) || isWithin(cwd, outDir) || !isWithin(outDir, cwd)) {
     throw new Error(`The outDir ${outDir} of the library ${root} ${isWithin(outDir, cwd) ? 'holds its sources or the workspace' : 'is outside the workspace'}: the build empties it first. Choose a folder of its own inside the workspace, such as dist/<library>`);
+  }
+}
+
+/**
+ * Checks that the folder of the package of a library, which the build empties first, holds nothing but an earlier build of
+ * that library: it is missing, empty, or the `package.json` in it names the library. Any other folder may hold sources, the
+ * application, or the package of another library.
+ *
+ * @param outDir - The folder of the package, its real path.
+ * @param library - The library.
+ * @returns A promise resolving once the folder is read.
+ * @throws If the folder holds anything else.
+ */
+async function assertPackageFolder(outDir: string, { name, root }: LibraryBuild): Promise<void> {
+  const files = await readdir(outDir).catch(toMissing);
+  // Vite keeps the .git of the folder it empties: a package published from a repository of its own
+  if (!files?.some(file => file !== '.git')) {
+    return;
+  }
+
+  const text = await readFile(`${outDir}/package.json`, 'utf-8').catch(toMissing);
+  const found = text && (JSON.parse(text) as { name?: string }).name;
+  if (found !== name) {
+    throw new Error(`The outDir ${outDir} of the library ${root} holds ${found ? `the package ${found}` : 'files no build of the library wrote'}: the build empties it first. Choose a folder of its own, such as dist/<library>, or delete this one if nothing in it is needed`);
+  }
+}
+
+/**
+ * Turns the failure of a read into `undefined` when the file or the folder is missing, throwing any other one.
+ *
+ * @param error - The failure.
+ * @returns `undefined`.
+ * @throws The failure, when it is another one.
+ */
+function toMissing(error: NodeJS.ErrnoException): undefined {
+  if (error.code !== 'ENOENT') {
+    throw error;
   }
 }
 

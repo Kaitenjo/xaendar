@@ -1,8 +1,9 @@
 {
   "type": "breaking",
   "packages": [
-    "build-tools"
+    "build-tools",
+    "cli"
   ],
-  "en": "`buildLibrary` and `xd build` now refuse an `outDir` that holds the library or the workspace, or lies outside the workspace, since the build empties it first: before, such a folder was emptied without warning (an `outDir` of `.` deleted the whole workspace). Choose a folder of its own inside the workspace, such as `dist/<library>`.",
-  "it": "`buildLibrary` e `xd build` ora rifiutano un `outDir` che contiene la libreria o il workspace, o che si trova fuori dal workspace, perché la build lo svuota prima di scriverlo: prima una cartella simile veniva svuotata senza avvisi (un `outDir` uguale a `.` cancellava l'intero workspace). Scegli una cartella dedicata dentro il workspace, come `dist/<library>`."
+  "en": "`buildLibrary` and `xd build` now refuse an `outDir` that holds the library, the workspace or anything but an earlier build of that library (sources, the package of another library), or lies outside the workspace, since the build empties it first: before, such a folder was emptied without warning (an `outDir` of `.` deleted the whole workspace, one of `src` the sources of the application). `xd build` also refuses two libraries whose `outDir` is the same folder or one inside the other. Choose a folder of its own inside the workspace, such as `dist/<library>`.",
+  "it": "`buildLibrary` e `xd build` ora rifiutano un `outDir` che contiene la libreria, il workspace o qualsiasi cosa che non sia una build precedente di quella libreria (dei sorgenti, il pacchetto di un'altra libreria), o che si trova fuori dal workspace, perché la build lo svuota prima di scriverlo: prima una cartella simile veniva svuotata senza avvisi (un `outDir` uguale a `.` cancellava l'intero workspace, uno uguale a `src` i sorgenti dell'applicazione). `xd build` rifiuta anche due librerie il cui `outDir` è la stessa cartella o una dentro l'altra. Scegli una cartella dedicata dentro il workspace, come `dist/<library>`."
 }

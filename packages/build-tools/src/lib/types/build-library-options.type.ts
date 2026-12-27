@@ -6,7 +6,8 @@ import type { XaendarLibraryOptions } from './xaendar-library-options.type';
  */
 export type BuildLibraryOptions = XaendarLibraryOptions & {
   /**
-   * The folder the package is written to, absolute or relative to the working directory: it is emptied first.
+   * The folder the package is written to, absolute or relative to the working directory: it is emptied first, so it
+   * holds nothing but an earlier build of the library, whose `package.json` names it (the build fails otherwise).
    */
   readonly outDir: string;
   /**

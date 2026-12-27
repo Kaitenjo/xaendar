@@ -200,6 +200,28 @@ describe('buildLibraries()', () => {
     expect(vi.mocked(buildLibrary).mock.calls.map(([options]) => options.name)).toEqual(['@acme/ui', 'charts']);
   });
 
+  it('exits before building when the folder of a library is the one of another or holds it, whichever library is built', async () => {
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    for (const [outDir, message] of [
+      ['dist/charts', `charts, ${resolve(dir, 'dist/charts')}, is the one of @acme/ui too`],
+      ['dist', `@acme/ui, ${resolve(dir, 'dist')}, holds the one of charts, ${resolve(dir, 'dist/charts')}`]
+    ]) {
+      const project = writeWorkspace({
+        charts: [{ root: 'libraries/charts' }, {}],
+        '@acme/ui': [{ root: 'libraries/ui', outDir }, {}]
+      });
+      await expect(buildLibraries(project)).rejects.toThrow('process.exit');
+      await expect(buildLibraries(project, 'charts')).rejects.toThrow('process.exit');
+      expect(error.mock.calls.splice(0)).toEqual(Array(2).fill([`✖  The folder of the build of ${message}, which its build would empty: give each library an outDir of its own in the libs of xaendar.json.`]));
+    }
+
+    expect(buildLibrary).not.toHaveBeenCalled();
+  });
+
   it('exits before building when a library depends on itself through the libraries it depends on', async () => {
     vi.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('process.exit');

@@ -154,6 +154,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd build of a library whose key in `libs` of xaendar.json differs from the `name` of its package.json, or whose package.json has no `name` (`names no package`): the manifest would record one name and the package another, and every application would reject the package.
 - **Fix:** Give the library the same name in `libs` and in its package.json.
 
+### `Error: The outDir <path>/src of the library <path>/libraries/ui holds files no build of the library wrote: the build empties it first. Choose a folder of its own, such as dist/<library>, or delete this one if nothing in it is needed`
+
+- **Cause:** `xd build`, or `buildLibrary`, with the `outDir` of a library that is neither missing nor empty, and whose `package.json` does not name the library: a folder of sources, the build of the application, or the package of another library ("holds the package @acme/forms"). The build empties the folder, so it stops before writing anything.
+- **Fix:** Give the library a folder of its own, `dist/<folder>` by default. Delete the folder by hand when nothing in it is needed, as after the library is renamed.
+
 ### `Error: <path>/src/theme.css is imported by a module of @acme/ui: its package would hold the stylesheet without any module loading it. A library shares its styles through the styleUrl of its components`
 
 - **Cause:** xd build of a library one of whose modules imports a stylesheet (`import './theme.css'`, a CSS module, Sass or Less): the package would hold it as a file no module loads and `exports` does not name, so the applications would never get it. A stylesheet imported with a query (`?inline`, `?url`) is a value of the module and is allowed.
@@ -480,6 +485,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** xd build or xd prerender with an ssr.outDir holding the project, the root of Vite, its public folder, the entry of the server or any other TypeScript file ("outDir": "src"): the build of the server empties its folder, which would delete the sources. Nothing is built.
 - **Fix:** Give ssr.outDir a folder of its own, dist/server by default. A folder outside of the project is allowed, and is not emptied.
+
+### `✖  The folder of the build of @acme/ui, <path>/dist, holds the one of charts, <path>/dist/charts, which its build would empty: give each library an outDir of its own in the libs of xaendar.json.`
+
+- **Cause:** `xd build` in a workspace with two libraries whose `outDir` in `libs` is the same folder ("is the one of charts too"), or one inside the other (`"outDir": "dist"` with the others in `dist/<folder>`): the build of a library empties its folder first, which would remove the package of the other. Nothing is built, whichever library is asked for.
+- **Fix:** Give each library a folder of its own, `dist/<folder>` by default.
 
 ### `✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.`
 

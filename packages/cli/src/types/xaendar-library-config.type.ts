@@ -20,6 +20,7 @@ export type XaendarLibraryConfig = {
   entries?: Record<string, string>;
   /**
    * The folder the build of the library is written to, relative to the workspace. Defaults to `dist/<folder>`.
+   * The build empties it first, so it is a folder of its own: neither the one of another library nor one holding it.
    */
   outDir?: string;
   /**

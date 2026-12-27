@@ -17,6 +17,7 @@ vi.mock('node:fs', () => ({
 
 vi.mock('node:fs/promises', () => ({
   copyFile: vi.fn(),
+  readdir: vi.fn(),
   readFile: vi.fn(),
   writeFile: vi.fn()
 }));
@@ -79,7 +80,7 @@ vi.mock('../library-tokens/library-tokens.utils', () => ({
 import { loadCompilerExtensions } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { existsSync, realpathSync } from 'node:fs';
-import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, readdir, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'vite';
 import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata-registry';
 import { resolvePosixPath } from '../../utils/path/path.utils';
@@ -115,12 +116,18 @@ const ANALYSIS = { base: `${ROOT}/src` };
 const PROGRAM = { program: true };
 
 /**
+ * The failure of the read of a missing file or folder.
+ */
+const MISSING = Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+
+/**
  * The matcher of the imports left to the application.
  */
 const EXTERNAL = () => false;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(readdir).mockRejectedValue(MISSING);
   vi.spyOn(process, 'cwd').mockReturnValue('/ws');
   vi.mocked(readFile).mockResolvedValue('{ "name": "@acme/ui", "version": "1.4.0" }');
   vi.mocked(createLibraryProgram).mockReturnValue(PROGRAM as never);
@@ -184,6 +191,65 @@ describe('buildLibrary()', () => {
 
     await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/real-ui', outDir: '/ws/libraries/ui', xaendarVersion: '1.2.0' })).rejects.toThrow('The outDir /ws/libraries/real-ui of the library /ws/libraries/real-ui holds its sources or the workspace');
     expect(readFile).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sources', ['public-api.ts', 'card'], MISSING, 'files no build of the library wrote'],
+    ['a package without a name', ['package.json'], '{}', 'files no build of the library wrote'],
+    ['the package of another library', ['package.json', 'xaendar-manifest.json'], '{ "name": "@acme/forms" }', 'the package @acme/forms']
+  ])('refuses a folder of the package holding %s, before writing anything', async (_, files, packageJson, held) => {
+    vi.mocked(readdir).mockResolvedValue(files as never);
+    vi.mocked(readFile).mockImplementation(async path => {
+      if (path === `${ROOT}/package.json`) {
+        return '{ "name": "@acme/ui" }';
+      }
+
+      if (packageJson instanceof Error) {
+        throw packageJson;
+      }
+
+      return packageJson;
+    });
+
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' })).rejects.toThrow(`The outDir ${OUT_DIR} of the library ${ROOT} holds ${held}: the build empties it first. Choose a folder of its own, such as dist/<library>, or delete this one if nothing in it is needed`);
+
+    expect(readFile).toHaveBeenCalledWith(`${OUT_DIR}/package.json`, 'utf-8');
+    expect(build).not.toHaveBeenCalled();
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an earlier build of the library', ['package.json', 'chunks'], '{ "name": "@acme/ui" }'],
+    ['nothing', [], MISSING],
+    ['a repository alone, which Vite keeps', ['.git'], MISSING]
+  ])('builds into a folder holding %s', async (_, files, packageJson) => {
+    vi.mocked(readdir).mockResolvedValue(files as never);
+    vi.mocked(readFile).mockImplementation(async path => {
+      if (path === `${OUT_DIR}/package.json` && packageJson instanceof Error) {
+        throw packageJson;
+      }
+
+      return '{ "name": "@acme/ui" }';
+    });
+
+    await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+
+    expect(build).toHaveBeenCalledOnce();
+  });
+
+  it('throws any other failure reading the folder of the package', async () => {
+    vi.mocked(readdir).mockRejectedValue(Object.assign(new Error('ENOTDIR'), { code: 'ENOTDIR' }));
+
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' })).rejects.toThrow('ENOTDIR');
+    expect(build).not.toHaveBeenCalled();
+  });
+
+  it('names the library in the folder of the package right after the build of the browser, so that the next build may empty it when this one stops halfway', async () => {
+    vi.mocked(build).mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('server'));
+
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', ssr: true, xaendarVersion: '1.2.0' })).rejects.toThrow('server');
+
+    expect(writeFile).toHaveBeenCalledExactlyOnceWith(`${OUT_DIR}/package.json`, '{"name":"@acme/ui"}\n', 'utf-8');
   });
 
   it('checks its declarations before the builds empty the folder of the package, which a failure leaves as it is', async () => {

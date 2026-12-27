@@ -7523,6 +7523,14 @@
       "cause": "xd build or xd prerender with an ssr.outDir holding the project, the root of Vite, its public folder, the entry of the server or any other TypeScript file (\"outDir\": \"src\"): the build of the server empties its folder, which would delete the sources. Nothing is built.",
       "fix": "Give ssr.outDir a folder of its own, dist/server by default. A folder outside of the project is allowed, and is not emptied."
     },
+    "✖  The folder of the build of @acme/ui, <path>/dist, holds the one of charts, <path>/dist/charts, which its build would empty: give each library an outDir of its own in the libs of xaendar.json.": {
+      "cause": "xd build in a workspace with two libraries whose outDir in libs is the same folder (\"is the one of charts too\"), or one inside the other (\"outDir\": \"dist\" with the others in dist/&lt;folder&gt;): the build of a library empties its folder first, which would remove the package of the other. Nothing is built, whichever library is asked for.",
+      "fix": "Give each library a folder of its own, dist/&lt;folder&gt; by default."
+    },
+    "The outDir <path>/src of the library <path>/libraries/ui holds files no build of the library wrote: the build empties it first. Choose a folder of its own, such as dist/<library>, or delete this one if nothing in it is needed": {
+      "cause": "xd build, or buildLibrary, with the outDir of a library that is neither missing nor empty, and whose package.json does not name the library: a folder of sources, the build of the application, or the package of another library (\"holds the package @acme/forms\"). The build empties the folder, so it stops before writing anything.",
+      "fix": "Give the library a folder of its own, dist/&lt;folder&gt; by default. Delete the folder by hand when nothing in it is needed, as after the library is renamed."
+    },
     "✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.": {
       "cause": "xd prerender with an index.html without the outlet where the server writes the page: every page would be written without its content. No page is written.",
       "fix": "Write <!--xd-ssr--> in the <body> of index.html, where the root component goes."

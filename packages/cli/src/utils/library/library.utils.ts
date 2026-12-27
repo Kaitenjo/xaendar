@@ -243,7 +243,7 @@ export function addLibraryExport(entry: string, componentFile: string): void {
  * @param root - The folder of the library.
  * @returns `true` when the directory is the folder or one of its descendants.
  */
-function isInside(dir: string, root: string): boolean {
+export function isInside(dir: string, root: string): boolean {
   const path = relative(root, resolve(dir));
   // A folder of the library may start with two dots (..cache)
   return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
