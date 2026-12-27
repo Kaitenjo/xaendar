@@ -18,13 +18,13 @@
     "usage": {
       "switching": {
         "title": "Switching the language",
-        "body": "<p>The tag is kept in its canonical case; <code>undefined</code> goes back to the <code>lang</code> the document had at the start, else to the language of the browser.</p>"
+        "body": "<p>The tag is kept in its canonical case; <code>undefined</code> goes back to the <code>lang</code> the document had at the start, else to the language of the browser: with <code>startI18n()</code>, the first one the application has. When <code>startI18n()</code> was given a <code>locale</code>, the <code>lang</code> does not count: it is the one of the build, not of the user.</p>"
       }
     }
   },
   "startI18n": {
     "summary": "Starts the translation of a build holding every language: chooses the language and loads its catalog.",
-    "description": "<p>For <code>\"mode\": \"runtime\"</code> of the <code>i18n</code> section of <code>xaendar.json</code>. Wait for it before importing any module of the application, so that no message is read before its catalog is loaded.</p><p>In the browser the language is asked by the <code>locale</code> of the options, else by the <code>lang</code> of the document, else by the browser: the one of the application written the same, else the first of the same language (<code>it-CH</code> gives <code>it</code>), else the source one. Its catalog is loaded, and <a href=\"/en/reference/api/i18n/locale\"><code>locale</code></a> and the <code>lang</code> and <code>dir</code> of the document get it. On the server it loads the catalog of every language, once for all the pages, each rendered in the <code>locale</code> given to <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage()</code></a>.</p><p>The promise is rejected when a catalog does not load: the messages then show the texts of the code, and <code>setLocale()</code> tries again.</p>",
+    "description": "<p>For <code>\"mode\": \"runtime\"</code> of the <code>i18n</code> section of <code>xaendar.json</code>. Wait for it before importing any module of the application, so that no message is read before its catalog is loaded.</p><p>In the browser the language is asked by the <code>locale</code> of the options, else by the <code>lang</code> of the document, else by the languages of the browser, in their order: the one of the application written the same, else the first of the same language (<code>it-CH</code> gives <code>it</code>), else the source one when it has none of those asked. Its catalog is loaded, and <a href=\"/en/reference/api/i18n/locale\"><code>locale</code></a> and the <code>lang</code> and <code>dir</code> of the document get it. On the server it loads the catalog of every language, once for all the pages, each rendered in the <code>locale</code> given to <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage()</code></a>.</p><p>The promise is rejected when a catalog does not load: the messages then show the texts of the code, and <code>setLocale()</code> tries again.</p>",
     "members": {
       "catalogs": "<p>The languages of the application: the default export of <code>virtual:xaendar-i18n</code>, the module the build writes from <code>xaendar.json</code>.</p>",
       "options": "<p>The language to start with, one the visitor chose before, for example.</p>"
@@ -169,7 +169,7 @@
     "summary": "The options of <code>startI18n()</code>.",
     "description": "<p>All optional: without them the language comes from the page.</p>",
     "members": {
-      "locale": "<p>The language to start with, such as the one remembered in <code>localStorage</code>. One the application does not have gives the source one.</p>"
+      "locale": "<p>The language to start with, such as the one remembered in <code>localStorage</code>, or a list, the preferred one first: <code>[localStorage.getItem('locale'), ...navigator.languages]</code>. The first the application has is chosen, <code>null</code> and <code>undefined</code> skipped; when it has none, the source one.</p>"
     }
   },
   "CompiledCatalog": {

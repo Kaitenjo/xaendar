@@ -171,10 +171,10 @@ function msg(options: MsgOptions): (strings: TemplateStringsArray, ...values: un
       name: 'StartI18nOptions',
       kind: 'type',
       signature: `type StartI18nOptions = {
-  readonly locale?: string;
+  readonly locale?: string | readonly (string | null | undefined)[];
 };`,
       members: [
-        { name: 'locale', group: 'properties', signature: 'readonly locale?: string' }
+        { name: 'locale', group: 'properties', signature: 'readonly locale?: string | readonly (string | null | undefined)[]' }
       ],
       guides: ['tools/internationalization']
     },

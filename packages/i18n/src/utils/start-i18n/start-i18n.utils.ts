@@ -4,12 +4,13 @@ import type { I18nCatalogs } from '../../types/i18n-catalogs.type';
 import type { StartI18nOptions } from '../../types/start-i18n-options.type';
 import { SERVER } from '../build-flags/build-flags.utils';
 import { LOADED_CATALOGS } from '../loaded-catalogs/loaded-catalogs.utils';
-import { chooseLocale, detectLocale, detectPageLocale, setLocaleProject } from '../locale/locale.utils';
+import { chooseLocale, detectPageLocale, setLocaleProject } from '../locale/locale.utils';
 
 /**
  * Registers the locales of an application holding every language in one bundle, and starts it in the one of the user: the
- * locale of the options, else the `lang` of the document, else the language of the browser, chosen among the ones of the
- * application (the one written the same, else the first one of its language, else the source locale). From then on
+ * locale of the options, else the `lang` of the document, else the languages of the browser, in the order the user prefers
+ * them, chosen among the ones of the application (the one written the same, else the first one of its language, else the one
+ * the next preference asks for, else the source locale). From then on
  * `locale()` is always one of them, and `setLocale` changes the texts of the page in place, loading a catalog the first
  * time it is needed.
  *
@@ -27,7 +28,7 @@ import { chooseLocale, detectLocale, detectPageLocale, setLocaleProject } from '
  * ```
  *
  * @param catalogs - The locales of the application, with how the catalog of each is loaded.
- * @param options - The locale to start in, if the application knows it.
+ * @param options - The locale to start in, or the ones to choose from, if the application knows them.
  * @returns A promise resolving once the application can render. It rejects when a catalog fails to load; the messages then
  *   show the texts of the code, in the source locale, and `setLocale` tries again.
  */
@@ -40,6 +41,23 @@ export async function startI18n({ sourceLocale, locales }: I18nCatalogs, options
   let calls = 0;
 
   const negotiate = (tag: string): string => available.includes(tag) ? tag : matchLocale(tag, available) ?? sourceLocale;
+
+  /**
+   * Chooses the locale of the application the first of some preferences asks for.
+   *
+   * @param tags - The preferences, the first one preferred.
+   * @returns The locale, the source one when the application has none of them.
+   */
+  const choose = (tags: readonly (string | null | undefined)[]): string => {
+    for (const tag of tags) {
+      const locale = tag ? matchLocale(tag, available) : undefined;
+      if (locale !== undefined) {
+        return locale;
+      }
+    }
+
+    return sourceLocale;
+  };
 
   /**
    * Loads the catalog of a locale.
@@ -57,7 +75,7 @@ export async function startI18n({ sourceLocale, locales }: I18nCatalogs, options
   };
 
   const change = async (tag: string | undefined): Promise<void> => {
-    const locale = tag === undefined ? negotiate(detectLocale(page)) : matchLocale(tag, available);
+    const locale = tag === undefined ? choose(page === undefined ? getBrowserLanguages() : [page]) : matchLocale(tag, available);
     if (locale === undefined) {
       throw new RangeError(`setLocale: the application has no locale for "${tag}": it has ${available.join(', ')}`);
     }
@@ -90,7 +108,8 @@ export async function startI18n({ sourceLocale, locales }: I18nCatalogs, options
     await Promise.all(available.map(load));
   }
 
-  await change(options?.locale === undefined ? undefined : negotiate(options.locale));
+  const asked = options?.locale;
+  await change(asked === undefined ? undefined : choose(typeof asked === 'string' ? [asked] : asked));
 }
 
 /**
@@ -100,6 +119,15 @@ export async function startI18n({ sourceLocale, locales }: I18nCatalogs, options
  */
 function getDocument(): Document | undefined {
   return (globalThis as { document?: Document }).document;
+}
+
+/**
+ * Gives the languages of the user, as the browser tells them to the servers too (`Accept-Language`).
+ *
+ * @returns The languages, the preferred one first: none where nothing tells them.
+ */
+function getBrowserLanguages(): readonly string[] {
+  return (globalThis as { navigator?: Navigator }).navigator?.languages ?? [];
 }
 
 /**

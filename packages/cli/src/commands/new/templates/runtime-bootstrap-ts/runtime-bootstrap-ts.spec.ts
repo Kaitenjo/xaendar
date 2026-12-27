@@ -29,7 +29,7 @@ describe('runtimeBootstrapTs()', () => {
     expect(content).not.toContain('localStorage');
   });
 
-  it('reads the language remembered, else the one of the browser, in a project rendering in the browser only', () => {
-    expect(runtimeBootstrapTs('my-app-root', false, false)).toContain('await startI18n(catalogs, { locale: localStorage.getItem(\'locale\') ?? navigator.language });');
+  it('reads the language remembered, else the ones of the browser, in a project rendering in the browser only', () => {
+    expect(runtimeBootstrapTs('my-app-root', false, false)).toContain('await startI18n(catalogs, { locale: [localStorage.getItem(\'locale\'), ...navigator.languages] });');
   });
 });

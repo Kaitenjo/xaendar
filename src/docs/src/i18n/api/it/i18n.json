@@ -18,13 +18,13 @@
     "usage": {
       "switching": {
         "title": "Cambiare lingua",
-        "body": "<p>Il tag è tenuto nella sua forma canonica; <code>undefined</code> torna al <code>lang</code> che il documento aveva all’inizio, altrimenti alla lingua del browser.</p>"
+        "body": "<p>Il tag è tenuto nella sua forma canonica; <code>undefined</code> torna al <code>lang</code> che il documento aveva all’inizio, altrimenti alla lingua del browser: con <code>startI18n()</code>, la prima che l’applicazione ha. Se a <code>startI18n()</code> è stato dato un <code>locale</code>, il <code>lang</code> non conta: è quello della build, non dell’utente.</p>"
       }
     }
   },
   "startI18n": {
     "summary": "Avvia la traduzione di una build che contiene tutte le lingue: sceglie la lingua e ne carica il catalogo.",
-    "description": "<p>Per <code>\"mode\": \"runtime\"</code> della sezione <code>i18n</code> di <code>xaendar.json</code>. Aspettala prima di importare qualsiasi modulo dell’applicazione, così nessun messaggio viene letto prima che il suo catalogo sia caricato.</p><p>Nel browser la lingua è chiesta dal <code>locale</code> delle opzioni, altrimenti dal <code>lang</code> del documento, altrimenti dal browser: quella dell’applicazione scritta allo stesso modo, altrimenti la prima della stessa lingua (<code>it-CH</code> dà <code>it</code>), altrimenti quella di partenza. Il suo catalogo viene caricato, e <a href=\"/it/reference/api/i18n/locale\"><code>locale</code></a> e il <code>lang</code> e il <code>dir</code> del documento la ricevono. Sul server carica il catalogo di ogni lingua, una volta per tutte le pagine, ognuna renderizzata nel <code>locale</code> dato a <a href=\"/it/reference/api/ssr/renderPage\"><code>renderPage()</code></a>.</p><p>La promise viene rifiutata quando un catalogo non si carica: i messaggi mostrano allora i testi del codice, e <code>setLocale()</code> riprova.</p>",
+    "description": "<p>Per <code>\"mode\": \"runtime\"</code> della sezione <code>i18n</code> di <code>xaendar.json</code>. Aspettala prima di importare qualsiasi modulo dell’applicazione, così nessun messaggio viene letto prima che il suo catalogo sia caricato.</p><p>Nel browser la lingua è chiesta dal <code>locale</code> delle opzioni, altrimenti dal <code>lang</code> del documento, altrimenti dalle lingue del browser, nel loro ordine: quella dell’applicazione scritta allo stesso modo, altrimenti la prima della stessa lingua (<code>it-CH</code> dà <code>it</code>), altrimenti quella di partenza quando non ha nessuna di quelle chieste. Il suo catalogo viene caricato, e <a href=\"/it/reference/api/i18n/locale\"><code>locale</code></a> e il <code>lang</code> e il <code>dir</code> del documento la ricevono. Sul server carica il catalogo di ogni lingua, una volta per tutte le pagine, ognuna renderizzata nel <code>locale</code> dato a <a href=\"/it/reference/api/ssr/renderPage\"><code>renderPage()</code></a>.</p><p>La promise viene rifiutata quando un catalogo non si carica: i messaggi mostrano allora i testi del codice, e <code>setLocale()</code> riprova.</p>",
     "members": {
       "catalogs": "<p>Le lingue dell’applicazione: l’export predefinito di <code>virtual:xaendar-i18n</code>, il modulo che la build scrive da <code>xaendar.json</code>.</p>",
       "options": "<p>La lingua con cui partire, per esempio quella che chi visita ha scelto in precedenza.</p>"
@@ -169,7 +169,7 @@
     "summary": "Le opzioni di <code>startI18n()</code>.",
     "description": "<p>Tutte facoltative: senza, la lingua viene dalla pagina.</p>",
     "members": {
-      "locale": "<p>La lingua con cui partire, come quella ricordata in <code>localStorage</code>. Una che l’applicazione non ha dà quella di partenza.</p>"
+      "locale": "<p>La lingua con cui partire, come quella ricordata in <code>localStorage</code>, o un elenco, con la preferita per prima: <code>[localStorage.getItem('locale'), ...navigator.languages]</code>. Viene scelta la prima che l’applicazione ha, saltando <code>null</code> e <code>undefined</code>; se non ne ha nessuna, quella di partenza.</p>"
     }
   },
   "CompiledCatalog": {

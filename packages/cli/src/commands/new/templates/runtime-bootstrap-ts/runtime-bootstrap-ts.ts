@@ -6,7 +6,8 @@
  * With a router the page of each language has its own `<base>` and its own `lang`, which `startI18n` reads, and the router moves
  * from the path of one to the path of another in place (`withBases`), entering the language of the path (`setLocale`). Without
  * one every language has the same URLs: the server writes the `lang` of the page, from the cookie the root component writes; in
- * a project rendering in the browser only the language is the one the root component remembers, else the one of the browser.
+ * a project rendering in the browser only the language is the one the root component remembers, else the first one of the
+ * browser the application has.
  *
  * @param componentName - The selector of the root component, which names its folder and its module.
  * @param routed - Whether the project has a router.
@@ -38,8 +39,8 @@ import catalogs from 'virtual:xaendar-i18n';
 ${server
     ? `// The language of the page (the lang of its <html>, which the server writes) and its catalog, before any component is imported
 await startI18n(catalogs);`
-    : `// The language chosen in the root component, else the one of the browser, and its catalog, before any component is imported
-await startI18n(catalogs, { locale: localStorage.getItem('locale') ?? navigator.language });`}
+    : `// The language chosen in the root component, else the first of the browser the application has, and its catalog, before any component is imported
+await startI18n(catalogs, { locale: [localStorage.getItem('locale'), ...navigator.languages] });`}
 await import('./${componentName}/${componentName}.xd.component');
 `;
 }

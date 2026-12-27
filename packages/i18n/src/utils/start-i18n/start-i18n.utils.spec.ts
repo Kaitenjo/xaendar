@@ -14,7 +14,7 @@ let root: { lang: string; dir: string };
 beforeEach(() => {
   root = { lang: '', dir: '' };
   vi.stubGlobal('document', { documentElement: root });
-  vi.stubGlobal('navigator', { language: 'en' });
+  vi.stubGlobal('navigator', { languages: ['en'] });
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -45,13 +45,16 @@ function deferred(): { readonly load: () => Promise<{ default: CompiledCatalog }
 
 describe('startI18n', () => {
   it.each([
-    ['the lang of the document', 'it-IT', 'fr', 'it'],
-    ['the language of the browser without one', '', 'pt-PT', 'pt-BR'],
-    ['the source locale when the application has neither', 'ja', 'it', 'en'],
-    ['the source locale of a page in it', 'en-GB', 'it', 'en']
-  ])('starts in %s', async (_name, lang, language, expected) => {
+    ['the lang of the document', 'it-IT', ['fr'], 'it'],
+    ['the language of the browser without one', '', ['pt-PT'], 'pt-BR'],
+    ['the first language of the browser the application has', '', ['fr-FR', 'it-IT', 'en-US'], 'it'],
+    ['the source locale when the application has no language of the browser', '', ['fr', 'ja'], 'en'],
+    ['the source locale when the runtime tells no language', '', undefined, 'en'],
+    ['the source locale of a page in a language the application has not', 'ja', ['it'], 'en'],
+    ['the source locale of a page in it', 'en-GB', ['it'], 'en']
+  ])('starts in %s', async (_name, lang, languages, expected) => {
     root.lang = lang;
-    vi.stubGlobal('navigator', { language });
+    vi.stubGlobal('navigator', languages && { languages });
     const { startI18n, locale } = await load();
     const it = loader({});
     const pt = loader({});
@@ -71,6 +74,21 @@ describe('startI18n', () => {
     await startI18n(catalogs, { locale: 'it-CH' });
     expect(locale()).toBe('it');
     await startI18n(catalogs, { locale: 'fr' });
+    expect(locale()).toBe('en');
+  });
+
+  it('starts in the first locale of a list the application has, skipping what is not there', async () => {
+    const { startI18n, locale } = await load();
+    const catalogs = { sourceLocale: 'en', locales: { it: loader({}), de: loader({}) } };
+
+    await startI18n(catalogs, { locale: [null, undefined, '', 'fr-FR', 'de-CH', 'it'] });
+    expect(locale()).toBe('de');
+    await startI18n(catalogs, { locale: ['it', 'de'] });
+    expect(locale()).toBe('it');
+    await startI18n(catalogs, { locale: ['fr', 'en-GB', 'it'] });
+    expect(locale()).toBe('en');
+    root.lang = 'it';
+    await startI18n(catalogs, { locale: ['fr'] });
     expect(locale()).toBe('en');
   });
 
@@ -175,11 +193,11 @@ describe('setLocale with the catalogs of an application', () => {
   });
 
   it.each([
-    ['the lang the document had when it started', 'it', 'en', 'it'],
-    ['the language of the browser when the document had none', '', 'it-IT', 'it']
-  ])('goes back with undefined to %s, not to the one it wrote', async (_name, lang, language, expected) => {
+    ['the lang the document had when it started', 'it', ['en'], 'it'],
+    ['the first language of the browser it has when the document had none', '', ['fr', 'it-IT'], 'it']
+  ])('goes back with undefined to %s, not to the one it wrote', async (_name, lang, languages, expected) => {
     root.lang = lang;
-    vi.stubGlobal('navigator', { language });
+    vi.stubGlobal('navigator', { languages });
     const { startI18n, setLocale, locale } = await load();
     await startI18n({ sourceLocale: 'en', locales: { it: loader({}), de: loader({}) } });
     await setLocale('de');

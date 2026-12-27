@@ -82,19 +82,17 @@ export function detectPageLocale(): string | undefined {
 /**
  * Tells the locale of the environment: the one of the page, else the language of the browser, else English.
  *
- * @param page - The locale of the page (see `detectPageLocale`): `startI18n`, which writes the `lang` of the document, gives the
- *   one it found.
  * @returns The locale.
  */
-export function detectLocale(page: string | undefined): string {
+function detectLocale(): string {
   const navigator = (globalThis as { navigator?: Navigator }).navigator;
-  return page ?? canonicalize(navigator?.language) ?? FALLBACK_LOCALE;
+  return detectPageLocale() ?? canonicalize(navigator?.language) ?? FALLBACK_LOCALE;
 }
 
 /**
  * The locale {@link setLocale} gave, else the one of the environment.
  */
-const current = /* @__PURE__ */ computed(() => chosen() ?? detectLocale(detectPageLocale()));
+const current = /* @__PURE__ */ computed(() => chosen() ?? detectLocale());
 
 /**
  * Gives a signal the locale of the page the server is rendering, if any, read at each call: the pages of a server share
@@ -150,7 +148,8 @@ export const locale: Computed<string> = SERVER ? /* @__PURE__ */ withPageLocale(
  * one of a page is its own (`RenderOptions.locale`).
  *
  * @param tag - A BCP 47 language tag (`'it'`, `'en-gb'`), or `undefined` to go back to the locale of the environment: the
- *   `lang` the document had before `startI18n` wrote it, else the language of the browser.
+ *   `lang` the document had before `startI18n` wrote it, else the language of the browser (with `startI18n`, the first one the
+ *   application has). When `startI18n` was given a `locale`, that `lang` does not count.
  * @returns A promise resolving once the locale changed. It rejects with a `RangeError` for a tag that is no language tag, or
  *   that no locale of the application answers, and with the error of the catalog when it fails to load.
  */
