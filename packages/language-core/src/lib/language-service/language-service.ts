@@ -1,5 +1,5 @@
 import { statSync } from 'node:fs';
-import { CompilerOptions, createDocumentRegistry, createLanguageService, createModuleResolutionCache, getDefaultLibFilePath, getModeForUsageLocation, LanguageService, LanguageServiceHost, ModuleResolutionCache, ModuleResolutionHost, resolveModuleName, ResolvedModuleWithFailedLookupLocations, ResolvedProjectReference, ScriptSnapshot, SourceFile, StringLiteralLike, sys } from 'typescript';
+import { CompilerHost, CompilerOptions, createDocumentRegistry, createLanguageService, createModuleResolutionCache, getDefaultLibFilePath, getModeForUsageLocation, LanguageService, LanguageServiceHost, ModuleResolutionCache, ModuleResolutionHost, resolveModuleName, ResolvedModuleWithFailedLookupLocations, ResolvedProjectReference, ScriptSnapshot, SourceFile, StringLiteralLike, sys } from 'typescript';
 import type { VirtualFileEntry } from '../types/virtual-file-entry.type';
 import { normalizeFileName } from '../utils/path/path.utils';
 
@@ -225,7 +225,8 @@ export class ProjectLanguageService {
    * @returns The host.
    */
   private _createHost(): LanguageServiceHost {
-    const host: LanguageServiceHost = {
+    // TypeScript declares `getModuleResolutionCache` on the host of a Program alone, and reads it from this one too
+    const host: LanguageServiceHost & Pick<CompilerHost, 'getModuleResolutionCache'> = {
       getScriptFileNames: () => [
         ...new Set([...this._projectFileNames, ...this._realFiles]),
         ...this._virtualFiles.keys(),
@@ -252,6 +253,8 @@ export class ProjectLanguageService {
 
     if (this._cachesRealFiles) {
       host.resolveModuleNameLiterals = (moduleLiterals, containingFile, redirectedReference, options, containingSourceFile) => this._resolveModuleNameLiterals(host, moduleLiterals, containingFile, redirectedReference, options, containingSourceFile);
+      // Where TypeScript finds how the project imports a package linked elsewhere (pnpm): without it, a type inferred from one cannot be named (TS2883)
+      host.getModuleResolutionCache = () => this._getModuleResolutionCache();
     }
 
     return host;
@@ -270,9 +273,18 @@ export class ProjectLanguageService {
    * @returns The resolution of each module, in the order of the specifiers.
    */
   private _resolveModuleNameLiterals(host: ModuleResolutionHost, moduleLiterals: readonly StringLiteralLike[], containingFile: string, redirectedReference: ResolvedProjectReference | undefined, options: CompilerOptions, containingSourceFile: SourceFile): ResolvedModuleWithFailedLookupLocations[] {
-    // The paths are kept as written: on a file system ignoring the case, two spellings of a path only share less
-    const cache = this._moduleResolutionCache ??= createModuleResolutionCache(process.cwd(), fileName => fileName, options);
+    const cache = this._getModuleResolutionCache();
     return moduleLiterals.map(literal => resolveModuleName(literal.text, containingFile, options, host, cache, redirectedReference, getModeForUsageLocation(containingSourceFile, literal, options)));
+  }
+
+  /**
+   * Returns the cache of the module resolutions, created at the first resolution under the current compiler options.
+   *
+   * @returns The cache.
+   */
+  private _getModuleResolutionCache(): ModuleResolutionCache {
+    // The paths are kept as written: on a file system ignoring the case, two spellings of a path only share less
+    return this._moduleResolutionCache ??= createModuleResolutionCache(process.cwd(), fileName => fileName, this._compilerOptions ?? {});
   }
 
   /**

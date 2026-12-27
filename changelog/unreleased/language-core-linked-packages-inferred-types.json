@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core",
+    "build-tools",
+    "cli"
+  ],
+  "en": "In a project installed with pnpm, `xd build` and `xd start` no longer refuse a field whose type is inferred from another package, such as `users = httpResource(…)`, with `error TS2883: The inferred type of 'users' cannot be named`. The `tsconfig.json` of `xd new` no longer asks for `declaration` and `declarationMap`, which an application does not use.",
+  "it": "In un progetto installato con pnpm, `xd build` e `xd start` non rifiutano più con `error TS2883: The inferred type of 'users' cannot be named` un campo il cui tipo è dedotto da un altro pacchetto, come `users = httpResource(…)`. Il `tsconfig.json` di `xd new` non chiede più `declaration` e `declarationMap`, che un'applicazione non usa."
+}

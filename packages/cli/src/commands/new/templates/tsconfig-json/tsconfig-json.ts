@@ -43,8 +43,6 @@ export function tsconfigJson(rendering: Pick<ProjectRendering, 'types' | 'includ
       "DOM"
     ],
     "outDir": "./dist",
-    "declaration": true,
-    "declarationMap": true,
     "sourceMap": true,
     "isolatedModules": true,
     "moduleDetection": "force",
