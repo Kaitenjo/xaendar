@@ -299,6 +299,7 @@ export const I18N_COMPILER_API: ApiPackage = {
   readonly sourceLocale: string;
   readonly targetLocale?: string;
   readonly units: readonly XliffUnit[];
+  readonly problems: readonly string[];
 };`,
       guides: ['tools/internationalization']
     }

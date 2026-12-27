@@ -5731,7 +5731,7 @@
         "xdImportI18n": {
           "title": "xd import-i18n",
           "p1": "<code>xd import-i18n</code> unisce le traduzioni di uno o più file XLIFF 2.0, come li restituisce chi traduce, nei cataloghi delle lingue. Il <code>trgLang</code> di un file indica la sua lingua, che deve essere una di <code>locales</code>, a meno che <code>--locale</code> non la indichi. Una traduzione viene importata solo se il messaggio è nel catalogo di partenza (prima si esegue <code>xd extract-i18n</code>) ed è valida: un id sconosciuto viene saltato con un avviso, un testo di partenza cambiato dopo l'esportazione è pure un avviso, e una traduzione non valida è un errore e non viene importata. I cataloghi sono scritti ordinati, solo se qualcosa è cambiato.",
-          "p2": "Il comando fallisce, con codice di uscita <code>1</code>, per un file che non si legge o non è XLIFF 2.0 (uno 1.2 lo dice), o la cui lingua non è del progetto, importando comunque gli altri file."
+          "p2": "Il comando fallisce, con codice di uscita <code>1</code>, per un file che non si legge o non è XLIFF 2.0 (uno 1.2 lo dice), o la cui lingua non è del progetto, importando comunque gli altri file; e per un messaggio di un file che non si riesce a leggere, importando gli altri. Uno strumento può restituire un testo diviso in frasi (i segmenti di XLIFF): vengono unite, con gli spazi che le separano, nell'ordine che dà loro la traduzione."
         },
         "xdUpdate": {
           "title": "xd update",

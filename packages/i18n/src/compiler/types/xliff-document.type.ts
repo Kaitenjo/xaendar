@@ -16,4 +16,9 @@ export type XliffDocument = {
    * The messages, in the order the file holds them.
    */
   readonly units: readonly XliffUnit[];
+  /**
+   * What is wrong with each unit that cannot be read, which `units` leaves out: one naming no message, or holding what a message
+   * has no place for.
+   */
+  readonly problems: readonly string[];
 };

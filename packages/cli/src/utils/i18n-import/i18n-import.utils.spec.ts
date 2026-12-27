@@ -159,6 +159,16 @@ describe('importI18n()', () => {
     expect(JSON.parse(readFileSync(`${dir}/locale/messages.it.json`, 'utf-8'))).toEqual({ bye: 'Ciao' });
   });
 
+  it('reports a unit that cannot be read, and imports the others of its file', () => {
+    const dir = createProject();
+    writeFileSync(`${dir}/it.xlf`, '<xliff version="2.0" srcLang="en" trgLang="it"><file id="f"><unit id="hello"><segment><source><ec/></source></segment></unit><unit id="bye"><segment><source>Bye</source><target>Ciao</target></segment></unit></file></xliff>');
+
+    expect(run(dir, [`${dir}/it.xlf`])).toBe(false);
+
+    expect(error.mock.calls.map(([line]) => line)).toEqual([expect.stringMatching(/^it\.xlf: error: An <ec> in the source of the unit "hello" ends no <sc>/)]);
+    expect(JSON.parse(readFileSync(`${dir}/locale/messages.it.json`, 'utf-8'))).toEqual({ bye: 'Ciao' });
+  });
+
   it('says none when the project translates into no language', () => {
     const dir = createProject();
     const file = xliff(dir, 'it.xlf', { bye: 'Ciao' });

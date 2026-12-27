@@ -88,18 +88,20 @@ export function toXliff(units: readonly XliffUnit[], options: XliffOptions): str
  * Reads an XLIFF 2.0 file: the messages with their translations, back in the format of the catalogs, whoever wrote it (this
  * module or a tool of translation). A unit of type `xd:icu` gives the message its ICU text says (see `fromIcuMessage`); any
  * other gives its text, with the characters the catalogs escape escaped, and its inline codes as placeholders: a `<ph>` as
- * `{id}`, the characters `toXliff` encoded decoded (or `<id/>` of the sub type `xd:element`), a `<pc>` as `<id>…</id>`, the id being the `copyOf` of a copy, a `<cp hex>`
- * as its character, a `<mrk>` as its content. A segmented unit gives the segments one after the other, its target only when
- * every segment has one. The elements of the other modules (matches, glossary…), the ignorables and the notes of other
- * categories are skipped.
+ * `{id}` (or `<id/>` of the sub type `xd:element`), a `<pc>` as `<id>…</id>`, and so the `<sc>` and the `<ec>` a tool splits it
+ * in, a `<cp hex>` as its character, a `<mrk>` as its content. The id is the `copyOf` of a copy, and the characters `toXliff`
+ * encodes in it are read back. A unit split in segments gives them one after the other with the ignorables between them, the
+ * targets in their `order`, its target only when every segment has one. The elements of the other modules (matches, glossary…)
+ * and the notes of other categories are skipped.
  *
  * The file is read as XML safely: a document type declaration is refused, so no entity is declared or expanded and nothing is
  * read but the text (see `parseXml`).
  *
  * @param xml - The file.
- * @returns The languages and the messages.
+ * @returns The languages and the messages, with what is wrong with each unit that cannot be read: one without an `id` or a
+ *   source, or holding an inline element that has no place in a message.
  * @throws An `Error` naming what is wrong and where when the file is not well formed XML, is not XLIFF 2.0 (a file of 1.2 is
- *   told so), has no `srcLang`, a unit without an `id` or a source, or an inline element that has no place in a message.
+ *   told so) or has no `srcLang`.
  */
 export function fromXliff(xml: string): XliffDocument {
   const root = parseXml(xml);
@@ -117,7 +119,18 @@ export function fromXliff(xml: string): XliffDocument {
     throw new Error('The XLIFF file has no srcLang: <xliff version="2.0" srcLang="en" trgLang="it">');
   }
 
-  return { sourceLocale, targetLocale: root.attributes.trgLang, units: collectUnits(root).map(readUnit) };
+  const elements = collectUnits(root);
+  const units = new Array<XliffUnit>();
+  const problems = new Array<string>();
+  for (let i = 0; i < elements.length; i++) {
+    try {
+      units.push(readUnit(elements[i]));
+    } catch (error) {
+      problems.push((error as Error).message);
+    }
+  }
+
+  return { sourceLocale, targetLocale: root.attributes.trgLang, units, problems };
 }
 
 /**
@@ -275,23 +288,23 @@ function readUnit(unit: XmlElement): XliffUnit {
   }
 
   const raw = unit.attributes.type === ICU_UNIT_TYPE;
-  const join = (contents: readonly XmlElement[]): string => {
-    const text = contents.map(content => readContent(id, content, raw)).join('');
-    return raw ? fromIcuMessage(text) : text;
-  };
-  const segments = childElements(unit).filter(({ name }) => name === 'segment');
-  const sources = segments.map(segment => childElements(segment).find(({ name }) => name === 'source'));
-  if (!sources.length || sources.some(source => !source)) {
+  const parts = childElements(unit).filter(({ name }) => name === 'segment' || name === 'ignorable');
+  const segments = parts.filter(({ name }) => name === 'segment');
+  if (!segments.length || segments.some(segment => !findChild(segment, 'source'))) {
     throw new Error(`The unit "${id}" of the XLIFF file has no <source>: <segment><source>Hello</source></segment>`);
   }
 
-  const targets = segments.map(segment => childElements(segment).find(({ name }) => name === 'target'));
+  const join = (contents: readonly XmlElement[]): string => {
+    const names = collectStartCodes(contents);
+    const text = contents.map(content => readContent(id, content, raw, names)).join('');
+    return raw ? fromIcuMessage(text) : text;
+  };
   const read: { id: string, source: string, target?: string, meaning?: string, description?: string, locations?: string[] } = {
     id,
-    source: join(sources as XmlElement[])
+    source: join(parts.flatMap(part => findChild(part, 'source') ?? []))
   };
-  if (targets.every(target => target)) {
-    read.target = join(targets as XmlElement[]);
+  if (segments.every(segment => findChild(segment, 'target'))) {
+    read.target = join(orderTargets(parts));
   }
 
   const locations = new Array<string>();
@@ -314,6 +327,55 @@ function readUnit(unit: XmlElement): XliffUnit {
 }
 
 /**
+ * Lists the targets of a unit in the order the translation reads: a target takes the place its `order` tells, counted from 1 among
+ * the segments and the ignorables, the one of its part without it. An ignorable with no target (the space between two sentences)
+ * is the same in the translation.
+ *
+ * @param parts - The segments, each with a target, and the ignorables of the unit.
+ * @returns The `<target>` elements, the `<source>` for such an ignorable.
+ */
+function orderTargets(parts: readonly XmlElement[]): XmlElement[] {
+  return parts
+    .flatMap((part, i) => {
+      const content = findChild(part, 'target') ?? findChild(part, 'source');
+      return content ? { content, place: Number(content.attributes.order) || i + 1 } : [];
+    })
+    .sort((a, b) => a.place - b.place)
+    .map(({ content }) => content);
+}
+
+/**
+ * Collects the codes a `<sc>` starts, which the `<ec>` ending them, often in another segment, tells by their `id` only.
+ *
+ * @param contents - The sources or the targets of a unit.
+ * @param codes - The codes found so far.
+ * @returns The `id` each code has in the message, the `copyOf` of a copy, by the `id` of its `<sc>`.
+ */
+function collectStartCodes(contents: readonly XmlElement[], codes = new Map<string, string>()): ReadonlyMap<string, string> {
+  for (let i = 0; i < contents.length; i++) {
+    const { name, attributes } = contents[i];
+    if (name === 'sc' && attributes.id) {
+      codes.set(attributes.id, attributes.copyOf ?? attributes.id);
+    }
+
+    collectStartCodes(childElements(contents[i]), codes);
+  }
+
+  return codes;
+}
+
+/**
+ * Finds the first child of an element with a name.
+ *
+ * @param element - The element.
+ * @param name - The name.
+ * @returns The child, `undefined` when it has none.
+ */
+function findChild(element: XmlElement, name: string): XmlElement | undefined {
+  return childElements(element).find(child => child.name === name);
+}
+
+/**
  * Lists the elements an element holds.
  *
  * @param element - The element.
@@ -329,10 +391,11 @@ function childElements(element: XmlElement): XmlElement[] {
  * @param id - The id of the unit, which the errors name.
  * @param element - The element.
  * @param raw - Whether the unit holds its messages as ICU messages.
+ * @param startCodes - The codes the `<sc>` of the unit start (see `collectStartCodes`).
  * @returns The message, for such a unit still by the rules of ICU.
  * @throws If it holds an element a message has no place for.
  */
-function readContent(id: string, element: XmlElement, raw: boolean): string {
+function readContent(id: string, element: XmlElement, raw: boolean, startCodes: ReadonlyMap<string, string>): string {
   let message = '';
   for (let i = 0; i < element.children.length; i++) {
     const child = element.children[i];
@@ -346,11 +409,20 @@ function readContent(id: string, element: XmlElement, raw: boolean): string {
 
       const character = String.fromCodePoint(codePoint);
       message += raw ? character : escapeMessageText(character);
+    } else if (child.name === 'mrk') {
+      message += readContent(id, child, raw, startCodes);
+    } else if (child.name === 'sm' || child.name === 'em') {
+      // The ends of a `<mrk>` a tool split: an annotation is no part of the message
     } else if (raw) {
       throw new Error(`The ${element.name} of the unit "${id}" holds <${child.name}>, but the message is an ICU message, which a unit of type "${ICU_UNIT_TYPE}" keeps as text: write its text only`);
-    } else if (child.name === 'mrk') {
-      message += readContent(id, child, raw);
-    } else if (child.name === 'ph' || child.name === 'pc') {
+    } else if (child.name === 'ec') {
+      const code = startCodes.get(child.attributes.startRef);
+      if (!code) {
+        throw new Error(`An <ec> in the ${element.name} of the unit "${id}" ends no <sc> of the unit: <sc id="1"/>Open<ec startRef="1"/>`);
+      }
+
+      message += `</${decodeName(code)}>`;
+    } else if (child.name === 'ph' || child.name === 'pc' || child.name === 'sc') {
       const code = child.attributes.copyOf ?? child.attributes.id;
       if (!code) {
         throw new Error(`A <${child.name}> in the ${element.name} of the unit "${id}" has no id: <ph id="name" equiv="name" disp="{name}"/>`);
@@ -358,12 +430,14 @@ function readContent(id: string, element: XmlElement, raw: boolean): string {
 
       const name = decodeName(code);
       if (child.name === 'pc') {
-        message += `<${name}>${readContent(id, child, raw)}</${name}>`;
+        message += `<${name}>${readContent(id, child, raw, startCodes)}</${name}>`;
+      } else if (child.name === 'sc') {
+        message += `<${name}>`;
       } else {
         message += child.attributes.subType === ELEMENT_SUB_TYPE ? `<${name}/>` : `{${name}}`;
       }
     } else {
-      throw new Error(`The ${element.name} of the unit "${id}" holds <${child.name}>, which a message has no place for: only text, <ph>, <pc>, <cp> and <mrk>`);
+      throw new Error(`The ${element.name} of the unit "${id}" holds <${child.name}>, which a message has no place for: only text, <ph>, <pc>, <sc>, <ec>, <cp> and <mrk>`);
     }
   }
 

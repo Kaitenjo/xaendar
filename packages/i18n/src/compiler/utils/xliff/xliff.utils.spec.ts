@@ -116,7 +116,8 @@ describe('fromXliff', () => {
     expect(fromXliff(file('<unit id="a"><segment><source>Hello</source><target>Ciao</target></segment></unit>'))).toEqual({
       sourceLocale: 'en',
       targetLocale: 'it',
-      units: [{ id: 'a', source: 'Hello', target: 'Ciao' }]
+      units: [{ id: 'a', source: 'Hello', target: 'Ciao' }],
+      problems: []
     });
   });
 
@@ -132,7 +133,8 @@ describe('fromXliff', () => {
     expect(fromXliff(xml)).toEqual({
       sourceLocale: 'en',
       targetLocale: undefined,
-      units: ['a', 'b', 'c', 'd'].map(id => ({ id, source: id.toUpperCase() }))
+      units: ['a', 'b', 'c', 'd'].map(id => ({ id, source: id.toUpperCase() })),
+      problems: []
     });
   });
 
@@ -143,7 +145,7 @@ describe('fromXliff', () => {
   });
 
   it('reads the notes, the unknown categories and the elements of other modules skipped', () => {
-    const xml = file('<unit id="a"><notes><note category="description">D</note><note category="meaning">M</note><note category="location">f:1</note><note category="location">g:2</note><note category="other">O</note><note>N</note></notes><mtc:matches xmlns:mtc="x"><mtc:match><source>X</source></mtc:match></mtc:matches><segment><source>A</source></segment><ignorable><source>-</source></ignorable></unit>');
+    const xml = file('<unit id="a"><notes><note category="description">D</note><note category="meaning">M</note><note category="location">f:1</note><note category="location">g:2</note><note category="other">O</note><note>N</note></notes><mtc:matches xmlns:mtc="x"><mtc:match><source>X</source></mtc:match></mtc:matches><segment><source>A</source></segment></unit>');
 
     expect(fromXliff(xml).units).toEqual([{ id: 'a', source: 'A', description: 'D', meaning: 'M', locations: ['f:1', 'g:2'] }]);
   });
@@ -156,8 +158,26 @@ describe('fromXliff', () => {
     expect(fromXliff(one).units).toEqual([{ id: 'a', source: 'A B' }]);
   });
 
+  it('joins the ignorables between the segments, whose source is the target they have not', () => {
+    const xml = file('<unit id="a"><ignorable/><segment><source>One.</source><target>Uno.</target></segment><ignorable><source> </source></ignorable><segment><source>Two.</source><target>Due.</target></segment><ignorable><source>\n</source><target>!</target></ignorable></unit>');
+
+    expect(fromXliff(xml).units).toEqual([{ id: 'a', source: 'One. Two.\n', target: 'Uno. Due.!' }]);
+  });
+
+  it('writes the targets in their order, the sources in the one of the file', () => {
+    const xml = file('<unit id="a"><segment><source>One.</source><target order="3">Primo.</target></segment><ignorable><source> </source></ignorable><segment><source>Two.</source><target order="1">Secondo.</target></segment></unit>');
+
+    expect(fromXliff(xml).units).toEqual([{ id: 'a', source: 'One. Two.', target: 'Secondo. Primo.' }]);
+  });
+
+  it('reads the elements and the annotations a tool split between the segments', () => {
+    const xml = file('<unit id="a"><segment><source>Now <sc id="1"/>read. <sc id="s" copyOf="_x24_x"/><sm id="m"/>It</source></segment><segment><source><mrk id="n"> is</mrk><ec startRef="s"/><em startRef="m"/> short.<ec startRef="1"/></source></segment></unit>');
+
+    expect(fromXliff(xml)).toMatchObject({ units: [{ id: 'a', source: 'Now <1>read. <$x>It is</$x> short.</1>' }], problems: [] });
+  });
+
   it('reads the text of a unit of type xd:icu by the rules of ICU, <cp/> included, once its segments are joined', () => {
-    const xml = file(`<unit id="a" type="xd:icu"><segment><source>{n, plural, one {a '{x}' &lt;1&gt;} other {d'</source></segment><segment><source>'b # <cp hex="1F600"/>}}</source></segment></unit>`);
+    const xml = file(`<unit id="a" type="xd:icu"><segment><source>{n, plural, one {a '{x}' &lt;1&gt;} other {d'</source></segment><segment><source><sm id="m"/>'b <mrk id="k">#</mrk> <cp hex="1F600"/>}}</source></segment></unit>`);
 
     expect(fromXliff(xml).units[0].source).toBe("{n, plural, one {a \\{x\\} <1>} other {d'b {n} 😀}}");
   });
@@ -192,17 +212,25 @@ describe('fromXliff', () => {
     expect(() => fromXliff('<!DOCTYPE xliff [<!ENTITY x SYSTEM "file:///etc/passwd">]><xliff version="2.0" srcLang="en"><file id="f"><unit id="a"><segment><source>&x;</source></segment></unit></file></xliff>')).toThrow('a document type declaration or an entity declaration is not allowed');
   });
 
-  it('refuses a unit with no id or no source', () => {
-    expect(() => fromXliff(file('<unit><segment><source>A</source></segment></unit>'))).toThrow('A <unit> of the XLIFF file has no id');
-    expect(() => fromXliff(file('<unit id="a"/>'))).toThrow('The unit "a" of the XLIFF file has no <source>');
-    expect(() => fromXliff(file('<unit id="a"><segment/></unit>'))).toThrow('The unit "a" of the XLIFF file has no <source>');
-  });
+  it('leaves out a unit that cannot be read, telling why, and reads the others', () => {
+    const problemOf = (unit: string): string => {
+      const { units, problems } = fromXliff(file(`${unit}<unit id="good"><segment><source>A</source></segment></unit>`));
+      expect(units).toEqual([{ id: 'good', source: 'A' }]);
+      expect(problems).toHaveLength(1);
+      return problems[0];
+    };
+    const problemOfSource = (source: string, attributes = ''): string => problemOf(`<unit id="a"${attributes}><segment><source>${source}</source></segment></unit>`);
 
-  it('refuses an inline element that has no place in a message', () => {
-    expect(() => fromXliff(file('<unit id="a"><segment><source><ph/></source></segment></unit>'))).toThrow('A <ph> in the source of the unit "a" has no id');
-    expect(() => fromXliff(file('<unit id="a"><segment><source><sc id="1"/></source></segment></unit>'))).toThrow('The source of the unit "a" holds <sc>, which a message has no place for');
-    expect(() => fromXliff(file('<unit id="a"><segment><source>A<cp/></source></segment></unit>'))).toThrow('A <cp> in the source of the unit "a" has no valid hex');
-    expect(() => fromXliff(file('<unit id="a"><segment><source>A<cp hex="110000"/></source></segment></unit>'))).toThrow('has no valid hex');
-    expect(() => fromXliff(file('<unit id="a" type="xd:icu"><segment><source><ph id="x"/></source></segment></unit>'))).toThrow('holds <ph>, but the message is an ICU message');
+    expect(problemOf('<unit><segment><source>A</source></segment></unit>')).toContain('A <unit> of the XLIFF file has no id');
+    expect(problemOf('<unit id="a"/>')).toContain('The unit "a" of the XLIFF file has no <source>');
+    expect(problemOf('<unit id="a"><segment/></unit>')).toContain('The unit "a" of the XLIFF file has no <source>');
+    expect(problemOf('<unit id="a"><ignorable><source> </source></ignorable></unit>')).toContain('The unit "a" of the XLIFF file has no <source>');
+    expect(problemOfSource('<ph/>')).toContain('A <ph> in the source of the unit "a" has no id');
+    expect(problemOfSource('<sc/>')).toContain('A <sc> in the source of the unit "a" has no id');
+    expect(problemOfSource('<ec isolated="yes" id="1"/>')).toContain('An <ec> in the source of the unit "a" ends no <sc> of the unit');
+    expect(problemOfSource('<fs:b/>')).toContain('The source of the unit "a" holds <fs:b>, which a message has no place for');
+    expect(problemOfSource('A<cp/>')).toContain('A <cp> in the source of the unit "a" has no valid hex');
+    expect(problemOfSource('A<cp hex="110000"/>')).toContain('has no valid hex');
+    expect(problemOfSource('<ph id="x"/>', ' type="xd:icu"')).toContain('holds <ph>, but the message is an ICU message');
   });
 });

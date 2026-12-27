@@ -23,8 +23,8 @@ export type ImportI18nOptions = {
  * language is the `trgLang` of the file, or the one given; it must be one of the project. Only the messages of the source
  * catalog (the one `xd extract-i18n` wrote) are imported: an id it does not hold is reported and skipped, and so is a unit with
  * no translation. A translation is checked against the message of the source catalog, as the extraction checks them, and one
- * that is not valid is reported and not imported (an error, so is a file that cannot be read); a unit whose source is not the
- * message of the catalog any more is a warning. A catalog is written, sorted, only when it gained a translation.
+ * that is not valid is reported and not imported (an error, so is a unit or a file that cannot be read); a unit whose source is
+ * not the message of the catalog any more is a warning. A catalog is written, sorted, only when it gained a translation.
  *
  * @param config - The `i18n` section of the project.
  * @param files - The XLIFF files, absolute or relative to the working directory.
@@ -66,6 +66,7 @@ export function importI18n(config: I18nConfig, files: readonly string[], options
       continue;
     }
 
+    problems.push(...document.problems.map((message): I18nProblem => ({ file: name, severity: 'error', message })));
     const catalog = catalogs.get(tag) ?? readCatalog(config.locales[tag], dir).entries;
     catalogs.set(tag, catalog);
     for (const { id, source: unitSource, target } of document.units) {

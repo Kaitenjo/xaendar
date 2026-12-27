@@ -5731,7 +5731,7 @@
         "xdImportI18n": {
           "title": "xd import-i18n",
           "p1": "<code>xd import-i18n</code> merges the translations of one or more XLIFF 2.0 files, as a translator returns them, into the catalogs of the languages. The <code>trgLang</code> of a file tells its language, which must be one of <code>locales</code>, unless <code>--locale</code> gives it. A translation is imported only when the message is in the source catalog (run <code>xd extract-i18n</code> first) and it is valid: an unknown id is skipped with a warning, a source text that changed since the export is a warning too, and an invalid translation is an error, left out. The catalogs are written sorted, only when something changed.",
-          "p2": "The command fails, with exit code <code>1</code>, for a file that cannot be read or is not XLIFF 2.0 (a 1.2 file says so), or whose language is not the project's, importing the other files all the same."
+          "p2": "The command fails, with exit code <code>1</code>, for a file that cannot be read or is not XLIFF 2.0 (a 1.2 file says so), or whose language is not the project's, importing the other files all the same; and for a message of a file that cannot be read, importing the others. A tool may give a text back split in sentences (the segments of XLIFF): they are joined, the spaces between them kept, in the order the translation gives them."
         },
         "xdUpdate": {
           "title": "xd update",

@@ -95,7 +95,7 @@
   },
   "fromXliff": {
     "summary": "Reads an XLIFF 2.0 file back into the messages and their translations.",
-    "description": "<p>Whoever wrote the file: units of <code>&lt;file&gt;</code> and <code>&lt;group&gt;</code> at any depth, several segments joined, <code>&lt;mrk&gt;</code> read through, other modules skipped. The ICU text of a unit of type <code>xd:icu</code> comes back in the format of the catalogs, a <code>#</code> of a plural as the placeholder of the count. A file that is not XLIFF 2.0 (a 1.2 file says so), is not well formed or declares a document type throws an <code>Error</code> with the line and the column: entities are never expanded and nothing is read from outside.</p>",
+    "description": "<p>Whoever wrote the file: units of <code>&lt;file&gt;</code> and <code>&lt;group&gt;</code> at any depth, the segments of a text split in sentences joined, with the spaces between them and in the order of the translation, <code>&lt;mrk&gt;</code> read through, other modules skipped. The ICU text of a unit of type <code>xd:icu</code> comes back in the format of the catalogs, a <code>#</code> of a plural as the placeholder of the count. A file that is not XLIFF 2.0 (a 1.2 file says so), is not well formed or declares a document type throws an <code>Error</code> with the line and the column: entities are never expanded and nothing is read from outside. A unit that cannot be read is left out, and <code>problems</code> tells why.</p>",
     "members": {
       "xml": "<p>The content of the file.</p>"
     }
