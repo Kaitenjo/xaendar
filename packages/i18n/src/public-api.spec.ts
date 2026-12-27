@@ -80,7 +80,8 @@ describe('the main entry of @xaendar/i18n', () => {
 
     visit(resolve(import.meta.dirname, 'public-api.ts'));
 
-    expect([...reached].some(file => file.includes('/compiler/'))).toBe(false);
+    const compiler = resolve(import.meta.dirname, 'compiler');
+    expect([...reached].some(file => file.startsWith(compiler))).toBe(false);
     expect(reached.size).toBeGreaterThan(5);
   });
 });
