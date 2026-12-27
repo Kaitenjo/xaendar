@@ -66,12 +66,19 @@ describe('installPackages()', () => {
     process.exitCode = undefined;
   });
 
-  it('installs in the folder, telling whether it succeeded', async () => {
-    const installed = installPackages('pnpm', root);
+  it.each([
+    ['npm', 'npm install'],
+    ['pnpm', 'pnpm install --no-frozen-lockfile'],
+    ['yarn', 'yarn install --no-immutable'],
+    ['bun', 'bun install']
+  ] as const)('installs with %s in the folder, writing the lockfile in a CI too', async (manager, command) => {
+    const installed = installPackages(manager, root);
     child.emit('close', 0);
     expect(await installed).toBe(true);
-    expect(spawn).toHaveBeenCalledExactlyOnceWith('exec pnpm install', { cwd: root, shell: true, stdio: 'inherit' });
+    expect(spawn).toHaveBeenCalledExactlyOnceWith(`exec ${command}`, { cwd: root, shell: true, stdio: 'inherit' });
+  });
 
+  it('tells an installation that failed or did not start', async () => {
     const failed = installPackages('npm', root);
     child.emit('close', 1);
     expect(await failed).toBe(false);

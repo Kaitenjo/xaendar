@@ -42,12 +42,23 @@ export function findPackageManager(dir: string): { readonly manager: PackageMana
 }
 
 /**
+ * How each package manager installs what the `package.json` a command has just changed asks for, writing its lockfile. In a CI
+ * pnpm and yarn from its second version refuse a lockfile to change unless told: the first version of yarn ignores the option.
+ */
+const INSTALL_COMMANDS: Readonly<Record<PackageManager, string>> = {
+  npm: 'npm install',
+  pnpm: 'pnpm install --no-frozen-lockfile',
+  yarn: 'yarn install --no-immutable',
+  bun: 'bun install'
+};
+
+/**
  * The signals ending a command from outside: the terminal closed, Ctrl+C, the end asked by another program.
  */
 const INTERRUPTIONS = ['SIGHUP', 'SIGINT', 'SIGTERM'] as const;
 
 /**
- * Installs the dependencies of a project, showing what the package manager prints.
+ * Installs the dependencies of a project whose `package.json` a command has changed, showing what the package manager prints.
  *
  * A signal ending the command ends the package manager alone: the installation has failed, and the command goes on to put its
  * files back or to tell what is left to do. The exit code is then the one a shell gives a command ended by that signal (`130`
@@ -58,7 +69,7 @@ const INTERRUPTIONS = ['SIGHUP', 'SIGINT', 'SIGTERM'] as const;
  * @returns A promise of whether it succeeded, resolved once the package manager has ended.
  */
 export async function installPackages(manager: PackageManager, dir: string): Promise<boolean> {
-  const command = `${manager} install`;
+  const command = INSTALL_COMMANDS[manager];
   // Through the shell, as on Windows a package manager is a script the system does not run by itself. The other ones become the package
   // manager (`exec`): a signal sent to a shell waiting for it would leave it running alone
   const child = spawn(process.platform === 'win32' ? command : `exec ${command}`, { cwd: dir, shell: true, stdio: 'inherit' });
