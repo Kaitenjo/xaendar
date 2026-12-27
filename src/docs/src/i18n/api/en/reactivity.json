@@ -191,8 +191,8 @@
     "summary": "A signal of the last value of an observable, of RxJS or of the browser.",
     "description": "<p>It works only while something live reads it, a binding of a component in the page or an effect, starting in a microtask: it needs no owner, and does nothing on the server.</p><p>It subscribes then, and unsubscribes once nothing reads it, keeping the last value. Reading it throws the error of the observable, until another value comes or it is subscribed again; an observable that completes keeps its last value. Any object with a <code>subscribe</code> works: RxJS is no dependency.</p>",
     "members": {
-      "source": "<p>The observable, or a function giving it: another one whenever a signal it reads changes, the previous one unsubscribed, <code>undefined</code> for none.</p>",
-      "initial": "<p>The value until the first one, <code>undefined</code> by default.</p>"
+      "source": "<p>The observable, or a function giving it, <code>undefined</code> for none: the function is called again whenever a signal it reads changes, the previous observable unsubscribed and the signal back to <code>initial</code>.</p>",
+      "initial": "<p>The value until the first one of each source, <code>undefined</code> by default.</p>"
     },
     "usage": {
       "rxjs": {
@@ -203,10 +203,10 @@
   },
   "fromAsyncIterable": {
     "summary": "A signal of the last value of an asynchronous iterable: an async generator, a stream.",
-    "description": "<p>It works only while something live reads it, a binding of a component in the page or an effect, starting in a microtask: it needs no owner, and does nothing on the server.</p><p>The function is called then, and again whenever a signal it reads changes. Once nothing reads the signal the iteration is closed, its <code>abortSignal</code> aborted and the last value kept; read again, it starts another one. Reading it throws the error of the iteration. For a single value use <a href=\"/en/reference/api/reactivity/resource\"><code>resource</code></a>.</p>",
+    "description": "<p>It works only while something live reads it, a binding of a component in the page or an effect, starting in a microtask: it needs no owner, and does nothing on the server.</p><p>The function is called then, and again whenever a signal it reads changes, the signal back to <code>initial</code> until the new iterable gives its first value. Once nothing reads the signal the iteration is closed, its <code>abortSignal</code> aborted and the last value kept; read again, it starts another one. Reading it throws the error of the iteration, until another one starts. For a single value use <a href=\"/en/reference/api/reactivity/resource\"><code>resource</code></a>.</p>",
     "members": {
       "source": "<p>Gives a new iterable at each call, <code>undefined</code> for none, and receives an <a href=\"/en/reference/api/reactivity/IterableContext\"><code>IterableContext</code></a>.</p>",
-      "initial": "<p>The value until the first one, <code>undefined</code> by default.</p>"
+      "initial": "<p>The value until the first one of each source, <code>undefined</code> by default.</p>"
     },
     "usage": {
       "request": {
@@ -374,7 +374,7 @@
     "summary": "The options of <code>fromObservable</code> and <code>fromAsyncIterable</code>.",
     "description": "<p>The second argument of <a href=\"/en/reference/api/reactivity/fromObservable\"><code>fromObservable</code></a> and <a href=\"/en/reference/api/reactivity/fromAsyncIterable\"><code>fromAsyncIterable</code></a>.</p>",
     "members": {
-      "initial": "<p>The value until the first one, <code>undefined</code> by default.</p>"
+      "initial": "<p>The value until the first one of each source, <code>undefined</code> by default.</p>"
     }
   },
   "IterableContext": {

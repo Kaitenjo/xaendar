@@ -4,6 +4,7 @@ import { COMPUTED_PROTOTYPE } from '../../signals/computed/computed';
 import { NODE } from '../../signals/node/node.symbol';
 import type { Computed } from '../../signals/types/computed.type';
 import { untracked } from '../../signals/untracked';
+import type { Effect } from '../../types/effect.type';
 import type { LiveNode } from '../../types/live-node.type';
 import { stateOptions } from '../state-options/state-options.util';
 
@@ -188,28 +189,50 @@ export function follow(source: NoArgsFunction<unknown>, next: (value: unknown, f
  * Follows what a function reading signals opens (a subscription, an iteration), closing it and opening the next one
  * whenever a signal it read changes. What it opens stops by its `AbortSignal`.
  *
- * @param node - The node of the signal, which gives the error opening one throws.
- * @param open - Opens it, tracked.
- * @returns What closes the last one, and opens no other.
+ * The signal goes back to its initial value before another one is opened, the signals changed while nothing read it
+ * included: neither the value nor the error of the one closed is of the next, which may give nothing. Opened again with
+ * the same signals, it keeps its last value.
+ *
+ * @param initial - The value of the signal until the next one gives its first.
+ * @param open - Opens it, tracked, for the node given.
+ * @returns The `start` of the node: it gives the error opening one throws, and returns what closes the last one, and opens
+ *   no other.
  */
-export function connect(node: LiveNode, open: (abortSignal: AbortSignal) => void): NoArgsVoidFunction {
-  let controller = new AbortController();
-  const effect = createEffect(() => {
-    untracked(() => controller.abort());
-    controller = new AbortController();
-    try {
-      open(controller.signal);
-    } catch (error) {
-      deliver(node, error, true);
-    }
-  });
-  return () => {
-    try {
-      effect.dispose();
-    } finally {
-      // Closed all the same when the `unwatched` callback of a signal `open` read throws
-      controller.abort();
-    }
+export function connect(initial: unknown, open: (node: LiveNode, abortSignal: AbortSignal) => void): (node: LiveNode) => NoArgsVoidFunction {
+  let controller: AbortController | undefined;
+  let effect: Effect | undefined;
+  let changed = false;
+  return node => {
+    // Disposed, the last effect runs only when a signal it read changed since, and only tells it
+    effect?.get();
+    controller = undefined;
+    const current = effect = createEffect(() => {
+      if (controller?.signal.aborted) {
+        changed = true;
+        return;
+      }
+
+      if (controller || changed) {
+        untracked(() => controller?.abort());
+        deliver(node, initial);
+        changed = false;
+      }
+
+      controller = new AbortController();
+      try {
+        open(node, controller.signal);
+      } catch (error) {
+        deliver(node, error, true);
+      }
+    });
+    return () => {
+      try {
+        current.dispose();
+      } finally {
+        // Closed all the same when the `unwatched` callback of a signal `open` read throws
+        controller?.abort();
+      }
+    };
   };
 }
 

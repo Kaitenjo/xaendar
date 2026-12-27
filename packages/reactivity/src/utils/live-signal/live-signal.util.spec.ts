@@ -150,10 +150,10 @@ describe('connect', () => {
   it('closes what it opened when the unwatched callback of a signal it read to open it throws', () => {
     const room = signal('news', { unwatched: () => { throw new Error('closing'); } });
     let opened: AbortSignal | undefined;
-    const close = connect({} as LiveNode, abortSignal => {
+    const close = connect(undefined, (_node, abortSignal) => {
       room();
       opened = abortSignal;
-    });
+    })({} as LiveNode);
 
     expect(close).toThrow('closing');
 

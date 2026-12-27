@@ -67,8 +67,30 @@ describe('fromAsyncIterable', () => {
     await settled();
     symbol.set('');
     await settled();
-    expect(values).toEqual([undefined, 'a1', 'b1', 'b2']);
+    expect(values).toEqual([undefined, 'a1', undefined, 'b1', 'b2', undefined]);
     expect(signals.map(({ aborted }) => aborted)).toEqual([true, true, false]);
+    dispose();
+  });
+
+  it('goes back to its initial value, the error forgotten, until another iterable gives its own', async () => {
+    const error = new Error('not listed');
+    const symbol = signal('a');
+    const { values, dispose } = record(fromAsyncIterable(() => symbol() === '' ? undefined : (async function* () {
+      if (symbol() === 'a') {
+        throw error;
+      }
+
+      await settled();
+      yield 1;
+    })(), { initial: 0 }));
+    await settled();
+    symbol.set('b');
+    await settled();
+    expect(values).toEqual([0, error, 0]);
+    await settled();
+    symbol.set('');
+    await settled();
+    expect(values).toEqual([0, error, 0, 1, 0]);
     dispose();
   });
 

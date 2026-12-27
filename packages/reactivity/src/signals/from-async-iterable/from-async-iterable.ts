@@ -10,8 +10,9 @@ import { untracked } from '../untracked';
  * events a server sends.
  *
  * It iterates only while something live reads it, a binding of a component in the page or an effect: `source` is called
- * then, and again whenever a signal it reads changes, the previous iteration stopped. Once nothing reads the signal the
- * iteration stops, the last value kept: it needs no owner, and never iterates on the server.
+ * then, and again whenever a signal it reads changes, the previous iteration stopped and the signal back to its initial
+ * value. Once nothing reads the signal the iteration stops, the last value kept: it needs no owner, and never iterates on
+ * the server.
  *
  * @example
  * ```ts
@@ -22,16 +23,17 @@ import { untracked } from '../untracked';
  * @template Initial - The type of the value until the first one.
  * @param source - Gives a new iterable, `undefined` for none, and receives the `AbortSignal` telling that its iteration
  *   is over.
- * @param options - The value until the first one, `undefined` by default.
+ * @param options - The value until the first one of each iterable, `undefined` by default.
  * @returns The signal. Reading it throws the error of the iteration, until another one starts.
  */
 export function fromAsyncIterable<Value, Initial = undefined>(source: (context: IterableContext) => AsyncIterable<Value> | undefined, options?: SourceOptions<Initial>): Computed<Value | Initial> {
-  return liveSignal<Value | Initial>(node => connect(node, abortSignal => {
+  const initial = options?.initial as Initial;
+  return liveSignal<Value | Initial>(connect(initial, (node, abortSignal) => {
     const iterable = source({ abortSignal });
     if (iterable) {
       untracked(() => iterate(node, iterable, abortSignal));
     }
-  }), undefined, options?.initial as Initial);
+  }), undefined, initial);
 }
 
 /**

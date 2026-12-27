@@ -3848,12 +3848,12 @@
         },
         "observables": {
           "title": "Observables, RxJS included",
-          "p1": "<a href=\"/en/reference/api/reactivity/fromObservable\"><code>fromObservable</code></a> gives the last value of an observable: any object with a <code>subscribe</code>, as the ones of RxJS and the ones of the browser. Xaendar does not depend on RxJS. The signal subscribes while something reads it and unsubscribes when nothing does.",
+          "p1": "<a href=\"/en/reference/api/reactivity/fromObservable\"><code>fromObservable</code></a> gives the last value of an observable: any object with a <code>subscribe</code>, as the ones of RxJS and the ones of the browser. Xaendar does not depend on RxJS. The signal subscribes while something reads it and unsubscribes when nothing does. Given a function, it goes back to its <code>initial</code> value when a signal the function read changes, until the new observable gives its first.",
           "p2": "The other way round needs nothing more than <code>watch</code>:"
         },
         "iterables": {
           "title": "Streams and async generators",
-          "p1": "<a href=\"/en/reference/api/reactivity/fromAsyncIterable\"><code>fromAsyncIterable</code></a> calls a function giving an asynchronous iterable, and holds the last value it gave. Give its <code>abortSignal</code> to the request: it is aborted when nothing reads the signal any more, or when a signal the function read changes."
+          "p1": "<a href=\"/en/reference/api/reactivity/fromAsyncIterable\"><code>fromAsyncIterable</code></a> calls a function giving an asynchronous iterable, and holds the last value it gave. Give its <code>abortSignal</code> to the request: it is aborted when nothing reads the signal any more, or when a signal the function read changes, which also takes the signal back to its <code>initial</code> value until the new iterable gives its first."
         },
         "stores": {
           "title": "Anything else",
@@ -3885,7 +3885,7 @@
           },
           "callout3": {
             "heading": "Errors",
-            "body": "Reading the signal throws the error of its source, as a computed signal does, until the source gives another value. In a template, catch it with <code>@try</code>. A signal nothing reads any more forgets the error and follows its source anew at the next read."
+            "body": "Reading the signal throws the error of its source, as a computed signal does, until the source gives another value or another source takes its place. In a template, catch it with <code>@try</code>. A signal nothing reads any more forgets the error and follows its source anew at the next read."
           },
           "callout4": {
             "heading": "An object changed in place",

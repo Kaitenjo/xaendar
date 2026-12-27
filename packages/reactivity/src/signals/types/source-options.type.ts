@@ -5,7 +5,7 @@
  */
 export type SourceOptions<Initial> = {
   /**
-   * The value until the first one received. Defaults to `undefined`.
+   * The value until the first one received from each source. Defaults to `undefined`.
    */
   readonly initial: Initial;
 };

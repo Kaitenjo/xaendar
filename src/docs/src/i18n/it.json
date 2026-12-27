@@ -3848,12 +3848,12 @@
         },
         "observables": {
           "title": "Observable, compresi quelli di RxJS",
-          "p1": "<a href=\"/it/reference/api/reactivity/fromObservable\"><code>fromObservable</code></a> dà l’ultimo valore di un observable: qualunque oggetto con un <code>subscribe</code>, come quelli di RxJS e quelli del browser. Xaendar non dipende da RxJS. Il signal si sottoscrive finché qualcosa lo legge e annulla la sottoscrizione quando nessuno lo fa più.",
+          "p1": "<a href=\"/it/reference/api/reactivity/fromObservable\"><code>fromObservable</code></a> dà l’ultimo valore di un observable: qualunque oggetto con un <code>subscribe</code>, come quelli di RxJS e quelli del browser. Xaendar non dipende da RxJS. Il signal si sottoscrive finché qualcosa lo legge e annulla la sottoscrizione quando nessuno lo fa più. Con una funzione, quando cambia un signal che la funzione ha letto torna al suo valore <code>initial</code>, finché il nuovo observable non dà il primo.",
           "p2": "Per il verso opposto basta <code>watch</code>:"
         },
         "iterables": {
           "title": "Stream e generatori asincroni",
-          "p1": "<a href=\"/it/reference/api/reactivity/fromAsyncIterable\"><code>fromAsyncIterable</code></a> chiama una funzione che dà un iterabile asincrono, e contiene l’ultimo valore che ha dato. Passa il suo <code>abortSignal</code> alla richiesta: viene annullato quando nessuno legge più il signal, o quando cambia un signal che la funzione ha letto."
+          "p1": "<a href=\"/it/reference/api/reactivity/fromAsyncIterable\"><code>fromAsyncIterable</code></a> chiama una funzione che dà un iterabile asincrono, e contiene l’ultimo valore che ha dato. Passa il suo <code>abortSignal</code> alla richiesta: viene annullato quando nessuno legge più il signal, o quando cambia un signal che la funzione ha letto; in questo caso il signal torna anche al suo valore <code>initial</code>, finché il nuovo iterabile non dà il primo."
         },
         "stores": {
           "title": "Tutto il resto",
@@ -3885,7 +3885,7 @@
           },
           "callout3": {
             "heading": "Errori",
-            "body": "Leggere il signal lancia l’errore della sua sorgente, come fa un signal derivato, finché la sorgente non dà un altro valore. In un template intercettalo con <code>@try</code>. Un signal che nessuno legge più dimentica l’errore, e alla lettura successiva segue di nuovo la sua sorgente."
+            "body": "Leggere il signal lancia l’errore della sua sorgente, come fa un signal derivato, finché la sorgente non dà un altro valore o un’altra sorgente non ne prende il posto. In un template intercettalo con <code>@try</code>. Un signal che nessuno legge più dimentica l’errore, e alla lettura successiva segue di nuovo la sua sorgente."
           },
           "callout4": {
             "heading": "Un oggetto modificato sul posto",

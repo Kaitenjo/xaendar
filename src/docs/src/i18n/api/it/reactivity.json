@@ -191,8 +191,8 @@
     "summary": "Un signal dell’ultimo valore di un observable, di RxJS o del browser.",
     "description": "<p>Lavora solo finché lo legge qualcosa di vivo, un binding di un componente nella pagina o un effetto, partendo in un microtask: non ha bisogno di un owner, e sul server non fa nulla.</p><p>Si sottoscrive allora, e annulla la sottoscrizione quando nessuno lo legge più, conservando l’ultimo valore. Leggerlo lancia l’errore dell’observable, finché non arriva un altro valore o non viene sottoscritto di nuovo; un observable che termina conserva il suo ultimo valore. Va bene qualunque oggetto con un <code>subscribe</code>: RxJS non è una dipendenza.</p>",
     "members": {
-      "source": "<p>L’observable, o una funzione che lo dà: un altro ogni volta che cambia un signal che legge, con il precedente annullato, <code>undefined</code> per nessuno.</p>",
-      "initial": "<p>Il valore fino al primo, <code>undefined</code> per impostazione predefinita.</p>"
+      "source": "<p>L’observable, o una funzione che lo dà, <code>undefined</code> per nessuno: la funzione viene chiamata di nuovo ogni volta che cambia un signal che legge, l’observable precedente viene annullato e il signal torna a <code>initial</code>.</p>",
+      "initial": "<p>Il valore fino al primo di ogni sorgente, <code>undefined</code> per impostazione predefinita.</p>"
     },
     "usage": {
       "rxjs": {
@@ -203,10 +203,10 @@
   },
   "fromAsyncIterable": {
     "summary": "Un signal dell’ultimo valore di un iterabile asincrono: un generatore asincrono, uno stream.",
-    "description": "<p>Lavora solo finché lo legge qualcosa di vivo, un binding di un componente nella pagina o un effetto, partendo in un microtask: non ha bisogno di un owner, e sul server non fa nulla.</p><p>La funzione viene chiamata allora, e di nuovo ogni volta che cambia un signal che legge. Quando nessuno legge più il signal l’iterazione viene chiusa, il suo <code>abortSignal</code> annullato e l’ultimo valore conservato; letto di nuovo, ne avvia un’altra. Leggerlo lancia l’errore dell’iterazione. Per un valore solo usa <a href=\"/it/reference/api/reactivity/resource\"><code>resource</code></a>.</p>",
+    "description": "<p>Lavora solo finché lo legge qualcosa di vivo, un binding di un componente nella pagina o un effetto, partendo in un microtask: non ha bisogno di un owner, e sul server non fa nulla.</p><p>La funzione viene chiamata allora, e di nuovo ogni volta che cambia un signal che legge: il signal torna a <code>initial</code> finché il nuovo iterabile non dà il primo valore. Quando nessuno legge più il signal l’iterazione viene chiusa, il suo <code>abortSignal</code> annullato e l’ultimo valore conservato; letto di nuovo, ne avvia un’altra. Leggerlo lancia l’errore dell’iterazione, finché non ne parte un’altra. Per un valore solo usa <a href=\"/it/reference/api/reactivity/resource\"><code>resource</code></a>.</p>",
     "members": {
       "source": "<p>Dà un nuovo iterabile a ogni chiamata, <code>undefined</code> per nessuno, e riceve un <a href=\"/it/reference/api/reactivity/IterableContext\"><code>IterableContext</code></a>.</p>",
-      "initial": "<p>Il valore fino al primo, <code>undefined</code> per impostazione predefinita.</p>"
+      "initial": "<p>Il valore fino al primo di ogni sorgente, <code>undefined</code> per impostazione predefinita.</p>"
     },
     "usage": {
       "request": {
@@ -374,7 +374,7 @@
     "summary": "Le opzioni di <code>fromObservable</code> e <code>fromAsyncIterable</code>.",
     "description": "<p>Il secondo argomento di <a href=\"/it/reference/api/reactivity/fromObservable\"><code>fromObservable</code></a> e <a href=\"/it/reference/api/reactivity/fromAsyncIterable\"><code>fromAsyncIterable</code></a>.</p>",
     "members": {
-      "initial": "<p>Il valore fino al primo, <code>undefined</code> per impostazione predefinita.</p>"
+      "initial": "<p>Il valore fino al primo di ogni sorgente, <code>undefined</code> per impostazione predefinita.</p>"
     }
   },
   "IterableContext": {

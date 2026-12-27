@@ -97,8 +97,66 @@ describe('fromObservable', () => {
     room.set(0);
     await settled();
     expect(second.observers.size).toBe(0);
-    expect(values).toEqual([undefined, 1, 2]);
+    expect(values).toEqual([undefined, 1, 2, undefined]);
     dispose();
+  });
+
+  it('goes back to its initial value, the error forgotten, until another observable gives its own', async () => {
+    const error = new Error('closed');
+    const failing = { subscribe: (observer: TestObserver) => void observer.error(error) };
+    const quiet = { subscribe: (_observer: TestObserver) => {} };
+    const room = signal(0);
+    const { values, dispose } = record(fromObservable(() => [createSubject(1), quiet, failing, undefined, failing, createSubject(2)][room()], { initial: 0 }));
+    for (let i = 0; i < 6; i++) {
+      room.set(i);
+      await settled();
+    }
+
+    expect(values).toEqual([0, 1, 0, error, 0, error, 2]);
+    dispose();
+  });
+
+  it('goes back to its initial value when the observable changed while nothing read it', async () => {
+    const general = createSubject(1);
+    const quiet = { subscribe: vi.fn() };
+    const room = signal('general');
+    const value = fromObservable(() => room() === 'general' ? general : quiet, { initial: 0 });
+    const first = record(value);
+    await settled();
+    first.dispose();
+    await settled();
+    room.set('quiet');
+    await settled();
+    expect(value()).toBe(1);
+    expect(quiet.subscribe).not.toHaveBeenCalled();
+
+    const second = record(value);
+    await settled();
+    expect(second.values).toEqual([1, 0]);
+    expect(quiet.subscribe).toHaveBeenCalledOnce();
+
+    room.set('general');
+    await settled();
+    expect(second.values).toEqual([1, 0, 1]);
+    second.dispose();
+    await settled();
+    expect(general.observers.size).toBe(0);
+  });
+
+  it('keeps the last value once nothing reads it, until the next one after it is read again', async () => {
+    const subject = createSubject(1);
+    const value = fromObservable(() => ({ subscribe: (observer: TestObserver) => void subject.observers.add(observer) }), { initial: 0 });
+    const first = record(value);
+    await settled();
+    subject.next(1);
+    first.dispose();
+    await settled();
+    const second = record(value);
+    await settled();
+    subject.next(2);
+    await settled();
+    expect(second.values).toEqual([1, 2]);
+    second.dispose();
   });
 
   it('gives the error thrown by the function', async () => {

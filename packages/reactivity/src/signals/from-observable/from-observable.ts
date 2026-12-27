@@ -13,7 +13,8 @@ import { untracked } from '../untracked';
  *
  * It subscribes only while something live reads it, a binding of a component in the page or an effect, and unsubscribes
  * once nothing does, keeping the last value: it needs no owner, and never subscribes on the server. A function reading
- * signals gives another observable whenever one of them changes, the last value kept until the new one gives its own.
+ * signals gives another observable whenever one of them changes, the signal back to its initial value until the new one gives
+ * its first.
  *
  * @example
  * ```ts
@@ -23,16 +24,17 @@ import { untracked } from '../untracked';
  * @template Source - The type of the observable.
  * @template Initial - The type of the value until the first one.
  * @param source - The observable, or a function giving it, `undefined` for none.
- * @param options - The value until the first one, `undefined` by default.
- * @returns The signal. Reading it throws the error of the observable, until it is subscribed again.
+ * @param options - The value until the first one of each observable, `undefined` by default.
+ * @returns The signal. Reading it throws the error of the observable, until it is subscribed again or another one is.
  */
 export function fromObservable<Source extends ObservableLike, Initial = undefined>(source: Source | NoArgsFunction<Source | undefined>, options?: SourceOptions<Initial>): Computed<ObservedValue<Source> | Initial> {
-  return liveSignal<ObservedValue<Source> | Initial>(node => connect(node, abortSignal => {
+  const initial = options?.initial as Initial;
+  return liveSignal<ObservedValue<Source> | Initial>(connect(initial, (node, abortSignal) => {
     const observable = typeof source === 'function' ? source() : source;
     if (observable) {
       untracked(() => subscribe(node, observable, abortSignal));
     }
-  }), undefined, options?.initial as Initial);
+  }), undefined, initial);
 }
 
 /**
