@@ -8153,8 +8153,8 @@
       "fix": "Edit <code>pwa</code> in <code>xaendar.json</code>."
     },
     "[pwa] Browsers will not offer to install the application, because of manifest.webmanifest: its icon \"icon-192.png\" does not exist: add it to the public folder": {
-      "cause": "The web app manifest lacks something browsers ask for: a name, a <code>start_url</code>, a <code>display</code> of an application, icons of 192 and 512 pixels. Each line of the message names one. The application works, offline too, but is not installed.",
-      "fix": "Add what the message names: for an icon, the file in the public folder and its entry in <code>icons</code>."
+      "cause": "The web app manifest lacks something browsers ask for: a name, a <code>start_url</code>, a <code>display</code> of an application, icons of 192 and 512 pixels, not only <code>maskable</code> or <code>monochrome</code> ones. Each line of the message names one. The application works, offline too, but is not installed.",
+      "fix": "Add what the message names: for an icon, the file in the public folder and its entry in <code>icons</code>, without <code>purpose</code>; a <code>maskable</code> icon goes in an entry of its own."
     },
     "[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to \"exclude\" if the application can do without it offline.": {
       "cause": "The service worker stores every file of the build, and this one is over 2 MB.",

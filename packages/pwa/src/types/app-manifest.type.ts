@@ -7,5 +7,5 @@ export type AppManifest = {
   readonly start_url?: string;
   readonly display?: string;
   readonly display_override?: readonly string[];
-  readonly icons?: readonly { readonly src: string, readonly sizes?: string, readonly type?: string }[];
+  readonly icons?: readonly { readonly src: string, readonly sizes?: string, readonly type?: string, readonly purpose?: string }[];
 };

@@ -778,8 +778,8 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `[pwa] Browsers will not offer to install the application, because of manifest.webmanifest: its icon "icon-192.png" does not exist: add it to the public folder`
 
-- **Cause:** The web app manifest lacks something browsers ask for: a name, a `start_url`, a `display` of an application, icons of 192 and 512 pixels. Each line of the message names one. The application works, offline too, but is not installed.
-- **Fix:** Add what the message names: for an icon, the file in the public folder and its entry in `icons`.
+- **Cause:** The web app manifest lacks something browsers ask for: a name, a `start_url`, a `display` of an application, icons of 192 and 512 pixels, not only `maskable` or `monochrome` ones. Each line of the message names one. The application works, offline too, but is not installed.
+- **Fix:** Add what the message names: for an icon, the file in the public folder and its entry in `icons`, without `purpose`; a `maskable` icon goes in an entry of its own.
 
 ### `[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to "exclude" if the application can do without it offline.`
 

@@ -91,7 +91,7 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
         throw new Error(`Cannot read ${manifest}: ${(error as Error).message}`, { cause: error });
       }
 
-      problems = checkManifest(content, dir, manifest);
+      problems = checkManifest(content, dir, manifest, config.base);
     } else {
       problems = ['it does not exist: write it in the public folder'];
     }
