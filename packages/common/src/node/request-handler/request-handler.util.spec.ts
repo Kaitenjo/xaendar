@@ -32,6 +32,16 @@ vi.mock('node:worker_threads', async importOriginal => {
   };
 });
 
+/**
+ * What opening a file of a build fails with, as the system does with no file descriptor left: `undefined` opens it.
+ */
+const opening = vi.hoisted(() => ({ error: undefined as Error | undefined }));
+
+vi.mock('node:fs/promises', async importOriginal => {
+  const promises = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...promises, open: (...values: Parameters<typeof promises.open>) => opening.error ? Promise.reject(opening.error) : promises.open(...values) };
+});
+
 vi.mock('../worker-renderer/common-url/common-url.util', () => ({ getCommonUrl: () => workers.common }));
 
 /**
@@ -154,6 +164,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  opening.error = undefined;
   for (const server of servers.splice(0)) {
     server.closeAllConnections();
     server.close();
@@ -310,9 +321,11 @@ describe('createRequestHandler()', () => {
       expect(await ask('/LICENSE')).toMatchObject({ body: 'license', headers: { 'content-type': 'application/octet-stream' } });
       expect(await ask('/empty.css')).toMatchObject({ status: 200, body: '', headers: { 'content-length': '0' } });
       expect(await ask('/other.js')).toMatchObject({ status: 404, body: '' });
-      for (const url of ['/legal', '/legal/', '/%E0%A4%A', '/other.html', '/other.bin']) {
+      for (const url of ['/legal', '/legal/', '/%E0%A4%A', '/other.html', '/other.bin', '/app.js/more', '/a%00b', `/${'a'.repeat(300)}`]) {
         expect((await ask(url)).body, url).toBe(`<html><body><p>${url}</p></body></html>`);
       }
+
+      expect(console.error).not.toHaveBeenCalled();
     });
 
     it('reads the name of a file from its path decoded, and as it is when it cannot be', async () => {
@@ -322,6 +335,15 @@ describe('createRequestHandler()', () => {
       expect(await ask('/100%.txt')).toMatchObject({ body: 'all', headers: { 'content-type': 'text/plain; charset=utf-8' } });
       expect((await ask('/other%2Esvg')).status).toBe(404);
       expect(render).not.toHaveBeenCalled();
+    });
+
+    it('answers a 500 for a file the server cannot read, telling why, and still renders the pages', async () => {
+      const ask = await start(SINGLE_BUILD);
+      opening.error = Object.assign(new Error('too many open files'), { code: 'EMFILE' });
+
+      expect(await ask('/app.js')).toMatchObject({ status: 500, body: '' });
+      expect(console.error).toHaveBeenCalledWith(opening.error);
+      expect(await ask('/about')).toMatchObject({ status: 200, body: '<html><body><p>/about</p></body></html>' });
     });
 
     it.each([

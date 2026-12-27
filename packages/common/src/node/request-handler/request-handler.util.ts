@@ -17,8 +17,8 @@ import type { RequestHandler } from '../types/request-handler.type';
  * and its headers, for a request of its exact path and query string. The other files of the build of the browser are served as
  * they are, but the template of the pages and the files `xd prerender` wrote, whatever the path reading them (`/Index.html` on a
  * file system ignoring the case of a name). Any other path is a page, a dot in it included (`/users/john.doe`), but for the
- * extensions of the files of a build (`.js`, `.css`…), which get a 404. A file is sent as fast as the visitor reads it, or the part
- * of it a `Range` header asks for.
+ * extensions of the files of a build (`.js`, `.css`…), which get a 404, or a 500 when the server cannot read them (no file
+ * descriptor left). A file is sent as fast as the visitor reads it, or the part of it a `Range` header asks for.
  *
  * A page is rendered by the `render(url, request)` the entry built for the server exports, which gives its HTML or a
  * {@link RenderedPage}, in place of `<!--xd-ssr-->` in the template, the copy of `index.html` `xd build` writes into the build of the
@@ -84,14 +84,20 @@ export async function createRequestHandler({ dist, fallback }: RequestHandlerOpt
 
     // A file system may hold a name in any case: logo.SVG
     const extension = extname(decodePath(pathname)).toLowerCase();
-    const file = await openBuildFile(site, pathname);
+    let missing = 404;
+    const file = await openBuildFile(site, pathname).catch((error: unknown) => {
+      // The server cannot tell whether the build holds it: a page needs no file, and is rendered all the same
+      console.error(error);
+      missing = 500;
+      return undefined;
+    });
     if (file) {
       await sendBuildFile(request, response, file, CONTENT_TYPES[extension] ?? 'application/octet-stream');
       return;
     }
 
     if (!target || (extension !== '.html' && Object.hasOwn(CONTENT_TYPES, extension))) {
-      response.writeHead(404).end();
+      response.writeHead(missing).end();
       return;
     }
 

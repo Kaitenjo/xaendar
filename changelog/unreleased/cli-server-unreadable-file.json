@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli",
+    "common"
+  ],
+  "en": "The server of `xd new --ssr` answers a `500`, written on its console, for a file of the build it cannot read, with no file descriptor left for example, where a `404` told the browser that the file does not exist.",
+  "it": "Il server di `xd new --ssr` risponde `500`, scrivendone il motivo in console, per un file della build che non riesce a leggere, per esempio perché ha finito i descrittori di file, mentre prima un `404` diceva al browser che il file non esiste."
+}

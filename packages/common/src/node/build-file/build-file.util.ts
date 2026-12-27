@@ -51,6 +51,12 @@ export type BuildFile = {
 };
 
 /**
+ * What `open` fails with for a path naming no file, as any visitor can ask for: any other error is one of the server, which
+ * cannot tell that the file is missing (no file descriptor left, no permission).
+ */
+const NO_FILE_CODES: ReadonlySet<string | undefined> = new Set(['ENOENT', 'ENOTDIR', 'EISDIR', 'ELOOP', 'ENAMETOOLONG', 'EINVAL', 'ERR_INVALID_ARG_VALUE']);
+
+/**
  * Decodes the path of a request, which may hold any character of a name encoded (`/logo%2Esvg`).
  *
  * @param pathname - The path, encoded.
@@ -70,31 +76,37 @@ export function decodePath(pathname: string): string {
  *
  * @param site - The build.
  * @param pathname - The path of the request, still encoded.
- * @returns The file, `undefined` when the path names none, a folder, a template of the pages or a file `xd prerender` wrote.
+ * @returns A promise resolving to the file, `undefined` when the path names none, a folder, a template of the pages or a file
+ * `xd prerender` wrote, rejecting when the server cannot read it.
  */
 export async function openBuildFile(site: Site, pathname: string): Promise<BuildFile | undefined> {
   if (!pathname.startsWith(site.prefix)) {
     return undefined;
   }
 
-  let handle: FileHandle | undefined;
-  try {
-    const path = normalize(join(site.clientDir, decodePath(pathname.slice(site.prefix.length))));
-    if (site.hiddenFiles.has(toFileKey(path)) || !isInBuild(site, path)) {
-      return undefined;
-    }
-
-    handle = await open(path);
-    const stats = await handle.stat();
-    if (stats.isFile() && !await isTemplate(site, handle, stats.size)) {
-      return { handle, size: stats.size, modified: Math.trunc(stats.mtimeMs) };
-    }
-  } catch {
-    // A path holding a NUL, a missing file or, on Windows, a folder
+  const path = normalize(join(site.clientDir, decodePath(pathname.slice(site.prefix.length))));
+  if (site.hiddenFiles.has(toFileKey(path)) || !isInBuild(site, path)) {
+    return undefined;
   }
 
-  await handle?.close();
-  return undefined;
+  const handle = await open(path).catch((error: NodeJS.ErrnoException) => NO_FILE_CODES.has(error.code) ? undefined : Promise.reject(error));
+  if (!handle) {
+    return undefined;
+  }
+
+  let file: BuildFile | undefined;
+  try {
+    const stats = await handle.stat();
+    if (stats.isFile() && !await isTemplate(site, handle, stats.size)) {
+      file = { handle, size: stats.size, modified: Math.trunc(stats.mtimeMs) };
+    }
+  } finally {
+    if (!file) {
+      await handle.close();
+    }
+  }
+
+  return file;
 }
 
 /**
