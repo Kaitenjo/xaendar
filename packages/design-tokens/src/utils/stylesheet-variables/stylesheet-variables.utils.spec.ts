@@ -75,6 +75,7 @@ describe('readStylesheetVariables()', () => {
   it('keeps the braces and the strings of a value', () => {
     expect(declared(':root { --config: { a: { b: c } }; --text: "a;b"; --last: 1')).toEqual([':root | --config: { a: { b: c } }', ':root | --text: "a;b"', ':root | --last: 1']);
     expect(declared(':root { --open: { a')).toEqual([':root | --open: { a']);
+    expect(declared(':root { --open: "a\\')).toEqual([':root | --open: "']);
   });
 
   it('reads the properties registered with @property', () => {
@@ -179,6 +180,36 @@ describe('readStylesheetVariables()', () => {
     const { declarations, prefixes, registered, imports } = readStylesheetVariables('@require "a"\n@property --b { syntax: "<color>" }\n:root\n  --c-{d}: 1\n  --e-{f}-g 2', 'a.stylus');
 
     expect([declarations, prefixes, Array.from(registered.keys()), imports]).toEqual([[], ['--c-', '--e-'], ['--b'], ['a']]);
+  });
+
+  it('gives one array to the declarations of a block, however many blocks are between them', () => {
+    const [first, , last] = readStylesheetVariables('a { --a: 1; b { --b: 1 } --c: 1 }}', 'a.css').declarations;
+
+    expect(first.rules).toEqual(['a']);
+    expect(last.rules).toBe(first.rules);
+  });
+
+  it.each([
+    ['a.css', '@property --a { syntax: "a', ' ', 'b" }'],
+    ['a.css', ':root {\n/* a', ' ', 'b */\n--a: 1 }'],
+    ['a.css', ':root {\n/* a', '*', 'b */\n--a: 1 }'],
+    ['a.css', ':root { /* a */', '/* b */ --a: 1;', '}'],
+    ['a.css', `:root { ${' '.repeat(50_000)}--a:`, '{}', '}'],
+    ['a.css', `:root { /* a */${' '.repeat(50_000)}`, '--a: 1;', '}'],
+    ['a.sass', 'a\n  --a: 1', ' ', '\n/* b */'],
+    ['a.scss', '', ' ', '"--'],
+    ['a.scss', '$a: (', '\'--a\', ', ')'],
+    ['a.scss', '$a: ', 'a,\n', ''],
+    ['a.scss', '', '\r', ''],
+    ['a.sass', '', '\r', '']
+  ])('reads %s made of %j and many %j in a time growing with their number', (path, before, repeated, after) => {
+    const start = process.cpuUsage();
+    readStylesheetVariables(before + repeated.repeat(150_000 / repeated.length) + after, path);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1500);
+  });
+
+  it('reads a line of millions of characters', () => {
+    expect(readStylesheetVariables(`$a: --a${' b'.repeat(4_000_000)}`, 'a.scss').prefixes).toEqual(['--a']);
   });
 
   it('reads thousands of descriptions, and of imports left open, in a time growing with their number', () => {

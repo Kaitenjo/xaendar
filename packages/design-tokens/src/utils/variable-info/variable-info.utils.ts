@@ -6,7 +6,7 @@ import type { NamedVariable } from '../../types/named-variable.type';
 import type { ProjectVariables } from '../../types/project-variables.type';
 import type { Span } from '../../types/span.type';
 import { readStylesheetVariables } from '../stylesheet-variables/stylesheet-variables.utils';
-import { getThemeCondition } from '../theme-condition/theme-condition.utils';
+import { getThemeCondition, shortenRule } from '../theme-condition/theme-condition.utils';
 
 /**
  * The beginning of a custom property where a name is expected: after `var(`, or after the `style.` of a template.
@@ -58,7 +58,7 @@ export function describeVariable(name: string, { declarations }: ProjectVariable
     return undefined;
   }
 
-  const values = located.map(({ rules, value, path }) => `/* ${[basename(path), ...rules].join(' · ').replaceAll('*/', '* /')} */\n${name}: ${value};`);
+  const values = located.map(({ rules, value, path }) => `/* ${[basename(path), ...rules.map(shortenRule)].join(' · ').replaceAll('*/', '* /')} */\n${name}: ${value};`);
   const descriptions = new Set(located.flatMap(({ description }) => description ?? []));
   return [`\`\`\`css\n${values.join('\n')}\n\`\`\``, ...descriptions].join('\n\n');
 }

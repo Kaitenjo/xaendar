@@ -34,6 +34,39 @@ describe('readFileVariables()', () => {
     expect([Array.from(registered.keys()), prefixes, known, imports]).toEqual([['--e'], ['--h-'], ['--k'], ['theme']]);
   });
 
+  it('reads a style whose tag holds a closing bracket in a string or in braces, or leaves one of them open', () => {
+    const styles = ['<style title="a > b" lang="scss">// c\n--a: 1</style>', '<style define:vars={{ b: c > 1 }}>--b: 1</style>', '<style {>--c: 1</style>', '<style ">--d: 1</style>'];
+    const { declarations } = readFileVariables(styles.join('\n'), '/a.astro');
+
+    expect(declarations.map(({ name, rules }) => [name, rules])).toEqual([['--a', []], ['--b', []], ['--c', []], ['--d', []]]);
+  });
+
+  it('takes a style or a comment never closed for a text', () => {
+    const { declarations, named } = readFileVariables('<style>--a: 1</style><!-- <style> --><script>x = "<!--" + "<style>"; y = { "--b": 1 }</script>', '/a.vue');
+
+    expect([declarations.map(({ name }) => name), named.map(({ name }) => name)]).toEqual([['--a'], ['--b']]);
+    expect(readFileVariables('<style </style>--b: 1', '/a.vue').named.map(({ name }) => name)).toEqual(['--b']);
+  });
+
+  it.each([
+    ['a.html', '<!--', ''],
+    ['a.html', '<style>', ''],
+    ['a.html', '<style ', ''],
+    ['a.html', '<style {', '</style>'],
+    ['a.html', '<style>--a: 1</style>', ''],
+    ['a.ts', 'import ', ''],
+    ['a.ts', ' ', '"--a"'],
+    ['a.ts', '@cssprop {', '--a'],
+    ['a.ts', '.css?', '--a'],
+    ['a.ts', '.css?', '\r"--a'],
+    ['a.svelte', ' ', '{--a']
+  ])('reads %s made of many %j in a time growing with their number', (path, repeated, after) => {
+    const start = process.cpuUsage();
+    readFileVariables(`styleUrls: "${repeated.repeat(150_000 / repeated.length)}${after}`, path);
+    readFileVariables(`styleUrls: ${repeated.repeat(150_000 / repeated.length)}${after}`, path);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1500);
+  });
+
   it('reads the names given to a component of Svelte as attributes, which are none elsewhere', () => {
     const text = '<Slider --rail-color="black"\n  --track-color = {c} />';
     const { named } = readFileVariables(text, '/a.svelte');

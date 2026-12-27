@@ -9,4 +9,13 @@ describe('copyValues()', () => {
     expect(copy).toEqual(value);
     expect([copy.long === value.long, copy.map === value.map, copy.span === value.span]).toEqual([false, false, false]);
   });
+
+  it('copies once an array found many times', () => {
+    const rules = [':root'];
+    const [first, second] = copyValues([{ rules }, { rules }]);
+
+    expect(first.rules).toEqual(rules);
+    expect(first.rules).not.toBe(rules);
+    expect(second.rules).toBe(first.rules);
+  });
 });

@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire, isBuiltin } from 'node:module';
 import { basename, dirname, extname, join } from 'node:path';
 import { resolvePosixPath } from '../path/path.utils';
@@ -37,7 +37,7 @@ const CONDITIONS = ['import', 'module', 'browser', 'development', 'production', 
  */
 export function resolveStylesheet(path: string, from: string): string | undefined {
   // An import made only for its URL or its text (`tokens.css?inline`), and the mark some tools ask for before a package
-  const name = path.replace(/\?.*$/, '').replace(/^~/, '');
+  const name = path.replace(/\?[^]*$/, '').replace(/^~/, '');
   if (/^(?:[a-z]+:|\/\/)/i.test(name)) {
     return undefined;
   }
@@ -49,7 +49,8 @@ export function resolveStylesheet(path: string, from: string): string | undefine
   }
 
   const { resolve } = createRequire(from);
-  const folders = resolve.paths(name)!;
+  // Most of the ones looked in, one for each folder above the file, are not there
+  const folders = resolve.paths(name)!.filter(folder => existsSync(folder));
   const language = { '.scss': 'sass', '.sass': 'sass', '.less': 'less' }[extname(from)];
   const names = language ? [language, ...STYLE_NAMES.filter(other => other !== language)] : STYLE_NAMES;
   for (const folder of folders) {

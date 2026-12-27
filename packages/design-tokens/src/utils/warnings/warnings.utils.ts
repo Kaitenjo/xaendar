@@ -1,9 +1,8 @@
 import type { DesignTokenWarning } from '../../types/design-token-warning.type';
 import type { FileVariables } from '../../types/file-variables.type';
-import type { LocatedDeclaration } from '../../types/located-declaration.type';
 import type { ProjectVariables } from '../../types/project-variables.type';
-import { findClosestName, isMisspelling } from '../similar-names/similar-names.utils';
-import { getThemeCondition } from '../theme-condition/theme-condition.utils';
+import { createClosestSearch, createMisspellingSearch } from '../similar-names/similar-names.utils';
+import { getThemeCondition, shortenRule } from '../theme-condition/theme-condition.utils';
 
 /**
  * Tells whether a custom property has a value somewhere in a project: a stylesheet declares or registers it, a template or a
@@ -14,7 +13,30 @@ import { getThemeCondition } from '../theme-condition/theme-condition.utils';
  * @returns `true` when it has.
  */
 export function isDeclared(name: string, { declarations, registered, named, prefixes }: ProjectVariables): boolean {
-  return declarations.has(name) || registered.has(name) || named.has(name) || prefixes.some(prefix => name.startsWith(prefix));
+  return declarations.has(name) || registered.has(name) || named.has(name) || startsWithAny(name, prefixes);
+}
+
+/**
+ * Tells whether a name starts with one of some beginnings, by halves: the only one it can start with is the last one that does
+ * not come after it.
+ *
+ * @param name - The name.
+ * @param prefixes - The beginnings, sorted, none starting with another.
+ * @returns `true` when it does.
+ */
+function startsWithAny(name: string, prefixes: readonly string[]): boolean {
+  let low = 0;
+  let high = prefixes.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (prefixes[middle] <= name) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+
+  return low > 0 && name.startsWith(prefixes[low - 1]);
 }
 
 /**
@@ -35,13 +57,15 @@ export function isDeclared(name: string, { declarations, registered, named, pref
 export function getFileWarnings(file: FileVariables, path: string, variables: ProjectVariables): DesignTokenWarning[] {
   const { tokens, declarations, registered, named, read, required } = variables;
   const warnings = new Array<DesignTokenWarning>();
-  const tokenNames = Array.from(tokens.keys());
+  const findMisspelled = createMisspellingSearch(tokens.keys());
+  const findClosestToken = createClosestSearch(tokens.keys());
+  const findClosest = createClosestSearch(declarations.keys());
   for (const { name, span, fallback } of file.uses) {
     if (isDeclared(name, variables)) {
       continue;
     }
 
-    const suggestion = tokenNames.find(token => isMisspelling(name, token)) ?? (fallback ? undefined : findClosestName(name, tokenNames) ?? findClosestName(name, declarations.keys()));
+    const suggestion = findMisspelled(name) ?? (fallback ? undefined : findClosestToken(name) ?? findClosest(name));
     if (!fallback) {
       warnings.push({ span, message: `Nothing declares ${name}, and var() gives no other value: the declaration reading it has no effect.${suggestion ? ` Did you mean ${suggestion}?` : ''}`, suggestion });
     } else if (suggestion) {
@@ -50,18 +74,23 @@ export function getFileWarnings(file: FileVariables, path: string, variables: Pr
   }
 
   for (const { name, span } of file.named) {
-    const suggestion = declarations.has(name) || registered.has(name) || read.has(name) ? undefined : tokenNames.find(token => isMisspelling(name, token));
+    const suggestion = declarations.has(name) || registered.has(name) || read.has(name) ? undefined : findMisspelled(name);
     if (suggestion) {
       warnings.push({ span, message: `Nothing reads ${name}: the value given to it has no effect. Did you mean ${suggestion}?`, suggestion });
     }
   }
 
-  const themed = new Set<string>();
+  const checked = new Set<string>();
+  let themes: ReadonlySet<string | undefined> | undefined;
   for (const { name, span, value, rules } of file.declarations) {
-    const located = tokens.get(name);
-    if (located?.some(declaration => declaration.path === path) && !themed.has(name) && required.has(name) && !named.has(name) && !registered.has(name) && declarations.get(name)!.length === located.length && isThemeOnly(name, tokens)) {
-      themed.add(name);
-      warnings.push({ span, message: `${name} has a value only under ${rules.join(' ')}: elsewhere the declarations reading it have no effect. Declare it in :root too.` });
+    const located = checked.has(name) ? undefined : tokens.get(name);
+    checked.add(name);
+    if (located?.some(declaration => declaration.path === path) && required.has(name) && !named.has(name) && !registered.has(name) && declarations.get(name)!.length === located.length) {
+      const [condition, ...others] = new Set(located.map(declaration => getThemeCondition(declaration.rules)));
+      // A selector declaring names of its own (`.card { --card-gap: 4px }`) is no theme
+      if (condition !== undefined && !others.length && (themes ??= findThemes(tokens)).has(condition)) {
+        warnings.push({ span, message: `${name} has a value only under ${rules.map(shortenRule).join(' ')}: elsewhere the declarations reading it have no effect. Declare it in :root too.` });
+      }
     }
 
     if (registered.get(name)?.syntax.includes('<color>') && /\blight-dark\(/i.test(value)) {
@@ -73,18 +102,19 @@ export function getFileWarnings(file: FileVariables, path: string, variables: Pr
 }
 
 /**
- * Tells whether a token has a value in a theme alone. A theme gives another value to tokens declared elsewhere too: a
- * selector declaring names of its own (`.card { --card-gap: 4px }`) is none.
+ * Finds the themes of the design tokens: the conditions giving another value to tokens declared elsewhere too.
  *
- * @param name - The name of the token.
  * @param tokens - The design tokens.
- * @returns `true` when it has.
+ * @returns The conditions, with `undefined` for the page without a theme.
  */
-function isThemeOnly(name: string, tokens: ProjectVariables['tokens']): boolean {
-  const getConditions = (declarations: readonly LocatedDeclaration[]): Set<string | undefined> => new Set(declarations.map(({ rules }) => getThemeCondition(rules)));
-  const [condition, ...others] = getConditions(tokens.get(name)!);
-  return condition !== undefined && !others.length && Array.from(tokens.values()).some(declarations => {
-    const conditions = getConditions(declarations);
-    return conditions.size > 1 && conditions.has(condition);
-  });
+function findThemes(tokens: ProjectVariables['tokens']): Set<string | undefined> {
+  const themes = new Set<string | undefined>();
+  for (const declarations of tokens.values()) {
+    const conditions = new Set(declarations.map(({ rules }) => getThemeCondition(rules)));
+    if (conditions.size > 1) {
+      conditions.forEach(condition => themes.add(condition));
+    }
+  }
+
+  return themes;
 }

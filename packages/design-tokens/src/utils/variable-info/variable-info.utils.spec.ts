@@ -22,6 +22,12 @@ describe('describeVariable()', () => {
     expect(describeVariable('--a', variables)).toBe('```css\n/* tokens.css · :root */\n--a: red;\n/* tokens.css · [data-a="* /"] */\n--a: blue;\n```\n\nThe actions');
     expect(describeVariable('--b', variables)).toBeUndefined();
   });
+
+  it('gives a value without a comment, and the beginning of a very long selector', () => {
+    const dir = createTemporaryProject({ 'tokens.css': `${'a,'.repeat(200)} b { --a: red }` });
+
+    expect(describeVariable('--a', new DesignTokenProject({ dir, tokens: ['tokens.css'] }).variables)).toBe(`\`\`\`css\n/* tokens.css · ${'a,'.repeat(100)}… */\n--a: red;\n\`\`\``);
+  });
 });
 
 describe('listDesignTokens()', () => {

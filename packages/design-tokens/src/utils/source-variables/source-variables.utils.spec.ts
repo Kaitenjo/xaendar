@@ -50,6 +50,10 @@ describe('readSourceVariables()', () => {
     expect(readSourceVariables(text).imports).toEqual(['swiper/css', '@acme/ui']);
   });
 
+  it('reads an import after a quote left open', () => {
+    expect(readSourceVariables('// taken from "\nimport \'./a.css\'; styleUrls: [\n  \'./b.css\'').imports).toEqual(['./a.css', './b.css']);
+  });
+
   it('reads the stylesheets a file imports, names or links', () => {
     expect(readSourceVariables(`import 'a.css'; import styles from "./b.scss?inline"; import('c.less'); @WebComponent({ styleUrl: './d.css' }); @Component({ styleUrls: ['./e.css'] })
       <link rel="stylesheet" href="/f.css"> import x from './g';`)).toEqual({ named: [], prefixes: [], known: [], reads: [], imports: ['a.css', './b.scss?inline', 'c.less', './d.css', './e.css', '/f.css'] });

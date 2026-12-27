@@ -61,16 +61,16 @@ const MADE_DECLARATION = /^\s*\0[\0\w\-\u0080-\uffff]*\s*:/;
 const NAME_STRING = /(['"])(--[\w\-\u0080-\uffff]+)(?:\1(\s*:)?|[#@]\{|\$\()/g;
 
 /**
- * Where a name comes from out of a string, up to its end: the value of a variable (`$prefix: --app-`, `name = --ink` in
- * Stylus), the list of a loop, what a function returns, and the arguments of a mixin (`@include set(--ink, red)`, and
- * `.set(--ink, red)`, `+set(--ink, red)` or `set(--ink, red)` alone at the start of a line).
+ * The beginning of where a name comes from out of a string, whose end {@link findSourceEnd} finds: the value of a variable
+ * (`$prefix: --app-`, `name = --ink` in Stylus), the list of a loop, what a function returns, and the arguments of a mixin
+ * (`@include set(--ink, red)`, and `.set(--ink, red)`, `+set(--ink, red)` or `set(--ink, red)` alone at the start of a line).
  */
-const NAME_SOURCE = /(?:[$@][\w-]+\s*:|=|@(?:each|include|mixin|return)\b|(?:^[^\S\n]*|[.#+])[\w-]+\()(?:[(,:]\s*|[^{};\n])*/gm;
+const NAME_SOURCE = /(?:[$@][\w-]+\s*:|=|@(?:each|include|mixin|return)\b|(?:^[ \t]*|[.#+])[\w-]+\()/gm;
 
 /**
  * A name written there, whole or its beginning, but the ones read with `var()`, the keys of a map and the modifiers of a class.
  */
-const NAME_WORD = /(?<!\bvar\(\s*)(?<![\w\-&\0])--(?:[\w\-\u0080-\uffff]+(?![\w\-\u0080-\uffff]|\s*:)|(?=\0))/g;
+const NAME_WORD = /(?=--)(?<!\bvar\(\s*)(?<![\w\-&\0])--(?:[\w\-\u0080-\uffff]+(?![\w\-\u0080-\uffff]|\s*:)|(?=\0))/g;
 
 /**
  * A key of a map out of a string (`(--ink: red)`), which is a whole name.
@@ -81,13 +81,13 @@ const NAME_KEY = /[(,]\s*(--[\w\-\u0080-\uffff]+)\s*:/g;
  * Any custom property, made by a string: `'--' + $name` or `'--#{$name}'`. After a plus, or in an interpolation going on from
  * something, it is the modifier of a class (`$block + '--' + $modifier`).
  */
-const ANY_NAME = /(?<!\+\s*|[\w&}-]#\{\s*)(['"])--(?:\1\s*\+|[#@]\{|\$\()/;
+const ANY_NAME = /(?=["']--)(?<!\+\s*|[\w&}-]#\{\s*)(['"])--(?:\1\s*\+|[#@]\{|\$\()/;
 
 /**
  * The two dashes alone in a string, which are the beginning of a name (`$prefix: '--'`) or the separator of a class: neither the
  * content of an element nor what a selector looks for.
  */
-const DASHES = /(?<!(?:[=+]|\bcontent\s*:)\s*|[\w&}-]#\{\s*)(['"])--\1/;
+const DASHES = /(?=["']--)(?<!(?:[=+]|\bcontent\s*:)\s*|[\w&}-]#\{\s*)(['"])--\1/;
 
 /**
  * The path of a stylesheet an at-rule loads, in quotes or in a `url()` without them.
@@ -97,7 +97,7 @@ const PATH = /(?:url\(\s*)?["']([^"']+)["']|url\(\s*([^"'()\s]+)/;
 /**
  * An at-rule loading a stylesheet, or a list of them, as the `@import` of Sass can.
  */
-const IMPORT = new RegExp(`@(?:import|require|use|forward)\\s+(?:\\([^()]*\\)\\s*)?(?:${PATH.source})(?:(?:\\s*\\))?\\s*,\\s*(?:${PATH.source}))*`, 'g');
+const IMPORT = new RegExp(`@(?:import|require|use|forward)\\s+(?:\\([^()]*\\)\\s*)?(?:${PATH.source})(?:(?:\\s*\\))?\\s*,\\s*(?:${PATH.source})){0,1000}`, 'g');
 
 /**
  * Every path of an at-rule loading stylesheets.
@@ -105,8 +105,18 @@ const IMPORT = new RegExp(`@(?:import|require|use|forward)\\s+(?:\\([^()]*\\)\\s
 const PATHS = new RegExp(PATH, 'g');
 
 /**
+ * What a stylesheet holds that is no code, its beginning: a comment, a string, an unquoted URL.
+ */
+const MASKED = /\/\*|["']|url\((?=\s*[^\s"'])/gi;
+
+/**
+ * The same in the other languages, which have comments of a line and interpolations too.
+ */
+const PREPROCESSED_MASKED = new RegExp(`${MASKED.source}|//|[#@]\\{|\\$\\(`, 'gi');
+
+/**
  * How many rules a statement keeps of the ones holding it, the outer ones: far beyond what a stylesheet nests, so that a
- * hostile one, whose statements would each copy thousands, does not exhaust the memory.
+ * hostile one, whose rules would each hold thousands, does not exhaust the memory.
  */
 const MAX_RULES = 64;
 
@@ -116,7 +126,8 @@ const MAX_RULES = 64;
 type Comment = { readonly start: number, readonly end: number };
 
 /**
- * A statement of a stylesheet, by its offsets, without the comments after it, and the rules holding it.
+ * A statement of a stylesheet, by its offsets, without the comments after it, and the rules holding it, which are one array for
+ * all the statements of a block.
  */
 type Statement = { readonly start: number, readonly end: number, readonly rules: readonly string[] };
 
@@ -136,8 +147,8 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
   const declarations = new Array<CssVariableDeclaration>();
   const registered = new Map<string, { syntax: string, inherits: boolean }>();
   const initials = new Map<string, Statement & { readonly value: string }>();
-  const prefixes = new Array<string>();
-  const known = Array.from(code.matchAll(FUNCTION_RULE), ([, parameters]) => Array.from(parameters.matchAll(PARAMETER), ([, name]) => name)).flat();
+  let prefixes = new Array<string>();
+  let known = Array.from(code.matchAll(FUNCTION_RULE), ([, parameters]) => Array.from(parameters.matchAll(PARAMETER), ([, name]) => name)).flat();
   let makesNames = false;
   const stylus = extension.startsWith('.styl');
   const statements = stylus ? splitLines(code, text, comments, /[\n;{}]/) : ['.sass', '.sss'].includes(extension) ? splitLines(code, text, comments, '\n') : splitStatements(code, text, comments);
@@ -200,17 +211,18 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
 
   if (extension !== '.css') {
     const made = readMadeNames(removeComments(text, comments, 0, text.length), code, makesNames);
-    known.push(...made.known);
-    prefixes.push(...made.prefixes);
+    known = known.concat(made.known);
+    prefixes = prefixes.concat(made.prefixes);
   }
 
+  const imports = Array.from(text.matchAll(IMPORT), ([rule]) => Array.from(rule.matchAll(PATHS), ([, quoted, bare]) => quoted ?? bare)).flat();
   return {
     declarations,
     registered,
     prefixes,
     known,
     uses: readUses(code, 0),
-    imports: Array.from(text.matchAll(IMPORT), ([rule]) => Array.from(rule.matchAll(PATHS), ([, quoted, bare]) => quoted ?? bare)).flat()
+    imports
   };
 }
 
@@ -249,13 +261,36 @@ function readMadeNames(text: string, code: string, makesNames: boolean): Pick<St
     known.push(key);
   }
 
-  for (const [source] of code.matchAll(NAME_SOURCE)) {
-    for (const [word] of source.matchAll(NAME_WORD)) {
-      prefixes.push(word);
+  let end = 0;
+  for (const { 0: beginning, index } of code.matchAll(NAME_SOURCE)) {
+    if (index >= end) {
+      end = findSourceEnd(code, index + beginning.length);
+      for (const [word] of code.slice(index, end).matchAll(NAME_WORD)) {
+        prefixes.push(word);
+      }
     }
   }
 
   return { known, prefixes };
+}
+
+/**
+ * Finds the end of where a name comes from: the end of the statement, or of the line unless a parenthesis, a comma or a colon
+ * goes on in the next one.
+ *
+ * @param code - The stylesheet, masked.
+ * @param start - The offset after its beginning.
+ * @returns The offset of its end.
+ */
+function findSourceEnd(code: string, start: number): number {
+  let end = start;
+  let last = code[start - 1];
+  while (end < code.length && !/[{};]/.test(code[end]) && (code[end] !== '\n' || /[(,:]/.test(last))) {
+    last = /\s/.test(code[end]) ? last : code[end];
+    end++;
+  }
+
+  return end;
 }
 
 /**
@@ -269,63 +304,67 @@ function readMadeNames(text: string, code: string, makesNames: boolean): Pick<St
  */
 function maskStylesheet(text: string, preprocessed: boolean): { readonly code: string, readonly comments: readonly Comment[] } {
   const comments = new Array<Comment>();
-  let code = '';
+  const pieces = new Array<string>();
+  const masked = new RegExp(preprocessed ? PREPROCESSED_MASKED : MASKED);
   let i = 0;
-  const blank = (end: number, char = ' '): void => {
-    code += char === ' ' ? text.slice(i, end).replace(/[^\n]/g, char) : char.repeat(end - i);
-    i = end;
-  };
-
-  while (i < text.length) {
-    const pair = text.slice(i, i + 2);
-    if (pair === '/*' || (preprocessed && pair === '//')) {
-      const close = pair === '/*' ? text.indexOf('*/', i + 2) + 2 : text.indexOf('\n', i) + 1;
-      const end = close > (pair === '/*' ? 1 : 0) ? close : text.length;
-      comments.push({ start: i, end });
-      blank(end);
-    } else if (preprocessed && /[#@]\{|\$\(/.test(pair)) {
-      // An interpolation may hold a string with another one
-      const end = pair === '$(' ? text.indexOf(')', i) + 1 : skipBlock(text, i + 1) + 1;
-      blank(end || text.length, INTERPOLATION);
-    } else if (pair[0] === '"' || pair[0] === '\'') {
-      code += pair[0];
-      i++;
-      const end = /^(?:\\[^]|[^\\\n])*?(?=["'\n]|$)/.exec(text.slice(i))![0].length;
-      blank(i + skipOtherQuotes(text, i, end, pair[0]));
-      if (text[i] === pair[0]) {
-        code += pair[0];
-        i++;
-      }
-    } else if (/^url\(\s*[^\s"']/i.test(text.slice(i, i + 12))) {
-      code += text.slice(i, i + 4);
-      i += 4;
-      const end = text.indexOf(')', i);
-      blank(end < 0 ? text.length : end);
+  for (let found = masked.exec(text); found; found = masked.exec(text)) {
+    const { 0: opening, index } = found;
+    // The quotes and the `url(` stay in the code
+    const start = /^["'u]/i.test(opening) ? index + opening.length : index;
+    let end: number;
+    let blank = ' ';
+    if (opening === '/*' || opening === '//') {
+      end = opening === '/*' ? findEnd(text, '*/', index + 2) : findEnd(text, '\n', index);
+      comments.push({ start, end });
+    } else if (opening === '"' || opening === '\'') {
+      end = findStringEnd(text, start, opening);
+    } else if (start > index) {
+      end = text.indexOf(')', start);
     } else {
-      code += text[i];
-      i++;
+      // An interpolation may hold a string with another one
+      end = opening === '$(' ? findEnd(text, ')', index) : skipBlock(text, index + 1) + 1;
+      blank = INTERPOLATION;
     }
+
+    end = end < 0 ? text.length : end;
+    pieces.push(text.slice(i, start), blank === ' ' ? text.slice(start, end).replace(/[^\n]+/g, run => blank.repeat(run.length)) : blank.repeat(end - start));
+    // The closing quote opens no string
+    i = text[end] === opening ? end + 1 : end;
+    pieces.push(text.slice(end, i));
+    masked.lastIndex = i;
   }
 
-  return { code, comments };
+  return { code: pieces.concat(text.slice(i)).join(''), comments };
 }
 
 /**
- * Finds the length of a string, past the quotes of the other kind it holds.
+ * Finds the end of what a text closes.
+ *
+ * @param text - The stylesheet.
+ * @param closing - The text closing it.
+ * @param start - The offset it is looked for from.
+ * @returns The offset after the closing text, or of the end of the stylesheet.
+ */
+function findEnd(text: string, closing: string, start: number): number {
+  const index = text.indexOf(closing, start);
+  return index < 0 ? text.length : index + closing.length;
+}
+
+/**
+ * Finds the end of a string, past the escaped characters and the quotes of the other kind it holds.
  *
  * @param text - The stylesheet.
  * @param start - The offset after the opening quote.
- * @param length - The length up to the first quote or line break.
  * @param quote - The opening quote.
- * @returns The length up to the closing quote, or to the end of the line or of the stylesheet.
+ * @returns The offset of the closing quote, or of the end of the line or of the stylesheet.
  */
-function skipOtherQuotes(text: string, start: number, length: number, quote: string): number {
-  let end = start + length;
+function findStringEnd(text: string, start: number, quote: string): number {
+  let end = start;
   while (end < text.length && text[end] !== quote && text[end] !== '\n') {
     end += text[end] === '\\' ? 2 : 1;
   }
 
-  return Math.min(end, text.length) - start;
+  return Math.min(end, text.length);
 }
 
 /**
@@ -339,17 +378,22 @@ function skipOtherQuotes(text: string, start: number, length: number, quote: str
  */
 function splitStatements(code: string, text: string, comments: readonly Comment[]): Statement[] {
   const statements = new Array<Statement>();
-  const rules = new Array<string>();
+  // The rules holding what is being read, last, after the ones of the blocks around it
+  const blocks: string[][] = [[]];
   let deeper = 0;
   let start = 0;
+  // Whether what is being read is known to declare a custom property, whose value has braces
+  let declares = false;
   for (let i = 0; i <= code.length; i++) {
     const char = code[i];
     if (char === '{') {
-      if (DECLARATION.test(code.slice(start, i))) {
+      declares ||= DECLARATION.test(code.slice(start, i));
+      if (declares) {
         i = skipBlock(code, i);
       } else {
+        const rules = blocks.at(-1)!;
         if (rules.length < MAX_RULES) {
-          rules.push(readRule(text, comments, start, i));
+          blocks.push([...rules, readRule(text, comments, start, i)]);
         } else {
           deeper++;
         }
@@ -359,14 +403,15 @@ function splitStatements(code: string, text: string, comments: readonly Comment[
     } else if (char === ';' || char === '}' || char === undefined) {
       const statement = code.slice(start, i).trimEnd();
       if (statement) {
-        statements.push({ start, end: start + statement.length, rules: rules.slice() });
+        statements.push({ start, end: start + statement.length, rules: blocks.at(-1)! });
       }
 
       start = i + 1;
+      declares = false;
       if (char === '}' && deeper) {
         deeper--;
-      } else if (char === '}') {
-        rules.pop();
+      } else if (char === '}' && blocks.length > 1) {
+        blocks.pop();
       }
     }
   }
@@ -387,7 +432,7 @@ function splitStatements(code: string, text: string, comments: readonly Comment[
  */
 function splitLines(code: string, text: string, comments: readonly Comment[], separator: string | RegExp): Statement[] {
   const statements = new Array<Statement>();
-  const parents = new Array<{ readonly indent: number, readonly rule: string }>();
+  const parents = new Array<{ readonly indent: number, readonly rules: readonly string[] }>();
   const lines = code.replace(OPEN_LINE, gap => gap.replaceAll('\n', ' '));
   let line = 0;
   let start = 0;
@@ -400,9 +445,10 @@ function splitLines(code: string, text: string, comments: readonly Comment[], se
         parents.pop();
       }
 
-      statements.push({ start, end: start + part.trimEnd().length, rules: parents.map(({ rule }) => rule) });
+      const rules = parents.at(-1)?.rules ?? [];
+      statements.push({ start, end: start + part.trimEnd().length, rules });
       if (parents.length < MAX_RULES) {
-        parents.push({ indent, rule: readRule(text, comments, start, end) });
+        parents.push({ indent, rules: [...rules, readRule(text, comments, start, end)] });
       }
     }
 
@@ -505,11 +551,40 @@ function findDescription(text: string, comments: readonly Comment[], start: numb
   const before = comments[firstCommentFrom(comments, start) - 1] as Comment | undefined;
   const after = comments[firstCommentFrom(comments, end)] as Comment | undefined;
   let comment: Comment | undefined;
-  if (before && !text.slice(before.end, start).trim() && !text.slice(text.lastIndexOf('\n', before.start - 1) + 1, before.start).trim()) {
+  if (before && skipSpacesBefore(text, start) <= before.end && isLineStart(text, before.start)) {
     comment = before;
-  } else if (after && /^[ \t]*;?[ \t]*$/.test(text.slice(end, after.start))) {
+  } else if (after && /^[ \t]*(?:;[ \t]*)?$/.test(text.slice(end, after.start))) {
     comment = after;
   }
 
-  return comment && text.slice(comment.start, comment.end).replace(/^\/[*/]+|\*+\/\s*$/g, '').replace(/\s*\n\s*\**\s*/g, ' ').trim();
+  const lines = comment && text.slice(comment.start, comment.end).replace(/^\/[*/]+|(?<!\*)\*+\/$/g, '').split('\n').map(line => line.trim().replace(/^\*+\s*/, ''));
+  return lines?.filter(Boolean).join(' ');
+}
+
+/**
+ * Finds where the spaces before an offset start: only them are read, however long what comes before is.
+ *
+ * @param text - The stylesheet.
+ * @param offset - The offset.
+ * @returns The offset of the first of them, the same one when there are none.
+ */
+function skipSpacesBefore(text: string, offset: number): number {
+  let start = offset;
+  while (start && /\s/.test(text[start - 1])) {
+    start--;
+  }
+
+  return start;
+}
+
+/**
+ * Tells whether only spaces come before an offset on its line.
+ *
+ * @param text - The stylesheet.
+ * @param offset - The offset.
+ * @returns `true` when they do.
+ */
+function isLineStart(text: string, offset: number): boolean {
+  const start = skipSpacesBefore(text, offset);
+  return !start || text.slice(start, offset).includes('\n');
 }

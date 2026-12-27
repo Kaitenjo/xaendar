@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getThemeCondition } from './theme-condition.utils';
+import { getThemeCondition, shortenRule } from './theme-condition.utils';
 
 describe('getThemeCondition()', () => {
   it.each([[], [':root'], ['html, .light'], [':root', '&'], [':host'], ['*, ::before'], ['@layer base', ':root'], ['@theme'], ['@media screen', ':root'], ['@mixin dark', '.dark'], [':where(html)'], [':where( :root, :host )'], ['.a, :is(:where(:root), .b)'], ['html:root'], [':root:root'], ['[a="("], .a\\(, :root']])('finds none for %j', (...rules) => {
@@ -21,5 +21,11 @@ describe('getThemeCondition()', () => {
     [['@supports (color: oklch(0 0 0))', ':root'], '@supports (color: oklch(0 0 0))']
   ])('finds the one of %j', (rules, condition) => {
     expect(getThemeCondition(rules)).toBe(condition);
+  });
+});
+
+describe('shortenRule()', () => {
+  it('leaves a rule as it is, but the end of a very long one', () => {
+    expect([shortenRule(':root'), shortenRule('a'.repeat(1000))]).toEqual([':root', `${'a'.repeat(200)}…`]);
   });
 });

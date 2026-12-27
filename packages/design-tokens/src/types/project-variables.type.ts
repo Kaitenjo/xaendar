@@ -22,7 +22,7 @@ export type ProjectVariables = {
    */
   readonly named: ReadonlySet<string>;
   /**
-   * The beginnings of the names made by an interpolation.
+   * The beginnings of the names made by an interpolation, sorted, none starting with another.
    */
   readonly prefixes: readonly string[];
   /**

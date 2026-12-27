@@ -7,26 +7,26 @@ import { STYLESHEET_EXTENSIONS } from '../project-files/project-files.utils';
  * (`--accent: `). A string asking for a value (`getPropertyValue('--accent')`) gives none, and one another is added to is
  * the beginning of a name.
  */
-const NAMED = /\bstyle[.:](--[\w\-\u0080-\uffff]+)|(?<!getPropertyValue\(\s*)(['"`])(--[\w\-\u0080-\uffff]+)\2(?!\s*\+)|(?<![\w-])(--[\w\-\u0080-\uffff]+)\s*:/g;
+const NAMED = /\bstyle[.:](--[\w\-\u0080-\uffff]+)|(?=["'`]--)(?<!getPropertyValue\(\s*)(['"`])(--[\w\-\u0080-\uffff]+)\2(?!\s*\+)|(?<![\w-])(--[\w\-\u0080-\uffff]+)\s*:/g;
 
 /**
  * The beginning of a name made by a template literal (`--space-${step}`) or by an addition (`'--space-' + step`), but the ones
  * read with `var()` or `getPropertyValue()`.
  */
-const PREFIX = /(?<!var\(\s*)(?<![\w\-}])(--[\w\-\u0080-\uffff]+)\$\{|(?<!getPropertyValue\(\s*)(['"`])(--[\w\-\u0080-\uffff]+)\2\s*\+/g;
+const PREFIX = /(?=--)(?<!var\(\s*)(?<![\w\-}])(--[\w\-\u0080-\uffff]+)\$\{|(?=["'`]--)(?<!getPropertyValue\(\s*)(['"`])(--[\w\-\u0080-\uffff]+)\2\s*\+/g;
 
 /**
  * A name wholly made (`--${name}`, `'--' + name`), which is a custom property in a script calling `setProperty()`, and can be
  * an option of a command in any other. After a plus, the dashes are the ones of the modifier of a class.
  */
-const MADE_NAME = /`--\$\{|(?<!\+\s*)(?:'--'|"--"|`--`)\s*\+/;
+const MADE_NAME = /`--\$\{|(?=["'`]--)(?<!\+\s*)(?:'--'|"--"|`--`)\s*\+/;
 
 /**
  * The same where it is a custom property in any script: the computed key of an object (`{ [`--${name}`]: value }`), the one a
  * value is assigned to, the first of a pair given to `Object.fromEntries()`, and the text of a declaration (`--${name}: `).
  */
 const MADE_PROPERTY = new RegExp([
-  `(?<=[{,]\\s*)\\[\\s*(?:${MADE_NAME.source})[^\\]\\n]{0,200}\\]\\s*:`,
+  `(?=\\[)(?<=[{,]\\s*)\\[\\s*(?:${MADE_NAME.source})[^\\]\\n]{0,200}\\]\\s*:`,
   `\\[\\s*(?:${MADE_NAME.source})[^\\]\\n]{0,200}\\]\\s*=(?!=)`,
   `\\bfromEntries\\([^;]{0,300}?\\[\\s*(?:${MADE_NAME.source})`,
   /(?<![\w\-}])--(?:\$\{[^{}\n]{0,200}\}|['"]\s*\+[^'"\n]{0,200}\+\s*['"])[\w-]*\s*:/.source
@@ -40,13 +40,22 @@ const READ = /\b(?:var\(\s*|getPropertyValue\(\s*['"`])(--[\w\-\u0080-\uffff]+)/
 /**
  * A custom property a component documents (`@cssprop --card-gap - The space…`), which who uses it declares.
  */
-const DOCUMENTED = /@css(?:prop|property)\s+(?:\{[^}]*\}\s*)?\[?(--[\w\-\u0080-\uffff]+)/g;
+const DOCUMENTED = /@css(?:prop|property)\s+(?:\{[^{}]*\}\s*)?\[?(--[\w\-\u0080-\uffff]+)/g;
 
 /**
- * A stylesheet a script imports, a component names, or a page links; or what a script imports from a package only to load it,
- * which may be one (`import 'swiper/css'`).
+ * A path a script loads, takes something from, a component names, or a page links, with the `import` of the first.
  */
-const IMPORT = new RegExp(`(?:\\bimport\\s+(?:[^'"\`;]*?\\sfrom\\s+)?|\\bimport\\(\\s*|\\bstyleUrls?\\s*:\\s*\\[?\\s*|\\bhref=)["'\`]([^"'\`]+\\.(?:${STYLESHEET_EXTENSIONS})(?:\\?[^"'\`]*)?)["'\`]|\\bimport(?:\\s+|\\(\\s*)["'\`]((?:@[\\w.-]+\\/)?[\\w-][^"'\`:\${]*)["'\`]`, 'g');
+const IMPORT = /(?:(\bimport(?:\s+|\(\s*))|\bfrom\s+|\bstyleUrls?\s*:\s*(?:\[\s*)?|\bhref=)["'`]([^"'`\n]+)["'`]/g;
+
+/**
+ * The path of a stylesheet, with or without a query.
+ */
+const STYLESHEET_PATH = new RegExp(`[^]\\.(?:${STYLESHEET_EXTENSIONS})(?:\\?[^]*)?$`);
+
+/**
+ * The path of a package: a script importing it only to load it may load a stylesheet (`import 'swiper/css'`).
+ */
+const PACKAGE_PATH = /^(?:@[\w.-]+\/)?[\w-][^:${]*$/;
 
 /**
  * Reads the custom properties a script or a template gives a value to and asks for, whichever framework it is written for.
@@ -59,7 +68,7 @@ const IMPORT = new RegExp(`(?:\\bimport\\s+(?:[^'"\`;]*?\\sfrom\\s+)?|\\bimport\
  *   stylesheets it imports, with what may be one.
  */
 export function readSourceVariables(text: string): Pick<FileVariables, 'named' | 'prefixes' | 'known' | 'reads' | 'imports'> {
-  const imports = Array.from(text.matchAll(IMPORT), ([, stylesheet, loaded]) => stylesheet ?? loaded);
+  const imports = Array.from(text.matchAll(IMPORT)).flatMap(([, loads, path]) => STYLESHEET_PATH.test(path) || (loads && PACKAGE_PATH.test(path)) ? path : []);
   // Most files name no custom property
   if (!text.includes('--')) {
     return { named: [], prefixes: [], known: [], reads: [], imports };

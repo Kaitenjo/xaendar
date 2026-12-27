@@ -10,6 +10,16 @@ const BASE_SELECTOR = /^(?:(?:html|:root)(?::root)*|body|:host|\*|&|(?:\*|:root)
 const SELECTOR_PART = /"[^"]*"|'[^']*'|\\[^]|[,()]|$/g;
 
 /**
+ * How much of a rule is shown: enough to know it.
+ */
+const SHOWN_LENGTH = 200;
+
+/**
+ * The conditions found so far: the declarations of a block share the array of their rules.
+ */
+const CONDITIONS = new WeakMap<readonly string[], { readonly condition: string | undefined }>();
+
+/**
  * Tells what must hold for a declaration to apply: a theme (`dark` for `[data-theme="dark"]`, for `.dark` and for
  * `@media (prefers-color-scheme: dark)`, which say the same), or any other selector and condition.
  *
@@ -18,6 +28,22 @@ const SELECTOR_PART = /"[^"]*"|'[^']*'|\\[^]|[,()]|$/g;
  *   mixin of Sass.
  */
 export function getThemeCondition(rules: readonly string[]): string | undefined {
+  let found = CONDITIONS.get(rules);
+  if (!found) {
+    found = { condition: findThemeCondition(rules) };
+    CONDITIONS.set(rules, found);
+  }
+
+  return found.condition;
+}
+
+/**
+ * Finds what {@link getThemeCondition} tells.
+ *
+ * @param rules - The rules holding the declaration, from the outermost.
+ * @returns The condition.
+ */
+function findThemeCondition(rules: readonly string[]): string | undefined {
   const conditions = new Array<string>();
   for (const rule of rules) {
     if (/^@(?:media|container|supports)\b/i.test(rule)) {
@@ -40,7 +66,7 @@ export function getThemeCondition(rules: readonly string[]): string | undefined 
 
   const condition = conditions.join(' ');
   // `:root:not([data-theme="light"])` in a dark media query is the dark theme
-  return /\b(?:dark|light)\b/i.exec(condition.replace(/:not\([^)]*\)/g, ''))?.[0].toLowerCase() ?? condition;
+  return /\b(?:dark|light)\b/i.exec(condition.replace(/:not\([^)]*(?:\)|$)/g, ''))?.[0].toLowerCase() ?? condition;
 }
 
 /**
@@ -79,4 +105,14 @@ function matchesPage(rule: string): boolean {
   }
 
   return lists[0].matches;
+}
+
+/**
+ * Shortens a rule to be shown: one selecting thousands of elements would be written again for each of its declarations.
+ *
+ * @param rule - The selectors, or the at-rule.
+ * @returns The rule, without what is too much of it.
+ */
+export function shortenRule(rule: string): string {
+  return rule.length > SHOWN_LENGTH ? `${rule.slice(0, SHOWN_LENGTH)}…` : rule;
 }

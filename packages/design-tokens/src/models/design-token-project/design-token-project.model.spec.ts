@@ -56,6 +56,12 @@ describe('DesignTokenProject', () => {
     })).toEqual(['--none | Nothing declares --none, and var() gives no other value: the declaration reading it has no effect.']);
   });
 
+  it('knows the names starting as the ones an interpolation makes, whichever they are', () => {
+    expect(check('a { x: var(--a-1) var(--b-c-1) var(--b) var(--d-1) var(--e) }', undefined, {
+      'a.scss': 'a { --d-#{$i}: 1; --b-c-#{$i}: 1; --b-#{$i}: 1; --a-#{$i}: 1 }'
+    }).map(message => message.split(' ')[0])).toEqual(['--b', '--e']);
+  });
+
   it('knows the parameters of a @function where it reads them', () => {
     expect(check('@function --shadow(--tint, --size: 2px) { result: 0 var(--size) 4px var(--tint) }')).toEqual([]);
   });
@@ -116,9 +122,39 @@ describe('DesignTokenProject', () => {
       expect(checkTokens('.dark { --a: 1; --b: 2 } .light { --a: 1; --b: 2 }')).toEqual([]);
     });
 
+    it('finds thousands of tokens of one theme, whose selector is long, in a time growing with their number', () => {
+      const names = Array.from({ length: 5000 }, (_, i) => `--b-${i}`);
+      const start = process.cpuUsage();
+      const messages = checkTokens(`:root { --a: 1 } ${'.a, '.repeat(10_000)}.dark { --a: 2; ${names.map(name => `${name}: var(${name});`).join(' ')} }`);
+
+      expect(messages).toHaveLength(5000);
+      expect(messages[0].length).toBeLessThan(400);
+      expect(process.cpuUsage(start).user / 1000).toBeLessThan(5000);
+    });
+
     it('finds a color registered with @property whose value is a light-dark()', () => {
       expect(checkTokens('@property --a { syntax: "<color>" } @property --b { syntax: "*" } :root { --a: light-dark(red, blue); --b: light-dark(red, blue) }')).toEqual([expect.stringMatching(/^--a is registered as a color with @property/)]);
     });
+  });
+
+  it('finds a name written wrong among hundreds of unknown ones, in a project with thousands of tokens', () => {
+    const names = Array.from({ length: 3000 }, (_, i) => `--app-surface-${i}-text`);
+
+    expect(check(`a { ${names.slice(0, 500).map(name => `x: var(${name.replace('app', 'other')}, 1);`).join(' ')} y: var(--app-surfcae-7-text, 1) }`, `:root { ${names.map(name => `${name}: 1;`).join(' ')} }`)).toEqual([
+      '--app-surfcae-7-text | Nothing declares --app-surfcae-7-text: var() always gives its other value. Did you mean --app-surface-7-text?'
+    ]);
+  });
+
+  it.each([
+    ['as many unknown names as tokens', 5000, 1],
+    ['unknown names and tokens of thousands of characters', 2, 5000]
+  ])('looks for what is meant by %s in a time growing with their number', (_case, count, length) => {
+    const names = Array.from({ length: count }, (_, i) => String(10_000 + i).repeat(length));
+    const start = process.cpuUsage();
+    const messages = check(`a { ${names.map(name => `x: var(--${name}-b);`).join(' ')} }`, `:root { ${names.map(name => `--${name}-a: 1;`).join(' ')} }`);
+
+    expect(messages).toHaveLength(count);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(5000);
   });
 
   it('gives the warnings of a file in its order', () => {

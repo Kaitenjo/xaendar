@@ -99,9 +99,20 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
       // The project keeps no text: only the ones to be corrected are read again, for the place of the warnings
       const text = found.length ? project.readText(path) : undefined;
       // One deleted meanwhile has nothing to correct
-      return text === undefined ? [] : found.map(({ span, message }) => {
-        const before = text.slice(0, span.start).split('\n');
-        return `${relative(projectDir, path)}:${before.length}:${before.at(-1)!.length + 1}\n${message}`;
+      if (text === undefined) {
+        return [];
+      }
+
+      // The warnings are in the order of the file, whose lines are counted once
+      let line = 1;
+      let lineStart = 0;
+      return found.map(({ span, message }) => {
+        for (let end = text.indexOf('\n', lineStart); end >= 0 && end < span.start; end = text.indexOf('\n', lineStart)) {
+          line++;
+          lineStart = end + 1;
+        }
+
+        return `${relative(projectDir, path)}:${line}:${span.start - lineStart + 1}\n${message}`;
       });
     }));
     return areLoaded() ? warnings : [`No page loads the design tokens: Vite links them only to a page it reads from an index.html. Write import '${TOKENS_MODULE}'; in the layout of the pages.`, ...warnings];
@@ -230,5 +241,5 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
  * @returns The name.
  */
 function getStylesheetName(path: string): string {
-  return basename(path.replace(/\?.*$/, '')).replace(/^_|\.\w+$/g, '');
+  return basename(path.replace(/\?[^]*$/, '')).replace(/^_|\.\w+$/g, '');
 }

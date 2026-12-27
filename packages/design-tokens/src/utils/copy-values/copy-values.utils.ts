@@ -5,35 +5,41 @@ const COPIED_LENGTH = 12;
 
 /**
  * Copies what was read of a text, to be kept without it: a value taken out of a file holds the whole file in memory. The same
- * text is copied once, however many times it is found, as the selector of a rule with thousands of declarations.
+ * text and the same array are copied once, however many times they are found, as the rules holding thousands of declarations.
  *
  * @param value - What was read: texts, and the arrays, the maps and the objects holding them.
- * @param texts - The texts copied so far.
+ * @param copies - The texts and the arrays copied so far, by what they were copied from.
  * @returns The copy.
  */
-export function copyValues<T>(value: T, texts?: Map<string, string>): T;
-export function copyValues(value: unknown, texts = new Map<string, string>()): unknown {
+export function copyValues<T>(value: T, copies?: Map<unknown, unknown>): T;
+export function copyValues(value: unknown, copies = new Map<unknown, unknown>()): unknown {
   if (typeof value === 'string') {
     if (value.length <= COPIED_LENGTH) {
       return value;
     }
 
-    let copy = texts.get(value);
+    let copy = copies.get(value);
     if (copy === undefined) {
       copy = Buffer.from(value).toString();
-      texts.set(copy, copy);
+      copies.set(copy, copy);
     }
 
     return copy;
   }
 
   if (Array.isArray(value)) {
-    return value.map(item => copyValues(item, texts));
+    let copy = copies.get(value);
+    if (!copy) {
+      copy = value.map(item => copyValues(item, copies));
+      copies.set(value, copy);
+    }
+
+    return copy;
   }
 
   if (value instanceof Map) {
-    return new Map(Array.from(value, entry => copyValues(entry, texts)));
+    return new Map(Array.from(value, entry => copyValues(entry, copies)));
   }
 
-  return value instanceof Object ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyValues(item, texts)])) : value;
+  return value instanceof Object ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyValues(item, copies)])) : value;
 }

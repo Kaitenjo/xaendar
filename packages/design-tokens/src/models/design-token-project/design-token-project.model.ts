@@ -246,7 +246,7 @@ export class DesignTokenProject {
       declarations: collectDeclarations(files),
       registered: new Map(all.flatMap(({ registered }) => Array.from(registered))),
       named: new Set(all.flatMap(({ named, known }) => named.map(({ name }) => name).concat(known))),
-      prefixes: all.flatMap(({ prefixes }) => prefixes),
+      prefixes: listPrefixes(all.flatMap(({ prefixes }) => prefixes)),
       read: new Set(uses.map(({ name }) => name).concat(all.flatMap(({ reads }) => reads))),
       required: new Set(uses.filter(({ fallback }) => !fallback).map(({ name }) => name))
     };
@@ -274,4 +274,21 @@ function collectDeclarations(files: ReadonlyMap<string, FileVariables>): Map<str
   }
 
   return collected;
+}
+
+/**
+ * Sorts the beginnings of some names, leaving out the ones starting with another, which tell nothing more.
+ *
+ * @param prefixes - The beginnings.
+ * @returns The ones kept.
+ */
+function listPrefixes(prefixes: readonly string[]): string[] {
+  const kept = new Array<string>();
+  for (const prefix of prefixes.toSorted()) {
+    if (!kept.length || !prefix.startsWith(kept.at(-1)!)) {
+      kept.push(prefix);
+    }
+  }
+
+  return kept;
 }

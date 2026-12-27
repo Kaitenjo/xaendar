@@ -36,6 +36,13 @@ describe('resolveStylesheet()', () => {
     return resolveStylesheet(path, `${dir}/${from}`)?.slice(`${dir}/node_modules/@acme/ui/`.length);
   }
 
+  it('reads a path of many question marks in a time growing with their number', () => {
+    const start = process.cpuUsage();
+
+    expect(resolveStylesheet(`./a${'?'.repeat(100_000)}\n`, '/none/a.css')).toBeUndefined();
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1500);
+  });
+
   it('finds the stylesheet the exports of a package give under a condition of the tools of the stylesheets', () => {
     const conditions = { types: './index.d.ts', import: './index.js', style: './dist/t.css', sass: './dist/t.scss', less: { default: './dist/t' } };
 
