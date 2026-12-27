@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createServer, type IncomingHttpHeaders, request as sendRequest, type Server } from 'node:http';
+import { createServer, type IncomingHttpHeaders, type IncomingMessage, request as sendRequest, type Server, type ServerResponse } from 'node:http';
 import { type AddressInfo, connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -261,8 +261,13 @@ describe('createRequestHandler()', () => {
       const handler = await createRequestHandler({ dist: await writeFiles(SINGLE_BUILD), fallback: '' });
       let answered: Promise<void> | undefined;
       const port = await listen(async (request, response) => {
+        const setHeader = response.setHeader.bind(response);
+        // The first thing the handler does once the turn of the request comes
+        response.setHeader = (name, value) => {
+          response.destroy();
+          return setHeader(name, value);
+        };
         answered = handler(request, response);
-        response.destroy();
       });
 
       await expect(new Promise((resolve, reject) => sendRequest({ port, path: '/' }, resolve).on('error', reject).end())).rejects.toThrow();
@@ -289,17 +294,50 @@ describe('createRequestHandler()', () => {
       socket.destroy();
     });
 
+    it('answers nothing on a connection closed before the turn of its request', async () => {
+      const handler = await createRequestHandler({ dist: await writeFiles(SINGLE_BUILD), fallback: '' });
+      const setHeader = vi.fn();
+      await handler({ socket: { destroyed: true } } as unknown as IncomingMessage, { once: vi.fn(), setHeader } as unknown as ServerResponse);
+
+      expect(setHeader).not.toHaveBeenCalled();
+    });
+
     it('serves the files of the build, a dot in their path or not, a 404 for a missing one, and renders any other path', async () => {
       const ask = await start({ ...SINGLE_BUILD, 'client/legal/terms.html': 'terms', 'client/LICENSE': 'license', 'client/empty.css': '' });
 
       expect(await ask('/app.js?v=1')).toMatchObject({ status: 200, body: 'app' });
       expect(await ask('/legal/terms.html')).toMatchObject({ body: 'terms', headers: { 'content-type': 'text/html; charset=utf-8' } });
       expect(await ask('/LICENSE')).toMatchObject({ body: 'license', headers: { 'content-type': 'application/octet-stream' } });
-      expect(await ask('/empty.css')).toMatchObject({ status: 200, body: '' });
+      expect(await ask('/empty.css')).toMatchObject({ status: 200, body: '', headers: { 'content-length': '0' } });
       expect(await ask('/other.js')).toMatchObject({ status: 404, body: '' });
       for (const url of ['/legal', '/legal/', '/%E0%A4%A', '/other.html', '/other.bin']) {
         expect((await ask(url)).body, url).toBe(`<html><body><p>${url}</p></body></html>`);
       }
+    });
+
+    it('sends a file with its length, the part a Range asks for unless the file changed since, and no body for HEAD', async () => {
+      const text = 'video '.repeat(100_000);
+      const ask = await start({ ...SINGLE_BUILD, 'client/video': text });
+
+      const whole = await ask('/video');
+      expect(whole).toMatchObject({ status: 200, body: text, headers: { 'content-length': `${text.length}`, 'accept-ranges': 'bytes' } });
+      expect(await ask('/video', { range: 'bytes=1-4', 'if-range': whole.headers.etag! })).toMatchObject({ status: 206, body: 'ideo', headers: { 'content-length': '4', 'content-range': `bytes 1-4/${text.length}` } });
+      expect(await ask('/video', { range: 'bytes=-2' })).toMatchObject({ status: 206, body: 'o ' });
+      expect(await ask('/video', { range: `bytes=${text.length}-` })).toMatchObject({ status: 416, body: '', headers: { 'content-range': `bytes */${text.length}` } });
+      expect(await ask('/video', { range: 'bytes=1-4', 'if-range': '"older"' })).toMatchObject({ status: 200, body: text });
+      expect(await ask('/video', { range: 'bytes=1-4' }, 'HEAD')).toMatchObject({ status: 200, body: '', headers: { 'content-length': `${text.length}` } });
+    });
+
+    it('goes on when a visitor leaves a file halfway', async () => {
+      const port = await listen(await createRequestHandler({ dist: await writeFiles({ ...SINGLE_BUILD, 'client/video': 'video '.repeat(1_000_000) }), fallback: '' }));
+      await new Promise<void>((resolve, reject) => sendRequest({ port, path: '/video' }, response => response.once('data', () => {
+        response.on('error', () => undefined);
+        response.destroy();
+        resolve();
+      })).on('error', reject).end());
+
+      expect(await (await fetch(`http://localhost:${port}/app.js`)).text()).toBe('app');
+      expect(console.error).not.toHaveBeenCalled();
     });
 
     it('refuses a path going up out of the build, also encoded so that the URL keeps it', async () => {
@@ -312,12 +350,13 @@ describe('createRequestHandler()', () => {
     });
 
     it('never serves the template, by its name or by another one reading it', async () => {
-      const ask = await start({ ...SINGLE_BUILD, 'client/INDEX.HTML': 'other', 'client/copy': TEMPLATE, 'client/about/index.html': '<h1>About</h1>' });
+      const ask = await start({ ...SINGLE_BUILD, 'client/INDEX.HTML': 'other', 'client/copy': TEMPLATE, 'client/same-size': TEMPLATE.replace('xd', 'ab'), 'client/about/index.html': '<h1>About</h1>' });
 
       for (const url of ['/index.html', '/INDEX.HTML', '/%69ndex.html', '/copy']) {
         expect((await ask(url)).body, url).toContain(`<p>${url}</p>`);
       }
 
+      expect((await ask('/same-size')).body).toBe(TEMPLATE.replace('xd', 'ab'));
       expect((await ask('/about/index.html')).body).toBe('<h1>About</h1>');
     });
 

@@ -1,7 +1,7 @@
 import { extname } from 'node:path';
 import { type RenderedPage, toRenderedPage } from '../../utils/rendered-page/rendered-page.util';
 import { toSameOriginPath } from '../../utils/url/url.util';
-import { CONTENT_TYPES, readBuildFile, readPrerendered } from '../build-file/build-file.util';
+import { CONTENT_TYPES, openBuildFile, readPrerendered, sendBuildFile } from '../build-file/build-file.util';
 import { createDestinationFinder } from '../destination/destination.util';
 import { answerPage, createFailedPage } from '../page-answer/page-answer.util';
 import { createRequestQueue } from '../request-queue/request-queue.util';
@@ -17,7 +17,8 @@ import type { RequestHandler } from '../types/request-handler.type';
  * and its headers, for a request of its exact path and query string. The other files of the build of the browser are served as
  * they are, but the template of the pages and the files `xd prerender` wrote, whatever the path reading them (`/Index.html` on a
  * file system ignoring the case of a name). Any other path is a page, a dot in it included (`/users/john.doe`), but for the
- * extensions of the files of a build (`.js`, `.css`…), which get a 404.
+ * extensions of the files of a build (`.js`, `.css`…), which get a 404. A file is sent as fast as the visitor reads it, or the part
+ * of it a `Range` header asks for.
  *
  * A page is rendered by the `render(url, request)` the entry built for the server exports, which gives its HTML or a
  * {@link RenderedPage}, in place of `<!--xd-ssr-->` in the template, the copy of `index.html` `xd build` writes into the build of the
@@ -80,10 +81,9 @@ export async function createRequestHandler({ dist, fallback }: RequestHandlerOpt
     }
 
     const extension = extname(pathname);
-    const content = await readBuildFile(site, pathname);
-    if (content) {
-      response.writeHead(200, { 'Content-Type': CONTENT_TYPES[extension] ?? 'application/octet-stream' });
-      response.end(content);
+    const file = await openBuildFile(site, pathname);
+    if (file) {
+      await sendBuildFile(request, response, file, CONTENT_TYPES[extension] ?? 'application/octet-stream');
       return;
     }
 

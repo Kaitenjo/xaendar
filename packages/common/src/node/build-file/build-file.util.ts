@@ -1,5 +1,8 @@
-import { readFile } from 'node:fs/promises';
+import { type FileHandle, open, readFile } from 'node:fs/promises';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isAbsolute, join, normalize, relative, sep } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { parseByteRange } from '../byte-range/byte-range.util';
 import type { Site } from '../types/destination.type';
 
 /**
@@ -21,32 +24,83 @@ export const CONTENT_TYPES: Readonly<Record<string, string>> = {
 };
 
 /**
- * Reads the file of the build of the browser a path names, never one outside of the build: one its path reaches going up (an
+ * A file of a build, open: who asked for it closes it.
+ */
+export type BuildFile = {
+  readonly handle: FileHandle;
+  /**
+   * Its bytes, and the milliseconds of its last change.
+   */
+  readonly size: number;
+  readonly modified: number;
+};
+
+/**
+ * Opens the file of the build of the browser a path names, never one outside of the build: one its path reaches going up (an
  * encoded `..%2F`), or on another root.
  *
  * @param site - The build.
  * @param pathname - The path of the request, still encoded.
- * @returns The content of the file, `undefined` when the path names none, a folder, a template of the pages or a file `xd prerender`
- * wrote.
+ * @returns The file, `undefined` when the path names none, a folder, a template of the pages or a file `xd prerender` wrote.
  */
-export async function readBuildFile(site: Site, pathname: string): Promise<Buffer | undefined> {
+export async function openBuildFile(site: Site, pathname: string): Promise<BuildFile | undefined> {
   if (!pathname.startsWith(site.prefix)) {
     return undefined;
   }
 
+  let handle: FileHandle | undefined;
   try {
     const path = normalize(join(site.clientDir, decodeURIComponent(pathname.slice(site.prefix.length))));
     if (site.hiddenFiles.has(toFileKey(path)) || !isInBuild(site, path)) {
       return undefined;
     }
 
-    const content = await readFile(path);
-    // A template under another name: its content tells it on any file system
-    return site.templates.some(template => content.equals(template)) ? undefined : content;
+    handle = await open(path);
+    const stats = await handle.stat();
+    if (stats.isFile() && !await isTemplate(site, handle, stats.size)) {
+      return { handle, size: stats.size, modified: Math.trunc(stats.mtimeMs) };
+    }
   } catch {
-    // A path that cannot be decoded, a missing file or a folder
-    return undefined;
+    // A path that cannot be decoded, a missing file or, on Windows, a folder
   }
+
+  await handle?.close();
+  return undefined;
+}
+
+/**
+ * Sends a file of a build and closes it: in pieces, as fast as the visitor reads them, so that a slow one holds none of it in
+ * memory, or the part a `Range` header asks for, as a browser seeking in a video or resuming a download does.
+ *
+ * @param request - The request.
+ * @param response - The response.
+ * @param file - The file.
+ * @param type - Its content type.
+ */
+export async function sendBuildFile(request: IncomingMessage, response: ServerResponse, { handle, size, modified }: BuildFile, type: string): Promise<void> {
+  const etag = `"${size.toString(36)}-${modified.toString(36)}"`;
+  const { range, 'if-range': unchanged = etag } = request.headers;
+  // A download resumed after the file changed starts again
+  const part = request.method === 'GET' && unchanged === etag ? parseByteRange(range, size) : undefined;
+  response.setHeader('Accept-Ranges', 'bytes');
+  response.setHeader('ETag', etag);
+  if (part === null) {
+    await handle.close();
+    response.writeHead(416, { 'Content-Range': `bytes */${size}` }).end();
+    return;
+  }
+
+  const { start, end } = part ?? { start: 0, end: size - 1 };
+  response.writeHead(part ? 206 : 200, { 'Content-Type': type, 'Content-Length': end - start + 1, ...(part && { 'Content-Range': `bytes ${start}-${end}/${size}` }) });
+  if (request.method === 'HEAD' || !size) {
+    await handle.close();
+    response.end();
+    return;
+  }
+
+  const content = handle.createReadStream({ start, end });
+  // Closed once sent, or once the visitor left, which is no error of the server: pipeline leaves it open for one who left before
+  await pipeline(content, response).catch(() => content.destroy());
 }
 
 /**
@@ -70,6 +124,24 @@ export async function readPrerendered(site: Site, file: string): Promise<string 
  */
 export function toFileKey(path: string): string {
   return path.normalize('NFC').toLowerCase();
+}
+
+/**
+ * Tells whether a file is a template of the pages under another name: its content tells it on any file system.
+ *
+ * @param site - The build.
+ * @param handle - The file.
+ * @param size - Its bytes: one of any other size is not read.
+ * @returns `true` when it is one.
+ */
+async function isTemplate({ templates }: Site, handle: FileHandle, size: number): Promise<boolean> {
+  const sameSize = templates.filter(template => template.length === size);
+  if (!sameSize.length) {
+    return false;
+  }
+
+  const content = await handle.readFile();
+  return sameSize.some(template => template.equals(content));
 }
 
 /**
