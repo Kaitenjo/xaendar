@@ -372,6 +372,42 @@ describe('the transform of the i18n extension for a build holding every locale',
     expect(server).toContain('_forItems(_messageParts(\'a\', \'["See ",[1,["the ",["name"]]]]\'))');
   });
 
+  it('writes the elements every catalog leaves in their places as the template does, with one binding for each text that changes', async () => {
+    const template = '<p i18n="@@a">See <a href="/" (click)="open_()">the { name() }</a> <b>{ a() }</b>.</p>';
+    const { client, server, diagnostics } = await build(template, { ...RUNTIME, catalogs: { it: { a: 'Vedi <1>{name}</1> <2>{a}</2>.' }, fr: { a: 'Voir {name} <1>ici</1> <2>{a}</2>.' }, de: {} } });
+
+    expect(diagnostics).toHaveLength(1);
+    expect(client!.match(/_messageText\(.*\)/g)).toEqual(['_messageText(\'a\', 0, \'See \', { \'name\': () => this.name() })', '_messageText(\'a\', 1, ["the ",["name"]], { \'name\': () => this.name() })']);
+    expect(client).toContain('return this.a();');
+    expect(client).not.toMatch(/_for|_switch|_messageParts/);
+    expect(server!.match(/_messageText\(/g)).toHaveLength(2);
+    expect(server).toContain('</b>.');
+  });
+
+  it('keeps the whitespace of the template in a text every catalog writes alike, which it does not tell apart', async () => {
+    const template = '<pre i18n="@@a">\n  See\n  <a href="/">it</a>,\n  <b>{ a() }</b>\n  .\n</pre>';
+    const { client } = await build(template, { ...RUNTIME, catalogs: { it: { a: 'Vedi <1>questo</1>, <2>{a}</2> .' } } });
+
+    expect(client!.match(/_messageText\(.*\)/g)).toEqual(['_messageText(\'a\', 0, \'  See\\n  \')', '_messageText(\'a\', 1, \'it\')']);
+    expect(client).toContain("',\\n  '");
+    expect(client).toContain("'\\n  .\\n'");
+  });
+
+  it('writes a message with elements no catalog translates as the template does', async () => {
+    const { client } = await build('<p i18n="@@a">See <a href="/">the <b>file</b></a></p>', { ...RUNTIME, catalogs: { it: {} }, missing: 'ignore' });
+
+    expect(client).not.toContain('@xaendar/i18n');
+  });
+
+  it('keeps the @for for a message whose elements a language moves or nests, or one declaring an element ref', async () => {
+    const template = '<p i18n="@@a">See <a href="/">a</a> <b>b</b></p>';
+
+    for (const a of ['<2>b</2> <1>a</1>', '<1>a <2>b</2></1>']) {
+      expect((await build(template, { ...RUNTIME, catalogs: { it: { a } } })).client).toContain('_messageParts(');
+    }
+    expect((await build(template.replace('<b>', '<b #bold>'), { ...RUNTIME, catalogs: { it: { a: 'Vedi <1>a</1> <2>b</2>' } } })).client).toContain('_messageParts(');
+  });
+
   it('holds a place for an element and an interpolation wherever a language writes it', async () => {
     const template = '<p i18n="@@a">{ a() } <a href="/">x</a> <b>y</b></p>';
     const alone = await build(template, RUNTIME);

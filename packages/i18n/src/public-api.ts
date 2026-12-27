@@ -9,6 +9,7 @@ export { formatPercent } from './utils/format-percent/format-percent.utils';
 export { formatRelativeTime } from './utils/format-relative-time/format-relative-time.utils';
 export { locale, setLocale } from './utils/locale/locale.utils';
 export { _choiceParts, _contentParts, _messageParts, _partText } from './utils/message-parts/message-parts.utils';
+export { _messageText } from './utils/message-text/message-text.utils';
 export { msg } from './utils/msg/msg.utils';
 export { pluralCategory } from './utils/plural-category/plural-category.utils';
 export { startI18n } from './utils/start-i18n/start-i18n.utils';

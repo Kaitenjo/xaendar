@@ -4,7 +4,7 @@ import type { I18nRuntimeModeOptions } from '../../types/i18n-runtime-mode-optio
 import type { MessageSite } from '../../types/message-site.type';
 import { findMarkedAttribute } from '../message-extraction/message-extraction.utils';
 import { trackMessageRefs } from '../message-refs/message-refs.utils';
-import { buildRuntimeNode } from '../runtime-nodes/runtime-nodes.utils';
+import { buildRuntimeNode, buildStaticNodes } from '../runtime-nodes/runtime-nodes.utils';
 import { checkTranslations } from '../translation-lookup/translation-lookup.utils';
 
 /**
@@ -21,7 +21,8 @@ const TRANSLATE = { module: I18N_PACKAGE_NAME, name: '_translate' } as const;
  *   attribute in place when the locale changes;
  * - the content of an element marked with `i18n`, a `@plural` and a `@select` become a node following the `locale` signal
  *   (see `buildRuntimeNode`): an interpolation for a text, else a `@for` over the parts of the message, which keeps the
- *   elements and moves them where the language writes them.
+ *   elements and moves them where the language writes them. The elements every catalog leaves in their places stay the ones of
+ *   the template, with an interpolation for each text around and inside them (see `buildStaticNodes`).
  *
  * @param ast - The nodes of the template, which are changed.
  * @param sites - The messages of the template (see `collectMessageSites`).
@@ -44,7 +45,9 @@ export function translateAtRuntime(ast: readonly ASTNode[], sites: readonly Mess
     } else if (message.kind === 'text') {
       const element = owner as ElementNode;
       const { children } = element;
-      element.children = [buildRuntimeNode(site, translations, { start: children[0].span.start, end: children[children.length - 1].span.end }, registry)];
+      const span = { start: children[0].span.start, end: children[children.length - 1].span.end };
+      // Without the catalogs nothing tells where the languages write the elements
+      element.children = (options.catalogs && buildStaticNodes(site, translations, span)) ?? [buildRuntimeNode(site, translations, span, registry)];
     } else {
       replaceNode(owner as ExtensionNode, buildRuntimeNode(site, translations, owner.span, registry));
     }

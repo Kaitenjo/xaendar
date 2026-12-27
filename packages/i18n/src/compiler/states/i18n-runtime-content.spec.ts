@@ -38,6 +38,8 @@ const CATALOGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     escaped: 'Prezzo \\{lordo\\} \\< {count} & netto',
     form: 'Il tuo nome <1/> prego: <2>invia</2>',
     around: '<1/> il tuo nome',
+    terms: 'Leggi <1>le condizioni di {name}</1> e <2/>, <3>{count}</3>.',
+    lines: 'Leggi <1>le condizioni</1>',
     moved: '<2>Invia</2> dopo <1/>',
     nested: '<1>Apri <2>il file {name}</2></1> ora',
     inside: 'Vai <1>al <2>carrello</2> di {name}</1>',
@@ -199,6 +201,9 @@ describe('a build holding every locale renders what a build in each locale does'
     ['an interpolation written twice among elements', '<p i18n="@@again">{ count() } of <b>x</b> and { count() }</p>'],
     ['elements', `${IMPORT}<p i18n="@@form">Your name <input type="text" /> and <button>send</button></p>`],
     ['elements in another order', '<p i18n="@@moved">Write <input type="text" /> then <button>send</button></p>'],
+    ['elements in the same places', '<p i18n="@@terms">Read { name() }\'s <a href="/">terms</a> and <br />, <b>{ count() }</b>.</p>'],
+    ['elements on lines of their own', '<p i18n="@@lines">\n  Read\n  <a href="/">\n    the terms\n  </a>\n</p>'],
+    ['elements among whitespace the page shows', '<pre i18n="@@untranslated">Read\n  <a href="/">the\n  terms</a>\n  now</pre>'],
     ['nested elements', '<p i18n="@@nested"><a href="/">Open <b>the file { name() }</b></a> now</p>'],
     ['elements the translation nests', '<p i18n="@@inside">Go <a href="/">to</a> the <b>cart</b> of { name() }</p>'],
     ['a @plural of texts', `<p>${ITEMS}</p>, ${ITEMS}!`],
@@ -228,7 +233,7 @@ describe('the content of a message, when the locale changes', () => {
   it('imports the names only a message reads, on both sides, and renders each element once', async () => {
     const template = '@import { format } from \'./format\';<p i18n="@@form">Your name <x-field label="{ format(count()) }"></x-field> and <button>{ format(1) }</button></p>';
     const symbols = { ...cache, getImport: () => Promise.resolve({ type: 'symbol', modulePath: '/format.ts', reactive: false }) } as unknown as ContextCache;
-    const compiled = { templateDir: '/', signals, cache: symbols, extensions, extensionOptions: { '@xaendar/i18n': { ...runtime, catalogs: {} } } };
+    const compiled = { templateDir: '/', signals, cache: symbols, extensions, extensionOptions: { '@xaendar/i18n': { ...runtime, catalogs: { it: { form: '<2>{INTERPOLATION}</2> <1/>' } } } } };
 
     for (const code of [String(await compile(template, compiled)), await compileServer(template, compiled)]) {
       expect(code).toContain('import { format as __import_format } from \'/format.ts\';');
@@ -266,6 +271,24 @@ describe('the content of a message, when the locale changes', () => {
     expect(query('input')).toBe(input);
     expect(input.value).toBe('Ada');
     expect((input.getRootNode() as ShadowRoot).activeElement).toBe(input);
+  });
+
+  it('keeps the elements every language writes in the same places as they are, and changes only the texts around and inside them', async () => {
+    const template = '<p i18n="@@terms">Read { name() }\'s <a href="/" (click)="pick(name())">terms</a> and <br />, <b>{ count() }</b>.</p>';
+    const { element, root, query } = await open(template);
+    const nodes = [...query('p').childNodes];
+    expect(root.textContent).toBe('Read Ada <b>\'s terms and , 1.');
+
+    await i18n.setLocale('it');
+    expect(root.textContent).toBe('Leggi le condizioni di Ada <b> e , 1.');
+    expect([...query('p').childNodes]).toEqual(nodes);
+
+    element.name.set('Bo');
+    element.count.set(2);
+    await flush();
+    query('a').click();
+    expect(root.textContent).toBe('Leggi le condizioni di Bo e , 2.');
+    expect(element.clicked).toEqual(['Bo']);
   });
 
   it('moves the elements a language writes in another order with moveBefore, which keeps the focus and the state of the browser', async () => {
