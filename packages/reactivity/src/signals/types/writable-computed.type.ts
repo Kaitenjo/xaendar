@@ -1,7 +1,7 @@
 import type { Computed } from './computed.type';
 
 /**
- * A computed signal whose value can also be set, as `computed(callback, { writable: true })` creates it: the value set
+ * A computed signal whose value can also be set, as `writableComputed(callback)` creates it: the value set
  * is read until a signal the callback reads changes, then the callback derives it again, receiving the previous value.
  *
  * Callable as a function and with `get` to read the current value, like {@link Computed}.

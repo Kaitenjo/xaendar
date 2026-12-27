@@ -10,7 +10,7 @@ export type ReactiveFunction = {
   readonly fn: TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
   /**
    * What the function is for: an `effect` acts on what it reads, a `computed` only gives a value (the function of a
-   * `computed`, the source of a `watch`, the parameters of a `resource`).
+   * `computed` or of a `writableComputed`, the source of a `watch`, the parameters of a `resource`).
    */
   readonly kind: 'effect' | 'computed';
 };

@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { computed, signal } from '@xaendar/reactivity';
+import { computed, signal, writableComputed } from '@xaendar/reactivity';
 
 /**
  * A writable computed signal: the user picks a plan, and the choice stays while the list of plans shown still holds it.
@@ -21,7 +21,7 @@ export class ComputedWritableComponent extends CustomElement {
   /**
    * The plan selected: the first one shown, or the one the user picked while it is shown.
    */
-  public readonly selected = computed<string>(previous => this._computeSelected(previous), { writable: true });
+  public readonly selected = writableComputed<string>(previous => this._computeSelected(previous));
   private readonly _allPlans = [{ name: 'Basic', price: 9 }, { name: 'Team', price: 19 }, { name: 'Business', price: 49 }];
 
   /**

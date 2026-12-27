@@ -38,6 +38,12 @@ describe('the bundle of @xaendar/reactivity', () => {
     expect(found(await bundle(['resource']), code)).toEqual(['EffectNode', 'RESOURCE_PROTOTYPE', 'ResourceNode']);
   });
 
+  it('leaves the computed signals that can be set out of an application setting none', async () => {
+    const code = ['COMPUTED_PROTOTYPE', 'WRITABLE_COMPUTED_PROTOTYPE'];
+    expect(found(await bundle(['signal', 'computed', 'effect', 'resource', 'debounced']), code)).toEqual(['COMPUTED_PROTOTYPE']);
+    expect(found(await bundle(['writableComputed']), code)).toEqual(code);
+  });
+
   it('leaves the signals following other sources out of an application creating none, watch() included', async () => {
     const code = ['EffectNode', 'LiveClass', 'liveSignal', 'COMPUTED_PROTOTYPE', 'setTimeout', 'addEventListener', 'asyncIterator', 'unsubscribe'];
     expect(found(await bundle(['signal', 'untracked', 'watch']), code)).toEqual(['EffectNode']);

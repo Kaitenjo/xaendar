@@ -19,7 +19,7 @@ true: tick an item, or update its notes, in the same branch that implements it.
 ## What Xaendar already has
 
 So that no session proposes it again: components and directives (host directives, structural directives, scoped
-registries, customized built-ins), signals (TC39 polyfill, `computed` writable, models, queries), a compiled template
+registries, customized built-ins), signals (TC39 polyfill, `writableComputed`, models, queries), a compiled template
 language (`@if`, `@for` with `track`, `@switch`, `@let`, `@defer`, `@try`, reusable templates, `@import lazy`), DI
 (`@xaendar/di`), forms (`FormAssociatedDirective`, `FormFieldDirective`, validators), directives (`@@animation`, `@@sharedElement`, `@@virtualRows`, `openDialog`,
 `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`), SSR with
@@ -717,7 +717,7 @@ real browsers (Chrome; Firefox only through the linter of its add-ons).
 - They follow their source only while something live reads them (`watched`/`unwatched` of the TC39 signals): no owner to
   give, no leak when a component leaves the page, nothing on the server.
 
-**Left out, already covered:** `linkedSignal` (a writable `computed`), a signal of a `Promise` (`resource`), a store helper
+**Left out, already covered:** `linkedSignal` (`writableComputed`), a signal of a `Promise` (`resource`), a store helper
 (a module exporting signals, which the devtools name), `toObservable` (three lines over `watch`, in the guide).
 
 ## 10. Transitions: View Transitions and list animations

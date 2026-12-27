@@ -12,6 +12,7 @@ const report = (code: string): readonly string[] => lint('no-write-in-computed',
 describe('no-write-in-computed', () => {
   it.each<[code: string, reported: readonly string[]]>([
     ['computed(() => { a.set(1); return b(); });', ['a.set(1)']],
+    ['writableComputed(() => { a.set(1); return b(); });', ['a.set(1)']],
     ['computed(() => untracked(() => a.update(value => value + 1)));', ['a.update(value => value + 1)']],
     ['watch([b, () => { a.set(1); return 1; }], () => b.set(1));', ['a.set(1)']],
     ['resource(() => a.set(1), () => b.set(1));', ['a.set(1)']],

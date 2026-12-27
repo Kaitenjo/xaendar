@@ -217,10 +217,11 @@ describe('extractComponentMembers', () => {
           q!: s.Resource<number>;
           r!: s.ReadonlyResource<number>;
           t!: s.ResourceStatus;
+          u = s.writableComputed(() => 1);
         }
       `);
 
-      expect(members).toEqual(['i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r']);
+      expect(members).toEqual(['i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 'u']);
     });
 
     it('reads what an extension declares as signals of another package, not its other exports', () => {

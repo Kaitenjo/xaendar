@@ -10,6 +10,7 @@ import { getPropertyName } from '../signal-types/signal-types.utils';
 const TRACKING_FUNCTIONS: Readonly<Record<string, ReactiveFunction['kind'] | undefined>> = Object.assign(Object.create(null), {
   effect: 'effect',
   computed: 'computed',
+  writableComputed: 'computed',
   watch: 'computed',
   resource: 'computed',
   debounced: 'computed',

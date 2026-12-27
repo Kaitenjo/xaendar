@@ -51,7 +51,7 @@ export const COMPUTED_WRITABLE: SourceFile = {
   code: `/**
  * The page shown: the first one, or the one the user went to, until the results change.
  */
-public readonly page = computed(() => this._computePage(), { writable: true });
+public readonly page = writableComputed(() => this._computePage());
 
 /**
  * Computes the value of \`page\`.

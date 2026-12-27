@@ -7,5 +7,5 @@
  */
 export const BUILTIN_SIGNAL_MODULES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['@xaendar/core', new Set(['InputSignal', 'Aliased', 'SettableInputSignal', 'ModelSignal', 'QuerySignal'])],
-  ['@xaendar/reactivity', new Set(['signal', 'computed', 'resource', 'debounced', 'throttled', 'fromExternal', 'fromEvent', 'fromObservable', 'fromAsyncIterable', 'Signal', 'Computed', 'ReadonlySignal', 'WritableComputed', 'Resource', 'ReadonlyResource'])]
+  ['@xaendar/reactivity', new Set(['signal', 'computed', 'writableComputed', 'resource', 'debounced', 'throttled', 'fromExternal', 'fromEvent', 'fromObservable', 'fromAsyncIterable', 'Signal', 'Computed', 'ReadonlySignal', 'WritableComputed', 'Resource', 'ReadonlyResource'])]
 ]);

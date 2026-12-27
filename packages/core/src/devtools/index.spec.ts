@@ -15,7 +15,7 @@ const { hook } = await vi.hoisted(async () => {
   return { hook };
 });
 
-const { computed, resource, signal } = await import('@xaendar/reactivity');
+const { computed, resource, signal, writableComputed } = await import('@xaendar/reactivity');
 const { CustomDirective, CustomElement, Event: EventDecorator, HostAttribute, Model, Property, Query } = await import('../public-api');
 CustomDirective[INSTALL_HOST_DIRECTIVES]();
 const { _scope, addCleanup } = await import('../utils/context/context.util');
@@ -160,7 +160,7 @@ describe('@xaendar/core/devtools', () => {
 
   it('tells what created a signal, and reads, writes and finds its node', () => {
     const { element } = createFixture(Counter as never) as unknown as { element: Counter & Record<string, () => unknown> };
-    const writable = computed(() => count(), { writable: true });
+    const writable = writableComputed(() => count());
     const state = new Signal.State(1);
     const derived = new Signal.Computed(() => state.get() + 1);
     const loading = resource(() => undefined, { loader: async () => 1 } as never) as unknown as () => unknown;
@@ -171,7 +171,9 @@ describe('@xaendar/core/devtools', () => {
       .toEqual([true, false, true, true, true, false, false, true, false, false]);
     expect([element.count, state, derived].map(value => readSignal(value))).toEqual([1, 1, 2]);
     expect(getSignalNode(element.count)).toBeInstanceOf(Signal.State);
+    expect(getSignalNode(state)).toBe(state);
     expect(getSignalNode(derived)).toBe(derived);
+    expect(getSignalNode(writable)).toBeInstanceOf(Signal.Computed);
     expect(getSignalNode(element['items'])).toBeUndefined();
     expect(getSignalNode(() => 1)).toBeUndefined();
 

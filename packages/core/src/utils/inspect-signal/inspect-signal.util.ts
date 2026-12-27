@@ -1,4 +1,4 @@
-import { computed, _NODE as NODE, _RESOURCE_PROTOTYPE as RESOURCE_PROTOTYPE, signal, untracked } from '@xaendar/reactivity';
+import { computed, _NODE as NODE, _RESOURCE_PROTOTYPE as RESOURCE_PROTOTYPE, signal, untracked, writableComputed } from '@xaendar/reactivity';
 import { INPUT_SIGNAL_INSTANCE_SYMBOL } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import { MODEL_SIGNAL_INSTANCE_SYMBOL } from '../../signals/model/model-instance.symbol';
@@ -30,7 +30,7 @@ export function getSignalKind(value: unknown): SignalKind | undefined {
     kinds ??= new Map<object | null, SignalKind>([
       [Object.getPrototypeOf(signal(0)), 'signal'],
       [Object.getPrototypeOf(computed(signal(0))), 'computed'],
-      [Object.getPrototypeOf(computed(signal(0), { writable: true })), 'writable'],
+      [Object.getPrototypeOf(writableComputed(signal(0))), 'writable'],
       [Object.getPrototypeOf(asQuerySignal(signal(0))), 'query'],
       [RESOURCE_PROTOTYPE, 'resource']
     ]);

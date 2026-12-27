@@ -3142,7 +3142,7 @@
           "td23": "La stessa sintassi, <code>[(value)]=\"signal\"</code>, con il signal indicato senza chiamata, su componenti e direttive. I campi nativi non hanno model: vedi <a href=\"/it/patterns/forms\">Form</a>.",
           "td24": "Gli stessi eventi di tasto: il tasto dopo l’evento, <code>(keyup.escape)</code>, i modificatori <code>alt</code>, <code>control</code>, <code>meta</code> e <code>shift</code> prima di esso, che devono corrispondere esattamente, e <code>code</code> per <code>event.code</code>; anche in <code>@HostListener('document:keydown.escape')</code>. Vedi <a href=\"/it/templates/events\">Gestione degli eventi</a>.",
           "td25": "Lo stesso prefisso, senza parentesi quadre: <code>attr.title=\"{ hint() }\"</code> scrive l’attributo, mai l’input con lo stesso nome. <code>null</code> non esprime un’opinione, e l’attributo viene fuso con gli host binding delle direttive e del componente, vincendo il template. Vedi <a href=\"/it/templates/binding\">Binding</a>.",
-          "td26": "<code>computed</code> con <code>writable: true</code>, <code>fromObservable</code>, <code>debounced</code>: vedi <a href=\"/it/signals/utilities\">Osservare, attendere, convertire</a>"
+          "td26": "<code>writableComputed</code>, <code>fromObservable</code>, <code>debounced</code>: vedi <a href=\"/it/signals/utilities\">Osservare, attendere, convertire</a>"
         },
         "whatWorksDifferently": {
           "title": "Cosa funziona diversamente",
@@ -3588,9 +3588,9 @@
         },
         "writable": {
           "title": "Computed impostabili",
-          "p1": "<code>computed(fn, { writable: true })</code> restituisce un <a href=\"/it/reference/api/reactivity/WritableComputed\"><code>WritableComputed</code></a>: un computed con <code>set</code>, <code>update</code> e <code>asReadonly</code>. Il valore impostato viene letto finché un signal letto da <code>fn</code> non cambia; allora <code>fn</code> gira di nuovo. Riceve il valore precedente, impostato o derivato, <code>undefined</code> la prima volta: può tenere una scelta dell'utente finché è ancora valida.",
+          "p1": "<code>writableComputed(fn)</code> restituisce un <a href=\"/it/reference/api/reactivity/WritableComputed\"><code>WritableComputed</code></a>: un computed con <code>set</code>, <code>update</code> e <code>asReadonly</code>. Il valore impostato viene letto finché un signal letto da <code>fn</code> non cambia; allora <code>fn</code> gira di nuovo. Riceve il valore precedente, impostato o derivato, <code>undefined</code> la prima volta: può tenere una scelta dell'utente finché è ancora valida.",
           "example1": "Un piano scelto dall'utente, tenuto finché è mostrato",
-          "p2": "Scegli Team, poi mostra solo i piani economici: Team c'è ancora, quindi resta selezionato. Scegli Business e fai lo stesso: non c'è più, quindi <code>fn</code> torna al primo piano. Usalo dove Angular usa <code>linkedSignal</code>, invece di un signal riscritto da un effect. Un computed impostabile costa tre signal invece di uno: chiedilo solo dove il valore viene impostato."
+          "p2": "Scegli Team, poi mostra solo i piani economici: Team c'è ancora, quindi resta selezionato. Scegli Business e fai lo stesso: non c'è più, quindi <code>fn</code> torna al primo piano. Usalo dove Angular usa <code>linkedSignal</code>, invece di un signal riscritto da un effect. Un computed impostabile costa tre signal invece di uno: usalo solo dove il valore viene impostato."
         },
         "edgeCases": {
           "title": "Casi limite",
@@ -3600,8 +3600,8 @@
             "body": "Un signal derivato può essere eseguito in momenti imprevedibili — o mai, se nessuno lo legge. Non scrivere signal e non eseguire effetti collaterali in <code>fn</code>: usa un <a href=\"/it/signals/effects\">effetto</a>."
           },
           "callout3": {
-            "heading": "In sola lettura, salvo writable",
-            "body": "La funzione restituita da <code>computed()</code> ha <code>get()</code> ma non <code>set()</code> né <code>update()</code>: per cambiarne il valore, cambia le sue dipendenze, oppure crealo con <code>{ writable: true }</code>. Un computed non impostabile non riceve mai il valore precedente."
+            "heading": "Un computed è in sola lettura",
+            "body": "La funzione restituita da <code>computed()</code> ha <code>get()</code> ma non <code>set()</code> né <code>update()</code>: per cambiarne il valore, cambia le sue dipendenze, oppure crealo con <code>writableComputed()</code>. La funzione di <code>computed()</code> non riceve mai il valore precedente."
           }
         },
         "summary": {
@@ -3613,8 +3613,8 @@
           "td3": "Legge il valore, valutando <code>fn</code> se serve; rilancia un errore in cache.",
           "td4": "<a href=\"/it/reference/api/reactivity/computed\"><code>opzioni.equals</code></a>",
           "td5": "Decide se un nuovo risultato è un cambiamento, <code>Object.is</code> di default.",
-          "td6": "<a href=\"/it/reference/api/reactivity/WritableComputed\"><code>computed(fn, { writable: true })</code></a>",
-          "td7": "Aggiunge <code>set</code> e <code>update</code>: il valore impostato viene letto finché un signal letto da <code>fn</code> non cambia; <code>fn</code> riceve il valore precedente."
+          "td6": "<a href=\"/it/reference/api/reactivity/writableComputed\"><code>writableComputed(fn, options?)</code></a>",
+          "td7": "Crea un computed con <code>set</code> e <code>update</code>: il valore impostato viene letto finché un signal letto da <code>fn</code> non cambia; <code>fn</code> riceve il valore precedente."
         }
       },
       "effects": {
@@ -3847,7 +3847,7 @@
           "th1": "Ti serve",
           "th2": "Usa",
           "computedNeed": "Uno stato azzerato quando un altro signal cambia (<code>linkedSignal</code>)",
-          "computedUse": "<a href=\"/it/reference/api/reactivity/computed\"><code>computed(fn, { writable: true })</code></a>",
+          "computedUse": "<a href=\"/it/reference/api/reactivity/writableComputed\"><code>writableComputed(fn)</code></a>",
           "resourceNeed": "Il valore di una promise, ricaricato quando un signal cambia",
           "resourceUse": "<a href=\"/it/reference/api/reactivity/resource\"><code>resource</code></a>, con il suo stato, il suo errore e il suo annullamento",
           "storeNeed": "Uno stato condiviso da più componenti",

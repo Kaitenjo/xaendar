@@ -1,6 +1,6 @@
 {
   "type": "fix",
   "packages": ["reactivity"],
-  "en": "A writable `computed` drops the value given to `set()` at every change of a signal its callback reads: also when that signal holds the same object changed in place (`equals: () => false`), or went back to the value it held. Before, the value set was kept.",
-  "it": "Un `computed` scrivibile scarta il valore passato a `set()` a ogni cambiamento di un signal letto dal callback: anche quando quel signal contiene lo stesso oggetto modificato sul posto (`equals: () => false`) o è tornato al valore che aveva. Prima il valore impostato restava."
+  "en": "A computed signal that can be set drops the value given to `set()` at every change of a signal its callback reads: also when that signal holds the same object changed in place (`equals: () => false`), or went back to the value it held. Before, the value set was kept.",
+  "it": "Un computed che si può impostare scarta il valore passato a `set()` a ogni cambiamento di un signal letto dal callback: anche quando quel signal contiene lo stesso oggetto modificato sul posto (`equals: () => false`) o è tornato al valore che aveva. Prima il valore impostato restava."
 }

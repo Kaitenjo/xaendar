@@ -16,7 +16,7 @@
 | `host: {...}`, `@HostBinding`, `@HostListener` | `@HostAttribute('attr' \| 'class.x' \| 'style.x')`, `@HostListener('event' \| 'window:event' \| 'document:event')`, key events included (`@HostListener('document:keydown.escape')`) |
 | `(keydown.enter)`, `(keyup.control.shift.z)`, `(keydown.code.keya)` | the same key events; `control` (not `ctrl`), `esc` for `escape`, `space`, `dot`; modifiers matched exactly; no `.prevent`/`.stop` (call it on `$event`) |
 | `signal`, `computed`, `effect`, `untracked` | the same names from `@xaendar/reactivity`; `this.effect()` for effects bound to the component |
-| `linkedSignal` | `computed(previous => …, { writable: true })`: settable, reset when a signal it reads changes, the callback receiving the previous value; no `{ source, computation }` form (read the source in the callback) |
+| `linkedSignal` | `writableComputed(previous => …)`: settable, reset when a signal it reads changes, the callback receiving the previous value; no `{ source, computation }` form (read the source in the callback) |
 | `toSignal(obs$, { initialValue })`, `toObservable(sig)` | `fromObservable(obs$, { initial })` of `@xaendar/reactivity`, subscribed only while something reads it, no injection context; the other way `new Observable(s => watch(sig, v => s.next(v), { immediate: true }))` |
 | `effect` with `untracked` for the callback, RxJS `pairwise`, `debounceTime`, `throttleTime`, `fromEvent` | `watch(sig, (value, previous) => …, { owner: this })`, `debounced(sig, ms)`, `throttled(sig, ms)`, `fromEvent(() => window, 'resize', read)` |
 | `viewChild`, `viewChild.required`, `viewChildren` | `@Query`, `@Query.required`, `@Query.all`, `@Query.ref('name')` on `accessor x!: QuerySignal<…>`, read as `x()` in the template |

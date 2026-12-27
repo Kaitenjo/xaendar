@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { createEffect } from '../../models/effect/effect';
 import type { _ReactivityHost } from '../../types/reactivity-host.type';
 import { setReactivityHost } from '../../utils/reactivity-host/reactivity-host.util';
-import { computed } from '../computed/computed';
 import { signal } from '../signal/signal';
+import { writableComputed } from '../writable-computed/writable-computed';
 import { effect } from './effect';
 
 loadSignals();
@@ -74,7 +74,7 @@ describe('effect', () => {
 
     it('keeps running after its run writes a signal it reads through a writable computed one', async () => {
       const wanted = signal(1);
-      const page = computed(() => wanted(), { writable: true });
+      const page = writableComputed(() => wanted());
       const seen = new Array<number>();
       effect(() => {
         seen.push(page());

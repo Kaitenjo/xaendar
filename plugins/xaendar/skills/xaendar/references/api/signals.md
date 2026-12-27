@@ -2,7 +2,7 @@
 
 ## `@xaendar/reactivity`
 
-`signal`, `computed`, `effect`, `watch`, `untracked`, `resource`, `debounced`, `throttled`, the `from…` functions, `EffectOptions` and their types (`Signal`, `ReadonlySignal`, `Computed`, `WritableComputed`, `Resource…`) come from `@xaendar/reactivity`, with the components of Xaendar and without. The types of inputs, models and queries (`InputSignal`, `ModelSignal`, `QuerySignal`, `QueryOptions`…) come from `@xaendar/core`; `@xaendar/core/signals` does not exist any more. Without components (a page without a framework, a custom element written by hand, a package for any framework): `npm install @xaendar/reactivity @xaendar/signals`, `loadSignals()` once before the first signal (a module creating one as it is imported, a store or `@xaendar/i18n`, is loaded after it with `await import()`), keep what `effect()` returns and call it in `disconnectedCallback`, dispose of a resource with `[Symbol.dispose]()`. Keep every `@xaendar/*` package at one version, two copies do not work together. `@xaendar/di`, `@xaendar/router`, `@xaendar/http` and `@xaendar/i18n` need no components either.
+`signal`, `computed`, `writableComputed`, `effect`, `watch`, `untracked`, `resource`, `debounced`, `throttled`, the `from…` functions, `EffectOptions` and their types (`Signal`, `ReadonlySignal`, `Computed`, `WritableComputed`, `Resource…`) come from `@xaendar/reactivity`, with the components of Xaendar and without. The types of inputs, models and queries (`InputSignal`, `ModelSignal`, `QuerySignal`, `QueryOptions`…) come from `@xaendar/core`; `@xaendar/core/signals` does not exist any more. Without components (a page without a framework, a custom element written by hand, a package for any framework): `npm install @xaendar/reactivity @xaendar/signals`, `loadSignals()` once before the first signal (a module creating one as it is imported, a store or `@xaendar/i18n`, is loaded after it with `await import()`), keep what `effect()` returns and call it in `disconnectedCallback`, dispose of a resource with `[Symbol.dispose]()`. Keep every `@xaendar/*` package at one version, two copies do not work together. `@xaendar/di`, `@xaendar/router`, `@xaendar/http` and `@xaendar/i18n` need no components either.
 
 ### signal (function)
 
@@ -16,10 +16,17 @@ A writable signal: read it by calling it, write it with set or update.
 
 ```ts
 computed<T>(fn: () => T, { equals? }?): Computed<T>
-computed<T>(fn: (previous: T | undefined) => T, { equals?, writable: true }): WritableComputed<T>
 ```
 
-A signal derived from others, evaluated lazily and cached until a dependency changes. With `writable: true` it can also be set (Angular's `linkedSignal`): the value set is read until a signal `fn` reads changes (a resource or a `debounced` too), then `fn` runs again, receiving the previous value (set or derived, `undefined` at first) to keep a choice while still valid. Three signals instead of one: only where the value is set.
+A signal derived from others, evaluated lazily and cached until a dependency changes.
+
+### writableComputed (function)
+
+```ts
+writableComputed<T>(fn: (previous: T | undefined) => T, { equals? }?): WritableComputed<T>
+```
+
+A computed signal that can also be set (Angular's `linkedSignal`): the value set is read until a signal `fn` reads changes (a resource or a `debounced` too), then `fn` runs again, receiving the previous value (set or derived, `undefined` at first) to keep a choice while still valid. Three signals instead of one: only where the value is set.
 
 ### effect (function)
 
@@ -115,7 +122,7 @@ The type returned by computed(). A thrown error is cached like a value until a d
 WritableComputed<T> = Computed<T> & { set(value: T): void; update(fn: (previous: T) => T): void; asReadonly(): Computed<T> }
 ```
 
-The type returned by `computed(fn, { writable: true })`. `set` runs `fn` first to know the signals it reads; while the value set is read, an error of `fn` is hidden. Recognized as a signal member by the template compiler.
+The type returned by `writableComputed(fn)`. `set` runs `fn` first to know the signals it reads; while the value set is read, an error of `fn` is hidden. Recognized as a signal member by the template compiler.
 
 ### InputSignal (type)
 

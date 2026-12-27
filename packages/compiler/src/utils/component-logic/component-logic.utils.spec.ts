@@ -13,7 +13,7 @@ import { findComponentLogic, findModuleLogic } from './component-logic.utils';
 const IMPORTS = [
   'import { createComponent, CustomElement, getTransferState, HostAttribute, Property, WebComponent } from \'@xaendar/core\';',
   'import * as xd from \'@xaendar/core\';',
-  'import { computed, effect, resource, signal, watch } from \'@xaendar/reactivity\';'
+  'import { computed, effect, resource, signal, watch, writableComputed } from \'@xaendar/reactivity\';'
 ].join('\n');
 
 let root: string;
@@ -106,6 +106,7 @@ describe('findComponentLogic', () => {
     ['a class of ECMAScript', 'new Date(0)'],
     ['a class of ECMAScript without parentheses', 'new Date'],
     ['a computed', 'computed(() => this.other)'],
+    ['a computed to set', 'writableComputed(() => this.other)'],
     ['the transfer state', 'getTransferState(\'a\')'],
     ['an arrow function', '(value: number) => value + 1'],
     ['a function', 'function (value: number) { return value + 1; }']

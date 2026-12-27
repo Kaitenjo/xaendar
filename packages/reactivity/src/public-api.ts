@@ -13,6 +13,7 @@ export type * from './signals/types';
 export { throttled } from './signals/throttled/throttled';
 export { untracked } from './signals/untracked';
 export { watch } from './signals/watch/watch';
+export { writableComputed } from './signals/writable-computed/writable-computed';
 export type { EffectCallback as _EffectCallback } from './types/effect-callback.type';
 export type { Effect as _Effect } from './types/effect.type';
 export type { _ReactivityHost } from './types/reactivity-host.type';

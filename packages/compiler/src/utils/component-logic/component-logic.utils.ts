@@ -33,7 +33,7 @@ const BROWSER_FUNCTIONS: ReadonlySet<string> = new Set(['effect', 'createCompone
  * The functions of `@xaendar/core` and of `@xaendar/reactivity` a field can be initialized with, which read a value and
  * start nothing.
  */
-const VALUE_FUNCTIONS: ReadonlySet<string> = new Set(['computed', 'getTransferState']);
+const VALUE_FUNCTIONS: ReadonlySet<string> = new Set(['computed', 'writableComputed', 'getTransferState']);
 
 /**
  * The assignment operators, which make a binary expression change what it reads.
@@ -355,8 +355,8 @@ function findInitializerLogic(name: string, initializer: Expression, sourceFile:
 
 /**
  * Tells whether an expression only computes a value out of what the build can read: literals and what is built from
- * them, the names it reads, unless they are signals of a module, the functions of ECMAScript, `computed`, and functions
- * doing nothing in the browser. Anything else may start something.
+ * them, the names it reads, unless they are signals of a module, the functions of ECMAScript, `computed`,
+ * `writableComputed`, and functions doing nothing in the browser. Anything else may start something.
  *
  * @param node - The expression.
  * @param sourceFile - The file of the expression.

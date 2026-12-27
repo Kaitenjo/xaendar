@@ -50,13 +50,12 @@ export const REACTIVITY_API: ApiPackage = {
     {
       name: 'computed',
       kind: 'function',
-      signature: `function computed<Value = unknown>(value: (this: Signal.Computed<Value>) => Value, options?: Pick<SignalOptions<Value>, 'equals'> & { writable?: false }): Computed<Value>;
-function computed<Value = unknown>(value: (this: Signal.Computed<Value>, previous: Value | undefined) => Value, options: Pick<SignalOptions<Value>, 'equals'> & { writable: true }): WritableComputed<Value>;`,
+      signature: `function computed<Value = unknown>(value: (this: Signal.Computed<Value>) => Value, options?: Pick<SignalOptions<Value>, 'equals'>): Computed<Value>`,
       members: [
         {
           name: 'value',
           group: 'parameters',
-          signature: 'value: (this: Signal.Computed<Value>, previous: Value | undefined) => Value',
+          signature: 'value: (this: Signal.Computed<Value>) => Value',
           snippets: [COMPUTED_THIS]
         },
         {
@@ -64,12 +63,6 @@ function computed<Value = unknown>(value: (this: Signal.Computed<Value>, previou
           group: 'options',
           signature: 'equals?: SignalEqual<Value>',
           snippets: [COMPUTED_EQUALS]
-        },
-        {
-          name: 'writable',
-          group: 'options',
-          signature: 'writable?: boolean',
-          snippets: [COMPUTED_WRITABLE]
         }
       ],
       usage: [
@@ -77,6 +70,25 @@ function computed<Value = unknown>(value: (this: Signal.Computed<Value>, previou
         { key: 'errors' }
       ],
       guides: ['essentials/signals', 'signals/computed', 'signals/shared-state']
+    },
+    {
+      name: 'writableComputed',
+      kind: 'function',
+      signature: `function writableComputed<Value = unknown>(callback: (this: Signal.Computed<Value>, previous: Value | undefined) => Value, options?: Pick<SignalOptions<Value>, 'equals'>): WritableComputed<Value>`,
+      members: [
+        {
+          name: 'callback',
+          group: 'parameters',
+          signature: 'callback: (this: Signal.Computed<Value>, previous: Value | undefined) => Value',
+          snippets: [COMPUTED_WRITABLE]
+        },
+        {
+          name: 'equals',
+          group: 'options',
+          signature: 'equals?: SignalEqual<Value>'
+        }
+      ],
+      guides: ['signals/computed']
     },
     {
       name: 'effect',
