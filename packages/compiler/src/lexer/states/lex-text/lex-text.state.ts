@@ -1,4 +1,5 @@
 import { AT_SIGN, CR, LEFT_BRACE, LESS_THAN, LF, RIGHT_BRACE } from '../../../costants/chars.constant.js';
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model.js';
 import type { LexerStateName } from '../../types/lexer-state-name.type';
 import { endOfFile, LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model.js';
 import { LexerState } from '../../types/lexer-state.enum.js';
@@ -9,6 +10,7 @@ import type { TagOpenNameToken } from '../../types/tokens/tag-open-name-token.ty
 import { LexerTransitionFunctionContext } from '../../types/transition-function/transition-function-context.type.js';
 import { LexerTransitionFunctionReturnType } from '../../types/transition-function/transition-function-return-type.type.js';
 import { isNotBlank } from '../../utils/chars/chars.utils.js';
+import { getKeywordRole } from '../../utils/keyword-role/keyword-role.utils.js';
 
 /**
  * The end tag of each element whose content the parser of HTML does not parse, by the name of the element in lower
@@ -29,7 +31,7 @@ const UNPARSED_END_TAGS: ReadonlyMap<string, RegExp> = new Map([
  * Consumes plain text content, accumulating characters until a structural boundary
  * is reached: `<` (tag open/close), `{` (interpolation), `@` (flow-control),
  * or `}` (block close). Emits a TEXT token if non-blank text was accumulated, or whitespace separating
- * two inline nodes on the same line (see {@link separatesInlineNodes}).
+ * two nodes on the same line (see {@link separatesNodes}).
  *
  * @param cursor - The lexer cursor positioned at the start of text content.
  * @param context - The lexer context used to detect flow-control block boundaries.
@@ -158,7 +160,7 @@ export function lexText(cursor: LexerCursor, context: LexerTransitionFunctionCon
     Or an interpolation:
       `{ myVariable }`
   */
-  retVal.tokens ??= (isNotBlank(text) || separatesInlineNodes(text, lineBreak, context.tokens.at(-1), retVal.state)
+  retVal.tokens ??= (isNotBlank(text) || separatesNodes(text, lineBreak, retVal.state, cursor, context)
     ? [{ type: TokenType.TEXT, parts: [text] }]
     : undefined);
 
@@ -214,33 +216,38 @@ function lexUnparsedText(cursor: LexerCursor, endTag: RegExp): LexerTransitionFu
 }
 
 /**
- * Tells whether a whitespace-only text separates two inline nodes on the same line: an interpolation or an element
- * before it, and an interpolation or an element after it. That space is part of the content, as in `{ first } { second }`,
- * while the whitespace laying out the template, which holds a line break, is dropped.
+ * Tells whether a whitespace-only text separates two nodes on the same line: an interpolation, an element, a block or a
+ * `@render` before it, and one of them after it. That space is part of the content, as in `{ first } { second }` or
+ * `{ price } @if (old) { … }`, while the whitespace laying out the template, which holds a line break, is dropped.
  *
  * @param text - The whitespace-only text.
  * @param lineBreak - Whether the text holds a line break.
- * @param previousToken - The token emitted before the text, if any.
  * @param nextState - The state following the text.
+ * @param cursor - The lexer cursor, before what follows the text.
+ * @param context - The lexer context: its last token tells what precedes the text.
  * @returns `true` if the text has to be kept, `false` otherwise.
  */
-function separatesInlineNodes(text: string, lineBreak: boolean, previousToken: Token | undefined, nextState: LexerStateName): boolean {
-  return !!text && !lineBreak && !!previousToken && isInlineNodeEnd(previousToken.type) && isInlineNodeStart(nextState);
+function separatesNodes(text: string, lineBreak: boolean, nextState: LexerStateName, cursor: LexerCursor, context: LexerTransitionFunctionContext): boolean {
+  const previousToken = context.tokens.at(-1);
+  return !!text && !lineBreak && !!previousToken && endsNode(previousToken.type) && startsNode(nextState, cursor, context.registry);
 }
 
 /**
- * Tells whether a token ends an inline node: an interpolation, or the cast closing it, or an element closed by its closing
- * tag or self-closed.
+ * Tells whether a token ends a node: an interpolation, or the cast closing it, an element closed by its closing tag or
+ * self-closed, a block, a `@render`, or a construct read by the lexer state of an extension, whose tokens are its own.
  *
  * @param type - The type of the token.
- * @returns `true` if the token ends an inline node, `false` otherwise.
+ * @returns `true` if the token ends a node, `false` otherwise.
  */
-function isInlineNodeEnd(type: TokenType): boolean {
+function endsNode(type: TokenType): boolean {
   switch (type) {
     case TokenType.INTERPOLATION_EXPRESSION:
     case TokenType.CAST:
     case TokenType.TAG_CLOSE_NAME:
     case TokenType.TAG_SELF_CLOSE:
+    case TokenType.BLOCK_CLOSE:
+    case TokenType.RENDER_CALL:
+    case TokenType.EXTENSION:
       return true;
 
     default:
@@ -249,16 +256,23 @@ function isInlineNodeEnd(type: TokenType): boolean {
 }
 
 /**
- * Tells whether a state starts an inline node: an interpolation or an opening tag.
+ * Tells whether a node starts after a text: an interpolation, an opening tag, a block or a `@render`. The keyword of a
+ * branch (`@else`, `@case`) goes on with the block before it, and a `@let` renders nothing.
  *
- * @param state - The state following a text.
- * @returns `true` if the state starts an inline node, `false` otherwise.
+ * @param state - The state following the text.
+ * @param cursor - The lexer cursor, before what follows the text.
+ * @param registry - The extensions, whose keywords the template may use.
+ * @returns `true` if a node starts there, `false` otherwise.
  */
-function isInlineNodeStart(state: LexerStateName): boolean {
+function startsNode(state: LexerStateName, cursor: LexerCursor, registry?: ExtensionRegistry): boolean {
   switch (state) {
     case LexerState.INTERPOLATION:
     case LexerState.TAG_OPEN_NAME:
       return true;
+
+    // The keyword follows the `@`, the next character
+    case LexerState.FLOW_CONTROL:
+      return getKeywordRole(cursor.source, cursor.currentChar.index + 2, registry) === 'block';
 
     default:
       return false;

@@ -25,7 +25,7 @@ const failure = (template: string) => {
 
 describe('parseAwait', () => {
   it('parses the resources and the content, without the blocks following it', () => {
-    const template = '@await (user, store.posts()) { <b></b> } <i></i>';
+    const template = '@await (user, store.posts()) { <b></b> }<i></i>';
     const [node, after] = parse(template) as AwaitNode[];
 
     expect(node).toMatchObject({ type: ASTNodeType.Await, loading: null, error: null, span: { start: 0, end: template.indexOf('}') + 1 } });

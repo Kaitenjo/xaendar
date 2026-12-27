@@ -463,7 +463,7 @@ describe('Generator', () => {
   });
 
   it('renders an @await as a block of three branches, a missing @loading null, the content of its @error declaring the error it reads', async () => {
-    const code = await generate('<td>@await (user) { <b>{ user().name }</b> } @error (e) { <i>{ e }</i> }</td>@await (a, b) { <u></u> } @loading { <s></s> } @await (c) { x } @error { <p></p> }<p></p>', ['user', 'a', 'b', 'c']);
+    const code = await generate('<td>@await (user) { <b>{ user().name }</b> } @error (e) { <i>{ e }</i> }</td>@await (a, b) { <u></u> } @loading { <s></s> }@await (c) { x } @error { <p></p> }<p></p>', ['user', 'a', 'b', 'c']);
 
     expect(code).toContain([
       'const await1$await = {',

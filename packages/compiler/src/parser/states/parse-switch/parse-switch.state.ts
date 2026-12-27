@@ -44,9 +44,7 @@ export function parseSwitchControlFlow(cursor: ParserCursor, parseNode: NoArgsFu
   const cases = new Array<CaseNode>;
   let exhaustive: Span | undefined;
 
-  while (cursor.peek().type !== TokenType.BLOCK_CLOSE) {
-    const token = cursor.peek();
-
+  for (let token = cursor.peekBranch(); token.type !== TokenType.BLOCK_CLOSE; token = cursor.peekBranch()) {
     switch (token.type) {
       case TokenType.CASE:
         const caseStartOffset = token.span.start;

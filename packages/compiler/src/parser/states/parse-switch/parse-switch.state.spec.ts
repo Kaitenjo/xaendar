@@ -63,6 +63,12 @@ describe('parseSwitchControlFlow', () => {
     expect(() => new Parser('', head).parse()).toThrow('Unexpected EOF inside SWITCH, expected CASE or DEFAULT');
   });
 
+  it('throws on what follows a case on its line, not on the space between them', () => {
+    const template = '@switch (x) { @case (1) { a } <b>c</b> }';
+
+    expect(() => parse(template)).toThrow(expect.objectContaining({ detail: 'Unexpected TAG_OPEN_NAME inside SWITCH, expected CASE or DEFAULT', span: { start: 0, end: template.indexOf('<b') + 2 } }));
+  });
+
   it('throws on a second @default, on its keyword, while a case may follow the @default', () => {
     const template = '@switch (x) { @default { a } @default { b } }';
 

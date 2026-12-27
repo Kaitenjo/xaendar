@@ -72,8 +72,8 @@ class RowBuilder {
  * item per line, writes the interpolations of the properties as `{expression}` and those of the text as
  * `{ expression }`, a space after the keyword of a block (`@if (condition) {`), and its `@import` statements in a regular form.
  *
- * Only whitespace is changed: what the template renders is not. A space between two inline nodes written on one line is
- * kept, no whitespace is added around a text, the text, the expressions, the values of the attributes, the comments and the
+ * Only whitespace is changed: what the template renders is not. A space between two nodes written on one line, blocks
+ * included, is kept, no whitespace is added around a text, the text, the expressions, the values of the attributes, the comments and the
  * content of `<pre>`, `<listing>`, `<xmp>`, `<textarea>`, `<script>` and `<style>` (their tags in any case) are kept as
  * written, except that the lines of a text are indented again.
  *
@@ -221,7 +221,7 @@ function isStructure(atom: LayoutAtom | undefined): boolean {
 
 /**
  * Tells whether a line break can be written between two atoms where there is none. Between an element or block and
- * another node, whitespace is never rendered: it is when there is text, so no line break is added next to it.
+ * another node, a line break is never rendered: it is when there is text, so none is added next to it.
  *
  * @param previous - The atom before.
  * @param current - The atom after.
@@ -232,10 +232,11 @@ function breaksBetween(previous: LayoutAtom, current: LayoutAtom): boolean {
 }
 
 /**
- * Tells whether the whitespace between two nodes is replaced by a line break: an element or block that follows another node
- * (or starts the content) is on a line of its own, so the space written before it goes, unlike the one before an
- * interpolation, which is kept, and the one the lexer keeps (see {@link rendersWhitespace}). Whitespace at an end of the content goes too. Nothing is moved next to a comment, whose
- * position among the nodes is part of what the user wrote. A text is never separated from the element that follows it.
+ * Tells whether the whitespace between two nodes can be replaced by a line break, unless it is rendered (see
+ * {@link rendersWhitespace}): an element or block that follows another node (or starts the content) is on a line of its
+ * own, so the space written before it goes, unlike the one before an interpolation, which is kept. Whitespace at an end of
+ * the content goes too. Nothing is moved next to a comment, whose position among the nodes is part of what the user wrote.
+ * A text is never separated from the element that follows it.
  *
  * @param previous - The atom before, if any.
  * @param next - The atom after, if any.
@@ -246,9 +247,9 @@ function isDropped(previous: LayoutAtom | undefined, next: LayoutAtom | undefine
 }
 
 /**
- * Tells whether the whitespace between two nodes is rendered, as the lexer keeps it: written on one line, after an
- * interpolation or an element its closing tag or `/>` ends (not a void element written without `/>`), before an
- * interpolation or an element. Such whitespace stays as it is, on the line of the nodes around it.
+ * Tells whether the whitespace between two nodes is rendered, as the lexer keeps it (`separatesNodes` of `lexText`):
+ * written on one line between two nodes rendering something (see {@link isRendered}), the one before it not a void element
+ * written without `/>`. Such whitespace stays as it is, on the line of the nodes around it.
  *
  * @param previous - The atom before, if any.
  * @param value - The whitespace.
@@ -256,9 +257,19 @@ function isDropped(previous: LayoutAtom | undefined, next: LayoutAtom | undefine
  * @returns `true` if the whitespace is rendered.
  */
 function rendersWhitespace(previous: LayoutAtom | undefined, value: string, next: LayoutAtom | undefined): boolean {
-  return !countLineBreaks(value)
-    && (previous?.kind === 'interpolation' || (previous?.kind === 'element' && (previous.selfClosing || previous.children !== undefined || previous.raw !== undefined)))
-    && (next?.kind === 'interpolation' || next?.kind === 'element');
+  return !countLineBreaks(value) && isRendered(previous) && isRendered(next)
+    && (previous.kind !== 'element' || previous.selfClosing || previous.children !== undefined || previous.raw !== undefined);
+}
+
+/**
+ * Tells whether an atom is a node that renders something where it is written: an interpolation, an element, a block or a
+ * `@render`, not a `@let`.
+ *
+ * @param atom - The atom, if any.
+ * @returns `true` for a node that renders something.
+ */
+function isRendered(atom: LayoutAtom | undefined): atom is Exclude<LayoutAtom, { kind: 'text' | 'comment' | 'let' }> {
+  return atom?.kind === 'interpolation' || atom?.kind === 'element' || atom?.kind === 'block' || atom?.kind === 'render';
 }
 
 /**

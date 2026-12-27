@@ -246,8 +246,8 @@ function findOpenBlock(tokens: readonly Token[], end: number): number {
 }
 
 /**
- * Finds the keyword of the block the tokens end with. The lexer keeps no whitespace between a block and what follows it,
- * so the last token is the end of the block.
+ * Finds the keyword of the block the tokens end with. The lexer keeps no whitespace at the end of what it reads, so the
+ * last token is the end of the block.
  *
  * N.B. The lexer reads a `}` after the `@default never;` of a tag whether or not a `@switch` is open
  * (`<div @default never; }`): a BLOCK_CLOSE token may close no block, here and in {@link getFollowingBlocks}.
@@ -263,8 +263,8 @@ function getClosedBlockKeyword(tokens: readonly Token[]): TokenType | undefined 
 
 /**
  * Finds the blocks following the one of a `@defer` or of an `@await` written so far, when the tokens end with such a
- * block or with one of the blocks following it: the lexer keeps no whitespace between them, so each block ends right
- * before the keyword of the next one.
+ * block or with one of the blocks following it: the lexer keeps no whitespace before the keyword of a block going on with
+ * another one, so each block ends right before the keyword of the next one.
  *
  * @param tokens - The tokens.
  * @returns The token of the keyword of the first block, the blocks that may follow it and the tokens of the keywords of

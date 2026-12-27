@@ -5,6 +5,7 @@ import { TokenType } from '../../../lexer/types/token-type.enum';
 import { Token } from '../../../lexer/types/token.type';
 import type { ConditionToken } from '../../../lexer/types/tokens/condition-token.type';
 import { EOFToken } from '../../../lexer/types/tokens/eof-token.type';
+import { isNotBlank } from '../../../lexer/utils/chars/chars.utils';
 import { Cursor } from '../../../models/cursor/cursor';
 import type { ElementNamespace } from '../../../types/element-namespace.type';
 import type { Span } from '../../../types/span.type';
@@ -179,6 +180,22 @@ export class ParserCursor extends Cursor {
     const tokens = typeof charsOrOptions === 'number' ? charsOrOptions : 1;
     const offset = (typeof charsOrOptions === 'object' ? charsOrOptions : options)?.offset ?? 0;
     return tokens === 1 ? this.peekOneToken(this._currentToken.index + offset + 1) : this.peekMany(tokens, offset);
+  }
+
+  /**
+   * Peeks the next token between braces holding only the branches of a block, as the ones of a `@switch`: the cursor
+   * passes over the whitespace written around them, which lays them out and is no content.
+   *
+   * @returns The next token that is not a text made of whitespace.
+   */
+  public peekBranch(): Token {
+    let token = this.peek();
+    while (token.type === TokenType.TEXT && !isNotBlank(token.parts[0])) {
+      this.advance();
+      token = this.peek();
+    }
+
+    return token;
   }
 
   /**

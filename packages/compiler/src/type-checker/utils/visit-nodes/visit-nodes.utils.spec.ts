@@ -59,7 +59,7 @@ describe('visitNodes the nodes of an extension hold', () => {
 
   it('goes through the content of the block and of its branches, each node of an extension before them', () => {
     const visited = new Array<string>();
-    visitNodes(parseTemplate('@shout (a) { <b></b> } @other { <i></i> } @bang 2;', registry), node => visited.push(node.type === ASTNodeType.Element ? node.tagName : `@${(node as ExtensionNode).kind}`), registry);
+    visitNodes(parseTemplate('@shout (a) { <b></b> } @other { <i></i> }@bang 2;', registry), node => visited.push(node.type === ASTNodeType.Element ? node.tagName : `@${(node as ExtensionNode).kind}`), registry);
 
     expect(visited).toEqual(['@shout', 'b', 'i', '@bang']);
   });

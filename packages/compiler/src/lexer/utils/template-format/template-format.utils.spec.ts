@@ -477,15 +477,28 @@ describe('formatTemplate', () => {
       ['several spaces between two elements on a line', '<p><b>a</b>   <i>b</i></p>', '<p>\n  <b>a</b>   <i>b</i>\n</p>'],
       ['a space between an interpolation and the element that follows it', '<p>{a} <i>b</i></p>', '<p>\n  { a } <i>b</i>\n</p>'],
       ['a space after a self-closed element', '<p><br /> <b>a</b></p>', '<p>\n  <br /> <b>a</b>\n</p>'],
-      ['a space after an element whose text is kept as it is', '<p><textarea>x</textarea> <b>a</b></p>', '<p>\n  <textarea>x</textarea> <b>a</b>\n</p>']
+      ['a space after an element whose text is kept as it is', '<p><textarea>x</textarea> <b>a</b></p>', '<p>\n  <textarea>x</textarea> <b>a</b>\n</p>'],
+      ['a space between an interpolation and a block', '<p>{a} @if (b) {x}</p>', '<p>\n  { a } @if (b) {x}\n</p>'],
+      ['a space between an element and a block', '<p><b>a</b> @if (x) { <i>b</i> }</p>', '<p>\n  <b>a</b> @if (x) {\n    <i>b</i>\n  }\n</p>'],
+      ['a space between a block and an element', '<p>@if (x) {y} <b>a</b></p>', '<p>\n  @if (x) {y} <b>a</b>\n</p>'],
+      ['a space between two blocks, the second with its branches', '@if (a) {b} @if (c) {d} @else {e}', '@if (a) {b} @if (c) {d} @else {e}'],
+      ['a space around a @render', '<b>a</b> @render row(a) { b }', '<b>a</b> @render row(a) { b }'],
+      ['a space between a self-closed element and a block written on several lines', '<br />  @for (a of b; track a) {\n<i>{a}</i>\n}', '<br />  @for (a of b; track a) {\n  <i>{ a }</i>\n}']
     ])('keeps %s', (_name, source, expected) => {
-      expect(format(source, { ...options, printWidth: 200 }).trimEnd()).toBe(expected);
+      const formatted = format(source, { ...options, printWidth: 200 });
+
+      expect(formatted.trimEnd()).toBe(expected);
+      expect(tokensOf(formatted)).toEqual(tokensOf(source));
+      expect(format(formatted, { ...options, printWidth: 200 })).toBe(formatted);
     });
 
     it.each([
       ['two elements without space', '<p><b>a</b><i>b</i></p>', '<p>\n  <b>a</b>\n  <i>b</i>\n</p>'],
       ['a void element written without a slash and the element after a space, which the lexer drops', '<p><br> <b>a</b></p>', '<p>\n  <br>\n  <b>a</b>\n</p>'],
-      ['a block and the element after a space, which the lexer drops', '<p>@if (x) {y} <b>a</b></p>', '<p>\n  @if (x) {y}\n  <b>a</b>\n</p>'],
+      ['a block and the element after it without space', '<p>@if (x) {y}<b>a</b></p>', '<p>\n  @if (x) {y}\n  <b>a</b>\n</p>'],
+      ['an element and the block after a line break', '<p><b>a</b>\n@if (x) {y}</p>', '<p>\n  <b>a</b>\n  @if (x) {y}\n</p>'],
+      ['the element after a @let and a space, which the lexer drops', '<p>@let a = 1; <b>{a}</b></p>', '<p>\n  @let a = 1;\n  <b>{ a }</b>\n</p>'],
+      ['the @let after an element and a space, which the lexer drops', '<p><b>a</b> @let a = 1;</p>', '<p>\n  <b>a</b>\n  @let a = 1;\n</p>'],
       ['two elements split by a line break', '<p><b>a</b>\n<i>b</i></p>', '<p>\n  <b>a</b>\n  <i>b</i>\n</p>'],
       ['two interpolations without space', '<p>{a}{b}</p>', '<p>{ a }{ b }</p>'],
       ['two interpolations split by a line break', '<p>{a}\n{b}</p>', '<p>{ a }\n  { b }</p>'],
@@ -536,10 +549,6 @@ describe('formatTemplate', () => {
     it('writes an interpolation and a block, or an element and a comment, as they are written next to each other', () => {
       expect(format('<p>{a}@if (x) {y}</p>')).toBe(lines('<p>', '  { a }', '  @if (x) {y}', '</p>'));
       expect(format('<input disabled /><!-- note -->')).toBe(lines('<input disabled /><!-- note -->'));
-    });
-
-    it('writes a block on its own line after an element, whatever the whitespace between them', () => {
-      expect(format('<p><b>a</b> @if (x) {y}</p>')).toBe(lines('<p>', '  <b>a</b>', '  @if (x) {y}', '</p>'));
     });
 
     it('does not separate a text from the element that follows it', () => {

@@ -107,7 +107,7 @@ export function parseOrphanExtension(cursor: ParserCursor, _parseNode: NoArgsFun
 function parseBranchesBody(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, node: ExtensionNode, block: ExtensionBlock, written: Set<string>): void {
   // The registry requires a block of branches to declare some
   const declared = block.branches!;
-  for (let next = cursor.peek(); next.type !== TokenType.BLOCK_CLOSE; next = cursor.peek()) {
+  for (let next = cursor.peekBranch(); next.type !== TokenType.BLOCK_CLOSE; next = cursor.peekBranch()) {
     if (next.type === TokenType.EOF) {
       throw 'Unexpected end of template: expected BLOCK_CLOSE';
     }

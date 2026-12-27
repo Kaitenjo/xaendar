@@ -51,7 +51,7 @@ describe('parseTry', () => {
   });
 
   it('leaves what follows the @catch to the nodes after the block', () => {
-    expect(parse('@try { a } @catch { b } <i></i>')).toHaveLength(2);
+    expect(parse('@try { a } @catch { b }<i></i>')).toHaveLength(2);
   });
 
   it.each([

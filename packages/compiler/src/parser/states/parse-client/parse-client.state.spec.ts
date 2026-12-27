@@ -29,7 +29,7 @@ describe('parseClient', () => {
   });
 
   it('leaves what follows the placeholder to the nodes after the block', () => {
-    expect(parse('@client { a } @placeholder { b } <i></i>')).toHaveLength(2);
+    expect(parse('@client { a } @placeholder { b }<i></i>')).toHaveLength(2);
   });
 
   it.each([

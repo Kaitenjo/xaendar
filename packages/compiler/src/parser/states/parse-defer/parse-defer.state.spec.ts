@@ -23,7 +23,7 @@ const failure = (template: string) => {
 
 describe('parseDefer', () => {
   it('parses the triggers and the content, without the blocks following it', () => {
-    const template = '@defer (idle, when ready()) { <b></b> } <i></i>';
+    const template = '@defer (idle, when ready()) { <b></b> }<i></i>';
     const [node, after] = parse(template) as DeferNode[];
 
     expect(node).toMatchObject({ type: ASTNodeType.Defer, placeholder: null, loading: null, error: null, span: { start: 0, end: template.indexOf('}') + 1 } });

@@ -662,7 +662,7 @@ export class ExtensionRegistry {
       throw new Error(`Extension "${extension}" declares the keyword "${keyword}": a keyword is a word of lower case letters, e.g. { keyword: 'plural' }, written @plural`);
     }
 
-    if (BUILTIN_KEYWORDS.includes(keyword)) {
+    if (BUILTIN_KEYWORDS.has(keyword)) {
       throw new Error(`Extension "${extension}" declares the keyword @${keyword}, which the compiler uses already: name it another way, e.g. @my${keyword}`);
     }
 

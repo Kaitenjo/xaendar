@@ -7,12 +7,7 @@ import { TokenType } from '../../types/token-type.enum.js';
 import { LexerTransitionFunctionContext } from '../../types/transition-function/transition-function-context.type.js';
 import { LexerTransitionFunctionReturnType } from '../../types/transition-function/transition-function-return-type.type.js';
 import { IDENTIFIER_PART } from '../../utils/chars/chars.utils.js';
-
-/**
- * A word of lower case letters followed by whitespace, as the keywords of the blocks are, which an extension may declare:
- * matched from the cursor.
- */
-const EXTENSION_KEYWORD = /[a-z]+(?=[ \t\r\n])/y;
+import { readKeyword } from '../../utils/keyword-role/keyword-role.utils.js';
 
 /**
  * The `never` of `@default never;`, a whole word: matched from the cursor (see `peekMatch`).
@@ -23,7 +18,7 @@ const NEVER_KEYWORD = new RegExp(`never(?!${IDENTIFIER_PART})`, 'uy');
  * The keywords of the blocks, each one followed by whitespace (a space, a tab or a line break), as the other states read
  * it: matched from the cursor (see `peekMatch`), one per keyword.
  */
-const KEYWORDS: ReadonlyMap<string, RegExp> = new Map(BUILTIN_KEYWORDS.map(keyword => [keyword, new RegExp(`${keyword}[ \\t\\r\\n]`, 'y')]));
+const KEYWORDS: ReadonlyMap<string, RegExp> = new Map(Array.from(BUILTIN_KEYWORDS.keys(), keyword => [keyword, new RegExp(`${keyword}[ \\t\\r\\n]`, 'y')]));
 
 /**
  * Dispatches on a `@keyword` to determine which flow-control directive begins here.
@@ -182,8 +177,7 @@ function findExtensionKeyword(cursor: LexerCursor, context: LexerTransitionFunct
     return undefined;
   }
 
-  EXTENSION_KEYWORD.lastIndex = cursor.currentChar.index + 1;
-  const word = EXTENSION_KEYWORD.exec(cursor.source)?.[0];
+  const word = readKeyword(cursor.source, cursor.currentChar.index + 1);
   return word ? registry.getKeyword(word) : undefined;
 }
 

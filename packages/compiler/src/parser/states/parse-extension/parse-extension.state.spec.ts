@@ -47,7 +47,7 @@ describe('parseExtensionBlock', () => {
   });
 
   it('parses a block with no parameters, or optional ones', () => {
-    const [note, withNone, withSome] = parse('@note { a } @maybe { b } @maybe (c) { d }');
+    const [note, withNone, withSome] = parse('@note { a }@maybe { b }@maybe (c) { d }');
 
     expect(note.parameters).toEqual([]);
     expect(withNone.parameters).toEqual([]);
@@ -106,6 +106,7 @@ describe('parseExtensionBlock', () => {
       ['a branch missing', '@pick (n) { @case (1) { } }', 'A @pick needs its @rest: write @rest { … } between its braces', { start: 0, end: 6 }],
       ['a text', '@pick (n) { text @rest { } }', 'A @pick holds only its branches (@case, @few, @rest) between its braces, each one with its own braces: a text, an element or another block cannot be written there', { start: 11, end: 17 }],
       ['a block of the compiler', '@pick (n) { @if (a) { } @rest { } }', 'A @pick holds only its branches', { start: 12, end: 15 }],
+      ['an element after a branch, not on the space between them', '@pick (n) { @rest { } <b></b> }', 'A @pick holds only its branches', { start: 22, end: 24 }],
       ['a case of a block that declares none', '@choose (n) { @case (1) { } @rest { } }', 'A @choose holds only its branches (@rest)', { start: 14, end: 20 }],
       ['a branch of another block', '@pick (n) { @rest { } @few { } @choose (a) { @rest { } } }', 'A @pick holds only its branches', { start: 31, end: 39 }],
       ['a branch another block declares', '@choose (n) { @few { } @rest { } }', 'A @choose has no @few: its branches are @rest, e.g. @choose (value) { @rest … }', { start: 14, end: 19 }],

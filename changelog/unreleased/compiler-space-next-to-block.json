@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "ssr-compiler",
+    "language-core"
+  ],
+  "en": "A space between a block (`@if`, `@for`, `@switch`, `@render`…) and what is next to it on the same line is now rendered, as the one between two elements or interpolations: `{ price() } @if (old()) { <s>{ old() }</s> }` shows `10 12` instead of `1012`, and the formatter keeps them on that line. In the content of a component such a space is content too: with nothing else to show, two blocks written on one line hide the fallback of its slot, unless each one is on a line of its own.",
+  "it": "Uno spazio tra un blocco (`@if`, `@for`, `@switch`, `@render`…) e ciò che gli sta accanto sulla stessa riga ora viene renderizzato, come quello tra due elementi o interpolazioni: `{ price() } @if (old()) { <s>{ old() }</s> }` mostra `10 12` invece di `1012`, e il formatter li lascia su quella riga. Anche tra i tag di un componente questo spazio è contenuto: senza altro da mostrare, due blocchi scritti sulla stessa riga nascondono il fallback del suo slot, a meno che ciascuno sia su una riga sua."
+}

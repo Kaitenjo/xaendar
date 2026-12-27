@@ -258,8 +258,14 @@ describe('compile', () => {
     expect(typescript.text).toContain('`x ${ `y ${root.count}` }`;');
   });
 
-  it('keeps the space between two interpolations, and drops the whitespace holding a line break', async () => {
-    const javascript = await compile('<p>{ first } { second }</p>\n<p>\n  { first }\n  { second }\n</p>', { signals: [], cache: createCache() });
+  it.each([
+    ['two interpolations', '{ first }', '{ second }'],
+    ['an interpolation and a block', '{ first }', '@if (second) { { second } }'],
+    ['a block and an interpolation', '@if (first) { { first } }', '{ second }'],
+    ['an element and a block', '<b>x</b>', '@for (item of items; track item) { <i></i> }'],
+    ['two blocks, one with its branches', '@if (first) { x } @else { y }', '@try { <i></i> } @catch { z }']
+  ])('keeps the space between %s, and drops the whitespace holding a line break', async (_name, first, second) => {
+    const javascript = await compile(`<p>${first} ${second}</p>\n<p>\n  ${first}\n  ${second}\n</p>`, { signals: [], cache: createCache() });
 
     expect(javascript.match(/_renderLiteralText\([^)]*' '/g)).toHaveLength(1);
   });
@@ -461,7 +467,7 @@ describe('compile imported symbols', () => {
   });
 
   it('reads a variable of the template rather than a symbol named like it, and a symbol rather than a global named like it', async () => {
-    const source = '@import { item, Map } from \'./utils\'\n@for (item of items; track item) { {item} } { Map.size }';
+    const source = '@import { item, Map } from \'./utils\'\n@for (item of items; track item) { {item} }{ Map.size }';
     const { javascript } = await compile(source, { baseDir: '/base', signals: [], cache: createSymbolCache() });
 
     expect(javascript).toContain('_read(context, 0, 5)');

@@ -1,4 +1,26 @@
+import type { KeywordRole } from '../lexer/types/keyword-role.type';
+
 /**
- * The keywords of the blocks of the compiler, written after a `@`: no extension declares one of them.
+ * The keywords of the compiler, written after a `@`, with what each one starts: no extension declares one of them.
  */
-export const BUILTIN_KEYWORDS: readonly string[] = ['for', 'if', 'empty', 'else', 'switch', 'case', 'default', 'hydrate', 'client', 'placeholder', 'render', 'let', 'import', 'try', 'catch', 'defer', 'loading', 'error', 'await'];
+export const BUILTIN_KEYWORDS: ReadonlyMap<string, KeywordRole> = new Map([
+  ['for', 'block'],
+  ['if', 'block'],
+  ['empty', 'branch'],
+  ['else', 'branch'],
+  ['switch', 'block'],
+  ['case', 'branch'],
+  ['default', 'branch'],
+  ['hydrate', 'block'],
+  ['client', 'block'],
+  ['placeholder', 'branch'],
+  ['render', 'block'],
+  ['let', 'statement'],
+  ['import', 'statement'],
+  ['try', 'block'],
+  ['catch', 'branch'],
+  ['defer', 'block'],
+  ['loading', 'branch'],
+  ['error', 'branch'],
+  ['await', 'block']
+]);

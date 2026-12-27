@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
+import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
+import { fakeExtension } from '../../../testing/fake-extension/fake-extension.constant';
 import { endOfFile, LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model';
 import { LexerState } from '../../types/lexer-state.enum';
 import { TokenType } from '../../types/token-type.enum';
@@ -209,11 +212,12 @@ describe('lexText', () => {
     });
   });
 
-  describe('whitespace between inline nodes', () => {
+  describe('whitespace between nodes', () => {
     // The > of an opening tag always follows the name of its tag
-    const after = (type: TokenType): LexerTransitionFunctionContext => ({
+    const after = (type: TokenType, registry?: ExtensionRegistry): LexerTransitionFunctionContext => ({
       history: [],
-      tokens: [{ type: TokenType.TAG_OPEN_NAME, parts: ['p'], span: { start: 0, end: 2 } }, { type, parts: [], span: { start: 2, end: 3 } } as never]
+      tokens: [{ type: TokenType.TAG_OPEN_NAME, parts: ['p'], span: { start: 0, end: 2 } }, { type, parts: [], span: { start: 2, end: 3 } } as never],
+      registry
     });
 
     it.each([
@@ -221,23 +225,55 @@ describe('lexText', () => {
       ['an interpolation closed by a cast and an interpolation', TokenType.CAST, ' {b}'],
       ['an interpolation and an element', TokenType.INTERPOLATION_EXPRESSION, ' <b>'],
       ['a closed element and an interpolation', TokenType.TAG_CLOSE_NAME, ' {b}'],
-      ['a self-closed element and an element', TokenType.TAG_SELF_CLOSE, '\t<b>']
+      ['a self-closed element and an element', TokenType.TAG_SELF_CLOSE, '\t<b>'],
+      ['a block and an element', TokenType.BLOCK_CLOSE, ' <b>'],
+      ['a @render and an interpolation', TokenType.RENDER_CALL, ' {b}'],
+      ['two blocks', TokenType.BLOCK_CLOSE, ' @for (a of b; track a) {'],
+      ['an interpolation and an @if', TokenType.INTERPOLATION_EXPRESSION, ' @if (a) {'],
+      ['an interpolation and an @if whose condition is on another line', TokenType.INTERPOLATION_EXPRESSION, ' @if\n(a) {'],
+      ['an element and a @switch', TokenType.TAG_CLOSE_NAME, ' @switch (a) {'],
+      ['an element and a @render', TokenType.TAG_CLOSE_NAME, ' @render row()'],
+      ['an element and a @try', TokenType.TAG_CLOSE_NAME, ' @try {'],
+      ['an element and a @defer', TokenType.TAG_CLOSE_NAME, ' @defer {'],
+      ['an element and an @await', TokenType.TAG_CLOSE_NAME, ' @await (a) {'],
+      ['an element and a @hydrate', TokenType.TAG_CLOSE_NAME, ' @hydrate {'],
+      ['an element and a @client', TokenType.TAG_CLOSE_NAME, ' @client {']
     ])('keeps the whitespace separating %s on the same line', (_name, previous, input) => {
       expect(lexInput(input, after(previous)).tokens).toEqual([{ type: TokenType.TEXT, parts: [input[0]] }]);
     });
 
     it.each([
       ['it holds a line break', TokenType.INTERPOLATION_EXPRESSION, ' \n {b}'],
+      ['it holds a line break before a block', TokenType.INTERPOLATION_EXPRESSION, ' \n @if (a) {'],
       ['it follows the start of an element', TokenType.TAG_OPEN_END, ' {b}'],
-      ['it follows a block', TokenType.BLOCK_CLOSE, ' <b>'],
+      ['it follows the start of a block', TokenType.BLOCK_OPEN, ' <b>'],
+      ['it follows a @let', TokenType.LET_DECLARATION, ' <b>'],
+      ['it follows an @import', TokenType.IMPORT_PATH, ' <b>'],
       ['it precedes a closing tag', TokenType.INTERPOLATION_EXPRESSION, ' </p>'],
-      ['it precedes a flow-control keyword', TokenType.INTERPOLATION_EXPRESSION, ' @if']
+      ['it precedes a @let, which renders nothing', TokenType.INTERPOLATION_EXPRESSION, ' @let a = 1;'],
+      ['it precedes a keyword that is none', TokenType.INTERPOLATION_EXPRESSION, ' @fi (a) {'],
+      ['it precedes a keyword cut before its end', TokenType.INTERPOLATION_EXPRESSION, ' @if'],
+      ['it precedes the @ ending the template', TokenType.INTERPOLATION_EXPRESSION, ' @']
     ])('drops the whitespace when %s', (_name, previous, input) => {
       expect(lexInput(input, after(previous)).tokens).toBeUndefined();
     });
 
+    it.each(['@else {', '@else if (a) {', '@empty {', '@case (1) {', '@default {', '@default never;', '@catch {', '@placeholder {', '@loading {', '@error {'])('drops the whitespace between a block and the %s going on with it', branch => {
+      expect(lexInput(` ${branch}`, after(TokenType.BLOCK_CLOSE)).tokens).toBeUndefined();
+    });
+
     it('drops the whitespace at the start of the template', () => {
       expect(lexInput(' {b}', context).tokens).toBeUndefined();
+    });
+
+    it('keeps the whitespace around the blocks of an extension, not the one before their branches', () => {
+      const registry = createRegistry([fakeExtension]);
+      const read = (input: string, previous: TokenType) => lexInput(input, after(previous, registry)).tokens;
+
+      expect(read(' @shout (a) {', TokenType.INTERPOLATION_EXPRESSION)).toEqual([{ type: TokenType.TEXT, parts: [' '] }]);
+      expect(read(' <b>', TokenType.EXTENSION)).toEqual([{ type: TokenType.TEXT, parts: [' '] }]);
+      expect(read(' @other {', TokenType.BLOCK_CLOSE)).toBeUndefined();
+      expect(lexInput(' @shout (a) {', after(TokenType.INTERPOLATION_EXPRESSION)).tokens).toBeUndefined();
     });
   });
 

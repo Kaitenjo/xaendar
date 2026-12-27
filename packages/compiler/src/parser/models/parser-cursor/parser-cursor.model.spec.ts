@@ -51,6 +51,26 @@ describe('ParserCursor', () => {
     });
   });
 
+  describe('peekBranch', () => {
+    const text = (value: string): Token => ({ type: TokenType.TEXT, parts: [value], span: { start: 0, end: 1 } });
+
+    it('passes over the texts made of whitespace, and nothing else', () => {
+      const cursor = new ParserCursor('', [text(' '), text('\n'), text('a'), text(' ')]);
+
+      expect(cursor.peekBranch()).toEqual(text('a'));
+      expect(cursor.peek()).toEqual(text('a'));
+      cursor.advance();
+      expect(cursor.peekBranch()).toEqual(eof);
+    });
+
+    it('does not move without one, nor at a no-break space, which is content', () => {
+      const cursor = new ParserCursor('', [text('\u00A0')]);
+
+      expect(cursor.peekBranch()).toEqual(text('\u00A0'));
+      expect(cursor.getCurrentToken().index).toBe(-1);
+    });
+  });
+
   describe('peek', () => {
     it('peeks the next token with no arguments', () => {
       const cursor = new ParserCursor('abc', tokens);
