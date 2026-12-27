@@ -346,6 +346,11 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** A guard, or an initializer of the root, asked the API with the cookies of the visitor, or was given one, before the page had the headers of its route, which let a cache keep it. What they learnt may show anywhere in the page, so a CDN would give everyone what the first visitor sees: the page is sent with no-store. Written in development only.
 - **Fix:** Give credentials: 'omit' to a request whose answer is the same for everyone. Ask for what is of the user with httpResource() in a component, which shows a guest first and loads it in the browser. A route whose guard has to know the visitor gives the Cache-Control private.
 
+### `@xaendar/http: the cookies http://localhost:3000/api/basket sets do not reach the browser, since the page was sent before the answer: remove stream: true from the httpResource requesting it`
+
+- **Cause:** An httpResource with stream: true asks for an answer holding a Set-Cookie. The headers of the page left without waiting for it, so the browser never receives the cookie: a session renewed at each use would be lost. The value is not written into the page, and the browser requests it again. Written in development only.
+- **Fix:** Remove stream: true from that resource: the page then waits for its answer and sends its cookies.
+
 ### `@xaendar/router: withBases() is given the base /it/ twice, for "it" and "en": the URL tells the variant by its base`
 
 - **Cause:** Two keys of withBases() have the same path, so the router could not tell which one a URL shows.

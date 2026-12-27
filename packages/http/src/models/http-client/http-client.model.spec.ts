@@ -281,6 +281,56 @@ describe('HttpClient on the server', () => {
     expect(guest.beforeSend).toBeUndefined();
   });
 
+  it('gives the page the cookies the site sets, and the requests that follow', async () => {
+    const page = pageOf({ cookie: 'refresh=1; theme=dark' });
+    flags.origin = 'https://shop.example.com';
+    const client = await clientOf({ [PAGE]: page }, withServerOrigin('http://internal:8080'), withForwardedCookies(['https://api.example.com']));
+    answer = request => new Response('{}', { headers: { 'Set-Cookie': new URL(request.url).host === 'api.example.com' ? 'refresh=3; Path=/; Domain=example.com' : 'refresh=2; HttpOnly' } });
+    expect(await transferableOf(client, 'api/me')).toBe(true);
+    expect(page.headers).toEqual({ 'set-cookie': ['refresh=2; HttpOnly; Path=/api'] });
+    await client.fetch({ url: 'https://api.example.com/api/me', credentials: 'include' });
+    expect(page.headers).toEqual({ 'set-cookie': ['refresh=2; HttpOnly; Path=/api', 'refresh=3; Path=/; Domain=example.com'] });
+    answer = () => new Response('{}');
+    await client.fetch('orders');
+    expect(fetched.map(request => request.headers.get('cookie'))).toEqual(['refresh=1; theme=dark', 'theme=dark; refresh=2', 'theme=dark; refresh=3']);
+  });
+
+  it('gives the page no cookie the browser would not keep, nor one answering credentials of the request itself', async () => {
+    flags.origin = 'https://shop.example';
+    const page = pageOf();
+    const client = await clientOf({ [PAGE]: page });
+    answer = () => new Response('{}', { headers: { 'Set-Cookie': 'basket=1' } });
+    expect(await transferableOf(client, { url: 'api/basket', credentials: 'omit' })).toBe(true);
+    expect(await transferableOf(client, 'https://other.example/basket')).toBe(true);
+    expect(await transferableOf(client, { url: 'https://other.example/basket', credentials: 'include' })).toBe(false);
+    expect(await transferableOf(client, { url: 'api/basket', headers: { Authorization: 'Bearer key' } })).toBe(false);
+    expect(await transferableOf(client, { url: 'api/basket', headers: { Cookie: 'service=1' } })).toBe(false);
+    // A redirect to another site, whose cookies are its own
+    answer = () => Object.defineProperty(new Response('{}', { headers: { 'Set-Cookie': 'basket=1' } }), 'url', { value: 'https://other.example/basket' });
+    expect(await transferableOf(client, 'api/basket')).toBe(false);
+    expect(page.headers).toBeUndefined();
+  });
+
+  it('leaves to the browser the value of an answer setting cookies the page cannot give', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    flags.dev = true;
+    flags.origin = 'https://shop.example';
+    answer = () => new Response('{}', { headers: { 'Set-Cookie': 'basket=1' } });
+    const prerendered: ServerPage = { base: '/', signal: undefined };
+    expect(await transferableOf(await clientOf({ [PAGE]: prerendered }), 'api/basket')).toBe(false);
+    const shared: ServerPage = { ...pageOf(), headers: { 'cache-control': 'public' } };
+    expect(await transferableOf(await clientOf({ [PAGE]: shared }), 'api/basket')).toBe(false);
+    expect(shared.headers).toEqual({ 'cache-control': 'public' });
+    expect(warn).not.toHaveBeenCalled();
+    const sent: ServerPage = { ...pageOf(), sent: true };
+    expect(await transferableOf(await clientOf({ [PAGE]: sent }), 'api/basket')).toBe(false);
+    expect(warn.mock.calls).toEqual([['@xaendar/http: the cookies https://shop.example/api/basket sets do not reach the browser, since the page was sent before the answer: remove stream: true from the httpResource requesting it']]);
+    flags.dev = false;
+    expect(await transferableOf(await clientOf({ [PAGE]: sent }), 'api/basket')).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
   it('decides the cookie on the request reaching fetch, after the interceptors, which never see it', async () => {
     const seen: (string | null)[] = [];
     const moved: HttpInterceptor = (request, next) => {

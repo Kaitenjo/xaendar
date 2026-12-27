@@ -16,9 +16,14 @@ export type ServerPage = {
    */
   readonly request?: Request;
   /**
-   * The headers of the response, by name, as the entry of the server and the routes write them.
+   * The headers of the response, by name, as the entry of the server and the routes write them: the client adds the
+   * cookies the API sets.
    */
   headers?: Record<string, string | string[]>;
+  /**
+   * Whether the response was given to the server of the project: a header written later reaches nobody.
+   */
+  readonly sent?: boolean;
   /**
    * Called once the page is written, before its headers are read: the client keeps there for its visitor a page holding
    * what is theirs alone (see `keepForVisitor`).

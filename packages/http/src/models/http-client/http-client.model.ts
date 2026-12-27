@@ -7,6 +7,7 @@ import type { HttpRequest } from '../../types/http-request.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { DEV, SERVER, SITE_ORIGIN } from '../../utils/build-flags/build-flags.utils';
 import { isTransferable, type ReachedRequest } from '../../utils/is-transferable/is-transferable.utils';
+import { addCookies, cookiesFor } from '../../utils/page-cookies/page-cookies.utils';
 import { prepareRequest, type PreparedRequest } from '../../utils/request/request.utils';
 import { readJson, readText } from '../../utils/response/response.utils';
 import { isShared, keepForVisitor } from '../../utils/shared-page/shared-page.utils';
@@ -58,10 +59,12 @@ export type Sent = {
  * header of the request of the page is forwarded to the site (that origin, and `ssr.origin`, the one the browser loads
  * the page from) and, with `credentials: 'include'`, to the ones of `withForwardedCookies` only, as the browser sends
  * its cookies; the `Accept-Language` of that request to the same origins, whatever the credentials, unless the request
- * gives one; never another header. For a page a shared cache may keep neither are forwarded, its HTML showing everyone
- * what a guest gets; asked for what is of the visitor before its route gives it such a `Cache-Control` (by a guard, an
- * initializer), the page is sent with `no-store`. The requests are aborted with the page, and once the page is over (the
- * root of its document disposed): their promises then never settle, as nothing is left to read them.
+ * gives one; never another header. The cookies those origins set in their answers join the ones the page sets, as if the
+ * browser had received them, and go with the requests that follow. For a page a shared cache may keep neither are
+ * forwarded, its HTML showing everyone what a guest gets, and no cookie is added; asked for what is of the visitor before
+ * its route gives it such a `Cache-Control` (by a guard, an initializer), the page is sent with `no-store`. The requests
+ * are aborted with the page, and once the page is over (the root of its document disposed): their promises then never
+ * settle, as nothing is left to read them.
  *
  * @example
  * ```ts
@@ -146,16 +149,14 @@ export class HttpClient {
     let url: URL;
     let aborted = signal;
     // On the server: the origin the browser loads the page from, the one relative URLs are resolved against (the same
-    // without withServerOrigin), the cookie and the languages of the visitor of the page
+    // without withServerOrigin), the languages of the visitor of the page
     let loaded: string | undefined;
     let own: string | undefined;
-    let cookie: string | null | undefined;
     let language: string | null | undefined;
     if (SERVER && page) {
       loaded = DEV && (globalThis as Record<symbol, unknown>)[DEV_SERVER] === true ? requestOrigin(page) ?? SITE_ORIGIN : SITE_ORIGIN;
       own = options.origin ?? loaded;
       url = serverUrl(request.url, page, own);
-      cookie = page.request?.headers.get('cookie');
       language = page.request?.headers.get('accept-language');
       const signals = [this._controller!.signal];
       if (signal) {
@@ -177,16 +178,19 @@ export class HttpClient {
     const reached: ReachedRequest[] = [];
     let next: HttpNext = reaching => {
       if (SERVER && page) {
-        const origin = new URL(reaching.url).origin;
+        const { origin, pathname } = new URL(reaching.url);
         const { credentials } = reaching;
+        const cookie = cookiesFor(page, pathname);
         const site = origin === own || origin === loaded;
         // Credentials the request gives itself, or ones the browser may send that the server could not: the cookies of
         // another origin (`include`), the ones of the site when the server cannot tell it from another origin, not
         // knowing the one the browser loads the page from (withServerOrigin alone names where the server reaches its API)
-        const credentialed = reaching.headers.has('cookie') || reaching.headers.has('authorization') || credentials === 'include' || !!cookie && !site && loaded === undefined && credentials !== 'omit';
+        const signed = reaching.headers.has('cookie') || reaching.headers.has('authorization');
+        const credentialed = signed || credentials === 'include' || !!cookie && !site && loaded === undefined && credentials !== 'omit';
         // N.B. Deliberate: the cookie added to the request reaching fetch, after the interceptors, whose URL decides it:
         // an interceptor sending the request elsewhere (`new Request(other, request)` keeps its headers) would carry it
-        const due = !!cookie && !reaching.headers.has('cookie') && forwardsTo(site, origin, credentials, options.cookieOrigins);
+        const exchanged = forwardsTo(site, origin, credentials, options.cookieOrigins);
+        const due = !!cookie && !reaching.headers.has('cookie') && exchanged;
         // The page a cache gives to others is written for a guest: what this visitor alone sees, and their language,
         // would reach them all
         const shared = isShared(page);
@@ -200,11 +204,13 @@ export class HttpClient {
         const spoken = reaching.headers.has('accept-language');
         // A visitor sending none (a crawler) sends none with the requests of the page either
         const follows = !spoken && !shared && (site || options.cookieOrigins.includes(origin));
-        reached.push({ credentialed, due, cookies: credentials !== 'omit' && (site || loaded === undefined), language: spoken ? 'request' : follows ? 'page' : undefined });
+        const cookies = credentials !== 'omit' && (site || loaded === undefined);
+        const one: ReachedRequest = { credentialed, due, cookies, unset: false, language: spoken ? 'request' : follows ? 'page' : undefined };
+        reached.push(one);
         if (forwarded || follows && language) {
           const headers = new Headers(reaching.headers);
           if (forwarded) {
-            headers.set('cookie', cookie!);
+            headers.set('cookie', cookie);
           }
 
           if (follows && language) {
@@ -213,6 +219,23 @@ export class HttpClient {
 
           reaching = new Request(reaching, { headers });
         }
+
+        return fetch(reaching).then(response => {
+          if (response.headers.has('set-cookie')) {
+            // Where the redirects led, no URL for a response the code made
+            const from = new URL(response.url || reaching.url);
+            const same = from.origin === origin;
+            // N.B. Deliberate: never the cookies answering credentials the request gives itself, which may be the ones of
+            // the server (a key of the API): the session they open is not of the visitor
+            const added = exchanged && !signed && same && addCookies(page, response, from, site, loaded);
+            one.unset = cookies && !added;
+            if (DEV && page.sent && one.unset) {
+              console.warn(`@xaendar/http: the cookies ${reaching.url} sets do not reach the browser, since the page was sent before the answer: remove stream: true from the httpResource requesting it`);
+            }
+          }
+
+          return response;
+        });
       }
 
       return fetch(reaching);
@@ -275,9 +298,10 @@ function responseOf(sent: Sent): Response {
 }
 
 /**
- * Tells whether the server forwards the cookie of the page to a request, as the browser would send its cookies: to the
- * site (the origin of `withServerOrigin`, or the one the browser loads the page from) unless `credentials` is `omit`,
- * to one of `withForwardedCookies`, another origin for the browser, only with `include`.
+ * Tells whether the server forwards the cookie of the page to a request, and gives the page the cookies of its answer, as
+ * the browser would send and keep its cookies: to the site (the origin of `withServerOrigin`, or the one the browser
+ * loads the page from) unless `credentials` is `omit`, to one of `withForwardedCookies`, another origin for the browser,
+ * only with `include`.
  *
  * N.B. Deliberate: the cookie forwarded where the browser sends none would render for the user what the browser, sending
  * the request again, gets as a guest.
@@ -286,7 +310,7 @@ function responseOf(sent: Sent): Response {
  * @param origin - The origin of the request reaching `fetch`.
  * @param credentials - Its credentials mode.
  * @param cookieOrigins - The origins of `withForwardedCookies`.
- * @returns `true` when the cookie is forwarded.
+ * @returns `true` when the cookies go both ways.
  */
 function forwardsTo(site: boolean, origin: string, credentials: RequestCredentials, cookieOrigins: readonly string[]): boolean {
   return site ? credentials !== 'omit' : credentials === 'include' && cookieOrigins.includes(origin);

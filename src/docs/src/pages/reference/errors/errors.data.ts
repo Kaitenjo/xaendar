@@ -1825,6 +1825,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: '@xaendar/http: the cookies http://localhost:3000/api/basket sets do not reach the browser, since the page was sent before the answer: remove stream: true from the httpResource requesting it',
+    page: 'patterns/async-data'
+  },
+  {
+    phase: 'Runtime',
     message: '@xaendar/router: withBases() is given the base /it/ twice, for "it" and "en": the URL tells the variant by its base',
     page: 'patterns/router'
   },

@@ -19,6 +19,10 @@ export type ReachedRequest = {
    */
   readonly cookies: boolean;
   /**
+   * Whether its answer sets cookies the browser would keep and the page does not give it, written once it answers.
+   */
+  unset: boolean;
+  /**
    * The one its languages come from: the `request` itself, whose `Accept-Language` is the same in the browser, or the
    * `page`, whose visitor's they are; `undefined` when the server does not tell them to its origin.
    */
@@ -41,7 +45,8 @@ export type ReachedRequest = {
  */
 export function isTransferable(page: ServerPage, response: Response, reached: ReachedRequest): boolean {
   const shared = isShared(page);
-  if (reached.credentialed || shared && reached.due) {
+  // Without its cookie the value is of nobody: the token of a form, the basket of a guest
+  if (reached.credentialed || reached.unset || shared && reached.due) {
     return false;
   }
 

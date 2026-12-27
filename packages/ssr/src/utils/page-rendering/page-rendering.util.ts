@@ -76,6 +76,7 @@ async function renderRequest<Component extends CustomElement>(component: Constru
     const result = await (signal ? untilAborted(written, signal) : written);
     ({ stream } = result);
     page.beforeSend?.();
+    page.sent = true;
     return { html: result.html, status: page.status ?? 200, location: page.location, headers: page.headers, title: page.title, lang: page.lang, dir: page.dir, links: addModulePreloads(page.links, runtime.modules), meta: page.meta, jsonLd: page.jsonLd, ...stream && { stream } };
   } finally {
     // Else once its last part is sent

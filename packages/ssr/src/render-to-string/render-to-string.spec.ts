@@ -890,10 +890,13 @@ describe('renderToString', () => {
     it('gives the initializers of the root the request on the document of the page, and answers what they set, joining their transfer state to the one of the options', async () => {
       const { provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
       const pages = new Array<unknown>();
+      let rendered: ServerPage | undefined;
       const signal = new AbortController().signal;
       provideRoot([provideInitializer(owner => {
         const page = (owner as unknown as Record<symbol, ServerPage>)[Symbol.for('xaendar.page')];
         pages.push({ url: page.url, base: page.base, signal: page.signal, request: page.request });
+        rendered = page;
+        expect(page.sent).toBeUndefined();
         page.headers = { 'Cache-Control': 'public' };
         page.beforeSend = () => page.headers = { 'Cache-Control': 'no-store' };
         page.status = 302;
@@ -912,6 +915,8 @@ describe('renderToString', () => {
         expect(pages).toEqual([{ url: '/cart?step=2', base: '/shop/', signal: expect.any(AbortSignal), request }]);
         // The ones the code of the page left once it was written
         expect(page.headers).toEqual({ 'Cache-Control': 'no-store' });
+        // What a header written from now on reads: too late
+        expect(rendered!.sent).toBe(true);
         expect(page.status).toBe(302);
         expect(page.location).toBe('/shop/login');
         expect(page.title).toBe('Login');

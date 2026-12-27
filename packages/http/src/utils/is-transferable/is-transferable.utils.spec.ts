@@ -13,7 +13,7 @@ function pageOf(request: Record<string, string> | null = {}, headers?: ServerPag
  * A request to the site, as the server sends it for a visitor without cookies.
  */
 function reach(given: Partial<ReachedRequest> = {}): ReachedRequest {
-  return { credentialed: false, due: false, cookies: true, language: 'page', ...given };
+  return { credentialed: false, due: false, cookies: true, unset: false, language: 'page', ...given };
 }
 
 /**
@@ -27,6 +27,10 @@ describe('isTransferable()', () => {
   it('refuses the value of a request with credentials of its own', () => {
     expect(isTransferable(pageOf(), answer(), reach())).toBe(true);
     expect(isTransferable(pageOf(), answer(), reach({ credentialed: true }))).toBe(false);
+  });
+
+  it('refuses the value of an answer whose cookies the page does not give the browser', () => {
+    expect(isTransferable(pageOf(), answer(), reach({ unset: true }))).toBe(false);
   });
 
   it('refuses the value of a request the cookies of the page are for when a cache may give the page to others', () => {

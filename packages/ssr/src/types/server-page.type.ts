@@ -4,8 +4,9 @@ import type { NoArgsVoidFunction } from '@xaendar/types';
 /**
  * What a page rendered on the server knows of its request and tells of its response, held by its document under the key
  * `Symbol.for('xaendar.page')` (see `PAGE`), so that the code of the page reads and writes it without depending on
- * `@xaendar/ssr`: `@xaendar/router` reads the URL and writes the status, the redirection, the title, the language, the
- * links and metas of the head and its transfer state there. `renderPage` creates it from its options and gives its response.
+ * `@xaendar/ssr`: `@xaendar/http` reads the request and adds the cookies its API sets, `@xaendar/router` reads the URL
+ * and writes the status, the redirection, the title, the language, the links and metas of the head and its transfer
+ * state there. `renderPage` creates it from its options and gives its response.
  */
 export type ServerPage = {
   /**
@@ -31,6 +32,11 @@ export type ServerPage = {
    * the page sends them.
    */
   headers?: Record<string, string | string[]>;
+  /**
+   * Whether the page was given to the server answering it, with its headers: one written later, by a part of a streamed
+   * page, reaches nobody.
+   */
+  sent?: boolean;
   /**
    * Called once the page is written, before its headers are read: the last word on them of the code of the page
    * (`@xaendar/http` takes back the `Cache-Control` of a route from a page holding what is of its visitor alone).

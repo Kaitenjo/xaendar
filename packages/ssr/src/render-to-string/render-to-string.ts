@@ -92,8 +92,8 @@ export async function renderPage<Component extends CustomElement>(component: Con
 }
 
 /**
- * Renders a component to HTML on the server, the page {@link renderPage} renders without its status, its redirection
- * and its title: its element, with the attributes `@HostAttribute` writes on it, and its shadow root as a declarative
+ * Renders a component to HTML on the server, the page {@link renderPage} renders without its status, its headers (the
+ * cookies an API sets while it renders), its redirection and its title: its element, with the attributes `@HostAttribute` writes on it, and its shadow root as a declarative
  * shadow root (`<template shadowrootmode="open">`), holding its stylesheet and its template, the components it renders
  * rendered the same way. A browser shows it before any script runs.
  *
