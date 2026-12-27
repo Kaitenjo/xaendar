@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "A class extending `Signal.Computed`, `Signal.State` or `Signal.subtle.Watcher` can name its methods as it likes: a `setState()` in a `Computed` replaced a method of the polyfill, and the page froze at the first change; a `notify()` in a `Watcher` was called instead of its callback.",
+  "it": "Una classe che estende `Signal.Computed`, `Signal.State` o `Signal.subtle.Watcher` può chiamare i suoi metodi come vuole: un `setState()` in un `Computed` sostituiva un metodo del polyfill, e la pagina si bloccava alla prima modifica; un `notify()` in un `Watcher` veniva chiamato al posto della sua callback."
+}

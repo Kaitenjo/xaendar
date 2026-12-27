@@ -4,7 +4,7 @@ import { CHECKED, DIRTY } from '../../costants/computed-flags.constant';
 import { WatcherState } from '../../types/watcher-state.type';
 import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
-import { assertPrivateContext, PRIVATE } from '../../utils/private-symbol/private-symbol';
+import { ADD_SINK, GET_SOURCES, GET_STATE, HAS_SOURCES, NOTIFY, REMOVE_SINK, SET_STATE } from '../../utils/internal-methods/internal-methods';
 import { Computed } from '../computed/computed';
 import { State } from '../state/state';
 
@@ -42,27 +42,23 @@ export class Watcher {
   /**
    * Returns a snapshot of the current watched signals set for introspection.
    *
-   * @param symbol - Private access symbol; rejects calls from outside the library.
    * @returns An array of `State` and `Computed` instances that this Watcher is watching.
    * @internal
    */
-  public getSources(symbol: symbol): (State<unknown> | Computed<unknown>)[] {
-    assertPrivateContext(symbol);
+  public [GET_SOURCES](): (State<unknown> | Computed<unknown>)[] {
     return smallSetToArray(this.#signals);
   }
   /**
-   * Tells whether the Watcher watches any Signal, without copying it as {@link getSources} does.
+   * Tells whether the Watcher watches any Signal, without copying it as {@link GET_SOURCES} does.
    *
    * N.B. Deliberate: `Signal.subtle.hasSources` runs for every binding of a template, to drop the ones reading no
    * Signal, so it reads the size of the set instead of building an array only to test its length. Do not go back to
-   * `getSources(symbol).length`.
+   * `[GET_SOURCES]().length`.
    *
-   * @param symbol - Private access symbol; rejects calls from outside the library.
    * @returns `true` if at least one Signal is in the set.
    * @internal
    */
-  public hasSources(symbol: symbol): boolean {
-    assertPrivateContext(symbol);
+  public [HAS_SOURCES](): boolean {
     return smallSetSize(this.#signals) !== 0;
   }
   /**
@@ -145,10 +141,10 @@ export class Watcher {
       }
 
       this.#signals = addToSmallSet(this.#signals, signal);
-      signal.addSink(this, PRIVATE);
+      signal[ADD_SINK](this);
     }
 
-    this.setState('watching', PRIVATE);
+    this[SET_STATE]('watching');
   }
 
   /**
@@ -183,20 +179,18 @@ export class Watcher {
       }
 
       this.#signals = deleteFromSmallSet(this.#signals, signal);
-      signal.removeSink(this, PRIVATE);
+      signal[REMOVE_SINK](this);
     }
 
     if (!smallSetSize(this.#signals)) {
-      this.setState('waiting', PRIVATE)
+      this[SET_STATE]('waiting')
     }
   }
 
   /**
    * Get the current state of the Watcher.
-   * @param symbol - The private symbol for prevent external calls.
    */
-  public getState(symbol: symbol): WatcherState {
-    assertPrivateContext(symbol);
+  public [GET_STATE](): WatcherState {
     return this.#state;
   }
 
@@ -204,10 +198,8 @@ export class Watcher {
    * Set the current state of the Watcher. A transition the proposal does not have, which only a mistake of the polyfill
    * can ask for, is ignored, and logged in dev mode: a build for production does not check it.
    * @param newState - The new state to set.
-   * @param symbol - The private symbol for prevent external calls.
    */
-  public setState(newState: WatcherState, symbol: symbol): void {
-    assertPrivateContext(symbol);
+  public [SET_STATE](newState: WatcherState): void {
 
     if (this.#state === newState) {
       return;
@@ -229,11 +221,9 @@ export class Watcher {
    * state, ignoring the next changes, until `watch` re-arms it. The changes made in the meantime are found with
    * `getPending`.
    *
-   * @param symbol - The private symbol for prevent external calls.
    * @throws The exception thrown by the notify callback.
    */
-  public notify(symbol: symbol): void {
-    assertPrivateContext(symbol);
+  public [NOTIFY](): void {
 
     if (this.#state !== 'watching') {
       return;
@@ -242,7 +232,7 @@ export class Watcher {
     GLOBAL_STATE.frozen = true;
 
     try {
-      this.setState('pending', PRIVATE)
+      this[SET_STATE]('pending')
       this.#notifyCallback.call(this);
     } catch (error) {
       // This log is not present in the TC39 spec, could be removed in next versions
@@ -270,7 +260,7 @@ export class Watcher {
  */
 function collectPending(signal: State<unknown> | Computed<unknown>, pending: Computed<unknown>[]): void {
   if (signal instanceof Computed) {
-    const state = signal.getState(PRIVATE);
+    const state = signal[GET_STATE]();
     if (state === DIRTY || state === CHECKED) {
       pending.push(signal);
     }

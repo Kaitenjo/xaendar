@@ -3,7 +3,7 @@ import { State } from './models/state/state';
 import { Watcher } from './models/watcher/watcher';
 import { DEV_CODE, isDevMode } from './utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from './utils/globals/globals';
-import { PRIVATE } from './utils/private-symbol/private-symbol';
+import { GET_SINKS, GET_SOURCES, HAS_SINKS, HAS_SOURCES } from './utils/internal-methods/internal-methods';
 
 /**
  * Executes a function without tracking any dependencies.
@@ -46,7 +46,7 @@ export function currentComputed(): Computed | null {
  * @returns An array of `State` and `Computed` instances.
  */
 export function introspectSources(signal: Computed | Watcher): (State | Computed)[] {
-  return signal.getSources(PRIVATE);
+  return signal[GET_SOURCES]();
 }
 
 /**
@@ -58,7 +58,7 @@ export function introspectSources(signal: Computed | Watcher): (State | Computed
  * @returns An array of `Computed` and `Watcher` instances.
  */
 export function introspectSinks(signal: State | Computed): (Computed | Watcher)[] {
-  return signal.getSinks(PRIVATE);
+  return signal[GET_SINKS]();
 }
 
 /**
@@ -70,17 +70,17 @@ export function introspectSinks(signal: State | Computed): (Computed | Watcher)[
  * @returns `true` if the Signal has at least one sink.
  */
 export function hasSinks(signal: State | Computed): boolean {
-  return signal.hasSinks(PRIVATE);
+  return signal[HAS_SINKS]();
 }
 
 /**
  * Returns `true` if the given node is 'reactive' — i.e. it depends on some
- * other Signal. A `Computed` where `hasSources` is `false` will always
+ * other Signal. A `Computed` where `HAS_SOURCES` is `false` will always
  * return the same constant.
  *
  * @param signal - The `Computed` or `Watcher` to check.
  * @returns `true` if the node has at least one source.
  */
 export function hasSources(signal: Computed | Watcher): boolean {
-  return signal.hasSources(PRIVATE);
+  return signal[HAS_SOURCES]();
 }

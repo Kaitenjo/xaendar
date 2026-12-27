@@ -6,7 +6,7 @@ import type { StateOptions } from '../../types/state-options.type';
 import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { forEachSettled } from '../../utils/for-each-settled/for-each-settled';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
-import { PRIVATE, assertPrivateContext } from '../../utils/private-symbol/private-symbol';
+import { ADD_SINK, ADD_SOURCE, CHANGED_SINCE, GET_SINKS, HAS_SINKS, NOTIFY, REMOVE_SINK, SET_STATE } from '../../utils/internal-methods/internal-methods';
 import { UNWATCHED, WATCHED } from '../../utils/watched-symbols/watched-symbols';
 import { Computed } from '../computed/computed';
 import { Watcher } from '../watcher/watcher';
@@ -70,26 +70,22 @@ export class State<T = any> {
   /**
    * Returns a snapshot of the current sinks set for introspection.
    *
-   * @param symbol - Private access symbol; rejects calls from outside the library.
    * @returns An array of `Computed` and `Watcher` instances that depend on this Signal.
    * @internal
    */
-  public getSinks(symbol: symbol): (Computed<unknown> | Watcher)[] {
-    assertPrivateContext(symbol);
+  public [GET_SINKS](): (Computed<unknown> | Watcher)[] {
     return smallSetToArray(this.#sinks);
   }
   /**
-   * Tells whether the sinks set holds any Signal or Watcher, without copying it as {@link getSinks} does.
+   * Tells whether the sinks set holds any Signal or Watcher, without copying it as {@link GET_SINKS} does.
    *
    * N.B. Deliberate: it reads the size of the set instead of building an array only to test its length, as
-   * `hasSources` does. Do not go back to `getSinks(symbol).length`.
+   * `HAS_SOURCES` does. Do not go back to `[GET_SINKS]().length`.
    *
-   * @param symbol - Private access symbol; rejects calls from outside the library.
    * @returns `true` if at least one sink is in the set.
    * @internal
    */
-  public hasSinks(symbol: symbol): boolean {
-    assertPrivateContext(symbol);
+  public [HAS_SINKS](): boolean {
     return smallSetSize(this.#sinks) !== 0;
   }
 
@@ -97,12 +93,10 @@ export class State<T = any> {
    * Tells whether the value changed after a version of the State values, for a `Computed` that nothing watched meanwhile.
    *
    * @param version - The value of `GLOBAL_STATE.version` to compare with.
-   * @param symbol - Private access symbol; rejects calls from outside the library.
    * @returns `true` if it did.
    * @internal
    */
-  public changedSince(version: number, symbol: symbol): boolean {
-    assertPrivateContext(symbol);
+  public [CHANGED_SINCE](version: number): boolean {
     return this.#changedAt > version;
   }
 
@@ -150,7 +144,7 @@ export class State<T = any> {
       THis is done every time a `State` is read to guarantee always up-to-date 
       tracking of dependencies, even if they change between computations
     */
-    GLOBAL_STATE.computing?.addSource(this, PRIVATE)
+    GLOBAL_STATE.computing?.[ADD_SOURCE](this)
 
     return this.#value;
   }
@@ -195,11 +189,9 @@ export class State<T = any> {
    * its sources.
    *
    * @param sink - The dependent node to register.
-   * @param symbol - The private symbol for validation.
    * @internal
    */
-  public addSink(sink: Computed | Watcher, symbol: symbol): void {
-    assertPrivateContext(symbol);
+  public [ADD_SINK](sink: Computed | Watcher): void {
     const empty = smallSetSize(this.#sinks) === 0;
     this.#sinks = addToSmallSet(this.#sinks, sink);
 
@@ -229,11 +221,9 @@ export class State<T = any> {
    * Signal's sources. A node that is not a sink changes nothing: `unwatched` runs once.
    *
    * @param sink - The dependent node to remove.
-   * @param symbol - The private symbol for validation.
    * @internal
    */
-  public removeSink(sink: Computed | Watcher, symbol: symbol): void {
-    assertPrivateContext(symbol);
+  public [REMOVE_SINK](sink: Computed | Watcher): void {
     if (!smallSetHas(this.#sinks, sink)) {
       return;
     }
@@ -264,5 +254,5 @@ export class State<T = any> {
  * @param sink - The sink.
  */
 function markSinkDirty(sink: Computed<unknown> | Watcher): void {
-  sink instanceof Computed ? sink.setState(DIRTY, PRIVATE) : sink.notify(PRIVATE);
+  sink instanceof Computed ? sink[SET_STATE](DIRTY) : sink[NOTIFY]();
 }

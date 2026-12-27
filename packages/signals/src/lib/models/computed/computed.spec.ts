@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHECKED, CLEAN, COMPUTING, DIRTY } from '../../costants/computed-flags.constant';
 import { setDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
-import { PRIVATE } from '../../utils/private-symbol/private-symbol';
+import { ADD_SINK, ADD_SOURCE, GET_SINKS, GET_SOURCES, GET_STATE, HAS_SINKS, HAS_SOURCES, NOTIFY, REMOVE_SINK, SET_STATE } from '../../utils/internal-methods/internal-methods';
 import { untrack } from '../../subtle';
 import { State } from '../state/state';
 import { Watcher } from '../watcher/watcher';
@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 
 function makeMockWatcher() {
-  return { notify: vi.fn() } as unknown as import('../watcher/watcher').Watcher;
+  return { [NOTIFY]: vi.fn() } as unknown as import('../watcher/watcher').Watcher;
 }
 
 beforeEach(() => {
@@ -26,17 +26,17 @@ describe('Computed', () => {
   describe('constructor', () => {
     it('starts in the dirty state', () => {
       const computed = new Computed(() => 1);
-      expect(computed.getState(PRIVATE)).toBe(DIRTY);
+      expect(computed[GET_STATE]()).toBe(DIRTY);
     });
 
     it('starts with no sources', () => {
       const computed = new Computed(() => 1);
-      expect(computed.getSources(PRIVATE)).toHaveLength(0);
+      expect(computed[GET_SOURCES]()).toHaveLength(0);
     });
 
     it('starts with no sinks', () => {
       const computed = new Computed(() => 1);
-      expect(computed.getSinks(PRIVATE)).toHaveLength(0);
+      expect(computed[GET_SINKS]()).toHaveLength(0);
     });
   });
 
@@ -113,7 +113,7 @@ describe('Computed', () => {
       state.set(2);
 
       expect(chain[0].get()).toBe(1);
-      expect(chain.every(total => total.getState(PRIVATE) === CLEAN)).toBe(true);
+      expect(chain.every(total => total[GET_STATE]() === CLEAN)).toBe(true);
     });
 
     it('evaluates again one stopped once its callback was over, giving its sinks the new value', () => {
@@ -351,7 +351,7 @@ describe('Computed', () => {
     it('throws on cyclic dependency', () => {
       // Force the computing state externally to simulate a cycle
       const computed = new Computed(() => 0);
-      computed.setState(COMPUTING, PRIVATE);
+      computed[SET_STATE](COMPUTING);
       expect(() => computed.get()).toThrow('Circular dependency');
     });
 
@@ -370,7 +370,7 @@ describe('Computed', () => {
         computed.get();
         computed.get();
         expect(warnSpy).not.toHaveBeenCalled();
-        expect(computed.getState(PRIVATE)).toBe(CLEAN);
+        expect(computed[GET_STATE]()).toBe(CLEAN);
       } finally {
         warnSpy.mockRestore();
         setDevMode(false);
@@ -407,10 +407,10 @@ describe('Computed', () => {
 
     it('registers itself as source of an outer Computed', () => {
       const addSource = vi.fn();
-      GLOBAL_STATE.computing = { addSource } as unknown as Computed;
+      GLOBAL_STATE.computing = { [ADD_SOURCE]: addSource } as unknown as Computed;
       const computed = new Computed(() => 1);
       computed.get();
-      expect(addSource).toHaveBeenCalledWith(computed, PRIVATE);
+      expect(addSource).toHaveBeenCalledWith(computed);
     });
 
     it('rethrows the error thrown by the callback', () => {
@@ -493,9 +493,9 @@ describe('Computed', () => {
     it('is clean after evaluation (watched path)', () => {
       const watcher = makeMockWatcher();
       const computed = new Computed(() => 1);
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
       computed.get();
-      expect(computed.getState(PRIVATE)).toBe(CLEAN);
+      expect(computed[GET_STATE]()).toBe(CLEAN);
     });
   });
 
@@ -506,7 +506,7 @@ describe('Computed', () => {
       const computed = new Computed(cb);
       const watcher = makeMockWatcher();
 
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
       computed.get();        // first eval
       state.set(2);          // marks c dirty via sink chain
       computed.get();        // should re-eval
@@ -521,7 +521,7 @@ describe('Computed', () => {
       const computed = new Computed(cb);
       const watcher = makeMockWatcher();
 
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
       computed.get();
       state.set(2); // still > 0 → same result
       computed.get();
@@ -549,7 +549,7 @@ describe('Computed', () => {
       const top = new Computed(topCb);
 
       const watcher = makeMockWatcher();
-      top.addSink(watcher, PRIVATE);
+      top[ADD_SINK](watcher);
 
       top.get(); // builds the graph
 
@@ -570,28 +570,28 @@ describe('Computed', () => {
       const name = new Computed(nameCb);
       const view = new Computed(() => hasUser.get() ? name.get() : 'anon');
       const watcher = makeMockWatcher();
-      view.addSink(watcher, PRIVATE);
+      view[ADD_SINK](watcher);
       expect(view.get()).toBe('Ada');
 
       user.set(null);
 
       expect(view.get()).toBe('anon');
       expect(nameCb).toHaveBeenCalledOnce();
-      expect(view.getSources(PRIVATE)).toEqual([hasUser]);
+      expect(view[GET_SOURCES]()).toEqual([hasUser]);
     });
 
     it('does not evaluate a checked node whose sources did not change', () => {
       const state = new State(1);
       const callback = vi.fn(() => state.get());
       const computed = new Computed(callback);
-      computed.addSink(makeMockWatcher(), PRIVATE);
+      computed[ADD_SINK](makeMockWatcher());
       computed.get();
 
-      computed.setState(CHECKED, PRIVATE);
+      computed[SET_STATE](CHECKED);
 
       expect(computed.get()).toBe(1);
       expect(callback).toHaveBeenCalledOnce();
-      expect(computed.getState(PRIVATE)).toBe(CLEAN);
+      expect(computed[GET_STATE]()).toBe(CLEAN);
     });
 
     it('brings the sources up to date in the order read, each one once, until one changes', () => {
@@ -634,7 +634,7 @@ describe('Computed', () => {
       iterations.mockRestore();
 
       expect(length).toBeLessThan(5);
-      expect(count.getState(PRIVATE)).toBe(CLEAN);
+      expect(count[GET_STATE]()).toBe(CLEAN);
     });
 
     it('cleans a checked node, and the ones reading it, once others evaluated its few sources to the same value', () => {
@@ -652,7 +652,7 @@ describe('Computed', () => {
       expect(watcher.getPending()).toEqual([shown]);
       second.get();
 
-      expect(total.getState(PRIVATE)).toBe(CLEAN);
+      expect(total[GET_STATE]()).toBe(CLEAN);
       expect(watcher.getPending()).toEqual([]);
     });
 
@@ -729,7 +729,7 @@ describe('Computed', () => {
       state.set(2);
 
       expect(total.get()).toBe(2);
-      expect(total.hasSinks(PRIVATE)).toBe(false);
+      expect(total[HAS_SINKS]()).toBe(false);
     });
 
     it('finds the cycle of two nodes that came to read each other', () => {
@@ -897,7 +897,7 @@ describe('Computed', () => {
       const d = new Computed(dCb);
 
       const watcher = makeMockWatcher();
-      d.addSink(watcher, PRIVATE);
+      d[ADD_SINK](watcher);
       d.get();
 
       a.set(2);
@@ -913,12 +913,12 @@ describe('Computed', () => {
       const state = new State(1);
       const watcher = makeMockWatcher();
       const computed = new Computed(() => state.get());
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
       computed.get();
 
       state.set(1);
       // The first evaluation is not propagated, the same value is not either
-      expect(watcher.notify).not.toHaveBeenCalled();
+      expect(watcher[NOTIFY]).not.toHaveBeenCalled();
     });
 
     it('respects a custom equals function', () => {
@@ -927,10 +927,10 @@ describe('Computed', () => {
       const watcher = makeMockWatcher();
       const computed = new Computed(() => state.get(), { equals });
       computed.get();
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
 
       state.set({ value: 1 });
-      expect(watcher.notify).toHaveBeenCalledTimes(1);
+      expect(watcher[NOTIFY]).toHaveBeenCalledTimes(1);
     });
 
     it('rethrows the error thrown by equals', () => {
@@ -938,7 +938,7 @@ describe('Computed', () => {
       const equals = vi.fn(() => { throw new Error('equals exploded'); });
       const computed = new Computed(() => state.get(), { equals });
       const watcher = makeMockWatcher();
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
 
       computed.get(); // first eval caches #value without calling equals (no old value)
       state.set(2); // triggers re-eval → equals throws
@@ -953,34 +953,28 @@ describe('Computed', () => {
     });
   });
 
-  describe('setState() / getState()', () => {
-    it('rejects calls with wrong symbol', () => {
-      const computed = new Computed(() => 1);
-      expect(() => computed.getState(Symbol('x'))).toThrow();
-      expect(() => computed.setState(CLEAN, Symbol('x'))).toThrow();
-    });
-
+  describe('SET_STATE / GET_STATE', () => {
     it('allows valid transitions: dirty → computing', () => {
       const computed = new Computed(() => 1);
-      computed.setState(COMPUTING, PRIVATE);
-      expect(computed.getState(PRIVATE)).toBe(COMPUTING);
+      computed[SET_STATE](COMPUTING);
+      expect(computed[GET_STATE]()).toBe(COMPUTING);
     });
 
     it('allows checked → clean', () => {
       const computed = new Computed(() => 1);
       // Force to checked state via addSink path (simulated)
-      computed.setState(COMPUTING, PRIVATE);
-      computed.setState(CLEAN, PRIVATE);    // computing → clean
-      computed.setState(CHECKED, PRIVATE);  // clean → checked
-      computed.setState(CLEAN, PRIVATE);    // checked → clean
-      expect(computed.getState(PRIVATE)).toBe(CLEAN);
+      computed[SET_STATE](COMPUTING);
+      computed[SET_STATE](CLEAN);    // computing → clean
+      computed[SET_STATE](CHECKED);  // clean → checked
+      computed[SET_STATE](CLEAN);    // checked → clean
+      expect(computed[GET_STATE]()).toBe(CLEAN);
     });
 
     it('should log extra info is state transition is invalid', () => {
       setDevMode(true);
       const spy = vi.spyOn(console, 'warn');
       const computed = new Computed(() => 1);
-      computed.setState(CLEAN, PRIVATE)
+      computed[SET_STATE](CLEAN)
       expect(spy).toHaveBeenCalledTimes(2);
       expect(spy).toHaveBeenNthCalledWith(1, 'Invalid state transition from dirty to clean in Computed Signal')
       setDevMode(false);
@@ -1001,13 +995,13 @@ describe('Computed', () => {
       b.set(2);
       expect(outer.get()).toBe(4);
       const computing = new Computed(() => 1);
-      computing.setState(COMPUTING, PRIVATE);
-      computing.setState(DIRTY, PRIVATE);
-      computing.setState(CHECKED, PRIVATE);
-      computing.setState(CHECKED, PRIVATE);
+      computing[SET_STATE](COMPUTING);
+      computing[SET_STATE](DIRTY);
+      computing[SET_STATE](CHECKED);
+      computing[SET_STATE](CHECKED);
 
       expect(spy).not.toHaveBeenCalled();
-      expect(computing.getState(PRIVATE)).toBe(COMPUTING);
+      expect(computing[GET_STATE]()).toBe(COMPUTING);
       watcher.unwatch(outer);
       setDevMode(false);
     });
@@ -1016,34 +1010,27 @@ describe('Computed', () => {
       setDevMode(false);
       const spy = vi.spyOn(console, 'warn');
       const computed = new Computed(() => 1);
-      computed.setState(CLEAN, PRIVATE);
-      expect(computed.getState(PRIVATE)).toBe(DIRTY);
+      computed[SET_STATE](CLEAN);
+      expect(computed[GET_STATE]()).toBe(DIRTY);
       expect(spy).not.toHaveBeenCalled();
       spy.mockRestore();
     });
   });
 
-  describe('addSink() / removeSink()', () => {
-    it('rejects calls with wrong symbol', () => {
-      const computed = new Computed(() => 1);
-      const watcher = makeMockWatcher();
-      expect(() => computed.addSink(watcher, Symbol('x'))).toThrow();
-      expect(() => computed.removeSink(watcher, Symbol('x'))).toThrow();
-    });
-
+  describe('ADD_SINK / REMOVE_SINK', () => {
     it('adds a sink', () => {
       const computed = new Computed(() => 1);
       const watcher = makeMockWatcher();
-      computed.addSink(watcher, PRIVATE);
-      expect(computed.getSinks(PRIVATE)).toContain(watcher);
+      computed[ADD_SINK](watcher);
+      expect(computed[GET_SINKS]()).toContain(watcher);
     });
 
     it('removes a sink', () => {
       const computed = new Computed(() => 1);
       const watcher = makeMockWatcher();
-      computed.addSink(watcher, PRIVATE);
-      computed.removeSink(watcher, PRIVATE);
-      expect(computed.getSinks(PRIVATE)).not.toContain(watcher);
+      computed[ADD_SINK](watcher);
+      computed[REMOVE_SINK](watcher);
+      expect(computed[GET_SINKS]()).not.toContain(watcher);
     });
 
     it('propagates addSink to sources when first sink is added', () => {
@@ -1051,19 +1038,19 @@ describe('Computed', () => {
       const computed = new Computed(() => state.get());
       computed.get(); // builds sources
       const watcher = makeMockWatcher();
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
       // s should now have c as a sink
-      expect(state.getSinks(PRIVATE)).toContain(computed);
+      expect(state[GET_SINKS]()).toContain(computed);
     });
 
     it('removes itself from sources sinks when last sink is removed', () => {
       const state = new State(1);
       const computed = new Computed(() => state.get());
       const watcher = makeMockWatcher();
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
       computed.get(); // build sources
-      computed.removeSink(watcher, PRIVATE);
-      expect(state.getSinks(PRIVATE)).not.toContain(computed);
+      computed[REMOVE_SINK](watcher);
+      expect(state[GET_SINKS]()).not.toContain(computed);
     });
 
     it('notifies a Watcher that watched it while stale when a source changes again, once', () => {
@@ -1116,11 +1103,11 @@ describe('Computed', () => {
       const computed = new Computed(() => state.get());
       const first = makeMockWatcher();
       const second = makeMockWatcher();
-      computed.addSink(first, PRIVATE);
-      computed.addSink(second, PRIVATE);
+      computed[ADD_SINK](first);
+      computed[ADD_SINK](second);
       computed.get();
-      computed.removeSink(first, PRIVATE);
-      expect(state.getSinks(PRIVATE)).toContain(computed);
+      computed[REMOVE_SINK](first);
+      expect(state[GET_SINKS]()).toContain(computed);
     });
 
     it('changes nothing for a node that is not a sink, its sources unwatched once', () => {
@@ -1128,47 +1115,41 @@ describe('Computed', () => {
       const state = new State(1, { unwatched });
       const computed = new Computed(() => state.get());
       const watcher = makeMockWatcher();
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
       computed.get();
-      computed.removeSink(watcher, PRIVATE);
-      computed.removeSink(watcher, PRIVATE);
+      computed[REMOVE_SINK](watcher);
+      computed[REMOVE_SINK](watcher);
       expect(unwatched).toHaveBeenCalledOnce();
     });
   });
 
-  describe('addSource()', () => {
-    it('rejects calls with wrong symbol', () => {
-      const computed = new Computed(() => 1);
-      const state = new State(1);
-      expect(() => computed.addSource(state, Symbol('x'))).toThrow();
-    });
-
+  describe('ADD_SOURCE', () => {
     it('registers the source', () => {
       const computed = new Computed(() => 1);
       const state = new State(1);
-      computed.addSource(state, PRIVATE);
-      expect(computed.getSources(PRIVATE)).toContain(state);
+      computed[ADD_SOURCE](state);
+      expect(computed[GET_SOURCES]()).toContain(state);
     });
 
     it('adds itself as a sink of the source only while it has sinks', () => {
       const computed = new Computed(() => 1);
       const state = new State(1);
-      computed.addSource(state, PRIVATE);
-      expect(state.getSinks(PRIVATE)).toEqual([]);
+      computed[ADD_SOURCE](state);
+      expect(state[GET_SINKS]()).toEqual([]);
 
       const other = new State(2);
-      computed.addSink(makeMockWatcher(), PRIVATE);
-      computed.addSource(other, PRIVATE);
-      expect(state.getSinks(PRIVATE)).toEqual([computed]);
-      expect(other.getSinks(PRIVATE)).toEqual([computed]);
+      computed[ADD_SINK](makeMockWatcher());
+      computed[ADD_SOURCE](other);
+      expect(state[GET_SINKS]()).toEqual([computed]);
+      expect(other[GET_SINKS]()).toEqual([computed]);
     });
 
     it('registers a source read twice once', () => {
       const computed = new Computed(() => 1);
       const state = new State(1);
-      computed.addSource(state, PRIVATE);
-      computed.addSource(state, PRIVATE);
-      expect(computed.getSources(PRIVATE)).toEqual([state]);
+      computed[ADD_SOURCE](state);
+      computed[ADD_SOURCE](state);
+      expect(computed[GET_SOURCES]()).toEqual([state]);
     });
   });
 
@@ -1180,7 +1161,7 @@ describe('Computed', () => {
 
       expect(computed.get()).toBe(2);
       expect(watched).not.toHaveBeenCalled();
-      expect(state.getSinks(PRIVATE)).toEqual([]);
+      expect(state[GET_SINKS]()).toEqual([]);
     });
 
     it('keeps its sources watched across its evaluations, while it is watched', () => {
@@ -1217,8 +1198,8 @@ describe('Computed', () => {
       useOther.set(true);
       expect(computed.get()).toBe('other');
       expect(unwatched).toHaveBeenCalledOnce();
-      expect(first.getSinks(PRIVATE)).toEqual([]);
-      expect(other.getSinks(PRIVATE)).toEqual([computed]);
+      expect(first[GET_SINKS]()).toEqual([]);
+      expect(other[GET_SINKS]()).toEqual([computed]);
     });
 
     it('unwatches the sources it did not read again when it stops being watched during its evaluation', () => {
@@ -1241,9 +1222,9 @@ describe('Computed', () => {
 
       stop.set(true);
       computed.get();
-      expect(before.getSinks(PRIVATE)).toEqual([]);
-      expect(stop.getSinks(PRIVATE)).toEqual([]);
-      expect(after.getSinks(PRIVATE)).toEqual([]);
+      expect(before[GET_SINKS]()).toEqual([]);
+      expect(stop[GET_SINKS]()).toEqual([]);
+      expect(after[GET_SINKS]()).toEqual([]);
       expect(unwatched).toHaveBeenCalledOnce();
     });
 
@@ -1267,9 +1248,9 @@ describe('Computed', () => {
 
       stop.set(true);
       computed.get();
-      expect(computed.getSinks(PRIVATE)).toEqual([]);
-      expect(before.getSinks(PRIVATE)).toEqual([]);
-      expect(after.getSinks(PRIVATE)).toEqual([]);
+      expect(computed[GET_SINKS]()).toEqual([]);
+      expect(before[GET_SINKS]()).toEqual([]);
+      expect(after[GET_SINKS]()).toEqual([]);
       expect(unwatchedBefore).toHaveBeenCalledOnce();
       expect(unwatchedAfter).toHaveBeenCalledOnce();
     });
@@ -1281,16 +1262,16 @@ describe('Computed', () => {
       computed.get();
       const watcher = new Watcher(() => undefined);
       const other = new Computed(() => 0);
-      other.removeSink = removeSink;
+      other[REMOVE_SINK] = removeSink;
       const outer = new Computed(() => {
         watcher.watch(outer);
         return computed.get();
       });
-      outer.addSource(other, PRIVATE);
+      outer[ADD_SOURCE](other);
 
       expect(outer.get()).toBe(1);
       expect(removeSink).not.toHaveBeenCalled();
-      expect(state.getSinks(PRIVATE)).toEqual([computed]);
+      expect(state[GET_SINKS]()).toEqual([computed]);
     });
 
     it('evaluates again, once watched, when a State changed since it was evaluated without sinks', () => {
@@ -1320,7 +1301,7 @@ describe('Computed', () => {
       outer.get();
 
       watcher.watch(outer);
-      expect(outer.getState(PRIVATE)).toBe(CHECKED);
+      expect(outer[GET_STATE]()).toBe(CHECKED);
       expect(watcher.getPending()).toEqual([outer]);
       expect(outer.get()).toBe('a');
       expect(outerCallback).toHaveBeenCalledOnce();
@@ -1360,7 +1341,7 @@ describe('Computed', () => {
       inner.get();
 
       watcher.watch(computed);
-      expect(computed.getState(PRIVATE)).toBe(DIRTY);
+      expect(computed[GET_STATE]()).toBe(DIRTY);
       expect(computed.get()).toBe(2);
     });
 
@@ -1418,7 +1399,7 @@ describe('Computed', () => {
       watcher.unwatch(label);
 
       expect(label.get()).toBe(true);
-      expect(label.getState(PRIVATE)).toBe(CLEAN);
+      expect(label[GET_STATE]()).toBe(CLEAN);
       expect(callback).toHaveBeenCalledOnce();
 
       since.set(-1);
@@ -1439,7 +1420,7 @@ describe('Computed', () => {
         const watcher = new Watcher(() => undefined);
         watcher.watch(outer);
         watcher.unwatch(outer);
-        expect(outer.getState(PRIVATE)).toBe(CHECKED);
+        expect(outer[GET_STATE]()).toBe(CHECKED);
         // Evaluated since, with no State changed: it does not tell its value is another
         inner.get();
       };
@@ -1468,7 +1449,7 @@ describe('Computed', () => {
 
       const notify = vi.fn();
       new Watcher(notify).watch(label);
-      expect(label.getState(PRIVATE)).toBe(CHECKED);
+      expect(label[GET_STATE]()).toBe(CHECKED);
 
       price.set(5);
       expect(notify).toHaveBeenCalledOnce();
@@ -1520,9 +1501,9 @@ describe('Computed', () => {
       state.set(2);
       const outer = new Computed<unknown>(() => inner.get());
 
-      inner.addSink(outer, PRIVATE);
-      expect(inner.getState(PRIVATE)).toBe(DIRTY);
-      expect(outer.getState(PRIVATE)).toBe(DIRTY);
+      inner[ADD_SINK](outer);
+      expect(inner[GET_STATE]()).toBe(DIRTY);
+      expect(outer[GET_STATE]()).toBe(DIRTY);
     });
 
     it('keeps its value, once watched, when no State changed since it was evaluated without sinks', () => {
@@ -1545,7 +1526,7 @@ describe('Computed', () => {
       new Watcher(notify).watch(outer);
 
       expect(outer.get()).toBe(20);
-      expect(inner.getSinks(PRIVATE)).toEqual([outer]);
+      expect(inner[GET_SINKS]()).toEqual([outer]);
 
       state.set(2);
       expect(notify).toHaveBeenCalledOnce();
@@ -1559,7 +1540,7 @@ describe('Computed', () => {
     /** Reads States by the letters of their names. */
     const read = (names: string) => [...names].forEach(name => states[name as keyof typeof states].get());
     /** The names of the sources of a node. */
-    const sourcesOf = (computed: Computed) => computed.getSources(PRIVATE).map(source => Object.entries(states).find(([, state]) => state === source)?.[0]).join('');
+    const sourcesOf = (computed: Computed) => computed[GET_SOURCES]().map(source => Object.entries(states).find(([, state]) => state === source)?.[0]).join('');
 
     it.each([
       ['abcd', 'abcd', 'abcd'],
@@ -1589,9 +1570,9 @@ describe('Computed', () => {
       computed.get();
 
       expect(sourcesOf(computed)).toBe(expected);
-      expect(Object.entries(states).filter(([, state]) => state.hasSinks(PRIVATE)).map(([name]) => name).join('')).toBe([...expected].sort().join(''));
+      expect(Object.entries(states).filter(([, state]) => state[HAS_SINKS]()).map(([name]) => name).join('')).toBe([...expected].sort().join(''));
       watcher.unwatch(computed);
-      expect(Object.values(states).some(state => state.hasSinks(PRIVATE))).toBe(false);
+      expect(Object.values(states).some(state => state[HAS_SINKS]())).toBe(false);
     });
 
     it('makes no other list when it reads the same ones in the same order', () => {
@@ -1616,7 +1597,7 @@ describe('Computed', () => {
       const trigger = new State(1);
       const seen = new Array<string>();
       const computed: Computed<number> = new Computed(() => {
-        seen.push(`${computed.hasSources(PRIVATE)}`);
+        seen.push(`${computed[HAS_SOURCES]()}`);
         read('ab');
         seen.push(sourcesOf(computed));
         read('c');
@@ -1628,7 +1609,7 @@ describe('Computed', () => {
       computed.get();
 
       expect(seen).toEqual(['false', 'ab', 'false', 'ab']);
-      expect(computed.getSources(PRIVATE)).toEqual([states.a, states.b, states.c, trigger]);
+      expect(computed[GET_SOURCES]()).toEqual([states.a, states.b, states.c, trigger]);
     });
 
     it('leaves its only source when its callback unwatches it before reading it again', () => {
@@ -1648,7 +1629,7 @@ describe('Computed', () => {
 
       expect(computed.get()).toBe(2);
       expect(unwatched).toHaveBeenCalledOnce();
-      expect(state.hasSinks(PRIVATE)).toBe(false);
+      expect(state[HAS_SINKS]()).toBe(false);
     });
 
     it('is a sink of every source when its callback watches it halfway through the evaluation', () => {
@@ -1668,7 +1649,7 @@ describe('Computed', () => {
       trigger.set(2);
       computed.get();
 
-      expect([trigger, states.a, states.b, states.c].map(state => state.getSinks(PRIVATE))).toEqual([[computed], [computed], [computed], [computed]]);
+      expect([trigger, states.a, states.b, states.c].map(state => state[GET_SINKS]())).toEqual([[computed], [computed], [computed], [computed]]);
       states.c.set(untrack(() => states.c.get()) + 1);
       expect(notify).toHaveBeenCalledOnce();
       watcher.unwatch(computed);
@@ -1695,41 +1676,29 @@ describe('Computed', () => {
       computed.get();
 
       expect(unwatched).not.toHaveBeenCalled();
-      expect(second.getSinks(PRIVATE)).toEqual([computed]);
+      expect(second[GET_SINKS]()).toEqual([computed]);
     });
   });
 
-  describe('getSinks() / getSources()', () => {
-    it('reject calls with wrong symbol', () => {
-      const computed = new Computed(() => 1);
-      expect(() => computed.getSinks(Symbol('x'))).toThrow();
-      expect(() => computed.getSources(Symbol('x'))).toThrow();
-    });
-
+  describe('GET_SINKS / GET_SOURCES', () => {
     it('return snapshots, not live references', () => {
       const computed = new Computed(() => 1);
-      const sinkSnapshot = computed.getSinks(PRIVATE);
-      computed.addSink(makeMockWatcher(), PRIVATE);
+      const sinkSnapshot = computed[GET_SINKS]();
+      computed[ADD_SINK](makeMockWatcher());
       expect(sinkSnapshot).toHaveLength(0);
     });
   });
 
-  describe('hasSinks() / hasSources()', () => {
-    it('reject calls with wrong symbol', () => {
-      const computed = new Computed(() => 1);
-      expect(() => computed.hasSinks(Symbol('x'))).toThrow();
-      expect(() => computed.hasSources(Symbol('x'))).toThrow();
-    });
-
+  describe('HAS_SINKS / HAS_SOURCES', () => {
     it('tell whether the sets hold anything', () => {
       const state = new State(1);
       const computed = new Computed(() => state.get());
-      expect(computed.hasSources(PRIVATE)).toBe(false);
-      expect(computed.hasSinks(PRIVATE)).toBe(false);
+      expect(computed[HAS_SOURCES]()).toBe(false);
+      expect(computed[HAS_SINKS]()).toBe(false);
       computed.get();
-      computed.addSink(makeMockWatcher(), PRIVATE);
-      expect(computed.hasSources(PRIVATE)).toBe(true);
-      expect(computed.hasSinks(PRIVATE)).toBe(true);
+      computed[ADD_SINK](makeMockWatcher());
+      expect(computed[HAS_SOURCES]()).toBe(true);
+      expect(computed[HAS_SINKS]()).toBe(true);
     });
   });
 
@@ -1741,7 +1710,7 @@ describe('Computed', () => {
 
       const computed = new Computed(() => flag.get() ? a.get() : b.get());
       const watcher = makeMockWatcher();
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
 
       computed.get(); // reads flag + a
 
@@ -1750,8 +1719,8 @@ describe('Computed', () => {
       computed.get();
 
       // a should no longer be a source of c
-      expect(computed.getSources(PRIVATE)).not.toContain(a);
-      expect(computed.getSources(PRIVATE)).toContain(b);
+      expect(computed[GET_SOURCES]()).not.toContain(a);
+      expect(computed[GET_SOURCES]()).toContain(b);
     });
   });
 
@@ -1805,7 +1774,7 @@ describe('Computed', () => {
       flag.set(false);
       expect(() => computed.get()).toThrow('unwatched');
       expect(computed.get()).toBe(0);
-      expect(source.hasSinks(PRIVATE)).toBe(false);
+      expect(source[HAS_SINKS]()).toBe(false);
       flag.set(true);
       expect(computed.get()).toBe(1);
     });
@@ -1814,23 +1783,23 @@ describe('Computed', () => {
       const state = new State(1);
       const computed = new Computed(() => state.get());
       const watcher = makeMockWatcher();
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
       computed.get();
 
       state.set(2);
-      expect(watcher.notify).toHaveBeenCalledWith(PRIVATE);
+      expect(watcher[NOTIFY]).toHaveBeenCalledWith();
     });
 
     it('does not notify Watcher sinks again when recalculating a changed value', () => {
       const state = new State(1);
       const computed = new Computed(() => state.get());
       const watcher = makeMockWatcher();
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
       computed.get();
 
       state.set(2); // notifies the Watcher once, as the Signal leaves ~clean~
       expect(computed.get()).toBe(2);
-      expect(watcher.notify).toHaveBeenCalledTimes(1);
+      expect(watcher[NOTIFY]).toHaveBeenCalledTimes(1);
     });
 
     it('does not notify Watcher sinks when value is unchanged', () => {
@@ -1838,10 +1807,10 @@ describe('Computed', () => {
       const computed = new Computed(() => Math.sign(state.get())); // always 1 for positive
       const watcher = makeMockWatcher();
       computed.get();
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
 
       state.set(5); // sign still 1
-      expect(watcher.notify).toHaveBeenCalledTimes(1);
+      expect(watcher[NOTIFY]).toHaveBeenCalledTimes(1);
     });
 
     it('marks nested Computed sinks as dirty when value changes', () => {
@@ -1853,11 +1822,41 @@ describe('Computed', () => {
         return innerValue + 1
       });
       const watcher = makeMockWatcher();
-      outer.addSink(watcher, PRIVATE);
+      outer[ADD_SINK](watcher);
       outer.get();
 
       state.set(2);
-      expect(inner.getState(PRIVATE)).toBe(DIRTY);
+      expect(inner[GET_STATE]()).toBe(DIRTY);
+    });
+  });
+
+  describe('subclasses', () => {
+    it('calls none of the methods a subclass declares with the names of the internal ones', () => {
+      const own = vi.fn();
+      class Loader extends Computed<number> {
+        public getSources = own;
+        public hasSources = own;
+        public getSinks = own;
+        public hasSinks = own;
+        public addSource = own;
+        public getState = own;
+        public setState = own;
+        public addSink = own;
+        public removeSink = own;
+      }
+      const state = new State(1);
+      const loader = new Loader(() => state.get() * 2);
+      const total = new Computed(() => loader.get() + 1);
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(total);
+      expect(total.get()).toBe(3);
+
+      state.set(2);
+
+      expect(total.get()).toBe(5);
+      watcher.unwatch(total);
+      expect(loader[HAS_SINKS]()).toBe(false);
+      expect(own).not.toHaveBeenCalled();
     });
   });
 
@@ -1887,14 +1886,14 @@ describe('Computed', () => {
         return bValue + 10;
       });
       const watcher = makeMockWatcher();
-      computed2.addSink(watcher, PRIVATE);
+      computed2[ADD_SINK](watcher);
       computed2.get();
 
       state.set(5); // b re-evaluates to 1 (same) → c should stay clean, w NOT notified
-      expect(computed2.getState(PRIVATE)).toBe(CHECKED); // lazy: non ancora rivalutato
+      expect(computed2[GET_STATE]()).toBe(CHECKED); // lazy: non ancora rivalutato
 
       computed2.get();
-      expect(computed2.getState(PRIVATE)).toBe(CLEAN);
+      expect(computed2[GET_STATE]()).toBe(CLEAN);
       expect(computed2.get()).toBe(11);
     });
 
@@ -1914,7 +1913,7 @@ describe('Computed', () => {
       });
 
       const watcher = makeMockWatcher();
-      top.addSink(watcher, PRIVATE);
+      top[ADD_SINK](watcher);
       top.get(); // build the graph, all nodes clean
 
       // Change both sources:
@@ -1928,10 +1927,10 @@ describe('Computed', () => {
       // propagateClean fires but top still has right as dirty → stays checked
       left.get();
 
-      expect(left.getState(PRIVATE)).toBe(CLEAN);
-      expect(right.getState(PRIVATE)).toBe(DIRTY);
+      expect(left[GET_STATE]()).toBe(CLEAN);
+      expect(right[GET_STATE]()).toBe(DIRTY);
       // top is checked but NOT promoted to clean because right is still dirty
-      expect(top.getState(PRIVATE)).toBe(CHECKED);
+      expect(top[GET_STATE]()).toBe(CHECKED);
     });
 
 
@@ -1961,12 +1960,12 @@ describe('Computed', () => {
       const computed = new Computed(() => state.get());
       const watcher = makeMockWatcher();
 
-      computed.addSink(watcher, PRIVATE);
+      computed[ADD_SINK](watcher);
       computed.get(); // initialise → clean
 
       state.set(2);
 
-      expect(computed.getState(PRIVATE)).toBe(DIRTY);
+      expect(computed[GET_STATE]()).toBe(DIRTY);
     });
 
     it('indirect Computed sink (sink of sink) becomes ~checked~ after set(), not ~dirty~', () => {
@@ -1975,13 +1974,13 @@ describe('Computed', () => {
       const indirect = new Computed(() => direct.get());
       const watcher = makeMockWatcher();
 
-      indirect.addSink(watcher, PRIVATE);
+      indirect[ADD_SINK](watcher);
       indirect.get(); // builds graph → both clean
 
       state.set(2);
 
-      expect(direct.getState(PRIVATE)).toBe(DIRTY);
-      expect(indirect.getState(PRIVATE)).toBe(CHECKED); // NOT dirty
+      expect(direct[GET_STATE]()).toBe(DIRTY);
+      expect(indirect[GET_STATE]()).toBe(CHECKED); // NOT dirty
     });
 
 
@@ -1997,14 +1996,14 @@ describe('Computed', () => {
 
       const watcher = makeMockWatcher();
 
-      top.addSink(watcher, PRIVATE);
+      top[ADD_SINK](watcher);
       top.get(); // builds the full graph
 
       state.set(2);
 
-      expect(left.getState(PRIVATE)).toBe(DIRTY);
-      expect(right.getState(PRIVATE)).toBe(DIRTY);
-      expect(top.getState(PRIVATE)).toBe(CHECKED); // indirect → checked, not dirty
+      expect(left[GET_STATE]()).toBe(DIRTY);
+      expect(right[GET_STATE]()).toBe(DIRTY);
+      expect(top[GET_STATE]()).toBe(CHECKED); // indirect → checked, not dirty
     });
 
     it('diamond graph: all nodes are ~clean~ after top.get()', () => {
@@ -2017,14 +2016,14 @@ describe('Computed', () => {
         return leftValue + rightValue;
       });
 
-      top.addSink(makeMockWatcher(), PRIVATE);
+      top[ADD_SINK](makeMockWatcher());
       top.get();
       state.set(2);
       top.get(); // triggers full re-evaluation
 
-      expect(left.getState(PRIVATE)).toBe(CLEAN);
-      expect(right.getState(PRIVATE)).toBe(CLEAN);
-      expect(top.getState(PRIVATE)).toBe(CLEAN);
+      expect(left[GET_STATE]()).toBe(CLEAN);
+      expect(right[GET_STATE]()).toBe(CLEAN);
+      expect(top[GET_STATE]()).toBe(CLEAN);
     });
 
     it('diamond graph: each node is evaluated exactly once after a single set()', () => {
@@ -2041,7 +2040,7 @@ describe('Computed', () => {
       const right = new Computed(rightCb);
       const top = new Computed(topCb);
 
-      top.addSink(makeMockWatcher(), PRIVATE);
+      top[ADD_SINK](makeMockWatcher());
       top.get(); // first evaluation
 
       state.set(2);
@@ -2065,22 +2064,22 @@ describe('Computed', () => {
         }
       });
       const watcher = makeMockWatcher();
-      sink.addSink(watcher, PRIVATE);
+      sink[ADD_SINK](watcher);
       sink.get();
 
       items.set([1, 2, 3, 4, 5]);
       sink.get();
       // The write of its own run does not run it again
       expect(seen).toEqual([0, 5]);
-      expect(sink.getState(PRIVATE)).toBe(CLEAN);
+      expect(sink[GET_STATE]()).toBe(CLEAN);
 
-      vi.mocked(watcher.notify).mockClear();
+      vi.mocked(watcher[NOTIFY]).mockClear();
       items.set([1, 2, 3, 4, 5, 6]);
-      expect(watcher.notify).toHaveBeenCalled();
+      expect(watcher[NOTIFY]).toHaveBeenCalled();
       sink.get();
-      vi.mocked(watcher.notify).mockClear();
+      vi.mocked(watcher[NOTIFY]).mockClear();
       items.set([1]);
-      expect(watcher.notify).toHaveBeenCalled();
+      expect(watcher[NOTIFY]).toHaveBeenCalled();
       sink.get();
       expect(seen).toEqual([0, 5, 6, 1]);
     });
@@ -2099,13 +2098,13 @@ describe('Computed', () => {
         }
       });
       const watcher = makeMockWatcher();
-      sink.addSink(watcher, PRIVATE);
+      sink[ADD_SINK](watcher);
       sink.get();
 
       for (const value of [15, 5, 20, 6]) {
-        vi.mocked(watcher.notify).mockClear();
+        vi.mocked(watcher[NOTIFY]).mockClear();
         page.set(value);
-        expect(watcher.notify).toHaveBeenCalled();
+        expect(watcher[NOTIFY]).toHaveBeenCalled();
         sink.get();
       }
 
@@ -2125,14 +2124,14 @@ describe('Computed', () => {
         }
       });
       const watcher = makeMockWatcher();
-      sink.addSink(watcher, PRIVATE);
+      sink[ADD_SINK](watcher);
       sink.get();
       page.set(15);
       sink.get();
 
-      vi.mocked(watcher.notify).mockClear();
+      vi.mocked(watcher[NOTIFY]).mockClear();
       page.set(5);
-      expect(watcher.notify).toHaveBeenCalledOnce();
+      expect(watcher[NOTIFY]).toHaveBeenCalledOnce();
       expect(sink.get()).toBe(5);
     });
 
@@ -2148,7 +2147,7 @@ describe('Computed', () => {
         }
       });
       const sink = new Computed(callback);
-      sink.addSink(makeMockWatcher(), PRIVATE);
+      sink[ADD_SINK](makeMockWatcher());
       sink.get();
 
       for (let run = 2; run < 5; run++) {
@@ -2170,7 +2169,7 @@ describe('Computed', () => {
         const value = untrack(() => store.get());
         store.set({ ...value, visits: value.visits + 1 });
       });
-      sink.addSink(makeMockWatcher(), PRIVATE);
+      sink[ADD_SINK](makeMockWatcher());
       sink.get();
 
       store.set({ ...store.get() });
@@ -2189,10 +2188,10 @@ describe('Computed', () => {
       const sink: Computed<void> = new Computed(() => {
         if (name.get() === 'b') {
           user.set(null);
-          sink.removeSink(watcher, PRIVATE);
+          sink[REMOVE_SINK](watcher);
         }
       });
-      sink.addSink(watcher, PRIVATE);
+      sink[ADD_SINK](watcher);
       sink.get();
 
       user.set({ name: 'b' });
@@ -2211,7 +2210,7 @@ describe('Computed', () => {
         }
         return value;
       });
-      sink.addSink(makeMockWatcher(), PRIVATE);
+      sink[ADD_SINK](makeMockWatcher());
       sink.get();
 
       typed.set(15);
@@ -2239,8 +2238,8 @@ describe('Computed', () => {
         return tick.get() ? inner.get() : 0;
       });
       const watcher = makeMockWatcher();
-      outer.addSink(watcher, PRIVATE);
-      inner.addSink(makeMockWatcher(), PRIVATE);
+      outer[ADD_SINK](watcher);
+      inner[ADD_SINK](makeMockWatcher());
       outer.get();
       inner.get();
 
@@ -2248,13 +2247,13 @@ describe('Computed', () => {
       tick.set(1);
       outer.get();
 
-      vi.mocked(watcher.notify).mockClear();
+      vi.mocked(watcher[NOTIFY]).mockClear();
       items.set([1]);
-      expect(watcher.notify).toHaveBeenCalled();
+      expect(watcher[NOTIFY]).toHaveBeenCalled();
       expect(outer.get()).toBe(1);
-      vi.mocked(watcher.notify).mockClear();
+      vi.mocked(watcher[NOTIFY]).mockClear();
       items.set([1, 2]);
-      expect(watcher.notify).toHaveBeenCalled();
+      expect(watcher[NOTIFY]).toHaveBeenCalled();
       expect(outer.get()).toBe(2);
     });
 
@@ -2263,12 +2262,12 @@ describe('Computed', () => {
       const middle = new Computed(() => state.get());
       const watcher = makeMockWatcher();
 
-      middle.addSink(watcher, PRIVATE);
+      middle[ADD_SINK](watcher);
       middle.get();
 
       state.set(2);
 
-      expect(watcher.notify).toHaveBeenCalledWith(PRIVATE);
+      expect(watcher[NOTIFY]).toHaveBeenCalledWith();
     });
 
     it('checked node that re-evaluates to same value becomes ~clean~ without notifying Watcher', () => {
@@ -2282,14 +2281,14 @@ describe('Computed', () => {
       const watcher = makeMockWatcher();
 
       top.get();
-      top.addSink(watcher, PRIVATE);
+      top[ADD_SINK](watcher);
 
       state.set(5); // middle still returns 1 → top should NOT be notified
-      expect(top.getState(PRIVATE)).toBe(CHECKED);
+      expect(top[GET_STATE]()).toBe(CHECKED);
 
       top.get();
-      expect(watcher.notify).toHaveBeenCalledTimes(1);
-      expect(top.getState(PRIVATE)).toBe(CLEAN);
+      expect(watcher[NOTIFY]).toHaveBeenCalledTimes(1);
+      expect(top[GET_STATE]()).toBe(CLEAN);
     });
 
     it('three-level chain propagates dirty/checked correctly', () => {
@@ -2301,14 +2300,14 @@ describe('Computed', () => {
       });
       const watcher = makeMockWatcher();
 
-      c.addSink(watcher, PRIVATE);
+      c[ADD_SINK](watcher);
       c.get();
 
       a.set(2);
 
-      expect(b.getState(PRIVATE)).toBe(DIRTY);
-      expect(c.getState(PRIVATE)).toBe(CHECKED);
-      expect(watcher.notify).toHaveBeenCalledWith(PRIVATE);
+      expect(b[GET_STATE]()).toBe(DIRTY);
+      expect(c[GET_STATE]()).toBe(CHECKED);
+      expect(watcher[NOTIFY]).toHaveBeenCalledWith();
     });
   });
 });

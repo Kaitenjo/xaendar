@@ -7,7 +7,7 @@ import { SignalOptions } from '../../types/signal-options.type';
 import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { forEachSettled } from '../../utils/for-each-settled/for-each-settled';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
-import { PRIVATE, assertPrivateContext } from '../../utils/private-symbol/private-symbol';
+import { ADD_SINK, ADD_SOURCE, CHANGED_SINCE, GET_SINKS, GET_SOURCES, GET_STATE, HAS_SINKS, HAS_SOURCES, NOTIFY, REMOVE_SINK, SET_STATE } from '../../utils/internal-methods/internal-methods';
 import { walk } from '../../utils/walk/walk';
 import { State } from '../state/state';
 import { Watcher } from '../watcher/watcher';
@@ -72,28 +72,24 @@ export class Computed<T = any> {
   /**
  * Returns a snapshot of the current sources set for introspection.
  *
- * @param symbol - Private access symbol; rejects calls from outside the library.
  * @returns An array of `State` and `Computed` instances that this Signal depends on.
  * @internal
  */
-  public getSources(symbol: symbol): (State<unknown> | Computed<unknown>)[] {
-    assertPrivateContext(symbol);
+  public [GET_SOURCES](): (State<unknown> | Computed<unknown>)[] {
     Computed.#keepSourcesRead(this);
     return smallSetToArray(this.#sources);
   }
   /**
-   * Tells whether the sources set holds any Signal, without copying it as {@link getSources} does.
+   * Tells whether the sources set holds any Signal, without copying it as {@link GET_SOURCES} does.
    *
    * N.B. Deliberate: `Signal.subtle.hasSources` runs for every binding of a template, to drop the ones reading no
    * Signal, so it reads the size of the set instead of building an array only to test its length. Do not go back to
-   * `getSources(symbol).length`.
+   * `[GET_SOURCES]().length`.
    *
-   * @param symbol - Private access symbol; rejects calls from outside the library.
    * @returns `true` if at least one Signal is in the set.
    * @internal
    */
-  public hasSources(symbol: symbol): boolean {
-    assertPrivateContext(symbol);
+  public [HAS_SOURCES](): boolean {
     Computed.#keepSourcesRead(this);
     return smallSetSize(this.#sources) !== 0;
   }
@@ -114,26 +110,22 @@ export class Computed<T = any> {
   /**
    * Returns a snapshot of the current sinks set for introspection.
    *
-   * @param symbol - Private access symbol; rejects calls from outside the library.
    * @returns An array of `Computed` and `Watcher` instances that depend on this Signal.
    * @internal
    */
-  public getSinks(symbol: symbol): (Computed<unknown> | Watcher)[] {
-    assertPrivateContext(symbol);
+  public [GET_SINKS](): (Computed<unknown> | Watcher)[] {
     return smallSetToArray(this.#sinks);
   }
   /**
-   * Tells whether the sinks set holds any Signal or Watcher, without copying it as {@link getSinks} does.
+   * Tells whether the sinks set holds any Signal or Watcher, without copying it as {@link GET_SINKS} does.
    *
    * N.B. Deliberate: it reads the size of the set instead of building an array only to test its length, as
-   * `hasSources` does. Do not go back to `getSinks(symbol).length`.
+   * `HAS_SOURCES` does. Do not go back to `[GET_SINKS]().length`.
    *
-   * @param symbol - Private access symbol; rejects calls from outside the library.
    * @returns `true` if at least one sink is in the set.
    * @internal
    */
-  public hasSinks(symbol: symbol): boolean {
-    assertPrivateContext(symbol);
+  public [HAS_SINKS](): boolean {
     return smallSetSize(this.#sinks) !== 0;
   }
   /**
@@ -141,7 +133,7 @@ export class Computed<T = any> {
    * whenever the Signal is read while in a `~dirty~` or `~checked~` state.
    *
    * Called with `this` bound to the `Computed` instance itself so that
-   * internal methods (e.g. `addSource`) are accessible if needed.
+   * internal methods (e.g. `ADD_SOURCE`) are accessible if needed.
    * Any exception thrown by this function is caught, cached and rethrown by `get()`.
    *
    * A Signal given an `equals` holds it together with the function: the equality function used to determine whether a
@@ -229,7 +221,7 @@ export class Computed<T = any> {
       Recorded once the value is up to date: when an outer live Computed reads this one for the first time, this one
       becomes live with a fresh value, and its evaluation does not propagate to the outer one while it is computing
     */
-    GLOBAL_STATE.computing?.addSource(this, PRIVATE);
+    GLOBAL_STATE.computing?.[ADD_SOURCE](this);
 
     if (this.#flags & FAILED) {
       if (this.#flags & INCOMPLETE) {
@@ -360,11 +352,9 @@ export class Computed<T = any> {
    * live push-notification chain upward.
    *
    * @param source - The Signal read during evaluation.
-   * @param symbol - Private access symbol; rejects calls from outside the library.
    * @internal
    */
-  public addSource(source: State | Computed, symbol: symbol) {
-    assertPrivateContext(symbol);
+  public [ADD_SOURCE](source: State | Computed) {
     if (this.#flags & SAME_SOURCES) {
       const read = this.#flags >> READ_SHIFT;
       const sources = this.#sources;
@@ -391,7 +381,7 @@ export class Computed<T = any> {
 
     // A source read in the previous evaluation already has this Signal as a sink: adding it again changes nothing
     if (smallSetSize(this.#sinks)) {
-      source.addSink(this, PRIVATE);
+      source[ADD_SINK](this);
     }
   }
 
@@ -422,12 +412,10 @@ export class Computed<T = any> {
   /**
    * Returns the current evaluation state of this Signal.
    *
-   * @param symbol - Private access symbol; rejects calls from outside the library.
    * @internal
    * @see Signal algorithms — "Signal.Computed State machine"
    */
-  public getState(symbol: symbol): ComputedState {
-    assertPrivateContext(symbol);
+  public [GET_STATE](): ComputedState {
     return (this.#flags & STATE_BITS) as ComputedState;
   }
 
@@ -438,12 +426,10 @@ export class Computed<T = any> {
    * logged in dev mode: a build for production does not check it.
    *
    * @param newState - The target state.
-   * @param symbol - Private access symbol; rejects calls from outside the library.
    * @internal
    * @see Signal algorithms — "Signal.Computed State machine"
    */
-  public setState(newState: ComputedState, symbol: symbol): void {
-    assertPrivateContext(symbol);
+  public [SET_STATE](newState: ComputedState): void {
     const state = this.#flags & STATE_BITS;
 
     if (newState === CLEAN || newState === COMPUTING) {
@@ -510,11 +496,9 @@ export class Computed<T = any> {
    * sink, the next change of a source is told, as if this Signal left `~clean~` then (see {@link ARMED}).
    *
    * @param sink - The dependent node to register.
-   * @param symbol - Private access symbol; rejects calls from outside the library.
    * @internal
    */
-  public addSink(sink: Computed<unknown> | Watcher, symbol: symbol) {
-    assertPrivateContext(symbol);
+  public [ADD_SINK](sink: Computed<unknown> | Watcher) {
     if (smallSetSize(this.#sinks) === 0 && !(this.#flags & LINKING)) {
       // Without sinks it missed the changes of its sources: a State changed since its last evaluation may have made it
       // stale, ~checked~ already when its last sink left or not, which its sources tell once they are live too
@@ -542,7 +526,7 @@ export class Computed<T = any> {
       next changes, which stop here (a computed read, then written by the code its reader runs before being watched)
     */
     if (Computed.#isNotClean(this) && sink instanceof Computed && !Computed.#isNotClean(sink)) {
-      sink.setState(CHECKED, PRIVATE);
+      sink[SET_STATE](CHECKED);
     }
 
     // Stale, it told the sinks it had, if any: the next change reaching it must be told to this one
@@ -592,11 +576,9 @@ export class Computed<T = any> {
    * not a sink changes nothing: the chain is torn down once.
    *
    * @param sink - The dependent node to remove.
-   * @param symbol - Private access symbol; rejects calls from outside the library.
    * @internal
    */
-  public removeSink(sink: Computed | Watcher, symbol: symbol) {
-    assertPrivateContext(symbol);
+  public [REMOVE_SINK](sink: Computed | Watcher) {
     if (!smallSetHas(this.#sinks, sink)) {
       return;
     }
@@ -644,7 +626,7 @@ export class Computed<T = any> {
     // Whether it is a sink of the previous sources, whatever the evaluation does to its own sinks
     const live = smallSetSize(computed.#sinks) !== 0;
 
-    computed.setState(COMPUTING, PRIVATE);
+    computed[SET_STATE](COMPUTING);
     if (!collectsAgain) {
       computed.#flags |= SAME_SOURCES;
     }
@@ -682,7 +664,7 @@ export class Computed<T = any> {
       Only a live Signal is a sink of its sources: it stops being one of the sources it no longer reads. It is the
       liveness it had before the evaluation that counts: watched by its own callback, it was the sink of none.
       Unwatched by it (an effect disposing itself), it left only the sources read until then: it leaves every previous
-      one, the ones it read again after included, a source it left already ignoring it (see `removeSink`). Having read the
+      one, the ones it read again after included, a source it left already ignoring it (see `REMOVE_SINK`). Having read the
       same ones, nearly always, there is none to leave
     */
     const sameSources = Computed.#keepSourcesRead(computed);
@@ -725,7 +707,7 @@ export class Computed<T = any> {
       walk(computed.#sources, Computed.#armStale);
     }
 
-    computed.setState(CLEAN, PRIVATE);
+    computed[SET_STATE](CLEAN);
 
     /*
       Nothing observed a value before the first evaluation: the only sinks are the Computed reading it
@@ -836,7 +818,7 @@ export class Computed<T = any> {
    * @returns `true` when it did.
    */
   static #changedMeanwhile(source: State<unknown> | Computed<unknown>, computed: Computed<any>): boolean {
-    return source instanceof Computed ? source.#changedAt > computed.#version : source.changedSince(computed.#version, PRIVATE);
+    return source instanceof Computed ? source.#changedAt > computed.#version : source[CHANGED_SINCE](computed.#version);
   }
 
   /**
@@ -865,7 +847,7 @@ export class Computed<T = any> {
       return Computed.#markStale(sink, CHECKED) ? sink.#sinks : undefined;
     }
 
-    sink.notify(PRIVATE);
+    sink[NOTIFY]();
     return undefined;
   }
 
@@ -876,7 +858,7 @@ export class Computed<T = any> {
    */
   static #markSinkDirty(sink: Computed<unknown> | Watcher): void {
     if (sink instanceof Computed) {
-      sink.setState(DIRTY, PRIVATE);
+      sink[SET_STATE](DIRTY);
     }
   }
 
@@ -908,25 +890,25 @@ export class Computed<T = any> {
   }
 
   /**
-   * Makes a Computed becoming live a sink of one of its sources (see `addSink`).
+   * Makes a Computed becoming live a sink of one of its sources (see `ADD_SINK`).
    *
    * @template Value - The type of the value of the Computed.
    * @param source - The source.
    * @param computed - The Computed.
    */
   static #linkSource<Value>(source: State<unknown> | Computed<unknown>, computed: Computed<Value>): void {
-    source.addSink(computed, PRIVATE);
+    source[ADD_SINK](computed);
   }
 
   /**
-   * Removes a Computed no longer live from the sinks of one of its sources (see `removeSink`).
+   * Removes a Computed no longer live from the sinks of one of its sources (see `REMOVE_SINK`).
    *
    * @template Value - The type of the value of the Computed.
    * @param source - The source.
    * @param computed - The Computed.
    */
   static #unlinkSource<Value>(source: State<unknown> | Computed<unknown>, computed: Computed<Value>): void {
-    source.removeSink(computed, PRIVATE);
+    source[REMOVE_SINK](computed);
   }
 
   /**
@@ -939,7 +921,7 @@ export class Computed<T = any> {
    */
   static #unlinkSourceNotRead<Value>(source: State<unknown> | Computed<unknown>, computed: Computed<Value>): void {
     if (!smallSetHas(computed.#sources, source)) {
-      source.removeSink(computed, PRIVATE);
+      source[REMOVE_SINK](computed);
     }
   }
 }

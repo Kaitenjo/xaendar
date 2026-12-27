@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DIRTY } from '../../costants/computed-flags.constant';
 import { setDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
-import { PRIVATE } from '../../utils/private-symbol/private-symbol';
+import { ADD_SINK, ADD_SOURCE, GET_SINKS, HAS_SINKS, NOTIFY, REMOVE_SINK, SET_STATE } from '../../utils/internal-methods/internal-methods';
 import { UNWATCHED, WATCHED } from '../../utils/watched-symbols/watched-symbols';
 import { Computed } from '../computed/computed';
 import { State } from './state';
 
 function makeMockWatcher() {
   return {
-    notify: vi.fn(),
+    [NOTIFY]: vi.fn(),
   } as unknown as import('../watcher/watcher').Watcher;
 }
 
@@ -34,7 +34,7 @@ describe('State', () => {
 
     it('initialises with an empty sinks set', () => {
       const state = new State(0);
-      expect(state.getSinks(PRIVATE)).toHaveLength(0);
+      expect(state[GET_SINKS]()).toHaveLength(0);
     });
   });
 
@@ -52,13 +52,13 @@ describe('State', () => {
 
     it('registers the state as a source of the currently computing Computed', () => {
       const addSource = vi.fn();
-      GLOBAL_STATE.computing = { addSource } as unknown as Computed;
+      GLOBAL_STATE.computing = { [ADD_SOURCE]: addSource } as unknown as Computed;
 
       const state = new State(99);
       state.get();
 
       expect(addSource).toHaveBeenCalledOnce();
-      expect(addSource).toHaveBeenCalledWith(state, PRIVATE);
+      expect(addSource).toHaveBeenCalledWith(state);
     });
 
     it('does not call addSource when there is no computing Computed', () => {
@@ -84,43 +84,43 @@ describe('State', () => {
     it('does not update when new value equals current value (Object.is)', () => {
       const state = new State(5);
       const watcher = makeMockWatcher();
-      state.addSink(watcher, PRIVATE);
+      state[ADD_SINK](watcher);
 
       state.set(5); // same value
-      expect(watcher.notify).not.toHaveBeenCalled();
+      expect(watcher[NOTIFY]).not.toHaveBeenCalled();
     });
 
     it('notifies Watcher sinks when value changes', () => {
       const state = new State(1);
       const watcher = makeMockWatcher();
-      state.addSink(watcher, PRIVATE);
+      state[ADD_SINK](watcher);
 
       state.set(2);
-      expect(watcher.notify).toHaveBeenCalledOnce();
-      expect(watcher.notify).toHaveBeenCalledWith(PRIVATE);
+      expect(watcher[NOTIFY]).toHaveBeenCalledOnce();
+      expect(watcher[NOTIFY]).toHaveBeenCalledWith();
     });
 
     it('marks Computed sinks as dirty when value changes', () => {
       const state = new State(1);
       const computed = new Computed(() => state.get() * 2);
-      const setStateSpy = vi.spyOn(computed, 'setState');
-      state.addSink(computed, PRIVATE);
+      const setStateSpy = vi.spyOn(computed, SET_STATE);
+      state[ADD_SINK](computed);
 
       state.set(2);
       expect(setStateSpy).toHaveBeenCalledOnce();
-      expect(setStateSpy).toHaveBeenCalledWith(DIRTY, PRIVATE);
+      expect(setStateSpy).toHaveBeenCalledWith(DIRTY);
     });
 
     it('notifies multiple sinks', () => {
       const state = new State(0);
       const watcher1 = makeMockWatcher();
       const watcher2 = makeMockWatcher();
-      state.addSink(watcher1, PRIVATE);
-      state.addSink(watcher2, PRIVATE);
+      state[ADD_SINK](watcher1);
+      state[ADD_SINK](watcher2);
 
       state.set(1);
-      expect(watcher1.notify).toHaveBeenCalledOnce();
-      expect(watcher2.notify).toHaveBeenCalledOnce();
+      expect(watcher1[NOTIFY]).toHaveBeenCalledOnce();
+      expect(watcher2[NOTIFY]).toHaveBeenCalledOnce();
     });
 
     it('uses a custom equals function', () => {
@@ -128,10 +128,10 @@ describe('State', () => {
       const equals = vi.fn(() => true);
       const state = new State(1, { equals });
       const watcher = makeMockWatcher();
-      state.addSink(watcher, PRIVATE);
+      state[ADD_SINK](watcher);
 
       state.set(999);
-      expect(watcher.notify).not.toHaveBeenCalled();
+      expect(watcher[NOTIFY]).not.toHaveBeenCalled();
     });
 
     it('calls equals with the correct arguments', () => {
@@ -165,23 +165,18 @@ describe('State', () => {
     });
   });
 
-  describe('addSink()', () => {
-    it('rejects calls without the private symbol', () => {
-      const state = new State(0);
-      expect(() => state.addSink(makeMockWatcher(), Symbol('wrong'))).toThrow();
-    });
-
+  describe('ADD_SINK', () => {
     it('adds a sink to the sinks set', () => {
       const state = new State(0);
       const watcher = makeMockWatcher();
-      state.addSink(watcher, PRIVATE);
-      expect(state.getSinks(PRIVATE)).toContain(watcher);
+      state[ADD_SINK](watcher);
+      expect(state[GET_SINKS]()).toContain(watcher);
     });
 
     it('invokes the watched callback the first time a sink is added', () => {
       const watched = vi.fn();
       const state = new State(0, { watched });
-      state.addSink(makeMockWatcher(), PRIVATE);
+      state[ADD_SINK](makeMockWatcher());
       expect(watched).toHaveBeenCalledOnce();
     });
 
@@ -189,9 +184,9 @@ describe('State', () => {
       const [watched, unwatched, named] = [vi.fn(), vi.fn(), vi.fn()];
       const state = new State(0, { [WATCHED]: watched, [UNWATCHED]: unwatched, watched: named, unwatched: named });
       const watcher = makeMockWatcher();
-      state.addSink(watcher, PRIVATE);
+      state[ADD_SINK](watcher);
       expect(watched.mock.contexts).toEqual([state]);
-      state.removeSink(watcher, PRIVATE);
+      state[REMOVE_SINK](watcher);
       expect(unwatched.mock.contexts).toEqual([state]);
       expect(named).not.toHaveBeenCalled();
     });
@@ -199,8 +194,8 @@ describe('State', () => {
     it('does not invoke watched callback again for subsequent sinks', () => {
       const watched = vi.fn();
       const state = new State(0, { watched });
-      state.addSink(makeMockWatcher(), PRIVATE);
-      state.addSink(makeMockWatcher(), PRIVATE);
+      state[ADD_SINK](makeMockWatcher());
+      state[ADD_SINK](makeMockWatcher());
       expect(watched).toHaveBeenCalledOnce();
     });
 
@@ -211,7 +206,7 @@ describe('State', () => {
           frozenDuring = GLOBAL_STATE.frozen;
         },
       });
-      state.addSink(makeMockWatcher(), PRIVATE);
+      state[ADD_SINK](makeMockWatcher());
       expect(frozenDuring).toBe(true);
     });
 
@@ -219,7 +214,7 @@ describe('State', () => {
       const state = new State(0, {
         watched() { throw new Error('boom'); },
       });
-      expect(() => state.addSink(makeMockWatcher(), PRIVATE)).toThrow('boom');
+      expect(() => state[ADD_SINK](makeMockWatcher())).toThrow('boom');
       expect(GLOBAL_STATE.frozen).toBe(false);
     });
 
@@ -229,7 +224,7 @@ describe('State', () => {
       try {
         const error = new Error('boom');
         const state = new State(0, { watched() { throw error; } });
-        expect(() => state.addSink(makeMockWatcher(), PRIVATE)).toThrow('boom');
+        expect(() => state[ADD_SINK](makeMockWatcher())).toThrow('boom');
         expect(consoleSpy).toHaveBeenCalledWith(
           'Error thrown while running a State Signal watched callback:',
           error
@@ -245,7 +240,7 @@ describe('State', () => {
       const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       try {
         const state = new State(0, { watched() { throw new Error('boom'); } });
-        expect(() => state.addSink(makeMockWatcher(), PRIVATE)).toThrow('boom');
+        expect(() => state[ADD_SINK](makeMockWatcher())).toThrow('boom');
         expect(consoleSpy).not.toHaveBeenCalled();
       } finally {
         consoleSpy.mockRestore();
@@ -253,28 +248,21 @@ describe('State', () => {
     });
   });
 
-  describe('removeSink()', () => {
-    it('rejects calls without the private symbol', () => {
-      const state = new State(0);
-      const watcher = makeMockWatcher();
-      state.addSink(watcher, PRIVATE);
-      expect(() => state.removeSink(watcher, Symbol('wrong'))).toThrow();
-    });
-
+  describe('REMOVE_SINK', () => {
     it('removes the sink from the sinks set', () => {
       const state = new State(0);
       const watcher = makeMockWatcher();
-      state.addSink(watcher, PRIVATE);
-      state.removeSink(watcher, PRIVATE);
-      expect(state.getSinks(PRIVATE)).not.toContain(watcher);
+      state[ADD_SINK](watcher);
+      state[REMOVE_SINK](watcher);
+      expect(state[GET_SINKS]()).not.toContain(watcher);
     });
 
     it('invokes the unwatched callback when last sink is removed', () => {
       const unwatched = vi.fn();
       const state = new State(0, { unwatched });
       const watcher = makeMockWatcher();
-      state.addSink(watcher, PRIVATE);
-      state.removeSink(watcher, PRIVATE);
+      state[ADD_SINK](watcher);
+      state[REMOVE_SINK](watcher);
       expect(unwatched).toHaveBeenCalledOnce();
     });
 
@@ -282,9 +270,9 @@ describe('State', () => {
       const unwatched = vi.fn();
       const state = new State(0, { unwatched });
       const watcher = makeMockWatcher();
-      state.addSink(watcher, PRIVATE);
-      state.removeSink(watcher, PRIVATE);
-      state.removeSink(watcher, PRIVATE);
+      state[ADD_SINK](watcher);
+      state[REMOVE_SINK](watcher);
+      state[REMOVE_SINK](watcher);
       expect(unwatched).toHaveBeenCalledOnce();
     });
 
@@ -293,9 +281,9 @@ describe('State', () => {
       const state = new State(0, { unwatched });
       const watcher1 = makeMockWatcher();
       const watcher2 = makeMockWatcher();
-      state.addSink(watcher1, PRIVATE);
-      state.addSink(watcher2, PRIVATE);
-      state.removeSink(watcher1, PRIVATE);
+      state[ADD_SINK](watcher1);
+      state[ADD_SINK](watcher2);
+      state[REMOVE_SINK](watcher1);
       expect(unwatched).not.toHaveBeenCalled();
     });
 
@@ -307,8 +295,8 @@ describe('State', () => {
         },
       });
       const watcher = makeMockWatcher();
-      state.addSink(watcher, PRIVATE);
-      state.removeSink(watcher, PRIVATE);
+      state[ADD_SINK](watcher);
+      state[REMOVE_SINK](watcher);
       expect(frozenDuring).toBe(true);
     });
 
@@ -317,8 +305,8 @@ describe('State', () => {
         unwatched() { throw new Error('boom'); },
       });
       const watcher = makeMockWatcher();
-      state.addSink(watcher, PRIVATE);
-      expect(() => state.removeSink(watcher, PRIVATE)).toThrow('boom');
+      state[ADD_SINK](watcher);
+      expect(() => state[REMOVE_SINK](watcher)).toThrow('boom');
       expect(GLOBAL_STATE.frozen).toBe(false);
     });
 
@@ -329,8 +317,8 @@ describe('State', () => {
         const error = new Error('boom');
         const state = new State(0, { unwatched() { throw error; } });
         const watcher = makeMockWatcher();
-        state.addSink(watcher, PRIVATE);
-        expect(() => state.removeSink(watcher, PRIVATE)).toThrow('boom');
+        state[ADD_SINK](watcher);
+        expect(() => state[REMOVE_SINK](watcher)).toThrow('boom');
         expect(consoleSpy).toHaveBeenCalledWith(
           'Error thrown while running a State Signal unwatched callback:',
           error
@@ -347,8 +335,8 @@ describe('State', () => {
       try {
         const state = new State(0, { unwatched() { throw new Error('boom'); } });
         const watcher = makeMockWatcher();
-        state.addSink(watcher, PRIVATE);
-        expect(() => state.removeSink(watcher, PRIVATE)).toThrow('boom');
+        state[ADD_SINK](watcher);
+        expect(() => state[REMOVE_SINK](watcher)).toThrow('boom');
         expect(consoleSpy).not.toHaveBeenCalled();
       } finally {
         consoleSpy.mockRestore();
@@ -358,24 +346,19 @@ describe('State', () => {
     it('no longer notifies a removed sink on set()', () => {
       const state = new State(0);
       const watcher = makeMockWatcher();
-      state.addSink(watcher, PRIVATE);
-      state.removeSink(watcher, PRIVATE);
+      state[ADD_SINK](watcher);
+      state[REMOVE_SINK](watcher);
 
       state.set(1);
-      expect(watcher.notify).not.toHaveBeenCalled();
+      expect(watcher[NOTIFY]).not.toHaveBeenCalled();
     });
   });
 
-  describe('getSinks()', () => {
-    it('rejects calls without the private symbol', () => {
-      const state = new State(0);
-      expect(() => state.getSinks(Symbol('wrong'))).toThrow();
-    });
-
+  describe('GET_SINKS', () => {
     it('returns a snapshot array, not the live set', () => {
       const state = new State(0);
-      const snapshot = state.getSinks(PRIVATE);
-      state.addSink(makeMockWatcher(), PRIVATE);
+      const snapshot = state[GET_SINKS]();
+      state[ADD_SINK](makeMockWatcher());
       // The snapshot taken before addSink should still be empty
       expect(snapshot).toHaveLength(0);
     });
@@ -384,26 +367,21 @@ describe('State', () => {
       const state = new State(0);
       const watcher1 = makeMockWatcher();
       const watcher2 = makeMockWatcher();
-      state.addSink(watcher1, PRIVATE);
-      state.addSink(watcher2, PRIVATE);
-      expect(state.getSinks(PRIVATE)).toEqual(expect.arrayContaining([watcher1, watcher2]));
+      state[ADD_SINK](watcher1);
+      state[ADD_SINK](watcher2);
+      expect(state[GET_SINKS]()).toEqual(expect.arrayContaining([watcher1, watcher2]));
     });
   });
 
-  describe('hasSinks()', () => {
-    it('rejects calls without the private symbol', () => {
-      const state = new State(0);
-      expect(() => state.hasSinks(Symbol('wrong'))).toThrow();
-    });
-
+  describe('HAS_SINKS', () => {
     it('tells whether a sink is registered', () => {
       const state = new State(0);
       const watcher = makeMockWatcher();
-      expect(state.hasSinks(PRIVATE)).toBe(false);
-      state.addSink(watcher, PRIVATE);
-      expect(state.hasSinks(PRIVATE)).toBe(true);
-      state.removeSink(watcher, PRIVATE);
-      expect(state.hasSinks(PRIVATE)).toBe(false);
+      expect(state[HAS_SINKS]()).toBe(false);
+      state[ADD_SINK](watcher);
+      expect(state[HAS_SINKS]()).toBe(true);
+      state[REMOVE_SINK](watcher);
+      expect(state[HAS_SINKS]()).toBe(false);
     });
   });
 
@@ -416,9 +394,9 @@ describe('State', () => {
       });
       const watcher = makeMockWatcher();
 
-      state.addSink(watcher, PRIVATE);
+      state[ADD_SINK](watcher);
       state.set(1);
-      state.removeSink(watcher, PRIVATE);
+      state[REMOVE_SINK](watcher);
 
       expect(calls).toEqual(['watched', 'unwatched']);
     });
@@ -426,22 +404,22 @@ describe('State', () => {
     it('adding the same sink twice does not duplicate it', () => {
       const state = new State(0);
       const watcher = makeMockWatcher();
-      state.addSink(watcher, PRIVATE);
-      state.addSink(watcher, PRIVATE);
-      expect(state.getSinks(PRIVATE)).toHaveLength(1);
+      state[ADD_SINK](watcher);
+      state[ADD_SINK](watcher);
+      expect(state[GET_SINKS]()).toHaveLength(1);
     });
 
     it('propagates changes to mixed Computed and Watcher sinks', () => {
       const state = new State(0);
       const watcher  = makeMockWatcher();
       const computed = new Computed(() => state.get() * 2);
-      const setStateSpy = vi.spyOn(computed, 'setState');
-      state.addSink(watcher, PRIVATE);
-      state.addSink(computed, PRIVATE);
+      const setStateSpy = vi.spyOn(computed, SET_STATE);
+      state[ADD_SINK](watcher);
+      state[ADD_SINK](computed);
 
       state.set(1);
-      expect(watcher.notify).toHaveBeenCalledOnce();
-      expect(setStateSpy).toHaveBeenCalledWith(DIRTY, PRIVATE);
+      expect(watcher[NOTIFY]).toHaveBeenCalledOnce();
+      expect(setStateSpy).toHaveBeenCalledWith(DIRTY);
     });
   });
 });

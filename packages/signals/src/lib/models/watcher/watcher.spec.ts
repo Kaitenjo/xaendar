@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
-import { PRIVATE } from '../../utils/private-symbol/private-symbol';
+import { GET_SINKS, GET_SOURCES, GET_STATE, HAS_SOURCES, NOTIFY, SET_STATE } from '../../utils/internal-methods/internal-methods';
 import { Computed } from '../computed/computed';
 import { State } from '../state/state';
 import { Watcher } from './watcher';
@@ -16,12 +16,12 @@ describe('Watcher', () => {
   describe('constructor', () => {
     it('starts in ~waiting~ state', () => {
       const watcher = new Watcher(vi.fn());
-      expect(watcher.getState(PRIVATE)).toBe('waiting');
+      expect(watcher[GET_STATE]()).toBe('waiting');
     });
 
     it('starts with no sources', () => {
       const watcher = new Watcher(vi.fn());
-      expect(watcher.getSources(PRIVATE)).toHaveLength(0);
+      expect(watcher[GET_SOURCES]()).toHaveLength(0);
     });
   });
 
@@ -29,14 +29,14 @@ describe('Watcher', () => {
     it('transitions to ~watching~ after the first watch call', () => {
       const watcher = new Watcher(vi.fn());
       watcher.watch(new State(1));
-      expect(watcher.getState(PRIVATE)).toBe('watching');
+      expect(watcher[GET_STATE]()).toBe('watching');
     });
 
     it('adds signals to the sources set', () => {
       const watcher = new Watcher(vi.fn());
       const state = new State(1);
       watcher.watch(state);
-      expect(watcher.getSources(PRIVATE)).toContain(state);
+      expect(watcher[GET_SOURCES]()).toContain(state);
     });
 
     it('can watch multiple signals at once', () => {
@@ -44,14 +44,14 @@ describe('Watcher', () => {
       const state1 = new State(1);
       const state2 = new State(2);
       watcher.watch(state1, state2);
-      expect(watcher.getSources(PRIVATE)).toEqual(expect.arrayContaining([state1, state2]));
+      expect(watcher[GET_SOURCES]()).toEqual(expect.arrayContaining([state1, state2]));
     });
 
     it('registers itself as a sink of the watched signal', () => {
       const watcher = new Watcher(vi.fn());
       const state = new State(1);
       watcher.watch(state);
-      expect(state.getSinks(PRIVATE)).toContain(watcher);
+      expect(state[GET_SINKS]()).toContain(watcher);
     });
 
     it('throws when called while frozen', () => {
@@ -64,7 +64,7 @@ describe('Watcher', () => {
       const watcher = new Watcher(vi.fn());
       const c = new Computed(() => 1);
       watcher.watch(c);
-      expect(watcher.getSources(PRIVATE)).toContain(c);
+      expect(watcher[GET_SOURCES]()).toContain(c);
     });
 
     it('keeps the signals of each Watcher apart, the empty set of the others staying empty', () => {
@@ -72,15 +72,15 @@ describe('Watcher', () => {
       const other = new Watcher(vi.fn());
       const state = new State(1);
       watcher.watch(state);
-      expect(watcher.getSources(PRIVATE)).toEqual([state]);
-      expect(other.getSources(PRIVATE)).toEqual([]);
+      expect(watcher[GET_SOURCES]()).toEqual([state]);
+      expect(other[GET_SOURCES]()).toEqual([]);
     });
 
     it('keeps the signals in watch order beyond the ones an array holds', () => {
       const watcher = new Watcher(vi.fn());
       const states = Array.from({ length: 40 }, (_, index) => new State(index));
       watcher.watch(...states);
-      expect(watcher.getSources(PRIVATE)).toEqual(states);
+      expect(watcher[GET_SOURCES]()).toEqual(states);
     });
 
     it('passes over a signal it watches already, watching the others and re-arming itself', () => {
@@ -92,11 +92,11 @@ describe('Watcher', () => {
       expect(notify).toHaveBeenCalledOnce();
 
       watcher.watch(second, first);
-      expect(watcher.getSources(PRIVATE)).toEqual([first, second]);
+      expect(watcher[GET_SOURCES]()).toEqual([first, second]);
       first.set(4);
       expect(notify).toHaveBeenCalledTimes(2);
       watcher.unwatch(first);
-      expect(watcher.getSources(PRIVATE)).toEqual([second]);
+      expect(watcher[GET_SOURCES]()).toEqual([second]);
     });
   });
 
@@ -106,7 +106,7 @@ describe('Watcher', () => {
       const state = new State(1);
       watcher.watch(state);
       watcher.unwatch(state);
-      expect(watcher.getSources(PRIVATE)).not.toContain(state);
+      expect(watcher[GET_SOURCES]()).not.toContain(state);
     });
 
     it('transitions back to ~waiting~ when all signals are unwatched', () => {
@@ -114,7 +114,7 @@ describe('Watcher', () => {
       const state = new State(1);
       watcher.watch(state);
       watcher.unwatch(state);
-      expect(watcher.getState(PRIVATE)).toBe('waiting');
+      expect(watcher[GET_STATE]()).toBe('waiting');
     });
 
     it('stays ~watching~ when other signals remain', () => {
@@ -123,8 +123,8 @@ describe('Watcher', () => {
       const state2 = new State(2);
       watcher.watch(state1, state2);
       watcher.unwatch(state1);
-      expect(watcher.getState(PRIVATE)).toBe('watching');
-      expect(watcher.getSources(PRIVATE)).toEqual([state2]);
+      expect(watcher[GET_STATE]()).toBe('watching');
+      expect(watcher[GET_SOURCES]()).toEqual([state2]);
     });
 
     it('watches signals again once every signal is unwatched', () => {
@@ -134,8 +134,8 @@ describe('Watcher', () => {
       watcher.watch(state1);
       watcher.unwatch(state1);
       watcher.watch(state2);
-      expect(watcher.getSources(PRIVATE)).toEqual([state2]);
-      expect(watcher.getState(PRIVATE)).toBe('watching');
+      expect(watcher[GET_SOURCES]()).toEqual([state2]);
+      expect(watcher[GET_STATE]()).toBe('watching');
     });
 
     it('unwatches the signals beyond the ones an array holds, transitioning back to ~waiting~', () => {
@@ -143,11 +143,11 @@ describe('Watcher', () => {
       const states = Array.from({ length: 40 }, (_, index) => new State(index));
       watcher.watch(...states);
       watcher.unwatch(states[0]);
-      expect(watcher.getSources(PRIVATE)).toEqual(states.slice(1));
+      expect(watcher[GET_SOURCES]()).toEqual(states.slice(1));
       watcher.unwatch(...states.slice(1));
-      expect(watcher.getSources(PRIVATE)).toEqual([]);
-      expect(watcher.getState(PRIVATE)).toBe('waiting');
-      expect(states[39].getSinks(PRIVATE)).not.toContain(watcher);
+      expect(watcher[GET_SOURCES]()).toEqual([]);
+      expect(watcher[GET_STATE]()).toBe('waiting');
+      expect(states[39][GET_SINKS]()).not.toContain(watcher);
     });
 
     it('removes itself from the signal sinks', () => {
@@ -155,7 +155,7 @@ describe('Watcher', () => {
       const state = new State(1);
       watcher.watch(state);
       watcher.unwatch(state);
-      expect(state.getSinks(PRIVATE)).not.toContain(watcher);
+      expect(state[GET_SINKS]()).not.toContain(watcher);
     });
 
     it('throws when trying to unwatch a signal that is not being watched', () => {
@@ -174,16 +174,11 @@ describe('Watcher', () => {
   });
 
   describe('notify()', () => {
-    it('rejects calls without the private symbol', () => {
-      const watcher = new Watcher(vi.fn());
-      expect(() => watcher.notify(Symbol('x'))).toThrow();
-    });
-
     it('invokes the notify callback', () => {
       const cb = vi.fn();
       const watcher = new Watcher(cb);
       watcher.watch();
-      watcher.notify(PRIVATE);
+      watcher[NOTIFY]();
       expect(cb).toHaveBeenCalledTimes(1);
     });
 
@@ -192,7 +187,7 @@ describe('Watcher', () => {
       const cb = vi.fn(function (this: unknown) { thisRef = this; });
       const watcher = new Watcher(cb);
       watcher.watch();
-      watcher.notify(PRIVATE);
+      watcher[NOTIFY]();
       expect(thisRef).toBe(watcher);
     });
 
@@ -201,7 +196,7 @@ describe('Watcher', () => {
       const cb = vi.fn(() => { frozenDuring = GLOBAL_STATE.frozen; });
       const watcher = new Watcher(cb);
       watcher.watch();
-      watcher.notify(PRIVATE);
+      watcher[NOTIFY]();
       expect(frozenDuring).toBe(true);
     });
 
@@ -209,7 +204,7 @@ describe('Watcher', () => {
       const cb = vi.fn(() => { throw new Error('boom'); });
       const watcher = new Watcher(cb);
       watcher.watch();
-      expect(() => watcher.notify(PRIVATE)).toThrow('boom');
+      expect(() => watcher[NOTIFY]()).toThrow('boom');
       expect(GLOBAL_STATE.frozen).toBe(false);
     });
 
@@ -221,7 +216,7 @@ describe('Watcher', () => {
         const cb = vi.fn(() => { throw error; });
         const watcher = new Watcher(cb);
         watcher.watch();
-        expect(() => watcher.notify(PRIVATE)).toThrow('boom');
+        expect(() => watcher[NOTIFY]()).toThrow('boom');
         expect(consoleSpy).toHaveBeenCalledWith(
           'Error thrown while running a Watcher notify callback:',
           error
@@ -239,7 +234,7 @@ describe('Watcher', () => {
         const cb = vi.fn(() => { throw new Error('boom'); });
         const watcher = new Watcher(cb);
         watcher.watch();
-        expect(() => watcher.notify(PRIVATE)).toThrow('boom');
+        expect(() => watcher[NOTIFY]()).toThrow('boom');
         expect(consoleSpy).not.toHaveBeenCalled();
       } finally {
         consoleSpy.mockRestore();
@@ -250,27 +245,27 @@ describe('Watcher', () => {
       const watcher = new Watcher(vi.fn());
       const state = new State(1);
       watcher.watch(state);
-      const setState = watcher.setState.bind(watcher);
-      vi.spyOn(watcher, 'setState').mockImplementation((newState, symbol) => {
+      const setState = watcher[SET_STATE].bind(watcher);
+      vi.spyOn(watcher, SET_STATE).mockImplementation(newState => {
         if (newState === 'waiting') {
           throw new RangeError('Maximum call stack size exceeded');
         }
 
-        setState(newState, symbol);
+        setState(newState);
       });
 
       state.set(2);
 
       expect(GLOBAL_STATE.frozen).toBe(false);
       expect(state.get()).toBe(2);
-      expect(watcher.getState(PRIVATE)).toBe('waiting');
+      expect(watcher[GET_STATE]()).toBe('waiting');
     });
 
     it('transitions to ~waiting~ after the callback runs', () => {
       const watcher = new Watcher(vi.fn());
       watcher.watch(new State(1));
-      watcher.notify(PRIVATE);
-      expect(watcher.getState(PRIVATE)).toBe('waiting');
+      watcher[NOTIFY]();
+      expect(watcher[GET_STATE]()).toBe('waiting');
     });
 
     it('is called when a watched State changes', () => {
@@ -318,9 +313,9 @@ describe('Watcher', () => {
       const cb = vi.fn();
       const watcher = new Watcher(cb);
 
-      watcher.notify(PRIVATE);
+      watcher[NOTIFY]();
       expect(cb).not.toHaveBeenCalled();
-      expect(watcher.getState(PRIVATE)).toBe('waiting');
+      expect(watcher[GET_STATE]()).toBe('waiting');
     });
 
     it('is called when a watched Computed dependency changes', () => {
@@ -392,77 +387,79 @@ describe('Watcher', () => {
     });
   });
 
-  describe('getState() / setState()', () => {
-    it('rejects calls with wrong symbol', () => {
-      const watcher = new Watcher(vi.fn());
-      expect(() => watcher.getState(Symbol('x'))).toThrow();
-      expect(() => watcher.setState('watching', Symbol('x'))).toThrow();
-    });
-
+  describe('GET_STATE / SET_STATE', () => {
     it('allows valid transition: waiting → watching', () => {
       const watcher = new Watcher(vi.fn());
-      watcher.setState('watching', PRIVATE);
-      expect(watcher.getState(PRIVATE)).toBe('watching');
+      watcher[SET_STATE]('watching');
+      expect(watcher[GET_STATE]()).toBe('watching');
     });
 
     it('allows valid transition: watching → waiting', () => {
       const watcher = new Watcher(vi.fn());
-      watcher.setState('watching', PRIVATE);
-      watcher.setState('waiting', PRIVATE);
-      expect(watcher.getState(PRIVATE)).toBe('waiting');
+      watcher[SET_STATE]('watching');
+      watcher[SET_STATE]('waiting');
+      expect(watcher[GET_STATE]()).toBe('waiting');
     });
 
     it('ignores invalid transitions silently', () => {
       const watcher = new Watcher(vi.fn()); // waiting
-      watcher.setState('pending', PRIVATE); // waiting → pending is invalid
-      expect(watcher.getState(PRIVATE)).toBe('waiting');
+      watcher[SET_STATE]('pending'); // waiting → pending is invalid
+      expect(watcher[GET_STATE]()).toBe('waiting');
     });
 
     it('exit gratefully if state is equal to current state', () => {
       const watcher = new Watcher(vi.fn());
-      expect(() => watcher.setState('waiting', PRIVATE)).not.toThrow();
-      expect(watcher.getState(PRIVATE)).toBe('waiting');
+      expect(() => watcher[SET_STATE]('waiting')).not.toThrow();
+      expect(watcher[GET_STATE]()).toBe('waiting');
     });
 
     it('should log extra info is state transition is invalid', () => {
       setDevMode(true);
       const spy = vi.spyOn(console, 'warn');
       const watcher = new Watcher(vi.fn());
-      watcher.setState('pending', PRIVATE)
+      watcher[SET_STATE]('pending')
       expect(spy).toHaveBeenCalledTimes(2);
       expect(spy).toHaveBeenNthCalledWith(1, 'Invalid state transition from waiting to pending in Watcher')
       setDevMode(false);
     });
   });
 
-  describe('getSources()', () => {
-    it('rejects calls with wrong symbol', () => {
-      const watcher = new Watcher(vi.fn());
-      expect(() => watcher.getSources(Symbol('x'))).toThrow();
-    });
-
+  describe('GET_SOURCES', () => {
     it('returns a snapshot, not a live reference', () => {
       const watcher = new Watcher(vi.fn());
-      const snapshot = watcher.getSources(PRIVATE);
+      const snapshot = watcher[GET_SOURCES]();
       watcher.watch(new State(1));
       expect(snapshot).toHaveLength(0);
     });
   });
 
-  describe('hasSources()', () => {
-    it('rejects calls with wrong symbol', () => {
-      const watcher = new Watcher(vi.fn());
-      expect(() => watcher.hasSources(Symbol('x'))).toThrow();
-    });
-
+  describe('HAS_SOURCES', () => {
     it('tells whether a Signal is watched', () => {
       const watcher = new Watcher(vi.fn());
       const state = new State(1);
-      expect(watcher.hasSources(PRIVATE)).toBe(false);
+      expect(watcher[HAS_SOURCES]()).toBe(false);
       watcher.watch(state);
-      expect(watcher.hasSources(PRIVATE)).toBe(true);
+      expect(watcher[HAS_SOURCES]()).toBe(true);
       watcher.unwatch(state);
-      expect(watcher.hasSources(PRIVATE)).toBe(false);
+      expect(watcher[HAS_SOURCES]()).toBe(false);
+    });
+  });
+
+  describe('subclasses', () => {
+    it('calls its callback, not a method notify() of a subclass', () => {
+      const callback = vi.fn();
+      const notify = vi.fn();
+      class Scheduler extends Watcher {
+        public notify = notify;
+      }
+      const state = new State(1);
+      new Scheduler(callback).watch(state);
+
+      state.set(2);
+      state.set(3);
+
+      expect(callback).toHaveBeenCalledOnce();
+      expect(notify).not.toHaveBeenCalled();
     });
   });
 
@@ -505,7 +502,7 @@ describe('Watcher', () => {
       computed.get();
 
       // s should have c as a sink (chain built)
-      expect(state.getSinks(PRIVATE)).toContain(computed);
+      expect(state[GET_SINKS]()).toContain(computed);
     });
   });
 });
