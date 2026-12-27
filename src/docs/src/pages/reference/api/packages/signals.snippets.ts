@@ -73,7 +73,7 @@ const active = computed(() => Number(filters().query !== '') + Number(filters().
  */
 type Filters = ExtractSignalType<typeof filters>;
 /**
- * never: a computed signal has no set(), so it is not a Signal.State.
+ * number: a computed signal gives the type of its value too.
  */
 type Active = ExtractSignalType<typeof active>;
 

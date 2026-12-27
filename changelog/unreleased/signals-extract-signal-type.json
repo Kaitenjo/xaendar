@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "`ExtractSignalType` gives the type of the value of every signal: the ones of `signal()` and `computed()`, inputs, models and `Signal.Computed` too. It gave `never` for all of them, except a `Signal.State`.",
+  "it": "`ExtractSignalType` dà il tipo del valore di ogni signal: anche quelli di `signal()` e `computed()`, gli input, i model e `Signal.Computed`. Dava `never` per tutti, tranne che per un `Signal.State`."
+}

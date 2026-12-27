@@ -55,8 +55,8 @@
     }
   },
   "ExtractSignalType": {
-    "summary": "Il tipo del valore contenuto in un tipo <code>Signal.State</code>.",
-    "description": "<p>Per un tipo assegnabile a <a href=\"/it/reference/api/signals/Signal.State\"><code>Signal.State&lt;T&gt;</code></a> è <code>T</code>; per qualsiasi altro tipo è <code>never</code>. Il tipo <a href=\"/it/reference/api/reactivity/Signal\"><code>Signal</code></a> di <code>@xaendar/reactivity</code>, restituito da <code>signal()</code>, estende <code>Signal.State</code>, quindi funziona anche su di esso.</p><p>Un signal in sola lettura non ha <code>set()</code>, quindi non è un <code>Signal.State</code>: <code>Signal.Computed</code>, <a href=\"/it/reference/api/reactivity/Computed\"><code>Computed</code></a> e <a href=\"/it/reference/api/core/InputSignal\"><code>InputSignal</code></a> danno <code>never</code>. Un’unione di state dà l’unione dei tipi dei loro valori.</p>",
+    "summary": "Il tipo del valore di un signal.",
+    "description": "<p>Vale per ogni tipo di signal: <a href=\"/it/reference/api/signals/Signal.State\"><code>Signal.State</code></a> e <a href=\"/it/reference/api/signals/Signal.Computed\"><code>Signal.Computed</code></a>, il <a href=\"/it/reference/api/reactivity/Signal\"><code>Signal</code></a> e il <a href=\"/it/reference/api/reactivity/Computed\"><code>Computed</code></a> restituiti da <code>signal()</code> e <code>computed()</code>, un <a href=\"/it/reference/api/core/InputSignal\"><code>InputSignal</code></a>, un <a href=\"/it/reference/api/core/ModelSignal\"><code>ModelSignal</code></a>. Per un tipo che non è un signal è <code>never</code>.</p><p>Un’unione di signal dà l’unione dei tipi dei loro valori.</p>",
     "usage": {
       "deriving": {
         "title": "Ricavare un tipo da un signal",

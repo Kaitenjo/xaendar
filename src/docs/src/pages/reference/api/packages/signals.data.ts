@@ -91,7 +91,7 @@ export const SIGNALS_API: ApiPackage = {
     {
       name: 'ExtractSignalType',
       kind: 'type',
-      signature: 'type ExtractSignalType<T> = T extends Signal.State<infer U> ? U : never;',
+      signature: 'type ExtractSignalType<T> = T extends { get(): infer Value } ? Value : never;',
       usage: [
         { key: 'deriving', snippets: [EXTRACT_SIGNAL_TYPE] }
       ]

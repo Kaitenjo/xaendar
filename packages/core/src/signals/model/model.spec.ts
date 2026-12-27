@@ -1,9 +1,11 @@
 import { _NODE as NODE } from '@xaendar/reactivity';
-import type { SignalEqual } from '@xaendar/signals';
-import { describe, expect, it, vi } from 'vitest';
+import type { ExtractSignalType, SignalEqual } from '@xaendar/signals';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { ModelChange } from '../../types/model/model-change.type';
 import { INITIAL_VALUE, isInputSignal } from '../input/input-instance.symbol';
+import type { InputSignal } from '../types/input-signal.type';
+import type { ModelSignal } from '../types/model-signal.type';
 import { MODEL_CHANGE, MODEL_HOST, isModelSignal } from './model-instance.symbol';
 
 await vi.hoisted(async () => {
@@ -181,5 +183,10 @@ describe('model', () => {
     value.reset(INPUT_SIGNAL_SET_SYMBOL);
 
     expect(value()).toBe(4);
+  });
+
+  it('has the type of its value in ExtractSignalType, as an input', () => {
+    expectTypeOf<ExtractSignalType<ModelSignal<number>>>().toEqualTypeOf<number>();
+    expectTypeOf<ExtractSignalType<InputSignal<boolean, string>>>().toEqualTypeOf<boolean>();
   });
 });

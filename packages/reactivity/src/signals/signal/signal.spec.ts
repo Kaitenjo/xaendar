@@ -1,6 +1,9 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import type { SignalEqual, SignalOptions } from '@xaendar/signals';
+import type { ExtractSignalType, SignalEqual, SignalOptions } from '@xaendar/signals';
+import type { Computed } from '../types/computed.type';
+import type { Resource } from '../types/resource.type';
 import type { Signal as SignalType } from '../types/signal.type';
+import type { WritableComputed } from '../types/writable-computed.type';
 import { NODE } from '../node/node.symbol';
 
 await vi.hoisted(async () => {
@@ -97,5 +100,13 @@ describe('signal', () => {
     state.set(2);
     expect(equals).toHaveBeenCalled();
     expect(state()).toBe(1);
+  });
+
+  it('has the type of its value in ExtractSignalType, as the other signals', () => {
+    const filters = signal({ query: '', done: false });
+    expectTypeOf<ExtractSignalType<typeof filters>>().toEqualTypeOf<{ query: string; done: boolean }>();
+    expectTypeOf<ExtractSignalType<Computed<number>>>().toEqualTypeOf<number>();
+    expectTypeOf<ExtractSignalType<WritableComputed<number>>>().toEqualTypeOf<number>();
+    expectTypeOf<ExtractSignalType<Resource<string>>>().toEqualTypeOf<string>();
   });
 });

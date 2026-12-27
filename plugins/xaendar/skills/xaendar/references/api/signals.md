@@ -195,10 +195,10 @@ The options of signal() and of Signal.State. computed() only uses equals. Each f
 ### SignalEqual, ExtractSignalType (type)
 
 ```ts
-SignalEqual<T> = (this: Signal.State<T> | Signal.Computed<T>, a: T, b: T) => boolean; ExtractSignalType<Signal.State<T>> = T
+SignalEqual<T> = (this: Signal.State<T> | Signal.Computed<T>, a: T, b: T) => boolean; ExtractSignalType<typeof filters>
 ```
 
-The type of an equality function, and the type of the value of a signal.
+The type of an equality function, and the type of the value of a signal of any kind (`signal()`, `computed()`, an input, a model, `Signal.State`, `Signal.Computed`).
 
 ### Signal.State, Signal.Computed (global)
 

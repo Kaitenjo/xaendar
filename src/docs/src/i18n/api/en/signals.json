@@ -55,8 +55,8 @@
     }
   },
   "ExtractSignalType": {
-    "summary": "The type of the value held by a <code>Signal.State</code> type.",
-    "description": "<p>For a type assignable to <a href=\"/en/reference/api/signals/Signal.State\"><code>Signal.State&lt;T&gt;</code></a>, it is <code>T</code>; for any other type, it is <code>never</code>. The <a href=\"/en/reference/api/reactivity/Signal\"><code>Signal</code></a> type of <code>@xaendar/reactivity</code>, returned by <code>signal()</code>, extends <code>Signal.State</code>, so it works on it too.</p><p>A read-only signal has no <code>set()</code>, so it is not a <code>Signal.State</code>: <code>Signal.Computed</code>, <a href=\"/en/reference/api/reactivity/Computed\"><code>Computed</code></a> and <a href=\"/en/reference/api/core/InputSignal\"><code>InputSignal</code></a> give <code>never</code>. A union of states gives the union of their value types.</p>",
+    "summary": "The type of the value of a signal.",
+    "description": "<p>It works on every kind of signal: <a href=\"/en/reference/api/signals/Signal.State\"><code>Signal.State</code></a> and <a href=\"/en/reference/api/signals/Signal.Computed\"><code>Signal.Computed</code></a>, the <a href=\"/en/reference/api/reactivity/Signal\"><code>Signal</code></a> and the <a href=\"/en/reference/api/reactivity/Computed\"><code>Computed</code></a> that <code>signal()</code> and <code>computed()</code> return, an <a href=\"/en/reference/api/core/InputSignal\"><code>InputSignal</code></a>, a <a href=\"/en/reference/api/core/ModelSignal\"><code>ModelSignal</code></a>. For a type that is not a signal it is <code>never</code>.</p><p>A union of signals gives the union of the types of their values.</p>",
     "usage": {
       "deriving": {
         "title": "Taking a type from a signal",
