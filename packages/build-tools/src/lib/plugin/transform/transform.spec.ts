@@ -77,6 +77,8 @@ vi.mock('../../models/type-check-queue/type-check-queue.model', () => ({
     this.queueFile = vi.fn();
     this.queueTemplate = vi.fn();
     this.postpone = vi.fn();
+    this.addFailure = vi.fn();
+    this.clearFailure = vi.fn();
   })
 }));
 
@@ -500,6 +502,28 @@ describe('createTransformHook()', () => {
     exists = true;
     await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
     expect(findFailedComponents()).toEqual(new Set());
+  });
+
+  it('shows over the pages of the dev server why a component could not be compiled, forgetting it as the component is compiled again', async () => {
+    vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
+    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+    const state = createState({ fileExists: () => false });
+    const hook = createTransformHook(state);
+
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+    const { addFailure, clearFailure } = state.typeCheckQueue!;
+    expect(clearFailure).toHaveBeenCalledExactlyOnceWith(COMPONENT_PATH);
+    expect(addFailure).toHaveBeenCalledExactlyOnceWith(COMPONENT_PATH, vi.mocked(state.logError).mock.calls[0][1]);
+
+    // The server compiles the same component
+    await hook.call(createPluginContext('server'), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+    expect(state.logError).toHaveBeenCalledTimes(2);
+    expect(addFailure).toHaveBeenCalledOnce();
+
+    vi.mocked(state.host.fileExists).mockReturnValue(true);
+    vi.mocked(compile).mockRejectedValueOnce(new SyntaxError('Unclosed brace'));
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+    expect(addFailure).toHaveBeenLastCalledWith(COMPONENT_PATH, expect.stringMatching(/^Failed to compile template - .+\nSyntaxError: Unclosed brace$/));
   });
 
   it('warns about an input named like an attribute every element reflects, only in the environment type-checking', async () => {

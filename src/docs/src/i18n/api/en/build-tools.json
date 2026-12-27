@@ -24,7 +24,7 @@
       },
       "errors": {
         "title": "Reading the errors",
-        "body": "<p>The messages of the plugin start with <code>Xaendar:</code>, and the ones of the type check with <code>[TypeChecker]</code>, followed by the position in the template and the excerpt involved. A component that cannot be compiled fails the build; in the dev server it is left without its render function, and throws when it is connected. A TypeScript file with type errors is served by the dev server, which shows them, and the ones of the templates, in the Vite overlay of every page until they are corrected. The <a href=\"/en/reference/errors\">Error encyclopedia</a> lists the messages.</p>"
+        "body": "<p>The messages of the plugin start with <code>Xaendar:</code>, and the ones of the type check with <code>[TypeChecker]</code>, followed by the position in the template and the excerpt involved. A component that cannot be compiled fails the build; in the dev server it is left without its render function, throws when it is connected, and its error stays in the Vite overlay until it is corrected. A TypeScript file with type errors is served by the dev server, which shows them, and the ones of the templates, in the Vite overlay of every page until they are corrected. The <a href=\"/en/reference/errors\">Error encyclopedia</a> lists the messages.</p>"
       },
       "styles": {
         "title": "Stylesheets",

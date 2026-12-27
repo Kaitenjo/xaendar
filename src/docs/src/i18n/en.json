@@ -7085,7 +7085,7 @@
     },
     "XCard does not seem to have a Render Function": {
       "cause": "The component did not compile, or the class is a subclass without its own @WebComponent.",
-      "fix": "Look for the compiler message printed before it."
+      "fix": "Look for the compiler message in the terminal, or in the Vite overlay with xd start."
     },
     "ReferenceError: Signal is not defined": {
       "cause": "loadSignals() did not run before @xaendar/core was loaded.",

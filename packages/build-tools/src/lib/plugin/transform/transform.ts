@@ -58,8 +58,9 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
  * `injectDevSource`), so that the class its file creates when evaluated again replaces the one registered before.
  *
  * A component that cannot be compiled is left without its render function: its errors are logged and,
- * in a build, the build fails. So is a component declared in a TypeScript file not following the convention,
- * or whose `@WebComponent` options are not string literals, as they are read from the source code.
+ * in a build, the build fails; the dev server shows them in the overlay of Vite until they are corrected.
+ * So is a component declared in a TypeScript file not following the convention, or whose `@WebComponent` options
+ * are not string literals, as they are read from the source code.
  *
  * In the dev server, every TypeScript file of the program is also type-checked once it is served, together with the
  * templates (see `TypeCheckQueue`): a file with type errors is served too, and its errors reach the terminal and the
@@ -116,6 +117,21 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       setFailedComponent(this.environment.name, componentPath, false);
     }
 
+    // The environment type-checking shows the errors: the server compiles the same files, once a page is rendered again
+    const queue = !state.isBuild && strategy.typeCheck ? state.typeCheckQueue : undefined;
+    queue?.clearFailure(componentPath);
+
+    /**
+     * Logs an error of the component, shown over the pages of the dev server too.
+     *
+     * @param error - The error, an empty string when the message tells everything.
+     * @param message - The message telling what failed.
+     */
+    const report = (error: unknown, message: string): void => {
+      state.logError(error, message);
+      queue?.addFailure(componentPath, error ? `${message}\n${error}` : message);
+    };
+
     /**
      * Leaves the component without its render function, once its errors are reported, failing the build
      * when the plugin runs in one. The dev server compiles it again once a TypeScript file changes, which
@@ -153,7 +169,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
 
     if (errors.length) {
       for (let i = 0; i < errors.length; i++) {
-        state.logError('', `${errors[i].message} - ${componentPath}`);
+        report('', `${errors[i].message} - ${componentPath}`);
       }
       return fail();
     }
@@ -215,7 +231,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       // A selector can be defined only once at runtime: it must not be shared with any other component
       const selectorConflict = await claimSelectors(metadata);
       if (selectorConflict) {
-        state.logError('', selectorConflict);
+        report('', selectorConflict);
         return fail();
       }
 
@@ -226,7 +242,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
         try {
           injectDevSource(magicString, jsSourceFile, className, componentPath);
         } catch (err) {
-          state.logError(err, `Failed to mark the class of ${componentPath}`);
+          report(err, `Failed to mark the class of ${componentPath}`);
           return fail();
         }
       }
@@ -249,7 +265,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       registerTemplatePath(templatePath, componentPath);
       allowModuleFile(state, templatePath);
       if (!state.host.fileExists(templatePath)) {
-        state.logError('', `Could not find template at ${templatePath}`);
+        report('', `Could not find template at ${templatePath}`);
         return fail();
       }
 
@@ -284,7 +300,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
         registerStyleDependency(stylePath, componentPath);
         allowModuleFile(state, stylePath);
         if (!state.host.fileExists(stylePath)) {
-          state.logError('', `Could not find style at ${stylePath}`);
+          report('', `Could not find style at ${stylePath}`);
           return fail();
         }
 
@@ -319,7 +335,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
           });
         }
       } catch (err) {
-        state.logError(err, `Failed to compile template - ${templatePath}`);
+        report(err, `Failed to compile template - ${templatePath}`);
         return fail();
       }
 
@@ -341,7 +357,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
           injectTemplate(magicString, jsSourceFile, moduleImports, className, createTemplateModuleSpecifier(templatePath, reactiveMembers, shadowingMembers, true), serverRegistration, stylePaths.length ? stylePaths.map(path => createStyleModuleSpecifier(path, true)) : undefined);
         }
       } catch (err) {
-        state.logError(err, `Failed to inject template into component - ${componentPath}`);
+        report(err, `Failed to inject template into component - ${componentPath}`);
         return fail();
       }
 
@@ -398,7 +414,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       try {
         injectDirectiveDevSources(magicString, jsSourceFile, tsSource, componentPath);
       } catch (err) {
-        state.logError(err, `Failed to mark the class of ${componentPath}`);
+        report(err, `Failed to mark the class of ${componentPath}`);
         return fail();
       }
     }

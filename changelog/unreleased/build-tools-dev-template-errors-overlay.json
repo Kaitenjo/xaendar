@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools"],
+  "en": "In `xd start`, a component that cannot be compiled (a syntax error in its template, an unknown tag, an `@import`, a template or a stylesheet that is missing, a wrong selector) shows its error in the overlay of Vite, with the position, until it is corrected: the page was blank and only the terminal told why.",
+  "it": "In `xd start`, un componente che non si può compilare (un errore di sintassi nel template, un tag sconosciuto, un `@import`, un template o un foglio di stile che manca, un selettore sbagliato) mostra il suo errore nell'overlay di Vite, con la posizione, finché non è corretto: la pagina era vuota e solo il terminale diceva perché."
+}

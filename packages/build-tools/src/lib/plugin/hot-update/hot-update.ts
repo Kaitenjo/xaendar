@@ -163,6 +163,11 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
     for (const componentPath of componentPaths) {
       const componentModules = moduleGraph.getModulesByFile(componentPath);
       if (componentModules?.size) {
+        // Compiled again: the page loaded for it is not shown the error of before
+        if (strategy.typeCheck) {
+          state.typeCheckQueue?.clearFailure(componentPath);
+        }
+
         for (const componentModule of componentModules) {
           moduleGraph.invalidateModule(componentModule, new Set(), timestamp, true);
           updatedModules.add(componentModule);

@@ -1,3 +1,4 @@
+import { getOrInsertComputed } from '@xaendar/common';
 import { getLanguageService } from '@xaendar/language-core';
 import type { LanguageService, Program } from 'typescript';
 import type { ErrorPayload } from 'vite';
@@ -65,6 +66,10 @@ export class TypeCheckQueue {
    */
   private readonly _templateErrors = new Map<string, { readonly check: TemplateTypeCheck, readonly errors: readonly string[] }>();
   /**
+   * The errors of the components that could not be compiled, by the path of their file, already logged.
+   */
+  private readonly _failures = new Map<string, string[]>();
+  /**
    * Whether the pages were shown errors, to remove once there are none.
    */
   private _shown = false;
@@ -120,6 +125,27 @@ export class TypeCheckQueue {
   }
 
   /**
+   * Shows an error of a component that could not be compiled, served without its render function: the browser would tell
+   * only that it is missing. It stays until {@link clearFailure}.
+   *
+   * @param componentPath - The path of the file of the component.
+   * @param error - The error, already logged.
+   */
+  public addFailure(componentPath: string, error: string): void {
+    getOrInsertComputed(this._failures, componentPath, () => new Array<string>()).push(error);
+    this._schedule();
+  }
+
+  /**
+   * Forgets the errors of a component that could not be compiled, once it is compiled again.
+   *
+   * @param componentPath - The path of the file of the component.
+   */
+  public clearFailure(componentPath: string): void {
+    this._failures.delete(componentPath);
+  }
+
+  /**
    * Tells the queue that the server is serving a module, whatever it is: the checks queued wait for the next pause. The
    * errors left are shown again then, since the update of a page removes the overlay.
    */
@@ -134,7 +160,7 @@ export class TypeCheckQueue {
    * correct the ones of others, which are not served again.
    */
   public recheck(): void {
-    if (!this._hasErrors()) {
+    if (!this._fileErrors.size && !this._templateErrors.size) {
       return;
     }
 
@@ -161,6 +187,7 @@ export class TypeCheckQueue {
    */
   public forget(path: string): void {
     this._fileErrors.delete(path);
+    this.clearFailure(path);
     for (const [shimPath, { check }] of this._templateErrors) {
       if (check.componentPath === path) {
         this._templateErrors.delete(shimPath);
@@ -181,15 +208,16 @@ export class TypeCheckQueue {
     this._files.clear();
     this._fileErrors.clear();
     this._templateErrors.clear();
+    this._failures.clear();
   }
 
   /**
    * Tells whether errors are left.
    *
-   * @returns Whether a file or a template has errors.
+   * @returns Whether a file, a template or a component has errors.
    */
   private _hasErrors(): boolean {
-    return this._fileErrors.size > 0 || this._templateErrors.size > 0;
+    return this._failures.size > 0 || this._fileErrors.size > 0 || this._templateErrors.size > 0;
   }
 
   /**
@@ -202,7 +230,7 @@ export class TypeCheckQueue {
       return undefined;
     }
 
-    const errors = [...this._fileErrors.values()].flat();
+    const errors = [...this._failures.values(), ...this._fileErrors.values()].flat();
     for (const template of this._templateErrors.values()) {
       errors.push(...template.errors);
     }

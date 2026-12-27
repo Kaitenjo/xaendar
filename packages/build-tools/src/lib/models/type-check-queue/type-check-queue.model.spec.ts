@@ -449,6 +449,34 @@ describe('TypeCheckQueue', () => {
     });
   });
 
+  it('shows the errors of a component that could not be compiled before the others, until it is compiled again', async () => {
+    const state = createState();
+    const send = vi.mocked(state.server!.environments.client.hot.send);
+    const queue = new TypeCheckQueue(state);
+    vi.mocked(collectFileDiagnostics).mockReturnValueOnce(['diagnostic'] as never);
+    queue.queueFile('/src/util.ts');
+    queue.addFailure('/src/a.ts', 'first');
+    queue.addFailure('/src/a.ts', 'second');
+    queue.addFailure('/src/b.ts', 'third');
+    await vi.runAllTimersAsync();
+    expect(send).toHaveBeenLastCalledWith(overlayOf('first', 'second', 'third', '[TypeChecker] Type check failed\nformatted'));
+
+    // Found by compiling it, not by a check
+    queue.forget('/src/util.ts');
+    queue.recheck();
+    expect(vi.getTimerCount()).toBe(0);
+
+    queue.forget('/src/a.ts');
+    queue.postpone();
+    await vi.runAllTimersAsync();
+    expect(send).toHaveBeenLastCalledWith(overlayOf('third'));
+
+    queue.clearFailure('/src/b.ts');
+    queue.queueFile('/src/b.ts');
+    await vi.runAllTimersAsync();
+    expect(send).toHaveBeenLastCalledWith(NO_OVERLAY);
+  });
+
   it('shows nothing in the overlay without errors, and warns through the logger of the dev server', async () => {
     const state = createState();
     const queue = new TypeCheckQueue(state);

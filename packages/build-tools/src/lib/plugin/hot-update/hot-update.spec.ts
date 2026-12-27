@@ -294,6 +294,19 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
       }
     });
 
+    it('is shown no error of before in the page loaded for it, the environment type-checking compiling it again', async () => {
+      const typeCheckQueue = { clearFailure: vi.fn() } as unknown as NonNullable<XaendarPluginState['typeCheckQueue']>;
+      const state = { ...CLIENT_STATE, strategies: { client: CLIENT_STRATEGY, server: SERVER_STRATEGY }, typeCheckQueue };
+      const modules = { '/src/foo.xd.component.ts': [fooModule] };
+
+      await createHotUpdateHook(state).call(createContext(modules), createOptions([], 'create', '/src/card.ts'));
+      expect(typeCheckQueue.clearFailure).toHaveBeenCalledExactlyOnceWith('/src/foo.xd.component.ts');
+
+      const server = { ...state, server: { environments: { client: { hot: { send: vi.fn() }, moduleGraph: { getModulesByFile: vi.fn() } } } } } as unknown as XaendarPluginState;
+      await createHotUpdateHook(server).call(createContext(modules, 'server'), createOptions([], 'create', '/src/card.ts'));
+      expect(typeCheckQueue.clearFailure).toHaveBeenCalledOnce();
+    });
+
     it('stays as it is when another file changes, or in an environment not holding it', async () => {
       const modules = { '/src/foo.xd.component.ts': [fooModule], [TEMPLATE_ID]: [failedModule] };
 
