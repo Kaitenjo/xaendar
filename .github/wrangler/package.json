@@ -1,0 +1,8 @@
+{
+  "name": "xaendar-wrangler",
+  "private": true,
+  "description": "The Wrangler deploying the documentation (docs.yml), alone: its lockfile fixes every package of the job holding the token of Cloudflare",
+  "dependencies": {
+    "wrangler": "4.171.0"
+  }
+}
