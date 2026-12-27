@@ -49,7 +49,7 @@ function create(name: string): DocsDemoComponent {
 }
 
 // The first import of the source files, transformed by the server of Vite, is slow when every spec runs
-describe('DocsDemoComponent', { timeout: 15_000 }, () => {
+describe('DocsDemoComponent', () => {
   afterEach(() => destroyFixtures());
 
   /*

@@ -42,7 +42,7 @@ function drag(separator: HTMLElement, to: number): void {
   separator.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 1 }));
 }
 
-describe('DocsExampleComponent', { timeout: 15_000 }, () => {
+describe('DocsExampleComponent', () => {
   afterEach(() => destroyFixtures());
 
   it('gives each file an icon of its language', async () => {

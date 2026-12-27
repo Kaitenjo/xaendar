@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { RouterService } from './router.service';
 
-describe('RouterService', { timeout: 30_000 }, () => {
+describe('RouterService', () => {
   let docs: DocsRoot | undefined;
 
   afterEach(() => {

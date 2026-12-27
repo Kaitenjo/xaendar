@@ -41,7 +41,7 @@ function head(): { lang: string; title: string; links: string[]; meta: Record<st
   };
 }
 
-describe('the routes of the site', { timeout: 30_000 }, () => {
+describe('the routes of the site', () => {
   let docs: DocsRoot | undefined;
 
   // the router of each spec writes only its own links and metas: the ones of the spec before are removed with it

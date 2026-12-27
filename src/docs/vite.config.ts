@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { existsSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
@@ -87,6 +88,11 @@ export default defineConfig({
       { find: /^@xaendar\/signals$/, replacement: path.resolve(monorepoRoot, 'packages/signals/src/public-api.ts') },
       { find: /^@xaendar\/types$/, replacement: path.resolve(monorepoRoot, 'packages/types/src/public-api.ts') },
     ]
+  },
+  // The first spec asking for a page, or for the texts of a language, waits for their compilation: up to ten seconds on a cold cache, with
+  // every spec running, while Vitest gives a test five
+  test: {
+    testTimeout: 30_000
   },
   server: {
     open: true,

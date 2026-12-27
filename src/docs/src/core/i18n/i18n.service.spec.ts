@@ -2,9 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { MESSAGE_SOURCES } from './messages';
 
-// the texts of a language are compiled at their first load: up to ten seconds on a cold cache,
-// with every spec running, beyond the default timeout of five seconds
-describe('I18nService', { timeout: 30_000 }, () => {
+describe('I18nService', () => {
   let docs: DocsRoot | undefined;
 
   afterEach(() => {
