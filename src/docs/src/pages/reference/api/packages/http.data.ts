@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { AUTH, BOOTSTRAP, CART_SERVICE, RETRY, SEARCH, USER_CARD } from './http.snippets';
+import { AUTH, BOOTSTRAP, CACHE, CART_SERVICE, RETRY, SEARCH, USER_CARD } from './http.snippets';
 
 /**
  * The symbols of `@xaendar/http`.
@@ -155,7 +155,8 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
       signature: 'type HttpInterceptor = (request: Request, next: HttpNext, context: HttpContext) => Promise<Response>;',
       usage: [
         { key: 'token', snippets: [AUTH] },
-        { key: 'response', snippets: [RETRY] }
+        { key: 'response', snippets: [RETRY] },
+        { key: 'cache', snippets: [CACHE] }
       ],
       guides: ['patterns/async-data']
     },
@@ -170,9 +171,11 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
       kind: 'type',
       signature: `type HttpContext = {
   readonly inject: HttpInject;
+  readonly credentialed: boolean;
 };`,
       members: [
-        { name: 'inject', group: 'properties', signature: 'readonly inject: HttpInject' }
+        { name: 'inject', group: 'properties', signature: 'readonly inject: HttpInject' },
+        { name: 'credentialed', group: 'properties', signature: 'readonly credentialed: boolean' }
       ],
       guides: ['patterns/async-data']
     },

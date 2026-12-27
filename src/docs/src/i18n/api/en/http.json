@@ -111,7 +111,7 @@
   },
   "HttpInterceptor": {
     "summary": "A function every request of the <code>HttpClient</code> goes through.",
-    "description": "<p>It receives the <code>Request</code>, the next step and <code>{ inject }</code>, which injects the values of the root of the document. It gives a response: the one of <code>next(request)</code>, of <code>next</code> called with a new <code>Request</code> built from the one given (a <code>Request</code> cannot be changed), changed, or one of its own. It receives the requests to every origin: one adding a token checks where the request goes.</p>",
+    "description": "<p>It receives the <code>Request</code>, the next step and its <a href=\"/en/reference/api/http/HttpContext\">context</a>: <code>inject</code>, which injects the values of the root of the document, and <code>credentialed</code>, whether the request goes with credentials. It gives a response: the one of <code>next(request)</code>, of <code>next</code> called with a new <code>Request</code> built from the one given (a <code>Request</code> cannot be changed), changed, or one of its own. It receives the requests to every origin: one adding a token checks where the request goes.</p>",
     "usage": {
       "token": {
         "title": "Adding a token",
@@ -120,6 +120,10 @@
       "response": {
         "title": "Reading the response",
         "body": "<p>An interceptor awaits <code>next</code> to read the response, and may call it again. The body of a request is read once: clone it before sending it, to send it again.</p>"
+      },
+      "cache": {
+        "title": "Keeping the answers",
+        "body": "<p>An interceptor answers without calling <code>next</code>. The answers are kept in a class of the root, which the server creates for each page: in a variable of the module, the answer given to a visitor would reach the others, unless the interceptor left out the requests whose <code>credentialed</code> is true. It comes after the interceptors adding credentials, a token of the user among them.</p>"
       }
     }
   },
@@ -131,7 +135,8 @@
     "summary": "What an interceptor receives besides the request.",
     "description": "<p>The third parameter of an <a href=\"/en/reference/api/http/HttpInterceptor\"><code>HttpInterceptor</code></a>.</p>",
     "members": {
-      "inject": "<p>Injects the values of the root of the document (<code>provideRoot</code>, the factories of the tokens, <code>@ProvideIn('root')</code>): an interceptor is called by the client of the document, never by an element.</p>"
+      "inject": "<p>Injects the values of the root of the document (<code>provideRoot</code>, the factories of the tokens, <code>@ProvideIn('root')</code>): an interceptor is called by the client of the document, never by an element.</p>",
+      "credentialed": "<p>Whether the request goes with credentials, as the interceptor receives it: a <code>Cookie</code> or <code>Authorization</code> header, or the cookies of the visitor, which are not among its headers. In the browser they are those of its origin, whether there are any or not; on the server the ones of the page, which the client adds after the interceptors. An answer kept in a variable of a module, which every visitor of the server shares, is one of a request without credentials alone, and one that does not depend on the language, which the client adds too.</p>"
     }
   },
   "HttpInject": {

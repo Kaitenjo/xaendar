@@ -32,12 +32,21 @@ export type HttpContext = {
    * Injects the values of the root of the document.
    */
   readonly inject: HttpInject;
+  /**
+   * Whether the request goes with credentials, as it is given to the interceptor: a `Cookie` or `Authorization` header, or
+   * the cookies of the visitor, which are not among its headers. In the browser, those of its origin, whether there are
+   * any or not. On the server, the ones of the page, which the client adds after the interceptors: an answer kept in a
+   * module, which every visitor shares there, is one of a request without credentials alone.
+   */
+  readonly credentialed: boolean;
 };
 
 /**
  * A function every request of the `HttpClient` goes through, in the order `withInterceptors` gives them: it changes
  * the request (a new `Request` from the one given), the response, or answers itself. It receives every request, the
- * ones to other origins too: one adding a token checks where the request goes.
+ * ones to other origins too: one adding a token checks where the request goes, and one keeping the answers keeps them in a
+ * class of the root, one per document, or leaves the credentialed requests out (see {@link HttpContext}), after the
+ * interceptors adding credentials.
  *
  * @example
  * ```ts

@@ -111,7 +111,7 @@ The providers of the `HttpClient`, spread into `provideRoot`. Features merged: i
 withInterceptors(interceptors: readonly HttpInterceptor[]): HttpFeature
 type HttpInterceptor = (request: Request, next: HttpNext, context: HttpContext) => Promise<Response>;
 type HttpNext = (request: Request) => Promise<Response>;
-type HttpContext = { inject: HttpInject };
+type HttpContext = { inject: HttpInject; credentialed: boolean };
 ```
 
 ```ts
@@ -126,7 +126,32 @@ const auth: HttpInterceptor = (request, next, { inject }) => {
 };
 ```
 
-Angular's `HttpInterceptorFn`. Every request of the client goes through them, the first one called first, then `fetch`: an interceptor changes the request (a new `Request` from the one given, the URL already absolute), the response, or answers itself without calling `next` (a cache). It sees every request, other origins included: one adding credentials checks where the request goes. `context.inject` (`HttpInject`, overloads as `inject` with `optional`/`merge`) reads the root of the document, never an element's providers.
+Angular's `HttpInterceptorFn`. Every request of the client goes through them, the first one called first, then `fetch`: an interceptor changes the request (a new `Request` from the one given, the URL already absolute), the response, or answers itself without calling `next` (a cache, below). It sees every request, other origins included: one adding credentials checks where the request goes. `context.inject` (`HttpInject`, overloads as `inject` with `optional`/`merge`) reads the root of the document, never an element's providers. `context.credentialed` tells whether the request goes with credentials, as this interceptor receives it: a `Cookie` or `Authorization` header, or the visitor's cookies, never among its headers (in the browser those of its origin, whether there are any or not; on the server the page's, added after the interceptors).
+
+A cache keeps its answers in a class of the root, one per document, so one per page on the server; never in a module variable, which every visitor of the server shares, unless it leaves out the `credentialed` requests and the answers in the visitor's language. It goes after the interceptors adding a token:
+
+```ts
+@ProvideIn('root')
+export class HttpCache {
+  public readonly answers = new Map<string, Response>();
+}
+
+export const cache: HttpInterceptor = async (request, next, { inject }) => {
+  if (request.method !== 'GET') {
+    return next(request);
+  }
+  const { answers } = inject(HttpCache);
+  const kept = answers.get(request.url);
+  if (kept) {
+    return kept.clone();
+  }
+  const response = await next(request);
+  if (response.ok) {
+    answers.set(request.url, response.clone());
+  }
+  return response;
+};
+```
 
 ### withServerOrigin (function)
 

@@ -118,6 +118,43 @@ export const retry: HttpInterceptor = async (request, next) => {
 };
 
 /**
+ * The snippet `cache.interceptor.ts`, shown by the API reference of http.
+ */
+export const CACHE: SourceFile = {
+  name: 'cache.interceptor.ts',
+  lang: 'ts',
+  code: `/**
+ * The answers a document keeps: on the server those of one page, so that no visitor receives the ones of another.
+ */
+@ProvideIn('root')
+export class HttpCache {
+  public readonly answers = new Map<string, Response>();
+}
+
+/**
+ * Sends the GET of a URL once, then answers it itself.
+ */
+export const cache: HttpInterceptor = async (request, next, { inject }) => {
+  if (request.method !== 'GET') {
+    return next(request);
+  }
+
+  const { answers } = inject(HttpCache);
+  const kept = answers.get(request.url);
+  if (kept) {
+    return kept.clone();
+  }
+
+  const response = await next(request);
+  if (response.ok) {
+    answers.set(request.url, response.clone());
+  }
+
+  return response;
+};`
+};
+
+/**
  * The snippet `auth.interceptor.ts`, shown by the API reference of http.
  */
 export const AUTH: SourceFile = {

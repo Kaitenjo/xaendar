@@ -34,7 +34,7 @@ const DISPOSED = Symbol.for('xaendar.disposed');
  * A document as the root of `@xaendar/di` sees it: the one of the browser with its base, or the one of a page
  * `@xaendar/ssr` renders.
  */
-type TestDocument = { readonly nodeType: 9, readonly parentNode: null, readonly baseURI?: string, readonly [PAGE]?: ServerPage };
+type TestDocument = { readonly nodeType: 9, readonly parentNode: null, readonly baseURI?: string, readonly location?: { readonly origin: string } | null, readonly [PAGE]?: ServerPage };
 
 const documents = new Array<TestDocument>();
 const fetched = new Array<Request>();
@@ -146,6 +146,29 @@ describe('HttpClient in the browser', () => {
     expect(calls).toEqual(['auth', 'log Bearer secret', 'log 200']);
     await client.fetch('live');
     expect(fetched[0].headers.get('authorization')).toBe('Bearer secret');
+  });
+
+  it('tells the interceptors whether the request goes with credentials, as each receives it', async () => {
+    const seen = new Array<[string, boolean]>();
+    const look: HttpInterceptor = (request, next, { credentialed }) => {
+      seen.push([request.url, credentialed]);
+      return next(request);
+    };
+    const omit: HttpInterceptor = (request, next) => next(new Request(request, { credentials: 'omit' }));
+    const base = 'https://shop.example';
+    const client = await clientOf({ baseURI: `${base}/`, location: { origin: base } }, withInterceptors([look]));
+    for (const request of ['me', { url: 'me', credentials: 'omit' }, 'https://api.example/a', { url: 'https://api.example/a', credentials: 'include' }, { url: 'https://api.example/a', headers: { Authorization: 'x' } }] as const) {
+      await client.fetch(request);
+    }
+
+    expect(seen.map(([, credentialed]) => credentialed)).toEqual([true, false, false, true, true]);
+    seen.length = 0;
+    // A document of no window has no location
+    await (await clientOf({ baseURI: `${base}/`, location: null }, withInterceptors([look, omit, look]))).fetch({ url: 'me', headers: { Cookie: 'a=1' }, credentials: 'include' });
+    expect(seen.map(([, credentialed]) => credentialed)).toEqual([true, true]);
+    seen.length = 0;
+    await (await clientOf({ baseURI: `${base}/`, location: { origin: base } }, withInterceptors([look, omit, look]))).fetch('me');
+    expect(seen.map(([, credentialed]) => credentialed)).toEqual([true, false]);
   });
 
   it('tells nothing of the transfer and ignores a page, in the bundle of the browser', async () => {
@@ -371,6 +394,33 @@ describe('HttpClient on the server', () => {
     expect(await transferableOf(await clientOf({ [PAGE]: sent }), 'api/basket')).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
+  });
+
+  it('tells the interceptors the cookies of the visitor the client adds after them, so that a cache in a module mixes no user', async () => {
+    flags.origin = 'https://shop.example';
+    const kept = new Map<string, Response>();
+    const cache: HttpInterceptor = async (request, next, { credentialed }) => {
+      if (credentialed) {
+        return next(request);
+      }
+
+      const answered = kept.get(request.url) ?? await next(request);
+      kept.set(request.url, answered.clone());
+      return answered;
+    };
+    answer = request => Response.json(request.headers.get('cookie'));
+    const ask = async (page: ServerPage, request: string | HttpRequest = 'api/me'): Promise<unknown> => (await clientOf({ [PAGE]: page }, withInterceptors([cache]), withForwardedCookies(['https://api.example']))).json(request);
+    expect(await ask(pageOf({ cookie: 'user=ada' }))).toBe('user=ada');
+    expect(await ask(pageOf())).toBeNull();
+    expect(await ask(pageOf({ cookie: 'user=bob' }))).toBe('user=bob');
+    expect(await ask(pageOf())).toBeNull();
+    expect(fetched).toHaveLength(3);
+    await ask(pageOf({ cookie: 'user=ada' }), { url: 'https://api.example/me', credentials: 'include' });
+    // A page a cache shares goes without the cookie, unless a guard makes it the one of its visitor meanwhile
+    await ask({ ...pageOf({ cookie: 'user=ada' }), headers: { 'Cache-Control': 'public' } });
+    expect(kept.size).toBe(1);
+    await ask(pageOf({ cookie: 'user=ada' }), { url: 'api/products', credentials: 'omit' });
+    expect(kept.size).toBe(2);
   });
 
   it('decides the cookie on the request reaching fetch, after the interceptors, which never see it', async () => {

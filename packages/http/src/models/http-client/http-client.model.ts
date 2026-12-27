@@ -1,7 +1,7 @@
 import { inject, ProvideIn, type InjectOptions, type Token } from '@xaendar/di';
 import { DOCUMENT } from '../../tokens/document.token';
 import { HTTP_OPTIONS } from '../../tokens/http-options.token';
-import type { HttpContext, HttpInject, HttpNext } from '../../types/http-interceptor.type';
+import type { HttpInject, HttpNext } from '../../types/http-interceptor.type';
 import type { HttpOptions } from '../../types/http-options.type';
 import type { HttpRequest } from '../../types/http-request.type';
 import type { ServerPage } from '../../types/server-page.type';
@@ -100,9 +100,9 @@ export class HttpClient {
    */
   private readonly _controller = SERVER ? new AbortController() : undefined;
   /**
-   * What the interceptors receive.
+   * Injects for the interceptors the values of the root of the document.
    */
-  private readonly _context: HttpContext = { inject: ((token: Token<unknown>, options?: InjectOptions) => inject(this._document, token, options as never)) as HttpInject };
+  private readonly _inject = ((token: Token<unknown>, options?: InjectOptions) => inject(this._document, token, options as never)) as HttpInject;
 
   /**
    * Sends a request.
@@ -182,19 +182,9 @@ export class HttpClient {
     const reached: ReachedRequest[] = [];
     let next: HttpNext = reaching => {
       if (SERVER && page) {
-        const { origin, pathname } = new URL(reaching.url);
-        const { credentials } = reaching;
-        const cookie = cookiesFor(page, pathname);
-        const site = origin === own || origin === loaded;
-        // Credentials the request gives itself, or ones the browser may send that the server could not: the cookies of
-        // another origin (`include`), the ones of the site when the server cannot tell it from another origin, not
-        // knowing the one the browser loads the page from (withServerOrigin alone names where the server reaches its API)
-        const signed = reaching.headers.has('cookie') || reaching.headers.has('authorization');
-        const credentialed = signed || credentials === 'include' || !!cookie && !site && loaded === undefined && credentials !== 'omit';
         // N.B. Deliberate: the cookie added to the request reaching fetch, after the interceptors, whose URL decides it:
         // an interceptor sending the request elsewhere (`new Request(other, request)` keeps its headers) would carry it
-        const exchanged = forwardsTo(site, origin, credentials, options.cookieOrigins);
-        const due = !!cookie && !reaching.headers.has('cookie') && exchanged;
+        const { origin, site, cookie, signed, credentialed, exchanged, due } = credentialsOf(reaching, page, own, loaded, options.cookieOrigins);
         // The page a cache gives to others is written for a guest: what this visitor alone sees, and their language,
         // would reach them all
         const shared = isShared(page);
@@ -210,7 +200,7 @@ export class HttpClient {
         const follows = !spoken && !shared && (site || options.cookieOrigins.includes(origin));
         // The site, or an origin the server cannot tell from it
         const toSite = site || loaded === undefined;
-        const cookies = credentials !== 'omit' && toSite;
+        const cookies = reaching.credentials !== 'omit' && toSite;
         const one: ReachedRequest = { credentialed, due, cookies, unset: false, language: spoken ? 'request' : follows ? 'page' : undefined };
         reached.push(one);
         if (toSite || forwarded || follows && language) {
@@ -251,11 +241,16 @@ export class HttpClient {
       return fetch(reaching);
     };
 
-    const { interceptors } = this._options;
+    const { interceptors } = options;
     for (let i = interceptors.length - 1; i >= 0; i--) {
       const interceptor = interceptors[i];
       const after = next;
-      next = intercepted => interceptor(intercepted, after, this._context);
+      next = intercepted => {
+        const sending = SERVER && page && credentialsOf(intercepted, page, own, loaded, options.cookieOrigins);
+        // The cookies a shared page keeps back count too: it may still become the page of its visitor (`keepForVisitor`)
+        const credentialed = sending ? sending.credentialed || sending.due : isCredentialed(intercepted, this._document as Document);
+        return interceptor(intercepted, after, { inject: this._inject, credentialed });
+      };
     }
 
     const response = await next(sent);
@@ -304,6 +299,61 @@ export class HttpClient {
  */
 function responseOf(sent: Sent): Response {
   return sent.response;
+}
+
+/**
+ * Tells whether a request the browser sends goes with credentials of the user: a `Cookie` or `Authorization` header, or
+ * the cookies of its origin, whether there are any or not, which the code cannot know (`HttpOnly`).
+ *
+ * @param request - The request.
+ * @param document - The document sending it.
+ * @returns `true` when it does.
+ */
+function isCredentialed(request: Request, document: Document): boolean {
+  const { credentials } = request;
+  return isSigned(request) || credentials === 'include' || credentials !== 'omit' && new URL(request.url).origin === document.location?.origin;
+}
+
+/**
+ * Tells whether a request gives credentials itself.
+ *
+ * @param request - The request.
+ * @returns `true` with a `Cookie` or `Authorization` header.
+ */
+function isSigned({ headers }: Request): boolean {
+  return headers.has('cookie') || headers.has('authorization');
+}
+
+/**
+ * Tells what the server knows of the credentials of a request.
+ *
+ * @param request - The request.
+ * @param page - The page sending it.
+ * @param own - The origin relative URLs are resolved against.
+ * @param loaded - The origin the browser loads the page from, `undefined` when it is not known.
+ * @param cookieOrigins - The origins of `withForwardedCookies`.
+ * @returns Its origin and whether it is the `site`; the `cookie` of the page for its path; whether it is `signed`, giving
+ *   credentials itself; whether it is `credentialed`, signed or one the browser may send cookies the server could not:
+ *   those of another origin (`include`), or the ones of the site when the server cannot tell it from another origin, not
+ *   knowing the one the browser loads the page from (`withServerOrigin` alone names where the server reaches its API);
+ *   whether the cookies are `exchanged` with it (see {@link forwardsTo}), and whether the one of the page is `due` to it.
+ */
+function credentialsOf(request: Request, page: ServerPage, own: string | undefined, loaded: string | undefined, cookieOrigins: readonly string[]): { readonly origin: string, readonly site: boolean, readonly cookie: string, readonly signed: boolean, readonly credentialed: boolean, readonly exchanged: boolean, readonly due: boolean } {
+  const { origin, pathname } = new URL(request.url);
+  const { credentials } = request;
+  const cookie = cookiesFor(page, pathname);
+  const site = origin === own || origin === loaded;
+  const signed = isSigned(request);
+  const exchanged = forwardsTo(site, origin, credentials, cookieOrigins);
+  return {
+    origin,
+    site,
+    cookie,
+    signed,
+    credentialed: signed || credentials === 'include' || !!cookie && !site && loaded === undefined && credentials !== 'omit',
+    exchanged,
+    due: !!cookie && !request.headers.has('cookie') && exchanged
+  };
 }
 
 /**
