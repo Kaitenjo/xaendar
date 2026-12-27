@@ -24,4 +24,12 @@ export type ExpressionContext = {
    * followed by an empty block when its block is not written yet.
    */
   readonly source: string;
+  /**
+   * The same version of the template with what the expression can read alone, for when `source` does not compile: nothing
+   * follows the expression but what closes the elements and the blocks around it, and what precedes it is outlined (see
+   * `outlineTemplate`). The mistakes left are the ones of what is kept: the `@import`s, the `@let`s, the headers of the
+   * blocks, the opening tags around and the ones above declaring a name or a scope. The element refs and the templates
+   * declared after the offset are missing.
+   */
+  readonly outline: string;
 };

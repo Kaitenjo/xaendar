@@ -245,8 +245,28 @@ describe('getTemplateExpressionCompletions', () => {
     expect(await completionsOf('<b>{ select(| }</b>', '(')).toEqual([]);
   }, TIMEOUT);
 
+  it.each([
+    ['an element not closed after it', '<p>{ ti| }</p>\n<div>'],
+    ['a void element without its /> after it', '<p>{ ti| }</p>\n<img src="a">'],
+    ['a void element without its /> before it', '<img src="a">\n<p>{ ti| }</p>'],
+    ['a handler in single quotes after it', '<p>{ ti| }</p>\n<b (click)=\'select()\'>x</b>'],
+    ['an interpolation that is no expression before it', '<p>{ select( }</p>\n<p>{ ti| }</p>'],
+    ['the end tag of another element', '<b>{ ti|</div>']
+  ])('proposes the members of the component with a mistake in the template: %s', async (_name, template) => {
+    const offset = template.indexOf('|');
+    expect(await completionsOf(template)).toContain(`title:property:1@${offset - 2}-${offset}`);
+  }, TIMEOUT);
+
+  it('proposes the variables in scope and the members of their type with a mistake in the template', async () => {
+    const template = `@let total = 1;\n<img src="a">\n<input #field />\n${FOR}<b>{ | }</b> }\n<div>`;
+    const at = template.indexOf('|');
+
+    expect(await completionsOf(template)).toEqual(expect.arrayContaining(['total', 'field', 'item'].map(name => expect.stringMatching(new RegExp(`^${name}:let:0\\d+@${at}-${at}$`)))));
+    expect((await completionsOf(`<img src="a">\n${FOR}<b (click)="select(item.|)">x</b> }`))!.map(completion => completion.split(':')[0])).toEqual(expect.arrayContaining(['id', 'name']));
+  }, TIMEOUT);
+
   it('proposes nothing when the closed template doesn\'t compile either, or leaves out the expression', async () => {
-    expect(await completionsOf('<b>{ ti|</div>')).toEqual([]);
+    expect(await completionsOf('<b title="{ a. }">{ ti|</b>')).toEqual([]);
     expect(await completionsOf('@import { Child } from \'./child\';\n<my-child (picked)="select(|)"></my-child>')).toEqual([]);
   }, TIMEOUT);
 

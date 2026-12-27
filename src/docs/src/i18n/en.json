@@ -5959,7 +5959,7 @@
           "title": "Edge cases",
           "callout1": {
             "heading": "A template that does not compile",
-            "body": "While a template does not compile, as when you are typing, hover and semantic colors show nothing, and go to definition uses the last version that compiled. The completions of the <code>@import</code>, of tag names, of bindings, of blocks and of the variables keep working. A template that no component uses gets no diagnostics."
+            "body": "While a template does not compile, as when you are typing, hover and semantic colors show nothing, and go to definition uses the last version that compiled. The completions keep working when the mistake is below the cursor, and past most of the ones above it, such as an <code>&lt;img&gt;</code> without its <code>/&gt;</code> or a tag left open. They stop below a tag or a block that cannot be read, such as an event handler in single quotes or an attribute value without quotes; the ones of expressions also stop below a mistake in a <code>@let</code> or in the condition of a block, and inside an element whose opening tag has one. A template that no component uses gets no diagnostics."
           },
           "callout2": {
             "heading": "Formatting needs closed tags",

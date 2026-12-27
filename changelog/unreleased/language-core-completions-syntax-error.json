@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A syntax mistake elsewhere in the template, such as a tag left open or an `<img>` without its `/>`, no longer turns off the completions of every expression.",
+  "it": "Un errore di sintassi in un altro punto del template, come un tag lasciato aperto o un `<img>` senza `/>`, non spegne più i completamenti di tutte le espressioni."
+}

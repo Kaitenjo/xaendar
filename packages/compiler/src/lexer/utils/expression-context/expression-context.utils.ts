@@ -6,6 +6,7 @@ import { LexerState } from '../../types/lexer-state.enum';
 import { TokenType } from '../../types/token-type.enum';
 import { findEnd } from '../balanced-text/balanced-text.utils';
 import { isIdentifierChar } from '../chars/chars.utils';
+import { outlineTemplate, writeEmptyBlock } from '../template-outline/template-outline.utils';
 import { isTriggerExpression } from '../trigger-context/trigger-context.utils';
 
 /**
@@ -53,16 +54,30 @@ export function getExpressionContext(source: string, offset: number, registry?: 
   }
 
   const span = { start: findIdentifierStart(before), end: offset };
-  const partial = before.slice(span.start);
-  // The template up to the offset, followed by the placeholder when no identifier is written
-  const head = `${before}${partial ? '' : PLACEHOLDER}`;
+  // The identifier written, a placeholder when none is
+  const identifier = before.slice(span.start) || PLACEHOLDER;
   // The `{` opening an interpolation, or the `(` opening a condition, follows the last token emitted
   const lastToken = tokens.findLast(token => token.type !== TokenType.EOF);
+
+  /*
+    Closes the expression, and the construct it is written in, as the kind of expression needs: `closer` follows the
+    identifier, then either what follows the construct in the template, or `end`, what the construct still misses where
+    nothing follows it
+  */
+  const toContext = (kind: ExpressionContext['kind'], closer: string, after: string, end = ''): ExpressionContext => {
+    const outline = outlineTemplate(before.slice(0, span.start), tokens, registry);
+    return {
+      kind,
+      span,
+      source: `${before.slice(0, span.start)}${identifier}${closer}${after}`,
+      outline: `${outline.text}${identifier}${closer}${end}${outline.closer}`
+    };
+  };
 
   switch (lexer.state) {
     case LexerState.INTERPOLATION: {
       const closed = closeExpression(source, before.indexOf('{', lastToken?.span.end ?? 0) + 1, offset, '}');
-      return closed && { kind: 'interpolation', span, source: `${head}${closed.closers} }${closed.after}` };
+      return closed && toContext('interpolation', `${closed.closers} }`, closed.after, lastToken?.type === TokenType.ATTRIBUTE ? '"' : '');
     }
 
     case LexerState.FLOW_CONTROL_CONDITION:
@@ -84,39 +99,40 @@ export function getExpressionContext(source: string, offset: number, registry?: 
 
       // The condition is followed by its block, empty when not written yet: a `@case` shares the one of the `@case` after it
       const { closers, after } = closed;
-      return { kind: 'condition', span, source: `${head}${closers})${/^\s*(?:\{|@case\b)/.test(after) ? '' : ' {}'}${after}` };
+      const block = writeEmptyBlock(lastToken!, registry);
+      return toContext('condition', `${closers})`, /^\s*(?:\{|@case\b)/.test(after) ? after : `${block}${after}`, block);
     }
 
     case LexerState.RENDER: {
       // The keyword `@render` is the last token, the arguments start after the `(` following the name of the template
       const open = before.indexOf('(', lastToken!.span.end);
       const closed = open === -1 ? undefined : closeExpression(source, open + 1, offset, ')');
-      return closed && { kind: 'render', span, source: `${head}${closed.closers})${closed.after}` };
+      return closed && toContext('render', `${closed.closers})`, closed.after);
     }
 
     case LexerState.LET: {
       // The keyword `@let` is the last token, the value starts after the `=` following the name
       const equal = before.indexOf('=', lastToken!.span.end);
       const closed = equal === -1 ? undefined : closeExpression(source, equal + 1, offset, ';');
-      return closed && { kind: 'let', span, source: `${head}${closed.closers};${closed.after}` };
+      return closed && toContext('let', `${closed.closers};`, closed.after);
     }
 
     case LexerState.EVENT_HANDLER:
     case LexerState.EVENT_PARAMETER: {
-      // The handler is written between the double quotes after the event, up to the one closing it: what follows the offset is dropped
+      // The handler is written between the double quotes after the event, up to the one closing it, if written yet: what follows the offset is dropped
       const handlerStart = tokens.findLast(token => token.type === TokenType.EVENT)!.span.end;
       const handlerEnd = source.indexOf('"', offset);
       // The arguments start after the `(` of the call, not written yet while the method is
       const call = before.indexOf('(', handlerStart);
       const isPath = call === -1;
-      const closed = handlerEnd === -1 ? undefined : closeExpression(source, isPath ? handlerStart : call + 1, offset, ')');
+      const closed = closeExpression(source, isPath ? handlerStart : call + 1, offset, ')');
       if (!closed) {
         return undefined;
       }
 
       // What is left open in the path of the method is the key of a member (`handlers[kind]`), an expression as an argument is
       const { closers } = closed;
-      return { kind: isPath && !closers ? 'handler' : 'argument', span, source: `${head}${closers}${isPath ? '(' : ', '}$event)${source.slice(handlerEnd)}` };
+      return toContext(isPath && !closers ? 'handler' : 'argument', `${closers}${isPath ? '(' : ', '}$event)`, handlerEnd === -1 ? '' : source.slice(handlerEnd), '"');
     }
 
     default:

@@ -142,7 +142,8 @@ export function getTemplateCompletions(analysis: TemplateAnalysis, offset: numbe
 
 /**
  * Proposes the completions of an expression being written at an offset of a template, asking TypeScript about the
- * template closed at the offset (see `getExpressionContext`), so that they are proposed while it doesn't compile:
+ * template closed at the offset, or about its outline when a mistake elsewhere keeps that from compiling (see
+ * `getExpressionContext`), so that they are proposed while it doesn't compile:
  * - on an identifier read from the component, in an interpolation (in the text or as the value of an attribute), in
  *   the arguments of the method of an event, in the condition of `@if`, `@else if`, `@for` or `@switch` or in the values
  *   of a `@case`: the variables of the template in scope (`$event` in the arguments), in the order they are declared,
@@ -164,7 +165,7 @@ export function getTemplateCompletions(analysis: TemplateAnalysis, offset: numbe
  * @param components - The files of the components using the template, mapped to the names of their classes using it.
  * @param triggerCharacter - The character whose typing triggered the completion, if any.
  * @param registry - The compiler extensions of the project, which the blocks and the elements they add are read with.
- * @returns The completions, none if the closed template doesn't compile either, `undefined` if the offset is not in an expression.
+ * @returns The completions, none if neither the closed template nor its outline compiles, `undefined` if the offset is not in an expression.
  */
 export async function getTemplateExpressionCompletions(templatePath: string, source: string, offset: number, components: ReadonlyMap<string, readonly string[]>, triggerCharacter?: string, registry?: ExtensionRegistry): Promise<TemplateCompletion[] | undefined> {
   const context = getExpressionContext(source, offset, registry);
@@ -173,7 +174,9 @@ export async function getTemplateExpressionCompletions(templatePath: string, sou
   }
 
   const { kind, span } = context;
-  const analysis = triggerCharacter !== '(' || kind === 'argument' || kind === 'condition' || kind === 'render' ? await analyzeCompletionTemplate(templatePath, context.source, components, registry) : undefined;
+  const isAsked = triggerCharacter !== '(' || kind === 'argument' || kind === 'condition' || kind === 'render';
+  // A mistake elsewhere in the template leaves its outline, which knows nothing of what is declared after the offset
+  const analysis = isAsked ? await analyzeCompletionTemplate(templatePath, context.source, components, registry) ?? await analyzeCompletionTemplate(templatePath, context.outline, components, registry) : undefined;
   // The identifier is not in the type-check body of an element failing type-checking, e.g. missing a required property
   const identifier = analysis && findShimPosition(analysis, span.start);
   if (!identifier) {

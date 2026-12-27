@@ -134,7 +134,6 @@ describe('getExpressionContext', () => {
     ['an escaped quote in a string', '<b>{ \'\\\'| }</b>'],
     ['the text of a template literal', '<b>{ `a| }</b>'],
     ['an escaped backtick in a template literal', '<b>{ `\\`| }</b>'],
-    ['a handler not closed by a double quote', '<b (click)="se|'],
     ['a string in the key of the method of an event', '<b (click)="handlers[\'a|\']()">x</b>'],
     ['a string in an argument', '<b (click)="pick(\'a|\')">x</b>'],
     ['the type of the cast of an interpolation', '<b>{ value() as Str|</b>'],
@@ -160,5 +159,25 @@ describe('getExpressionContext', () => {
     ['a string in the value of a @let', '@let total = \'a|']
   ])('finds no expression in %s', (_name, template) => {
     expect(contextOf(template)).toBeUndefined();
+  });
+
+  it.each([
+    ['an interpolation', '<img src="a"><p>{ ti| }</p><div>', '<p>{ ti }</p>'],
+    ['nothing written yet', '<p>{ | }</p><div>', '<p>{ P }</p>'],
+    ['the value of an attribute', '<b title="{ ti|" (click)=\'a()\'>x</b>', '<b title="{ ti }" />'],
+    ['the value of an attribute of a directive', '<b @@tip(text="{ ti|" b)>x</b>', '<b @@tip(text="{ ti }") />'],
+    ['a condition', '<b>@if (ok| { <div> }', '<b>@if (ok) {}</b>'],
+    ['a value of a @case', '@switch (a) { @case (b|) @case (', '@switch (a) { @case (b) {}}'],
+    ['the arguments of a @render', '<b>@render row(it|)<div>', '<b>@render row(it)</b>'],
+    ['the value of a @let', '<b>@let a = it|;<div>', '<b>@let a = it;</b>'],
+    ['the method of an event', '<b (click)="se|">x</i>', '<b (click)="se($event)" />'],
+    ['the method of an event, its double quote not written yet', '<b (click)="se|>x</b>', '<b (click)="se($event)" />'],
+    ['an argument of the method of an event', '<b (click)="pick(a|)">x</i>', '<b (click)="pick(a, $event)" />']
+  ])('outlines the template around %s, closed right after it', (_name, template, expected) => {
+    const { outline, span } = getExpressionContext(template.replace('|', ''), template.indexOf('|'))!;
+
+    expect(outline.trimStart().replaceAll(PLACEHOLDER, 'P')).toBe(expected);
+    // The offsets are the ones of the template
+    expect(outline.slice(span.start, span.end)).toBe(template.slice(span.start, span.end));
   });
 });

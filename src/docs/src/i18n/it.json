@@ -5959,7 +5959,7 @@
           "title": "Casi limite",
           "callout1": {
             "heading": "Un template che non compila",
-            "body": "Finché un template non compila, come mentre scrivi, hover e colori semantici non mostrano nulla, e vai alla definizione usa l’ultima versione che compilava. I completamenti di <code>@import</code>, nomi dei tag, binding, blocchi e variabili continuano a funzionare. Un template che nessun componente usa non riceve diagnostica."
+            "body": "Finché un template non compila, come mentre scrivi, hover e colori semantici non mostrano nulla, e vai alla definizione usa l’ultima versione che compilava. I completamenti continuano a funzionare quando l’errore è sotto il cursore, e anche dopo quasi tutti quelli che lo precedono, come un <code>&lt;img&gt;</code> senza <code>/&gt;</code> o un tag lasciato aperto. Si fermano sotto un tag o un blocco che non si riesce a leggere, come un gestore di evento tra apici singoli o il valore di un attributo senza virgolette; quelli delle espressioni si fermano anche sotto un errore in un <code>@let</code> o nella condizione di un blocco, e dentro un elemento che ne ha uno nel tag di apertura. Un template che nessun componente usa non riceve diagnostica."
           },
           "callout2": {
             "heading": "La formattazione richiede tag chiusi",
