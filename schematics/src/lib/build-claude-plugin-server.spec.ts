@@ -40,14 +40,15 @@ function installTypeScript(folder: string, version: string): void {
 }
 
 /**
- * Loads the module standing for TypeScript in the server, for the project `workspace/app`.
+ * Loads the module standing for TypeScript in the server, for the project `workspace/app`, without the packages the machine shares through
+ * `NODE_PATH`, one of which may be TypeScript.
  *
  * @returns The version of the TypeScript loaded, or the message of the error.
  */
 function loadTypeScript(): string {
   const file = join(root, 'server.cjs');
   writeFileSync(file, `try {\n${TYPESCRIPT_MODULE}\n  console.log(module.exports.version);\n} catch (error) {\n  console.log(error.message);\n}\n`);
-  return spawnSync(process.execPath, [file], { cwd: root, encoding: 'utf-8', env: { ...process.env, XAENDAR_PROJECT_DIR: join(root, 'workspace/app') } }).stdout.trim();
+  return spawnSync(process.execPath, [file], { cwd: root, encoding: 'utf-8', env: { ...process.env, NODE_PATH: '', XAENDAR_PROJECT_DIR: join(root, 'workspace/app') } }).stdout.trim();
 }
 
 describe('the TypeScript of the server of the Claude plugin', () => {
