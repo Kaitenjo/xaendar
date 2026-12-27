@@ -301,6 +301,23 @@ describe('HttpClient on the server', () => {
     expect(await transferableOf(client, { url: 'api/as', headers: { Cookie: 'session=other' } })).toBe(false);
   });
 
+  it('tells it by every request an interceptor sends, whichever is the last', async () => {
+    const log: HttpInterceptor = async (request, next) => {
+      const response = await next(request);
+      await next(new Request('https://log.example/hit', { method: 'POST', credentials: 'omit' }));
+      return response;
+    };
+    const page: ServerPage = { ...pageOf({ cookie: 'session=abc' }), headers: {} };
+    const client = await clientOf({ [PAGE]: page }, withServerOrigin('http://internal:8080'), withInterceptors([log]));
+    expect(await transferableOf(client, 'api')).toBe(true);
+    expect(await transferableOf(client, { url: 'api', headers: { Authorization: 'Bearer t' } })).toBe(false);
+    expect(await transferableOf(client, { url: 'https://api.example/me', credentials: 'include' })).toBe(false);
+    const { transferable } = await client[SEND](prepareRequest('api'), undefined);
+    Object.assign(page.headers!, { 'cache-control': 'public' });
+    expect(transferable?.()).toBe(false);
+    expect(fetched.map(({ url, headers }) => `${new URL(url).host} ${headers.get('cookie')}`).slice(0, 2)).toEqual(['internal:8080 session=abc', 'log.example null']);
+  });
+
   it('tells it by the page, once rendered, by the answer and by whether the browser sends its cookies there', async () => {
     const headers: Record<string, string> = {};
     const client = await clientOf({ [PAGE]: { ...pageOf({ cookie: 'session=abc' }), headers } }, withServerOrigin('http://internal:8080'), withInterceptors([(request, next) => request.url.endsWith('/kept') ? Promise.resolve(new Response()) : next(request)]));

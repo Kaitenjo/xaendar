@@ -170,7 +170,8 @@ export class HttpClient {
 
     // `duplex` required by fetch for a body that is a stream, ignored for any other
     const sent = new Request(url, { method: request.method, headers: request.headers as [string, string][], body: request.body, credentials: request.credentials, signal: aborted, duplex: 'half' } as RequestInit);
-    let reached: ReachedRequest | undefined;
+    // An interceptor may call `next` again: the answer it gives may hold what any of them received
+    const reached: ReachedRequest[] = [];
     let next: HttpNext = reaching => {
       if (SERVER && page) {
         const origin = new URL(reaching.url).origin;
@@ -186,7 +187,7 @@ export class HttpClient {
         const spoken = reaching.headers.has('accept-language');
         // A visitor sending none (a crawler) sends none with the requests of the page either
         const follows = !spoken && (site || options.cookieOrigins.includes(origin));
-        reached = { credentialed, forwarded, cookies: credentials !== 'omit' && (site || loaded === undefined), language: spoken ? 'request' : follows ? 'page' : undefined };
+        reached.push({ credentialed, forwarded, cookies: credentials !== 'omit' && (site || loaded === undefined), language: spoken ? 'request' : follows ? 'page' : undefined });
         if (forwarded || follows && language) {
           const headers = new Headers(reaching.headers);
           if (forwarded) {
@@ -212,7 +213,7 @@ export class HttpClient {
     }
 
     const response = await next(sent);
-    return { response, transferable: SERVER && page ? () => !reached || isTransferable(page, response, reached) : undefined };
+    return { response, transferable: SERVER && page ? () => reached.every(one => isTransferable(page, response, one)) : undefined };
   }
 
   /**
