@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NODE } from '../node/node.symbol';
+import type { Computed } from '../types/computed.type';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -191,7 +192,7 @@ describe('writableComputed', () => {
     dispose();
   });
 
-  it('sets a value derived from thousands of signals running the callback no more than once', () => {
+  it('sets a value derived from thousands of signals running the callback once, whatever the times it is set', () => {
     const prices = Array.from({ length: 2000 }, (_, i) => signal(i));
     const runs = vi.fn(() => prices.reduce((sum, price) => sum + price(), 0));
     const total = writableComputed(runs);
@@ -199,11 +200,26 @@ describe('writableComputed', () => {
     total.set(1);
     total.set(2);
     expect([total(), total()]).toEqual([2, 2]);
-    expect(runs).toHaveBeenCalledTimes(1);
+    expect(runs).toHaveBeenCalledTimes(2);
 
     prices[0].set(1);
     expect(total()).toBe(1999001);
-    expect(runs).toHaveBeenCalledTimes(2);
+    expect(runs).toHaveBeenCalledTimes(3);
+  });
+
+  it('is derived again once a cycle its callback was in is over', () => {
+    const cyclic = signal(false);
+    const reader: Computed<number> = computed(() => cyclic() ? value() : 1);
+    const value = writableComputed(() => reader() + 1);
+    value.set(5);
+    expect(value()).toBe(5);
+
+    cyclic.set(true);
+    expect(() => reader()).toThrow('Circular dependency');
+    cyclic.set(false);
+    expect(value()).toBe(2);
+    value.set(7);
+    expect(value()).toBe(7);
   });
 
   it('keeps the value set over an error of the callback while nothing watches it and another signal changes', () => {
@@ -215,6 +231,32 @@ describe('writableComputed', () => {
     other.set(2);
 
     expect(value()).toBe(3);
+  });
+
+  it('keeps the value set over the error of a computed the callback reads, watched or not', async () => {
+    const other = signal(1);
+    const failing = computed((): number => {
+      throw new Error('failed');
+    });
+    const value = writableComputed(() => failing() + 1);
+    value.set(3);
+    other.set(2);
+    expect(value()).toBe(3);
+
+    const watched = writableComputed(() => failing() + 1);
+    const seen = new Array<number | string>();
+    const dispose = effect(() => {
+      try {
+        seen.push(watched());
+      } catch {
+        seen.push('error');
+      }
+    });
+    watched.set(4);
+    other.set(3);
+    await flushMicrotasks();
+    expect(seen).toEqual(['error', 4]);
+    dispose();
   });
 
   it('keeps the value set while a computed signal the callback reads throws the same error', () => {

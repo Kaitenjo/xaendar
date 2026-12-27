@@ -3590,7 +3590,7 @@
           "title": "Computed impostabili",
           "p1": "<code>writableComputed(fn)</code> restituisce un <a href=\"/it/reference/api/reactivity/WritableComputed\"><code>WritableComputed</code></a>: un computed con <code>set</code>, <code>update</code> e <code>asReadonly</code>. Il valore impostato viene letto finché un signal letto da <code>fn</code> non cambia; allora <code>fn</code> gira di nuovo. Riceve il valore precedente, impostato o derivato, <code>undefined</code> la prima volta: può tenere una scelta dell'utente finché è ancora valida.",
           "example1": "Un piano scelto dall'utente, tenuto finché è mostrato",
-          "p2": "Scegli Team, poi mostra solo i piani economici: Team c'è ancora, quindi resta selezionato. Scegli Business e fai lo stesso: non c'è più, quindi <code>fn</code> torna al primo piano. Usalo dove Angular usa <code>linkedSignal</code>, invece di un signal riscritto da un effect. Un computed impostabile costa tre signal invece di uno: usalo solo dove il valore viene impostato."
+          "p2": "Scegli Team, poi mostra solo i piani economici: Team c'è ancora, quindi resta selezionato. Scegli Business e fai lo stesso: non c'è più, quindi <code>fn</code> torna al primo piano. Usalo dove Angular usa <code>linkedSignal</code>, invece di un signal riscritto da un effect. Un computed impostabile costa due signal invece di uno, tre dopo la prima impostazione: usalo solo dove il valore viene impostato."
         },
         "edgeCases": {
           "title": "Casi limite",

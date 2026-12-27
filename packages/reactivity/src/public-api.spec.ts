@@ -39,7 +39,7 @@ describe('the bundle of @xaendar/reactivity', () => {
   });
 
   it('leaves the computed signals that can be set out of an application setting none', async () => {
-    const code = ['COMPUTED_PROTOTYPE', 'WRITABLE_COMPUTED_PROTOTYPE'];
+    const code = ['COMPUTED_PROTOTYPE', 'WRITABLE_COMPUTED_PROTOTYPE', 'WritableNode'];
     expect(found(await bundle(['signal', 'computed', 'effect', 'resource', 'debounced']), code)).toEqual(['COMPUTED_PROTOTYPE']);
     expect(found(await bundle(['writableComputed']), code)).toEqual(code);
   });

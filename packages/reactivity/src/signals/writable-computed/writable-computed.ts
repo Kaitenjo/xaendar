@@ -1,10 +1,8 @@
 import { SignalOptions } from '@xaendar/signals';
 import { COMPUTED_PROTOTYPE } from '../computed/computed';
 import { NODE } from '../node/node.symbol';
-import type { WritableComputedRun } from '../types/writable-computed-run.type';
 import type { WritableComputed } from '../types/writable-computed.type';
 import { untracked } from '../untracked';
-import { WRITABLE_RUN } from '../writable-run/writable-run.symbol';
 
 /**
  * The prototype shared by every getter returned by {@link writableComputed}: it extends the one of the computed
@@ -18,7 +16,7 @@ const WRITABLE_COMPUTED_PROTOTYPE = /* @__PURE__ */ Object.create(COMPUTED_PROTO
      * @param value - The new value.
      */
     value(value: unknown): void {
-      setWritableComputed(this(WRITABLE_RUN), value);
+      setWritableComputed(this(NODE), value);
     }
   },
   update: {
@@ -29,7 +27,7 @@ const WRITABLE_COMPUTED_PROTOTYPE = /* @__PURE__ */ Object.create(COMPUTED_PROTO
      */
     value(updater: (previous: unknown) => unknown): void {
       const node = this(NODE);
-      setWritableComputed(this(WRITABLE_RUN), updater(untracked(() => node.get())));
+      setWritableComputed(node, updater(untracked(() => node.get())));
     }
   },
   asReadonly: {
@@ -48,23 +46,63 @@ const WRITABLE_COMPUTED_PROTOTYPE = /* @__PURE__ */ Object.create(COMPUTED_PROTO
 });
 
 /**
- * Never equal: the signal a writable computed signal is set through tells its readers of every write.
- *
- * @returns `false`.
+ * The options of `written` and of `source`, never equal: they tell the node of every write and of every rerun, since one
+ * deriving its cached value drops the value set too. Only the `equals` of the node filters what the readers are told of.
  */
-const NEVER_EQUAL = (): boolean => false;
+const NEVER_EQUAL = { equals: (): boolean => false };
 
 /**
- * What `source` gives when the callback throws, instead of throwing (see {@link writableComputed}).
+ * The class of the nodes, defined by the first signal created (see {@link defineWritableClass}).
  */
-class Failure {
-  /**
-   * Creates the failure.
-   *
-   * @param error - What the callback threw.
-   */
-  constructor(public readonly error: unknown) {}
+let WritableClass: ReturnType<typeof defineWritableClass> | undefined;
+
+/**
+ * Defines the class of the nodes, a subclass of `Signal.Computed`, once: by the first signal created instead of at module
+ * level, since `Signal` is installed by `loadSignals()`, as the class of the effects is. The state of the signal is in
+ * the fields of its node, with no object nor function of its own.
+ *
+ * @returns The class.
+ */
+function defineWritableClass() {
+  return class WritableNode extends Signal.Computed<unknown> {
+    /**
+     * The function deriving the value.
+     */
+    public readonly callback: (this: Signal.Computed<unknown>, previous: unknown) => unknown;
+    /**
+     * The signal set at every write, so that the node runs again.
+     */
+    public readonly written = new Signal.State(undefined, NEVER_EQUAL);
+    /**
+     * The signal running the callback once a value was set, `undefined` until then: the node runs it itself.
+     */
+    public source: Signal.Computed<unknown> | undefined;
+    /**
+     * The last value, set or derived, given to the callback as the previous one: `undefined` before the first.
+     */
+    public value: unknown;
+    /**
+     * Whether `value` was set after the last run of the callback, which drops it.
+     */
+    public overridden = false;
+
+    /**
+     * Creates the node, without running anything.
+     *
+     * @param callback - The function deriving the value.
+     * @param options - The `equals` the readers are told of a new value with.
+     */
+    constructor(callback: (this: Signal.Computed<unknown>, previous: unknown) => unknown, options: Pick<SignalOptions<unknown>, 'equals'> | undefined) {
+      super(readWritableComputed as () => unknown, options);
+      this.callback = callback;
+    }
+  };
 }
+
+/**
+ * The node of a writable computed signal.
+ */
+type WritableNode = InstanceType<ReturnType<typeof defineWritableClass>>;
 
 /**
  * Creates a computed signal whose value can also be set: the value set is read until a signal the callback reads
@@ -73,17 +111,16 @@ class Failure {
  * The callback receives the previous value, the one set or the one it derived, `undefined` on its first run: it can
  * keep a choice of the user while it is still valid (the selected item of a list, while the list holds it).
  *
- * It is a {@link Signal.Computed} running the callback (`source`), a {@link Signal.State} set at every write (`written`), and the {@link Signal.Computed} the getter reads, giving the value set until `source`
- * runs again, else the value the callback derives. `source` tells `node` of every rerun (`equals` never true), since a
- * rerun deriving its cached value drops a value set too: only `node`'s `equals` filters what the readers are told of.
+ * The node the getter reads runs the callback itself until a value is set. The first `set()` creates `source`, a
+ * {@link Signal.Computed} running it from then on: the value set is read until `source` runs again.
  *
  * N.B. Deliberate: a function of its own, not an option of {@link computed}, so that an application setting no computed
- * signal does not link it, and three signals for each one, every other computed staying one. The polyfill could hold a
- * value set in its `Computed` with no signal more, but with a method the proposal does not have, which native signals
- * would lack. A value set is dropped by the run of the callback
- * that follows it: a `Computed`, watched or not, runs again only once a signal it read changed. Do not compare the
- * values of those signals instead: a resource or a live signal holds none in its node, and the signals under a list are
- * thousands. Nor let `source` throw: a `Computed` that threw runs again at any change while nothing watches it.
+ * signal does not link it; two signals for each one, the node and `written`, and a third only for the ones set, most
+ * being created in the rows of a list and never set. The polyfill could hold a value set in its `Computed` with no
+ * signal more, but with a method the proposal does not have, which native signals would lack. A value set is dropped by
+ * the run of the callback that follows it: a `Computed`, watched or not, runs again only once a signal it read changed.
+ * Do not compare the values of those signals instead: a resource or a live signal holds none in its node, and the
+ * signals under a list are thousands.
  *
  * @template Value - The type of the value. Defaults to `unknown`.
  * @param callback - The function deriving the value from other signals and from the previous value. It is invoked with a
@@ -92,83 +129,55 @@ class Failure {
  * @returns A {@link WritableComputed} instance.
  */
 export function writableComputed<Value = unknown>(callback: (this: Signal.Computed<Value>, previous: Value | undefined) => Value, options?: Pick<SignalOptions<Value>, 'equals'>): WritableComputed<Value> {
-  const run: WritableComputedRun<Value> = {
-    value: undefined,
-    overridden: false,
-    // Never equal: a rerun deriving the value cached before a write must still reach `node`, which drops the value set
-    source: new Signal.Computed<unknown>(function (this: Signal.Computed<unknown>) {
-      run.overridden = false;
-      try {
-        return callback.call(this as Signal.Computed<Value>, run.value);
-      } catch (error) {
-        return new Failure(error);
-      }
-    }, { equals: NEVER_EQUAL }),
-    written: new Signal.State(undefined, { equals: NEVER_EQUAL })
-  };
-  const node = new Signal.Computed(() => readWritableComputed(run), options);
-  // The getter keeps its node and its state in its closure, and gives them when called with their keys (see `signal`)
-  return Object.setPrototypeOf((key?: unknown) => key === undefined ? node.get() : readKey(key, node, run), WRITABLE_COMPUTED_PROTOTYPE);
+  WritableClass ??= defineWritableClass();
+  // The getter keeps its node in its closure, and gives it when called with its key (see `signal`)
+  const node = new WritableClass(callback as WritableNode['callback'], options as Pick<SignalOptions<unknown>, 'equals'> | undefined);
+  return Object.setPrototypeOf((key?: unknown) => key === undefined || key !== NODE ? node.get() : node, WRITABLE_COMPUTED_PROTOTYPE);
 }
 
 /**
- * Answers a getter of a writable computed signal called with an argument: its node for {@link NODE}, its state for
- * {@link WRITABLE_RUN}, and its value for anything else, as a function ignoring its arguments does.
+ * Gives the value of a writable computed signal, as the computation of its node: the one set until the callback runs
+ * again, else the one it derives. `source` is read in both cases, so that the signals the callback reads are
+ * dependencies and tell of their changes.
  *
- * @template Value - The type of the value.
- * @param key - The argument the getter was called with.
- * @param node - The node the getter reads.
- * @param run - The state of the writable computed signal.
- * @returns The node, the state or the value.
- */
-function readKey<Value>(key: unknown, node: Signal.Computed<Value>, run: WritableComputedRun<Value>): unknown {
-  switch (key) {
-    case NODE:
-      return node;
-
-    case WRITABLE_RUN:
-      return run;
-
-    default:
-      return node.get();
-  }
-}
-
-/**
- * Gives the value of a writable computed signal: the one set until the callback runs again, else the one it derives.
- * `source` is read in both cases, so that the signals the callback reads are dependencies and tell of their changes.
- *
- * @template Value - The type of the value.
- * @param run - The state of the signal.
  * @returns The value, kept as the previous one of the next run.
  * @throws The error of the callback, when no value set hides it.
  */
-function readWritableComputed<Value>(run: WritableComputedRun<Value>): Value {
-  run.written.get();
-  // Read before `overridden`, which its rerun clears
-  const derived = run.source.get();
-  if (run.overridden) {
-    return run.value as Value;
+function readWritableComputed(this: WritableNode): unknown {
+  this.written.get();
+  let derived: unknown;
+  try {
+    derived = this.source ? this.source.get() : this.callback(this.value);
+  } catch (error) {
+    // The value set hides the error of the callback, until a signal it read changes
+    if (!this.overridden) {
+      throw error;
+    }
   }
 
-  if (derived instanceof Failure) {
-    throw derived.error;
-  }
-
-  return run.value = derived as Value;
+  // Told after `source` was read, whose rerun clears it
+  return this.overridden ? this.value : this.value = derived;
 }
 
 /**
  * Sets the value of a writable computed signal, read until a signal the callback reads changes: the callback runs first,
  * when it must, from the value set, so that a change made before the write does not drop it.
  *
- * @template Value - The type of the value.
- * @param run - The state of the signal.
+ * @param node - The node of the signal.
  * @param value - The new value.
  */
-function setWritableComputed<Value>(run: WritableComputedRun<Value>, value: Value): void {
-  run.value = value;
-  untracked(() => run.source.get());
-  run.overridden = true;
-  run.written.set(undefined);
+function setWritableComputed(node: WritableNode, value: unknown): void {
+  node.value = value;
+  const source = node.source ??= new Signal.Computed<unknown>(function (this: Signal.Computed<unknown>) {
+    node.overridden = false;
+    return node.callback.call(this, node.value);
+  }, NEVER_EQUAL);
+  try {
+    untracked(() => source.get());
+  } catch {
+    // The value set hides the error
+  }
+
+  node.overridden = true;
+  node.written.set(undefined);
 }
