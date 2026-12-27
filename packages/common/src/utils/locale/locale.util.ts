@@ -4,13 +4,35 @@
 const MAX_PREFERENCES = 64;
 
 /**
- * Gives the language of a language tag: its first subtag, in lower case (`pt` for `pt-BR`).
+ * The languages with two codes, by the one a language is read as here: the old codes some clients still send (Hebrew, Indonesian,
+ * Yiddish, Filipino) and the two of Norwegian, which most sites offer under either. A table, and not `Intl.Locale`, which tells `nb`
+ * from `no` and would read each tag of a header the client writes.
+ */
+const LANGUAGE_ALIASES: ReadonlyMap<string, string> = /* @__PURE__ */ new Map([['iw', 'he'], ['in', 'id'], ['ji', 'yi'], ['tl', 'fil'], ['nb', 'no']]);
+
+/**
+ * Gives the language of a language tag: its first subtag, in lower case (`pt` for `pt-BR`), one for the languages with two codes.
  *
  * @param tag - The tag, in any case, with `-` or `_` between its subtags.
  * @returns The language.
  */
 function languageOf(tag: string): string {
-  return tag.split(/[-_]/, 1)[0].toLowerCase();
+  const language = tag.split(/[-_]/, 1)[0].toLowerCase();
+  return LANGUAGE_ALIASES.get(language) ?? language;
+}
+
+/**
+ * Gives the script a language tag is read in: the one it names, else the one its language is written in there (`Hant` for `zh-TW`).
+ *
+ * @param tag - The tag, in any case, with `-` or `_` between its subtags.
+ * @returns The script, `undefined` for what is no language tag.
+ */
+function scriptOf(tag: string): string | undefined {
+  try {
+    return new Intl.Locale(tag.replaceAll('_', '-')).maximize().script;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -30,12 +52,15 @@ function qualityOf(parameters: readonly string[]): number {
 }
 
 /**
- * Finds the locale a language tag asks for among the ones offered: the one written the same, in any case, else the first
- * one of the same language (`pt-PT` is served by `pt-BR`, `pt` by `pt-BR`, `pt-BR` by `pt`).
+ * Finds the locale a language tag asks for among the ones offered: the one written the same, in any case, else one of the same
+ * language (`pt-PT` is served by `pt-BR`, `pt` by `pt-BR`, `pt-BR` by `pt`, `nb` by `no`). Among several of them it is the first
+ * in the script the tag is read in, which its region tells when it names none (`zh-TW` and `zh-HK` are served by `zh-Hant` rather
+ * than `zh-Hans`), else the first.
  *
  * @example
  * ```ts
  * matchLocale('it-IT', ['en', 'it']); // 'it'
+ * matchLocale('zh-TW', ['en', 'zh-Hans', 'zh-Hant']); // 'zh-Hant'
  * matchLocale('fr', ['en', 'it']); // undefined
  * ```
  *
@@ -45,7 +70,19 @@ function qualityOf(parameters: readonly string[]): number {
  */
 export function matchLocale(tag: string, locales: readonly string[]): string | undefined {
   const lower = tag.toLowerCase().replaceAll('_', '-');
-  return locales.find(locale => locale.toLowerCase() === lower) ?? locales.find(locale => languageOf(locale) === languageOf(lower));
+  const written = locales.find(locale => locale.toLowerCase() === lower);
+  if (written !== undefined) {
+    return written;
+  }
+
+  const language = languageOf(lower);
+  const same = locales.filter(locale => languageOf(locale) === language);
+  if (same.length < 2) {
+    return same[0];
+  }
+
+  const script = scriptOf(lower);
+  return same.find(locale => scriptOf(locale) === script) ?? same[0];
 }
 
 /**
@@ -54,8 +91,9 @@ export function matchLocale(tag: string, locales: readonly string[]): string | u
  *
  * The preferences are read by their quality (`q`, from 0 to 1, `1` without one; `0` means "not acceptable"), the
  * highest first and, for the same quality, in the order they are written. The first preference that a locale answers
- * wins: the locale written the same (compared without case), else the first one of the same language, whatever the
- * region or the script (`pt-PT` gets `pt-BR`, `zh-Hant` gets `zh`). The wildcard `*` asks for the `fallback`. A header
+ * wins, as {@link matchLocale} finds it: the locale written the same (compared without case), else one of the same language,
+ * whatever its region, in the same script when several are offered (`pt-PT` gets `pt-BR`, `zh-TW` gets `zh-Hant` rather than
+ * `zh-Hans`, and `zh` when it is the only one). The wildcard `*` asks for the `fallback`. A header
  * that is missing, empty, not readable or that no locale answers gives the `fallback`; at most 64 preferences are read.
  *
  * @example

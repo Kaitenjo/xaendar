@@ -23,6 +23,11 @@ describe('negotiateLocale', () => {
     expect(negotiateLocale('zh-Hant-TW', locales, 'en')).toBe('zh');
   });
 
+  it('gives the locale in the script of the preference, and the one of its language under its other code', () => {
+    expect(negotiateLocale('zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7', ['en', 'zh-Hans', 'zh-Hant'], 'en')).toBe('zh-Hant');
+    expect(negotiateLocale('nb-NO,nb;q=0.9', ['en', 'no'], 'en')).toBe('no');
+  });
+
   it('prefers the locale written the same to another one of the same language', () => {
     expect(negotiateLocale('pt-PT', ['pt-BR', 'pt-PT'], 'pt-BR')).toBe('pt-PT');
     expect(negotiateLocale('pt-PT', ['pt', 'pt-PT'], 'pt')).toBe('pt-PT');
@@ -82,6 +87,24 @@ describe('matchLocale', () => {
 
   it.each([['en-GB', 'en'], ['pt', 'pt-BR'], ['pt-AO', 'pt-BR'], ['zh-Hant-TW', 'zh']])('gives the first locale of the language of %s', (tag, locale) => {
     expect(matchLocale(tag, locales)).toBe(locale);
+  });
+
+  it.each([
+    ['zh-TW', ['en', 'zh-Hans', 'zh-Hant'], 'zh-Hant'],
+    ['zh_HK', ['en', 'zh-CN', 'zh-TW'], 'zh-TW'],
+    ['zh-Hant-TW', ['zh-Hans', 'zh-Hant'], 'zh-Hant'],
+    ['zh-SG', ['zh-Hant', 'zh_Hans'], 'zh_Hans'],
+    ['zh', ['zh-Hant', 'zh-Hans'], 'zh-Hans'],
+    ['sr-Latn-RS', ['sr-Cyrl', 'sr-Latn'], 'sr-Latn'],
+    ['az-Cyrl-AZ', ['az-Latn', 'az-Cyrl'], 'az-Cyrl'],
+    ['zh-Arab', ['zh-Hans', 'zh-Hant'], 'zh-Hans'],
+    ['zh-!!', ['zh-Hant', 'zh-Hans'], 'zh-Hant']
+  ])('gives, for %s among %j, the locale of its language in its script, else the first', (tag, offered, locale) => {
+    expect(matchLocale(tag, offered)).toBe(locale);
+  });
+
+  it.each([['nb-NO', 'no'], ['no', 'nb'], ['iw-IL', 'he'], ['he', 'iw'], ['in-ID', 'id'], ['tl', 'fil'], ['ji', 'yi']])('reads %s and %s as one language', (tag, locale) => {
+    expect(matchLocale(tag, ['en', locale])).toBe(locale);
   });
 
   it.each(['fr', 'e', ''])('gives nothing for %j, whose language none is in', tag => {
