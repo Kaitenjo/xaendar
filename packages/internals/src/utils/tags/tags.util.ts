@@ -14,15 +14,6 @@ import { NOT_ALLOWED_TAGS } from '../../costants/not-alllowed-tags.constants';
 const CUSTOM_ELEMENT_NAME_CHARACTERS = /^[a-z][-.0-9_a-z\u00B7\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u037D\u037F-\u1FFF\u200C-\u200D\u203F-\u2040\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\u{10000}-\u{EFFFF}]*$/u;
 
 /**
- * The regular expression of each pattern of custom elements matched so far (see {@link matchesCustomElementPattern}).
- *
- * N.B. Deliberate, for speed: a pattern is compiled once, the first time it is matched. Compiling it on every match
- * created a `RegExp` per pattern for every element the compiler reads. Do not compile it in
- * {@link matchesCustomElementPattern}.
- */
-const PATTERN_EXPRESSIONS = new Map<string, RegExp>();
-
-/**
  * The tags of the native elements accepting a shadow root (`attachShadow`), the custom elements apart: the only native
  * elements a customized built-in element renders a template into.
  *
@@ -88,7 +79,7 @@ export function acceptsShadowRoot(tagName: string): boolean {
  */
 export function matchesCustomElementPattern(tagName: string, patterns: readonly string[]): boolean {
   for (let i = 0; i < patterns.length; i++) {
-    if (toPatternExpression(patterns[i]).test(tagName)) {
+    if (matchesPattern(tagName, patterns[i])) {
       return true;
     }
   }
@@ -97,20 +88,46 @@ export function matchesCustomElementPattern(tagName: string, patterns: readonly 
 }
 
 /**
- * Returns the regular expression of a pattern of custom elements, compiled the first time it is asked for.
+ * Tells whether a whole tag name matches a pattern of custom elements: it starts with what comes before the first `*`,
+ * ends with what follows the last one, and holds between them the other parts in order, each looked for from the end of
+ * the one before.
  *
+ * N.B. Deliberate: never a regular expression. Each `*` would become a `.*`, tried again from every character for each
+ * place of the one before: the `customElements` of a hostile project (`*-*-*-*-*-!`) would stall the editor.
+ *
+ * @param tagName - The tag name to check.
  * @param pattern - The pattern, where `*` stands for any sequence of characters.
- * @returns The regular expression matching the whole tag names the pattern matches.
+ * @returns `true` if the tag name matches the pattern, `false` otherwise.
  */
-function toPatternExpression(pattern: string): RegExp {
-  let expression = PATTERN_EXPRESSIONS.get(pattern);
-  if (!expression) {
-    const source = pattern.split('*').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*');
-    expression = new RegExp(`^${source}$`);
-    PATTERN_EXPRESSIONS.set(pattern, expression);
+function matchesPattern(tagName: string, pattern: string): boolean {
+  const first = pattern.indexOf('*');
+  if (first === -1) {
+    return tagName === pattern;
   }
 
-  return expression;
+  const last = pattern.lastIndexOf('*');
+  // Where the end of the pattern begins in the tag name: it cannot share characters with its beginning
+  const end = tagName.length - (pattern.length - last - 1);
+  if (end < first || !tagName.startsWith(pattern.slice(0, first)) || !tagName.endsWith(pattern.slice(last + 1))) {
+    return false;
+  }
+
+  if (first === last) {
+    return true;
+  }
+
+  const parts = pattern.slice(first + 1, last).split('*');
+  let position = first;
+  for (let i = 0; i < parts.length; i++) {
+    const found = tagName.indexOf(parts[i], position);
+    if (found === -1) {
+      return false;
+    }
+
+    position = found + parts[i].length;
+  }
+
+  return position <= end;
 }
 
 /**

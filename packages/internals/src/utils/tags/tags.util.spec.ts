@@ -155,10 +155,22 @@ describe('matchesCustomElementPattern()', () => {
     expect(matchesCustomElementPattern('sl-button', [])).toBe(false);
   });
 
-  it('matches other tag names with the expression a pattern was compiled to the first time', () => {
-    expect(matchesCustomElementPattern('ui-card', ['ui-*'])).toBe(true);
-    expect(matchesCustomElementPattern('ux-card', ['ui-*'])).toBe(false);
-    expect(matchesCustomElementPattern('ui-card-header', ['ui-*'])).toBe(true);
+  it('matches the parts between the wildcards in order, none sharing a character with another', () => {
+    expect(matchesCustomElementPattern('my-legacy-big-widget', ['my-*-big-*'])).toBe(true);
+    expect(matchesCustomElementPattern('my-legacy-big-widget', ['*legacy*big*'])).toBe(true);
+    expect(matchesCustomElementPattern('my-legacy-big-widget', ['*big*legacy*'])).toBe(false);
+    expect(matchesCustomElementPattern('my-widget', ['my-*-widget'])).toBe(false);
+    expect(matchesCustomElementPattern('my-big-widget', ['my-*big-*-widget'])).toBe(false);
+    expect(matchesCustomElementPattern('my-widget', ['*', 'x-*'])).toBe(true);
+    expect(matchesCustomElementPattern('my-widget', ['my**widget'])).toBe(true);
+  });
+
+  it('refuses a long tag name with many wildcards in a time linear in its length', () => {
+    const started = process.cpuUsage();
+
+    expect(matchesCustomElementPattern(`a${'-'.repeat(60)}`, [`${'*-'.repeat(7)}!`])).toBe(false);
+    expect(matchesCustomElementPattern(`a${'-'.repeat(50_000)}x`, ['*-*-!*'])).toBe(false);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
   });
 });
 
