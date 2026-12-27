@@ -49,6 +49,6 @@ export class AnimatedPanelComponent extends CustomElement {
    * Shows the next step, the first one after the last.
    */
   public next(): void {
-    this.step.update(step => this._steps[(this._steps.indexOf(step) + 1) % this._steps.length]);
+    this.step.update(step => this._steps[(this._steps.indexOf(step) + 1) % this._steps.length]!);
   }
 }

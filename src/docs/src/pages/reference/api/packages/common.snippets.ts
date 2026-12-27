@@ -21,8 +21,7 @@ entries(undefined);              // undefined
  * The properties to set on the page.
  */
 const properties = entries(theme);
-for (let i = 0; i < properties.length; i++) {
-  const [name, value] = properties[i];
+for (const [name, value] of properties) {
   document.documentElement.style.setProperty(\`--\${name}\`, value);
 }`
 };
@@ -137,8 +136,8 @@ const panels = keys(heights);
  * The height of the page.
  */
 let total = 0;
-for (let i = 0; i < panels.length; i++) {
-  total += heights[panels[i]]; // a key of heights: no cast needed
+for (const panel of panels) {
+  total += heights[panel]; // a key of heights: no cast needed
 }`
 };
 
@@ -348,7 +347,7 @@ createServer(async (request, response) => {
     // render(url) gives the page, or its HTML alone
     const page = toRenderedPage(await render(toSameOriginPath(request.url ?? '/')));
     if (isRedirectPage(page)) {
-      response.writeHead(page.status!, { ...page.headers, Location: page.location }).end();
+      response.writeHead(page.status ?? 302, { ...page.headers, Location: page.location }).end();
       return;
     }
 

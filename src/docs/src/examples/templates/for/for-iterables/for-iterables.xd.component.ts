@@ -28,6 +28,6 @@ export class ForIterablesComponent extends CustomElement {
    * Adds a new player, or clears the scores when there are three.
    */
   public next(): void {
-    this.scores.update(scores => scores.size === 3 ? new Map() : new Map(scores).set(['Ada', 'Grace', 'Linus'][scores.size], 0));
+    this.scores.update(scores => scores.size === 3 ? new Map() : new Map(scores).set(['Ada', 'Grace', 'Linus'][scores.size]!, 0));
   }
 }

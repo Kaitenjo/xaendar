@@ -24,6 +24,6 @@ export class TeamRowsComponent extends CustomElement {
    * Moves the last member to the top: the rows move with their instances, which receive their new position.
    */
   public promote(): void {
-    this.members.update(members => [members[members.length - 1], ...members.slice(0, -1)]);
+    this.members.update(members => [members.at(-1)!, ...members.slice(0, -1)]);
   }
 }

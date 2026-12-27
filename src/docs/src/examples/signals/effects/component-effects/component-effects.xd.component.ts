@@ -32,9 +32,8 @@ export class ComponentEffectsComponent extends CustomElement {
    * Disposes every standalone effect created so far.
    */
   public disposeLeaked(): void {
-    const disposers = leaked.splice(0);
-    for (let i = 0; i < disposers.length; i++) {
-      disposers[i]();
+    for (const dispose of leaked.splice(0)) {
+      dispose();
     }
 
     this.alive.set(0);

@@ -319,7 +319,8 @@ export const hasSession: CanActivate = ({ request, url }) => {
 export const BREADCRUMB: SourceFile = {
   name: 'breadcrumb.component.ts',
   lang: 'ts',
-  code: `import { inject } from '@xaendar/di';
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { Inject } from '@xaendar/di';
 import { matchedRoutes, Router, type MatchedRoute } from '@xaendar/router';
 
 /**
@@ -330,12 +331,17 @@ import { matchedRoutes, Router, type MatchedRoute } from '@xaendar/router';
  *   }
  * </nav>
  */
-export class BreadcrumbComponent extends BaseWebComponent {
-  private readonly _router = inject(this, Router);
+@WebComponent({
+  selector: 'app-breadcrumb',
+  templateUrl: './breadcrumb.xd.component.html'
+})
+export class BreadcrumbComponent extends CustomElement {
+  @Inject(Router)
+  public accessor router!: Router;
 
   /** One entry per route of the page declaring a title: { path: 'users/:id', title: ({ preloaded }) => preloaded.user.name } */
-  protected get crumbs(): readonly MatchedRoute[] {
-    return matchedRoutes(this._router).filter(level => level.title !== undefined);
+  public get crumbs(): readonly MatchedRoute[] {
+    return matchedRoutes(this.router).filter(level => level.title !== undefined);
   }
 }`
 };
@@ -343,26 +349,33 @@ export class BreadcrumbComponent extends BaseWebComponent {
 export const PREFETCH: SourceFile = {
   name: 'cart.component.ts',
   lang: 'ts',
-  code: `import { effect } from '@xaendar/core';
-import { inject } from '@xaendar/di';
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { Inject } from '@xaendar/di';
+import { signal } from '@xaendar/reactivity';
 import { prefetch, Router } from '@xaendar/router';
 
-export class CartComponent extends BaseWebComponent {
-  private readonly _router = inject(this, Router);
+@WebComponent({
+  selector: 'app-cart',
+  templateUrl: './cart.xd.component.html'
+})
+export class CartComponent extends CustomElement {
+  @Inject(Router)
+  public accessor router!: Router;
+  /** The names of the products in the cart. */
+  public readonly items = signal<string[]>([]);
 
-  constructor() {
-    super();
-    // The code of the checkout as soon as the cart holds something
-    effect(() => {
+  /** The code of the checkout as soon as the cart holds something. */
+  public onInit(): void {
+    this.effect(() => {
       if (this.items().length) {
-        prefetch(this._router, '/checkout');
+        prefetch(this.router, '/checkout');
       }
     });
   }
 
   /** (pointerenter) of the button: its values too, which the navigation takes instead of preloading again. */
-  protected warm(): void {
-    prefetch(this._router, '/checkout', { preloads: true });
+  public warm(): void {
+    prefetch(this.router, '/checkout', { preloads: true });
   }
 }`
 };
@@ -472,7 +485,8 @@ export const unsavedChanges: CanDeactivate<EditorPageComponent> = async (editor,
 export const UNSAVED_CHANGES_PAGE: SourceFile = {
   name: 'editor-page.xd.component.ts',
   lang: 'ts',
-  code: `import { CustomElement, signal, WebComponent } from '@xaendar/core';
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { signal } from '@xaendar/reactivity';
 
 @WebComponent({
   selector: 'ex-editor-page',

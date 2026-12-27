@@ -80,7 +80,7 @@
       },
       "wrapper": {
         "title": "The function returned by signal() is not a state",
-        "body": "<p><code>signal()</code> keeps its <code>Signal.State</code> private, and returns a function exposing its <code>get()</code> and <code>set()</code>. The type of that function extends <code>Signal.State</code>, so passing it to a watcher or to <code>Signal.subtle</code> type-checks, but throws at run time: create the state with <code>new Signal.State()</code> when those APIs need it.</p>"
+        "body": "<p><code>signal()</code> keeps its <code>Signal.State</code> private, and returns a function exposing its <code>get()</code> and <code>set()</code>. A watcher and <code>Signal.subtle</code> work on the instances only: TypeScript refuses the function, and in JavaScript they throw. Create the state with <code>new Signal.State()</code> when those APIs need it.</p>"
       }
     }
   },

@@ -48,6 +48,6 @@ export class ComputedWritableComponent extends CustomElement {
    */
   private _computeSelected(previous: string | undefined): string {
     const plans = this.plans();
-    return plans.some(plan => plan.name === previous) ? previous! : plans[0].name;
+    return plans.some(plan => plan.name === previous) ? previous! : plans[0]!.name;
   }
 }

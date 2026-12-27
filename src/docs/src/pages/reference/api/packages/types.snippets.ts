@@ -205,8 +205,7 @@ interface Plugin {
  */
 function startPlugins(types: ReadonlyArray<Constructor<Plugin, { id: string }>>): Map<string, Plugin> {
   const plugins = new Map<string, Plugin>();
-  for (let i = 0; i < types.length; i++) {
-    const type = types[i];
+  for (const type of types) {
     const plugin = new type();
     plugin.start();
     plugins.set(type.id, plugin);

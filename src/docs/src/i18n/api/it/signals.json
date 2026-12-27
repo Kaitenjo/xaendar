@@ -80,7 +80,7 @@
       },
       "wrapper": {
         "title": "La funzione restituita da signal() non è uno state",
-        "body": "<p><code>signal()</code> tiene privato il suo <code>Signal.State</code>, e restituisce una funzione che ne espone <code>get()</code> e <code>set()</code>. Il tipo di quella funzione estende <code>Signal.State</code>, quindi passarla a un watcher o a <code>Signal.subtle</code> supera la verifica dei tipi, ma lancia un errore a runtime: crea lo state con <code>new Signal.State()</code> quando quelle API ne hanno bisogno.</p>"
+        "body": "<p><code>signal()</code> tiene privato il suo <code>Signal.State</code>, e restituisce una funzione che ne espone <code>get()</code> e <code>set()</code>. Un watcher e <code>Signal.subtle</code> lavorano solo sulle istanze: TypeScript rifiuta la funzione, e in JavaScript lanciano un errore. Crea lo state con <code>new Signal.State()</code> quando quelle API ne hanno bisogno.</p>"
       }
     }
   },

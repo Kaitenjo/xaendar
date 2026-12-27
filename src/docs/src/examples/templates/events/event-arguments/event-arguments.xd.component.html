@@ -3,7 +3,7 @@
 <div class="row">
   <ex-button (click)="greet('Ada', 2)">greet('Ada', 2)</ex-button>
   <ex-button (click)="inspect('button', $event)">inspect('button', $event)</ex-button>
-  <ex-button (click)="greet(colors[apples() % 3].name, pears() + 1)">greet(colors[apples() % 3].name, pears() + 1)</ex-button>
+  <ex-button (click)="greet(colors[apples() % 3]!.name, pears() + 1)">greet(colors[apples() % 3]!.name, pears() + 1)</ex-button>
 </div>
 <div class="row">
   @for (color of colors; track color.id) {

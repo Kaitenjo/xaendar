@@ -28,7 +28,7 @@ export class DataTableComponent extends CustomElement {
    * Adds an order: the table renders one more row, with a cell per column.
    */
   public addOrder(): void {
-    this.orders.update(orders => [...orders, { id: orders[orders.length - 1].id + 1, customer: 'Grace', total: 7.25 }]);
+    this.orders.update(orders => [...orders, { id: orders.at(-1)!.id + 1, customer: 'Grace', total: 7.25 }]);
   }
 
   /**

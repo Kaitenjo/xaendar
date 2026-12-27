@@ -60,6 +60,6 @@ export class ActivityLogComponent extends CustomElement {
    * @returns The message.
    */
   private _createMessage(id: number): { id: number, text: string } {
-    return { id, text: TEXTS[id % TEXTS.length] };
+    return { id, text: TEXTS[id % TEXTS.length]! };
   }
 }

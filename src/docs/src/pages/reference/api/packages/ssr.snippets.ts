@@ -36,7 +36,7 @@ import type { ServerPage } from '@xaendar/ssr';
  * from its location.
  */
 export const provideLocale = () => provideRootInitializer(owner => {
-  const page = (owner as Partial<Record<symbol, ServerPage>>)[Symbol.for('xaendar.page')];
+  const page = (owner as unknown as Partial<Record<symbol, ServerPage>>)[Symbol.for('xaendar.page')];
   const path = page?.url ?? location.pathname;
   if (!/^\\/(en|it)(\\/|$)/.test(path)) {
     if (page) {

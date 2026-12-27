@@ -19,14 +19,14 @@ export const updateAvailable = fromExternal(updates.subscribe, () => updates.ava
 export const UPDATE_COMPONENT: SourceFile = {
   name: 'src/app-root/app-root.xd.component.ts',
   lang: 'ts',
-  code: `import { BaseWebComponent, WebComponent } from '@xaendar/core';
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
 import { updateAvailable, updates } from '../pwa';
 
 @WebComponent({
   selector: 'app-root',
   templateUrl: './app-root.xd.component.html'
 })
-export class AppRootComponent extends BaseWebComponent {
+export class AppRootComponent extends CustomElement {
   public readonly updateAvailable = updateAvailable;
 
   public update(): void {

@@ -14,9 +14,9 @@ const registry = createRegistry([i18nExtension]);
 const ast = parseTemplate('<h1 i18n="Greeting@@home.title">Hello, { user.name }!</h1>', registry);
 
 const [message] = extractMessages(ast, registry);
-message.id; // 'home.title'
-message.text; // 'Hello, {user_name}!'
-message.description; // 'Greeting'`
+message?.id; // 'home.title'
+message?.text; // 'Hello, {user_name}!'
+message?.description; // 'Greeting'`
 };
 
 /**
@@ -47,7 +47,7 @@ const xml = toXliff(
 );
 
 fromXliff(xml).targetLocale; // 'it'
-fromXliff(xml).units[0].target; // 'Ciao, {user_name}!'`
+fromXliff(xml).units[0]?.target; // 'Ciao, {user_name}!'`
 };
 
 /**

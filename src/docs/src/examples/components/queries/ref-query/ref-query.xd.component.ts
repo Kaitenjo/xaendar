@@ -51,9 +51,8 @@ export class RefQueryComponent extends CustomElement {
    * Marks every row, or removes its mark, through the directive applied to it.
    */
   public toggleAll(): void {
-    const marks = this.marks();
-    for (let i = 0; i < marks.length; i++) {
-      marks[i].toggle();
+    for (const mark of this.marks()) {
+      mark.toggle();
     }
   }
 

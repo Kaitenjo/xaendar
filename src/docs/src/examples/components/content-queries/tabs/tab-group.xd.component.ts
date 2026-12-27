@@ -31,9 +31,8 @@ export class TabGroupComponent extends CustomElement {
   public onInit(): void {
     this.effect(() => {
       const active = this.activeIndex();
-      const panels = this.panels();
-      for (let i = 0; i < panels.length; i++) {
-        panels[i].active.set(i === active);
+      for (const [index, panel] of this.panels().entries()) {
+        panel.active.set(index === active);
       }
     });
   }

@@ -1,6 +1,6 @@
 @if (updateAvailable()) {
   <p role="status">
     A new version is ready.
-    <button @click="update()">Update</button>
+    <button type="button" (click)="update()">Update</button>
   </p>
 }

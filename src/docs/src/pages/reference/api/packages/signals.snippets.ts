@@ -168,7 +168,7 @@ export const STATE_WRAPPER: SourceFile = {
   code: `import { signal } from '@xaendar/reactivity';
 
 /**
- * A function wrapping a Signal.State: typed as one, but not one.
+ * A function wrapping a Signal.State, not a Signal.State itself.
  */
 const count = signal(0);
 /**
@@ -180,11 +180,9 @@ const total = new Signal.State(0);
  */
 const watcher = new Signal.subtle.Watcher(() => {});
 
-// ✗ Type-checks, then throws TypeError: signal.addSink is not a function
-watcher.watch(count);
+watcher.watch(count); // ✗ Argument of type 'Signal<number>' is not assignable to parameter of type 'Computed<any> | State<any>'.
 
-// ✓
-watcher.watch(total);`
+watcher.watch(total); // ✓`
 };
 
 /**

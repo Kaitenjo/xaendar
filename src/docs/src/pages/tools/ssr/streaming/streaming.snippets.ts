@@ -22,7 +22,7 @@ export class ProductPageComponent extends CustomElement {
   /**
    * The id of the product.
    */
-  @Property({ required: true })
+  @Property.required()
   public accessor productId!: InputSignal<string>;
   /**
    * The product: the page waits for it.
