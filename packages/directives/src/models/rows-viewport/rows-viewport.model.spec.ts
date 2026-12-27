@@ -507,6 +507,19 @@ describe('RowsViewport', () => {
     expect(list.tabIndex).toBe(0);
   });
 
+  it('leaves the focus held in another component where it is', async () => {
+    const { list, scroll, shown, view } = await setup();
+    const host = document.body.appendChild(document.createElement('div'));
+    host.attachShadow({ mode: 'open' }).append(view);
+    const other = document.body.appendChild(document.createElement('div'));
+    other.attachShadow({ mode: 'open' }).appendChild(document.createElement('input')).focus();
+
+    await scroll(500);
+    expect(shown()).toEqual(range(49, 59));
+    expect(document.activeElement).toBe(other);
+    expect(list.hasAttribute('tabindex')).toBe(false);
+  });
+
   it('stops following a list released, or out of the document, and the one another list replaces', async () => {
     const { list, scroll, shown, viewport, window } = await setup();
     await scroll(500);

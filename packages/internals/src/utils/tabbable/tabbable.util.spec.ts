@@ -6,7 +6,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { collectTabbables, deepActiveElement, isDisabled, isDisabledByFieldset, isHiddenOrInert, isRendered } = await import('./tabbable.util');
+const { collectTabbables, deepActiveElement, isDisabled, isDisabledByFieldset, isHiddenOrInert, isRendered, readActiveElement } = await import('./tabbable.util');
 
 /**
  * Creates a container in the body holding the HTML given.
@@ -372,5 +372,7 @@ describe('deepActiveElement', () => {
     expect(deepActiveElement(outer)).toBe(button);
     // A shadow root not holding the focus has no active element
     expect(deepActiveElement(inner)).toBeNull();
+    expect(readActiveElement(inner)).toBeNull();
+    expect(readActiveElement(document.createElement('div'))).toBeNull();
   });
 });

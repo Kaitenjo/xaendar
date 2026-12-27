@@ -62,21 +62,31 @@ export function collectTabbables(container: Element, { including, backward, auto
 }
 
 /**
+ * Gives the active element of a document or of a shadow root.
+ *
+ * @param root - The document, a shadow root, or the top of the nodes of an element out of the document.
+ * @returns The element holding the focus, or the host of the shadow root holding it, `null` when the root holds none.
+ */
+export function readActiveElement(root: Node | DocumentOrShadowRoot): FocusableElement | null {
+  try {
+    return (root as Partial<DocumentOrShadowRoot>).activeElement as FocusableElement | null | undefined ?? null;
+  } catch {
+    // happy-dom's `activeElement` of a shadow root the focus is not in throws, where the browser gives `null`, when the
+    // element holding the focus is in another shadow root
+    return null;
+  }
+}
+
+/**
  * Gives the element holding the focus, inside the shadow roots of the components holding it.
  *
  * @param root - The document, or a shadow root, whose active element is read.
  * @returns The innermost element holding the focus, or `null` when none does.
  */
 export function deepActiveElement(root: DocumentOrShadowRoot = document): FocusableElement | null {
-  let active: FocusableElement | null = null;
-  try {
-    active = root.activeElement as FocusableElement | null;
-    while (active?.shadowRoot?.activeElement) {
-      active = active.shadowRoot.activeElement as FocusableElement | null;
-    }
-  } catch {
-    // happy-dom's `activeElement` of a shadow root the focus is not in throws, where the browser gives `null`, when the
-    // element holding the focus is in another shadow root: the root given does not hold it, or `active` holds it itself
+  let active = readActiveElement(root);
+  for (let inner = active; inner; inner = inner.shadowRoot && readActiveElement(inner.shadowRoot)) {
+    active = inner;
   }
 
   return active;

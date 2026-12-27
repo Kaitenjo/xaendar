@@ -740,6 +740,22 @@ describe('_for', () => {
       expect(names()).toBe('cab');
       expect(moved().filter(node => node !== outside)).toEqual([field.parentElement, field.parentElement!.previousSibling]);
     });
+
+    it('moves the rows of a component while the focus is in another one', async () => {
+      const { parent, field, names, change } = setupFocused(['a', 'b'], 'a', renderField);
+      const [host, other] = [document.createElement('div'), document.createElement('div')];
+      document.body.append(host, other);
+      onTestFinished(() => [host, other].forEach(element => element.remove()));
+      host.attachShadow({ mode: 'open' }).append(parent);
+      const outside = other.attachShadow({ mode: 'open' }).appendChild(document.createElement('input'));
+      outside.focus();
+
+      await change(['b', 'a']);
+
+      expect(names()).toBe('ba');
+      expect(parent.contains(field)).toBe(true);
+      expect(document.activeElement).toBe(other);
+    });
   });
 
   describe('moving as few rows as possible', () => {

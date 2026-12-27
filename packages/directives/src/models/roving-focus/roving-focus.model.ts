@@ -1,4 +1,4 @@
-import { isDisabled, isHiddenOrInert, isShown } from '@xaendar/internals';
+import { isDisabled, isHiddenOrInert, isShown, readActiveElement } from '@xaendar/internals';
 import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
 
 /**
@@ -130,7 +130,7 @@ export class RovingFocus implements EventListenerObject {
    * as the group is shown.
    */
   public sync(): void {
-    this._sync((this._container.getRootNode() as Partial<DocumentOrShadowRoot>).activeElement ?? null);
+    this._sync(readActiveElement(this._container.getRootNode()));
   }
 
   /**

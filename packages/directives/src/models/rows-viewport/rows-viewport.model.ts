@@ -1,3 +1,4 @@
+import { readActiveElement } from '@xaendar/internals';
 import type { RowScrollOptions } from '../../types/row-scroll-options.type';
 import type { RowScroller } from '../../types/row-scroller.type';
 import { adoptSpacerSheet } from '../../utils/rows-spacer/rows-spacer.utils';
@@ -288,8 +289,8 @@ export class RowsViewport implements RowScroller {
    * @returns The element, `null` when none does.
    */
   private _focused(): Element | null {
-    const { activeElement } = this._element.getRootNode() as Document | ShadowRoot;
-    return activeElement !== this._element && this._element.contains(activeElement) ? activeElement : null;
+    const active = readActiveElement(this._element.getRootNode());
+    return active !== this._element && this._element.contains(active) ? active : null;
   }
 
   /**

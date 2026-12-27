@@ -58,6 +58,17 @@ describe('RovingFocus', () => {
     expect(roving.active?.id).toBe('a');
   });
 
+  it('starts while the focus is in another component', () => {
+    const { container, roving } = create(THREE);
+    document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'open' }).append(container);
+    const other = document.body.appendChild(document.createElement('div'));
+    other.attachShadow({ mode: 'open' }).appendChild(document.createElement('input')).focus();
+
+    roving.sync();
+    expect(tabIndexes(container)).toEqual([0, -1, -1]);
+    expect(document.activeElement).toBe(other);
+  });
+
   it('writes the attribute tabindex on every item, the ones the browser does not focus by their nature included', () => {
     const { container } = create('<li role="option"></li><li role="option"></li><div role="option" tabindex="-1"></div>');
 

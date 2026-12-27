@@ -1,3 +1,4 @@
+import { readActiveElement } from '@xaendar/internals';
 import { untracked } from '@xaendar/reactivity';
 import { _SSR_MARKERS, COMPONENT, CONTENT, HEADER, KEYS, LAYOUT, MAX_BLOCK_RENDERS, PARENT_NODE, POSITION } from '../../costants';
 import { _bindSite } from '../../signals/binding/binding';
@@ -547,7 +548,7 @@ function removeBetween(parentNode: HTMLElement, before: ChildNode | null, refere
  * @returns The index of the item, -1 when no row holds the focus, or the browser has `moveBefore`, which keeps it.
  */
 function focusedRow(parentNode: HTMLElement, sources: Int32Array, oldRows: readonly _Context[]): number {
-  const focused = typeof parentNode.moveBefore === 'function' ? null : (parentNode.getRootNode() as Document | ShadowRoot).activeElement;
+  const focused = typeof parentNode.moveBefore === 'function' ? null : readActiveElement(parentNode.getRootNode());
   if (focused && parentNode.contains(focused)) {
     for (let i = 0; i < sources.length; i++) {
       if (sources[i] !== -1) {
