@@ -250,9 +250,14 @@ export class RouterLink {
 
     // every parameter the link writes, with all its values, and its fragment when it has one: the URL shown may hold more
     const { searchParams, hash } = new URL(href, 'http://x');
+    // read once: `getAll` walks the whole query for each name, and with `merge` the link holds the query of the visitor
+    const own = Object.create(null) as Record<string, string[]>;
+    searchParams.forEach((value, name) => {
+      (own[name] ??= []).push(value);
+    });
     const shown = this._router.queryAll();
-    for (const name of new Set(searchParams.keys())) {
-      const values = searchParams.getAll(name);
+    for (const name in own) {
+      const values = own[name];
       const current = shown[name];
       if (current?.length !== values.length || values.some((value, i) => value !== current[i])) {
         return false;

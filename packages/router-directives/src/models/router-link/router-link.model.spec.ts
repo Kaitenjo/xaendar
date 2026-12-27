@@ -117,6 +117,15 @@ describe('RouterLink', () => {
     expect(link(element('a'), { to: '/users', query: { tab: 'posts' }, matchQuery: true }).ariaCurrent()).toBeNull();
   });
 
+  it('takes a time growing with the length of the query with matchQuery, not with its square', async () => {
+    await router.navigate(`/users/42?${Array.from({ length: 40_000 }, (_, i) => i.toString(36)).join('&')}`);
+    const merged = link(element('a'), { to: '?tab=posts', queryHandling: 'merge', matchQuery: true });
+    const started = process.cpuUsage();
+    expect(merged.ariaCurrent()).toBeNull();
+    expect(link(element('a'), { to: '?', queryHandling: 'merge', matchQuery: true }).ariaCurrent()).toBe('page');
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(2000);
+  });
+
   it('never makes active a target of the current page, nor no target', () => {
     expect(link(element('a'), { to: '?tab=likes', activeClass: 'active' }).activeClasses()).toBeNull();
     expect(link(element('a'), { to: '#top' }).ariaCurrent()).toBeNull();
