@@ -7,5 +7,7 @@ import type { Provider } from './provider.type';
  * initializers (see `provideInitializer`) go among them, in the order they run.
  *
  * @template Values - The types of the values, in the order of the providers.
+ * @template Place - What the list is given to, whose initializers it accepts: `'class'` for `@Provide`, the default,
+ *   `'root'` for `provideRoot`.
  */
-export type ProvidersOf<Values extends readonly unknown[]> = { readonly [Index in keyof Values]: Provider<Values[Index]> | InitializerProvider };
+export type ProvidersOf<Values extends readonly unknown[], Place extends 'class' | 'root' = 'class'> = { readonly [Index in keyof Values]: Provider<Values[Index]> | InitializerProvider<Place> };

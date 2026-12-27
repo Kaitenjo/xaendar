@@ -3,7 +3,7 @@
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
-@import { ELEMENT_INITIALIZER, ROOT_INITIALIZERS, WAIT_FOR_CONNECTION } from '../../reference/api/packages/di.snippets.ts'
+@import { ELEMENT_INITIALIZER, ROOT_INITIALIZERS, WAIT_FOR_INITIALIZERS } from '../../reference/api/packages/di.snippets.ts'
 @import { READY_SERVICE } from './initializers.snippets.ts'
 
 <span class="eyebrow">
@@ -43,7 +43,7 @@
   { t(i18n.translations(), 'pages.dependencyInjection.initializers.waiting.title') }
 </h2>
 <p @@htmlTranslation(key="pages.dependencyInjection.initializers.waiting.p1") />
-<docs-code snippet="{WAIT_FOR_CONNECTION}" />
+<docs-code snippet="{WAIT_FOR_INITIALIZERS}" />
 <ul>
   <li @@htmlTranslation(key="pages.dependencyInjection.initializers.waiting.li1") />
   <li @@htmlTranslation(key="pages.dependencyInjection.initializers.waiting.li2") />

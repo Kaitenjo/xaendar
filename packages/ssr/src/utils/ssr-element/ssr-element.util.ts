@@ -394,7 +394,7 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
  * Constructed, the element gets the node it is written into as its `parentNode` (see `ServerRuntime.parent`), so that its
  * code finds its ancestors as in the browser, and starts its injector (see `startInjector`), calling the initializers its
  * class holds; its template is rendered with its shadow root as the parent. A component waiting for its injectors (see
- * `waitForConnection` of `@Provide`) runs `onInit` and is written once they are over, as a part of the output rendered
+ * `waitForInitializers` of `@xaendar/di`) runs `onInit` and is written once they are over, as a part of the output rendered
  * later, its light DOM written meanwhile after it; when they fail, the page fails, as a promise of an asynchronous
  * structural directive rejecting, which no `@try` catches.
  *

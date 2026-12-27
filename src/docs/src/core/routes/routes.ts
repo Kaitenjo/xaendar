@@ -230,7 +230,7 @@ export const NAV: readonly NavSection[] = [
         page('dependency-injection/providers', 'provider value class factory existing alias useValue useClass useFactory useExisting owner'),
         page('dependency-injection/tokens', 'DIToken token abstract class interface multi multiple merge InjectionToken'),
         page('dependency-injection/injecting', 'Inject inject this optional self skipSelf merge InjectOptions accessor directive'),
-        page('dependency-injection/initializers', 'provideInitializer initializer APP_INITIALIZER async waitForConnection ProvideOptions render delay ready')
+        page('dependency-injection/initializers', 'provideInitializer initializer APP_INITIALIZER async provideRootInitializer waitForInitializers render delay ready')
       ]),
       group('patterns', [
         page('patterns/forms', 'form input checkbox select validation two-way formHarness formFieldHarness'),

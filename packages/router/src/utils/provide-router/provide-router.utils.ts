@@ -1,4 +1,4 @@
-import { inject, provideInitializer, type ClassProvider, type InitializerProvider, type ValueProvider } from '@xaendar/di';
+import { inject, provideRootInitializer, type ClassProvider, type InitializerProvider, type ValueProvider } from '@xaendar/di';
 import { served } from '../../features/server/server.feature';
 import { Router, START } from '../../models/router/router.model';
 import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
@@ -27,7 +27,7 @@ const EXTENDED = /* @__PURE__ */ new Map<string, typeof Router>();
  * @example
  * await provideRoot([...provideRouter(routes, withGuards(), withAnnouncer()), ...providers]);
  */
-export function provideRouter(routes: readonly Route[], ...features: readonly RouterFeature[]): readonly [ValueProvider<readonly Route[]>, ValueProvider<RouterOptions>, ClassProvider<Router>, InitializerProvider] {
+export function provideRouter(routes: readonly Route[], ...features: readonly RouterFeature[]): readonly [ValueProvider<readonly Route[]>, ValueProvider<RouterOptions>, ClassProvider<Router>, InitializerProvider<'root'>] {
   const options: RouterOptions = {};
   const extensions = new Map<number, (Base: typeof Router) => typeof Router>();
   for (const { order, extend, options: given } of features) {
@@ -50,6 +50,6 @@ export function provideRouter(routes: readonly Route[], ...features: readonly Ro
     { token: ROUTES, value: routes },
     { token: ROUTER_OPTIONS, value: options },
     { token: Router, class: extended },
-    provideInitializer(owner => inject(Router)[START](owner))
+    provideRootInitializer(owner => inject(Router)[START](owner))
   ];
 }

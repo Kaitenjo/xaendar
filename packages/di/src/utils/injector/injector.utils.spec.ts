@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Provide } from '../../decorators/provide/provide.decorator';
 import { DIToken } from '../../models/di-token/di-token.model';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { Provider } from '../../types/provider.type';
-import { CONNECTED, defineClassProviders, defineRootClass, DISPOSED, disposeProviders, inject, injectInto, isForgotten, MERGE, OPTIONAL, INITIALIZED, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
+import { CONNECTED, defineClassProviders, defineRootClass, DISPOSED, disposeProviders, inject, injectInto, isForgotten, MERGE, OPTIONAL, INITIALIZED, provideInitializer, provideRoot, provideRootInitializer, resetRoot, SELF, SKIP_SELF, STATE, toFlags, waitForInitializers } from './injector.utils';
 
 // `DEV_MODE` read through a getter, so that a spec checks what a build for production leaves out
 const devMode = vi.hoisted(() => ({ value: true }));
@@ -984,8 +985,9 @@ describe('provideInitializer', () => {
       }),
       provideInitializer(() => order.push('second')),
       provideInitializer(() => Promise.reject(new Error('failed'))),
-      provideInitializer(() => order.push('last'))
-    ], { waitForConnection: true });
+      provideInitializer(() => order.push('last')),
+      waitForInitializers()
+    ]);
     customElements.define(`x-element-${tags++}`, Element);
     // Started as the server does, which gives the promise of an element waiting for its injectors
     const pending = serverConnect(new Element());
@@ -1001,8 +1003,9 @@ describe('provideInitializer', () => {
       provideInitializer(() => Promise.resolve()),
       provideInitializer(() => {
         throw new Error('thrown');
-      })
-    ], { waitForConnection: true });
+      }),
+      waitForInitializers()
+    ]);
     customElements.define(`x-element-${tags++}`, Element);
     await expect(serverConnect(new Element())).rejects.toThrow('thrown');
   });
@@ -1047,7 +1050,7 @@ describe('provideInitializer', () => {
     expect(() => document.body.append(failing)).toThrow('failed');
     connect([provideInitializer(below)], failing);
     const Rejecting = class extends HTMLElement {};
-    defineClassProviders(Rejecting, [provideInitializer(() => Promise.reject(new Error('rejected')))], { waitForConnection: true });
+    defineClassProviders(Rejecting, [provideInitializer(() => Promise.reject(new Error('rejected'))), waitForInitializers()]);
     customElements.define(`x-element-${tags++}`, Rejecting);
     const rejecting = new Rejecting();
     const Below = class extends HTMLElement {};
@@ -1111,7 +1114,7 @@ describe('provideInitializer', () => {
       public readonly nodeType = 1;
       public readonly parentNode = { nodeType: 11, parentNode: null, host };
     };
-    defineClassProviders(ServerElement as never, [provideInitializer(initializer)], { waitForConnection: true });
+    defineClassProviders(ServerElement as never, [provideInitializer(initializer), waitForInitializers()]);
     await expect(serverConnect(new ServerElement())).rejects.toThrow('root failed');
     expect(initializer).not.toHaveBeenCalled();
   });
@@ -1203,6 +1206,32 @@ describe('provideInitializer', () => {
     expect(store.log).toEqual(['first', 'second']);
     connect([provideInitializer(vi.fn())]);
     expect(owners).toEqual([document]);
+  });
+
+  it('takes the initializers of the root alone in provideRoot, not in the providers of a class', async () => {
+    const owners = new Array<Node>();
+    const initializer = provideRootInitializer(async owner => owners.push(owner));
+    await provideRoot([Store, initializer, provideInitializer(owner => owners.push(owner))]);
+    expect(owners).toEqual([document, document]);
+    // @ts-expect-error an initializer of the root in the providers of a class
+    expect(Provide([Store, initializer])).toBeTypeOf('function');
+    // @ts-expect-error an initializer written by hand, which would bring nothing to start it
+    expect(Provide([{ initializer: () => undefined }])).toBeTypeOf('function');
+    resetRoot();
+    // @ts-expect-error the root holds no connection
+    await expect(provideRoot([waitForInitializers()])).resolves.toBeUndefined();
+  });
+
+  it('refuses in development an initializer nothing starts, written by hand or created by another copy of the package', async () => {
+    vi.resetModules();
+    const other = await import('./injector.utils');
+    const define = (): void => other.defineClassProviders(class Page extends HTMLElement {}, [provideInitializer(() => undefined)]);
+    expect(define).toThrow(new TypeError('Page is given an initializer nothing starts: create it with provideInitializer(), or with provideRootInitializer() for the root alone, of the same copy of @xaendar/di'));
+    expect(() => other.provideRoot([{ initializer: () => undefined } as never])).toThrow('provideRoot() is given an initializer nothing starts');
+    devMode.value = false;
+    expect(define).not.toThrow();
+    await expect(other.provideRoot([provideRootInitializer(() => undefined)])).resolves.toBeUndefined();
+    devMode.value = true;
   });
 
   it('settles the promise of provideRoot once the asynchronous initializers of the root are over', async () => {
@@ -1297,7 +1326,7 @@ describe('provideInitializer', () => {
       public readonly nodeType = 1;
       public parentNode: object | null = page;
     };
-    defineClassProviders(ServerElement as never, [provideInitializer(() => Promise.resolve()), provideInitializer(record('element'))], { waitForConnection: true });
+    defineClassProviders(ServerElement as never, [provideInitializer(() => Promise.resolve()), provideInitializer(record('element')), waitForInitializers()]);
     const root = serverConnect(page, run);
     // Started while the root waits, the element calls its initializers once it is over
     const element = serverConnect(new ServerElement(), run);
@@ -1351,7 +1380,7 @@ describe('provideInitializer', () => {
     }
   });
 
-  describe('waitForConnection', () => {
+  describe('waitForInitializers', () => {
     /**
      * What the specs use of the process of Node, whose types they do not load.
      */
@@ -1409,7 +1438,7 @@ describe('provideInitializer', () => {
           log.push('disconnected');
         }
       };
-      defineClassProviders(Element, providers, { waitForConnection: true });
+      defineClassProviders(Element, [...providers, waitForInitializers()]);
       customElements.define(`x-element-${tags++}`, Element);
       return Element;
     }
@@ -1465,7 +1494,19 @@ describe('provideInitializer', () => {
       expect(log).toEqual(['connected', 'connected']);
     });
 
-    it('waits through a subclass declaring its own providers without the option', async () => {
+    it('connects at once an element connected before and moved below an injector pending, as one with initializers of its own', () => {
+      for (const own of [[], [provideInitializer(() => undefined)]]) {
+        const log = new Array<string>();
+        const pending = connect([provideInitializer(() => deferred().promise)]);
+        const element = new (defineLogged(log, own))();
+        document.body.append(element);
+        expect(log).toEqual(['connected']);
+        pending.append(element);
+        expect(log).toEqual(['connected', 'disconnected', 'connected']);
+      }
+    });
+
+    it('waits through a subclass declaring its own providers without asking for it', async () => {
       const loaded = deferred();
       const log = new Array<string>();
       const Parent = defineLogged(log, [provideInitializer(() => loaded.promise)]);
@@ -1653,7 +1694,7 @@ describe('provideInitializer', () => {
         public readonly nodeType = 1;
         public readonly parentNode = plain;
       };
-      defineClassProviders(Waiting as never, [], { waitForConnection: true });
+      defineClassProviders(Waiting as never, [waitForInitializers()]);
       expect(serverConnect(plain)).toBeUndefined();
       const waiting = serverConnect(new Waiting());
       expect(waiting).toBeInstanceOf(Promise);
@@ -1711,7 +1752,7 @@ describe('a build for production', () => {
   it('does not check the callbacks of a subclass of a class waiting for its injectors', () => {
     devMode.value = false;
     const Waiting = class extends HTMLElement {};
-    defineClassProviders(Waiting, [], { waitForConnection: true });
+    defineClassProviders(Waiting, [waitForInitializers()]);
     const Sub = class extends Waiting {
       public connectedCallback(): void {}
     };

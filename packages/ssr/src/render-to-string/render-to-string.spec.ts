@@ -857,7 +857,7 @@ describe('renderToString', () => {
   });
 
   it('runs the initializers following an asynchronous one in the runtime of the page, reading its transfer state', async () => {
-    const { Provide, provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
+    const { Provide, provideInitializer, provideRoot, resetRoot, waitForInitializers } = await import('@xaendar/di');
     const reads = new Array<[string, unknown]>();
     const read = (name: string) => () => {
       reads.push([name, getTransferState('user')]);
@@ -867,7 +867,7 @@ describe('renderToString', () => {
       return Promise.resolve();
     };
     class StartedCard extends CustomElement { }
-    Provide([provideInitializer(later('card-first')), provideInitializer(read('card-second'))], { waitForConnection: true })(StartedCard);
+    Provide([provideInitializer(later('card-first')), provideInitializer(read('card-second')), waitForInitializers()])(StartedCard);
     provideRoot([provideInitializer(later('root-first')), provideInitializer(read('root-second'))]);
     customElements.define('started-card', StartedCard);
     _defineServerRender(StartedCard, await compile('<i></i>'));

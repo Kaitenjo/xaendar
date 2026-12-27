@@ -28,14 +28,14 @@ export function render(url: string, request?: Request): Promise<RenderedPage> {
 export const SERVER_PAGE: SourceFile = {
   name: 'locale.ts',
   lang: 'ts',
-  code: `import { provideInitializer } from '@xaendar/di';
+  code: `import { provideRootInitializer } from '@xaendar/di';
 import type { ServerPage } from '@xaendar/ssr';
 
 /**
  * The language of the first segment of the URL, read on the server from the page of the document, in the browser
  * from its location.
  */
-export const provideLocale = () => provideInitializer(owner => {
+export const provideLocale = () => provideRootInitializer(owner => {
   const page = (owner as Partial<Record<symbol, ServerPage>>)[Symbol.for('xaendar.page')];
   const path = page?.url ?? location.pathname;
   if (!/^\\/(en|it)(\\/|$)/.test(path)) {

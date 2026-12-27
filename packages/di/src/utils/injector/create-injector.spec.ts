@@ -4,7 +4,7 @@ import { DIToken } from '../../models/di-token/di-token.model';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { Provider } from '../../types/provider.type';
-import { CONNECTED, createInjector, defineClassProviders, disposeProviders, inject, LINKED, provideInitializer, provideOn, provideRoot, resetRoot } from './injector.utils';
+import { createInjector, defineClassProviders, disposeProviders, inject, LINKED, provideInitializer, provideOn, provideRoot, resetRoot } from './injector.utils';
 
 // `DEV_MODE` read through a getter, so that a spec checks what a build for production leaves out
 const devMode = vi.hoisted(() => ({ value: true }));
@@ -157,15 +157,13 @@ describe('createInjector', () => {
     expect(inject(first, Counter)).not.toBe(inject(second, Counter));
   });
 
-  it('refuses the initializers, in a build for production too, before giving the server a way to start it', () => {
-    delete (globalThis as Record<symbol, unknown>)[CONNECTED];
+  it('refuses the initializers, in a build for production too', () => {
     const providers = [provideInitializer(() => undefined)];
     // @ts-expect-error the types refuse them too
     expect(() => createInjector(providers, document)).toThrow(new TypeError('createInjector() is given an initializer, which an injector out of the DOM never starts, never being connected: give it to the providers of a class (@Provide) or of the root (provideRoot())'));
     devMode.value = false;
     // @ts-expect-error the types refuse them too
     expect(() => createInjector(providers, document)).toThrow(new TypeError('createInjector(): initializers refused'));
-    expect((globalThis as Record<symbol, unknown>)[CONNECTED]).toBeUndefined();
   });
 
   it('checks each provider against its own token', () => {

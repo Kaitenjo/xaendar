@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
  * The checks of the declarations and the explanations of the errors a build for development holds, which one for
  * production leaves out.
  */
-const DEV_CODE = ['checkMultiple', 'which an injector out of the DOM never starts', 'checkHeldCallbacks', 'findUndefinedAncestor', 'getName', 'is called while no provider creates a value', 'before being connected', 'is not defined yet', 'holds initializers or waits for them', 'give multi: true to all of them'];
+const DEV_CODE = ['checkMultiple', 'checkStarting', 'which an injector out of the DOM never starts', 'checkHeldCallbacks', 'findUndefinedAncestor', 'getName', 'is called while no provider creates a value', 'before being connected', 'is not defined yet', 'holds initializers or waits for them', 'give multi: true to all of them'];
 
 /**
  * What a build for production still checks and tells: what protects the state of the injector.
@@ -71,7 +71,7 @@ describe('the bundle of @xaendar/di', () => {
   });
 
   it('leaves the checks of the declarations and the explanations of the errors out of a build for production', async () => {
-    const exports = ['Provide', 'Inject', 'inject', 'provideRoot', 'provideInitializer', 'createInjector', 'provideOn'];
+    const exports = ['Provide', 'Inject', 'inject', 'provideRoot', 'provideInitializer', 'waitForInitializers', 'createInjector', 'provideOn'];
     expect(found(await bundle(exports, { dev: true }), DEV_CODE)).toEqual(DEV_CODE);
     const production = await bundle(exports);
     expect(found(production, DEV_CODE)).toEqual([]);
@@ -82,6 +82,18 @@ describe('the bundle of @xaendar/di', () => {
     const exports = ['Provide', 'ProvideIn', 'Inject', 'inject', 'provideRoot', 'provideInitializer'];
     expect(found(await bundle(exports), SERVER_CODE)).toEqual([]);
     expect(found(await bundle(exports, { server: true }), SERVER_CODE)).toEqual(SERVER_CODE);
+  });
+
+  it('holds what starts the injectors only for a module creating initializers, and what the ones it creates need', async () => {
+    const ROOT = ['startRoot', 'callInitializer'];
+    const CLASS = ['startOnConnection', 'startInjector', 'aboveOf'];
+    const WAITING = ['holdConnection', 'startHeld', 'readiness'];
+    const all = [...ROOT, ...CLASS, ...WAITING];
+    const exports = ['Provide', 'ProvideIn', 'Inject', 'inject', 'provideRoot', 'disposeProviders'];
+    expect(found(await bundle(exports), all)).toEqual([]);
+    expect(found(await bundle([...exports, 'provideRootInitializer']), all)).toEqual(ROOT);
+    expect(found(await bundle([...exports, 'provideInitializer']), all)).toEqual([...ROOT, ...CLASS]);
+    expect(found(await bundle([...exports, 'provideInitializer', 'waitForInitializers']), all)).toEqual(all);
   });
 
   it('holds the injectors out of the DOM only for a module importing them', async () => {

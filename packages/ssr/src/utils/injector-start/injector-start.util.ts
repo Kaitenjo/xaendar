@@ -22,7 +22,7 @@ const DISPOSED = Symbol.for('xaendar.disposed');
  * @param run - Runs each initializer, in the runtime of the page: the ones called once a promise settled too, when the
  *   synchronous part the node starts in is over.
  * @returns What the node waits for before being rendered: for the document, the initializers of its root; for an
- *   element waiting for its injectors (`waitForConnection` of `@Provide`), its own and the ones above it. Rejected when
+ *   element waiting for its injectors (`waitForInitializers` of `@xaendar/di`), its own and the ones above it. Rejected when
  *   one fails; `undefined` when there is nothing to wait for.
  * @throws What an initializer called at once throws.
  */

@@ -265,7 +265,7 @@ await import('./app/app.xd.component');`
 export const ROOT_INITIALIZERS: SourceFile = {
   name: 'main.ts',
   lang: 'ts',
-  code: `import { inject, provideInitializer, provideRoot } from '@xaendar/di';
+  code: `import { inject, provideRoot, provideRootInitializer } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { I18nService } from './app/i18n.service';
 import { RouterService } from './app/router.service';
@@ -275,12 +275,12 @@ loadSignals();
 await provideRoot([
   I18nService,
   RouterService,
-  provideInitializer(async () => {
+  provideRootInitializer(async () => {
     // inject() works before the first await
     const i18n = inject(I18nService);
     await i18n.load(navigator.language);
   }),
-  provideInitializer(() => inject(RouterService).listen())
+  provideRootInitializer(() => inject(RouterService).listen())
 ]);
 
 // The texts are loaded: the components can read them from their first render
@@ -313,17 +313,18 @@ export class ShopPageComponent extends CustomElement {}`
  * The snippet `settings-page.xd.component.ts` connecting once its initializers are over, shown by the API reference of
  * di.
  */
-export const WAIT_FOR_CONNECTION: SourceFile = {
+export const WAIT_FOR_INITIALIZERS: SourceFile = {
   name: 'settings-page.xd.component.ts',
   lang: 'ts',
   code: `import { CustomElement, WebComponent } from '@xaendar/core';
-import { inject, Provide, provideInitializer } from '@xaendar/di';
+import { inject, Provide, provideInitializer, waitForInitializers } from '@xaendar/di';
 import { SettingsService } from './settings.service';
 
 @Provide([
   SettingsService,
-  provideInitializer(() => inject(SettingsService).load())
-], { waitForConnection: true })
+  provideInitializer(() => inject(SettingsService).load()),
+  waitForInitializers()
+])
 @WebComponent({
   selector: 'ex-settings-page',
   templateUrl: './settings-page.xd.component.html'

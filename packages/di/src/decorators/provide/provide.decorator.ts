@@ -1,4 +1,3 @@
-import type { ProvideOptions } from '../../types/provide-options.type';
 import type { ProvidersOf } from '../../types/providers-of.type';
 import { defineClassProviders } from '../../utils/injector/injector.utils';
 
@@ -15,17 +14,15 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  * the callbacks of a class when it is defined: the initializers given to a class after a subclass of it was defined
  * never run for the elements of that subclass, which nothing can tell.
  *
- * With `waitForConnection`, an element connects once its initializers, and the ones of the injectors above it, are
- * over: its `connectedCallback`, and for a Xaendar component its `onInit` and its render, run then, never when one
- * failed; removed meanwhile, it is neither connected nor disconnected. On the server the component is rendered then.
+ * With `waitForInitializers()` among them, an element connects once its initializers, and the ones of the injectors above
+ * it, are over: its `connectedCallback`, and for a Xaendar component its `onInit` and its render, run then.
  *
  * @template Values - The types of the values, in the order of the providers, inferred from their tokens.
  * @param providers - The providers: classes, objects naming a `token` with one of `value`, `class`, `factory` and
- *   `existing`, and initializers (see `provideInitializer`).
- * @param options - `waitForConnection: true` to connect the elements once their injectors are over.
+ *   `existing`, initializers (see `provideInitializer`) and `waitForInitializers()`.
  * @returns The class decorator.
- * @throws A `TypeError` for a class holding initializers, or waiting for them, already defined as a custom element,
- *   once applied.
+ * @throws A `TypeError` for a class holding initializers, or waiting for them, already defined as a custom element, or
+ *   given one nothing starts, as one written by hand past the types, once applied and in development.
  *
  * @example
  * ```ts
@@ -39,10 +36,10 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  * class ShopPage extends HTMLElement {}
  *
  * // Rendered once the settings are loaded
- * \@Provide([SettingsService, provideInitializer(() => inject(SettingsService).load())], { waitForConnection: true })
+ * \@Provide([SettingsService, provideInitializer(() => inject(SettingsService).load()), waitForInitializers()])
  * class SettingsPage extends HTMLElement {}
  * ```
  */
-export function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>, options?: ProvideOptions): (target: CustomElementConstructor) => void {
-  return target => defineClassProviders(target, providers, options);
+export function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: CustomElementConstructor) => void {
+  return target => defineClassProviders(target, providers);
 }

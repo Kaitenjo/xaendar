@@ -2262,7 +2262,7 @@
         "lead": "A service created by the injector is often set up once it exists: the router listens to the address, the translations of the language are loaded. <a href=\"/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a> puts that callback among the providers, of the root or of any element; the rendering does not wait for it, unless an element asks to.",
         "root": {
           "title": "At the root",
-          "p1": "An initializer is a plain callback, not a provider: it has no token and gives no value. It calls <code>inject()</code> as a factory does, before its first <code>await</code>. The ones of the root are called at once when <a href=\"/en/reference/api/di/provideRoot\"><code>provideRoot</code></a> is called, in the order of the list, an asynchronous one awaited before the next; the promise <code>provideRoot</code> returns settles once they are over, rejected with what one throws or rejects with. The application awaits it before loading its components."
+          "p1": "An initializer is a plain callback, not a provider: it has no token and gives no value. It calls <code>inject()</code> as a factory does, before its first <code>await</code>. The ones of the root are called at once when <a href=\"/en/reference/api/di/provideRoot\"><code>provideRoot</code></a> is called, in the order of the list, an asynchronous one awaited before the next; the promise <code>provideRoot</code> returns settles once they are over, rejected with what one throws or rejects with. The application awaits it before loading its components. <a href=\"/en/reference/api/di/provideRootInitializer\"><code>provideRootInitializer</code></a> creates the ones given to the root alone: an application with no others does not download the code that starts the injectors of the elements."
         },
         "element": {
           "title": "On an element",
@@ -2279,8 +2279,8 @@
         },
         "waiting": {
           "title": "Delaying the rendering",
-          "p1": "When the code of an element needs its services set up, and filling it with flags or <code>undefined</code> signals would not be worth it, its class asks to wait with <code>waitForConnection</code> (see <a href=\"/en/reference/api/di/ProvideOptions\"><code>ProvideOptions</code></a>): its <code>connectedCallback</code> runs once its initializers and the ones above it are over. For a Xaendar component that is <code>onInit</code> and the render, and with the render the components of its template.",
-          "li1": "Off by default, inherited by the subclasses; a class without initializers of its own can ask for it too, to wait for the ones above it.",
+          "p1": "When the code of an element needs its services set up, and filling it with flags or <code>undefined</code> signals would not be worth it, its class asks to wait with <a href=\"/en/reference/api/di/waitForInitializers\"><code>waitForInitializers()</code></a> among its providers: its <code>connectedCallback</code> runs once its initializers and the ones above it are over. For a Xaendar component that is <code>onInit</code> and the render, and with the render the components of its template.",
+          "li1": "A class not asking for it never waits; the subclasses of one asking for it wait too. A class without initializers of its own can ask for it, to wait for the ones above it.",
           "li2": "Removed while it waits, the element is neither connected nor disconnected: a component never connected is not destroyed. Inserted again, it is connected once.",
           "li3": "When an initializer fails, the element is never connected, and the error is reported, at each connection.",
           "li4": "The elements of its light DOM, written by the template around it, render as usual: they wait only if their own class asks for it.",
@@ -2289,7 +2289,7 @@
         "choosing": {
           "title": "Which one",
           "th2": "A signal of the service",
-          "th3": "<code>waitForConnection</code>",
+          "th3": "<code>waitForInitializers()</code>",
           "r1c1": "The element renders",
           "r1c2": "At once, with what it shows meanwhile",
           "r1c3": "Once the initializers are over: nothing of its shadow root meanwhile",
@@ -2308,7 +2308,7 @@
           },
           "callout2": {
             "heading": "A class already defined",
-            "body": "The browser reads the callbacks of a class when it is defined: <code>Provide([...])(Class)</code> with initializers, or with <code>waitForConnection</code>, on a class already passed to <code>customElements.define</code> throws. Apply it before."
+            "body": "The browser reads the callbacks of a class when it is defined: <code>Provide([...])(Class)</code> with initializers, or with <code>waitForInitializers()</code>, on a class already passed to <code>customElements.define</code> throws. Apply it before."
           }
         }
       }
@@ -5580,7 +5580,7 @@
           "optOut": {
             "title": "Keeping a component in the bundle"
           },
-          "p5": "Some things are out of sight of the build: a script calling a method of the element, or <code>customElements.whenDefined()</code> and <code>:defined</code> in a stylesheet, which wait for a definition that never comes. So does <code>@xaendar/di</code>: an interactive component holding initializers (<code>provideInitializer</code>, <code>waitForConnection</code>) inside a static one waits for the static one to be defined, and never starts. <code>ssr: { static: false }</code> keeps such a component in the bundle, and so do <code>ssr: { hydrate }</code> and <code>ssr: { render: false }</code>, since they ask for something in the browser. <code>true</code> is not a value: only the build leaves a component out.",
+          "p5": "Some things are out of sight of the build: a script calling a method of the element, or <code>customElements.whenDefined()</code> and <code>:defined</code> in a stylesheet, which wait for a definition that never comes. So does <code>@xaendar/di</code>: an interactive component holding initializers (<code>provideInitializer</code>, <code>waitForInitializers</code>) inside a static one waits for the static one to be defined, and never starts. <code>ssr: { static: false }</code> keeps such a component in the bundle, and so do <code>ssr: { hydrate }</code> and <code>ssr: { render: false }</code>, since they ask for something in the browser. <code>true</code> is not a value: only the build leaves a component out.",
           "report": {
             "title": "The report of the build"
           },
