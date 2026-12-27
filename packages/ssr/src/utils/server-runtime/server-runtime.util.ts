@@ -53,6 +53,7 @@ export function _createServerRuntime(state: RenderOptions['state'], nonce?: stri
     styles: { blocks: null },
     parent: new ServerDocument(page),
     started: [],
+    context: { definitionWaits: [] },
     ended: false,
     effect: () => noop,
     createComponent,

@@ -5317,7 +5317,8 @@
             },
             "globals": {
               "title": "The globals of the browser",
-              "p1": "The server DOM has no <code>document</code> and no <code>window</code>. A template reads them through <code>globalThis</code>, so on the server they are <code>undefined</code> and the build warns (see <a href=\"/en/tools/ssr/client-only\">Content only the browser renders</a>). A constructor, a field or an <code>onInit</code> reading them throws instead: check <code>typeof</code>, or read them in an effect, which runs in the browser only:"
+              "p1": "The server DOM has no <code>document</code> and no <code>window</code>. A template reads them through <code>globalThis</code>, so on the server they are <code>undefined</code> and the build warns (see <a href=\"/en/tools/ssr/client-only\">Content only the browser renders</a>). A constructor, a field or an <code>onInit</code> reading them throws instead: check <code>typeof</code>, or read them in an effect, which runs in the browser only:",
+              "p2": "An element of a library only the browser loads is never defined on the server: the page does not wait for it, and the code after <code>await customElements.whenDefined()</code> never runs there. Wait for it in an effect too, which runs in the browser only."
             },
             "modules": {
               "title": "State shared between requests",

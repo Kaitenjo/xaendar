@@ -1,6 +1,7 @@
 import { DEV_SOURCE } from '@xaendar/internals';
-import { describe, expect, it } from 'vitest';
-import { ServerCustomElementRegistry } from './server-custom-element-registry';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { WaitingPage } from '../types/waiting-page.type';
+import { ServerCustomElementRegistry, setWaitingPageReader } from './server-custom-element-registry';
 
 /**
  * Creates a class named as given, as a module evaluated again creates the same class.
@@ -13,6 +14,15 @@ const createClass = (name: string, source?: string) => {
 
   return klass;
 };
+
+/**
+ * The page whose code runs.
+ */
+let page: WaitingPage | undefined;
+
+afterEach(() => {
+  page = undefined;
+});
 
 describe('ServerCustomElementRegistry', () => {
   it('defines a class with a tag name, returning one from the other', () => {
@@ -63,6 +73,46 @@ describe('ServerCustomElementRegistry', () => {
 
     await expect(waiting).resolves.toBe(Card);
     await expect(registry.whenDefined('my-card')).resolves.toBe(Card);
+  });
+
+  it('gives each page its own promise, resolved with the class, and forgets the ones of a page that is over', async () => {
+    setWaitingPageReader(() => page);
+    const registry = new ServerCustomElementRegistry();
+    const Card = createClass('Card');
+    const settled = new Array<string>();
+    const wait = (waiting: WaitingPage | undefined, name: string) => {
+      page = waiting;
+      const promise = registry.whenDefined('my-card');
+      expect(registry.whenDefined('my-card')).toBe(promise);
+      promise.then(() => settled.push(name));
+    };
+    const over = { definitionWaits: [] };
+    const open = { definitionWaits: [] };
+    wait(over, 'over');
+    over.definitionWaits.forEach((forget: () => void) => forget());
+    wait(open, 'open');
+    wait(undefined, 'none');
+    const [forget] = open.definitionWaits as (() => void)[];
+    wait(over, 'again');
+    (over.definitionWaits[1] as () => void)();
+
+    registry.define('my-card', Card);
+    await Promise.resolve();
+
+    expect(settled).toEqual(['open', 'none']);
+    expect(forget).not.toThrow();
+  });
+
+  it('keeps nothing for the code of a page that is already over', async () => {
+    setWaitingPageReader(() => page);
+    const registry = new ServerCustomElementRegistry();
+    page = {};
+    let settled = false;
+    registry.whenDefined('my-card').then(() => settled = true);
+    registry.define('my-card', createClass('Card'));
+    await Promise.resolve();
+
+    expect([settled, page]).toEqual([false, {}]);
   });
 
   it('gives a tree its registry without doing anything, the server building no tree', () => {

@@ -13,7 +13,8 @@ import { _writeEventContract } from '../event-contract/event-contract.util';
 import { flatten } from '../flatten/flatten.util';
 import { disposeInjectors, startInjector } from '../injector-start/injector-start.util';
 import { addModulePreloads } from '../module-preloads/module-preloads.util';
-import { runInLocale, toPageLocale } from '../page-locale/page-locale.util';
+import { runInPage } from '../page-context/page-context.util';
+import { toPageLocale } from '../page-locale/page-locale.util';
 import { streamParts } from '../page-stream/page-stream.util';
 import { writeResourceState, writeStateScript } from '../resource-state/resource-state.util';
 import { _getServerRender } from '../server-render-registry/server-render-registry.util';
@@ -32,27 +33,7 @@ import { _getExtendedTagName, _isClientComponent, _writeComponentElement } from 
  * @throws As `renderPage`.
  */
 export async function renderInPageLocale<Component extends CustomElement>(component: Constructor<Component>, inputs: RenderInputs<Component> | undefined, options: RenderOptions | undefined, streamed: boolean): Promise<RenderedPage> {
-  const locale = options?.locale;
-  if (locale === undefined) {
-    return renderRequest(component, inputs, options, streamed);
-  }
-
-  const tag = toPageLocale(locale);
-  return runInLocale(tag, () => renderRequest(component, inputs, options, streamed, tag));
-}
-
-/**
- * Renders a page (see {@link renderInPageLocale}), in its locale when it has one.
- *
- * @param component - The class of the component.
- * @param inputs - The inputs to set.
- * @param options - The options of the page.
- * @param streamed - Whether the resources declaring `stream` are not waited for.
- * @param locale - The locale of the page in its canonical form, if any.
- * @returns A promise resolving to the page.
- * @throws As `renderPage`.
- */
-async function renderRequest<Component extends CustomElement>(component: Constructor<Component>, inputs: RenderInputs<Component> | undefined, options: RenderOptions | undefined, streamed: boolean, locale?: string): Promise<RenderedPage> {
+  const locale = options?.locale === undefined ? undefined : toPageLocale(options.locale);
   const state = options?.state;
   const nonce = options?.nonce;
   // The visitor leaving aborts the page too, when the server tells it (the signal toPageRequest gives the request)
@@ -64,11 +45,28 @@ async function renderRequest<Component extends CustomElement>(component: Constru
   const built = readBuildLocale();
   const page: ServerPage = { url: options?.url, base: options?.base ?? built?.base ?? '/', signal, request: options?.request, state: {}, lang: locale ?? built?.locale, dir: locale === undefined ? built?.dir : getTextDirection(locale) };
   const runtime = _createServerRuntime(state, nonce, page);
-  runtime.locale = locale;
+  runtime.context.locale = locale;
   if (streamed) {
     runtime.stream = { resources: new Map(), announced: [], parts: new Map(), count: 0 };
   }
 
+  return runInPage(runtime.context, () => renderRequest(component, inputs, state, nonce, runtime, page, signal));
+}
+
+/**
+ * Renders a page (see {@link renderInPageLocale}) with its runtime, and ends it.
+ *
+ * @param component - The class of the component.
+ * @param inputs - The inputs to set.
+ * @param state - The transfer state of the page.
+ * @param nonce - The nonce of the `Content-Security-Policy` of the response.
+ * @param runtime - The runtime of the page.
+ * @param page - The request and the response of the page.
+ * @param signal - The signal aborting the rendering.
+ * @returns A promise resolving to the page.
+ * @throws As `renderPage`.
+ */
+async function renderRequest<Component extends CustomElement>(component: Constructor<Component>, inputs: RenderInputs<Component> | undefined, state: RenderOptions['state'], nonce: string | undefined, runtime: ServerRuntime, page: ServerPage, signal: AbortSignal | undefined): Promise<RenderedPage> {
   let stream: ReadableStream<string> | undefined;
   const finish = () => finishPage(runtime);
   try {
@@ -86,8 +84,8 @@ async function renderRequest<Component extends CustomElement>(component: Constru
 
 /**
  * Ends a page written, failed or aborted, once: its parts still waiting render nothing from now on, since nothing would
- * dispose of what they create, its resources still loading, whose values would never be written, are aborted, and what
- * its providers created is disposed of.
+ * dispose of what they create, its resources still loading, whose values would never be written, are aborted, the
+ * elements its code waits for are no longer waited for, and what its providers created is disposed of.
  *
  * @param runtime - The runtime of the page.
  */
@@ -97,10 +95,13 @@ function finishPage(runtime: ServerRuntime): void {
   }
 
   runtime.ended = true;
-  const { resources } = runtime;
+  const { resources, context } = runtime;
   for (let i = 0; i < resources.length; i++) {
     resources[i].dispose();
   }
+
+  context.definitionWaits?.forEach(forget => forget());
+  context.definitionWaits = undefined;
 
   // The server destroys no component: what the providers of the page created is disposed of once it is over
   disposeInjectors(runtime.started, runtime.parent);

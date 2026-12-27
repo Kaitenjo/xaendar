@@ -5317,7 +5317,8 @@
             },
             "globals": {
               "title": "I globali del browser",
-              "p1": "Il DOM del server non ha <code>document</code> né <code>window</code>. Un template li legge tramite <code>globalThis</code>, quindi sul server valgono <code>undefined</code> e la build avvisa (vedi <a href=\"/it/tools/ssr/client-only\">Contenuto solo del browser</a>). Un costruttore, un campo o un <code>onInit</code> che li legge invece lancia un errore: controlla <code>typeof</code>, o leggili in un effect, che gira solo nel browser:"
+              "p1": "Il DOM del server non ha <code>document</code> né <code>window</code>. Un template li legge tramite <code>globalThis</code>, quindi sul server valgono <code>undefined</code> e la build avvisa (vedi <a href=\"/it/tools/ssr/client-only\">Contenuto solo del browser</a>). Un costruttore, un campo o un <code>onInit</code> che li legge invece lancia un errore: controlla <code>typeof</code>, o leggili in un effect, che gira solo nel browser:",
+              "p2": "Un elemento di una libreria caricata solo dal browser non viene mai definito sul server: la pagina non lo aspetta, e il codice dopo <code>await customElements.whenDefined()</code> lì non viene mai eseguito. Aspettalo anch’esso in un effect, che gira solo nel browser."
             },
             "modules": {
               "title": "Stato condiviso fra le richieste",

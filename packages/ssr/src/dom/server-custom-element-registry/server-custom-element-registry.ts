@@ -1,9 +1,26 @@
 import { isSameSource, isValidCustomElementName } from '@xaendar/internals';
+import type { NoArgsFunction } from '@xaendar/types';
+import type { WaitingPage } from '../types/waiting-page.type';
 
 /**
  * The native tag each customized built-in element extends, by its class: the tag name of its element, as in a browser.
  */
 const extendedTags = new WeakMap<CustomElementConstructor, string>();
+
+/**
+ * Gives the page whose code is running, set by the renderer, which this module cannot import (see
+ * {@link setWaitingPageReader}): `undefined` before the first page, when only the modules run.
+ */
+let readWaitingPage: NoArgsFunction<WaitingPage | undefined> | undefined;
+
+/**
+ * Tells the registries how to know the page whose code waits for an element (see `ServerCustomElementRegistry.whenDefined`).
+ *
+ * @param read - Gives the page whose code is running, `undefined` for code out of any page.
+ */
+export function setWaitingPageReader(read: NoArgsFunction<WaitingPage | undefined>): void {
+  readWaitingPage = read;
+}
 
 /**
  * Gives the native tag a class of a customized built-in element extends.
@@ -34,9 +51,10 @@ export class ServerCustomElementRegistry {
    */
   private readonly _names = new Map<CustomElementConstructor, string>();
   /**
-   * The promises of `whenDefined` waiting for a tag name, with the functions resolving them.
+   * The promises of `whenDefined` waiting for a tag name, with the functions resolving them, by the page whose code
+   * waits: `undefined` for the code out of any page.
    */
-  private readonly _waiting = new Map<string, PromiseWithResolvers<CustomElementConstructor>>();
+  private readonly _waiting = new Map<string, Map<WaitingPage | undefined, PromiseWithResolvers<CustomElementConstructor>>>();
 
   /**
    * Defines a class with a tag name.
@@ -75,8 +93,9 @@ export class ServerCustomElementRegistry {
       extendedTags.set(constructor, options.extends);
     }
 
-    this._waiting.get(name)?.resolve(constructor);
+    const waiting = this._waiting.get(name);
     this._waiting.delete(name);
+    waiting?.forEach(({ resolve }) => resolve(constructor));
   }
 
   /**
@@ -100,10 +119,14 @@ export class ServerCustomElementRegistry {
   }
 
   /**
-   * Waits until a class is defined with a tag name.
+   * Waits until a class is defined with a tag name, the same promise for each call of a page, as a browser gives.
+   *
+   * What a page waits for is forgotten once the page is over: an element of a library only the browser loads is never
+   * defined on the server, and the registry, which lives as long as the process, would keep every page waiting for it,
+   * with the data of its visitor.
    *
    * @param name - The tag name.
-   * @returns A promise resolving to the class.
+   * @returns A promise resolving to the class, never settling once the page waiting for it is over.
    */
   public whenDefined(name: string): Promise<CustomElementConstructor> {
     const defined = this._classes.get(name);
@@ -111,13 +134,24 @@ export class ServerCustomElementRegistry {
       return Promise.resolve(defined);
     }
 
-    let waiting = this._waiting.get(name);
-    if (!waiting) {
-      waiting = Promise.withResolvers<CustomElementConstructor>();
-      this._waiting.set(name, waiting);
+    const page = readWaitingPage?.();
+    const waiting = this._waiting.get(name) ?? new Map<WaitingPage | undefined, PromiseWithResolvers<CustomElementConstructor>>();
+    const known = waiting.get(page);
+    if (known) {
+      return known.promise;
     }
 
-    return waiting.promise;
+    const created = Promise.withResolvers<CustomElementConstructor>();
+    if (!page || page.definitionWaits) {
+      waiting.set(page, created);
+      this._waiting.set(name, waiting);
+      page?.definitionWaits?.push(() => {
+        waiting.delete(page);
+        waiting.size || this._waiting.delete(name);
+      });
+    }
+
+    return created.promise;
   }
 
   /**

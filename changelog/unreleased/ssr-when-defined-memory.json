@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "A component waiting on the server for an element only the browser defines, with `customElements.whenDefined()`, no longer stays in the memory of the server for good, with the data of its page: it is forgotten once the page is sent.",
+  "it": "Un componente che sul server aspetta con `customElements.whenDefined()` un elemento definito solo dal browser non resta più per sempre nella memoria del server, con i dati della sua pagina: viene dimenticato una volta inviata la pagina."
+}

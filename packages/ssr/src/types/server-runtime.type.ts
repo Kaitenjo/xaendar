@@ -1,5 +1,6 @@
 import type { _ComponentRuntime, _ServerResource } from '@xaendar/core';
 import type { ServerParentNode } from '../dom/types/server-parent-node.type';
+import type { PageContext } from './page-context.type';
 import type { ServerStream } from './server-stream.type';
 import type { ServerStyles } from './server-styles.type';
 
@@ -33,10 +34,9 @@ export type ServerTryBlock = {
  */
 export type ServerRuntime = _ComponentRuntime & {
   /**
-   * The locale of the page (`RenderOptions.locale`), read from here where the runtime of the server has no
-   * `AsyncLocalStorage` (see `runInLocale`): `undefined` for a page given none.
+   * What the code of the page knows of it, also after an `await`: its locale and the elements it waits for.
    */
-  locale?: string;
+  readonly context: PageContext;
   /**
    * Constructs a component without rendering it, its inputs set once: the server writes HTML once and has no document
    * to append it to.
