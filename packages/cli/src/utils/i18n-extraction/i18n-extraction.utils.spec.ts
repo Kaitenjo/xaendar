@@ -75,6 +75,8 @@ beforeAll(() => {
     'src/b.xd.component.html': '<p i18n="@@same">Another text</p>',
     'src/e.xd.component.ts': component('app-e', './e.xd.component.html'),
     'src/e.xd.component.html': '<p i18n>   </p>',
+    'src/f.xd.component.ts': component('app-f', './f.xd.component.html'),
+    'src/f.xd.component.html': '@import { msg } from \'@xaendar/i18n\'\n<p i18n>A text</p>\n<p>{ msg`Another` }</p>',
     'src/c.xd.component.ts': component('app-c', './missing.xd.component.html'),
     'src/code.ts': 'import { msg } from \'@xaendar/i18n\';\nexport const a = msg`a`;\nexport const b = msg({ id: 1 })`b`;\n',
     'src/clash.xd.component.ts': 'import { Property, WebComponent } from \'@xaendar/core\';\n\n@WebComponent({ selector: \'app-clash\', templateUrl: \'./a.xd.component.html\' })\nexport class Clash {\n  @Property(\'x\', { alias: \'b\' }) accessor a!: string;\n  @Property() accessor b!: string;\n}\n',
@@ -140,6 +142,7 @@ describe('extractProjectMessages()', () => {
         "src/code.ts:3: error: The option id of msg is a text written in the code, 'like this', not a variable or an expr",
         "src/d.xd.component.html:1: error: Expected CONDITION after IF, got EOF",
         "src/e.xd.component.html:1: error: <p> is marked with i18n but holds no text: a message is a text, which interpolations and e",
+        "src/f.xd.component.html:3: error: msg marks a message of the code, and the ones a template writes are neither extracted nor ",
       ]
     `);
   });

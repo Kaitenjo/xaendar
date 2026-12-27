@@ -1625,6 +1625,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
+    message: '[Transform] msg marks a message of the code, and the ones a template writes are neither extracted nor translated. Write it in a getter or a method of the component and read that in the template, or mark the text with i18n',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
     message: 'msg marks the text of a template literal, as a tag: write msg`Hello, ${name}!` or msg({ id: \'greeting\' })`Hello, ${name}!`, never call it with a string nor use it as a value',
     page: 'tools/internationalization'
   },

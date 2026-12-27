@@ -187,6 +187,14 @@ describe('extractMessages', () => {
     const [first, second] = extract('<p i18n>Hello</p><p i18n="a description">  Hello </p>');
     expect(first.id).toBe(second.id);
   });
+
+  it('throws on a msg an expression reads, whose text it would leave out, unlike the function the editor uses', () => {
+    const template = '@import { msg } from \'@xaendar/i18n\'\n<h1 i18n>Hello</h1><p>{ msg`Bye` }</p>';
+    const start = template.indexOf('msg`Bye');
+
+    expect(() => extract(template)).toThrow(expect.objectContaining({ message: expect.stringContaining('msg marks a message of the code'), cause: { start, end: start + 3 } }));
+    expect(collectMessageSites(parseTemplate(template, registry), registry).map(({ message }) => message.text)).toEqual(['Hello']);
+  });
 });
 
 describe('extractMessages of a @plural and a @select', () => {

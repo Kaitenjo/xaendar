@@ -9,7 +9,7 @@
   },
   "extractMessages": {
     "summary": "Elenca i messaggi di un template: uno per ogni elemento <code>i18n</code>, <code>i18n.&lt;attributo&gt;</code>, <code>@plural</code> e <code>@select</code>.",
-    "description": "<p>I messaggi arrivano nell’ordine in cui sono scritti i loro marcatori, ciascuno con id, testo nel formato dei cataloghi, significato e descrizione, segnaposto e span del marcatore. Il template deve essere stato analizzato con lo stesso registro, così i blocchi delle altre estensioni vengono percorsi come dicono. Non lancia errori per un template che il parser ha accettato. L’id è l’<code>@@id</code> del marcatore, altrimenti un hash di significato e testo.</p>",
+    "description": "<p>I messaggi arrivano nell’ordine in cui sono scritti i loro marcatori, ciascuno con id, testo nel formato dei cataloghi, significato e descrizione, segnaposto e span del marcatore. Il template deve essere stato analizzato con lo stesso registro, così i blocchi delle altre estensioni vengono percorsi come dicono. Un <code>msg</code> in un’espressione del template, il cui testo non finirebbe in alcun catalogo, lancia un <code>Error</code> la cui <code>cause</code> è il suo span. L’id è l’<code>@@id</code> del marcatore, altrimenti un hash di significato e testo.</p>",
     "members": {
       "ast": "<p>L’albero del template, da <code>parseTemplate</code>.</p>",
       "registry": "<p>Il registro con cui il template è stato analizzato.</p>"

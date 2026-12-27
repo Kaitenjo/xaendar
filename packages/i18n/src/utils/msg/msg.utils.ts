@@ -53,6 +53,9 @@ function tag(strings: TemplateStringsArray, ...values: unknown[]): string {
  * `locale` signal: evaluate it where the text is read (a function, a getter, a `computed`), since one evaluated when its
  * module is loaded keeps the language of that moment, which the build reports.
  *
+ * It is for the code: an expression of a template reading it is an error of the extraction and of the build. Write it in a
+ * getter or a method of the component, which the template reads.
+ *
  * `null` and `undefined` are written as an empty text, any other value as `String(value)`. The text is exact: no whitespace
  * is collapsed or trimmed, as a template of a component does (a code string is exactly what is written). A message is only
  * its text with its interpolations: a plural or a select is written with `pluralCategory`.

@@ -2,11 +2,12 @@ import type { ElementNode, ExtensionBranchNode, ExtensionNode, ExtensionTransfor
 import type { MessageChoice } from '../types/message-choice.type';
 import type { MessageSite } from '../types/message-site.type';
 import { readCatalogOptions } from '../utils/catalog-options/catalog-options.utils';
-import { translateAtRuntime } from '../utils/runtime-translation/runtime-translation.utils';
 import { orderBranches } from '../utils/i18n-block/i18n-block.utils';
 import { collectMessageSites, findMarkedAttribute } from '../utils/message-extraction/message-extraction.utils';
-import { buildTranslationNodes } from '../utils/translation-nodes/translation-nodes.utils';
+import { translateAtRuntime } from '../utils/runtime-translation/runtime-translation.utils';
+import { assertNoTemplateMsg } from '../utils/template-msg/template-msg.utils';
 import { findTranslation, parseTranslation, readText } from '../utils/translation-lookup/translation-lookup.utils';
+import { buildTranslationNodes } from '../utils/translation-nodes/translation-nodes.utils';
 
 /**
  * Writes the messages of a template as a catalog translates them (the `transform` function of the extension, which runs
@@ -36,11 +37,13 @@ import { findTranslation, parseTranslation, readText } from '../utils/translatio
  * @param ast - The nodes of the template, the compilation's own: they are changed, and returned.
  * @param context - The options of the extension, how to report a warning and the registry the template was parsed with.
  * @returns The nodes to generate.
- * @throws If the options are not valid, a message misses its translation with `missing: 'error'`, or a translation is not
- *   valid (the error carries the span of the marker of the message).
+ * @throws If the options are not valid, an expression reads `msg`, which marks the messages of the code, a message misses its
+ *   translation with `missing: 'error'`, or a translation is not valid (the error carries the span of the `msg` or of the
+ *   marker of the message).
  */
 export const transformI18n: ExtensionTransformFunction = (ast, { options, report, registry }) => {
   const read = readCatalogOptions(options);
+  assertNoTemplateMsg(ast, registry);
   const sites = collectMessageSites(ast, registry);
   if (read.mode === 'runtime') {
     translateAtRuntime(ast, sites, read, report, registry);

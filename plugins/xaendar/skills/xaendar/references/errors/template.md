@@ -890,6 +890,11 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 - **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin. The options are not an object (`The options of @xaendar/i18n are an object: write …`), name an option it does not read, give a `locale` that is no BCP 47 tag (`The locale of @xaendar/i18n is a BCP 47 tag, a text such as 'it' or 'pt-BR'`), a `catalog` that is no object of texts by id (`The catalog of @xaendar/i18n is an object holding the translation of each message by its id`) or a `missing` other than `'error'`, `'warning'` and `'ignore'`. For a build holding every language the options are `mode`, `sourceLocale`, `catalogs`, `missing`: a `mode` other than `'runtime'` (`The mode of @xaendar/i18n is 'runtime', for a build holding every locale`) and `catalogs` that are no translations by locale (`The catalogs of @xaendar/i18n are an object holding, by locale, …`) are refused alike.
 - **Fix:** Write the options as the message shows.
 
+### `[Transform] msg marks a message of the code, and the ones a template writes are neither extracted nor translated. Write it in a getter or a method of the component and read that in the template, or mark the text with i18n`
+
+- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin. An expression of the template reads `msg`, which the template imports from `@xaendar/i18n` (under any name, or as `ns.msg`): `title="{ msg`Remove ${name}` }"`. The formatters of the package are for the templates, `msg` is for the code. `xd extract-i18n` and the editor report it too.
+- **Fix:** Write it in the class, `get removeLabel() { return msg`Remove ${this.name}`; }`, and read it in the template, `title="{ removeLabel }"`. A text with no value in an attribute is marked with `i18n.title`, the content of an element with `i18n`.
+
 ### `[Transform] The element ref #terms is declared by an element of a message, which a build holding every locale renders again when the language needs it: only the element and what it holds can read terms. Write the element out of the message to read it elsewhere`
 
 - **Cause:** With "mode": "runtime". A ref (#terms) on an element inside an i18n element is read outside of that element: the build in one language writes the element once, the runtime mode may create it again when the language changes.

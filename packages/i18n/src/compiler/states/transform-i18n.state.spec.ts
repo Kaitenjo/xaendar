@@ -251,6 +251,26 @@ describe('the transform of the i18n extension', () => {
     });
   });
 
+  describe('a msg in an expression, which marks the messages of the code', () => {
+    const template = '@import { msg } from \'@xaendar/i18n\'\n<button title="{ msg`Remove ${name()}` }">x</button>';
+
+    it.each([
+      ['a language', { locale: 'it', catalog: {}, missing: 'ignore' }],
+      ['the source language', { locale: 'en' }],
+      ['every language', { mode: 'runtime', sourceLocale: 'en', catalogs: { it: {} }, missing: 'ignore' }]
+    ])('fails a build for %s, pointing at it', async (_build, options) => {
+      const { client, diagnostics } = await build(template, options);
+
+      expect(client).toBeUndefined();
+      expect(diagnostics[0].message).toContain('msg marks a message of the code, and the ones a template writes are neither extracted nor translated');
+      expect(template.slice(diagnostics[0].span!.start, diagnostics[0].span!.end)).toBe('msg');
+    });
+
+    it('is a text as any other in a project with no translation', async () => {
+      expect((await build(template)).client).toContain('msg`Remove ${this.name()}`');
+    });
+  });
+
   describe('the nodes', () => {
     it('carry the span of what they replace: the text the one of the content, a branch the one of its counterpart or of the other', () => {
       const template = '<p i18n="@@p">Hello <b>x</b></p>@plural (count(), \'@@c\') { @one { One } @other { Many } }';

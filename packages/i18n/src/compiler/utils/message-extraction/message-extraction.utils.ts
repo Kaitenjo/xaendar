@@ -10,6 +10,7 @@ import { getBlockMarker, orderBranches } from '../i18n-block/i18n-block.utils';
 import { getI18nData } from '../i18n-data/i18n-data.utils';
 import { getMessageId } from '../message-id/message-id.utils';
 import { escapeMessageText, tidyMessageText } from '../message-text/message-text.utils';
+import { assertNoTemplateMsg } from '../template-msg/template-msg.utils';
 
 /**
  * Extracts the messages a template marks with `i18n` and `i18n.<attribute>`, and the ones its `@plural` and `@select`
@@ -41,14 +42,18 @@ import { escapeMessageText, tidyMessageText } from '../message-text/message-text
  * @param registry - The extensions the template was parsed with, which tell what the nodes of an extension hold: without
  *   it the content of a block of another extension is not walked.
  * @returns The messages, in the order they are written.
+ * @throws An `Error` carrying its span as `cause` when an expression reads `msg` of `@xaendar/i18n`, which marks the
+ *   messages of the code: the template would show a text no catalog holds.
  */
 export function extractMessages(ast: readonly ASTNode[], registry?: ExtensionRegistry): I18nMessage[] {
+  assertNoTemplateMsg(ast, registry);
   return collectMessageSites(ast, registry).map(({ message }) => message);
 }
 
 /**
  * Finds the messages of a template as {@link extractMessages} does, each with the node holding it and the node of each of
- * its placeholders: what a translation of the message is built from. The nodes are the ones of `ast`, not copies.
+ * its placeholders: what a translation of the message is built from. The nodes are the ones of `ast`, not copies. It never
+ * throws for a template the parser accepted: the editor asks for the messages of one that has other mistakes too.
  *
  * @param ast - The top-level nodes of the template, as the parser gives them.
  * @param registry - The extensions the template was parsed with.

@@ -9,7 +9,7 @@
   },
   "extractMessages": {
     "summary": "Lists the messages of a template: one for each <code>i18n</code> element, <code>i18n.&lt;attribute&gt;</code>, <code>@plural</code> and <code>@select</code>.",
-    "description": "<p>The messages come in the order their markers are written, each with its id, its text in the format of the catalogs, its meaning and description, its placeholders and the span of its marker. The template must have been parsed with the same registry, so that the blocks of other extensions are walked as they say. It does not throw for a template the parser accepted. The id is the <code>@@id</code> of the marker, else a hash of the meaning and the text.</p>",
+    "description": "<p>The messages come in the order their markers are written, each with its id, its text in the format of the catalogs, its meaning and description, its placeholders and the span of its marker. The template must have been parsed with the same registry, so that the blocks of other extensions are walked as they say. A <code>msg</code> in an expression of the template, whose text no catalog would hold, throws an <code>Error</code> whose <code>cause</code> is its span. The id is the <code>@@id</code> of the marker, else a hash of the meaning and the text.</p>",
     "members": {
       "ast": "<p>The tree of the template, from <code>parseTemplate</code>.</p>",
       "registry": "<p>The registry the template was parsed with.</p>"

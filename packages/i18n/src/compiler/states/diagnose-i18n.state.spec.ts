@@ -110,6 +110,15 @@ describe('diagnoseI18n', () => {
     expect(diagnostics[0].message).toMatch(/^No translation of "[0-9a-z]+" in it: \{n, plural, one \{One\} other \{\{n\} more\}\}$/);
   });
 
+  it('errors on every msg an expression reads, whatever the project, and still checks the messages', () => {
+    const template = '@import { msg } from \'@xaendar/i18n\'\n<h1 i18n="@@a" i18n.title="@@t" title="Hi">Hello</h1><p title="{ msg`One` }">{ msg`Two` }</p>';
+    const error = { severity: 'error', message: expect.stringContaining('msg marks a message of the code') };
+    const errors = [{ ...error, span: span(template, 'msg', template.indexOf('msg`One')) }, { ...error, span: span(template, 'msg', template.indexOf('msg`Two')) }];
+
+    expect(diagnose(template, undefined)).toEqual(errors);
+    expect(diagnose(template, SECTION, { 'it.json': { a: 'Ciao' } })).toEqual([...errors, { span: span(template, 'i18n.title="@@t"'), severity: 'warning', message: 'No translation of "t" in it: Hi' }]);
+  });
+
   it('errors on the messages of the template that share an id with another text or meaning', () => {
     const template = '<h1 i18n="@@a">Hello</h1><p i18n="@@a">Hello</p><p i18n="@@a">Bye</p><p i18n="m|d@@a">Hello</p>';
     const diagnostics = diagnose(template, undefined);

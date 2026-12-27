@@ -6172,7 +6172,7 @@
         "code": {
           "title": "Messages in code",
           "p1": "The messages of scripts are marked with <code>msg</code>, the tag of a template literal. Without a build it is the text with the values written in, so the code works as it is; its options (<code>id</code>, <code>meaning</code>, <code>description</code>) are static texts, and the same catalog holds the messages of the templates and of the code.",
-          "p2": "The build reads the code without running it and puts the translation in place of each <code>msg</code>: <code>msg</code> is a tag, never called with a string or used as a value, a <code>msg</code> inside the interpolation of another is an error, and the options must be literal strings. A plural in the code is written with <code>pluralCategory</code>, each form a message of its own."
+          "p2": "The build reads the code without running it and puts the translation in place of each <code>msg</code>: <code>msg</code> is a tag, never called with a string or used as a value, a <code>msg</code> inside the interpolation of another, or in an expression of a template, is an error, and the options must be literal strings. A plural in the code is written with <code>pluralCategory</code>, each form a message of its own."
         },
         "formatting": {
           "title": "Numbers, dates and lists",
@@ -6244,7 +6244,7 @@
           "li1": "<strong>Completions</strong>: <code>i18n</code> and <code>i18n.&lt;attribute&gt;</code> for the static attributes the element writes, the syntax of the value <code>meaning|description@@id</code>, and the branches of <code>@plural</code> and <code>@select</code>.",
           "li2": "<strong>Hover</strong> on a marker or a block: the id, the message in the format of the catalog, the meaning and the description, the table of placeholders and the translation in each language of the project, or that it has none.",
           "li3": "<strong>Go to definition</strong> on a message: the line of its id in the catalog of each language.",
-          "li4": "<strong>Diagnostics</strong>: a message with no translation as <code>missing</code> says, an invalid translation with its problem and language, an id used by two messages of the template, and a warning for a message with an explicit id whose text differs from the one of the source catalog. They look at the open template and the catalogs, not at the other templates of the project: <code>xd extract-i18n</code> reports the conflicts between files.",
+          "li4": "<strong>Diagnostics</strong>: a message with no translation as <code>missing</code> says, an invalid translation with its problem and language, an id used by two messages of the template, a <code>msg</code> in one of its expressions, and a warning for a message with an explicit id whose text differs from the one of the source catalog. They look at the open template and the catalogs, not at the other templates of the project: <code>xd extract-i18n</code> reports the conflicts between files.",
           "li5": "<strong>Colors</strong>: the markers and the keywords of the blocks, as semantic tokens.",
           "p2": "A change to a catalog shows in the editor the next time the template is validated, which a change to the template triggers."
         },
@@ -6256,7 +6256,8 @@
           "li3": "Without the runtime mode each language writes its own sitemap and <code>_redirects</code>; with it one lists every language.",
           "li4": "Libraries are built in no language: a workspace builds them once, and <code>--locale</code> is for applications.",
           "li5": "A plural or a select is a message of its own: not inside an <code>i18n</code> element, a branch or another block, and in code it is written with <code>pluralCategory</code>.",
-          "li6": "<code>msg</code> imported through a re-export of another module, or called as <code>ns['msg']</code>, is not found by the extraction."
+          "li6": "<code>msg</code> imported through a re-export of another module, or called as <code>ns['msg']</code>, is not found by the extraction.",
+          "li7": "A bound attribute, as <code>title=\"{ `Remove ${name()}` }\"</code>, cannot be marked with <code>i18n.title</code>: write its text with <code>msg</code> in a getter or a method of the component, and bind that."
         },
         "extensions": {
           "title": "For authors of compiler extensions",
@@ -7805,6 +7806,10 @@
     "[Transform] @xaendar/i18n reads no option \"lang\": its options are locale, catalog, missing, as in { locale: 'it', catalog: { greeting: 'Ciao, {INTERPOLATION}!' }, missing: 'warning' }": {
       "cause": "With @xaendar/i18n installed. The options of the extension are not an object, name an option it does not read, give a locale that is no BCP 47 tag, a catalog that is no object of texts by id, or a missing other than error, warning and ignore.",
       "fix": "Write the options as the message shows: locale, catalog, missing."
+    },
+    "[Transform] msg marks a message of the code, and the ones a template writes are neither extracted nor translated. Write it in a getter or a method of the component and read that in the template, or mark the text with i18n": {
+      "cause": "With @xaendar/i18n installed. An expression of a template reads msg, imported with @import from @xaendar/i18n under any name. xd extract-i18n reports it too.",
+      "fix": "Move the msg to the class, get removeLabel() { return msg`Remove ${this.name}`; }, and read the getter in the template, title=\"{ removeLabel }\". The content of an element, with its interpolations, is marked with i18n, an attribute without them with i18n.title."
     },
     "msg marks the text of a template literal, as a tag: write msg`Hello, ${name}!` or msg({ id: 'greeting' })`Hello, ${name}!`, never call it with a string nor use it as a value": {
       "cause": "With @xaendar/i18n installed. A module imports msg and uses it as a function of a string (msg('Hello')), as a value (const t = msg) or with no text. The build reads the messages of the code without running it.",

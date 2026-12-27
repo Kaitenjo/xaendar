@@ -6172,7 +6172,7 @@
         "code": {
           "title": "Messaggi nel codice",
           "p1": "I messaggi degli script si marcano con <code>msg</code>, il tag di un template literal. Senza build è il testo con i valori inseriti, quindi il codice funziona così com’è; le sue opzioni (<code>id</code>, <code>meaning</code>, <code>description</code>) sono testi statici e lo stesso catalogo contiene i messaggi dei template e del codice.",
-          "p2": "La build legge il codice senza eseguirlo e mette la traduzione al posto di ogni <code>msg</code>: <code>msg</code> è un tag, mai chiamato con una stringa né usato come valore, un <code>msg</code> dentro l’interpolazione di un altro è un errore e le opzioni devono essere stringhe letterali. Un plurale nel codice si scrive con <code>pluralCategory</code>, ogni forma un messaggio a sé."
+          "p2": "La build legge il codice senza eseguirlo e mette la traduzione al posto di ogni <code>msg</code>: <code>msg</code> è un tag, mai chiamato con una stringa né usato come valore, un <code>msg</code> dentro l’interpolazione di un altro, o in un’espressione di un template, è un errore e le opzioni devono essere stringhe letterali. Un plurale nel codice si scrive con <code>pluralCategory</code>, ogni forma un messaggio a sé."
         },
         "formatting": {
           "title": "Numeri, date ed elenchi",
@@ -6244,7 +6244,7 @@
           "li1": "<strong>Completamenti</strong>: <code>i18n</code> e <code>i18n.&lt;attributo&gt;</code> per gli attributi statici che l’elemento scrive, la sintassi del valore <code>significato|descrizione@@id</code> e i rami di <code>@plural</code> e <code>@select</code>.",
           "li2": "<strong>Hover</strong> su un marcatore o un blocco: l’id, il messaggio nel formato del catalogo, significato e descrizione, la tabella dei segnaposto e la traduzione in ogni lingua del progetto, oppure che manca.",
           "li3": "<strong>Vai alla definizione</strong> su un messaggio: la riga del suo id nel catalogo di ogni lingua.",
-          "li4": "<strong>Diagnostica</strong>: un messaggio senza traduzione come dice <code>missing</code>, una traduzione non valida con il suo problema e la lingua, un id usato da due messaggi del template e un avviso per un messaggio con id esplicito il cui testo differisce da quello del catalogo di partenza. Guardano il template aperto e i cataloghi, non gli altri template del progetto: i conflitti tra file li segnala <code>xd extract-i18n</code>.",
+          "li4": "<strong>Diagnostica</strong>: un messaggio senza traduzione come dice <code>missing</code>, una traduzione non valida con il suo problema e la lingua, un id usato da due messaggi del template, un <code>msg</code> in una sua espressione e un avviso per un messaggio con id esplicito il cui testo differisce da quello del catalogo di partenza. Guardano il template aperto e i cataloghi, non gli altri template del progetto: i conflitti tra file li segnala <code>xd extract-i18n</code>.",
           "li5": "<strong>Colori</strong>: i marcatori e le parole chiave dei blocchi, come token semantici.",
           "p2": "Una modifica a un catalogo compare nell’editor alla successiva validazione del template, che una modifica al template provoca."
         },
@@ -6256,7 +6256,8 @@
           "li3": "Senza la modalità runtime ogni lingua scrive la propria sitemap e il proprio <code>_redirects</code>; con essa uno solo elenca ogni lingua.",
           "li4": "Le librerie non sono compilate in nessuna lingua: un workspace le compila una volta, e <code>--locale</code> è per le applicazioni.",
           "li5": "Un plurale o un select è un messaggio a sé: non dentro un elemento <code>i18n</code>, un ramo o un altro blocco, e nel codice si scrive con <code>pluralCategory</code>.",
-          "li6": "Un <code>msg</code> importato tramite il re-export di un altro modulo, o chiamato come <code>ns['msg']</code>, l’estrazione non lo trova."
+          "li6": "Un <code>msg</code> importato tramite il re-export di un altro modulo, o chiamato come <code>ns['msg']</code>, l’estrazione non lo trova.",
+          "li7": "Un attributo legato, come <code>title=\"{ `Rimuovi ${name()}` }\"</code>, non si può marcare con <code>i18n.title</code>: scrivi il suo testo con <code>msg</code> in un getter o in un metodo del componente, e lega l’attributo a quello."
         },
         "extensions": {
           "title": "Per chi scrive estensioni del compilatore",
@@ -7805,6 +7806,10 @@
     "[Transform] @xaendar/i18n reads no option \"lang\": its options are locale, catalog, missing, as in { locale: 'it', catalog: { greeting: 'Ciao, {INTERPOLATION}!' }, missing: 'warning' }": {
       "cause": "Con @xaendar/i18n installato. Le opzioni dell’estensione non sono un oggetto, nominano un’opzione che non legge, danno un locale che non è un tag BCP 47, un catalogo che non è un oggetto di testi per id, o un missing diverso da error, warning e ignore.",
       "fix": "Scrivi le opzioni come mostra il messaggio: locale, catalog, missing."
+    },
+    "[Transform] msg marks a message of the code, and the ones a template writes are neither extracted nor translated. Write it in a getter or a method of the component and read that in the template, or mark the text with i18n": {
+      "cause": "Con @xaendar/i18n installato. Un’espressione di un template legge msg, importato con @import da @xaendar/i18n con qualunque nome. Lo segnala anche xd extract-i18n.",
+      "fix": "Sposta il msg nella classe, get removeLabel() { return msg`Remove ${this.name}`; }, e leggi il getter nel template, title=\"{ removeLabel }\". Il contenuto di un elemento, con le sue interpolazioni, si marca con i18n, un attributo che non ne ha con i18n.title."
     },
     "msg marks the text of a template literal, as a tag: write msg`Hello, ${name}!` or msg({ id: 'greeting' })`Hello, ${name}!`, never call it with a string nor use it as a value": {
       "cause": "Con @xaendar/i18n installato. Un modulo importa msg e lo usa come funzione di una stringa (msg('Hello')), come valore (const t = msg) o senza testo. La build legge i messaggi del codice senza eseguirlo.",

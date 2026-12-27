@@ -2,13 +2,15 @@ import type { ExtensionDiagnostic, ExtensionDiagnosticsContext } from '@xaendar/
 import type { I18nMessage } from '../types/i18n-message.type';
 import type { ProjectI18n } from '../types/project-i18n.type';
 import { readCatalogFile } from '../utils/catalog-file/catalog-file.utils';
-import { extractMessages } from '../utils/message-extraction/message-extraction.utils';
+import { collectMessageSites } from '../utils/message-extraction/message-extraction.utils';
 import { readProjectI18n } from '../utils/project-i18n/project-i18n.utils';
+import { findTemplateMsg } from '../utils/template-msg/template-msg.utils';
 import { checkTranslation } from '../utils/translation/translation.utils';
 
 /**
  * What the editor shows about the messages of a template that compiles (`editor.diagnostics`), besides the errors of the
  * parser and the type-check:
+ * - an error on each `msg` an expression reads, which marks the messages of the code (see `findTemplateMsg`);
  * - an error on each message sharing its id with a message of the template of another text or meaning, which `xd
  *   extract-i18n` refuses (the other templates of the project are not read: the editor must stay cheap, and the command
  *   finds the conflicts across the project);
@@ -25,8 +27,8 @@ import { checkTranslation } from '../utils/translation/translation.utils';
  * @returns The problems.
  */
 export function diagnoseI18n({ templatePath, ast, registry }: ExtensionDiagnosticsContext): ExtensionDiagnostic[] {
-  const messages = extractMessages(ast, registry);
-  const diagnostics = findConflicts(messages);
+  const messages = collectMessageSites(ast, registry).map(({ message }) => message);
+  const diagnostics = [...findTemplateMsg(ast, registry), ...findConflicts(messages)];
   const project = readProjectI18n(templatePath);
   if (project && messages.length) {
     diagnostics.push(...findOutOfDate(messages, project), ...findTranslationProblems(messages, project));
