@@ -81,6 +81,10 @@ jobs:
       - name: Check the changelog fragments
         run: npm run check:changelog
 
+      # The release takes the dependencies as they are here: only `npm run deploy` from a computer corrects them
+      - name: Check the dependencies of the packages
+        run: npm run check:dependencies -- --check
+
       - name: Test the documentation site
         run: npm test --prefix src/docs
 

@@ -1,20 +1,26 @@
 # Releases the @xaendar packages, the VS Code extension and the tag of the version, run by hand from the Actions tab
-# (or the GitHub app): it runs `npm run deploy` (schematics/src/deploy.ts), the same steps as a release from a computer,
-# in two jobs. The job `checks`, whose token only reads, is the whole CI (ci.yml) on the commit released, whatever its run
-# of the push said; the job `release`, which can push and publish, then runs deploy with --skip-checks on the same
-# commit, leaving the checks of the CI out.
+# (or the GitHub app). It takes the steps `npm run deploy` (schematics/src/deploy.ts) takes from a computer, divided by
+# what each may do:
+# - `checks` is the whole CI (ci.yml) on the commit released, whatever its run of the push said;
+# - `pack` builds the packages, packs them and tries them once installed. Its token, as the one of `checks`, only reads;
+# - `release` can push and publish, and runs none of the packages the lockfile installs: it makes the commit and the tag
+#   and publishes the files packed;
+# - `extension` publishes the extension packed, and could publish nothing on npm;
+# - `docs` deploys the documentation.
 #
 # Set up once:
 # - The environment release: deployment branches restricted to main (Settings → Environments → release → Deployment
 #   branches and tags → Selected branches and tags: main). The `if` on main below is in this file, which a branch can
 #   change: only the environment keeps a workflow started from another branch from publishing.
+# - The environment marketplace, restricted to main in the same way: the job publishing the extension runs vsce and the
+#   packages it brings, whose OIDC token would let them publish on npm too in the environment release.
 # - npm: a trusted publisher for each published @xaendar package (npmjs.com → package → Settings → Trusted publishing →
 #   GitHub Actions: owner Kaitenjo, repository xaendar, workflow release.yml, environment release). npm then
 #   authenticates this workflow through OIDC (`id-token: write`): no npm token is stored anywhere. From a computer
 #   logged in to npm, `npm run prepare:npm -- --go` makes the ones missing, after creating the packages npm does not
 #   have: again before the first release of a new package, which npm wants within 2 days.
 # - VS Code Marketplace: a Trusted Publishing policy of the publisher (marketplace.visualstudio.com/manage → publisher →
-#   Trusted Publishing → Create: owner Kaitenjo, repository xaendar, workflow release.yml, environment release).
+#   Trusted Publishing → Create: owner Kaitenjo, repository xaendar, workflow release.yml, environment marketplace).
 #   `vsce publish --oidc` then authenticates this workflow through OIDC too: no Personal Access Token.
 # - Cloudflare: the documentation is deployed by docs.yml, which the job `docs` below runs after the release (see the
 #   setup there).
@@ -48,27 +54,26 @@ jobs:
     with:
       stopped: ${{ inputs.bump == 'none' }}
 
-  release:
-    name: Release
-    needs: checks
+  # Everything that runs the packages the lockfile installs, whose code could do whatever its job can: no environment, no
+  # secret, a token that only reads. The job release publishes the files packed here and builds nothing
+  pack:
+    name: Pack
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    environment: release
+    timeout-minutes: 45
     # Releases only from main
     if: github.ref == 'refs/heads/main'
     permissions:
-      # Pushes the commit "Release <version>" and the tag xaendar--v<version>
-      contents: write
-      # Trusted publishing on npm and on the VS Code Marketplace
-      id-token: write
+      contents: read
+    outputs:
+      packages: ${{ steps.packages.outputs.artifact-id }}
     steps:
-      # The whole history and the tags: tag-release refuses a tag that already exists
+      # The whole history and the tags, for the checks of where the release starts from
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
 
-      # No registry-url: it would set NODE_AUTH_TOKEN to the token of GitHub, which npm would try instead of OIDC
-      # Without the cache of npm either: this job publishes, and takes nothing another job may have written there
+      # Without the cache of npm: what is packed here is published, and takes nothing another job may have written there
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -78,8 +83,7 @@ jobs:
         if: inputs.bump == 'none'
         run: npm run checkout-release --prefix schematics
 
-      # Trusted publishing needs npm 11.5.1 or later, the engines of package.json npm 12. An exact version: the npm
-      # publishing through OIDC is never whatever is the latest at that minute
+      # An exact version: the npm packing and publishing is never whatever is the latest at that minute. The one of ci.yml
       - name: Update npm
         run: npm install --global npm@12.2.3
 
@@ -87,18 +91,115 @@ jobs:
       - name: Install
         run: npm ci --ignore-scripts
 
+      # The input reaches the script through the environment, never pasted into the command
+      - name: Build and pack the packages
+        run: npm run deploy -- "--bump=$BUMP" --job=pack
+        env:
+          BUMP: ${{ inputs.bump }}
+
+      - uses: actions/upload-artifact@v6
+        id: packages
+        with:
+          name: packages
+          path: output
+          if-no-files-found: error
+          # This job may run again in the same run
+          overwrite: true
+          retention-days: 7
+
+      # Once the files are out of reach: the applications tried run packages no lockfile of the repository fixes
+      - name: Install and try the packages
+        run: npm run check:install
+
+  # The credentials of npm and of the repository, and none of the packages the lockfile installs: only Node, git, npm and
+  # the scripts of the repository, which import nothing else
+  release:
+    name: Release
+    needs: [checks, pack]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: release
+    # Releases only from main
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      # Pushes the commit "Release <version>" and the tag xaendar--v<version>
+      contents: write
+      # Trusted publishing on npm
+      id-token: write
+    steps:
+      # The whole history and the tags: tag-release refuses a tag that already exists
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # No registry-url: it would set NODE_AUTH_TOKEN to the token of GitHub, which npm would try instead of OIDC
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      # As the job pack, on the same commit
+      - name: Go back to the commit of the release stopped halfway
+        if: inputs.bump == 'none'
+        run: npm run checkout-release --prefix schematics
+
+      # Trusted publishing needs npm 11.5.1 or later
+      - name: Update npm
+        run: npm install --global npm@12.2.3
+
+      # By its id: an artifact another job put in its place, under the same name, has another one
+      - uses: actions/download-artifact@v7
+        with:
+          artifact-ids: ${{ needs.pack.outputs.packages }}
+          path: output
+
       # The commit and the tag of the release are the owner's, as every commit of the repository (CLAUDE.md)
       - name: Configure git
         run: |
           git config user.name "Kaitenjo"
           git config user.email "61583183+Kaitenjo@users.noreply.github.com"
 
-      # The input reaches the script through the environment, never pasted into the command. The checks the job checks
-      # ran are left out
+      # Not npm run deploy, which compiles the scripts with the TypeScript of the lockfile
       - name: Release
-        run: npm run deploy -- "--bump=$BUMP" --skip-checks
+        run: node schematics/src/deploy.ts "--bump=$BUMP" --job=release
         env:
           BUMP: ${{ inputs.bump }}
+
+  # The VS Code extension, published by vsce, which brings packages of its own: in an environment npm publishes nothing for
+  extension:
+    name: VS Code extension
+    needs: [pack, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: marketplace
+    # Releases only from main
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      # Trusted Publishing on the VS Code Marketplace
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Update npm
+        run: npm install --global npm@12.2.3
+
+      # The vsce the lockfile fixes
+      - name: Install
+        run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@v7
+        with:
+          artifact-ids: ${{ needs.pack.outputs.packages }}
+          path: output
+
+      - name: Publish the extension
+        run: npm run publish-extension --prefix schematics
 
   # The documentation of the version just released, deployed only after the packages are published (docs.yml)
   docs:

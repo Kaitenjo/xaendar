@@ -10,7 +10,7 @@ afterEach(removeRepositories);
  */
 const STEPS = [
   'check-release', 'publish-extension', 'check-dependencies', 'release-changelog', 'check-claude-plugin', 'typecheck-specs', 'typecheck-projects',
-  'update-version', 'build-projects', 'pack-projects', 'check-install', 'commit-release', 'tag-release', 'publish'
+  'update-version', 'build-projects', 'pack-projects', 'check-install', 'check-packed', 'commit-release', 'tag-release', 'publish'
 ];
 
 /**
@@ -27,16 +27,16 @@ function deploy(args: readonly string[], lockedVersion = '1.6.0', failing?: stri
     'package.json': '{ "version": "1.6.0" }',
     'package-lock.json': JSON.stringify({ version: lockedVersion, packages: { '': { version: lockedVersion } } }),
     'schematics/package.json': '{ "type": "module" }',
-    'schematics/dist/deploy.ts': readFileSync(join(import.meta.dirname, 'deploy.ts'), 'utf-8'),
+    'schematics/src/deploy.ts': readFileSync(join(import.meta.dirname, 'deploy.ts'), 'utf-8'),
     'node_modules/vitest/vitest.mjs': print('vitest'),
-    ...Object.fromEntries(STEPS.map(name => [`schematics/dist/${name}.js`, print(name)]))
+    ...Object.fromEntries(STEPS.map(name => [`schematics/src/${name}.ts`, print(name)]))
   });
-  const result = run(join(root, 'schematics/dist/deploy.ts'), args);
+  const result = run(join(root, 'schematics/src/deploy.ts'), args);
   return { ...result, steps: Array.from(result.output.matchAll(/^(?:▷ |(?=npm ))(.+)$/gm), ([, step]) => step) };
 }
 
 describe('deploy', () => {
-  it.each([[[]], [['--skip-checks']], [['--bump=minor', '--bump=major']], [['--bump', 'minor']], [['--bump=next']]])('runs no step for the arguments %j', args => {
+  it.each([[[]], [['--job=pack']], [['--bump=minor', '--job=docs']], [['--bump=minor', '--job=pack', '--job=release']], [['--bump=minor', '--bump=major']], [['--bump', 'minor']], [['--bump=next']]])('runs no step for the arguments %j', args => {
     const { status, output, steps } = deploy(args);
 
     expect(status).toBe(1);
@@ -51,34 +51,44 @@ describe('deploy', () => {
     expect(steps).toEqual([
       'check-release --bump=minor', 'publish-extension --check', 'publish --check', 'check-dependencies', 'release-changelog --check --bump=minor',
       'check-claude-plugin', 'typecheck-specs', 'vitest run', 'typecheck-projects',
-      'update-version --bump=minor', 'release-changelog', 'npm i --ignore-scripts', 'build-projects', 'pack-projects', 'check-install',
+      'update-version --bump=minor', 'release-changelog', 'npm i --package-lock-only --ignore-scripts', 'build-projects', 'pack-projects', 'check-install',
       'commit-release', 'tag-release', 'publish', 'publish-extension'
     ]);
   });
 
-  it('leaves out the checks of the job before it', () => {
-    const { steps } = deploy(['--bump=major', '--skip-checks']);
-
-    expect(steps.slice(0, steps.indexOf('update-version --bump=major'))).toEqual(['check-release --bump=major', 'publish-extension --check', 'publish --check', 'check-dependencies', 'release-changelog --check --bump=major']);
+  it('divides the release between the job building the packages and the one publishing them', () => {
+    expect(deploy(['--bump=major', '--job=pack'])).toMatchObject({
+      status: 0,
+      steps: ['check-release --bump=major', 'release-changelog --check --bump=major', 'update-version --bump=major', 'build-projects', 'pack-projects']
+    });
+    expect(deploy(['--bump=major', '--job=release'])).toMatchObject({
+      status: 0,
+      steps: [
+        'check-release --bump=major', 'publish --check', 'update-version --bump=major', 'release-changelog', 'npm i --package-lock-only --ignore-scripts',
+        'check-packed', 'commit-release', 'tag-release', 'publish'
+      ]
+    });
   });
 
   it('finishes a release stopped without a new version, updating the lockfile only when it lags behind', () => {
-    const last = ['build-projects', 'pack-projects', 'check-install', 'commit-release', 'tag-release', 'publish', 'publish-extension'];
-    const checks = ['check-release --bump=none', 'publish-extension --check', 'publish --check', 'check-dependencies', 'release-changelog --check --bump=none'];
+    const last = ['check-packed', 'commit-release', 'tag-release', 'publish'];
+    const first = ['check-release --bump=none', 'publish --check', 'release-changelog'];
 
-    expect(deploy(['--bump=none', '--skip-checks']).steps).toEqual([...checks, 'release-changelog', ...last]);
-    expect(deploy(['--bump=none', '--skip-checks'], '1.5.2').steps).toEqual([...checks, 'release-changelog', 'npm i --ignore-scripts', ...last]);
+    expect(deploy(['--bump=none', '--job=release']).steps).toEqual([...first, ...last]);
+    expect(deploy(['--bump=none', '--job=release'], '1.5.2').steps).toEqual([...first, 'npm i --package-lock-only --ignore-scripts', ...last]);
+    expect(deploy(['--bump=none', '--job=pack']).steps).toEqual(['check-release --bump=none', 'release-changelog --check --bump=none', 'build-projects', 'pack-projects']);
   });
 
   it.each([
+    ['--job=pack', 'build-projects', 'Build the packages', ', having pushed and published nothing'],
     ['--bump=minor', 'build-projects', 'Build the packages', ', having pushed and published nothing'],
     ['--bump=minor', 'check-install', 'Install and try the packages packed', ', having pushed and published nothing'],
     ['--bump=minor', 'commit-release', 'Commit and push the release', ', having pushed and published nothing'],
     ['--bump=minor', 'tag-release', 'Tag the release', ', its commit made: --bump=none finishes it'],
     ['--bump=none', 'check-release', 'Check where the release starts from', ''],
     ['--bump=none', 'publish-extension', 'Check the token of the VS Code extension', '']
-  ])('with %s stops when %s fails, telling whether there is a release to finish', (bump, script, label, left) => {
-    const { status, output, steps } = deploy([bump], '1.6.0', script);
+  ])('with %s stops when %s fails, telling whether there is a release to finish', (argument, script, label, left) => {
+    const { status, output, steps } = deploy(argument === '--job=pack' ? ['--bump=minor', argument] : [argument], '1.6.0', script);
 
     expect(status).toBe(3);
     expect(output).toContain(`❌ Release stopped at "${label}" (exit code 3)${left}\n`);

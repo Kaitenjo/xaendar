@@ -3,8 +3,8 @@ import depcheck from 'depcheck';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { join, resolve } from 'node:path';
-import { PackageJson } from 'type-fest';
-import { XaendarPackageJson } from './types/xaendar-package-json.type.js';
+import type { PackageJson } from 'type-fest';
+import type { XaendarPackageJson } from './types/xaendar-package-json.type.ts';
 
 /**
  * Default options passed to `depcheck` for every scanned package.
@@ -126,11 +126,15 @@ function parseDecoratedTypescript(fileName: string): ReturnType<typeof parse> {
  *    declared must be added to `dependencies`, with the version taken from
  *    the root `package.json` (or the package's own version for `@xaendar` deps).
  *
+ * The dependencies are corrected in the `package.json` of the package. With `--check` nothing is written: a package
+ * whose dependencies would change is a violation too, as in the CI, whose corrections would be lost.
+ *
  * Exits with code `1` if any violation is found, `0` otherwise.
  *
  * @returns
  */
 async function checkDependencies(): Promise<void> {
+  const check = process.argv.includes('--check');
   let hasError = false;
   const projectPaths = getProjectPaths();
   const mainPackageJsonDependencies = getMainPackageJsonDependencies();
@@ -220,7 +224,14 @@ async function checkDependencies(): Promise<void> {
       });
     }
 
-    writeFileSync(`${projectPath}/package.json`, JSON.stringify(packageJson, null, 2));
+    const path = `${projectPath}/package.json`;
+    const text = JSON.stringify(packageJson, null, 2);
+    if (!check) {
+      writeFileSync(path, text);
+    } else if (text !== JSON.stringify(getPackageJson(projectPath), null, 2)) {
+      console.error(`Package ${packageJson.name} needs these changes: npm run check:dependencies makes them`);
+      process.exitCode = 1;
+    }
   }
 }
 
