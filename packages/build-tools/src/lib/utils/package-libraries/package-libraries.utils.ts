@@ -11,11 +11,21 @@ import { resolvePosixPath } from '../path/path.utils';
 const XAENDAR_PACKAGES = ['@xaendar/core', '@xaendar/signals', '@xaendar/common', '@xaendar/internals', '@xaendar/reactivity', '@xaendar/types', '@xaendar/ssr'];
 
 /**
+ * The packages of Xaendar the dev server does not optimize: the ones holding the state the application and its libraries
+ * share, that a project may import from their sources.
+ *
+ * N.B. A package left out stays an import of the optimized libraries, resolved from the root of the project, where pnpm
+ * links only the packages its `package.json` names. So never list one a project does not install itself:
+ * `@xaendar/internals` and `@xaendar/common` hold no state, and a second copy of them does no harm.
+ */
+const NOT_OPTIMIZED_PACKAGES = ['@xaendar/core', '@xaendar/signals', '@xaendar/reactivity', '@xaendar/ssr'];
+
+/**
  * Configures Vite for the compiled libraries a project depends on: one copy of each package of Xaendar
  * (`resolve.dedupe`), and every module the libraries export optimized when the dev server starts
- * (`optimizeDeps.include`), not when a page imports it first, which would reload the page. The packages of Xaendar are
- * left out of the optimization, so that a project importing them from their sources (an alias) gets no second copy of
- * them inside the optimized libraries.
+ * (`optimizeDeps.include`), not when a page imports it first, which would reload the page. The packages of Xaendar
+ * holding state are left out of the optimization, so that a project importing them from their sources (an alias) gets no
+ * second copy of them inside the optimized libraries.
  *
  * @param libraries - The libraries.
  * @returns The configuration.
@@ -30,7 +40,7 @@ export function getPackageLibrariesConfig(libraries: readonly PackageLibrary[]):
     }
   }
 
-  return { resolve: { dedupe: XAENDAR_PACKAGES }, optimizeDeps: { include, exclude: XAENDAR_PACKAGES } };
+  return { resolve: { dedupe: XAENDAR_PACKAGES }, optimizeDeps: { include, exclude: NOT_OPTIMIZED_PACKAGES } };
 }
 
 /**

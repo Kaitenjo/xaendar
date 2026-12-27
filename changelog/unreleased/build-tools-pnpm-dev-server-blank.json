@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "`xd start` no longer shows a blank page in a project installed with pnpm whose template uses `@@style` or `@@innerHtml`, with an error naming `@xaendar/internals`, a package the project never asked for.",
+  "it": "`xd start` non mostra più una pagina bianca in un progetto installato con pnpm il cui template usa `@@style` o `@@innerHtml`, con un errore che nomina `@xaendar/internals`, un pacchetto mai chiesto dal progetto."
+}

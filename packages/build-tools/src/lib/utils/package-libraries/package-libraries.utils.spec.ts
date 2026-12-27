@@ -26,12 +26,12 @@ afterEach(() => {
 });
 
 describe('getPackageLibrariesConfig()', () => {
-  it('shares the packages of Xaendar with the libraries, and optimizes every module they export but the packages of Xaendar', () => {
+  it('shares the packages of Xaendar with the libraries, and optimizes every module they export but the packages of Xaendar holding state', () => {
     const packages = ['@xaendar/core', '@xaendar/signals', '@xaendar/common', '@xaendar/internals', '@xaendar/reactivity', '@xaendar/types', '@xaendar/ssr'];
 
     expect(getPackageLibrariesConfig([libraryOf('@acme/ui', []), libraryOf('charts', [])])).toEqual({
       resolve: { dedupe: packages },
-      optimizeDeps: { include: ['@acme/ui', '@acme/ui/card/card.xd.component', 'charts', 'charts/card/card.xd.component'], exclude: packages }
+      optimizeDeps: { include: ['@acme/ui', '@acme/ui/card/card.xd.component', 'charts', 'charts/card/card.xd.component'], exclude: ['@xaendar/core', '@xaendar/signals', '@xaendar/reactivity', '@xaendar/ssr'] }
     });
   });
 });
