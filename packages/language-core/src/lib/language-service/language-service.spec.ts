@@ -305,22 +305,28 @@ describe('LanguageServiceHost', () => {
       expect(host.getScriptSnapshot('/missing.ts')).toBeUndefined();
     });
 
-    it('returns undefined when the real file exists but cannot be read', async () => {
+    it('returns an empty snapshot when the real file exists but cannot be read', async () => {
       const { ts, host } = await setupHost();
       vi.mocked(ts.sys.fileExists).mockReturnValue(true);
       vi.mocked(ts.sys.readFile).mockReturnValue(undefined);
 
-      expect(host.getScriptSnapshot('/unreadable.ts')).toBeUndefined();
+      expect(host.getScriptSnapshot('/unreadable.ts')!.getLength()).toBe(0);
     });
 
-    it('returns a snapshot of the real file content', async () => {
+    it('returns a snapshot of the real file content, read once and only when its text is asked for', async () => {
       const { ts, host } = await setupHost();
       vi.mocked(ts.sys.fileExists).mockReturnValue(true);
       vi.mocked(ts.sys.readFile).mockReturnValue('export {};');
 
-      const snapshot = host.getScriptSnapshot('/real.ts');
+      vi.mocked(ts.sys.readFile).mockClear();
 
-      expect(snapshot?.getText(0, snapshot.getLength())).toBe('export {};');
+      const snapshot = host.getScriptSnapshot('/real.ts')!;
+      expect(ts.sys.readFile).not.toHaveBeenCalled();
+
+      expect(snapshot.getText(0, snapshot.getLength())).toBe('export {};');
+      expect(ts.sys.readFile).toHaveBeenCalledOnce();
+      // The file is parsed whole again
+      expect(snapshot.getChangeRange(snapshot)).toBeUndefined();
     });
   });
 
@@ -388,13 +394,58 @@ describe('LanguageServiceHost', () => {
     expect(host.realpath).toBe(ts.sys.realpath);
   });
 
-  it('directoryExists() asks ts.sys every time while the real files are not cached', async () => {
-    const { ts, host } = await setupHost();
+  it('reads what the steps of a request ask of the disk once, and again for the next request', async () => {
+    const { ts, fs, host } = await setupHost();
+    vi.mocked(fs.statSync).mockClear().mockReturnValue({ mtimeMs: 1 } as never);
+    vi.mocked(ts.sys.fileExists).mockReturnValue(true);
     vi.mocked(ts.sys.directoryExists).mockReturnValue(true);
+    const ask = () => [host.getProjectVersion!(), host.getScriptVersion('/src/a.ts'), host.fileExists('/src/a.ts'), host.directoryExists!('/src')];
 
-    expect(host.directoryExists!('/src')).toBe(true);
-    expect(host.directoryExists!('/src')).toBe(true);
-    expect(ts.sys.directoryExists).toHaveBeenCalledTimes(2);
+    const first = ask();
+    expect(ask()).toEqual(first);
+    expect(fs.statSync).toHaveBeenCalledOnce();
+    expect(ts.sys.fileExists).toHaveBeenCalledOnce();
+    expect(ts.sys.directoryExists).toHaveBeenCalledOnce();
+
+    await new Promise(resolve => setImmediate(resolve));
+    vi.mocked(fs.statSync).mockReturnValue({ mtimeMs: 2 } as never);
+    vi.mocked(ts.sys.fileExists).mockReturnValue(false);
+    vi.mocked(ts.sys.directoryExists).mockReturnValue(false);
+    const next = ask();
+    expect(next.slice(1)).toEqual(['2', false, false]);
+    expect(next[0]).not.toBe(first[0]);
+  });
+
+  it('gives the project a new version only when its files, its options or a text changed', async () => {
+    const { mod, host } = await setupHost();
+    const options: CompilerOptions = {};
+    const files = ['/src/a.ts'];
+    /**
+     * Whether something gave the project another version.
+     */
+    const changes = (change: () => unknown) => {
+      const version = host.getProjectVersion!();
+      change();
+      return host.getProjectVersion!() !== version;
+    };
+
+    expect(changes(() => mod.getLanguageService(options, files))).toBe(true);
+    expect(changes(() => mod.getLanguageService(options, files))).toBe(false);
+    expect(changes(() => mod.getLanguageService(options))).toBe(true);
+    expect(changes(() => mod.getLanguageService(options))).toBe(false);
+    expect(changes(() => mod.registerRealFile('/src/b.ts'))).toBe(true);
+    expect(changes(() => mod.registerRealFile('/src/b.ts'))).toBe(false);
+    expect(changes(() => mod.removeRealFile('/src/b.ts'))).toBe(true);
+    expect(changes(() => mod.removeRealFile('/src/b.ts'))).toBe(false);
+    expect(changes(() => mod.upsertVirtualFile('/shim.ts', 'a'))).toBe(true);
+    expect(changes(() => mod.upsertVirtualFile('/shim.ts', 'a'))).toBe(false);
+    expect(changes(() => mod.removeVirtualFile('/shim.ts'))).toBe(true);
+    expect(changes(() => mod.removeVirtualFile('/shim.ts'))).toBe(false);
+    expect(changes(() => mod.setDocumentOverlay('/src/a.ts', 'a'))).toBe(true);
+    expect(changes(() => mod.setDocumentOverlay('/src/a.ts', 'a'))).toBe(false);
+    expect(changes(() => mod.removeDocumentOverlay('/src/a.ts'))).toBe(true);
+    expect(changes(() => mod.removeDocumentOverlay('/src/a.ts'))).toBe(false);
+    expect(changes(() => mod.invalidateRealFiles())).toBe(true);
   });
 
   describe('with the real files cached', () => {
@@ -535,7 +586,7 @@ describe('LanguageServiceHost', () => {
       expect(hosts[1].resolveModuleNameLiterals).toBeTypeOf('function');
     });
 
-    it('caches the files of the project instances only once asked to', async () => {
+    it('keeps the files of the project instances from a request to the next only once asked to', async () => {
       const { mod, ts } = await setupHost();
       const { hosts } = mockLanguageServiceFactory(ts);
       const project = mod.getProjectLanguageService('/project/tsconfig.json');
@@ -543,11 +594,13 @@ describe('LanguageServiceHost', () => {
       vi.mocked(ts.sys.fileExists).mockReturnValue(true);
 
       hosts[0].fileExists('/project/a.ts');
+      await new Promise(resolve => setImmediate(resolve));
       hosts[0].fileExists('/project/a.ts');
       expect(ts.sys.fileExists).toHaveBeenCalledTimes(2);
 
       project.cacheRealFiles();
       hosts[0].fileExists('/project/a.ts');
+      await new Promise(resolve => setImmediate(resolve));
       hosts[0].fileExists('/project/a.ts');
       expect(ts.sys.fileExists).toHaveBeenCalledTimes(3);
 
@@ -612,6 +665,27 @@ describe('document overlays', () => {
     vi.mocked(ts.sys.fileExists).mockReturnValue(false);
 
     expect(mod.readDocument('/src/missing.ts')).toBeUndefined();
+  });
+
+  it('tells whether the text of a document changed: opened, edited, closed or saved', async () => {
+    const { mod, fs } = await load();
+    vi.mocked(fs.statSync).mockReturnValue({ mtimeMs: 1 } as never);
+    const version = () => mod.readDocumentVersion('/src/a.ts');
+    const saved = version();
+
+    mod.setDocumentOverlay('/src/a.ts', 'opened');
+    const opened = version();
+    mod.setDocumentOverlay('/src/a.ts', 'edited');
+    expect(new Set([saved, opened, version()]).size).toBe(3);
+
+    mod.removeDocumentOverlay('/src/a.ts');
+    expect(version()).toBe(saved);
+
+    vi.mocked(fs.statSync).mockReturnValue({ mtimeMs: 2 } as never);
+    expect(version()).not.toBe(saved);
+
+    vi.mocked(fs.statSync).mockImplementation(() => { throw new Error('ENOENT'); });
+    expect(version()).toBeUndefined();
   });
 });
 

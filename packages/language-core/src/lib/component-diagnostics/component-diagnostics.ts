@@ -7,8 +7,9 @@ import { resolveDeclarations } from '../template-analysis/template-analysis';
 import type { ComponentDiagnostic } from '../types/component-diagnostic.type';
 import type { DeclarationSummary } from '../types/declaration-summary.type';
 import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
-import { loadTsConfig } from '../utils/compiler-options/compiler-options.utils';
+import { readProjectConfig } from '../utils/compiler-options/compiler-options.utils';
 import { findStringOptions } from '../utils/component-options/component-options.utils';
+import { startDiskReads } from '../utils/disk-reads/disk-reads.utils';
 import { normalizeFileName, resolvePosixPath } from '../utils/path/path.utils';
 import { readSsr } from '../utils/xaendar-config/xaendar-config.utils';
 
@@ -33,7 +34,8 @@ export async function getComponentDiagnostics(fileName: string, text: string, re
   const diagnostics: ComponentDiagnostic[] = findMissingFiles(sourceFile);
 
   // The options of the project resolve the base classes and the host directives
-  const { options } = loadTsConfig(dirname(fileName));
+  startDiskReads();
+  const { options } = readProjectConfig(dirname(fileName));
   const errors = findWebComponentErrors(sourceFile, true, readSsr(dirname(fileName)), options);
   if (errors.length) {
     diagnostics.push(...errors);

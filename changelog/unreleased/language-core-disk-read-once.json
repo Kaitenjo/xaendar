@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["language-core", "language-server", "build-tools"],
+  "en": "For the completions and the errors of a template the editor walks the folders of the project and reads the dates of its files once per request, no longer several times, nor does it read the text of all its files again, as `xd start` did too after each change: in projects with hundreds of components it answers sooner, above all on network or mounted folders.",
+  "it": "Per i completamenti e gli errori di un template l'editor scorre le cartelle del progetto e legge le date dei suoi file una volta per richiesta, non più diverse volte, e non rilegge il testo di tutti i file, cosa che anche `xd start` faceva a ogni modifica: nei progetti con centinaia di componenti risponde prima, soprattutto su cartelle di rete o montate."
+}

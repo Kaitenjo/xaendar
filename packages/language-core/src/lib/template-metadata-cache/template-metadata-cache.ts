@@ -1,6 +1,6 @@
 import { type ComponentMetadata, type ComponentOrDirectiveMetadata, type ContextCache, type DirectiveMetadata, type ExtensionRegistry, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findInheritanceFiles, type ImportedSymbol, isReactiveExport, readLibraryMetadata, readScopeExport, resolveExportedClass } from '@xaendar/compiler';
 import { type CompilerOptions, createSourceFile, ScriptTarget } from 'typescript';
-import { readDocument } from '../language-service/language-service';
+import { readDocument, readDocumentVersion } from '../language-service/language-service';
 import type { DeclarationSummary } from '../types/declaration-summary.type';
 import type { DeclarationsEntry } from '../types/declarations-entry.type';
 import type { MetadataEntry } from '../types/metadata-entry.type';
@@ -159,15 +159,9 @@ export class TemplateMetadataCache implements ContextCache {
         continue;
       }
 
-      const text = readDocument(fileName);
-      if (text === undefined || !DECLARATION_DECORATOR.test(text)) {
-        this._withoutDeclarations.add(key);
-        continue;
-      }
-
       try {
-        const summaries = await this._getSummaries(fileName, text);
-        if (summaries.size) {
+        const summaries = await this._getSummaries(fileName, key);
+        if (summaries?.size) {
           declarations ??= new Map();
           declarations.set(fileName, summaries);
         }
@@ -243,18 +237,24 @@ export class TemplateMetadataCache implements ContextCache {
   }
 
   /**
-   * Returns what the completions propose of the components and directives declared in a file, reading them again when its
-   * text changed. The metadata of a file no template imports are dropped once read.
+   * Returns what the completions propose of the components and directives declared in a file, reading it again only when
+   * its version changed. The metadata of a file no template imports are dropped once read.
    *
    * @param fileName - The path of the file.
-   * @param text - The text of the file.
-   * @returns The components and directives, keyed by class name.
+   * @param key - Its normalized path.
+   * @returns The components and directives, keyed by class name, `undefined` if the file declares none or cannot be read.
    */
-  private async _getSummaries(fileName: string, text: string): Promise<ReadonlyMap<string, DeclarationSummary>> {
-    const key = normalizeFileName(fileName);
+  private async _getSummaries(fileName: string, key: string): Promise<ReadonlyMap<string, DeclarationSummary> | undefined> {
+    const version = readDocumentVersion(fileName);
     const known = this._declarations.get(key);
-    if (known?.text === text) {
+    if (known && known.version === version) {
       return known.summaries;
+    }
+
+    const text = readDocument(fileName);
+    if (text === undefined || !DECLARATION_DECORATOR.test(text)) {
+      this._withoutDeclarations.add(key);
+      return undefined;
     }
 
     const imported = this._entries.get(key);
@@ -265,7 +265,7 @@ export class TemplateMetadataCache implements ContextCache {
       summaries.set(className, type === 'component' ? { type, className, selector, modulePath, extends: metadata.extends, templateUrl: metadata.templateUrl } : { type, className, selector, modulePath });
     }
 
-    this._declarations.set(key, { text, summaries, dependencies });
+    this._declarations.set(key, { version, summaries, dependencies });
     return summaries;
   }
 

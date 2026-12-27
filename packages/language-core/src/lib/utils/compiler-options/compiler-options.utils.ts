@@ -2,6 +2,7 @@ import { dirname } from 'node:path';
 import type { ParsedCommandLine } from 'typescript';
 import { findConfigFile, parseJsonConfigFileContent, readConfigFile, resolveProjectReferencePath, sys } from 'typescript';
 import type { TsConfig } from '../../types/ts-config.type';
+import { getDiskReads } from '../disk-reads/disk-reads.utils';
 import { normalizeFileName, resolvePosixPath } from '../path/path.utils';
 
 /**
@@ -37,6 +38,24 @@ export function loadTsConfig(fromDir: string): TsConfig {
   const root = readProject(configPath);
   const { options, fileNames, configPath: path } = findProject(collectProjects(root), fromDir) ?? root;
   return { options, fileNames, configPath: path };
+}
+
+/**
+ * Reads the project of a directory for a request of the editor, as {@link loadTsConfig} does, once for all the steps of
+ * the request (see {@link getDiskReads}): finding the files of a project walks every folder it includes.
+ *
+ * @param fromDir - The directory of the file the request is about.
+ * @returns The project, the same object to every step of the request.
+ */
+export function readProjectConfig(fromDir: string): TsConfig {
+  const { configs } = getDiskReads();
+  let config = configs.get(fromDir);
+  if (!config) {
+    config = loadTsConfig(fromDir);
+    configs.set(fromDir, config);
+  }
+
+  return config;
 }
 
 /**

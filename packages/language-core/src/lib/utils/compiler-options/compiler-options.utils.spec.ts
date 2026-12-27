@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadTsConfig } from './compiler-options.utils';
+import { startDiskReads } from '../disk-reads/disk-reads.utils';
+import { loadTsConfig, readProjectConfig } from './compiler-options.utils';
 
 let root: string;
 let counter = 0;
@@ -144,5 +145,33 @@ describe('loadTsConfig() with references', () => {
 
     expect(load(own)).toEqual({ config: 'tsconfig.json', files: ['card.xd.component.ts'], strict: undefined });
     expect(load(empty)).toEqual({ config: 'tsconfig.json', files: [], strict: true });
+  });
+});
+
+describe('readProjectConfig()', () => {
+  it('reads the project of a directory once for a request, and again for the next one', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true } }));
+    const config = readProjectConfig(dir);
+    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: false } }));
+
+    expect(config).toMatchObject({ options: { strict: true }, fileNames: [] });
+    expect(readProjectConfig(dir)).toBe(config);
+
+    startDiskReads();
+    expect(readProjectConfig(dir).options.strict).toBe(false);
+  });
+
+  it('gives each directory the project of its components, among the ones of the same tsconfig.json', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ files: [], references: [{ path: './tsconfig.shop.json' }, { path: './tsconfig.admin.json' }] }));
+    for (const name of ['shop', 'admin']) {
+      mkdirSync(join(dir, name));
+      writeFileSync(join(dir, `tsconfig.${name}.json`), JSON.stringify({ include: [name] }));
+      writeFileSync(join(dir, name, `${name}.xd.component.ts`), '');
+    }
+
+    const projects = ['shop', 'admin'].map(name => basename(readProjectConfig(join(dir, name)).configPath!));
+    expect(projects).toEqual(['tsconfig.shop.json', 'tsconfig.admin.json']);
   });
 });

@@ -1,7 +1,8 @@
 import { createRegistry, TemplateError } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
 import { readFileSync, rmSync } from 'node:fs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sys } from 'typescript';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getProjectLanguageService } from '../language-service/language-service';
 import { getTemplateHover } from '../template-hover/template-hover';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
@@ -64,6 +65,38 @@ describe('analyzeTemplate', () => {
     expect(analysis!.languageService.getSemanticDiagnostics(analysis!.shimPath)).toEqual([]);
     const { analysis: next } = await project.analyze('<b>{title}</b>');
     expect(next!.languageService.getProgram()!.getSourceFile(library.fileName)).toBe(library);
+  }, TIMEOUT);
+
+  it('walks the folders of the project once a request and reads again no file that did not change', async () => {
+    await project.analyze('<p>{title}</p>');
+    const readDirectory = vi.spyOn(sys, 'readDirectory');
+    const readFile = vi.spyOn(sys, 'readFile');
+    try {
+      const { analysis } = await project.analyze('<p>{title + 1}</p>');
+      analysis!.languageService.getSemanticDiagnostics(analysis!.shimPath);
+      resolveExportCandidates(project.path('src/app.html'));
+
+      expect(readDirectory).toHaveBeenCalledOnce();
+      expect(readFile.mock.calls.map(([path]) => path).filter(path => path.endsWith('.d.ts') || path.includes('/stubs/'))).toEqual([]);
+    } finally {
+      readDirectory.mockRestore();
+      readFile.mockRestore();
+    }
+  }, TIMEOUT);
+
+  it('reads in the next event a file changed on disk, also through an analysis made before', async () => {
+    const { analysis } = await project.analyze('<p>{items.length}</p>');
+    const { languageService, shimPath } = analysis!;
+    const text = readFileSync(project.path('src/app.ts'), 'utf8');
+    expect(languageService.getSemanticDiagnostics(shimPath)).toEqual([]);
+    try {
+      project.write('src/app.ts', text.replace('items =', 'rows ='));
+      await new Promise(resolve => setImmediate(resolve));
+
+      expect(languageService.getSemanticDiagnostics(shimPath)).not.toEqual([]);
+    } finally {
+      project.write('src/app.ts', text);
+    }
   }, TIMEOUT);
 
   it('lists no template for a component of a compiled library or one without a template', async () => {

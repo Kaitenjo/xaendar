@@ -1,5 +1,7 @@
 import type { ComponentOrDirectiveMetadata } from '@xaendar/compiler';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { utimesSync } from 'node:fs';
+import { sys } from 'typescript';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { removeDocumentOverlay, setDocumentOverlay } from '../language-service/language-service';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
@@ -192,7 +194,7 @@ describe('TemplateMetadataCache', () => {
     expect((await cache.getDeclarations(files))!.get(files[0])).toEqual(declarations!.get(files[0]));
   });
 
-  it('reads the declarations of a file once while its text is unchanged, and again when it or a base class changes', async () => {
+  it('reads the declarations of a file again when one of its base classes changes', async () => {
     const cache = new TemplateMetadataCache();
     const fileName = project.path('src/leaf.ts');
     const base = project.path('src/leaf-base.ts');
@@ -208,6 +210,37 @@ describe('TemplateMetadataCache', () => {
 
     project.write('src/leaf.ts', '@Directive({ selector: \'twig\' })\nexport class Leaf {}\n');
     expect((await cache.getDeclarations([fileName]))!.get(fileName)!.get('Leaf')).toMatchObject({ selector: 'twig' });
+  });
+
+  it('reads the text of a file declaring some once while it does not change, on disk or in the editor', async () => {
+    const cache = new TemplateMetadataCache();
+    const fileName = project.path('src/kept.ts');
+    const directive = (selector: string) => `@Directive({ selector: '${selector}' })\nexport class Kept {}\n`;
+    const selectorOf = async () => (await cache.getDeclarations([fileName]))?.get(fileName)?.get('Kept')?.selector;
+    project.write('src/kept.ts', directive('first'));
+    const readFile = vi.spyOn(sys, 'readFile');
+    try {
+      expect([await selectorOf(), await selectorOf()]).toEqual(['first', 'first']);
+      expect(readFile).toHaveBeenCalledOnce();
+
+      project.write('src/kept.ts', directive('second'));
+      utimesSync(fileName, 1, 1);
+      expect(await selectorOf()).toBe('second');
+
+      setDocumentOverlay(fileName, directive('unsaved'));
+      expect([await selectorOf(), await selectorOf()]).toEqual(['unsaved', 'unsaved']);
+      expect(readFile).toHaveBeenCalledTimes(2);
+
+      removeDocumentOverlay(fileName);
+      expect(await selectorOf()).toBe('second');
+
+      project.write('src/kept.ts', 'export class Kept {}\n');
+      utimesSync(fileName, 2, 2);
+      expect(await selectorOf()).toBeUndefined();
+    } finally {
+      removeDocumentOverlay(fileName);
+      readFile.mockRestore();
+    }
   });
 
   it('reads again a file that was found to declare nothing once it is invalidated or the cache cleared', async () => {

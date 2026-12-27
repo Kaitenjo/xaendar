@@ -11,7 +11,8 @@ import type { TemplateAnalysisResult } from '../types/template-analysis-result.t
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { ShimClass } from '../types/shim-class.type';
 import type { TemplateImport } from '../types/template-import.type';
-import { loadTsConfig } from '../utils/compiler-options/compiler-options.utils';
+import { readProjectConfig } from '../utils/compiler-options/compiler-options.utils';
+import { startDiskReads } from '../utils/disk-reads/disk-reads.utils';
 import { NOT_IMPORTABLE } from '../utils/module-entries/module-entries.utils';
 import { resolveModulePath } from '../utils/module-path/module-path.utils';
 import { normalizeFileName, toPosixPath } from '../utils/path/path.utils';
@@ -87,6 +88,7 @@ async function analyze(templatePath: string, source: string, components: Readonl
   // TypeScript names the files of the program, the shim included, with forward slashes
   const componentFiles = new Map([...components].map(([fileName, classNames]) => [toPosixPath(fileName), classNames]));
   const templateDir = dirname(templatePath);
+  startDiskReads();
   const { options, fileNames, project, cache } = getProjectContext(templateDir);
   const languageService = project.getLanguageService(options, fileNames);
   let ast: ASTNode[] | undefined;
@@ -162,6 +164,7 @@ function findComponentTemplates(metadatas: readonly ComponentOrDirectiveMetadata
  */
 export async function resolveTemplateImports(templatePath: string, source: string): Promise<ComponentOrDirectiveMetadata[]> {
   const templateDir = dirname(templatePath);
+  startDiskReads();
   const { cache } = getProjectContext(templateDir);
   const metadatas = new Array<ComponentOrDirectiveMetadata>();
 
@@ -214,6 +217,7 @@ async function pushScopeMetadatas(metadatas: ComponentOrDirectiveMetadata[], cac
  */
 export async function resolveModuleMetadatas(templatePath: string, modulePath: string): Promise<Array<ComponentMetadata | DirectiveMetadata> | undefined> {
   const templateDir = dirname(templatePath);
+  startDiskReads();
   const { cache } = getProjectContext(templateDir);
   const metadatas = await cache.getModuleMetadatas(templateDir, modulePath);
   if (metadatas?.size) {
@@ -329,20 +333,21 @@ export function removeTemplateAnalysis(templatePath: string): void {
  * @param fileName - The path of the file.
  */
 export function invalidateTemplateMetadata(fileName: string): void {
+  startDiskReads();
   for (const { cache } of metadataCaches.values()) {
     cache.invalidate(fileName);
   }
 }
 
 /**
- * Finds the TypeScript project of a template, with the options it is compiled with and the metadata cache of its
- * components, created again when the options change.
+ * Finds the TypeScript project of a template, read once for each request of the editor, with the options it is compiled
+ * with and the metadata cache of its components, created again when the options change.
  *
  * @param templateDir - The directory of the template.
  * @returns The options and the files of the project, the project itself and its metadata cache.
  */
 function getProjectContext(templateDir: string): { options: CompilerOptions, fileNames: string[], project: ProjectLanguageService, cache: TemplateMetadataCache } {
-  const { options, fileNames, configPath } = loadTsConfig(templateDir);
+  const { options, fileNames, configPath } = readProjectConfig(templateDir);
   const project = getProjectLanguageService(configPath);
   const serialized = JSON.stringify(options);
   let entry = metadataCaches.get(project);
