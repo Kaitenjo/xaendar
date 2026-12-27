@@ -41,6 +41,9 @@ export default defineConfig({
     test: {
       environment: 'node',
       maxWorkers: '50%',
+      // many specs compile or type-check with TypeScript: a second or two alone, much more on a busy computer, as the ones of the CI are
+      testTimeout: 60_000,
+      hookTimeout: 60_000,
       setupFiles: ['./vitest.polyfills.ts'],
       projects: [
         {
@@ -67,8 +70,7 @@ export default defineConfig({
           extends: true,
           test: {
             name: 'schematics',
-            include: ['schematics/src/**/*.spec.ts'],
-            testTimeout: 30_000
+            include: ['schematics/src/**/*.spec.ts']
           }
         }
       ],
