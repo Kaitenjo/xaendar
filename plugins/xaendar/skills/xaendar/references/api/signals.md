@@ -26,7 +26,7 @@ A signal derived from others, evaluated lazily and cached until a dependency cha
 writableComputed<T>(fn: (previous: T | undefined) => T, { equals? }?): WritableComputed<T>
 ```
 
-A computed signal that can also be set (Angular's `linkedSignal`): the value set is read until a signal `fn` reads changes (a resource or a `debounced` too), then `fn` runs again, receiving the previous value (set or derived, `undefined` at first) to keep a choice while still valid. Two signals instead of one, three once set: only where the value is set.
+A computed signal that can also be set (Angular's `linkedSignal`): the value set is read until a signal `fn` reads changes (a resource or a `debounced` too, a resource also when it starts loading again: read it through `computed(() => user()?.name)` to keep the value set until the name is another), then `fn` runs again, receiving the previous value (set or derived, `undefined` at first) to keep a choice while still valid. Two signals instead of one, three once set: only where the value is set.
 
 ### effect (function)
 
