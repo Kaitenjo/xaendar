@@ -1,5 +1,5 @@
 import type { RouteRecord } from '../../models/route-record/route-record.model';
-import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, ignore, INITIAL_STATE, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, shownIn, type Allowed, type ContextOf, type Decided, type Router, type RouterState, type Run, type Ticket } from '../../models/router/router.model';
+import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, ignore, INITIAL_STATE, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, shownIn, START, type Allowed, type ContextOf, type Decided, type Router, type RouterState, type Run, type Ticket } from '../../models/router/router.model';
 import type { GuardResult, MaybeAsync, RedirectCommand } from '../../types/guard.type';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
 import type { RouteMatch } from '../../types/route-match.type';
@@ -105,6 +105,74 @@ export function guarded(Base: typeof Router): typeof Router {
   }
 
   return class GuardedRouter extends Base {
+    /**
+     * Hides a page its guards let in once the document is left, kept by the browser to be shown again (its
+     * back/forward cache): moving back would paint it before `pageshow`, whose listener loads it again.
+     */
+    private readonly _hide = ({ persisted }: PageTransitionEvent): void => {
+      if (persisted && this._letIn()) {
+        const { style } = document.documentElement;
+        style.setProperty('visibility', 'hidden', 'important');
+        // for what the page makes visible itself, a menu open: never `display`, which would lose the scroll
+        style.setProperty('opacity', '0', 'important');
+      }
+    };
+
+    /**
+     * Starts the router, following the document left and shown again when the table has guards.
+     *
+     * @param owner - The document.
+     * @returns As the router does.
+     */
+    public override [START](owner: Node | undefined): Promise<void> | undefined {
+      const started = super[START](owner);
+      if (this._guarded && this._navigation) {
+        // the same listener added again, by a router started twice, is one
+        addEventListener('pagehide', this._hide);
+      }
+
+      return started;
+    }
+
+    /**
+     * Stops following the document.
+     */
+    public override [Symbol.dispose](): void {
+      if (this._navigation) {
+        removeEventListener('pagehide', this._hide);
+      }
+
+      super[Symbol.dispose]();
+    }
+
+    /**
+     * Loads the document again when the browser shows it from its back/forward cache with a page its guards let in: no
+     * `navigate` event tells the router, and a logout made by the server meanwhile would leave the page readable. With
+     * no page too, left while the first one was guarded: leaving aborted its guards, and nothing would be shown.
+     *
+     * N.B. Deliberate: the guards are not called again in place. The document comes back with its memory, the user its
+     * services hold included, which a guard may read; loaded again, it is as the page of a guard the server sends with
+     * `no-store`, which the browser never keeps.
+     */
+    protected override _restored(): void {
+      if (this._letIn() || this._state.get() === INITIAL_STATE) {
+        // the visitor accepted to leave this document: a `beforeunload` of the application asking again, answered no, would keep the page hidden
+        addEventListener('beforeunload', event => event.stopImmediatePropagation(), { capture: true, once: true });
+        this._load(location.href, true);
+      } else {
+        super._restored();
+      }
+    }
+
+    /**
+     * Tells whether a guard let the visitor in the page shown.
+     *
+     * @returns Whether a route shown has a `canMatch` or a `canActivate` guard.
+     */
+    private _letIn(): boolean {
+      return this._state.get().match.records.some(({ canActivate, canMatch }) => canActivate.length || canMatch.length);
+    }
+
     /**
      * Shows the first URL of the document once guarded as any navigation: refused it shows no route, redirected it
      * replaces its entry.

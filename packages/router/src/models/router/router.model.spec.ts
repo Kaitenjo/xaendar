@@ -420,6 +420,27 @@ describe('Router', () => {
       expect(router.path()).toBe('/fast');
     });
 
+    it('takes the URL back to the page shown when the browser shows again a document left while a lazy route loaded', async () => {
+      const router = await start('/', [{ path: '', component: HomePage }, { path: 'slow', load: () => new Promise(() => {}) }]);
+      void router.navigate('/slow');
+      expect(router.navigating()?.path).toBe('/slow');
+      // a link to another site, which aborts it: the document stays as it is on its entry, the other one having its own
+      navigation.addEventListener('navigate', event => event.preventDefault(), { once: true });
+      const left = navigation.dispatch('https://example.com/', { navigationType: 'push', canIntercept: false });
+      await Promise.allSettled([left.committed, left.finished]);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(navigation.currentEntry?.url).toBe(`${ORIGIN}/slow`);
+      dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }));
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(navigation.currentEntry?.url).toBe(`${ORIGIN}/slow`);
+
+      dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+      expect(router.navigating()).toBeNull();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(navigation.currentEntry?.url).toBe(`${ORIGIN}/`);
+      expect(router.path()).toBe('/');
+    });
+
     it('rejects with the error of the loading of a route', async () => {
       const error = new Error('offline');
       const router = await start('/', [{ path: 'broken', load: () => Promise.reject(error) }]);

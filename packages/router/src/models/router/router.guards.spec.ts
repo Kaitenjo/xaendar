@@ -942,4 +942,105 @@ describe('Router guards', () => {
       expect(inject(document, Router).path()).toBe('/');
     });
   });
+
+  describe('back/forward cache', () => {
+    const cached = (type: 'pagehide' | 'pageshow', persisted = true) => dispatchEvent(Object.assign(new Event(type), { persisted }));
+    const routes: Route[] = [
+      { path: '', component: HomePage },
+      { path: 'admin', component: AdminPage, canActivate: [() => true] },
+      { path: 'team', canMatch: [() => true], children: [{ path: '', component: UserPage }] },
+      { path: 'edit', component: UserPage, canDeactivate: [() => true] }
+    ];
+
+    afterEach(() => document.documentElement.removeAttribute('style'));
+
+    it('hides a page a guard let in when the document is left, and loads it again when it is shown again', async () => {
+      const reload = vi.spyOn(location, 'reload').mockImplementation(() => {});
+      const router = await start(routes);
+      for (const path of ['/admin', '/team']) {
+        await router.navigate(path);
+        vi.spyOn(location, 'href', 'get').mockReturnValue(ORIGIN + path);
+        cached('pagehide', false);
+        cached('pageshow', false);
+        expect(document.documentElement.style.visibility).toBe('');
+        expect(reload).not.toHaveBeenCalled();
+
+        cached('pagehide');
+        expect(document.documentElement.style.visibility).toBe('hidden');
+        expect(document.documentElement.style.getPropertyPriority('visibility')).toBe('important');
+        expect(document.documentElement.style.opacity).toBe('0');
+        expect(document.documentElement.style.getPropertyPriority('opacity')).toBe('important');
+        cached('pageshow');
+        expect(reload).toHaveBeenCalledOnce();
+
+        document.documentElement.removeAttribute('style');
+        reload.mockClear();
+        // the document did not leave: the router follows the navigations again
+        await navigation.reload().finished;
+      }
+    });
+
+    it('loads again a document left while its first page was guarded, which shows nothing', async () => {
+      const reload = vi.spyOn(location, 'reload').mockImplementation(() => {});
+      vi.spyOn(location, 'href', 'get').mockReturnValue(`${ORIGIN}/admin`);
+      void start([{ path: 'admin', component: AdminPage, canActivate: [() => new Promise<boolean>(() => {})] }], '/admin');
+      cached('pageshow', false);
+      expect(reload).not.toHaveBeenCalled();
+      cached('pageshow');
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('never lets the application refuse that reload: the page would stay hidden', async () => {
+      vi.spyOn(location, 'reload').mockImplementation(() => {
+        dispatchEvent(new Event('beforeunload', { cancelable: true }));
+      });
+      const asked = vi.fn();
+      addEventListener('beforeunload', asked);
+      try {
+        await start(routes, '/admin');
+        vi.spyOn(location, 'href', 'get').mockReturnValue(`${ORIGIN}/admin`);
+        cached('pageshow');
+        expect(location.reload).toHaveBeenCalledOnce();
+        expect(asked).not.toHaveBeenCalled();
+      } finally {
+        removeEventListener('beforeunload', asked);
+      }
+    });
+
+    it('leaves the reload to the browser when it tells of the move back first, as WebKit does', async () => {
+      vi.spyOn(location, 'reload').mockImplementation(() => {});
+      const guard = vi.fn<CanActivate>(() => true);
+      const router = await start([{ path: 'admin', component: AdminPage, canActivate: [guard] }], '/admin');
+      vi.spyOn(location, 'href', 'get').mockReturnValue(`${ORIGIN}/admin`);
+      guard.mockClear();
+      cached('pageshow');
+      const { intercepted } = navigation;
+      navigation.traverse(0);
+      await flush();
+      navigation.reload();
+      await flush();
+
+      expect(guard).not.toHaveBeenCalled();
+      expect(navigation.intercepted).toBe(intercepted);
+      expect(router.path()).toBe('/admin');
+    });
+
+    it('leaves the other pages as the browser shows them, and stops with the router', async () => {
+      const reload = vi.spyOn(location, 'reload').mockImplementation(() => {});
+      const router = await start(routes);
+      for (const path of ['/', '/edit']) {
+        await router.navigate(path);
+        cached('pagehide');
+        cached('pageshow');
+        expect(document.documentElement.style.visibility).toBe('');
+      }
+
+      await router.navigate('/admin');
+      disposeProviders(document);
+      cached('pagehide');
+      cached('pageshow');
+      expect(document.documentElement.style.visibility).toBe('');
+      expect(reload).not.toHaveBeenCalled();
+    });
+  });
 });

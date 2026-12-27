@@ -1026,6 +1026,16 @@ export class Router {
    * @internal
    */
   protected readonly _listener = (event: NavigateEvent): void => this._onNavigate(event);
+  /**
+   * Handles the document shown, again when the browser kept it as it was left (its back/forward cache).
+   *
+   * @internal
+   */
+  protected readonly _shownListener = ({ persisted }: PageTransitionEvent): void => {
+    if (persisted) {
+      this._restored();
+    }
+  };
 
   /**
    * Creates the router of a document: the root does, through `provideRouter`.
@@ -1149,6 +1159,7 @@ export class Router {
     this._navigation = navigation;
     this._readBase();
     navigation.addEventListener('navigate', this._listener);
+    addEventListener('pageshow', this._shownListener);
     // only the initial `about:blank` of a frame and a document no longer active have no current entry, nor an URL
     const entry = navigation.currentEntry!;
     this._entry = entry.key;
@@ -1468,8 +1479,11 @@ export class Router {
     this._navigating.set(null);
     // the elements the outlets gave it go with it; the head stays as the last page left it
     this[ELEMENTS].clear();
-    this._navigation?.removeEventListener('navigate', this._listener);
-    this._navigation = undefined;
+    if (this._navigation) {
+      this._navigation.removeEventListener('navigate', this._listener);
+      removeEventListener('pageshow', this._shownListener);
+      this._navigation = undefined;
+    }
   }
 
   /**
@@ -1578,7 +1592,11 @@ export class Router {
     // a download and a link to another application (`mailto:`) leave the document where it is
     this._leaving = event.downloadRequest === null && event.destination.url.startsWith('http');
     const loading = this._loading;
-    this._loading = false;
+    if (event.navigationType === 'reload') {
+      // not for another event: WebKit tells a document it shows again of the move back to it, before the reload `_load` asked for
+      this._loading = false;
+    }
+
     if (loading || !event.canIntercept || event.downloadRequest !== null || event.formData) {
       return;
     }
@@ -1730,6 +1748,17 @@ export class Router {
         void this._revert();
       }
     });
+  }
+
+  /**
+   * Takes the document the browser shows again as it was left: a navigation in progress was aborted by the one leaving
+   * the application, its URL maybe in the address bar already, which goes back to the one of the page shown.
+   *
+   * @internal
+   */
+  protected _restored(): void {
+    this._leaving = false;
+    this._stay();
   }
 
   /**
