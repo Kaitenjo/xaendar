@@ -3,6 +3,6 @@
   "packages": [
     "core"
   ],
-  "en": "`@for` now moves its rows with `insertBefore` in browsers without `Element.moveBefore`, instead of throwing when items are reordered.",
-  "it": "`@for` ora sposta le sue righe con `insertBefore` nei browser senza `Element.moveBefore`, invece di lanciare quando gli elementi vengono riordinati."
+  "en": "`@for` now changes the order of its rows also in the browsers without `Element.moveBefore`, as Safari, instead of throwing: the components of the rows keep their state, and the field the user is typing in keeps the focus.",
+  "it": "`@for` ora cambia l'ordine delle sue righe anche nei browser senza `Element.moveBefore`, come Safari, invece di lanciare: i componenti delle righe mantengono il loro stato, e il campo in cui l'utente sta scrivendo conserva il focus."
 }

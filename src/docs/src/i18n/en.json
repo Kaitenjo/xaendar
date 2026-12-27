@@ -4257,6 +4257,10 @@
           "callout1": {
             "heading": "What can be iterated, and what cannot",
             "p1": "Arrays, numbers and any other iterable, but strings. The expression of <code>track</code> reads the item, the implicit variables, the members of the component and the imports, but no element ref. A negative number renders nothing."
+          },
+          "callout2": {
+            "heading": "Rows moved in Safari",
+            "p1": "Safari has no <code>moveBefore</code>, so it takes a row out of the page to put it in its new place. The components of the row keep their state all the same, and the row holding the focus stays where it is, the others moving around it, so that the field the user is typing in keeps the focus and the selection. The other rows moved lose what only the browser knows: the scroll of an element inside them, an open popover, a running CSS animation or transition, and the page of an <code>&lt;iframe&gt;</code>, which loads again."
           }
         },
         "summary": {
@@ -6232,10 +6236,9 @@
             "title": "Limits of the runtime mode",
             "li1": "<strong>A moved element may be created again.</strong> The elements of a message are kept when the language changes, unless a translation puts one inside another element: that one loses its state.",
             "li2": "<strong>A ref inside a message</strong> can be read only in its element and in what it holds; reading it elsewhere is a build error.",
-            "li3": "<strong>An input a translation moves loses the focus</strong> in the browsers without <code>moveBefore</code>; its value stays.",
-            "li4": "<strong>Values preloaded by a route stay in the old language</strong> when only the prefix changes, since no preload runs again: call <code>router.refresh()</code> after <code>switchBase()</code> if they are texts of a language.",
-            "li5": "<strong>A Content-Security-Policy</strong> with <code>base-uri</code> must allow <code>'self'</code>: changing prefix writes the <code>&lt;base&gt;</code> of the page.",
-            "li6": "<strong>With <code>ssr.staticComponents</code></strong> a component showing a message, or reading the language, stays interactive: its code goes to the browser."
+            "li3": "<strong>Values preloaded by a route stay in the old language</strong> when only the prefix changes, since no preload runs again: call <code>router.refresh()</code> after <code>switchBase()</code> if they are texts of a language.",
+            "li4": "<strong>A Content-Security-Policy</strong> with <code>base-uri</code> must allow <code>'self'</code>: changing prefix writes the <code>&lt;base&gt;</code> of the page.",
+            "li5": "<strong>With <code>ssr.staticComponents</code></strong> a component showing a message, or reading the language, stays interactive: its code goes to the browser."
           }
         },
         "editor": {

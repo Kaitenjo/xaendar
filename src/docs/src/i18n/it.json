@@ -4257,6 +4257,10 @@
           "callout1": {
             "heading": "Cosa si può iterare, e cosa no",
             "p1": "Array, numeri e qualunque altro iterabile, tranne le stringhe. L’espressione di <code>track</code> legge l’item, le variabili implicite, i membri del componente e gli import, ma nessun element ref. Un numero negativo non renderizza niente."
+          },
+          "callout2": {
+            "heading": "Le righe spostate in Safari",
+            "p1": "Safari non ha <code>moveBefore</code>, quindi per spostare una riga la toglie dalla pagina e la rimette al suo nuovo posto. I componenti della riga mantengono comunque il loro stato, e la riga che contiene il focus resta dov’è mentre le altre le si spostano intorno: il campo in cui l’utente sta scrivendo conserva il focus e la selezione. Le altre righe spostate perdono ciò che conosce solo il browser: lo scorrimento di un elemento al loro interno, un popover aperto, un’animazione o una transizione CSS in corso e la pagina di un <code>&lt;iframe&gt;</code>, che si ricarica."
           }
         },
         "summary": {
@@ -6232,10 +6236,9 @@
             "title": "Limiti della modalità runtime",
             "li1": "<strong>Un elemento spostato può essere ricreato.</strong> Gli elementi di un messaggio sono conservati quando la lingua cambia, a meno che una traduzione ne metta uno dentro un altro elemento: quello perde il suo stato.",
             "li2": "<strong>Un ref dentro un messaggio</strong> può essere letto solo nel suo elemento e in ciò che contiene; leggerlo altrove è un errore di build.",
-            "li3": "<strong>Un input che una traduzione sposta perde il focus</strong> nei browser senza <code>moveBefore</code>; il suo valore resta.",
-            "li4": "<strong>I valori precaricati da una route restano nella vecchia lingua</strong> quando cambia solo il prefisso, perché nessun preload riparte: chiama <code>router.refresh()</code> dopo <code>switchBase()</code> se sono testi di una lingua.",
-            "li5": "<strong>Una Content-Security-Policy</strong> con <code>base-uri</code> deve permettere <code>'self'</code>: cambiare prefisso scrive il <code>&lt;base&gt;</code> della pagina.",
-            "li6": "<strong>Con <code>ssr.staticComponents</code></strong> un componente che mostra un messaggio, o legge la lingua, resta interattivo: il suo codice arriva al browser."
+            "li3": "<strong>I valori precaricati da una route restano nella vecchia lingua</strong> quando cambia solo il prefisso, perché nessun preload riparte: chiama <code>router.refresh()</code> dopo <code>switchBase()</code> se sono testi di una lingua.",
+            "li4": "<strong>Una Content-Security-Policy</strong> con <code>base-uri</code> deve permettere <code>'self'</code>: cambiare prefisso scrive il <code>&lt;base&gt;</code> della pagina.",
+            "li5": "<strong>Con <code>ssr.staticComponents</code></strong> un componente che mostra un messaggio, o legge la lingua, resta interattivo: il suo codice arriva al browser."
           }
         },
         "editor": {

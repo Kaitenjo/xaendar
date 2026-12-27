@@ -559,7 +559,7 @@ locale writes its own, in its client folder), the dev server serving several pre
 The limits left open:
 
 - An element whose parent differs between two languages is created again; a ref declared in a message is readable only in its
-  element; without `moveBefore` an input that is moved loses the focus.
+  element.
 - The values preloaded by a route stay in the old language when only the base changes (`router.refresh()`).
 - A text computed once (`msg` in a field of an instance) does not follow the language, and only the ones evaluated when a
   module is loaded are reported.

@@ -289,6 +289,20 @@ describe('the content of a message, when the locale changes', () => {
     expect([query('input'), query('button')]).toEqual([input, button]);
   });
 
+  it('leaves the element holding the focus where it is, moving the others around it, where the browser has no moveBefore', async () => {
+    const { query } = await open('<p i18n="@@moved">Write <input type="text" /> then <button>send</button></p>');
+    const input = query<HTMLInputElement>('input');
+    input.focus();
+    const insertBefore = vi.spyOn(query('p'), 'insertBefore');
+
+    await i18n.setLocale('it');
+    await flush();
+
+    expect(query('p').innerHTML.replace(/<!--.*?-->/g, '')).toBe('<button>Invia</button> dopo <input type="text">');
+    expect(insertBefore.mock.calls.map(([node]) => node)).not.toContain(input);
+    expect((input.getRootNode() as ShadowRoot).activeElement).toBe(input);
+  });
+
   it('keeps a component where it is while only the texts change', async () => {
     const { query } = await open(`${IMPORT}<p i18n="@@texts">Read <x-field></x-field></p>`.replace('<x-field></x-field>', '<x-field>the guide</x-field>'));
     const field = query('x-field');

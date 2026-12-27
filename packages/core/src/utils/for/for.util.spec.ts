@@ -572,6 +572,100 @@ describe('_for', () => {
     expect(texts()).toEqual(['d', 'c', 'b', 'a']);
   });
 
+  it('moves the rows by the nodes at their top, not by the ones a branch rendered inline inserts into an element of theirs', async () => {
+    const layout: _ScopeLayout = { size: HEADER + 2 + CONTAINER_SLOTS, nodes: HEADER, bindings: HEADER + 1, containers: HEADER + 2 };
+    const parent = document.createElement('ul');
+    const items = signal(['a', 'b', 'c']);
+    _for(parent, createRoot(), null, {
+      items: () => items(),
+      track: (_context, item) => item as string,
+      block: (parentNode, parentContext, list, index, reference) => {
+        const row = _scope(parentContext, layout);
+        const li = document.createElement('li');
+        mountNode(li, parentNode, row, reference, HEADER);
+        _if(li, row, null, {
+          last: true,
+          branches: [{
+            condition: () => true,
+            base: HEADER + 1,
+            size: 1,
+            nodes: [0],
+            block: (blockParent, scope, blockReference) => {
+              mountNode(document.createTextNode(String(list[index])), blockParent, scope, blockReference, 0);
+              return scope;
+            }
+          }]
+        });
+        return row;
+      },
+      slot: HEADER
+    });
+
+    items.set(['c', 'b', 'a']);
+    await flush();
+
+    expect(Array.from(parent.children, li => li.textContent)).toEqual(['c', 'b', 'a']);
+  });
+
+  describe('in a browser without moveBefore, while a row holds the focus', () => {
+    /**
+     * Renders a `@for` in the document whose rows hold a field each, in a browser without `moveBefore`, and focuses the
+     * field of a row. Returns the nodes moved too.
+     */
+    function setupFocused(items: string[], focused: string, body: Body) {
+      delete (Element.prototype as Partial<Element>).moveBefore;
+      const result = setup(items, { body });
+      document.body.appendChild(result.parent);
+      const field = result.parent.querySelector<HTMLInputElement>(`[name=${focused}]`)!;
+      field.focus();
+      const insertBefore = vi.spyOn(result.parent, 'insertBefore');
+      onTestFinished(() => {
+        result.parent.remove();
+        Object.assign(Element.prototype, { moveBefore });
+      });
+      const names = () => Array.from(result.parent.querySelectorAll('input'), ({ name }) => name).join('');
+      const moved = () => insertBefore.mock.calls.map(([node]) => node);
+
+      return { ...result, field, names, moved };
+    }
+
+    const renderField: Body = (parentNode, itemContext, text, reference) => {
+      const li = document.createElement('li');
+      li.appendChild(document.createElement('input')).name = text;
+      mountNode(document.createElement('hr'), parentNode, itemContext, reference as Comment | null, freeSlot(itemContext));
+      mountNode(li, parentNode, itemContext, reference as Comment | null, freeSlot(itemContext));
+    };
+
+    it.each([
+      ['the last one, brought to the top', 'c', ['c', 'a', 'b']],
+      ['the first one, brought to the end', 'a', ['b', 'c', 'a']],
+      ['the one in the middle, the others exchanged around it', 'b', ['c', 'b', 'a']],
+      ['the one in the middle, with rows added and removed', 'b', ['b', 'x', 'a', 'y']]
+    ])('leaves the row where it is and moves the others around it: %s', async (_case, focused, next) => {
+      const { parent, field, names, moved, change } = setupFocused(['a', 'b', 'c'], focused, renderField);
+      const row = field.parentElement!;
+
+      await change(next);
+
+      expect(names()).toBe(next.join(''));
+      expect(moved()).not.toContain(row);
+      expect(moved()).not.toContain(row.previousSibling);
+      expect(parent.ownerDocument.activeElement).toBe(field);
+    });
+
+    it('moves as few rows as possible when the focus is in none of them', async () => {
+      const { parent, field, names, moved, change } = setupFocused(['a', 'b', 'c'], 'c', renderField);
+      const outside = parent.insertAdjacentElement('afterbegin', document.createElement('button')) as HTMLElement;
+      field.blur();
+      outside.focus();
+
+      await change(['c', 'a', 'b']);
+
+      expect(names()).toBe('cab');
+      expect(moved().filter(node => node !== outside)).toEqual([field.parentElement, field.parentElement!.previousSibling]);
+    });
+  });
+
   describe('moving as few rows as possible', () => {
     const letters = Array.from('abcdefghij');
 

@@ -243,7 +243,8 @@ function renderItems(context: _Context, config: ForConfig, container: number, it
  *
  * The rows kept are moved as few times as possible: when their order changed, the longest run of them still in their
  * previous order stays where it is (see {@link stayingRows}), and only the others move, so that swapping two rows moves
- * two of them, not every row between them.
+ * two of them, not every row between them. Where the browser has no `moveBefore`, the row holding the focus is one of
+ * those staying (see {@link focusedRow}).
  *
  * A key repeated in the items has a row per occurrence: the n-th occurrence of a key reuses the row of its n-th
  * occurrence in the previous run, and the occurrences beyond its new count are destroyed.
@@ -325,7 +326,7 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
     }
   }
 
-  const staying = ordered ? null : stayingRows(sources);
+  const staying = ordered ? null : stayingRows(sources, focusedRow(parentNode, sources, oldRows));
   const rows = new Array<_Context>(items.length);
   let nextReference: Node | null = blockAnchor(position);
 
@@ -473,6 +474,33 @@ function renderEmpty(parentContext: _Context, empty: NonNullable<ForConfig['empt
 }
 
 /**
+ * Finds the item whose row holds the focus, where the browser has no `moveBefore`: `insertBefore` would take the focus
+ * away from the field the user is typing in, so the other rows move around the row holding it.
+ *
+ * @param parentNode - The node the rows are rendered into.
+ * @param sources - The previous index of the row of each item, -1 for a new item.
+ * @param oldRows - The rows of the previous run.
+ * @returns The index of the item, -1 when no row holds the focus, or the browser has `moveBefore`, which keeps it.
+ */
+function focusedRow(parentNode: HTMLElement, sources: Int32Array, oldRows: readonly _Context[]): number {
+  const focused = typeof parentNode.moveBefore === 'function' ? null : (parentNode.getRootNode() as Document | ShadowRoot).activeElement;
+  if (focused && parentNode.contains(focused)) {
+    for (let i = 0; i < sources.length; i++) {
+      if (sources[i] !== -1) {
+        findItemBounds(parentNode, oldRows[sources[i]]);
+        for (let node = firstNode; node; node = node === lastNode ? null : node.nextSibling) {
+          if (node.contains(focused)) {
+            return i;
+          }
+        }
+      }
+    }
+  }
+
+  return -1;
+}
+
+/**
  * Finds the rows kept that stay where they are when the order of the rows changed: the longest run of them, in the new
  * order, whose previous indexes increase, so that only the others move around them.
  *
@@ -480,9 +508,15 @@ function renderEmpty(parentContext: _Context, empty: NonNullable<ForConfig['empt
  * stays, as the rows are placed from the last one: with `[c, a]` from `[a, b, c]`, `c` stays and `a` moves after it.
  *
  * @param sources - The previous index of the row of each item, -1 for a new item.
+ * @param held - The index of an item whose row has to stay, -1 for none (see {@link focusedRow}): the run is searched
+ *   among the rows that keep their side of it.
  * @returns For each item, 1 if its row stays where it is.
  */
-function stayingRows(sources: Int32Array): Uint8Array {
+function stayingRows(sources: Int32Array, held: number): Uint8Array {
+  if (held !== -1) {
+    sources = sources.map((source, i) => i < held === source < sources[held] ? source : -1);
+  }
+
   // For each length of a run, the item ending the best run of that length, the one whose previous index is the highest
   const ends = new Int32Array(sources.length);
   // For each item, the item following it in its run, -1 for the last one
@@ -616,7 +650,8 @@ function widenBounds(node: Node | null | undefined): void {
  *
  * The components of the row keep their render, their state and their effects in every browser (see `_moveNode`). What
  * the browser itself keeps with `moveBefore` (the focus, the scroll position of the elements inside, an open popover, a
- * running animation, the page of an `<iframe>`), `insertBefore` loses, in the browsers without `moveBefore`.
+ * running CSS animation or transition, the page of an `<iframe>`), `insertBefore` loses, in the browsers without
+ * `moveBefore`.
  *
  * @param parentNode - The element the item is rendered into.
  * @param first - The first node of the item.
