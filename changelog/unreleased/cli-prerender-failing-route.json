@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd prerender` names the route of a page that fails to render or to be written, before the error it stops at.",
+  "it": "`xd prerender` indica la route della pagina che non riesce a renderizzare o a scrivere, prima dell'errore che lo ferma."
+}

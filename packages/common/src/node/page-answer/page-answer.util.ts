@@ -12,8 +12,9 @@ import type { PageTarget } from '../types/destination.type';
 const OUTLET = '<!--xd-ssr-->';
 
 /**
- * Answers a page, and the page of a failure when Node refuses its status or a header: a status out of range, a `Location` holding
- * a line break, a header `prerendered.json` holds.
+ * Answers a page, and the page of a failure when its document cannot be written (structured data JSON cannot hold, a number given
+ * as the text of a meta) or when Node refuses its status or a header: a status out of range, a `Location` holding a line break, a
+ * header `prerendered.json` holds.
  *
  * @param response - The response.
  * @param target - How the page is answered.
@@ -26,6 +27,7 @@ export function answerPage(response: ServerResponse, target: PageTarget, page: R
     sendPage(response, target, page, document);
   } catch (error) {
     console.error(error);
+    // A server made with `rejectNonStandardBodyWrites` refuses the body of a 204 or of a HEAD request, whose headers are sent
     if (response.headersSent) {
       response.destroy();
       return;
@@ -52,7 +54,8 @@ export function createFailedPage({ locale }: PageTarget, html: string): Rendered
 /**
  * Sends a page, with the headers its routes give: a redirect with its status and its `Location`, any other page with its status,
  * 200 by default, its HTML in place of the outlet of the template and its head in place of the one of the template, or the document
- * `xd prerender` wrote. The parts of a page `renderToStream` renders follow it.
+ * `xd prerender` wrote. The parts of a page `renderToStream` renders follow it. The document is made before the headers are sent, so
+ * that an error it throws leaves the response to the page of a failure.
  *
  * @param response - The response.
  * @param target - How the page is answered.
@@ -66,15 +69,16 @@ function sendPage(response: ServerResponse, { template, vary }: PageTarget, page
     return;
   }
 
+  const body = document ?? (page.stream ? streamPageTemplate(template, OUTLET, page) : fillPageTemplate(template, OUTLET, page));
   response.writeHead(page.status ?? 200, { ...headersBut(page, 'content-type'), ...varying, 'Content-Type': 'text/html; charset=utf-8' });
-  if (document !== undefined || !page.stream) {
-    response.end(document ?? fillPageTemplate(template, OUTLET, page));
+  if (typeof body === 'string') {
+    response.end(body);
     return;
   }
 
   // The parts of the page follow it as they are ready. A visitor leaving, before the page came too, ends the rendering, and is no
   // error of the server
-  const content = Readable.fromWeb(streamPageTemplate(template, OUTLET, page) as NodeReadableStream);
+  const content = Readable.fromWeb(body as NodeReadableStream);
   pipeline(content, response).catch(() => content.destroy());
 }
 

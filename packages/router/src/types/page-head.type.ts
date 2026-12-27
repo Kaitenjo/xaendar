@@ -91,7 +91,8 @@ export type HeadMeta = {
 
 /**
  * The head of a page, which the function of `withHead()` gives for each navigation: the language of the document, and the links
- * and metas of its head.
+ * and metas of its head. A `null` read from data the types say nothing of is as leaving the attribute out, and the link without
+ * `href` or the meta without `content` with it.
  */
 export type PageHead = {
   /**

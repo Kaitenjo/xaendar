@@ -486,6 +486,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd prerender rendered a page answering a server error: its route showing an error page for an error that is not notFound(), or the entry setting the status. The pages written before it stay.
 - **Fix:** Fix the error of the page, often a preload failing at build time (an API not reachable), then run xd prerender again.
 
+### `✖  The page of the route /broken cannot be written: fix its error, below.`
+
+- **Cause:** xd prerender met an error while it rendered the page of the route or wrote it into index.html: a component throwing, a part of a page streamed failing, structured data JSON cannot hold (a BigInt in the jsonLd of withHead()). The error follows the message. The pages written before it stay.
+- **Fix:** Fix the error printed below the message, then run xd prerender again. Leave a page that cannot be rendered at build time to the server: take its path out of ssr.prerender, or give its route prerender: false.
+
 ### `✖  The folder of the build of the server, <path>/dist, holds the one of the browser, <path>/dist/client, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.`
 
 - **Cause:** xd build or xd prerender with an ssr.outDir holding the outDir of the Vite configuration ("outDir": "dist" with the browser in dist/client): the build of the server empties its folder, which would remove the build of the browser. Nothing is built.

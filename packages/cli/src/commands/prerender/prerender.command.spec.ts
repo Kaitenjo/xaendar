@@ -423,6 +423,27 @@ describe('prerenderCommand()', () => {
       expect(existsSync(join(projectDir, 'dist', 'server', 'prerendered.json'))).toBe(false);
     });
 
+    it.each([
+      ['its rendering', `if (url === '/about') throw new Error('down'); return { html: '' };`, '/about'],
+      ['its document', `return { html: '', jsonLd: url === '/about' ? [1n] : [] };`, '/about'],
+      ['the rendering of a 404.html', `if (url.startsWith('/it/')) throw new Error('down'); return { html: '' };`, '/it/']
+    ])('names the route of a page failing by %s, and stops', async (_, body, route) => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
+      writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), `
+        export function render(url) { ${body} }
+        export const routes = [{ path: '' }, { path: 'about' }, { path: 'it', children: [{ path: '**' }] }];
+      `);
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+
+      await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+
+      expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(`^✖  The page of the route ${route}\\S* cannot be written: fix its error, below\\.$`), expect.any(Error));
+      expect(existsSync(join(projectDir, 'dist', 'server', 'prerendered.json'))).toBe(false);
+    });
+
     it('lists the pages answering 2xx for the server, and hides from it the redirect pages, the pages answering 4xx and each 404.html', async () => {
       writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
       writeEntry(`

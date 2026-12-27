@@ -43,6 +43,7 @@ const ROUTES: readonly Route[] = [
       title: ({ params, query, preloaded }) => `${String(preloaded.name)} (${params.id}) ${query.tab ?? 'profile'}` }
   ] },
   { path: 'untitled', component: UserPage },
+  { path: 'nameless', component: UserPage, title: () => null as unknown as string },
   { path: 'broken', component: UserPage, title: 'Broken', errorComponent: ErrorPage, canActivate: [() => { throw new Error('down'); }] }
 ];
 
@@ -223,6 +224,30 @@ describe('Router head', () => {
 
     await router.navigate('/untitled');
     expect(document.head.querySelector('meta[name=description]')).toBe(description);
+  });
+
+  it('leaves out what data hold as null, as the server does, removing the ones of the page left', async () => {
+    document.head.innerHTML = '<link rel="icon" href="/favicon.ico">';
+    const missing = null as unknown as string;
+    const router = await start('/', withHead(context => context.path === '/' ? head(context) : {
+      lang: missing,
+      dir: missing as 'ltr',
+      links: [{ rel: 'canonical', href: missing }, { rel: 'icon', href: '/icon.svg', type: missing }],
+      meta: [{ name: 'description', content: missing }, { name: missing, property: 'og:title', content: 'New' }]
+    }));
+    const { lang } = document.documentElement;
+    await router.navigate('/users');
+
+    expect(document.documentElement.lang).toBe(lang);
+    expect(headHtml()).toBe('<link rel="icon" href="/icon.svg"><meta property="og:title" content="New">');
+  });
+
+  it('gives no title for a function giving null', async () => {
+    document.title = 'Shop';
+    const router = await start('/nameless', withTitle(title => `${title} · Shop`));
+
+    expect(router.title()).toBeUndefined();
+    expect(document.title).toBe('Shop');
   });
 
   it('writes the title and the head to the document in the bundle of a browser, which leaves the page of the server out', async () => {

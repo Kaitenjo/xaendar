@@ -149,6 +149,12 @@ describe('Router on the server', () => {
     await render('/users/7', { features: [withHead(head)] });
     expect(seen).toEqual(['https://shop.example https://shop.example/shop/users/7', 'https://www.shop.example https://www.shop.example/users/7', 'http://localhost http://localhost/users/7']);
 
+    // null, which data typed as a text may hold, leaves the language and the direction the page has too
+    const missing = null as unknown as 'ltr';
+    const { page: untold } = await render('/', { features: [withHead(() => ({ lang: missing, dir: missing }))] });
+    expect(untold).not.toHaveProperty('lang');
+    expect(untold).not.toHaveProperty('dir');
+
     const { page: partial } = await render('/', { features: [withHead(() => ({}))] });
     expect(partial).not.toHaveProperty('lang');
     expect(partial).not.toHaveProperty('dir');

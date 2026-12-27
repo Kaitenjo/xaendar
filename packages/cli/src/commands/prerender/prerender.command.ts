@@ -168,7 +168,7 @@ type PrerenderSite = {
  *
  * Exits the process with code `1`, writing no page, when the project does not render on the server, its `index.html`
  * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files (`/index.html`,
- * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx, a redirect
+ * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx or throws, a redirect
  * `_redirects` cannot hold is met, or a route names a file the command writes.
  *
  * @param only - The language to prerender, the tag the user gave to `--locale`, every one by default.
@@ -316,7 +316,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
       const file = siteFiles[i][j];
       // What the server of the application is asked for: below its base, the one of the language too
       const url = `${bases[i]}${route}`;
-      const page = await renderUrl(url, options);
+      const page = await orExit(route, renderUrl(url, options));
       const status = page.status ?? 200;
       if (status >= 500) {
         console.error(`✖  The route ${route} answers ${status}: fix the error of its page.`);
@@ -347,7 +347,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
         listedPages.push(url);
       }
 
-      await writePage(file, templates[i], page, ssr.csp);
+      await orExit(route, writePage(file, templates[i], page, ssr.csp));
       console.log(`✔  ${route} → ${file}`);
       if (isRedirectPage(page) || status < 200 || status >= 300) {
         manifest.hidden.push(toManifestPath(clientDir, file));
@@ -377,13 +377,14 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
     for (const pattern of notFound) {
       const path = toSameOriginPath(pattern || '/').replace(/\/$/, '');
       const file = resolve(folder, `.${toFilePath(path || '/')}`, '404.html');
-      const page = await renderUrl(`${bases[i]}${path}${NOT_FOUND_PATH}`, options);
+      const route = `${path}${NOT_FOUND_PATH}`;
+      const page = await orExit(route, renderUrl(`${bases[i]}${route}`, options));
       if (page.status === 404) {
-        await writePage(file, templates[i], page, ssr.csp);
+        await orExit(route, writePage(file, templates[i], page, ssr.csp));
         manifest.hidden.push(toManifestPath(clientDir, file));
         console.log(`✔  ${path}/404 → ${file}`);
       } else {
-        console.warn(`⚠  ${path}${NOT_FOUND_PATH} answers ${page.status ?? 200}, not 404: another route than ** matches it, so ${path || '/'} gets no 404.html.`);
+        console.warn(`⚠  ${route} answers ${page.status ?? 200}, not 404: another route than ** matches it, so ${path || '/'} gets no 404.html.`);
       }
     }
   }
@@ -510,6 +511,22 @@ function toPrerenderedPage(route: string, file: string, page: RenderedPage): Pre
  */
 function toManifestPath(clientDir: string, file: string): string {
   return relative(clientDir, file).split(sep).join('/');
+}
+
+/**
+ * Waits for the page of a route, rendered or written. Exits the process with code `1` when it fails, naming the route, which the
+ * error alone does not tell.
+ *
+ * @template Result - What the work gives.
+ * @param route - The route.
+ * @param work - What is done for its page.
+ * @returns A promise resolving to what the work gives.
+ */
+async function orExit<Result>(route: string, work: Promise<Result>): Promise<Result> {
+  return work.catch((error: unknown) => {
+    console.error(`✖  The page of the route ${route} cannot be written: fix its error, below.`, error);
+    process.exit(1);
+  });
 }
 
 /**

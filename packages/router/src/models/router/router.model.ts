@@ -1093,7 +1093,8 @@ export class Router {
       for (let i = shown.length - 1; i >= 0; i--) {
         const given = shown[i].route.title;
         if (given !== undefined) {
-          return typeof given === 'string' ? given : given({ params: params.get(), query: query.get(), preloaded: preloaded.get() });
+          // A function reading data may give null all the same: no title
+          return typeof given === 'string' ? given : given({ params: params.get(), query: query.get(), preloaded: preloaded.get() }) ?? undefined;
         }
       }
 

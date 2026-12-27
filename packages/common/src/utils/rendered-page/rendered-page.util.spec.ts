@@ -190,6 +190,18 @@ describe('fillPageTemplate() head', () => {
       .toBe('<html><head><meta name="description" content="New"><body><meta name="description" content="Body">');
   });
 
+  it('leaves out what data hold as null, with the link or the meta it is the value of', () => {
+    const missing = null as unknown as string;
+    expect(fillPageTemplate(head, OUTLET, {
+      html: '',
+      title: missing,
+      lang: missing,
+      dir: missing,
+      links: [{ rel: 'canonical', href: missing }, { rel: 'icon', href: '/icon.svg', type: missing, hreflang: missing }],
+      meta: [{ name: 'description', content: missing }, { name: missing, property: 'og:title', content: 'New' }]
+    })).toBe(head.replace('/favicon.ico', '/icon.svg').replace('property="og:title" content="Old"', 'property="og:title" content="New"').replace(OUTLET, ''));
+  });
+
   it('writes nothing for empty links and metas', () => {
     expect(fillPageTemplate(head, OUTLET, { html: '', links: [], meta: [] })).toBe(head.replace(OUTLET, ''));
   });
@@ -227,6 +239,12 @@ describe('streamPageTemplate()', () => {
   it('writes a page without parts at once, as fillPageTemplate does', async () => {
     const template = '<title>x</title><script type="module" src="/main.js"></script><body><!--xd-ssr--></body>';
     expect(await readAll(streamPageTemplate(template, '<!--xd-ssr-->', { html: 'é', title: 'Page' }))).toEqual([fillPageTemplate(template, '<!--xd-ssr-->', { html: 'é', title: 'Page' })]);
+  });
+
+  it('throws for a page it cannot write, leaving its parts to the caller', () => {
+    const failing = { ...page(['<i></i>']), jsonLd: [1n] };
+    expect(() => streamPageTemplate(`<html><body>${OUTLET}</body></html>`, OUTLET, failing)).toThrow(TypeError);
+    expect(failing.stream!.locked).toBe(false);
   });
 
   it('sends the document up to the end of its body, each part, then its end', async () => {

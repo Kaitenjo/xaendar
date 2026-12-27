@@ -39,11 +39,12 @@ function headed(Base: typeof Router): typeof Router {
 
       const { lang, dir, links, meta, jsonLd } = head;
       if (SERVER && this._server) {
-        if (lang !== undefined) {
+        // The page already has the ones of its locale, which a null read from data leaves
+        if (lang != null) {
           this._server.lang = lang;
         }
 
-        if (dir !== undefined) {
+        if (dir != null) {
           this._server.dir = dir;
         }
 
@@ -62,11 +63,11 @@ function headed(Base: typeof Router): typeof Router {
         return;
       }
 
-      if (lang !== undefined && document.documentElement.lang !== lang) {
+      if (lang != null && document.documentElement.lang !== lang) {
         document.documentElement.lang = lang;
       }
 
-      if (dir !== undefined && document.documentElement.dir !== dir) {
+      if (dir != null && document.documentElement.dir !== dir) {
         document.documentElement.dir = dir;
       }
 
@@ -78,13 +79,13 @@ function headed(Base: typeof Router): typeof Router {
 
         // The element holds what the page gives and nothing else, as the server writes it: no type, sizes nor media left
         for (const { name } of Array.from(element.attributes)) {
-          if (!attributes.some(([given, value]) => given === name && value !== undefined)) {
+          if (!attributes.some(([given, value]) => given === name && value != null)) {
             element.removeAttribute(name);
           }
         }
 
         for (const [name, value] of attributes) {
-          if (value !== undefined && element.getAttribute(name) !== value) {
+          if (value != null && element.getAttribute(name) !== value) {
             element.setAttribute(name, value);
           }
         }
@@ -101,12 +102,19 @@ function headed(Base: typeof Router): typeof Router {
         written.add(element);
       };
 
+      // A link without `href`, a meta without `content`: data holding `null` all the same, left out as the server does
       for (const link of links ?? []) {
-        claim('link', linkKey(link.rel, link.hreflang ?? null, link.href), linkKeyOf, LINK_ATTRIBUTES.map(name => [name, link[name]]));
+        if (link.href != null) {
+          claim('link', linkKey(link.rel, link.hreflang ?? null, link.href), linkKeyOf, LINK_ATTRIBUTES.map(name => [name, link[name]]));
+        }
       }
 
       for (const { name, property, content } of meta ?? []) {
-        const attributes: [string, string | undefined][] = name === undefined ? [['property', property ?? '']] : [['name', name]];
+        if (content == null) {
+          continue;
+        }
+
+        const attributes: [string, string | undefined][] = name == null ? [['property', property ?? '']] : [['name', name]];
         // A meta of the page has a name or a property, `''` when it gives neither
         claim('meta', metaKey(name ?? null, property ?? '')!, metaKeyOf, [...attributes, ['content', content]]);
       }

@@ -96,7 +96,9 @@ export type PageMeta = {
 /**
  * A page a server renders: its HTML, with the status of the response, the URL it redirects to, its title, its language
  * and the links and metas of its head, all optional but the HTML. `render(url)` of the server entry of an application
- * gives it, or its HTML alone, as a string.
+ * gives it, or its HTML alone, as a string. What its head holds may come from data the types say nothing of: a `null`
+ * there is as leaving the title, the language or the attribute out, and the link without `href` or the meta without
+ * `content` with it.
  */
 export type RenderedPage = {
   /**
@@ -252,11 +254,11 @@ export function isRedirectPage<Page extends Pick<RenderedPage, 'location' | 'sta
  */
 export function fillPageTemplate(template: string, outlet: string, page: RenderedPage): string {
   let document = template;
-  if (page.title !== undefined) {
+  if (page.title != null) {
     document = writeTitle(document, `<title>${escapeText(page.title)}</title>`);
   }
 
-  if (page.lang !== undefined || page.dir !== undefined || page.links?.length || page.meta?.length || page.jsonLd) {
+  if (page.lang != null || page.dir != null || page.links?.length || page.meta?.length || page.jsonLd) {
     document = writeHead(document, page);
   }
 
@@ -317,9 +319,11 @@ export function streamPageTemplate(template: string, outlet: string, page: Rende
   const { document, scripts } = takeModuleScripts(template);
   const bodyEnd = document.toLowerCase().lastIndexOf('</body');
   const end = bodyEnd === -1 ? document.length : bodyEnd;
+  // Before the parts are locked by their reader: a page that cannot be written leaves them to the server, to cancel
+  const start = `${fillPageTemplate(document.slice(0, end), outlet, page)}${scripts}`;
   const reader = stream.getReader();
   return new ReadableStream({
-    start: controller => controller.enqueue(encoder.encode(`${fillPageTemplate(document.slice(0, end), outlet, page)}${scripts}`)),
+    start: controller => controller.enqueue(encoder.encode(start)),
     pull: async controller => {
       const { done, value } = await reader.read();
       controller.enqueue(encoder.encode(done ? document.slice(end) : value));
@@ -374,7 +378,7 @@ function writeHead(template: string, page: RenderedPage): string {
   const html = head.find(element => element.name === 'html');
   for (const name of ['lang', 'dir'] as const) {
     const value = page[name];
-    if (value !== undefined && html) {
+    if (value != null && html) {
       const attribute = `${name}="${escapeAttribute(value)}"`;
       const current = html.attributes.get(name);
       edits.push(current ? { start: current.start, end: current.end, text: attribute } : { start: html.start + '<html'.length, end: html.start + '<html'.length, text: ` ${attribute}` });
@@ -395,14 +399,22 @@ function writeHead(template: string, page: RenderedPage): string {
   };
 
   for (const link of page.links ?? []) {
-    const tag = `<link${LINK_ATTRIBUTES.map(name => link[name] === undefined ? '' : ` ${name}="${escapeAttribute(link[name])}"`).join('')}>`;
+    if (link.href == null) {
+      continue;
+    }
+
+    const tag = `<link${LINK_ATTRIBUTES.map(name => link[name] == null ? '' : ` ${name}="${escapeAttribute(link[name])}"`).join('')}>`;
     write(`link ${linkKey(link.rel, link.hreflang, link.href)}`, tag, element => element.name === 'link' && element.attributes.has('rel')
       ? `link ${linkKey(element.attributes.get('rel')!.value, element.attributes.get('hreflang')?.value, element.attributes.get('href')?.value)}`
       : undefined);
   }
 
   for (const meta of page.meta ?? []) {
-    const named = meta.name === undefined ? `property="${escapeAttribute(meta.property ?? '')}"` : `name="${escapeAttribute(meta.name)}"`;
+    if (meta.content == null) {
+      continue;
+    }
+
+    const named = meta.name == null ? `property="${escapeAttribute(meta.property ?? '')}"` : `name="${escapeAttribute(meta.name)}"`;
     // A meta of the page has a name or a property, `''` when it gives neither
     write(metaKey(meta.name, meta.property ?? '')!, `<meta ${named} content="${escapeAttribute(meta.content)}">`, element => element.name === 'meta'
       ? metaKey(element.attributes.get('name')?.value, element.attributes.get('property')?.value)
@@ -536,7 +548,7 @@ function linkKey(rel: string, hreflang: string | undefined, href: string | undef
  * @returns The key, `undefined` for a meta with neither (a `charset`, an `http-equiv`).
  */
 function metaKey(name: string | undefined, property: string | undefined): string | undefined {
-  if (name !== undefined) {
+  if (name != null) {
     return `meta name ${name.trim().toLowerCase()}`;
   }
 

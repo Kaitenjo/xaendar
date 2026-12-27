@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createServer, type IncomingHttpHeaders, type IncomingMessage, request as sendRequest, type Server, type ServerResponse } from 'node:http';
+import { createServer, type IncomingHttpHeaders, type IncomingMessage, request as sendRequest, type Server, type ServerOptions, type ServerResponse } from 'node:http';
 import { type AddressInfo, connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -113,10 +113,11 @@ async function writeFiles(files: Readonly<Record<string, string>>): Promise<stri
  * Listens on a free port with a handler.
  *
  * @param handler - The handler.
+ * @param options - The options of the server.
  * @returns A promise resolving to the port.
  */
-async function listen(handler: RequestHandler): Promise<number> {
-  const server = createServer(handler);
+async function listen(handler: RequestHandler, options: ServerOptions = {}): Promise<number> {
+  const server = createServer(options, handler);
   servers.push(server);
   await new Promise<void>(resolve => server.listen(0, resolve));
   return (server.address() as AddressInfo).port;
@@ -244,11 +245,24 @@ describe('createRequestHandler()', () => {
       expect(console.error).toHaveBeenCalledTimes(3);
     });
 
-    it('closes the connection of a page refused once its headers are sent', async () => {
-      render.mockResolvedValue({ html: '', stream: {} as ReadableStream<string> });
+    it('answers the root component with a 500 when the document of a page cannot be written, whole or in parts', async () => {
+      render.mockImplementation(async url => ({ html: '<p></p>', headers: { 'X-A': 'b' }, jsonLd: [{ price: 10n }], ...(url === '/parts' && { stream: streamOf('<i>1</i>') }) }));
       const ask = await start(SINGLE_BUILD);
 
-      await expect(ask('/')).rejects.toThrow();
+      for (const url of ['/whole', '/parts']) {
+        const answer = await ask(url);
+        expect(answer, url).toMatchObject({ status: 500, body: '<html><body><app-root></app-root></body></html>' });
+        expect(answer.headers).not.toHaveProperty('x-a');
+      }
+
+      expect(console.error).toHaveBeenCalledTimes(2);
+    });
+
+    it('closes the connection of a page whose body the server refuses once its headers are sent', async () => {
+      render.mockResolvedValue({ html: '', status: 204 });
+      const port = await listen(await createRequestHandler({ dist: await writeFiles(SINGLE_BUILD), fallback: '' }), { rejectNonStandardBodyWrites: true });
+
+      await expect(fetch(`http://localhost:${port}/`)).rejects.toThrow();
       expect(console.error).toHaveBeenCalledOnce();
     });
 
