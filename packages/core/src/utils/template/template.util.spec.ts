@@ -14,7 +14,8 @@ await vi.hoisted(async () => {
 
 const { _read, _scope, forEachChild, clear, mountNode, refresh, update } = await import('../context/context.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
-const { _parameter, _renderTemplate, _templateRef } = await import('./template.util');
+const { _parameter, _renderTemplate, _runRender, _templateRef } = await import('./template.util');
+const { _for } = await import('../for/for.util');
 const { _runLet } = await import('../let/let.util');
 const { _bindEffect } = await import('../../signals/binding/binding');
 const { effect, signal } = await import('@xaendar/reactivity');
@@ -82,7 +83,7 @@ function createRow(declarationContext: _Context, item: unknown): _Context {
 function createTemplate() {
   const instances = new Array<_Context>();
   const texts = new Array<string>();
-  const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Comment | null, params: readonly unknown[]) => {
+  const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Node | null, params: readonly unknown[]) => {
     const context = _scope(parentContext, ROW_LAYOUT);
     context[HEADER] = params[0];
     context[HEADER + 1] = params[1];
@@ -108,7 +109,7 @@ function createDefaultedTemplate(value: (scope: _Context) => string) {
   const site: LetBinding = { value: vi.fn(value), variable: HEADER, id: LABEL, update: _runLet, effect: 0 };
   const layout: _ScopeLayout = { size: HEADER + 4, nodes: HEADER + 2, bindings: HEADER + 3, sites: [site], variables: ['label', 'count'] };
   const instances = new Array<_Context>();
-  const render = (parentNode: Element, parentContext: _Context, referenceNode: Comment | null, params: readonly unknown[]) => {
+  const render = (parentNode: Element, parentContext: _Context, referenceNode: Node | null, params: readonly unknown[]) => {
     const context = _scope(parentContext, layout);
     instances.push(context);
     _parameter(context, params, site);
@@ -186,6 +187,49 @@ describe('_renderTemplate', () => {
     expect(parent.innerHTML).toBe('<!--anchor-->');
   });
 
+  it.each([
+    ['calling it by name', (template: _Template) => ({ template, depth: 1 })],
+    ['of an expression', (template: _Template) => ({ ref: (scope: _Context) => _templateRef(scope, 1, template) })]
+  ])('renders the row of a @for before the first node of the next one, an element or a text: a @render %s', async (_case, called) => {
+    const render = (parentNode: Element, parentContext: _Context, referenceNode: Node | null, [label]: readonly unknown[]) => {
+      const context = _scope(parentContext, ROW_LAYOUT);
+      const node = label === 'b' ? document.createTextNode('b') : document.createElement('i');
+      node.textContent = String(label);
+      mountNode(node, parentNode, context, referenceNode, HEADER + 2);
+      return context;
+    };
+    const items = signal(['b', 'd']);
+    const list = document.createElement('ul');
+    const context = _scope(null, { size: HEADER + 4, nodes: HEADER, containers: HEADER + 1 });
+    _for(list, context, null, {
+      items: () => items(),
+      track: (_scope, item) => item as string,
+      block: (parentNode, parentContext, values, index, referenceNode) => {
+        const row = _scope(parentContext, HOLDER);
+        _renderTemplate(parentNode, row, referenceNode, { ...called({ render, parameters: [LABEL] }), args: () => [values[index]] });
+        return row;
+      },
+      slot: HEADER
+    });
+
+    items.set(['a', 'b', 'c', 'd', 'e']);
+    await flush();
+
+    expect(list.innerHTML).toBe('<i>a</i>b<i>c</i><i>d</i><i>e</i><!--for-->');
+  });
+
+  it('holds no node of the next row once the instance is rendered', () => {
+    const { template } = createTemplate();
+    const parent = document.createElement('ul');
+    const next = parent.appendChild(document.createElement('li'));
+    const context = _scope(null, HOLDER);
+
+    _renderTemplate(parent, context, next, { template, args: () => ['a', 1] });
+
+    expect(parent.innerHTML).toBe('<span>a 1</span><li></li>');
+    expect(context).not.toContain(next);
+  });
+
   it('passes over the separator the server wrote before the instance, once', () => {
     const { template } = createTemplate();
     const separator = vi.spyOn(CREATE_NODES, 'separator');
@@ -215,7 +259,7 @@ describe('_renderTemplate', () => {
     const label = signal('a');
     const index = signal(0);
     const span = document.createElement('span');
-    const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Comment | null, params: readonly unknown[]) => {
+    const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Node | null, params: readonly unknown[]) => {
       const context = _scope(parentContext, { size: HEADER + 2, nodes: HEADER + 1, variables: ['label'] });
       context[HEADER] = params[0];
       mountNode(span, parentNode, context, referenceNode, HEADER + 1);
@@ -408,7 +452,7 @@ describe('_renderTemplate of a template with a default value', () => {
   it('computes again the default value reading a parameter before it while it runs, never once the argument gives a value', () => {
     const site: LetBinding = { value: scope => `count ${String(scope[HEADER])}`, variable: HEADER + 1, id: LABEL, reads: [COUNT], update: _runLet, effect: 0 };
     const layout: _ScopeLayout = { size: HEADER + 3, nodes: HEADER + 2, bindings: HEADER + 2, sites: [site], variables: ['count', 'label'] };
-    const render = (_parentNode: Element, parentContext: _Context, _referenceNode: Comment | null, params: readonly unknown[]) => {
+    const render = (_parentNode: Element, parentContext: _Context, _referenceNode: Node | null, params: readonly unknown[]) => {
       const context = _scope(parentContext, layout);
       context[HEADER] = params[0];
       _parameter(context, params, site);
@@ -455,7 +499,7 @@ describe('_renderTemplate of a template with a default value', () => {
       effect: 0
     };
     const layout: _ScopeLayout = { size: HEADER + 4, nodes: HEADER + 2, bindings: HEADER + 3, sites: [site], variables: ['count', 'label'] };
-    const render = (parentNode: Element, parentContext: _Context, referenceNode: Comment | null, params: readonly unknown[]) => {
+    const render = (parentNode: Element, parentContext: _Context, referenceNode: Node | null, params: readonly unknown[]) => {
       const context = _scope(parentContext, layout);
       context[HEADER] = params[0];
       _parameter(context, params, site);
@@ -591,7 +635,7 @@ describe('_renderTemplate of an expression giving the template', () => {
     const tick = signal(0);
     let runs = 0;
     const broken: _Template = {
-      render: (parentNode: Element, parentContext: _Context, referenceNode: Comment | null) => {
+      render: (parentNode: Element, parentContext: _Context, referenceNode: Node | null) => {
         const context = _scope(parentContext, { size: HEADER + 1, nodes: HEADER });
         mountNode(document.createElement('i'), parentNode, context, referenceNode, HEADER);
         _bindEffect(context, () => {
@@ -626,7 +670,7 @@ describe('_renderTemplate of an expression giving the template', () => {
   });
 
   it('clears an instance whose first render throws halfway, then throws its error', () => {
-    const render = (parentNode: Element, parentContext: _Context, referenceNode: Comment | null) => {
+    const render = (parentNode: Element, parentContext: _Context, referenceNode: Node | null) => {
       const context = _scope(parentContext, { size: HEADER + 1, nodes: HEADER });
       mountNode(document.createElement('i'), parentNode, context, referenceNode, HEADER);
       throw new Error('broken');
@@ -644,7 +688,7 @@ describe('_renderTemplate of an expression giving the template', () => {
     // item of the @for around its declaration
     const declarationContext = _scope(null, layoutOf('item'));
     declarationContext[HEADER] = 'a';
-    const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Comment | null) => {
+    const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Node | null) => {
       const context = _scope(parentContext, { size: HEADER + 1, nodes: HEADER });
       const span = document.createElement('span');
       mountNode(span, parentNode, context, referenceNode, HEADER);
@@ -685,7 +729,7 @@ describe('_renderTemplate of an expression giving the template', () => {
     const declarationContext = _scope(null, { ...layoutOf('item'), size: HEADER + 1 + CONTAINER_SLOTS, containers: HEADER + 1 });
     declarationContext[HEADER] = 'a';
     const texts = new Array<string>();
-    const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Comment | null) => {
+    const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Node | null) => {
       const context = _scope(parentContext, { size: HEADER + 1, nodes: HEADER });
       const span = document.createElement('span');
       mountNode(span, parentNode, context, referenceNode, HEADER);
@@ -739,5 +783,22 @@ describe('_renderTemplate of an expression giving the template', () => {
     current.set(null);
     await flush();
     expect(parent.innerHTML).toBe('<!--anchor-->');
+  });
+
+  it.each(['anchor', null])('renders another template in its place when a refresh of its scope gives it: before the anchor, or at the end of the element (%s)', anchorText => {
+    const declarationContext = _scope(null, HOLDER);
+    const templates = [createTemplate().template, createTemplate().template];
+    let shown = 0;
+    // The binding in a slot of the scope, as the compiler writes it, which a refresh runs again without its target
+    const config: RenderTemplateConfig = { ref: () => _templateRef(declarationContext, 0, templates[shown]), args: () => [shown, 1], reads: [0], effect: 0, update: _runRender };
+    const scope = _scope(null, { size: HEADER + 4, nodes: HEADER, sites: [config], bindings: HEADER, containers: HEADER + 1 });
+    const parent = document.createElement('div');
+    const anchor = anchorText ? parent.appendChild(document.createComment(anchorText)) : null;
+    _renderTemplate(parent, scope, anchor, config);
+
+    shown = 1;
+    refresh(scope, [0]);
+
+    expect(parent.innerHTML).toBe(`<span>1 1</span>${anchorText ? '<!--anchor-->' : ''}`);
   });
 });

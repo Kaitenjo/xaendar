@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A row of a `@for` made of a `@render`, as `@for (item of items(); track item.id) { @render row(item) }`, is rendered in its place when it is added before another one, instead of inside the first element of the next row; when that row starts with a text, the list no longer disappears.",
+  "it": "Una riga di un `@for` fatta di un `@render`, come `@for (item of items(); track item.id) { @render row(item) }`, viene renderizzata al suo posto quando è aggiunta prima di un'altra, invece che dentro il primo elemento della riga seguente; quando quella riga inizia con un testo, la lista non sparisce più."
+}

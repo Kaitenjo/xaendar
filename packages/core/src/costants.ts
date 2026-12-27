@@ -282,7 +282,9 @@ export const BRANCH = 1;
 export const KEYS = 1;
 /**
  * The slot of a container telling where the block renders: its anchor, which the content is inserted before, or, for
- * the last block of its parent, which has none, the parent itself, which the content is appended to.
+ * the last block of its parent, which has none, the parent itself, which the content is appended to. A `@render`, which
+ * has no anchor, holds the node its instance goes before, of any kind, and `null` once it rendered the instance of a
+ * template called by name, rendered once.
  */
 export const POSITION = 2;
 /**

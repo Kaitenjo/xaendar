@@ -7,7 +7,7 @@ import type { _Context } from '../../types/context.type';
 import type { LetBinding } from '../../types/let-binding.type';
 import type { RenderTemplateConfig } from '../../types/render-template-config.type';
 import type { _Template } from '../../types/template.type';
-import { _declare, blockAnchor, blockParent, clear, containerSlot, endBlockRender, getNodeStrategy, holdInstance, refresh, startBlockRender, update } from '../context/context.util';
+import { _declare, blockParent, clear, containerSlot, endBlockRender, getNodeStrategy, holdInstance, refresh, startBlockRender, update } from '../context/context.util';
 import { _let } from '../let/let.util';
 
 /**
@@ -64,13 +64,14 @@ export function _parameter(context: _Context, params: readonly unknown[], bindin
  *
  * @param parentNode - The element the instance is rendered into.
  * @param parentContext - The context rendering the instance, which owns it and which the arguments read.
- * @param referenceNode - The node the instance is rendered before, `null` to append it to `parentNode`.
+ * @param referenceNode - The node the instance is rendered before, `null` to append it to `parentNode`: an anchor, or,
+ *   in a row of a `@for`, the first node of the next row, whatever it is.
  * @param config - The `@render`, a constant of the module of the template.
  */
-export function _renderTemplate(parentNode: Element, parentContext: _Context, referenceNode: Comment | null, config: RenderTemplateConfig): void {
+export function _renderTemplate(parentNode: Element, parentContext: _Context, referenceNode: Node | null, config: RenderTemplateConfig): void {
   // The instance renders before the node, or at the end of the element when there is none
   parentContext[containerSlot(parentContext, config.container) + POSITION] = referenceNode ?? parentNode;
-  _bindSite(parentContext, config, undefined, _runRender);
+  _bindSite(parentContext, config, parentNode, _runRender);
 }
 
 /**
@@ -82,10 +83,11 @@ export function _renderTemplate(parentNode: Element, parentContext: _Context, re
  * the container of the `@render` (see `CONTAINER_SLOTS`).
  *
  * @param context - The context rendering the instance.
- * @param _target - Unused: the `@render` keeps its state in its container.
+ * @param parentNode - The element the instance is rendered into, given to the first run and to the ones of a signal;
+ *   `undefined` in a refresh of the scope, which reads it from the container.
  * @param config - The `@render`.
  */
-export function _runRender(context: _Context, _target: unknown, config: RenderTemplateConfig): void {
+export function _runRender(context: _Context, parentNode: Element | undefined, config: RenderTemplateConfig): void {
   const { args, ref } = config;
   const component = context[COMPONENT];
   const container = containerSlot(context, config.container);
@@ -98,13 +100,19 @@ export function _runRender(context: _Context, _target: unknown, config: RenderTe
     const instance = context[container + CONTENT] as _Context | null | undefined;
     // The first run passes over the `<!---->` the server wrote before the instance, if any, even when it renders none
     if (instance === undefined) {
-      getNodeStrategy(context).separator(blockParent(context[container + POSITION] as Node) as Element, !!config.separated);
+      getNodeStrategy(context).separator(parentNode!, !!config.separated);
     }
 
     if (bound === undefined) {
-      instance ? updateInstance(instance, config.template!.parameters, values) : renderInstance(context, container, config.template!, findDeclaringScope(context, config.depth), values);
+      if (instance) {
+        updateInstance(instance, config.template!.parameters, values);
+      } else {
+        renderInstance(context, container, parentNode, config.template!, findDeclaringScope(context, config.depth), values);
+        // Rendered once: the container does not hold the node after it, which may be of another row of a @for
+        context[container + POSITION] = null;
+      }
     } else if (bound !== context[container + BRANCH]) {
-      replaceInstance(context, container, bound, values, instance);
+      replaceInstance(context, container, parentNode, bound, values, instance);
     } else if (instance) {
       // An instance is there only for a template
       updateInstance(instance, bound!.template.parameters, values);
@@ -162,11 +170,12 @@ function findDeclaringScope(context: _Context, depth: number | undefined): _Cont
  *
  * @param context - The context rendering the instance.
  * @param container - The first slot of the container of the `@render`.
+ * @param parentNode - The element the instance is rendered into, `undefined` to read it from the container.
  * @param bound - The template, `null` to render none.
  * @param values - The values of the arguments.
  * @param instance - The instance rendered, if any.
  */
-function replaceInstance(context: _Context, container: number, bound: _BoundTemplate<_Template> | null, values: readonly unknown[], instance: _Context | null | undefined): void {
+function replaceInstance(context: _Context, container: number, parentNode: Element | undefined, bound: _BoundTemplate<_Template> | null, values: readonly unknown[], instance: _Context | null | undefined): void {
   if (instance) {
     clear(instance);
   }
@@ -174,7 +183,7 @@ function replaceInstance(context: _Context, container: number, bound: _BoundTemp
   context[container + BRANCH] = bound;
   context[container + CONTENT] = null;
   if (bound) {
-    const instance = renderInstance(context, container, bound.template, bound.context, values);
+    const instance = renderInstance(context, container, parentNode, bound.template, bound.context, values);
     // A refresh of the declaring scope reaches the instance through its containers only when it holds the rendering
     // one: a template given by another component (as content or as an input) is held by its declaring scope instead
     if (!isWithin(context, bound.context)) {
@@ -190,18 +199,20 @@ function replaceInstance(context: _Context, container: number, bound: _BoundTemp
  *
  * @param context - The context rendering the instance.
  * @param container - The first slot of the container of the `@render`.
+ * @param parentNode - The element the instance is rendered into, `undefined` to read it from the container.
  * @param template - The template.
  * @param owner - The scope declaring the template.
  * @param values - The values of the arguments.
  * @returns The context of the instance.
  * @throws The error of the render, once the instance is cleared.
  */
-function renderInstance(context: _Context, container: number, template: _Template, owner: _Context, values: readonly unknown[]): _Context {
+function renderInstance(context: _Context, container: number, parentNode: Element | undefined, template: _Template, owner: _Context, values: readonly unknown[]): _Context {
   const position = context[container + POSITION] as Node;
+  const parent = parentNode ?? blockParent(position) as Element;
   const outer = startBlockRender();
   let instance: _Context;
   try {
-    instance = template.render(blockParent(position) as Element, owner, blockAnchor(position), values, getNodeStrategy(context));
+    instance = template.render(parent, owner, position === parent ? null : position, values, getNodeStrategy(context));
   } catch (error) {
     endBlockRender(outer, true);
     throw error;
