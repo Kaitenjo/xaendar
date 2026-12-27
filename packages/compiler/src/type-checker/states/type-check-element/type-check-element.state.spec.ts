@@ -3,6 +3,7 @@ import { Lexer } from '../../../lexer/lexer/lexer';
 import { Parser } from '../../../parser/parser/parser';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import { ElementNode } from '../../../parser/types/nodes/element-node.type';
+import { checkWith } from '../../../testing/utils/check-with/check-with.utils';
 import { ComponentMetadata } from '../../../types/component-metadata.type';
 import { DirectiveMetadata } from '../../../types/directive-metadata.type';
 import { ComponentPropertyMetadata } from '../../models/component-property-metadata/component-property-metadata.model';
@@ -1539,14 +1540,14 @@ describe('typeCheckElement generic directives', () => {
     metadata.properties.set('other', new ComponentPropertyMetadata('other', `ReturnType<${owner}<T, U>['other']>`));
     const lines = text(run('<div @@myDirective(items="{names}" other="{count}")></div>', metadata));
 
-    expect(lines).toContain(`  function __probe<P0, P1>(value0: ${owner}<P0, P1>['items'], value1: ${owner}<P0, P1>['other']): [P0, P1] { return null!; }`);
-    expect(lines).toContain('  const __probed = __probe(() => (root.names), () => (root.count));');
+    expect(lines).toContain(`  function __probe<P0, P1>(value0: ReturnType<${owner}<P0, P1>['items']>, value1: ReturnType<${owner}<P0, P1>['other']>): [P0, P1] { return null!; }`);
+    expect(lines).toContain('  const __probed = __probe((root.names), (root.count));');
   });
 
   it('infers from a literal value as a string', () => {
     const literal = text(run('<div @@myDirective(items="abc")></div>', genericDirective()));
 
-    expect(literal).toContain('  const __probed = __probe((): string => \'\');');
+    expect(literal).toContain('  const __probed = __probe(\'\' as string);');
   });
 
   it('infers from every property bound, and leaves the type parameters without a value to their default type', () => {
@@ -1616,9 +1617,9 @@ describe('typeCheckElement generic components', () => {
     expect(text(run('<my-el items="{names}" (picked)="onPick($event)"></my-el>', genericComponent()))).toEqual([
       '{',
       '  // @ts-ignore',
-      `  function __probe<P0, P1>(value0: ${owner}<P0, P1>['items']): [P0, P1] { return null!; }`,
+      `  function __probe<P0, P1>(value0: ReturnType<${owner}<P0, P1>['items']>): [P0, P1] { return null!; }`,
       '  // @ts-ignore',
-      '  const __probed = __probe(() => (root.names));',
+      '  const __probed = __probe((root.names));',
       '  type __Probed = typeof __probed;',
       `  type __Instance = ${owner}<unknown extends __Probed[0] ? any : __Probed[0], unknown extends __Probed[1] ? any : __Probed[1]>;`,
       '  {',
@@ -1638,17 +1639,80 @@ describe('typeCheckElement generic components', () => {
     expect(probe(genericComponent())).toEqual([
       '{',
       '  // @ts-ignore',
-      `  function __probe<P0, P1>(value0: ${owner}<P0, P1>['items']): [P0, P1] { return null!; }`,
+      `  function __probe<P0, P1>(value0: ReturnType<${owner}<P0, P1>['items']>): [P0, P1] { return null!; }`,
       '  // @ts-ignore',
-      '  const __probed = __probe((): string => \'\');'
+      '  const __probed = __probe(\'\' as string);'
     ]);
     expect(probe(genericComponent([['T', false, true], ['U']]))).toEqual([
       '{',
       '  // @ts-ignore',
-      `  function __probe<const P0, P1>(value0: ${owner}<P0, P1>['items']): [P0, P1] { return null!; }`,
+      `  function __probe<const P0, P1>(value0: ReturnType<${owner}<P0, P1>['items']>): [P0, P1] { return null!; }`,
       '  // @ts-ignore',
-      '  const __probed = __probe(() => (\'a\\\'b\'));'
+      '  const __probed = __probe(\'a\\\'b\');'
     ]);
+  });
+
+  it('infers the type parameters from the values bound in the branches of conditional bindings, chosen as they are', () => {
+    const probed = (bindings: string, component: ComponentMetadata) => text(run(`<my-el ${bindings}></my-el>`, component)).find(entry => entry.includes('const __probed'));
+
+    expect(probed('@if (a) { (picked)="onPick($event)" @switch (c) { @case (1) { items="{ b }" title="{ d }" } } } @else { items="y" }', genericComponent())).toBe('  const __probed = __probe((() => { if (root.a) { switch (root.c) { case 1: return (root.b); break; } } else { return \'\' as string; } throw 0; })());');
+    expect(probed('@if (a) { items="x" }', genericComponent([['T', false, true], ['U']]))).toBe('  const __probed = __probe((() => { if (root.a) { return \'x\'; } throw 0; })());');
+    expect(probed('@if (a) { title="{ b }" }', genericComponent())).toBeUndefined();
+  });
+
+  describe('type-checked', () => {
+    const files = {
+      'list.ts': `import { Directive, Event, Property, Query, WebComponent, CustomElement, BaseDirective, type InputSignal, type Output } from '@xaendar/core';
+type TemplateRef<Params extends unknown[]> = { readonly params: Params };
+@WebComponent({ selector: 'my-list', templateUrl: './list.html' })
+export class List<Item extends { id: number }> extends CustomElement {
+  @Property([]) public accessor items!: InputSignal<readonly Item[]>;
+  @Property() public accessor selected!: InputSignal<Item>;
+  @Event() public accessor picked!: Output<Item>;
+}
+@Directive({ selector: 'list' })
+export class ListDirective<Item extends { id: number }> extends BaseDirective {
+  @Property([]) public accessor items!: InputSignal<readonly Item[]>;
+  @Event() public accessor picked!: Output<Item>;
+}`
+    };
+    const members = `
+      users!: import('@xaendar/core').InputSignal<{ id: number, name: string }[] | null>;
+      order!: import('@xaendar/core').InputSignal<{ user: { id: number, name: string } | null } | null>;
+      names: string[] = [];
+      mode!: 'users' | 'none';
+      onName!: (name: string) => void;
+    `;
+    const check = async (template: string) => {
+      const source = `@import { List, ListDirective } from './list';\n${template}`;
+      return (await checkWith([], source, { files, members })).diagnostics.map(({ message, span }) => [message.split('\n')[0], span && source.slice(span.start, span.end)]);
+    };
+
+    it.each([
+      ['a value narrowed by its branch', '<my-list @if (users()) { items="{ users() }" } (picked)="onName($event.detail.name)"></my-list>'],
+      ['a member narrowed by its branch', '<my-list @if (order()?.user) { selected="{ order().user }" } (picked)="onName($event.detail.name)"></my-list>'],
+      ['a value in a @switch', '<my-list @switch (mode) { @case (\'users\') { items="{ users() ?? [] }" } } (picked)="onName($event.detail.name)"></my-list>'],
+      ['a member narrowed by an @if around the element', '@if (order()?.user) { <my-list selected="{ order().user }" (picked)="onName($event.detail.name)"></my-list> }'],
+      ['a value given to a directive', '<p @@list(@if (users()) { items="{ users() }" } (picked)="onName($event.detail.name)")></p>']
+    ])('accepts %s, its type given to the rest of the element', async (_case, template) => {
+      expect(await check(template)).toEqual([]);
+    });
+
+    it.each([
+      ['a value', '<my-list items="{ // rows\n users()!\n .concat(nope) }"></my-list>'],
+      ['a value in a branch', '<my-list @if (mode) { items="{ // rows\n users()!\n .concat(nope) }" }></my-list>'],
+      ['the condition of a branch', '<my-list @if (mode // of the list\n && nope) { items="{ users()! }" }></my-list>']
+    ])('reports once an error in %s written on several lines', async (_case, template) => {
+      expect(await check(template)).toEqual([['Property \'nope\' does not exist on type \'Component\'.', 'nope']]);
+    });
+
+    it('reports a value that does not satisfy the constraint, and an event of another type, as bound directly', async () => {
+      for (const bind of [(value: string) => `items="{ ${value} }"`, (value: string) => `@if (${value}) { items="{ ${value} }" }`]) {
+        expect(await check(`<my-list ${bind('names')}></my-list>`)).toEqual([['Type \'string\' does not satisfy the constraint \'{ id: number; }\'.', 'my-list']]);
+        expect(await check(`<my-list ${bind('users()!')} (picked)="onName($event.detail)"></my-list>`)).toEqual([[expect.stringContaining('is not assignable to parameter of type \'string\''), '$event.detail']]);
+        expect(await check(`<p @@list(${bind('users()!')} (picked)="onName($event.detail)")></p>`)).toEqual([[expect.stringContaining('is not assignable to parameter of type \'string\''), '$event.detail']]);
+      }
+    });
   });
 
   it('gives the probe no static value bound to an @Attribute input, which the component converts', () => {
@@ -1662,13 +1726,13 @@ describe('typeCheckElement generic components', () => {
     expect(lines('<my-el page="3" items="{names}"></my-el>').slice(0, 5)).toEqual([
       '{',
       '  // @ts-ignore',
-      `  function __probe<const P0, P1>(value0: ${owner}<P0, P1>['items']): [P0, P1] { return null!; }`,
+      `  function __probe<const P0, P1>(value0: ReturnType<${owner}<P0, P1>['items']>): [P0, P1] { return null!; }`,
       '  // @ts-ignore',
-      '  const __probed = __probe(() => (root.names));'
+      '  const __probed = __probe((root.names));'
     ]);
     expect(lines('<my-el page="3"></my-el>').some(entry => entry.includes('__probe'))).toBe(false);
     // A value bound with an expression is no attribute: the component receives it as it is
-    expect(lines('<my-el page="{size}"></my-el>')).toContain('  const __probed = __probe(() => (root.size));');
+    expect(lines('<my-el page="{size}"></my-el>')).toContain('  const __probed = __probe((root.size));');
   });
 
   it('maps the instantiation of the class onto the tag name of the element, where a type that does not satisfy a constraint is reported', () => {
@@ -1727,9 +1791,9 @@ describe('typeCheckElement generic components', () => {
 
       expect(text(typeCheckElement(parse('<my-el #list items="{names}"></my-el>'), processNode, context))).toEqual([
         '// @ts-ignore',
-        `function __probe0<P0, P1>(value0: ${owner}<P0, P1>['items']): [P0, P1] { return null!; }`,
+        `function __probe0<P0, P1>(value0: ReturnType<${owner}<P0, P1>['items']>): [P0, P1] { return null!; }`,
         '// @ts-ignore',
-        'const __probed0 = __probe0(() => (root.names));',
+        'const __probed0 = __probe0((root.names));',
         'type __Probed0 = typeof __probed0;',
         `type __Instance0 = ${owner}<unknown extends __Probed0[0] ? any : __Probed0[0], unknown extends __Probed0[1] ? any : __Probed0[1]>;`,
         '{',

@@ -1,17 +1,13 @@
 import type { Expression } from 'typescript';
-import { ExpressionScanner } from '../../../models/expression-scanner/expression-scanner.model';
 import type { CastNode } from '../../../parser/types/nodes/cast-node.type';
 import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
 import type { LineMapping } from '../../types/line-mapping.type';
+import { blankComments } from '../single-line/single-line.utils';
 
 /**
  * The text opening the cast of an expression: a parenthesis around the cast, one around the expression.
  */
 const CAST_OPENING = '((';
-/**
- * The line breaks TypeScript counts, kept in a comment blanked out of a type.
- */
-const LINE_BREAK = /[\n\r\u2028\u2029]/;
 
 /**
  * Writes the cast of a resolved expression of the template, `((expression) as Type)`. The expression is parenthesized,
@@ -43,49 +39,5 @@ export function castExpression(expression: Expression, resolved: string, segment
   }
 
   segments.push({ columnStart: head.length, columnEnd: end, original: span });
-  return `${head}${blankComments(text)})`;
-}
-
-/**
- * Blanks out the comments of a type, keeping its line breaks, so that its length and its lines do not change.
- *
- * @param text - The text of the type.
- * @returns The text, its comments replaced with spaces.
- */
-function blankComments(text: string): string {
-  const scanner = new ExpressionScanner(true);
-  let blanked = '';
-  let start = 0;
-  let commentStart = -1;
-  for (let i = 0; i < text.length; i++) {
-    scanner.read(text, i);
-    if (commentStart === -1 && scanner.isComment) {
-      // The comment starts at the `/` before the character opening it
-      commentStart = i - 1;
-    } else if (commentStart !== -1 && !scanner.isComment) {
-      blanked = `${blanked}${text.slice(start, commentStart)}${blank(text.slice(commentStart, i + 1))}`;
-      start = i + 1;
-      commentStart = -1;
-    }
-  }
-
-  return commentStart === -1
-    ? `${blanked}${text.slice(start)}`
-    : `${blanked}${text.slice(start, commentStart)}${blank(text.slice(commentStart))}`;
-}
-
-/**
- * Replaces the characters of a comment with spaces, but for its line breaks.
- *
- * @param comment - The text of the comment.
- * @returns The blank text.
- */
-function blank(comment: string): string {
-  let blanked = '';
-  // By code unit, as TypeScript counts the columns: a character outside of the BMP is two spaces
-  for (let i = 0; i < comment.length; i++) {
-    blanked = `${blanked}${LINE_BREAK.test(comment[i]) ? comment[i] : ' '}`;
-  }
-
-  return blanked;
+  return `${head}${blankComments(text, true)})`;
 }

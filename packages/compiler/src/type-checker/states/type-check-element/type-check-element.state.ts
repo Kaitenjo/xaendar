@@ -42,6 +42,7 @@ import { mappedCaseValue, mappedExpression, mappedInterpolation, mappedRenderedV
 import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
 import { getInstantiationSuffix, INSTANCE, typeCheckScope } from '../../utils/scope/scope.utils';
 import { narrowSignals } from '../../utils/signal-narrowing/signal-narrowing.utils';
+import { toSingleLine } from '../../utils/single-line/single-line.utils';
 import { getContentFunction, getExpectedParametersType } from '../../utils/template-types/template-types.utils';
 
 /**
@@ -349,7 +350,7 @@ function typeCheckComponentBindings(node: ElementNode, declaredMetadata: Compone
   // The instantiation of a component named by an element ref is declared in the scope of the ref, which is typed with it
   // The ones of a component given templates too: the parameters it expects of them name it, read by the templates
   const suffix = node.ref || declaredMetadata.typeParameters && node.children.some(child => child.type === ASTNodeType.Template) ? getInstantiationSuffix(node) : undefined;
-  const { metadata, declarations } = instantiateTypeParameters(declaredMetadata, node.typeArguments, node.attributes, node.nameSpan, context, suffix);
+  const { metadata, declarations } = instantiateTypeParameters(declaredMetadata, node, node.nameSpan, context, suffix);
   assertUniqueComponentAttributes(node, metadata);
   const requiredProperties = new Set(metadata.properties.entries().filter(([_, value]) => value.required).map(([key]) => key));
   const alwaysBoundAttributes = getAlwaysBoundAttributes(node.conditionalBindings);
@@ -495,7 +496,7 @@ function typeCheckDirectives(directives: (DirectiveNode | StructuralDirectiveNod
     }
 
     assertTypeArguments(typeArguments, declaredMetadata, owner);
-    const { metadata, declarations } = instantiateTypeParameters(declaredMetadata, typeArguments, attributes, directive.selectorSpan, context);
+    const { metadata, declarations } = instantiateTypeParameters(declaredMetadata, { typeArguments, attributes, conditionalBindings }, directive.selectorSpan, context);
     assertDirectiveProperties(attributes, metadata, owner);
     const alwaysBoundAttributes = getAlwaysBoundAttributes(conditionalBindings);
 
@@ -594,6 +595,12 @@ const PROBED_VALUE = '__probed';
 const PROBED = '__Probed';
 
 /**
+ * What tells the types of the type parameters of a generic component or directive, on its element or in its arguments:
+ * the type arguments, or the values bound to its properties, directly or in the branches of conditional bindings.
+ */
+type TypeParametersSource = Pick<ElementNode, 'typeArguments' | 'attributes' | 'conditionalBindings'>;
+
+/**
  * Instantiates the type parameters of a generic component or directive, so that the types of its properties and events,
  * written in terms of its type parameters, resolve to the types of the template.
  *
@@ -616,8 +623,8 @@ const PROBED = '__Probed';
  * of the scope, and the instantiation is declared even when nothing is inferred.
  *
  * @param metadata - Metadata of the component or of the directive.
- * @param typeArguments - The type arguments the template passes, if any.
- * @param attributes - The attributes bound to the properties, whose values the type parameters are inferred from.
+ * @param source - The type arguments the template passes, if any, and the bindings whose values the type parameters are
+ *   inferred from.
  * @param ownerSpan - Span of the selector of the directive, or of the tag name of the element.
  * @param context - Current type-check scope.
  * @param suffix - The suffix of the names of the declarations of a component named by an element ref (see
@@ -625,7 +632,8 @@ const PROBED = '__Probed';
  * @returns The metadata to check the bindings against, and the lines to write before the checks, `undefined` when the
  *   type parameters are neither declared nor inferred, and the instantiation needs no name.
  */
-function instantiateTypeParameters<Metadata extends ComponentOrDirectiveMetadata>(metadata: Metadata, typeArguments: DirectiveNode['typeArguments'], attributes: AttributeNode[], ownerSpan: Span, context: TypeCheckContext, suffix?: string): { metadata: Metadata, declarations?: Line[] } {
+function instantiateTypeParameters<Metadata extends ComponentOrDirectiveMetadata>(metadata: Metadata, source: TypeParametersSource, ownerSpan: Span, context: TypeCheckContext, suffix?: string): { metadata: Metadata, declarations?: Line[] } {
+  const { typeArguments } = source;
   const { typeParameters } = metadata;
   if (!typeParameters) {
     return { metadata };
@@ -651,7 +659,7 @@ function instantiateTypeParameters<Metadata extends ComponentOrDirectiveMetadata
     return { metadata: withOwnerType(metadata, generic, instanceName), declarations: [declaration] };
   }
 
-  const probe = inferTypeParameters(metadata, base, attributes, context, suffix);
+  const probe = inferTypeParameters(metadata, base, source, context, suffix);
 
   // The parameters with a default type come last: the ones nothing gives a type to take it when the class is instantiated without them
   const firstDefault = typeParameters.findIndex(({ hasDefault }) => hasDefault);
@@ -681,17 +689,23 @@ function instantiateTypeParameters<Metadata extends ComponentOrDirectiveMetadata
 /**
  * Writes the lines inferring the type parameters of a generic component or directive from the values bound to its properties: a
  * function declared with the same type parameters, whose parameters have the types of those properties, called with
- * the values, returns the inferred types. The function and its call are not checked (`@ts-ignore`): its type parameters
- * have no constraint, and a value that doesn't fit its property is reported by the real checks of the bindings.
+ * the values, returns the inferred types. The function and its call are not checked (`@ts-ignore`, each on one line, see
+ * {@link toSingleLine}): its type parameters have no constraint, and a value that doesn't fit its property is reported by
+ * the real checks of the bindings.
+ *
+ * The values are read where the call is, never in a function called later, where TypeScript would drop what an `@if`
+ * around the element tells of a property (`user().address`). The ones bound to a property in the branches of conditional
+ * bindings are what a function called at once returns, choosing them as the branches do, each narrowed by its conditions:
+ * `(() => { if (root.on) { return (root.items); } throw 0; })()`.
  *
  * @param metadata - Metadata of the generic component or directive.
  * @param base - The type of the class, without type arguments.
- * @param attributes - The attributes bound to the properties.
+ * @param source - The bindings of the properties.
  * @param context - Current type-check scope.
  * @param suffix - The suffix of the names of the declarations, if any (see {@link instantiateTypeParameters}).
  * @returns The lines declaring `Probed`, the tuple of the inferred types, `undefined` if no property bound can infer one.
  */
-function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: string, attributes: AttributeNode[], context: TypeCheckContext, suffix = ''): Line[] | undefined {
+function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: string, { attributes, conditionalBindings }: TypeParametersSource, context: TypeCheckContext, suffix = ''): Line[] | undefined {
   const typeParameters = metadata.typeParameters!;
   const names = typeParameters.map((_, index) => `P${index}`);
   // A `const` type parameter infers the literal of a static value, which the others would widen to `string` anyway
@@ -699,37 +713,91 @@ function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: strin
   const owner = `${base}<${names.join(', ')}>`;
   const parameters = new Array<string>();
   const values = new Array<LinePart>();
+  const addValue = (property: ComponentPropertyMetadata, ...value: LinePart[]): void => {
+    if (values.length) {
+      values.push(', ');
+    }
+
+    parameters.push(`value${parameters.length}: ReturnType<${owner}['${property.name}']>`);
+    values.push(...value);
+  };
 
   for (let i = 0; i < attributes.length; i++) {
-    const { name, value } = attributes[i];
-    const property = metadata.properties.get(name);
-    // The type of a property is the one of the value of its accessor only when it is read from it; a static value bound
-    // to an `@Attribute` input is converted by the component, as in `typeCheckComponentAttributes`: it tells no type
-    if (property?.type.startsWith('ReturnType<') && (property.attribute === undefined || typeof value === 'object')) {
-      parameters.push(`value${parameters.length}: ${owner}['${property.name}']`);
-      if (values.length) {
-        values.push(', ');
+    const { value } = attributes[i];
+    const property = findInferringProperty(attributes[i], metadata);
+    if (property && typeof value === 'object') {
+      addValue(property, '(', mappedInterpolation(value, context), ')');
+    } else if (property) {
+      addValue(property, literals ? toStringLiteral(value as string) : '\'\' as string');
+    }
+  }
+
+  // Not mapped onto the template: the real checks of the branches are
+  for (const property of collectBranchProperties(conditionalBindings, metadata)) {
+    const lines = typeCheckConditionalBindings(conditionalBindings, context, (branch, branchContext) => branch.attributes.filter(attribute => findInferringProperty(attribute, metadata) === property).map(({ value }) => {
+      if (typeof value === 'object') {
+        return line('return (', mappedInterpolation(value, branchContext), ');');
       }
 
-      if (typeof value === 'object') {
-        values.push('() => (', mappedInterpolation(value, context), ')');
-      } else {
-        values.push(literals ? `() => (${toStringLiteral(value)})` : '(): string => \'\'');
-      }
-    }
+      return plain(literals ? `return ${toStringLiteral(value)};` : 'return \'\' as string;');
+    }));
+    addValue(property, `(() => { ${lines.map(({ text }) => text.trim()).join(' ')} throw 0; })()`);
   }
 
   if (!parameters.length) {
     return undefined;
   }
 
+  const call = line(`const ${PROBED_VALUE}${suffix} = ${PROBE}${suffix}(`, ...values, ');');
   return [
     plain('// @ts-ignore'),
     plain(`function ${PROBE}${suffix}<${typeParameters.map(({ isConst }, index) => `${isConst ? 'const ' : ''}${names[index]}`).join(', ')}>(${parameters.join(', ')}): [${names.join(', ')}] { return null!; }`),
     plain('// @ts-ignore'),
-    line(`const ${PROBED_VALUE}${suffix} = ${PROBE}${suffix}(`, ...values, ');'),
+    { ...call, text: toSingleLine(call.text) },
     plain(`type ${PROBED}${suffix} = typeof ${PROBED_VALUE}${suffix};`)
   ];
+}
+
+/**
+ * Finds the property an attribute binds, when its value tells the types of the type parameters of its class: the type of
+ * a property is the one of the value of its accessor only when it is read from it, and a static value bound to an
+ * `@Attribute` input is converted by the component, as in {@link typeCheckComponentAttributes}.
+ *
+ * @param attribute - The attribute.
+ * @param metadata - Metadata of the generic component or directive.
+ * @returns The property, `undefined` when the value tells no type.
+ */
+function findInferringProperty({ name, value }: AttributeNode, metadata: ComponentOrDirectiveMetadata): ComponentPropertyMetadata | undefined {
+  const property = metadata.properties.get(name);
+  return property?.type.startsWith('ReturnType<') && (property.attribute === undefined || typeof value === 'object') ? property : undefined;
+}
+
+/**
+ * Collects the properties the branches of conditional bindings, nested ones included, bind to values telling the types
+ * of the type parameters of their class (see {@link findInferringProperty}).
+ *
+ * @param conditionalBindings - The conditional bindings.
+ * @param metadata - Metadata of the generic component or directive.
+ * @returns The properties, each once.
+ */
+function collectBranchProperties(conditionalBindings: ConditionalBindingNode[], metadata: ComponentOrDirectiveMetadata): Set<ComponentPropertyMetadata> {
+  const properties = new Set<ComponentPropertyMetadata>();
+  for (const { branches } of conditionalBindings) {
+    for (const branch of branches) {
+      for (const attribute of branch.attributes) {
+        const property = findInferringProperty(attribute, metadata);
+        if (property) {
+          properties.add(property);
+        }
+      }
+
+      for (const property of collectBranchProperties(branch.conditionalBindings, metadata)) {
+        properties.add(property);
+      }
+    }
+  }
+
+  return properties;
 }
 
 /**

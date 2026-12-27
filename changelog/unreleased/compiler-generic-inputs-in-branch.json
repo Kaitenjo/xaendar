@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "The types of a generic component or directive are inferred from the inputs bound in an `@if` or a `@switch` of its tag too. Before, `<my-list @if (ready()) { items=\"{ rows() }\" }>` left `Item` as `any`: a value of a wrong type, a listener expecting another type and a template reading a missing property were accepted, and are now errors. A value narrowed by an `@if` around the tag through a property (`@if (order()?.user) { <my-list selected=\"{ order().user }\" /> }`) no longer makes `Item` possibly null. An error in a value written on several lines is reported once, no longer twice.",
+  "it": "I tipi di un componente o di una direttiva generici vengono dedotti anche dagli input legati in un `@if` o in uno `@switch` del tag. Prima `<my-list @if (ready()) { items=\"{ rows() }\" }>` lasciava `Item` come `any`: un valore del tipo sbagliato, un listener che si aspetta un altro tipo e un template che legge una proprietà inesistente venivano accettati, ora sono errori. Un valore ristretto da un `@if` intorno al tag attraverso una proprietà (`@if (order()?.user) { <my-list selected=\"{ order().user }\" /> }`) non rende più `Item` forse null. Un errore in un valore scritto su più righe viene segnalato una volta sola, non più due."
+}
