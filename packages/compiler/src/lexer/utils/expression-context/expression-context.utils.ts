@@ -28,7 +28,8 @@ const WITHOUT_EXPRESSION: ReadonlySet<TokenType> = new Set([TokenType.CATCH, Tok
  * @example
  * getExpressionContext('<b>{ ti</b>', 7);                  // { kind: 'interpolation', span: { start: 5, end: 7 }, source: '<b>{ ti }</b>' }
  * getExpressionContext('<b>{ ok ? ti</b>', 12);            // { kind: 'interpolation', span: { start: 10, end: 12 }, source: '<b>{ ok ? ti : undefined }</b>' }
- * getExpressionContext('<b (click)="">x</b>', 12);         // { kind: 'handler', span: { start: 12, end: 12 }, source: '<b (click)="__xaendarCompletion__()">x</b>' }
+ * getExpressionContext('<b (click)="">x</b>', 12);         // { kind: 'handler', span: { start: 12, end: 12 }, source: '<b (click)="__xaendarCompletion__($event)">x</b>' }
+ * getExpressionContext('<b (click)="a.se">x</b>', 16);     // { kind: 'handler', span: { start: 14, end: 16 }, source: '<b (click)="a.se($event)">x</b>' }
  * getExpressionContext('<b (click)="pick()">x</b>', 17);   // { kind: 'argument', span: { start: 17, end: 17 }, source: '<b (click)="pick(__xaendarCompletion__, $event)">x</b>' }
  * getExpressionContext('@if (ok', 7);                      // { kind: 'condition', span: { start: 5, end: 7 }, source: '@if (ok) {}' }
  * getExpressionContext('@render row(it', 14);              // { kind: 'render', span: { start: 12, end: 14 }, source: '@render row(it)' }
@@ -101,21 +102,20 @@ export function getExpressionContext(source: string, offset: number, registry?: 
 
     case LexerState.EVENT_HANDLER:
     case LexerState.EVENT_PARAMETER: {
-      // The handler is written between the double quotes after the event, up to the one closing it
+      // The handler is written between the double quotes after the event, up to the one closing it: what follows the offset is dropped
       const handlerStart = tokens.findLast(token => token.type === TokenType.EVENT)!.span.end;
       const handlerEnd = source.indexOf('"', offset);
+      // The arguments start after the `(` of the call, not written yet while the method is
       const call = before.indexOf('(', handlerStart);
-      if (handlerEnd === -1) {
+      const isPath = call === -1;
+      const closed = handlerEnd === -1 ? undefined : closeExpression(source, isPath ? handlerStart : call + 1, offset, ')');
+      if (!closed) {
         return undefined;
       }
 
-      if (call === -1) {
-        return span.start === handlerStart ? { kind: 'handler', span, source: `${head}()${source.slice(handlerEnd)}` } : undefined;
-      }
-
-      // The arguments after the offset are dropped up to the double quote closing the handler
-      const closed = closeExpression(source, call + 1, offset, ')');
-      return closed && { kind: 'argument', span, source: `${head}${closed.closers}, $event)${source.slice(handlerEnd)}` };
+      // What is left open in the path of the method is the key of a member (`handlers[kind]`), an expression as an argument is
+      const { closers } = closed;
+      return { kind: isPath && !closers ? 'handler' : 'argument', span, source: `${head}${closers}${isPath ? '(' : ', '}$event)${source.slice(handlerEnd)}` };
     }
 
     default:

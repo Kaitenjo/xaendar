@@ -1,15 +1,15 @@
-import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, type DirectiveMetadata, type ExtensionAttributeCompletion, type ExtensionAttributeContext, type ExtensionDirectiveCompletionContext, findDirectiveEntries, type ExtensionRegistry, getAttributeValueContext, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTagAttributes, getTriggerContext, type KeywordContext, parseExportParts, parseImportStatements, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
+import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, type DirectiveMetadata, type ExtensionAttributeCompletion, type ExtensionAttributeContext, type ExtensionDirectiveCompletionContext, type ExtensionRegistry, findDirectiveEntries, getAttributeValueContext, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTagAttributes, getTriggerContext, type KeywordContext, parseExportParts, parseImportStatements, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
 import { CSS_UNITS, KEY_MODIFIERS, toModelChangeEvent } from '@xaendar/internals';
 import { dirname } from 'node:path';
-import { type Declaration, forEachChild, type Identifier, isClassDeclaration, isImportDeclaration, isNamespaceImport, isVariableDeclaration, isVariableStatement, type Node, ScriptElementKind, type SourceFile, type Symbol, SymbolFlags, type TypeChecker } from 'typescript';
-import { analyzeCompletionTemplate, resolveExportCandidates, resolveImportCandidates, resolveModuleExports, resolveModuleMetadatas, resolveTemplateImports, getTemplateProject } from '../template-analysis/template-analysis';
-import type { ShimPosition } from '../types/shim-position.type';
+import { type Declaration, type Expression, forEachChild, type Identifier, isClassDeclaration, isImportDeclaration, isNamespaceImport, isPropertyAccessExpression, isVariableDeclaration, isVariableStatement, type Node, ScriptElementKind, type SourceFile, type Symbol, SymbolFlags, type Type, type TypeChecker, TypeFlags } from 'typescript';
+import { analyzeCompletionTemplate, getTemplateProject, resolveExportCandidates, resolveImportCandidates, resolveModuleExports, resolveModuleMetadatas, resolveTemplateImports } from '../template-analysis/template-analysis';
 import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
+import type { ShimPosition } from '../types/shim-position.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateCompletion } from '../types/template-completion.type';
 import { getComponentParts } from '../utils/component-parts/component-parts.utils';
-import { callExtension } from '../utils/extension-editor/extension-editor.utils';
 import { getCssProperties } from '../utils/css-properties/css-properties.utils';
+import { callExtension } from '../utils/extension-editor/extension-editor.utils';
 import { listModuleEntries } from '../utils/module-entries/module-entries.utils';
 import { toModulePath } from '../utils/module-path/module-path.utils';
 import { normalizeFileName, resolvePosixPath } from '../utils/path/path.utils';
@@ -110,6 +110,11 @@ const SERVER_KEYWORDS: ReadonlySet<KeywordContext['keywords'][number]> = new Set
 const TYPE_KINDS: ReadonlySet<TemplateCompletion['kind']> = new Set([ScriptElementKind.interfaceElement, ScriptElementKind.typeElement]);
 
 /**
+ * The types of the values an event has nothing to call on: the primitive ones, whose methods only give another value.
+ */
+const PRIMITIVE_TYPES = TypeFlags.StringLike | TypeFlags.NumberLike | TypeFlags.BigIntLike | TypeFlags.BooleanLike | TypeFlags.EnumLike | TypeFlags.ESSymbolLike | TypeFlags.VoidLike | TypeFlags.Null | TypeFlags.Never | TypeFlags.Unknown;
+
+/**
  * Asks TypeScript the completions at an offset of a template, through the position of the shim it is mapped onto:
  * the members of the component, of an object, the variables of the template in scope.
  *
@@ -138,8 +143,9 @@ export function getTemplateCompletions(analysis: TemplateAnalysis, offset: numbe
  *   the template when chosen;
  * - on a variable of the template, or the beginning of `$event`: the variables of the template in scope;
  * - after the dot of an object: its members;
- * - on the name of the method an event calls: the methods of the component, in the same order, and the functions the
- *   template imports or could import.
+ * - on the method an event calls: what it can call, or call a method of, as `busy.set()` does (see {@link isCallable}): of
+ *   the component, the methods before the variables of the template and the fields; of an object, after its dot, its
+ *   members; of the exports the template could import, the functions.
  *
  * After the `(` of a call, which triggers the completions, nothing is proposed, except in the arguments of the
  * method of an event, where `$event` can be passed, and after the `(` opening a condition.
@@ -166,22 +172,33 @@ export async function getTemplateExpressionCompletions(templatePath: string, sou
     return [];
   }
 
-  const { shimFile: { text }, position } = identifier;
-  const isMember = text[position - 1] === '.';
+  const { shimFile, position } = identifier;
+  const checker = analysis.languageService.getProgram()!.getTypeChecker();
+  const isHandler = kind === 'handler';
+  // The object whose member is being written: `root`, the component, for a name the template does not declare
+  const { parent } = findNode(shimFile, position);
+  const object = isPropertyAccessExpression(parent) && parent.name.getStart() === position ? parent.expression : undefined;
+  const callable = object && isHandler ? getCallableMembers(checker, object) : undefined;
   // The completions replace the identifier written so far, `$` included, which is not part of a word of the editor
-  const allCompletions = isMember ? getTemplateCompletions(analysis, offset).map((completion): TemplateCompletion => ({ ...completion, replacementSpan: span })) : [];
-  if (isMember && !text.endsWith('root.', position)) {
-    return allCompletions;
+  const members = (object ? getTemplateCompletions(analysis, offset) : [])
+    .filter(({ name }) => !callable || callable.has(name))
+    .map((completion): TemplateCompletion => ({ ...completion, replacementSpan: span }));
+  const isComponent = object?.getText() === 'root';
+  if (object && !isComponent) {
+    return members;
   }
 
-  // The members of the component, sorted by the class declaring them: an event calls a method
+  // The variables come first, in the order they are declared (e.g. the item of a `@for`, then its implicit variables), but for the methods an event calls
+  const variables = getTemplateNames(analysis, identifier, isHandler);
+  const names = new Set(variables);
+  const proposed = variables.map((name, index): TemplateCompletion => ({ name, kind: ScriptElementKind.letElement, sortText: `${isHandler ? 1 : 0}${String(index).padStart(3, '0')}`, replacementSpan: span }));
+
+  // The members of the component, sorted by the class declaring them
   const origins = getMemberOrigins(analysis, identifier);
-  const members = new Array<TemplateCompletion>();
-  for (let i = 0; i < allCompletions.length; i++) {
-    const completion = allCompletions[i];
-    const isMethod = completion.kind === ScriptElementKind.memberFunctionElement;
-    if (kind !== 'handler' || isMethod) {
-      members.push({ ...completion, sortText: getMemberSortText(origins.get(completion.name)!, isMethod) });
+  for (let i = 0; i < members.length; i++) {
+    const member = members[i];
+    if (!names.has(member.name)) {
+      proposed.push({ ...member, sortText: getMemberSortText(origins.get(member.name)!, (member.kind === ScriptElementKind.memberFunctionElement) === isHandler) });
     }
   }
 
@@ -189,26 +206,11 @@ export async function getTemplateExpressionCompletions(templatePath: string, sou
     The symbols the template imports, with the members of its classes, then the ones of the project it could import:
     values only, the ones named like a member left out, since importing them would be an error
   */
-  const symbols = isMember ? getImportedSymbolCompletions(analysis, identifier, span).concat(getExportCompletions(analysis, templatePath, source, components, span)) : [];
+  const symbols = isComponent ? getImportedSymbolCompletions(analysis, identifier, span, isHandler).concat(getExportCompletions(analysis, templatePath, source, components, span, isHandler)) : [];
   for (let i = 0; i < symbols.length; i++) {
     const symbol = symbols[i];
-    const isValue = !TYPE_KINDS.has(symbol.kind);
-    if (isValue && !origins.has(symbol.name) && (kind !== 'handler' || symbol.kind === ScriptElementKind.functionElement)) {
-      members.push(symbol);
-    }
-  }
-
-  if (kind === 'handler') {
-    return members;
-  }
-
-  // The variables come first, in the order they are declared (e.g. the item of a `@for`, then its implicit variables)
-  const variables = getTemplateNames(analysis, identifier);
-  const names = new Set(variables);
-  const proposed = variables.map((name, index): TemplateCompletion => ({ name, kind: ScriptElementKind.letElement, sortText: `0${String(index).padStart(3, '0')}`, replacementSpan: span }));
-  for (let i = 0; i < members.length; i++) {
-    if (!names.has(members[i].name)) {
-      proposed.push(members[i]);
+    if (!TYPE_KINDS.has(symbol.kind) && !origins.has(symbol.name) && !names.has(symbol.name)) {
+      proposed.push(symbol);
     }
   }
 
@@ -814,14 +816,43 @@ function findShimPosition({ typeCheck, languageService, shimPath, bodyLineOffset
  *
  * @param analysis - The analysis of the template.
  * @param shimPosition - The shim and the position in it.
+ * @param isHandler - Whether an event calls what is written there: only what it can call is found (see {@link isCallable}).
  * @returns The names.
  */
-function getTemplateNames({ languageService, bodyLineOffset }: TemplateAnalysis, { shimFile, position }: ShimPosition): string[] {
+function getTemplateNames({ languageService, bodyLineOffset }: TemplateAnalysis, { shimFile, position }: ShimPosition, isHandler: boolean): string[] {
+  const checker = languageService.getProgram()!.getTypeChecker();
   const bodyStart = shimFile.getPositionOfLineAndCharacter(bodyLineOffset, 0);
-  return languageService.getProgram()!.getTypeChecker()
-    .getSymbolsInScope(findNode(shimFile, position), SymbolFlags.Variable)
-    .filter(symbol => isTemplateName(symbol, shimFile, bodyStart))
+  return checker.getSymbolsInScope(findNode(shimFile, position), SymbolFlags.Variable)
+    .filter(symbol => isTemplateName(symbol, shimFile, bodyStart) && (!isHandler || isCallable(checker.getTypeOfSymbol(symbol))))
     .map(({ name }) => name);
+}
+
+/**
+ * Finds the members of an object an event can call (see {@link isCallable}): the ones the object declares, not the ones
+ * every function has (`call`, `bind`), which a signal and a method have too.
+ *
+ * @param checker - The type checker of the shim.
+ * @param object - The object.
+ * @returns The names of the members.
+ */
+function getCallableMembers(checker: TypeChecker, object: Expression): ReadonlySet<string> {
+  // An event calls a member of an object that may be missing as well (`dialog?.close()`)
+  const members = checker.getPropertiesOfType(checker.getNonNullableType(checker.getTypeAtLocation(object)));
+  return new Set(members.filter(member => isCallable(checker.getTypeOfSymbol(member))).map(({ name }) => name));
+}
+
+/**
+ * Tells whether an event can call a value, or a method of it: a function, or an object, as a signal, a service or an
+ * element are.
+ *
+ * @param type - The type of the value.
+ * @returns `true` unless the value can only be a primitive one, or an enum, whose members are.
+ */
+function isCallable(type: Type): boolean {
+  return (type.isUnion() ? type.types : [type]).some(part => {
+    const symbol = part.getSymbol();
+    return !(part.flags & PRIMITIVE_TYPES || symbol && symbol.flags & SymbolFlags.Enum);
+  });
 }
 
 /**
@@ -882,9 +913,10 @@ function getMemberOrigins({ languageService }: TemplateAnalysis, { shimFile }: S
  * @param analysis - The analysis of the template.
  * @param shimPosition - The shim and a position in it, anywhere in the body.
  * @param span - The span of the identifier being written, which the completions replace.
+ * @param isHandler - Whether an event calls what is written: only what it can call is proposed (see {@link isCallable}).
  * @returns The completions, sorted with the members of the classes of the component.
  */
-function getImportedSymbolCompletions({ languageService, bodyLineOffset }: TemplateAnalysis, { shimFile }: ShimPosition, span: Span): TemplateCompletion[] {
+function getImportedSymbolCompletions({ languageService, bodyLineOffset }: TemplateAnalysis, { shimFile }: ShimPosition, span: Span, isHandler: boolean): TemplateCompletion[] {
   const checker = languageService.getProgram()!.getTypeChecker();
   const completions = new Array<TemplateCompletion>();
 
@@ -892,10 +924,10 @@ function getImportedSymbolCompletions({ languageService, bodyLineOffset }: Templ
     const statement = shimFile.statements[i];
     const namedBindings = isImportDeclaration(statement) && shimFile.getLineAndCharacterOfPosition(statement.getStart(shimFile)).line >= bodyLineOffset ? statement.importClause?.namedBindings : undefined;
     if (namedBindings && isNamespaceImport(namedBindings)) {
-      addImportedSymbol(completions, checker, namedBindings.name, span);
+      addImportedSymbol(completions, checker, namedBindings.name, span, isHandler);
     } else if (namedBindings) {
       for (let j = 0; j < namedBindings.elements.length; j++) {
-        addImportedSymbol(completions, checker, namedBindings.elements[j].name, span);
+        addImportedSymbol(completions, checker, namedBindings.elements[j].name, span, isHandler);
       }
     }
   }
@@ -911,10 +943,11 @@ function getImportedSymbolCompletions({ languageService, bodyLineOffset }: Templ
  * @param checker - The type checker of the shim.
  * @param name - The name the symbol is imported under.
  * @param span - The span of the identifier being written, which the completions replace.
+ * @param isHandler - Whether an event calls what is written: the symbol is proposed only when it can.
  */
-function addImportedSymbol(completions: TemplateCompletion[], checker: TypeChecker, name: Identifier, span: Span): void {
+function addImportedSymbol(completions: TemplateCompletion[], checker: TypeChecker, name: Identifier, span: Span, isHandler: boolean): void {
   const symbol = checker.getSymbolAtLocation(name);
-  if (symbol && !name.text.startsWith('__')) {
+  if (symbol && !name.text.startsWith('__') && (!isHandler || isCallable(checker.getTypeAtLocation(name)))) {
     completions.push({ name: name.text, kind: getSymbolKind(checker, symbol), sortText: '1', replacementSpan: span });
   }
 }
@@ -928,9 +961,11 @@ function addImportedSymbol(completions: TemplateCompletion[], checker: TypeCheck
  * @param source - The current source of the template, which the `@import` is added to.
  * @param components - The files of the components using the template.
  * @param span - The span of the identifier being written, which the completions replace.
+ * @param isHandler - Whether an event calls what is written: only the functions are proposed, the type of the other
+ *   exports not being known.
  * @returns The completions, sorted after every other one.
  */
-function getExportCompletions({ symbols, imports }: TemplateAnalysis, templatePath: string, source: string, components: ReadonlyMap<string, readonly string[]>, span: Span): TemplateCompletion[] {
+function getExportCompletions({ symbols, imports }: TemplateAnalysis, templatePath: string, source: string, components: ReadonlyMap<string, readonly string[]>, span: Span, isHandler: boolean): TemplateCompletion[] {
   const candidates = resolveExportCandidates(templatePath);
   if (!candidates) {
     return [];
@@ -946,7 +981,7 @@ function getExportCompletions({ symbols, imports }: TemplateAnalysis, templatePa
     const { fileName, name, kind } = candidates[i];
     const key = normalizeFileName(fileName);
     const isImported = imported.has(`${key}#${name}`) || imported.has(`${key}#*`);
-    if (name !== 'default' && !declared.has(name) && !isImported && !owners.has(key)) {
+    if (name !== 'default' && !declared.has(name) && !isImported && !owners.has(key) && (!isHandler || kind === ScriptElementKind.functionElement)) {
       const path = toModulePath(templateDir, fileName);
       completions.push({ name, kind, detail: path, sortText: '9', replacementSpan: span, additionalEdits: [getImportInsertion(source, path, name)] });
     }
@@ -957,15 +992,16 @@ function getExportCompletions({ symbols, imports }: TemplateAnalysis, templatePa
 
 /**
  * Returns the sort text of a member of the components using a template: the members of the classes of the components
- * first, then the ones of `CustomElement`, then the ones of the DOM, fields before methods for each of them, all of
- * them after the variables of the template (sorted from `0000`).
+ * first, then the ones of `CustomElement`, then the ones of the DOM; of each of them, the fields first, or the methods on
+ * the method an event calls. The variables of the template come before all of them (sorted from `0000`), or after the
+ * methods of the component an event calls (from `1000`).
  *
  * @param origin - Where the member is declared (see {@link getMemberOrigins}).
- * @param isMethod - Whether the member is a method.
+ * @param isFirst - Whether the member comes before the other ones declared there: a field, or a method an event calls.
  * @returns The sort text, from `1` to `6`.
  */
-function getMemberSortText(origin: number, isMethod: boolean): string {
-  return String(origin * 2 + (isMethod ? 1 : 0) + 1);
+function getMemberSortText(origin: number, isFirst: boolean): string {
+  return String(origin * 2 + (isFirst ? 1 : 2));
 }
 
 /**

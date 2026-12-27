@@ -1,6 +1,6 @@
 import { createRegistry } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import type { LanguageService } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAuditExtension } from '../testing/audit-extension/audit-extension.utils';
@@ -107,16 +107,49 @@ describe('getTemplateExpressionCompletions', () => {
   it('proposes only the variables of the template on one of them, and only the members of an object after its dot', async () => {
     expect(await completionsOf(`${FOR}{ item| } }`)).toEqual(['item:let:0000@40-44', '$index:let:0001@40-44', '$first:let:0002@40-44', '$last:let:0003@40-44', '$even:let:0004@40-44', '$odd:let:0005@40-44', '$count:let:0006@40-44']);
     expect(await completionsOf(`${FOR}{ items[0].| } }`)).toEqual(['id:property:11@49-49', 'name:property:11@49-49']);
+    // Named as the component is in the type-check code, and after the dots of a spread
+    expect(await completionsOf('@let tree = { root: items[0] };\n{ tree.root.| }')).toEqual(['id:property:11@44-44', 'name:property:11@44-44']);
+    expect(await completionsOf(`${FOR}{ select(...item|) } }`)).toHaveLength(7);
   }, TIMEOUT);
 
-  it('proposes only the methods of the component on the name of the method an event calls, in the same order', async () => {
+  it('proposes the methods of the component first on the method an event calls, then the variables and the fields with methods to call', async () => {
     const completions = await sortedCompletionsOf(`${FOR}<b (click)="|">x</b> }`);
 
-    expect(completions[0]).toBe('select:method:2');
-    expect(completions).toEqual(expect.arrayContaining(['effect:method:4', 'click:method:6']));
-    // The functions of the project can be called too
-    expect(completions.every(completion => completion.includes(':method:') || completion.includes(':function:'))).toBe(true);
-    expect(await completionsOf('<b (click)="se|">x</b>')).toContain('select:method:2@12-14');
+    expect(completions.slice(0, 4)).toEqual(['select:method:1', '$event:let:1000', 'item:let:1001', 'items:property:2']);
+    expect(completions).toEqual(expect.arrayContaining(['effect:method:3', 'click:method:5', 'parentElement:property:6']));
+    // What holds a primitive value has nothing to call
+    expect(completions.filter(completion => /^(title|hidden|\$index|LIMIT):/.test(completion))).toEqual([]);
+    expect(await completionsOf('<b (click)="se|">x</b>')).toContain('select:method:1@12-14');
+    expect(await completionsOf(`${FOR}<b (click)="item|">x</b> }`)).toEqual(['$event:let:1000@50-54', 'item:let:1001@50-54']);
+  }, TIMEOUT);
+
+  it('proposes what an event can call of an object after its dot, before its call is written too', async () => {
+    project.write('src/cart.ts', [
+      'import { CustomElement, type ModelSignal, WebComponent } from \'@xaendar/core\';',
+      'import { Status } from \'./utils\';',
+      '@WebComponent({ selector: \'my-cart\', templateUrl: \'./app.html\' })',
+      'export class Cart extends CustomElement {',
+      '  declare busy: ModelSignal<boolean>;',
+      '  readonly Status = Status;',
+      '  store?: { count: number, save(): void, inner: { run(): void } };',
+      '  handlers: Record<string, { run(): void }> = {};',
+      '}',
+      ''
+    ].join('\n'));
+    const cartCompletionsOf = async (template: string) => (await getTemplateExpressionCompletions(project.path('src/app.html'), template.replace('|', ''), template.indexOf('|'), new Map([[project.path('src/cart.ts'), ['Cart']]])))!.map(({ name }) => name);
+
+    expect(await cartCompletionsOf('<b (click)="busy.|">x</b>')).toEqual(['set']);
+    expect(await cartCompletionsOf('<b (click)="busy.|(true)">x</b>')).toEqual(['set']);
+    expect(await cartCompletionsOf('<b (click)="store?.|">x</b>')).toEqual(['inner', 'save']);
+    expect(await cartCompletionsOf('<b (click)="store!.inner.ru|">x</b>')).toEqual(['run']);
+    expect(await cartCompletionsOf('<b (click)="handlers[title].|">x</b>')).toEqual(['run']);
+    expect(await cartCompletionsOf('<b (click)="$event.|">x</b>')).toEqual(expect.arrayContaining(['preventDefault', 'target']));
+    expect(await cartCompletionsOf('<b (click)="$event.|">x</b>')).not.toContain('type');
+    expect(await cartCompletionsOf('<b (click)="|">x</b>')).toEqual(expect.arrayContaining(['busy', 'handlers', 'store']));
+    expect(await cartCompletionsOf('<b (click)="|">x</b>')).not.toContain('Status');
+    expect((await cartCompletionsOf('<b (click)="handlers[|">x</b>')).slice(0, 1)).toEqual(['$event']);
+    expect(await cartCompletionsOf('<b (click)="handlers[|">x</b>')).toEqual(expect.arrayContaining(['title', 'Status']));
+    rmSync(project.path('src/cart.ts'));
   }, TIMEOUT);
 
   it('proposes $event first in the arguments of the method of an event, also after the ( triggering the completion', async () => {
@@ -188,12 +221,12 @@ describe('getTemplateExpressionCompletions', () => {
   }, TIMEOUT);
 
   it('proposes the functions the template imports or could import on the name of the method an event calls', async () => {
-    const template = '@import { formatDate, Status } from \'./utils\';\n<b (click)="|">x</b>';
+    const template = '@import { formatDate, Status, LIMIT, * as utils } from \'./utils\';\n<b (click)="|">x</b>';
     const at = template.indexOf('|');
     const completions = await completionsOf(template);
 
-    expect(completions).toEqual(expect.arrayContaining([`formatDate:function:1@${at}-${at}`]));
-    expect(completions!.some(completion => completion.startsWith('Status:') || completion.startsWith('Shape:'))).toBe(false);
+    expect(completions).toEqual(expect.arrayContaining([`formatDate:function:1@${at}-${at}`, `utils:module:1@${at}-${at}`]));
+    expect(completions!.some(completion => /^(Status|LIMIT|Shape):/.test(completion))).toBe(false);
   }, TIMEOUT);
 
   it('proposes nothing after the ( of a call triggering the completion in an interpolation', async () => {

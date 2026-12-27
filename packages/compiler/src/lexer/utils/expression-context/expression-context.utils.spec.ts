@@ -48,11 +48,18 @@ describe('getExpressionContext', () => {
   });
 
   it.each([
-    ['nothing written yet', '<b (click)="|">x</b>', 'handler@12-12: <b (click)="P()">x</b>'],
-    ['a partial name', '<b (click)="se|">x</b>', 'handler@12-14: <b (click)="se()">x</b>'],
-    ['the arguments after the offset dropped', '<b (click)="se|lect($event)">x</b>', 'handler@12-14: <b (click)="se()">x</b>'],
-    ['the event of a directive', '<b @@tooltip((shown)="|")>x</b>', 'handler@22-22: <b @@tooltip((shown)="P()")>x</b>']
-  ])('closes the call of an event on the name of its method: %s', (_name, template, expected) => {
+    ['nothing written yet', '<b (click)="|">x</b>', 'handler@12-12: <b (click)="P($event)">x</b>'],
+    ['a partial name', '<b (click)="se|">x</b>', 'handler@12-14: <b (click)="se($event)">x</b>'],
+    ['the arguments after the offset dropped', '<b (click)="se|lect($event)">x</b>', 'handler@12-14: <b (click)="se($event)">x</b>'],
+    ['the event of a directive', '<b @@tooltip((shown)="|")>x</b>', 'handler@22-22: <b @@tooltip((shown)="P($event)")>x</b>'],
+    ['nothing written after a dot', '<b (click)="busy.|">x</b>', 'handler@17-17: <b (click)="busy.P($event)">x</b>'],
+    ['a partial name after a dot', '<b (click)="cart.items.se|">x</b>', 'handler@23-25: <b (click)="cart.items.se($event)">x</b>'],
+    ['the dot of a call written already', '<b (click)="busy.|(true)">x</b>', 'handler@17-17: <b (click)="busy.P($event)">x</b>'],
+    ['the member of a name beyond ASCII', '<b (click)="menù.ap|">x</b>', 'handler@17-19: <b (click)="menù.ap($event)">x</b>'],
+    ['the member of $event', '<b (click)="$event.|">x</b>', 'handler@19-19: <b (click)="$event.P($event)">x</b>'],
+    ['the member of a value that may be missing', '<b (click)="dialog?.|">x</b>', 'handler@20-20: <b (click)="dialog?.P($event)">x</b>'],
+    ['the member of a value read by its key', '<b (click)="handlers[kind].|">x</b>', 'handler@27-27: <b (click)="handlers[kind].P($event)">x</b>']
+  ])('closes the call of an event on its method: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);
   });
 
@@ -64,7 +71,9 @@ describe('getExpressionContext', () => {
     ['a call in an argument', '<b (click)="pick(fn(|)">x</b>', 'argument@20-20: <b (click)="pick(fn(P), $event)">x</b>'],
     ['an argument after a closed call', '<b (click)="pick(fn(a), |)">x</b>', 'argument@24-24: <b (click)="pick(fn(a), P, $event)">x</b>'],
     ['an argument after a cast', '<b (click)="pick(a as A, |)">x</b>', 'argument@25-25: <b (click)="pick(a as A, P, $event)">x</b>'],
-    ['the first half of a conditional operator', '<b (click)="pick(busy() ? to| : 1)">x</b>', 'argument@26-28: <b (click)="pick(busy() ? to : undefined, $event)">x</b>']
+    ['the first half of a conditional operator', '<b (click)="pick(busy() ? to| : 1)">x</b>', 'argument@26-28: <b (click)="pick(busy() ? to : undefined, $event)">x</b>'],
+    ['the key of the method', '<b (click)="handlers[ki|]()">x</b>', 'argument@21-23: <b (click)="handlers[ki]($event)">x</b>'],
+    ['nothing written in the key of a member', '<b (click)="lists[|">x</b>', 'argument@18-18: <b (click)="lists[P]($event)">x</b>']
   ])('closes the arguments of the method of an event: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);
   });
@@ -119,7 +128,7 @@ describe('getExpressionContext', () => {
     ['the text of a template literal', '<b>{ `a| }</b>'],
     ['an escaped backtick in a template literal', '<b>{ `\\`| }</b>'],
     ['a handler not closed by a double quote', '<b (click)="se|'],
-    ['a method read from an object', '<b (click)="a.b|">x</b>'],
+    ['a string in the key of the method of an event', '<b (click)="handlers[\'a|\']()">x</b>'],
     ['a string in an argument', '<b (click)="pick(\'a|\')">x</b>'],
     ['the type of the cast of an interpolation', '<b>{ value() as Str|</b>'],
     ['the type of the cast of an argument', '<b (click)="pick(a as Str|)">x</b>'],

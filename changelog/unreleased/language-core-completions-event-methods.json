@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "In an event, the completions now follow the whole path of the method: `(click)=\"open.` proposes the methods of the signal, and so do a service, an element ref and `$event`, before the call is written; its beginning proposes the fields and the variables that have methods too, after the methods of the component.",
+  "it": "In un evento i completamenti seguono ora tutto il percorso del metodo: `(click)=\"open.` propone i metodi del signal, e così un servizio, un element ref e `$event`, anche prima di scrivere la chiamata; il suo inizio propone anche i campi e le variabili che hanno metodi, dopo i metodi del componente."
+}
