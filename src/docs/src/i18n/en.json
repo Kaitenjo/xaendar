@@ -4469,12 +4469,12 @@
           "example1": "A bar chart",
           "p1": "The bars are real <code>SVGRectElement</code>s: an <code>@for</code> renders them, their geometry comes from a computed signal, and their listeners are typed as for HTML, with a <code>MouseEvent</code> for <code>mouseenter</code>. Names written in camelCase, such as <code>viewBox</code> or <code>linearGradient</code>, are kept as they are, as SVG requires. Styles apply as usual: the stylesheet of the component colors the bars and the hovered one.",
           "example2": "HTML inside foreignObject",
-          "p2": "In SVG, <code>&lt;foreignObject&gt;</code> holds HTML: the compiler creates its children in the HTML namespace, so the paragraph is an <code>HTMLParagraphElement</code> rendered as HTML, while the <code>&lt;foreignObject&gt;</code> itself and the elements after it stay in SVG."
+          "p2": "In SVG, <code>&lt;foreignObject&gt;</code> holds HTML: the compiler creates its children in the HTML namespace, so the paragraph is an <code>HTMLParagraphElement</code> rendered as HTML, while the <code>&lt;foreignObject&gt;</code> itself and the elements after it stay in SVG. Anywhere else in an <code>&lt;svg&gt;</code>, a <code>&lt;div&gt;</code>, an <code>&lt;img&gt;</code> or any other element only HTML has is a compile error, as the browser would not render it. So is an element in the <code>&lt;title&gt;</code> of a drawing, which the browser shows as text: write text, interpolations and blocks there."
         },
         "mathml": {
           "title": "MathML",
           "example1": "A formula with bound values",
-          "p1": "The elements inside <code>&lt;math&gt;</code> are <code>MathMLElement</code>s, rendered by the browser. Interpolations inside <code>&lt;mn&gt;</code> and <code>&lt;mi&gt;</code> update like any text: move the slider and only the numbers change."
+          "p1": "The elements inside <code>&lt;math&gt;</code> are <code>MathMLElement</code>s, rendered by the browser. Interpolations inside <code>&lt;mn&gt;</code> and <code>&lt;mi&gt;</code> update like any text: move the slider and only the numbers change. HTML goes inside <code>&lt;mtext&gt;</code>: elsewhere in a <code>&lt;math&gt;</code> it is a compile error."
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -6791,6 +6791,14 @@
     "[Parser] <xmp> cannot be written inside <select>: the parser of the browser reads its content as markup there, not as text, so a value interpolated in it would be elements of the page. Write it out of the <select>": {
       "cause": "A raw text element (<xmp>, <iframe>, <noembed>, <noframes>) below a <select>, an <mglyph> or an <malignmark>: the server writes its text as it is, and the parser of the browser reads it there as markup, so a value of the application would become elements of the page.",
       "fix": "Move the element out of the <select> (or of the <mglyph>, the <malignmark>); show a text there with an element whose text escapes, such as <option> or <span>."
+    },
+    "[Parser] <div> cannot be written inside SVG content: it is an HTML element, which the browser does not render there. Write it inside a <foreignObject>": {
+      "cause": "An element only HTML has (<div>, <span>, <img>, <button>…) written directly in the content of an <svg> or of a <math>: the browser creates an SVG or MathML element of that name, which shows nothing of what the HTML one does, and reading the HTML of the server closes the <svg> at many of them, moving them out of the drawing.",
+      "fix": "Write it inside a <foreignObject> of the <svg>, with its width and its height, or inside an <mtext> of the <math>; show a text of the drawing with <text>."
+    },
+    "[Parser] <b> cannot be written inside the <title> of an <svg>: the browser shows its text alone. Write text, interpolations and blocks only": {
+      "cause": "An element, a component or a @render inside the <title> of an <svg>, or of one of its elements: the browser shows a <title> as a tooltip and reads it to assistive technologies, always as its text alone, and it may read the <title> in the HTML of the server as the one of HTML, whose content is text.",
+      "fix": "Compute the text with an interpolation, in a block if needed, e.g. <title>@if (unit()) { { value() } { unit() } }</title>, or move the element out."
     },
     "[Parser] <x-chart> cannot be written inside SVG content: the parser of the browser creates no custom element there, and reads what the server writes for it as markup. Write it inside an element whose content is HTML, as a <foreignObject>": {
       "cause": "A component, or any custom element, written in SVG or MathML content, or below an <mglyph> or an <malignmark>: the browser creates an element of SVG or MathML there, never the custom element, and reads the shadow root the server writes for it as elements of that namespace, the text of a raw text element of its template included.",

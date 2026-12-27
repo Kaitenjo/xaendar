@@ -83,7 +83,7 @@ describe('Parser', () => {
     ['an element with a structural directive in a <textarea>', '<textarea><span *shown>x</span></textarea>', '<span *shown>x</span>'],
     ['a block in a <noscript>', '<noscript>@defer { x }</noscript>', '@defer { x }'],
     ['an @await in a <title>', '<title>@await (page) { { page().title } }</title>', '@await (page) { { page().title } }'],
-    ['an @if in a <textarea> of an SVG <title>, whose children the parser of the browser reads as HTML', '<svg><title><textarea>@if (a) { x }</textarea></title></svg>', '@if (a) { x }'],
+    ['an @if in a <textarea> of an SVG <desc>, whose children the parser of the browser reads as HTML', '<svg><desc><textarea>@if (a) { x }</textarea></desc></svg>', '@if (a) { x }'],
     ['an @if in an <xmp> of an SVG <desc>', '<svg><desc><xmp>@if (a) { x }</xmp></desc></svg>', '@if (a) { x }'],
     ['an @if in a <textarea> of a MathML <mtext>', '<math><mtext><textarea>@if (a) { x }</textarea></mtext></math>', '@if (a) { x }'],
     ['an @if in a <textarea> of an <annotation-xml> of HTML', '<math><annotation-xml encoding="text/html"><textarea>@if (a) { x }</textarea></annotation-xml></math>', '@if (a) { x }']
@@ -109,7 +109,7 @@ describe('Parser', () => {
     ['text and interpolations in a <textarea>', '<textarea>Hello { name }</textarea>'],
     ['text and interpolations in a <noscript>', '<noscript>Enable { feature }</noscript>'],
     ['a block in the <title> of an <svg>', '<svg><title>@if (a) { x }</title></svg>'],
-    ['a block in a <textarea> of an <annotation-xml> of MathML', '<math><annotation-xml encoding="MathML-Content"><textarea>@if (a) { x }</textarea></annotation-xml></math>'],
+    ['a block in an <mi> of a <math>', '<math><mi>@if (a) { x }</mi></math>'],
     ['a block in a <div> of a <foreignObject>', '<svg><foreignObject><div>@if (a) { x }</div></foreignObject></svg>']
   ])('accepts %s', (_description, template) => {
     expect(() => parse(template)).not.toThrow();

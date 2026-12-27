@@ -42,6 +42,19 @@ describe('parseElement', () => {
     ['a component in a <math>', '<math><mrow><x-inner /></mrow></math>', '<x-inner> cannot be written inside MathML content'],
     ['a component in an <mglyph>', '<math><mtext><mglyph><x-inner></x-inner></mglyph></mtext></math>', '<x-inner> cannot be written inside <mglyph>'],
     ['a component in a <select> of an <malignmark>', '<math><mi><malignmark><select><x-inner></x-inner></select></malignmark></mi></math>', '<x-inner> cannot be written inside <malignmark>'],
+    ['a <div> in an <svg>', '<svg><circle /><div>x</div></svg>', '<div> cannot be written inside SVG content: it is an HTML element, which the browser does not render there. Write it inside a <foreignObject>'],
+    ['an <img> in a block of an <svg>', '<svg><g>@if (a) {<img src="a.png" />}</g></svg>', '<img> cannot be written inside SVG content'],
+    ['an <input>, which does not close the <svg>', '<svg><input /></svg>', '<input> cannot be written inside SVG content'],
+    ['a <DIV> in upper case in an <svg>', '<svg><DIV>x</DIV></svg>', '<DIV> cannot be written inside SVG content'],
+    ['a <font> in an <svg>', '<svg><font color="red"><title><xmp>{ v }</xmp></title></font></svg>', '<font> cannot be written inside SVG content'],
+    ['a <p> holding a <title> in an <svg>', '<svg><p><title><xmp>{ v }</xmp></title></p></svg>', '<p> cannot be written inside SVG content'],
+    ['a <span> in a <template> declared in an <svg>', '<svg><template t()><span>x</span></template></svg>', '<span> cannot be written inside SVG content'],
+    ['a <b> in a <math>', '<math><mrow><b>x</b></mrow></math>', '<b> cannot be written inside MathML content: it is an HTML element, which the browser does not render there. Write it inside an <mtext>'],
+    ['a <title> in a <math>', '<math><title><mtext><xmp>{ v }</xmp></mtext></title></math>', '<title> cannot be written inside MathML content: it is an HTML element'],
+    ['an <xmp> in the <title> of an <svg> a table part closes', '<table><svg><foreignObject><tr></tr></foreignObject><title>@if (a) {<xmp>{ v }</xmp>}</title></svg></table>', '<xmp> cannot be written inside the <title> of an <svg>: the browser shows its text alone. Write text, interpolations and blocks only'],
+    ['a component in the <title> of an <svg>', '<select><svg><title><x-inner></x-inner></title></svg></select>', '<x-inner> cannot be written inside the <title> of an <svg>'],
+    ['a @render in the <title> of an <svg>', '<svg><title>@render t()</title></svg>', '@render cannot be written inside the <title> of an <svg>: the browser shows its text alone. Write text, interpolations and blocks only'],
+    ['a <p> in an <annotation-xml> with no encoding of HTML', '<math><annotation-xml><p>x</p></annotation-xml></math>', '<p> cannot be written inside MathML content'],
     ['a @render in an <mglyph>', '<template t()><p>a</p></template><math><mtext><mglyph>@render t()</mglyph></mtext></math>', '@render cannot be written inside <mglyph>: the parser of the browser reads what it writes there as MathML, not as HTML. Write it out of the <mglyph>'],
     ['an <xmp> holding an interpolation in a <template>', '<template t()><div><xmp>a { v }</xmp></div></template><select>@render t()</select>', '<xmp> cannot hold an interpolation inside a <template>: a @render may write it where the parser of the browser reads its content as markup, as below a <select>, so its value would be elements of the page. Write the element where it is shown']
   ])('throws for %s, which the parser of the browser reads otherwise', (_description, template, message) => {
@@ -55,7 +68,8 @@ describe('parseElement', () => {
     ['a <math> in a <foreignObject>', '<svg><foreignObject><math><mi>x</mi></math></foreignObject></svg>'],
     ['an <xmp> after a <select>', '<div><select><option>a</option></select><xmp>{ v }</xmp></div>'],
     ['an <xmp> after an <mglyph>', '<math><mtext><mglyph></mglyph><xmp>{ v }</xmp></mtext></math>'],
-    ['an <xmp> below a <select> of SVG', '<svg><select><foreignObject><xmp>{ v }</xmp></foreignObject></select></svg>'],
+    ['an <a> and a <title> in an <svg>', '<svg><a href="/x"><title>x</title><text>x</text></a></svg>'],
+    ['the elements of an <svg> in a <foreignObject>', '<svg><foreignObject><div><svg><circle /></svg><img src="a.png" /></div></foreignObject></svg>'],
     ['a component in a <foreignObject>', '<svg><foreignObject><x-inner></x-inner></foreignObject></svg>'],
     ['a component in a <select>', '<select><x-inner></x-inner></select>'],
     ['a @render in a <select>', '<template t()><option>a</option></template><select>@render t()</select>'],
@@ -112,7 +126,7 @@ describe('parseElement', () => {
     const [mtext, html, mathml] = math.children as ElementNode[];
 
     expect(((svg.children[0] as ElementNode).children[0] as ElementNode).tagName).toBe('b');
-    expect(() => parse('<svg><title><textarea><b>x</b></textarea></title></svg>')).toThrow('<b> cannot be written inside <textarea>');
+    expect(() => parse('<svg><desc><textarea><b>x</b></textarea></desc></svg>')).toThrow('<b> cannot be written inside <textarea>');
     expect((mtext.children[0] as ElementNode).tagName).toBe('b');
     expect(() => parse('<math><mtext><BR /></mtext></math>')).toThrow('<BR> is read by the parser of the browser as <br>');
     expect((html.children[0] as ElementNode).tagName).toBe('p');
@@ -142,10 +156,9 @@ describe('parseElement', () => {
     expect(svg.children.map(child => (child as ElementNode).tagName)).toEqual(['clipPath', 'linearGradient']);
   });
 
-  it('parses an element named as a void one of HTML holding content in an <svg>, and a void element self-closed', () => {
-    const [svg, input] = parse('<svg><track>x</track></svg><input />') as ElementNode[];
+  it('parses a void element self-closed', () => {
+    const [input] = parse('<input />') as ElementNode[];
 
-    expect((svg.children[0] as ElementNode).children).toHaveLength(1);
     expect(input.children).toEqual([]);
   });
 

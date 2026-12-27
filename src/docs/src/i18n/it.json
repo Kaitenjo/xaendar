@@ -4469,12 +4469,12 @@
           "example1": "Un grafico a barre",
           "p1": "Le barre sono veri <code>SVGRectElement</code>: un <code>@for</code> le renderizza, la loro geometria viene da un computed, e i loro listener sono tipizzati come per l’HTML, con un <code>MouseEvent</code> per <code>mouseenter</code>. I nomi scritti in camelCase, come <code>viewBox</code> o <code>linearGradient</code>, restano così come sono, come richiede SVG. Gli stili si applicano come al solito: il foglio di stile del componente colora le barre e quella sotto il puntatore.",
           "example2": "HTML dentro foreignObject",
-          "p2": "In SVG, <code>&lt;foreignObject&gt;</code> contiene HTML: il compilatore crea i suoi figli nel namespace HTML, quindi il paragrafo è un <code>HTMLParagraphElement</code> renderizzato come HTML, mentre il <code>&lt;foreignObject&gt;</code> stesso e gli elementi che lo seguono restano SVG."
+          "p2": "In SVG, <code>&lt;foreignObject&gt;</code> contiene HTML: il compilatore crea i suoi figli nel namespace HTML, quindi il paragrafo è un <code>HTMLParagraphElement</code> renderizzato come HTML, mentre il <code>&lt;foreignObject&gt;</code> stesso e gli elementi che lo seguono restano SVG. In ogni altro punto di un <code>&lt;svg&gt;</code>, un <code>&lt;div&gt;</code>, un <code>&lt;img&gt;</code> o un qualsiasi altro elemento che esiste solo in HTML è un errore di compilazione, perché il browser non lo renderizzerebbe. Lo è anche un elemento nel <code>&lt;title&gt;</code> di un disegno, che il browser mostra come testo: scrivici testo, interpolazioni e blocchi."
         },
         "mathml": {
           "title": "MathML",
           "example1": "Una formula con valori legati",
-          "p1": "Gli elementi dentro <code>&lt;math&gt;</code> sono <code>MathMLElement</code>, renderizzati dal browser. Le interpolazioni dentro <code>&lt;mn&gt;</code> e <code>&lt;mi&gt;</code> si aggiornano come qualsiasi testo: muovi lo slider e cambiano solo i numeri."
+          "p1": "Gli elementi dentro <code>&lt;math&gt;</code> sono <code>MathMLElement</code>, renderizzati dal browser. Le interpolazioni dentro <code>&lt;mn&gt;</code> e <code>&lt;mi&gt;</code> si aggiornano come qualsiasi testo: muovi lo slider e cambiano solo i numeri. L’HTML va dentro <code>&lt;mtext&gt;</code>: altrove in un <code>&lt;math&gt;</code> è un errore di compilazione."
         },
         "edgeCases": {
           "title": "Casi limite",
@@ -6791,6 +6791,14 @@
     "[Parser] <xmp> cannot be written inside <select>: the parser of the browser reads its content as markup there, not as text, so a value interpolated in it would be elements of the page. Write it out of the <select>": {
       "cause": "Un elemento di testo grezzo (<xmp>, <iframe>, <noembed>, <noframes>) sotto un <select>, un <mglyph> o un <malignmark>: il server scrive il suo testo così com’è, e lì il parser del browser lo legge come markup, quindi un valore dell’applicazione diventerebbe elementi della pagina.",
       "fix": "Sposta l’elemento fuori dal <select> (o dall’<mglyph>, dal <malignmark>); mostra lì un testo con un elemento il cui testo viene sottoposto a escape, come <option> o <span>."
+    },
+    "[Parser] <div> cannot be written inside SVG content: it is an HTML element, which the browser does not render there. Write it inside a <foreignObject>": {
+      "cause": "Un elemento che esiste solo in HTML (<div>, <span>, <img>, <button>…) scritto direttamente nel contenuto di un <svg> o di un <math>: il browser crea un elemento SVG o MathML con quel nome, che non mostra nulla di ciò che mostra quello HTML, e quando legge l’HTML del server molti di questi elementi chiudono l’<svg>, finendo fuori dal disegno.",
+      "fix": "Scrivilo dentro un <foreignObject> dell’<svg>, con la sua larghezza e la sua altezza, o dentro un <mtext> del <math>; mostra un testo del disegno con <text>."
+    },
+    "[Parser] <b> cannot be written inside the <title> of an <svg>: the browser shows its text alone. Write text, interpolations and blocks only": {
+      "cause": "Un elemento, un componente o un @render dentro il <title> di un <svg>, o di uno dei suoi elementi: il browser mostra un <title> come tooltip e lo legge alle tecnologie assistive, sempre e solo come testo, e nell’HTML del server può leggerlo come il <title> di HTML, il cui contenuto è testo.",
+      "fix": "Calcola il testo con un’interpolazione, in un blocco se serve, ad esempio <title>@if (unit()) { { value() } { unit() } }</title>, o sposta l’elemento fuori."
     },
     "[Parser] <x-chart> cannot be written inside SVG content: the parser of the browser creates no custom element there, and reads what the server writes for it as markup. Write it inside an element whose content is HTML, as a <foreignObject>": {
       "cause": "Un componente, o un qualsiasi custom element, scritto in contenuto SVG o MathML, oppure sotto un <mglyph> o un <malignmark>: lì il browser crea un elemento SVG o MathML, mai il custom element, e legge lo shadow root che il server scrive per esso come elementi di quel namespace, compreso il testo di un elemento di testo grezzo del suo template.",

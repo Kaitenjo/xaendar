@@ -45,10 +45,10 @@ export class ParserCursor extends Cursor {
    */
   public parentTag: string | undefined;
   /**
-   * The tag name of the closest element above what is being parsed under which the parser of the browser reads a raw
-   * text element (`<xmp>`, `<iframe>`…) as markup, `undefined` without one: a `<select>`, an `<mglyph>` or an
-   * `<malignmark>`, the last two kept below a `<select>` nested in them. Set by that element parsing its children, for
-   * their time.
+   * The tag name of the closest element above what is being parsed under which the parser of the browser may read a raw
+   * text element (`<xmp>`, `<iframe>`…) otherwise than as its text, `undefined` without one: a `<select>`, the
+   * `<title>` of an `<svg>` (`title`, never set by the one of HTML), an `<mglyph>` or an `<malignmark>`, the last two
+   * kept below a `<select>` nested in them. Set by that element parsing its children, for their time.
    */
   public markupAncestor: string | undefined;
   /**

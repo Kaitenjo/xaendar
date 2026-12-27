@@ -181,6 +181,16 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 - **Cause:** A raw text element (<xmp>, <iframe>, <noembed>, <noframes>) below a <select>, an <mglyph> or an <malignmark>: the server writes its text as it is, and the parser of the browser reads it there as markup, so a value of the application would become elements of the page.
 - **Fix:** Move the element out of the <select> (or of the <mglyph>, the <malignmark>); show a text there with an element whose text escapes, such as <option> or <span>.
 
+### `[Parser] <div> cannot be written inside SVG content: it is an HTML element, which the browser does not render there. Write it inside a <foreignObject>`
+
+- **Cause:** An element only HTML has (<div>, <span>, <img>, <button>…) written directly in the content of an <svg> or of a <math>: the browser creates an SVG or MathML element of that name, which shows nothing of what the HTML one does, and reading the HTML of the server closes the <svg> at many of them, moving them out of the drawing.
+- **Fix:** Write it inside a <foreignObject> of the <svg>, with its width and its height, or inside an <mtext> of the <math>; show a text of the drawing with <text>.
+
+### `[Parser] <b> cannot be written inside the <title> of an <svg>: the browser shows its text alone. Write text, interpolations and blocks only`
+
+- **Cause:** An element, a component or a @render inside the <title> of an <svg>, or of one of its elements: the browser shows a <title> as a tooltip and reads it to assistive technologies, always as its text alone, and it may read the <title> in the HTML of the server as the one of HTML, whose content is text.
+- **Fix:** Compute the text with an interpolation, in a block if needed, e.g. <title>@if (unit()) { { value() } { unit() } }</title>, or move the element out.
+
 ### `[Parser] <x-chart> cannot be written inside SVG content: the parser of the browser creates no custom element there, and reads what the server writes for it as markup. Write it inside an element whose content is HTML, as a <foreignObject>`
 
 - **Cause:** A component, or any custom element, written in SVG or MathML content, or below an <mglyph> or an <malignmark>: the browser creates an element of SVG or MathML there, never the custom element, and reads the shadow root the server writes for it as elements of that namespace, the text of a raw text element of its template included.

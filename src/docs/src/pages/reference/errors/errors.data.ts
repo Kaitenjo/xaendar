@@ -740,6 +740,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: '[Parser] <div> cannot be written inside SVG content: it is an HTML element, which the browser does not render there. Write it inside a <foreignObject>',
+    page: 'templates/svg-mathml'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <b> cannot be written inside the <title> of an <svg>: the browser shows its text alone. Write text, interpolations and blocks only',
+    page: 'templates/svg-mathml'
+  },
+  {
+    phase: 'Parser',
     message: '[Parser] <x-chart> cannot be written inside SVG content: the parser of the browser creates no custom element there, and reads what the server writes for it as markup. Write it inside an element whose content is HTML, as a <foreignObject>',
     page: 'templates/binding'
   },

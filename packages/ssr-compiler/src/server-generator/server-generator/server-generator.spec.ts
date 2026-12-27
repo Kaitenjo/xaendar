@@ -339,9 +339,9 @@ describe('ServerGenerator', () => {
   });
 
   it('writes no marker in the elements whose content the parser reads as text, but writes them in the foreign elements', () => {
-    const code = generate('<textarea>a{ x }</textarea><title>{ x }</title><xmp>{ x }</xmp><svg><xmp>{ x }</xmp></svg>');
+    const code = generate('<textarea>a{ x }</textarea><title>{ x }</title><xmp>{ x }</xmp><svg><text>{ x }</text></svg>');
 
-    expect(code).toContain('\'<textarea>\\na\' + _escapeText(this.x) + \'</textarea><title>\' + _escapeText(this.x) + \'</title><xmp>\' + _escapeRawText(this.x, \'xmp\') + \'</xmp><svg><xmp><!---->\' + _escapeText(this.x) + \'</xmp></svg>\'');
+    expect(code).toContain('\'<textarea>\\na\' + _escapeText(this.x) + \'</textarea><title>\' + _escapeText(this.x) + \'</title><xmp>\' + _escapeRawText(this.x, \'xmp\') + \'</xmp><svg><text><!---->\' + _escapeText(this.x) + \'</text></svg>\'');
   });
 
   it('writes the children of a <template> of an <svg> as the ones of any element, which the browser parses so', () => {

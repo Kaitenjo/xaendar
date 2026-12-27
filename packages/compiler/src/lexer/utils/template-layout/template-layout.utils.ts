@@ -406,8 +406,8 @@ function readElement(reader: Reader): LayoutElement {
   }
 
   // The parser of the browser names an element whatever the case of its tag: `<PRE>` keeps its content as `<pre>` does,
-  // `<SVG>` opens the namespace of SVG. Only an element of HTML is void, as for the parser (`assertNotVoid`): the
-  // `<param>` or the `<source>` of SVG or MathML holds content and is closed by its end tag
+  // `<SVG>` opens the namespace of SVG. Only an element of HTML is void: a `<param>` or a `<source>` in SVG or MathML,
+  // which the compiler refuses, is closed by its end tag for the browser
   const tagName = readTagName(name, reader.namespace);
   const namespace = getElementNamespace(tagName, reader.namespace);
   if (selfClosing || (namespace === 'html' && isVoidElement(tagName))) {

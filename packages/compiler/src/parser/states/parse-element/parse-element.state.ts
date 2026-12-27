@@ -28,6 +28,7 @@ import type { TemplateNode } from '../../types/nodes/template-node.type';
 import { readsContentAsText } from '../../../generator/utils/text-separators/text-separators.utils';
 import type { ElementNamespace } from '../../../types/element-namespace.type';
 import type { Span } from '../../../types/span.type';
+import { HTML_ELEMENTS } from '../../../costants/html-elements.constant';
 import { getChildrenNamespace, getElementNamespace, readTagName } from '../../../utils/element-namespace/element-namespace.utils';
 import { splitScopedSelector } from '../../../utils/element-selector/element-selector.utils';
 import { isStructuralElement } from '../../utils/scope-declarations/scope-declarations.utils';
@@ -257,7 +258,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   switch (peekedTokenType) {
     // Consume TAG_OPEN_END if present: <div>
     case TokenType.TAG_OPEN_END:
-      assertNotVoid(tagName, cursor.namespace, nameSpan);
+      assertNotVoid(tagName, nameSpan);
       cursor.advance();
       break;
 
@@ -371,9 +372,11 @@ function assertAllowedTag(tagName: string, nameSpan: Span): void {
 }
 
 /**
- * Tells whether the parser of the browser reads the raw text elements below an element as markup: inside a `<select>`
- * it ignores their start tag, and below an `<mglyph>` or an `<malignmark>`, which it keeps in MathML where the compiler
- * creates HTML, they are elements as any other.
+ * Tells whether the parser of the browser may read the raw text elements below an element otherwise than as their text:
+ * inside a `<select>` it ignores their start tag, below an `<mglyph>` or an `<malignmark>`, which it keeps in MathML
+ * where the compiler creates HTML, they are elements as any other, and the `<title>` of an `<svg>` it has closed before
+ * (at a `<tr>` in a `<foreignObject>`, when the `<svg>` is in a `<table>`) is the one of HTML, whose text ends at the
+ * first `</title>`.
  *
  * @param tagName - The tag name of the element.
  * @param namespace - The namespace of the element.
@@ -381,7 +384,7 @@ function assertAllowedTag(tagName: string, nameSpan: Span): void {
  */
 function readsRawTextAsMarkup(tagName: string, namespace: ElementNamespace): boolean {
   const name = tagName.toLowerCase();
-  return name === 'mglyph' || name === 'malignmark' || (name === 'select' && namespace === 'html');
+  return name === 'mglyph' || name === 'malignmark' || name === (namespace === 'html' ? 'select' : 'title');
 }
 
 /**
@@ -392,18 +395,27 @@ function readsRawTextAsMarkup(tagName: string, namespace: ElementNamespace): boo
  * N.B. Deliberate: these are refused rather than rendered. An `<svg>` inside MathML and a `<math>` inside SVG are
  * elements of the namespace around them for the browser, so the elements the compiler takes for their HTML integration
  * points hold no HTML, and a raw text element below them, a `<select>`, an `<mglyph>` or an `<malignmark>` is parsed as
- * markup: a value interpolated in it would be elements of the page. Do not accept them.
+ * markup: a value interpolated in it would be elements of the page. So are the elements only HTML has in SVG or MathML
+ * content: created in that namespace they show nothing, while in the HTML of the server many of them close the `<svg>`,
+ * so that a `<title>` below them is the one of HTML, whose text ends at the `</title>` of a value. The `<title>` of an
+ * `<svg>`, of which the browser shows the text alone, holds no element at all, since what closes the `<svg>` is not
+ * always known here: a table part in a `<foreignObject>`, or the content a `@render` writes. Do not accept them.
  *
  * @param tagName - The name of the tag.
  * @param cursor - The cursor, holding the namespace and the elements the element is written in.
  * @param nameSpan - The span of the tag name.
  * @throws If the element is a `<math>` in SVG content, an `<svg>` in MathML content out of an `<annotation-xml>`, a
- *   custom element in SVG or MathML content or below an `<mglyph>` or an `<malignmark>`, or a raw text element below
- *   a `<select>`, an `<mglyph>` or an `<malignmark>`.
+ *   custom element in SVG or MathML content or below an `<mglyph>` or an `<malignmark>`, an element only HTML has in
+ *   SVG or MathML content, any element in the `<title>` of an `<svg>`, or a raw text element below a `<select>`, an
+ *   `<mglyph>` or an `<malignmark>`.
  */
 function assertParsedAsWritten(tagName: string, cursor: ParserCursor, nameSpan: Span): void {
   const { namespace, parentTag, markupAncestor } = cursor;
   const name = tagName.toLowerCase();
+  if (markupAncestor === 'title') {
+    throw new Error(`<${tagName}> cannot be written inside the <title> of an <svg>: the browser shows its text alone. Write text, interpolations and blocks only`, { cause: nameSpan });
+  }
+
   if (namespace === 'svg' && name === 'math') {
     throw new Error(`<${tagName}> cannot be written inside SVG content: the parser of the browser reads it as an SVG element, not as MathML. Write it inside a <foreignObject>`, { cause: nameSpan });
   }
@@ -418,7 +430,11 @@ function assertParsedAsWritten(tagName: string, cursor: ParserCursor, nameSpan: 
     throw new Error(`<${tagName}> cannot be written inside ${namespace === 'html' ? `<${markupAncestor}>` : namespace === 'svg' ? 'SVG content' : 'MathML content'}: the parser of the browser creates no custom element there, and reads what the server writes for it as markup. Write it inside an element whose content is HTML, as a <foreignObject>`, { cause: nameSpan });
   }
 
-  if (markupAncestor !== undefined && namespace === 'html' && isRawTextElement(name)) {
+  if (namespace !== 'html' && (HTML_ELEMENTS.has(name) || (namespace === 'mathml' && name === 'title'))) {
+    throw new Error(`<${tagName}> cannot be written inside ${namespace === 'svg' ? 'SVG' : 'MathML'} content: it is an HTML element, which the browser does not render there. Write it inside ${namespace === 'svg' ? 'a <foreignObject>' : 'an <mtext>'}`, { cause: nameSpan });
+  }
+
+  if (markupAncestor !== undefined && isRawTextElement(name)) {
     throw new Error(`<${tagName}> cannot be written inside <${markupAncestor}>: the parser of the browser reads its content as markup there, not as text, so a value interpolated in it would be elements of the page. Write it out of the <${markupAncestor}>`, { cause: nameSpan });
   }
 }
@@ -506,15 +522,14 @@ function isEncoding({ name, attribute }: AttributeNode): boolean {
 /**
  * Ensures an element holding content is no void element of HTML (`<br>`, `<input>`, `<img>`…), which holds none: the
  * browser would get the content inside it, never shown, while the server writes no end tag for it, so that the parser
- * of the page puts the content beside it.
+ * of the page puts the content beside it. SVG and MathML content holds none of them (see {@link assertParsedAsWritten}).
  *
  * @param tagName - The name of the tag.
- * @param parentNamespace - The namespace of the element holding it.
  * @param nameSpan - The span of the tag name.
  * @throws If the element is void.
  */
-function assertNotVoid(tagName: string, parentNamespace: ElementNamespace, nameSpan: Span): void {
-  if (getElementNamespace(tagName, parentNamespace) === 'html' && isVoidElement(tagName)) {
+function assertNotVoid(tagName: string, nameSpan: Span): void {
+  if (isVoidElement(tagName)) {
     throw new Error(`<${tagName}> is a void element, which holds no content: close it with />, as <${tagName} />`, { cause: nameSpan });
   }
 }

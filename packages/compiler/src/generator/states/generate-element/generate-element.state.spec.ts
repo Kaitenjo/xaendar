@@ -640,7 +640,7 @@ describe('generateElement', () => {
     ['svg', 1],
     ['math', 2]
   ])('names the namespace %s opens in its constant, with no code changing how the elements are created', async (tag, namespace) => {
-    const { code, functionsToProcess, constants } = await run(`<${tag}><b></b></${tag}>`);
+    const { code, functionsToProcess, constants } = await run(`<${tag}><a></a></${tag}>`);
     expect(code).toEqual([`_renderPlainElement(root, context, null, ${tag}0$element);`]);
     expect(constants).toEqual([`const ${tag}0$element = { tagName: '${tag}', namespace: ${namespace}, children: ${tag}0Children };`]);
     expect(functionsToProcess?.get(`${tag}0Children`)?.fn.precode).toBeUndefined();

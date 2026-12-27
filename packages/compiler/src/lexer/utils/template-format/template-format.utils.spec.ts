@@ -595,8 +595,8 @@ describe('formatTemplate', () => {
       ['the <param> of SVG', '<svg>\n<param>\n<g></g>\n</param>\n</svg>', lines('<svg>', '  <param>', '    <g></g>', '  </param>', '</svg>')],
       ['the <source> of MathML', '<math><source><mi>x</mi></source></math>', lines('<math>', '  <source>', '    <mi>x</mi>', '  </source>', '</math>')],
       ['the <param> of SVG in a block', '<svg>@if (a) {<param><g></g></param>}</svg>', lines('<svg>', '  @if (a) {', '    <param>', '      <g></g>', '    </param>', '  }', '</svg>')]
-    ])('reads %s, named like a void element of HTML, with its content and its closing tag, as the parser does', (_name, source, expected) => {
-      expect(() => parseTemplate(source)).not.toThrow();
+    ])('reads %s, named like a void element of HTML, with its content and its closing tag, as the parser of the browser does, in a template the compiler refuses', (_name, source, expected) => {
+      expect(() => parseTemplate(source)).toThrow('it is an HTML element, which the browser does not render there');
       expect(format(source)).toBe(expected);
     });
 
