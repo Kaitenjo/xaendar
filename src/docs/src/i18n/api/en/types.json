@@ -106,7 +106,7 @@
     "summary": "The type of a standard decorator of a class field, which returns the initializer of the field.",
     "description": "<p>A standard (TC39) decorator applied to a field that is not an <code>accessor</code>. The field has no value yet when the decorator runs, so it receives <code>undefined</code> and the context TypeScript passes to field decorators. It returns an initializer: a function receiving the value the field is declared with and returning the value it is initialized with. It can also return nothing, to leave the field as it is.</p><p>The initializer runs once per instance, when the field is initialized: later assignments are not intercepted. To act on every write, decorate an <code>accessor</code> with an <a href=\"/en/reference/api/types/AccessorDecorator\"><code>AccessorDecorator</code></a>.</p>",
     "members": {
-      "Class": "<p>The class declaring the field.</p>",
+      "Class": "<p>The class declaring the field: the type of <code>this</code> in the returned initializer, when it is a <code>function</code>. The fields declared before the decorated one already have their value.</p>",
       "Field": "<p>The declared type of the field: what the initializer receives.</p>",
       "ReturnType": "<p>The type the initializer returns, <code>Field</code> by default. TypeScript requires it to be assignable to the type of the field: a narrower type is accepted, a different one makes the decorator inapplicable.</p>",
       "Metadata": "<p>The shape of the metadata the decorators of the class store, so that <code>context.metadata</code> is typed: see <a href=\"/en/reference/api/types/DecoratorMetadataContext\"><code>DecoratorMetadataContext</code></a>. Defaults to the untyped <code>DecoratorMetadataObject</code>.</p>"

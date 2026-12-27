@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "types"
+  ],
+  "en": "The `function` a `FieldDecorator` returns knows its `this`, the instance of the class: a decorator reading another field of it no longer needs to annotate it.",
+  "it": "La `function` restituita da un `FieldDecorator` conosce il suo `this`, l'istanza della classe: un decoratore che ne legge un altro campo non deve più annotarlo."
+}

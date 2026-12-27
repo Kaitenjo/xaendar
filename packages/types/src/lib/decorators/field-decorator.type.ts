@@ -5,7 +5,7 @@ import type { DecoratorMetadataContext } from './decorator-metadata-context.type
  *
  * Receives the initial `undefined` value and the field decorator context.
  * May return an initializer that maps the declared field value to its stored
- * (possibly transformed) representation, or `void` to leave the field unchanged.
+ * (possibly transformed) representation, called with the instance as `this`, or `void` to leave the field unchanged.
  *
  * @template Class - The class that owns the decorated field.
  * @template Field - The declared type of the field.
@@ -17,4 +17,4 @@ export type FieldDecorator<
   Field,
   ReturnType = Field,
   Metadata extends object = DecoratorMetadataObject
-> = (field: undefined, context: DecoratorMetadataContext<ClassFieldDecoratorContext<Class, Field>, Metadata>) => ((value: Field) => ReturnType) | void;
+> = (field: undefined, context: DecoratorMetadataContext<ClassFieldDecoratorContext<Class, Field>, Metadata>) => ((this: Class, value: Field) => ReturnType) | void;

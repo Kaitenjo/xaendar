@@ -127,7 +127,7 @@ export const TYPES_API: ApiPackage = {
   Field,
   ReturnType = Field,
   Metadata extends object = DecoratorMetadataObject
-> = (field: undefined, context: DecoratorMetadataContext<ClassFieldDecoratorContext<Class, Field>, Metadata>) => ((value: Field) => ReturnType) | void;`,
+> = (field: undefined, context: DecoratorMetadataContext<ClassFieldDecoratorContext<Class, Field>, Metadata>) => ((this: Class, value: Field) => ReturnType) | void;`,
       members: [
         { name: 'Class', group: 'parameters', signature: 'Class extends Object' },
         { name: 'Field', group: 'parameters', signature: 'Field' },
