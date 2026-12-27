@@ -331,6 +331,15 @@ describe('createConfigureServerHook()', () => {
       expect(response.setHeader).toHaveBeenCalledWith('Vary', 'Cookie, Accept-Language');
     });
 
+    it('watches the catalog of an application compiled in one locale, leading its pages nowhere', () => {
+      const watcher = { add: vi.fn() };
+      const server = { config: { logger: {} }, httpServer: null, watcher, middlewares: { use: vi.fn() } } as unknown as ViteDevServer;
+      const i18nLocale = { files: new Set(['/project/locale/it.json']), messageModules: new Set<string>() };
+
+      expect(createConfigureServerHook({ ...createState(), i18nLocale }).call({} as unknown as MinimalPluginContextWithoutEnvironment, server)).toBeUndefined();
+      expect(watcher.add).toHaveBeenCalledExactlyOnceWith(['/project/locale/it.json']);
+    });
+
     it('leads the pages of an application rendering in the browser only to the path of a locale', () => {
       const middlewares = { use: vi.fn() };
       const server = { config: { logger: {} }, httpServer: null, watcher: { add: vi.fn() }, middlewares } as unknown as ViteDevServer;

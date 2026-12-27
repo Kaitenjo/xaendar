@@ -88,7 +88,14 @@ describe('startCommand()', () => {
     it('serves the language --locale names, with its catalog', async () => {
       await startCommand().parseAsync(['--locale', 'IT'], { from: 'user' });
 
-      expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, { locale: 'it', catalog: { hello: 'Ciao' }, missing: 'error' }, true);
+      expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, {
+        locale: 'it',
+        catalog: expect.any(Function),
+        file: expect.stringMatching(/locale[\\/]messages\.it\.json$/),
+        missing: 'error'
+      }, true);
+      const { catalog } = vi.mocked(createPlugins).mock.calls[0][1] as { readonly catalog: () => unknown };
+      expect(catalog()).toEqual({ hello: 'Ciao' });
     });
 
     it('fails, starting nothing, for a language that is not one of the project', async () => {

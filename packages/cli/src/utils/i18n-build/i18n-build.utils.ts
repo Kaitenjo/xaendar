@@ -112,7 +112,19 @@ export function toLocaleOptions(config: I18nConfig, locale: string): NonNullable
     return { locale, missing: config.missing };
   }
 
-  return { locale, catalog: Object.fromEntries(readCatalog(config.locales[locale], config.dir).entries), missing: config.missing };
+  return { locale, catalog: readTranslations(config, locale), missing: config.missing };
+}
+
+/**
+ * Reads the translations of a locale.
+ *
+ * @param config - The `i18n` section of `xaendar.json`.
+ * @param locale - The canonical tag of the locale, one of `locales`.
+ * @returns The translations, by id of message.
+ * @throws An {@link I18nCommandError} when the catalog cannot be read.
+ */
+function readTranslations({ locales, dir }: Pick<I18nConfig, 'locales' | 'dir'>, locale: string): Record<string, string> {
+  return Object.fromEntries(readCatalog(locales[locale], dir).entries);
 }
 
 /**
@@ -123,11 +135,11 @@ export function toLocaleOptions(config: I18nConfig, locale: string): NonNullable
  * @returns The `i18n` option of the plugin.
  */
 export function toRuntimeOptions(config: I18nConfig): NonNullable<XaendarPluginOptions['i18n']> {
-  const { sourceLocale, locales, dir, url, missing } = config;
+  const { sourceLocale, locales, url, missing } = config;
   return {
     mode: 'runtime',
     sourceLocale,
-    catalogs: () => Object.fromEntries(Object.keys(locales).map(locale => [locale, Object.fromEntries(readCatalog(locales[locale], dir).entries)])),
+    catalogs: () => Object.fromEntries(Object.keys(locales).map(locale => [locale, readTranslations(config, locale)])),
     files: locales,
     url,
     missing
@@ -258,13 +270,14 @@ export async function readBuildPlan(only?: string): Promise<LocaleBuildPlan | Ru
 
 /**
  * Reads the `i18n` option of the plugin for the dev server of the project in the working directory: the language asked for,
- * the source one by default, with its catalog. The dev server serves one language, at `/`; another is another start. In the
- * mode `runtime` it serves them all (see {@link toRuntimeOptions}).
+ * the source one by default, with its catalog, read each time the plugin asks for it, since the dev server follows its file.
+ * The dev server serves one language, at `/`; another is another start. In the mode `runtime` it serves them all (see
+ * {@link toRuntimeOptions}).
  *
  * @param locale - The tag the user gave to `--locale`, if any.
  * @returns The option, `undefined` for a project without `i18n` (served as it always was).
- * @throws An {@link I18nCommandError} when the language is not one of the project, a catalog cannot be read, or a language
- *   is asked for in a project without `i18n` or in the mode `runtime`.
+ * @throws An {@link I18nCommandError} when the language is not one of the project, or one is asked for in a project without
+ *   `i18n` or in the mode `runtime`; the function reading a catalog throws one when it cannot.
  */
 export function readLocaleOptions(locale?: string): XaendarPluginOptions['i18n'] {
   const config = readI18nConfig(process.cwd());
@@ -281,7 +294,8 @@ export function readLocaleOptions(locale?: string): XaendarPluginOptions['i18n']
     return toRuntimeOptions(config);
   }
 
-  return toLocaleOptions(config, selectLocales(config, locale ?? config.sourceLocale)[0]);
+  const [tag] = selectLocales(config, locale ?? config.sourceLocale);
+  return tag === config.sourceLocale ? toLocaleOptions(config, tag) : { locale: tag, catalog: () => readTranslations(config, tag), file: config.locales[tag], missing: config.missing };
 }
 
 /**

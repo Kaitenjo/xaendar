@@ -8,6 +8,7 @@ import { REMOVED_SIGNALS_MODULE_RE } from '../../costants/signals-module';
 import { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
 import type { XaendarPluginOptions } from '../../types/xaendar-plugin-options.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { createLocaleState } from '../../utils/i18n-locale/i18n-locale.utils';
 import { resolveWorkspaceLibraries, withLibraryDependencies } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { createBuildEndHook } from '../build-end/build-end';
 import { createBuildStartHook } from '../build-start/build-start';
@@ -128,8 +129,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
     // The libraries are built with the extensions of the workspace, listed once for all of them
     compilerExtensionNames: options.library?.compilerExtensions ?? options.compilerExtensions ?? [],
     // The ones of a build holding every locale come with its catalogs, once the `config` hook read them
-    extensionOptions: options.i18n && { [I18N_EXTENSION_NAME]: localeBuild ?? {} },
-    i18n: localeBuild,
+    ...(localeBuild ? createLocaleState(localeBuild) : { extensionOptions: options.i18n && { [I18N_EXTENSION_NAME]: {} } }),
     staticReport: options.staticReport ?? false,
     devtools: options.devtools,
     setLogger: value => logger = value,

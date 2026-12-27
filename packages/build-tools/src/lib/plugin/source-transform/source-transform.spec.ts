@@ -48,12 +48,12 @@ describe('createSourceTransformHook()', () => {
     expect(run().transform()).toBe(REWRITE);
   });
 
-  it('registers a module with messages in an application holding every locale, whose catalogs it is checked against', () => {
+  it.each(['i18nRuntime', 'i18nLocale'] as const)('registers a module with messages, written or checked with the catalogs the dev server follows (%s)', key => {
     vi.mocked(transformModules).mockReturnValue(REWRITE as never);
-    const state = createState({ i18nRuntime: { messageModules: new Set() } });
+    const state = createState({ [key]: { messageModules: new Set() } });
     run(state).transform();
 
-    expect([...state.i18nRuntime!.messageModules]).toEqual([PATH]);
+    expect([...state[key]!.messageModules]).toEqual([PATH]);
   });
 
   it('shows the warnings of the checks in every environment, which are given once, and the ones of the transforms from the one of the browser', () => {

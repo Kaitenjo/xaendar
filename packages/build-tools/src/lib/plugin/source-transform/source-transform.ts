@@ -37,8 +37,8 @@ export function createSourceTransformHook(state: XaendarPluginState): NonNullabl
     }
 
     if (module) {
-      // Checked against the catalogs, which the dev server reads again when they change
-      state.i18nRuntime?.messageModules.add(path);
+      // Written from the catalog of the locale or checked against the ones of all, which the dev server reads again when they change
+      (state.i18nRuntime ?? state.i18nLocale)?.messageModules.add(path);
     }
 
     return module;

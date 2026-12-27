@@ -30,8 +30,8 @@ import { resolvePosixPath } from '../../utils/path/path.utils';
  * When the plugin renders on the server, it adds the middleware rendering each page (see {@link renderPage}), after
  * the ones of Vite, so that it only receives the requests no other middleware serves.
  *
- * In an application holding every locale it watches the catalogs, which are outside of the root of Vite, and, when the URLs
- * tell the locale, leads each page to the path of one before (see `createLocaleMiddleware`).
+ * It watches the catalogs of the application, which are outside of the root of Vite. In one holding every locale whose URLs
+ * tell it, it leads each page to the path of one before (see `createLocaleMiddleware`).
  *
  * @param state - The shared plugin state, whose logger and server are set on configure and reset on close, unless
  *   another server was configured meanwhile.
@@ -67,8 +67,9 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
     }
 
     const { ssr, i18nRuntime } = state;
-    if (i18nRuntime) {
-      server.watcher.add([...i18nRuntime.files]);
+    const catalogs = i18nRuntime ?? state.i18nLocale;
+    if (catalogs) {
+      server.watcher.add([...catalogs.files]);
     }
 
     const bases = i18nRuntime?.bases;

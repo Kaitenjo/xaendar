@@ -158,7 +158,8 @@ export const BUILD_TOOLS_API: ApiPackage = {
         'type I18nBuildOptions = {',
         '  readonly mode?: undefined;',
         '  readonly locale: string;',
-        '  readonly catalog?: Readonly<Record<string, string>>;',
+        '  readonly catalog?: Readonly<Record<string, string>> | (() => Readonly<Record<string, string>>);',
+        '  readonly file?: string;',
         '  readonly missing?: \'error\' | \'warning\' | \'ignore\';',
         '};'
       ].join('\n'),
@@ -171,7 +172,12 @@ export const BUILD_TOOLS_API: ApiPackage = {
         {
           name: 'catalog',
           group: 'options',
-          signature: 'readonly catalog?: Readonly<Record<string, string>>'
+          signature: 'readonly catalog?: Readonly<Record<string, string>> | (() => Readonly<Record<string, string>>)'
+        },
+        {
+          name: 'file',
+          group: 'options',
+          signature: 'readonly file?: string'
         },
         {
           name: 'missing',

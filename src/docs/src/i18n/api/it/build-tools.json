@@ -52,7 +52,8 @@
     "description": "<p>Una build è una lingua: l’estensione del compilatore di <code>@xaendar/i18n</code> scrive ogni messaggio segnato come lo traduce il catalogo. Una traduzione viene controllata rispetto al suo messaggio (i segnaposto e gli elementi che scrive, i rami di un plurale o di un select), e una non valida fa sempre fallire la build.</p>",
     "members": {
       "locale": "<p>La lingua della build, un tag BCP 47 come <code>it</code> o <code>pt-BR</code>. I blocchi <code>@plural</code> scelgono in essa la categoria plurale di un numero, qualunque cosa contenga il signal <code>locale</code>.</p>",
-      "catalog": "<p>Le traduzioni, per id del messaggio, nel formato dei cataloghi (<code>{ greeting: 'Ciao, {name}!' }</code>). Senza di esso i template mantengono i loro testi e nessun messaggio risulta mancante.</p>",
+      "catalog": "<p>Le traduzioni, per id del messaggio, nel formato dei cataloghi (<code>{ greeting: 'Ciao, {name}!' }</code>). Senza di esso i template mantengono i loro testi e nessun messaggio risulta mancante. Una funzione viene richiamata quando <code>file</code> cambia nel dev server.</p>",
+      "file": "<p>Il file del catalogo, che il dev server osserva: una modifica ricarica la pagina.</p>",
       "missing": "<p>Cosa fa un messaggio senza traduzione (o con una vuota): <code>'error'</code> fa fallire la build, <code>'warning'</code> ne mantiene il testo e avvisa una volta, con il template e la posizione, <code>'ignore'</code> lo mantiene in silenzio. Per default <code>'warning'</code>.</p>"
     }
   },

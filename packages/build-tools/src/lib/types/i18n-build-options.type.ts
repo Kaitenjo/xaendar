@@ -14,9 +14,13 @@ export type I18nBuildOptions = {
   readonly locale: string;
   /**
    * The translations, by id of message, in the format of the catalogs. Without it the templates keep their own texts (the
-   * source locale), and no message is reported missing.
+   * source locale), and no message is reported missing. A function reads them again when `file` changes in the dev server.
    */
-  readonly catalog?: Readonly<Record<string, string>>;
+  readonly catalog?: Readonly<Record<string, string>> | (() => Readonly<Record<string, string>>);
+  /**
+   * The file the catalog is read from, which the dev server follows.
+   */
+  readonly file?: string;
   /**
    * What a message with no translation does: `'error'` fails the build, `'warning'` keeps its text and warns, `'ignore'`
    * keeps it silently. A translation that is not valid always fails the build. Defaults to `'warning'`.

@@ -26,9 +26,11 @@ import { findComponentPathsForStyleDependency, findFailedStyleModules } from '..
 import { findComponentPathsForTemplate, findFailedTemplateModules } from '../../registry/template-registry/template-registry';
 import { clearTransformRegistry, registerTransformedFile, setFailedComponent } from '../../registry/transform-registry/transform-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { reloadLocaleCatalog } from '../../utils/i18n-locale/i18n-locale.utils';
 import { reloadCatalogs } from '../../utils/i18n-runtime/i18n-runtime.utils';
 import { createHotUpdateHook } from './hot-update';
 
+vi.mock('../../utils/i18n-locale/i18n-locale.utils', () => ({ reloadLocaleCatalog: vi.fn() }));
 vi.mock('../../utils/i18n-runtime/i18n-runtime.utils', () => ({ reloadCatalogs: vi.fn() }));
 
 /**
@@ -132,6 +134,33 @@ describe('createHotUpdateHook() of an application holding every locale', () => {
       expect(moduleGraph.invalidateModule).toHaveBeenCalledWith({ id: '/src/texts.ts' }, new Set(), 42, true);
     }
     expect(client.hot.send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
+  });
+
+  it('does the same with the catalog of an application compiled in one locale', async () => {
+    const { state, client, ssr } = createState();
+    state.i18nLocale = state.i18nRuntime;
+    state.i18nRuntime = undefined;
+
+    expect(await createHotUpdateHook(state).call(createContext({}), createOptions([], 'update', CATALOG))).toEqual([]);
+
+    expect(reloadLocaleCatalog).toHaveBeenCalledExactlyOnceWith(state);
+    expect(reloadCatalogs).not.toHaveBeenCalled();
+    expect(ssr.moduleGraph.invalidateModule).toHaveBeenCalledWith({ id: '/src/texts.ts' }, new Set(), 42, true);
+    expect(client.hot.send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
+  });
+
+  it('goes on following a catalog deleted, which may be written again', async () => {
+    const { state } = createState();
+    const add = vi.fn();
+    Object.assign(state.server!, { watcher: { add } });
+    const hook = createHotUpdateHook(state);
+
+    await hook.call(createContext({}), createOptions([], 'update', CATALOG));
+    expect(add).not.toHaveBeenCalled();
+
+    await hook.call(createContext({}), createOptions([], 'delete', CATALOG));
+    expect(add).toHaveBeenCalledExactlyOnceWith(CATALOG);
+    expect(reloadCatalogs).toHaveBeenCalledTimes(2);
   });
 
   it('reports a catalog it cannot read in the terminal and over the page, which stays', async () => {

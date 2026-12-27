@@ -286,7 +286,9 @@ describe('readLocaleOptions()', () => {
     configure({ name: 'app', i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } } });
 
     expect(readLocaleOptions()).toEqual({ locale: 'en', missing: 'warning' });
-    expect(readLocaleOptions('it')).toEqual({ locale: 'it', catalog: { title: 'Ciao' }, missing: 'warning' });
+    const options = readLocaleOptions('it') as { readonly catalog: () => unknown };
+    expect(options).toEqual({ locale: 'it', catalog: expect.any(Function), file: expect.stringContaining('locale/messages.it.json'), missing: 'warning' });
+    expect(options.catalog()).toEqual({ title: 'Ciao' });
     expect(() => readLocaleOptions('de')).toThrow(/is not a language of the project/);
   });
 
