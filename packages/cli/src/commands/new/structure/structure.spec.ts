@@ -28,7 +28,7 @@ describe('buildStructure()', () => {
 
     const packageJsonEntry = entries.find((entry) => entry.name === 'package.json');
     expect(packageJsonEntry?.type).toBe('file');
-    expect((packageJsonEntry as { content: string }).content).toContain('^1.2.3');
+    expect((packageJsonEntry as { content: string }).content).toContain('"@xaendar/core": "1.2.3"');
 
     const xaendarJsonEntry = entries.find((entry) => entry.name === 'xaendar.json');
     expect((xaendarJsonEntry as { content: string }).content).toContain('"style": "scss"');
@@ -85,7 +85,7 @@ describe('buildStructure()', () => {
     expect(children?.map((entry) => entry.name)).toEqual(['index.html', 'main.ts', 'bootstrap.ts', 'my-app-root', 'styles.css', 'entry-server.ts']);
     expect(content('server.ts')).toContain('fallback: \'<my-app-root></my-app-root>\'');
     expect(content('entry-server.ts', children)).toContain('(request ? renderToStream : renderPage)(MyAppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) })');
-    expect(content('package.json')).toContain('"@xaendar/ssr": "^1.2.3"');
+    expect(content('package.json')).toContain('"@xaendar/ssr": "1.2.3"');
     expect(content('xaendar.json')).toContain('"entry": "src/entry-server",');
     expect(content('vite.config.ts')).toContain('../dist/client');
     expect(content('tsconfig.json')).toContain('"include": ["src/**/*.ts", "server.ts"],');
@@ -113,7 +113,7 @@ describe('buildStructure()', () => {
       const { content } = build(CLIENT_RENDERING);
 
       expect(JSON.parse(content('xaendar.json')).i18n).toEqual({ sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } });
-      expect(content('package.json')).toContain('"@xaendar/i18n": "^1.2.3"');
+      expect(content('package.json')).toContain('"@xaendar/i18n": "1.2.3"');
     });
 
     it('holds the empty catalog of each language, and a root template marking messages', () => {
@@ -254,7 +254,7 @@ describe('buildStructure()', () => {
     expect(content('bootstrap.ts')).toContain('await provideRoot(provideRouter(routes));');
     expect(content('app.routes.ts')).toContain('./pages/home-page/home-page.xd.component');
     expect(content('my-app-root/my-app-root.xd.component.html')).toContain('<xd-router-outlet />');
-    expect(JSON.parse((entries[0] as { content: string }).content).dependencies).toMatchObject({ '@xaendar/di': '^1.2.3', '@xaendar/router': '^1.2.3' });
+    expect(JSON.parse((entries[0] as { content: string }).content).dependencies).toMatchObject({ '@xaendar/di': '1.2.3', '@xaendar/router': '1.2.3' });
     expect(JSON.parse((entries[1] as { content: string }).content)).toEqual({ name: 'my-app', customElements: ['xd-router-outlet'], generate: { components: { style: 'css' } } });
   });
 

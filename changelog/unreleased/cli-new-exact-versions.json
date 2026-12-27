@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd new` writes the exact version of the packages of Xaendar in the `package.json` of the project, no longer a range (`^1.5.2`): an installation without a lockfile could take a later version of some of them alone, while they must all have the same one. `npx @xaendar/cli@latest update` updates them together.",
+  "it": "`xd new` scrive nel `package.json` del progetto la versione esatta dei pacchetti di Xaendar, non più un intervallo (`^1.5.2`): un'installazione senza lockfile poteva prendere una versione successiva solo di alcuni, mentre devono avere tutti la stessa. `npx @xaendar/cli@latest update` li aggiorna insieme."
+}

@@ -13,14 +13,14 @@ describe('packageJson()', () => {
     expect(result.name).toBe('my-app');
   });
 
-  it('pins the Xaendar dependencies to the given version', () => {
+  it('pins the Xaendar dependencies to the exact version given, so that they stay the same', () => {
     const result = JSON.parse(packageJson('my-app', '1.2.3', 'css', CLIENT_RENDERING));
 
-    expect(result.dependencies['@xaendar/core']).toBe('^1.2.3');
-    expect(result.dependencies['@xaendar/reactivity']).toBe('^1.2.3');
-    expect(result.dependencies['@xaendar/signals']).toBe('^1.2.3');
-    expect(result.dependencies['@xaendar/types']).toBe('^1.2.3');
-    expect(result.devDependencies['@xaendar/cli']).toBe('^1.2.3');
+    expect(result.dependencies['@xaendar/core']).toBe('1.2.3');
+    expect(result.dependencies['@xaendar/reactivity']).toBe('1.2.3');
+    expect(result.dependencies['@xaendar/signals']).toBe('1.2.3');
+    expect(result.dependencies['@xaendar/types']).toBe('1.2.3');
+    expect(result.devDependencies['@xaendar/cli']).toBe('1.2.3');
   });
 
   it('declares no sideEffects, since the modules of the components define them when they are evaluated, imported for that by the templates and by @hydrate', () => {
@@ -53,8 +53,8 @@ describe('packageJson()', () => {
   it('adds @xaendar/ssr, @xaendar/common for the server, the types of Node and the scripts serving and prerendering a project rendering on the server, keeping them sorted', () => {
     const result = JSON.parse(packageJson('my-app', '1.2.3', 'scss', SERVER_RENDERING));
 
-    expect(result.dependencies['@xaendar/ssr']).toBe('^1.2.3');
-    expect(result.dependencies['@xaendar/common']).toBe('^1.2.3');
+    expect(result.dependencies['@xaendar/ssr']).toBe('1.2.3');
+    expect(result.dependencies['@xaendar/common']).toBe('1.2.3');
     expect(result.devDependencies['@types/node']).toMatch(/^\^\d/);
     expect(result.scripts.serve).toBe('node server.ts');
     expect(result.scripts.prerender).toBe('xd prerender');

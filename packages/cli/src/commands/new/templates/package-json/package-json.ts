@@ -5,6 +5,9 @@ import type { ProjectRendering } from '../../types/project-rendering.type';
 /**
  * Generates the content of the project `package.json`, its scripts and dependencies sorted by name.
  *
+ * The packages of Xaendar are at that exact version, with no `^`: they must all have the same one, and an installation
+ * without a lockfile would move some of them on, next to the ones `xd add` writes. `xd update` moves them together.
+ *
  * A project using a preprocessed stylesheet format gets its compiler (`sass` or `less`) among the
  * dev dependencies: the Xaendar plugin and Vite load it from the project.
  *
@@ -20,22 +23,22 @@ import type { ProjectRendering } from '../../types/project-rendering.type';
  */
 export function packageJson(name: string, version: string, style: Style, rendering: Pick<ProjectRendering, 'scripts' | 'packages' | 'devDependencies'>): string {
   const dependencies: Record<string, string> = {
-    '@xaendar/core': `^${version}`,
-    '@xaendar/reactivity': `^${version}`,
-    '@xaendar/signals': `^${version}`,
-    '@xaendar/types': `^${version}`
+    '@xaendar/core': version,
+    '@xaendar/reactivity': version,
+    '@xaendar/signals': version,
+    '@xaendar/types': version
   };
 
   if (rendering.packages?.length) {
     for (let i = 0; i < rendering.packages.length; i++) {
-      dependencies[rendering.packages[i]] = `^${version}`;
+      dependencies[rendering.packages[i]] = version;
     }
   }
 
   const devDependencies: Record<string, string> = Object.assign({
     '@babel/plugin-proposal-decorators': '^8.1.7',
     '@vitest/coverage-v8': '^5.1.2',
-    '@xaendar/cli': `^${version}`,
+    '@xaendar/cli': version,
     'happy-dom': '^21.0.4',
     'typescript': '^6.0.3',
     'vite': '^8.4.2',
