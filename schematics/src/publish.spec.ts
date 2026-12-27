@@ -73,10 +73,29 @@ describe('publish', () => {
   });
 
   it('goes on after a package npm accepted before and does not serve yet', () => {
-    const { status, output, commands } = publish({ accepted: { '@xaendar/common@1.6.0': 1 } });
+    const { status, output, commands } = publish({ accepted: { '@xaendar/common@1.6.0': 3 } });
 
     expect(status).toBe(0);
     expect(output).toContain('npm has already accepted @xaendar/common@1.6.0');
+    expect(targetsOf(commands, 'publish')).toEqual(['common', 'types', 'core', 'forms']);
+  });
+
+  it('publishes a package only once npm serves the ones it depends on', () => {
+    const { status, commands } = publish({ delays: { '@xaendar/common@1.6.0': 2 } });
+
+    expect(status).toBe(0);
+    // Before its publication, then until it is served
+    const views = commands.flatMap((command, index) => command === 'view @xaendar/common@1.6.0' ? index : []);
+    expect(views).toHaveLength(4);
+    expect(commands.indexOf('publish @xaendar/core@1.6.0')).toBeGreaterThan(views[3]);
+    expect(commands.indexOf('publish @xaendar/types@1.6.0')).toBeLessThan(views[1]);
+  });
+
+  it('stops when npm never serves a package it accepted, the last one too', () => {
+    const { status, output, commands } = publish({ delays: { '@xaendar/forms@1.6.0': 1e9 } }, { PUBLISH_PATIENCE: '1' });
+
+    expect(status).toBe(1);
+    expect(output).toContain('does not serve them yet: @xaendar/forms@1.6.0. Once it does, --bump=none finishes the release');
     expect(targetsOf(commands, 'publish')).toEqual(['common', 'types', 'core', 'forms']);
   });
 

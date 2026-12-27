@@ -11,6 +11,11 @@ export type Registry = {
   accepted: Record<string, number>;
 
   /**
+   * The number {@link accepted} gets for the versions published from now on, zero for the ones missing here.
+   */
+  delays: Record<string, number>;
+
+  /**
    * The errors the next runs of a command end with, by command, `publish @xaendar/core@1.6.0`.
    */
   errors: Record<string, string[]>;
@@ -41,8 +46,8 @@ function fail(code: string, message: string): never {
  * @param args - Its arguments.
  */
 function npm(registryPath: string, command: string, ...args: string[]): void {
-  const registry: Registry = { accepted: {}, errors: {}, commands: [], ...existsSync(registryPath) ? JSON.parse(readFileSync(registryPath, 'utf-8')) as Partial<Registry> : {} };
-  const { accepted, errors, commands } = registry;
+  const registry: Registry = { accepted: {}, delays: {}, errors: {}, commands: [], ...existsSync(registryPath) ? JSON.parse(readFileSync(registryPath, 'utf-8')) as Partial<Registry> : {} };
+  const { accepted, delays, errors, commands } = registry;
   let target = args[0];
   if (command === 'publish') {
     const { name, version } = JSON.parse(readFileSync('package.json', 'utf-8')) as { name: string, version: string };
@@ -55,7 +60,7 @@ function npm(registryPath: string, command: string, ...args: string[]): void {
   if (!error && command === 'view' && missing) {
     accepted[target]--;
   } else if (!error && command === 'publish') {
-    accepted[target] ??= 0;
+    accepted[target] ??= delays[target] ?? 0;
   }
 
   writeFileSync(registryPath, JSON.stringify(registry));
