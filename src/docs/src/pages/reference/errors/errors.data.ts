@@ -1840,6 +1840,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: '@xaendar/http: GET api/users/1 failed while the server rendered /users: HTTP 502 Bad Gateway for https://example.com/api/users/1',
+    page: 'patterns/async-data'
+  },
+  {
+    phase: 'Runtime',
+    message: '@xaendar/http: the server resolves the relative URL "api/users" against the origin of the site, which the project does not give: set "ssr.origin" in xaendar.json, or give provideHttp(withServerOrigin(\'https://…\'))',
+    page: 'patterns/async-data'
+  },
+  {
+    phase: 'Runtime',
     message: '@xaendar/http: http://localhost:3000/api/me is requested without the cookies of the visitor, since the Cache-Control of /article lets a cache give the page to others: it shows what a guest gets, and the browser sends the request again. Give the request credentials: \'omit\' if its answer is the same for everyone, or the route a Cache-Control of private',
     page: 'patterns/async-data'
   },

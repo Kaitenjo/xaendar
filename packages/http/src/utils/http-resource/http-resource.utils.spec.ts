@@ -276,6 +276,35 @@ describe('httpResource', () => {
     expect(keyOf(5)).not.toContain('secret');
   });
 
+  it('writes the failure of a request of a page on the console of the server, none of a request it no longer needs nor of a document without page', async () => {
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/users') };
+    const id = signals.signal(1);
+    answer = request => request.url.endsWith('/1') ? new Promise((_, reject) => setTimeout(reject, 5, new Error('late'))) : new Response('<!doctype html>');
+    httpResource(() => `api/users/${id()}`, { owner: ownerOf(documentOf(page)) });
+    httpResource(() => 'api/users/2', { owner: ownerOf(documentOf()) });
+    id.set(2);
+    await settle();
+    expect(fetched).toHaveLength(3);
+    expect(report.mock.calls).toEqual([['%s', '@xaendar/http: GET api/users/2 failed while the server rendered /users:', expect.any(SyntaxError)]]);
+    report.mockRestore();
+  });
+
+  it('writes the request a page was given up waiting for, aborted with its component', async () => {
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const page = new AbortController();
+    const late = new DOMException('Too late', 'TimeoutError');
+    const id = signals.signal<number | undefined>(1);
+    answer = ({ signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(late)));
+    httpResource(() => id() === undefined ? undefined : 'api/never', { owner: ownerOf(documentOf({ base: '/', signal: page.signal })) });
+    await settle();
+    page.abort(late);
+    id.set(undefined);
+    await settle();
+    expect(report.mock.calls).toEqual([['%s', '@xaendar/http: GET api/never failed while the server rendered a page:', late]]);
+    report.mockRestore();
+  });
+
   it('records nothing in the bundle of the browser', async () => {
     flags.server = false;
     answer = () => new Response('down', { status: 503 });

@@ -10,12 +10,8 @@ import { isTransferable, type ReachedRequest } from '../../utils/is-transferable
 import { addCookies, cookiesFor } from '../../utils/page-cookies/page-cookies.utils';
 import { prepareRequest, type PreparedRequest } from '../../utils/request/request.utils';
 import { readJson, readText } from '../../utils/response/response.utils';
+import { pageOf } from '../../utils/server-page/server-page.utils';
 import { isShared, keepForVisitor } from '../../utils/shared-page/shared-page.utils';
-
-/**
- * The key under which `@xaendar/ssr` gives the document of a page its {@link ServerPage}.
- */
-const PAGE = Symbol.for('xaendar.page');
 
 /**
  * The key of the mark, on `globalThis`, that the server rendering of the development server of `@xaendar/build-tools`
@@ -144,7 +140,7 @@ export class HttpClient {
    * @throws When the server cannot resolve a relative URL.
    */
   public async [SEND](request: PreparedRequest, signal: AbortSignal | undefined): Promise<Sent> {
-    const page = SERVER ? (this._document as unknown as { readonly [PAGE]?: ServerPage })[PAGE] : undefined;
+    const page = SERVER ? pageOf(this._document) : undefined;
     const options = this._options;
     let url: URL;
     let aborted = signal;
@@ -269,8 +265,7 @@ export class HttpClient {
     }
 
     return answer.catch(error => {
-      const page = (this._document as unknown as { readonly [PAGE]?: ServerPage })[PAGE];
-      if (this._controller!.signal.aborted || page?.signal?.aborted) {
+      if (this._controller!.signal.aborted || pageOf(this._document)?.signal?.aborted) {
         return new Promise<Value>(() => undefined);
       }
 

@@ -2,11 +2,15 @@ import { inject } from '@xaendar/di';
 import { resource, type EffectOwner, type Resource } from '@xaendar/reactivity';
 import { HttpClient, SEND } from '../../models/http-client/http-client.model';
 import { HttpError } from '../../models/http-error/http-error.model';
+import { DOCUMENT } from '../../tokens/document.token';
 import type { HttpRequest } from '../../types/http-request.type';
 import type { HttpResourceOptions } from '../../types/http-resource-options.type';
+import type { ServerPage } from '../../types/server-page.type';
 import { SERVER } from '../build-flags/build-flags.utils';
+import { reportFailure } from '../report-failure/report-failure.utils';
 import { prepareRequest, sameRequest, type PreparedRequest } from '../request/request.utils';
 import { readJson } from '../response/response.utils';
+import { pageOf } from '../server-page/server-page.utils';
 
 /**
  * Tells, for the requests loaded, whether the server may write their value into the page (see `Sent`): never for one that
@@ -24,7 +28,8 @@ const TRANSFERABLE = /* @__PURE__ */ new WeakMap<PreparedRequest, () => boolean>
  * is resolved against the origin of the site, carries the cookies of the request of the page as the browser would send
  * them (to the site, and with `credentials: 'include'` to the origins of `withForwardedCookies`, see `HttpClient`), and
  * the value of a `GET` is written into the page for the browser (see `transfer`), keyed by its method and URL (with a
- * digest of its credentials and headers when it gives some, and the `key` of the resource).
+ * digest of its credentials and headers when it gives some, and the `key` of the resource). A failure there is written on
+ * the console, but for a status 4xx, the answer of an API that works.
  *
  * @template Value - The type of the value, as the server answers it: nothing checks it but `parse`.
  * @param request - Gives the request, or the URL of a `GET`, `undefined` for none.
@@ -64,12 +69,20 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
   // A value `parse` reads is never the one another resource takes from the JSON of the same request
   const mark = name ?? (parse ? 'parsed' : undefined);
   let client: HttpClient | undefined;
+  let page: ServerPage | undefined;
   return resource<Value, PreparedRequest>(() => {
     const given = request();
     return given === undefined ? undefined : prepareRequest(given);
   }, async ({ params, abortSignal }) => {
     try {
-      client ??= inject(nodeOf(owner), HttpClient);
+      if (!client) {
+        const node = nodeOf(owner);
+        client = inject(node, HttpClient);
+        if (SERVER) {
+          page = pageOf(inject(node, DOCUMENT));
+        }
+      }
+
       const { response, transferable } = await client[SEND](params, abortSignal);
       if (SERVER && transferable && transfer !== true) {
         TRANSFERABLE.set(params, transferable);
@@ -83,6 +96,10 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
     } catch (error) {
       if (SERVER) {
         TRANSFERABLE.set(params, () => false);
+        // Aborted with its component, a request is no longer needed, unless the page itself was given up waiting for it
+        if (page && (!abortSignal.aborted || page.signal?.aborted)) {
+          reportFailure(page, params, error);
+        }
       }
 
       throw error;
