@@ -78,6 +78,24 @@ describe('withChunkReload()', () => {
     expect(load).toHaveBeenCalledOnce();
   });
 
+  it('leaves the reload to the browser when it tells about it in a later task, as WebKit does, the URL staying meanwhile', async () => {
+    vi.spyOn(location, 'reload').mockImplementation(() => void setTimeout(() => navigation.reload(), 5));
+    const load = vi.fn<() => Promise<CustomElementConstructor>>().mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module')).mockResolvedValue(ReportsPage);
+    const router = await start([{ path: '', component: HomePage }, { path: 'reports', load }]);
+    vi.spyOn(location, 'href', 'get').mockReturnValue(`${ORIGIN}/reports`);
+    const types: string[] = [];
+    navigation.addEventListener('navigate', ({ navigationType }) => types.push(navigationType));
+
+    await router.navigate('/reports');
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    expect(types).toEqual(['push', 'reload']);
+    expect(load).toHaveBeenCalledOnce();
+    expect(router.path()).toBe('/');
+    // the document did not leave after all: the router follows the navigations again
+    expect(await router.navigate('/reports')).toBe('done');
+  });
+
   it('shows the error page instead for the first URL and offline', async () => {
     const assign = vi.spyOn(location, 'assign').mockImplementation(() => {});
     const error = new TypeError('Failed to fetch dynamically imported module');

@@ -1422,7 +1422,9 @@ export class Router {
     this._pending = undefined;
     // a download and a link to another application (`mailto:`) leave the document where it is
     this._leaving = event.downloadRequest === null && event.destination.url.startsWith('http');
-    if (this._loading || !event.canIntercept || event.downloadRequest !== null || event.formData) {
+    const loading = this._loading;
+    this._loading = false;
+    if (loading || !event.canIntercept || event.downloadRequest !== null || event.formData) {
       return;
     }
 
@@ -1665,16 +1667,15 @@ export class Router {
    * @internal
    */
   protected _load(href: string, replace: boolean): void {
-    this._loading = true;
-    try {
-      if (location.href === href) {
-        location.reload();
-      } else {
-        location[replace ? 'replace' : 'assign'](href);
-      }
-    } finally {
-      this._loading = false;
+    this._loading = this._leaving = true;
+    if (location.href === href) {
+      // WebKit fires the event of a reload in a later task: `_onNavigate` ends the loading
+      location.reload();
+      return;
     }
+
+    location[replace ? 'replace' : 'assign'](href);
+    this._loading = false;
   }
 
   /**
