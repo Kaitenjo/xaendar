@@ -27,6 +27,12 @@ export type StructuralElement = StructuralEvaluation & {
    */
   rendered: boolean;
   /**
+   * Whether the component holding the element is suspended (see `suspendScope`), removed from the document with the DOM
+   * APIs: an element rendered meanwhile, by an asynchronous outcome, is suspended too, or it would run, and hold the
+   * component, for good.
+   */
+  suspended: boolean;
+  /**
    * Where the update of the element stands.
    */
   state: StructuralUpdateState;
@@ -46,9 +52,9 @@ export type StructuralElement = StructuralEvaluation & {
   /**
    * Suspends the evaluation of the directive, as the component holding the element is suspended.
    */
-  readonly suspend: (this: StructuralEvaluation) => void;
+  readonly suspend: (this: StructuralElement) => void;
   /**
    * Resumes the evaluation of the directive, as the component holding the element resumes.
    */
-  readonly resume: (this: StructuralEvaluation) => void;
+  readonly resume: (this: StructuralElement) => void;
 };

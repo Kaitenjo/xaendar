@@ -8,7 +8,7 @@ import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { _StreamSwap } from '../../types/stream-swap.type';
 import { ClaimNodes, hostOf } from '../claim-nodes/claim-nodes.util';
-import { _scope, addCleanup, containerSlot, getNodeStrategy, removeCleanup, setNodeStrategy, trackNode } from '../context/context.util';
+import { _scope, addCleanup, containerSlot, getNodeStrategy, removeCleanup, setNodeStrategy, suspendScope, trackNode } from '../context/context.util';
 import { armTriggers, keepInert, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
 import { reportError } from '../report-error/report-error.util';
 import { onStreamSwap } from '../stream-parts/stream-parts.util';
@@ -155,6 +155,7 @@ function createRun(parentNode: HTMLElement, parentContext: _Context, slot: numbe
     prefetchWhen: null,
     serverNodes,
     active: true,
+    suspended: false,
     fired: false,
     hydrated: false,
     interaction: false,
@@ -193,6 +194,7 @@ function disposeRun(this: HydrateRun): void {
  * @param this - The block.
  */
 function suspendRun(this: HydrateRun): void {
+  this.suspended = true;
   disarm(this);
 }
 
@@ -203,6 +205,7 @@ function suspendRun(this: HydrateRun): void {
  * @param this - The block.
  */
 function resumeRun(this: HydrateRun): void {
+  this.suspended = false;
   if (!this.fired && this.nodeBlock.marker !== undefined) {
     disarm(this);
     arm(this, elementsOf(this.serverNodes));
@@ -295,7 +298,8 @@ function load(run: HydrateRun, onLoad: NoArgsVoidFunction, onError?: NoArgsVoidF
 
 /**
  * Renders the content of a block, getting its nodes with a strategy: its context takes the container of the block, in
- * place of the scope holding the nodes of the server, if any, whose nodes the content adopted.
+ * place of the scope holding the nodes of the server, if any, whose nodes the content adopted. Rendered while the
+ * component holding the block is suspended, its modules loaded meanwhile, it is suspended too.
  *
  * @param run - The block.
  * @param strategy - The node strategy.
@@ -305,6 +309,11 @@ function show(run: HydrateRun, strategy: NodeStrategy): _Context {
   const { parentContext } = run;
   const content = untracked(() => run.block.content(run.parentNode, parentContext, run.nodeBlock.anchor, strategy));
   parentContext[run.slot] = content;
+  // Resumed with the component, as what was rendered before its suspension
+  if (run.suspended) {
+    suspendScope(content);
+  }
+
   return content;
 }
 

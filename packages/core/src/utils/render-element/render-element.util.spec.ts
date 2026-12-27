@@ -20,6 +20,7 @@ await vi.hoisted(async () => {
 const { SVG_NS } = await import('../../costants');
 const { input } = await import('../../signals/input/input');
 const { _declare, _read, _scope, containerSlot, forEachChild, nodesEnd, STRUCTURAL_LAYOUT, EMPTY_LAYOUT, addCleanup, getNodeStrategy, clear, refresh, resumeScope, suspendScope, update } = await import('../context/context.util');
+const { _renderText } = await import('../render-text/render-text.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { ClaimNodes } = await import('../claim-nodes/claim-nodes.util');
 
@@ -2100,6 +2101,33 @@ describe('_renderElement', () => {
       resumeScope(context);
       await settle();
       expect(target(parent)).toBeNull();
+    });
+
+    it('suspends the element an asynchronous outcome renders while the component holding it is suspended, until it resumes', async () => {
+      const label = signal('a');
+      const read = vi.fn(() => label());
+      const parent = document.createElement('section');
+      const context = createRoot();
+      renderStructural(parent, context, { structuralDirectives: [structural('asyncVisible')], children: (element, elementContext) => {
+        _renderText(element as HTMLElement, elementContext, { value: read }, null);
+        return undefined;
+      } });
+
+      suspendScope(context);
+      (lastInstance() as AsyncVisibleDirective).deferred.resolve(true);
+      await settle();
+      expect(target(parent)!.textContent).toBe('a');
+      read.mockClear();
+      label.set('b');
+      await settle();
+      expect(read).not.toHaveBeenCalled();
+
+      resumeScope(context);
+      await settle();
+      expect(target(parent)!.textContent).toBe('b');
+      label.set('c');
+      await settle();
+      expect(target(parent)!.textContent).toBe('c');
     });
 
     it('keeps the position given by the anchor the element is rendered before', async () => {

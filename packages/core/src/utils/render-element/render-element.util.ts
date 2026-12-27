@@ -36,7 +36,7 @@ import type { TextBinding } from '../../types/text-binding.type';
 import { _addAppliedDirective } from '../applied-directives/applied-directives.util';
 import { _prepareAttributes, removeTemplateAttribute, writeTemplateAttribute } from '../attribute-binding/attribute-binding.util';
 import { _setContentTemplates } from '../content-templates/content-templates.util';
-import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, disposeReporting, EMPTY_LAYOUT, getNodeStrategy, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode } from '../context/context.util';
+import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, disposeReporting, EMPTY_LAYOUT, getNodeStrategy, STRUCTURAL_LAYOUT, suspendScope, swapNodeStrategy, trackNode } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _setElementRef } from '../element-refs/element-refs.util';
 import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-directives/host-directives.util';
@@ -671,7 +671,7 @@ export function _renderStructuralElement(parentNode: Element, context: _Context,
   const slot = containerSlot(context, config.container);
   context[slot + CONTENT] = _scope(context, STRUCTURAL_LAYOUT);
   context[slot + POSITION] = block.anchor ?? parentNode;
-  const element: StructuralElement = { context, config, rendered: false, state: 'binding', directive: null, effect: null, evaluation: 0, outcome: true, others: null, dispose: disposeStructuralElement, suspend: suspendStructural, resume: resumeStructural };
+  const element: StructuralElement = { context, config, rendered: false, suspended: false, state: 'binding', directive: null, effect: null, evaluation: 0, outcome: true, others: null, dispose: disposeStructuralElement, suspend: suspendStructuralElement, resume: resumeStructuralElement };
   if (structuralDirectives?.length) {
     element.directive = createStructuralDirective(context, structuralDirectives[0]);
     element.outcome = undefined;
@@ -751,6 +751,10 @@ function updateStructuralElement(element: StructuralElement): void {
   // The element registered with `onLeave` leaves, while a new one may be inserted at the anchor
   clear(elementContext, true, context);
   shouldRender && renderElement(blockParent(position) as Element, elementContext, blockAnchor(position), config, HEADER, prepareElement, ELEMENT_DIRECTIVES);
+  // Resumed with the component, as an element rendered before its suspension
+  if (element.suspended) {
+    suspendScope(elementContext);
+  }
 }
 
 /**
@@ -764,6 +768,29 @@ function disposeStructuralElement(this: StructuralElement): void {
   this.state = 'disposed';
   this.evaluation++;
   this.effect?.dispose();
+}
+
+/**
+ * Suspends the evaluation of the first structural directive of an element, and what the element renders until it
+ * resumes (see `StructuralElement.suspended`), as the component holding it is suspended.
+ *
+ * @param this - The element.
+ */
+function suspendStructuralElement(this: StructuralElement): void {
+  this.suspended = true;
+  suspendStructural.call(this);
+}
+
+/**
+ * Resumes the evaluation of the first structural directive of an element, suspended by
+ * {@link suspendStructuralElement}.
+ *
+ * @param this - The element.
+ * @throws The error of the evaluation.
+ */
+function resumeStructuralElement(this: StructuralElement): void {
+  this.suspended = false;
+  resumeStructural.call(this);
 }
 
 /**

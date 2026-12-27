@@ -18,7 +18,7 @@ const { _declare, _read, _scope, STRUCTURAL_LAYOUT, _set, ELEMENT_LAYOUT, clear,
 const { ClaimNodes } = await import('../claim-nodes/claim-nodes.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _renderElement } = await import('../render-element/render-element.util');
-const { _renderLiteralText } = await import('../render-text/render-text.util');
+const { _renderLiteralText, _renderText } = await import('../render-text/render-text.util');
 const { getDeferBlocks, setDeferBlockBehavior } = await import('../defer-testing/defer-testing.util');
 const { _defer } = await import('./defer.util');
 const { effect, signal } = await import('@xaendar/reactivity');
@@ -911,6 +911,52 @@ describe('_defer', () => {
       // Fired, it arms nothing more
       suspendScope(root);
       resumeScope(root);
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
+    it('suspends the content its modules, loaded meanwhile, render, until it resumes', async () => {
+      const element = parent();
+      const root = createRoot();
+      const label = signal('a');
+      const read = vi.fn(() => label());
+      const pending = Promise.withResolvers<void>();
+      const content = (parentNode: HTMLElement, parentContext: Context, anchor: Node | null, nodeStrategy: NodeStrategy) => {
+        const context = _scope(parentContext, STRUCTURAL_LAYOUT, nodeStrategy);
+        _renderText(parentNode, context, { value: read }, anchor as Comment | null, false, HEADER);
+        return context;
+      };
+      _defer(element, root, null, { triggers: ['hover'], load: () => pending.promise, content, placeholder: part('i') });
+      await armed();
+      hover(element.querySelector('i'));
+
+      suspendScope(root);
+      pending.resolve();
+      await flush();
+      expect(element.textContent).toBe('a');
+      read.mockClear();
+      label.set('b');
+      await flush();
+      expect(read).not.toHaveBeenCalled();
+
+      resumeScope(root);
+      await flush();
+      expect(element.textContent).toBe('b');
+      label.set('c');
+      await flush();
+      expect(element.textContent).toBe('c');
+    });
+
+    it('arms nothing when it is suspended before the microtask arming its triggers, until it resumes', async () => {
+      const element = parent();
+      const root = createRoot();
+      _defer(element, root, null, { triggers: ['load'], content: part('b'), placeholder: part('i') });
+
+      suspendScope(root);
+      await flush();
+      expect(element.innerHTML).toBe('<i></i><!--defer-->');
+      resumeScope(root);
+      await flush();
+
       expect(element.innerHTML).toBe('<b></b><!--defer-->');
     });
 

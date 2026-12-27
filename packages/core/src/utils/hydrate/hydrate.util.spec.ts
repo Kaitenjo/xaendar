@@ -17,6 +17,7 @@ const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT, clear, getNodeStrategy, resum
 const { ClaimNodes } = await import('../claim-nodes/claim-nodes.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _renderElement } = await import('../render-element/render-element.util');
+const { _renderText } = await import('../render-text/render-text.util');
 const { _hydrate } = await import('./hydrate.util');
 const { replayContractEvents } = await import('../hydration-triggers/hydration-triggers.util');
 const { signal } = await import('@xaendar/reactivity');
@@ -288,6 +289,37 @@ describe('_hydrate', () => {
       parent.querySelector('button')!.dispatchEvent(new Event('mouseover', { bubbles: true }));
       await flush();
       expect(content).toHaveBeenCalledOnce();
+    });
+
+    it('suspends the content adopting the nodes of the server while the component holding it is suspended, until it resumes', async () => {
+      const parent = parse('<!--xd-h--><p>a</p><!--/xd-h-->');
+      const root = createRoot(new ClaimNodes('x-host'));
+      const label = signal('a');
+      const read = vi.fn(() => label());
+      const pending = Promise.withResolvers<void>();
+      const content = (parentNode: HTMLElement, parentContext: Context, anchor: Node | null, nodeStrategy: NodeStrategy) => {
+        const context = _scope(parentContext, STRUCTURAL_LAYOUT, nodeStrategy);
+        _renderElement(parentNode, context, anchor as Comment | null, { tagName: 'p', slot: HEADER, children: (element, elementContext) => {
+            _renderText(element as HTMLElement, elementContext, { value: read }, null);
+            return undefined;
+          } });
+        return context;
+      };
+      _hydrate(parent, root, null, { triggers: ['load'], load: () => pending.promise, content });
+      await flush();
+
+      suspendScope(root);
+      pending.resolve();
+      await flush();
+      expect(read).toHaveBeenCalled();
+      read.mockClear();
+      label.set('b');
+      await flush();
+      expect(read).not.toHaveBeenCalled();
+
+      resumeScope(root);
+      await flush();
+      expect(parent.querySelector('p')!.textContent).toBe('b');
     });
 
     it('arms no trigger as the component resumes for a block rendered in the browser waiting for its modules', async () => {

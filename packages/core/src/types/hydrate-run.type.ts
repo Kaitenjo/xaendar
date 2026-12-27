@@ -59,6 +59,11 @@ export type HydrateRun = {
    */
   active: boolean;
   /**
+   * Whether the component holding the block is suspended (see `suspendScope`), removed from the document with the DOM
+   * APIs: what the block renders meanwhile is suspended too, or it would run, and hold the component, for good.
+   */
+  suspended: boolean;
+  /**
    * Whether a trigger fired.
    */
   fired: boolean;

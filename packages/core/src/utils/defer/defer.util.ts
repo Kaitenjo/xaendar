@@ -12,7 +12,7 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { PlaceholderWatch } from '../../types/placeholder-watch.type';
 import type { TriggerList } from '../../types/triggers/trigger-list.type';
 import type { Trigger } from '../../types/triggers/trigger.type';
-import { addCleanup, blockAnchor, blockParent, clear, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, nodesEnd, removeCleanup, startBlockRender } from '../context/context.util';
+import { addCleanup, blockAnchor, blockParent, clear, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, nodesEnd, removeCleanup, startBlockRender, suspendScope } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { registerDeferBlock, rendersDeferBlocksByHand, testsDeferBlocks } from '../defer-testing/defer-testing.util';
 import { armTrigger, fireArmed, whenUsed } from '../hydration-triggers/hydration-triggers.util';
@@ -84,6 +84,7 @@ export function _defer(parentNode: HTMLElement, parentContext: _Context, referen
     placeholderEnd: 0,
     loadingEnd: 0,
     active: true,
+    suspended: false,
     fired: false,
     settled: false,
     state: 'placeholder',
@@ -160,6 +161,7 @@ function disposeRun(this: DeferRun): void {
  * @param this - The block.
  */
 function suspendRun(this: DeferRun): void {
+  this.suspended = true;
   disarm(this);
 }
 
@@ -169,6 +171,7 @@ function suspendRun(this: DeferRun): void {
  * @param this - The block.
  */
 function resumeRun(this: DeferRun): void {
+  this.suspended = false;
   // Rendered by hand by the tests, it never armed them
   if (!rendersDeferBlocksByHand()) {
     disarm(this);
@@ -196,8 +199,8 @@ function disarm(run: DeferRun): void {
  * @param run - The block.
  */
 function arm(run: DeferRun): void {
-  // Armed already by its component resuming before the microtask arming it ran
-  if (!run.active || run.fired || run.armed || run.prefetchArmed) {
+  // Before the microtask arming it ran, its component may have been suspended, or have armed it as it resumed
+  if (!run.active || run.suspended || run.fired || run.armed || run.prefetchArmed) {
     return;
   }
 
@@ -395,7 +398,8 @@ function checkPrefetchWhen(run: DeferRun): void {
 }
 
 /**
- * Replaces the part of a block shown with another one, created, or with nothing.
+ * Replaces the part of a block shown with another one, created, or with nothing: a part created while the component
+ * holding the block is suspended, its modules loaded meanwhile, is suspended too.
  *
  * @param run - The block.
  * @param next - The part to show.
@@ -416,6 +420,10 @@ function show(run: DeferRun, next: DeferBlockState, part?: DeferBlock['error'], 
     if (part) {
       const position = parentContext[slot + POSITION] as Node;
       renderPart(parentContext, slot, part, blockParent(position) as HTMLElement, blockAnchor(position), CREATE_NODES, failure);
+      // Resumed with the component, as what was rendered before its suspension
+      if (run.suspended) {
+        suspendScope(parentContext[slot + CONTENT] as _Context);
+      }
     }
   });
 }
