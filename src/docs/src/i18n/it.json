@@ -6369,7 +6369,7 @@
         "lead": "I design token sono i valori di cui è fatto un design, colori, spazi, font, scritti come variabili CSS. Elenca i loro fogli di stile in <code>xaendar.json</code>: ogni pagina li carica, e i nomi vengono controllati dove sono letti.",
         "listing": {
           "title": "Elencare i fogli di stile",
-          "p1": "I token sono normale CSS (anche Sass, Less, Stylus e i file di PostCSS), con un commento dove un nome ne ha bisogno. <code>tokens</code> elenca file del progetto, o file esportati da un pacchetto. Per un tema chiaro e uno scuro, vedi <a href=\"/it/patterns/theming\">Temi</a>.",
+          "p1": "I token sono normale CSS (anche Sass, Less, Stylus e i file di PostCSS), con un commento dove un nome ne ha bisogno. Anche una regola <code>@property</code> con un <code>initial-value</code> dichiara un token. <code>tokens</code> elenca file del progetto, o file esportati da un pacchetto. Per un tema chiaro e uno scuro, vedi <a href=\"/it/patterns/theming\">Temi</a>.",
           "p2": "Non c’è niente da collegare o importare in <code>index.html</code>, e nessun codice arriva al browser:",
           "li1": "le pagine collegano i fogli di stile per primi nel loro <code>&lt;head&gt;</code>, nell’ordine dell’elenco, quindi l’ultimo vince; una modifica si vede senza ricaricare la pagina;",
           "li2": "le variabili CSS si ereditano attraverso le shadow root, quindi ogni componente le legge con <code>var()</code>;",

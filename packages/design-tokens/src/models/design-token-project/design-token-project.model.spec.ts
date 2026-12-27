@@ -32,6 +32,10 @@ describe('DesignTokenProject', () => {
     expect(check('a { color: var(--app-acent, red); gap: var(--card-gap, 1px) }')).toEqual(['--app-acent | Nothing declares --app-acent: var() always gives its other value. Did you mean --app-accent?']);
   });
 
+  it('takes for a token a name @property alone gives a value', () => {
+    expect(check('a { x: var(--app-raduis, 0) var(--app-radius) }', '@property --app-radius { syntax: "<length>"; inherits: true; initial-value: 8px }')).toEqual(['--app-raduis | Nothing declares --app-raduis: var() always gives its other value. Did you mean --app-radius?']);
+  });
+
   it('knows the names declared by a stylesheet of the project, a template, a script, a package, or made by an interpolation', () => {
     expect(check('a { x: var(--a) var(--b) var(--c) var(--d) var(--e-1) var(--f) var(--g) var(--h) }', undefined, {
       'b.scss': 'b { --a: 1; --e-#{$i}: 2 }',
@@ -93,6 +97,10 @@ describe('DesignTokenProject', () => {
       expect(checkTokens(themed, 'a { x: var(--b, 1) }')).toEqual([]);
       expect(checkTokens(themed, 'a { --b: 1; x: var(--b) }')).toEqual([]);
       expect(checkTokens(`${themed} @property --b { syntax: "*" }`)).toEqual([]);
+    });
+
+    it('takes the initial value of a registered token for the one of the page, which a theme changes', () => {
+      expect(checkTokens('@property --a { syntax: "*"; initial-value: 1 } .dark { --a: 2; --b: 3 }')).toEqual([expect.stringMatching(/^--b has a value only under \.dark/)]);
     });
 
     it('reads no theme in a comment', () => {

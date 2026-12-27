@@ -40,6 +40,21 @@ describe('readStylesheetVariables()', () => {
     expect(read(':root // light\n  --a: 1px // one\n  --b: 2px', 'a.sss')).toEqual([[':root', '1px', 'one'], [':root', '2px', undefined]]);
   });
 
+  it('reads the initial value of a registered property as a declaration, in its place', () => {
+    const text = ':root { --a: 1px }\n/* The corners */\n@property --a { /* any */ syntax: "<length>"; initial-value: 2px; initial-value: 8px; }\n@property --b { initial-value:; }\n@property --c { syntax: "*" }\na { --d: 1 }';
+    const { declarations, registered } = readStylesheetVariables(text, 'a.css');
+
+    expect(declarations.map(({ name, value, rules, description }) => [name, value, rules, description])).toEqual([
+      ['--a', '1px', [':root'], undefined],
+      ['--a', '8px', ['@property --a'], 'The corners'],
+      ['--b', '', ['@property --b'], undefined],
+      ['--d', '1', ['a'], undefined]
+    ]);
+    expect(declarations.map(({ span }) => span.start)).toEqual([text.indexOf('--a'), text.indexOf('--a', 20), text.indexOf('--b'), text.indexOf('--d')]);
+    expect(registered.get('--a')).toEqual({ syntax: '<length>', inherits: true });
+    expect(declared('@property --a\n  syntax: "<color>"\n  initial-value: red', 'a.sss')).toEqual(['@property --a | --a: red']);
+  });
+
   it('reads the properties var() reads, with their place, and whether it gives another value', () => {
     const text = 'a { color: var( --a ); margin: var(--b, var(--c)) VAR(--d,); }';
     const { uses } = readStylesheetVariables(text, 'a.css');
@@ -63,7 +78,7 @@ describe('readStylesheetVariables()', () => {
   });
 
   it('reads the properties registered with @property', () => {
-    const { registered, declarations } = readStylesheetVariables('@property --a { syntax: "<color>"; inherits: false; initial-value: red } @property --b { inherits: true; } @property --c { nothing }', 'a.css');
+    const { registered, declarations } = readStylesheetVariables('@property --a { syntax: "<color>"; inherits: false } @property --b { inherits: true; } @property --c { nothing }', 'a.css');
 
     expect(Array.from(registered)).toEqual([['--a', { syntax: '<color>', inherits: false }], ['--b', { syntax: '*', inherits: true }], ['--c', { syntax: '*', inherits: true }]]);
     expect(declarations).toEqual([]);

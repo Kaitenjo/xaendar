@@ -6,7 +6,7 @@ import type { CssVariableUse } from './css-variable-use.type';
  */
 export type StylesheetVariables = {
   /**
-   * The ones it declares, in order.
+   * The ones it declares, in order, with the ones an `@property` gives an initial value.
    */
   readonly declarations: readonly CssVariableDeclaration[];
   /**

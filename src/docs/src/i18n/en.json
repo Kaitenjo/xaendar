@@ -6369,7 +6369,7 @@
         "lead": "Design tokens are the values a design is made of, colors, spaces, fonts, written as custom properties of CSS. List their stylesheets in <code>xaendar.json</code>: every page loads them, and the names are checked where they are read.",
         "listing": {
           "title": "Listing the stylesheets",
-          "p1": "Tokens are plain CSS (Sass, Less, Stylus and the files of PostCSS too), with a comment where a name needs one. <code>tokens</code> lists files of the project, or files a package exports. For a light and a dark theme, see <a href=\"/en/patterns/theming\">Theming</a>.",
+          "p1": "Tokens are plain CSS (Sass, Less, Stylus and the files of PostCSS too), with a comment where a name needs one. An <code>@property</code> with an <code>initial-value</code> declares a token too. <code>tokens</code> lists files of the project, or files a package exports. For a light and a dark theme, see <a href=\"/en/patterns/theming\">Theming</a>.",
           "p2": "There is nothing to link or import in <code>index.html</code>, and no code reaches the browser:",
           "li1": "the pages link the stylesheets first in their <code>&lt;head&gt;</code>, in the order of the list, so the last one wins; an edit shows without reloading the page;",
           "li2": "custom properties are inherited through shadow roots, so every component reads them with <code>var()</code>;",

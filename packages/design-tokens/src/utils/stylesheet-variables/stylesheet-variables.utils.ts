@@ -122,7 +122,8 @@ type Statement = { readonly start: number, readonly end: number, readonly rules:
 
 /**
  * Reads the custom properties of a stylesheet, as it is written: nothing is compiled, so the names keep their place, and a
- * name made with an interpolation is known by its beginning. The declarations of Stylus are given without their rules: a
+ * name made with an interpolation is known by its beginning. An `@property` giving an initial value declares its custom
+ * property, being the rule which holds that value. The declarations of Stylus are given without their rules: a
  * selector can go on in the next line without a comma, and a mixin is called as one is written.
  *
  * @param text - The stylesheet.
@@ -134,6 +135,7 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
   const { code, comments } = maskStylesheet(text, extension !== '.css');
   const declarations = new Array<CssVariableDeclaration>();
   const registered = new Map<string, { syntax: string, inherits: boolean }>();
+  const initials = new Map<string, Statement & { readonly value: string }>();
   const prefixes = new Array<string>();
   const known = Array.from(code.matchAll(FUNCTION_RULE), ([, parameters]) => Array.from(parameters.matchAll(PARAMETER), ([, name]) => name)).flat();
   let makesNames = false;
@@ -143,13 +145,16 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
     const { start, end, rules } = statements[i];
     const property = PROPERTY_RULE.exec(rules.at(-1) ?? '')?.[1];
     if (property) {
-      const [, descriptor, value] = /^\s*([\w-]+)\s*:\s*([^]*?)\s*$/.exec(text.slice(start, end)) ?? [];
+      const [written, descriptor] = /^\s*([\w-]+)\s*:/.exec(code.slice(start, end)) ?? [''];
+      const value = text.slice(start + written.length, end).trim();
       const registration = registered.get(property) ?? { syntax: '*', inherits: true };
       registered.set(property, registration);
       if (descriptor === 'syntax') {
         registration.syntax = value.slice(1, -1);
       } else if (descriptor === 'inherits') {
         registration.inherits = value !== 'false';
+      } else if (descriptor === 'initial-value') {
+        initials.set(property, { ...statements[i], value });
       }
 
       continue;
@@ -181,6 +186,16 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
       rules: stylus ? [] : rules,
       ...(description && { description })
     });
+  }
+
+  for (const [name, { start, end, rules, value }] of initials) {
+    const nameStart = code.lastIndexOf(name, start);
+    const description = findDescription(text, comments, code.lastIndexOf('@', nameStart), end);
+    declarations.push({ name, span: { start: nameStart, end: nameStart + name.length }, value, rules, ...(description && { description }) });
+  }
+
+  if (initials.size) {
+    declarations.sort((a, b) => a.span.start - b.span.start);
   }
 
   if (extension !== '.css') {

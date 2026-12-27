@@ -33,6 +33,13 @@ describe('listDesignTokens()', () => {
     ]);
   });
 
+  it('lists the ones @property alone gives a value', () => {
+    expect(listDesignTokens('/* The corners */\n@property --a { syntax: "<length>"; inherits: true; initial-value: 8px }\n@property --b { syntax: "*"; inherits: false }\n:root { --c: 1 }')).toEqual([
+      { name: '--a', value: '8px', description: 'The corners' },
+      { name: '--c', value: '1' }
+    ]);
+  });
+
   it('leaves out the custom properties only an animation or a @function gives a value to', () => {
     expect(listDesignTokens('@keyframes turn { to { --angle: 1turn; --a: 2 } } @function --half(--x) { --y: 2; result: calc(var(--x) / var(--y)) } :root { --a: 1 }')).toEqual([{ name: '--a', value: '1' }]);
   });
@@ -45,7 +52,9 @@ describe('findPageDeclaration()', () => {
     ['@media screen { :root { --a: new } }', 'new'],
     [':root { --a: new } @layer base { :root { --a: base } }', 'new'],
     ['@theme { --a: old } @layer base { :root { --a: new } }', 'new'],
-    ['.dark { --a: dark } .light { --a: light }', 'dark']
+    ['.dark { --a: dark } .light { --a: light }', 'dark'],
+    ['.dark { --a: dark } @property --a { initial-value: first }', 'first'],
+    ['@layer base { :root { --a: base } } @property --a { initial-value: first }', 'base']
   ])('finds the value of the page in %s', (css, value) => {
     expect(findPageDeclaration(readFileVariables(css, '/a.css').declarations).value).toBe(value);
   });

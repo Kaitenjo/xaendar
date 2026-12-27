@@ -1,7 +1,8 @@
 import type { Span } from './span.type';
 
 /**
- * A declaration of a custom property in a stylesheet (`--app-accent: #5b45e8`).
+ * A declaration of a custom property in a stylesheet (`--app-accent: #5b45e8`), or the initial value an `@property` gives it,
+ * whose name is the one after the at-rule.
  */
 export type CssVariableDeclaration = {
   /**

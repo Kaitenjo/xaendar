@@ -24,6 +24,11 @@ const PAGE_RULE = /^@(?:layer|theme|media (?:screen|all))\b/i;
 const LAYER = /^@(?:layer|theme)\b/i;
 
 /**
+ * An at-rule whose declaration is the initial value of a custom property.
+ */
+const PROPERTY = /^@property\b/i;
+
+/**
  * An at-rule holding the steps of an animation.
  */
 const KEYFRAMES = /^@(?:-\w+-)?keyframes\b/i;
@@ -74,7 +79,8 @@ export function findWrittenName(text: string, offset: number): Span | undefined 
 
 /**
  * Finds the declaration giving a custom property the value of the page, as the cascade does: the last one always holding, the
- * ones out of a `@layer` before the others. When there is none, as for a token only themes declare, the first one.
+ * ones out of a `@layer` before the others, then the initial value `@property` gives. When there is none, as for a token only
+ * themes declare, the first one.
  *
  * @param declarations - The declarations of the custom property, in the order the page reads them, at least one.
  * @returns The declaration.
@@ -121,12 +127,16 @@ export function listDesignTokens(css: string): DesignToken[] {
  *
  * @param rules - The rules holding it, from the outermost.
  * @returns 0 when it does not always hold, or it is not known whether it does (a theme, `@keyframes`, a mixin, Stylus, whose
- *   declarations have no rules), 1 in a layer, 2 out of any.
+ *   declarations have no rules), 1 for an initial value, 2 in a layer, 3 out of any.
  */
 function getPrecedence(rules: readonly string[]): number {
+  if (PROPERTY.test(rules.at(-1) ?? '')) {
+    return 1;
+  }
+
   if (!rules.length || getThemeCondition(rules) !== undefined || rules.some(rule => rule.startsWith('@') && !PAGE_RULE.test(rule))) {
     return 0;
   }
 
-  return rules.some(rule => LAYER.test(rule)) ? 1 : 2;
+  return rules.some(rule => LAYER.test(rule)) ? 2 : 3;
 }
