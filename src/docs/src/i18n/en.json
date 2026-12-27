@@ -5744,7 +5744,8 @@
           "title": "xd update",
           "p1": "The packages of Xaendar work only with each other's same version. This command updates them all together, in the <code>package.json</code> of the project and of the libraries of a workspace, then installs them with the package manager of the project, the one whose lockfile it finds: npm, pnpm, yarn or bun. The operator before each version, such as <code>^</code>, stays.",
           "p2": "Run it through <code>npx</code>, which takes the CLI of the last release: it works in a project whose own CLI does not have the command yet too. Without a version it updates to the last one published. A version written another way (<code>workspace:*</code>, a path, a tag) is left as it is and listed. When the installation fails, the files go back to what they were.",
-          "p3": "The command changes no code: the breaking changes of each release are in the <a href=\"/en/reference/changelog\">Changelog</a>, and <code>xd build</code> reports what a template or a component has to change. Only the last release receives fixes, security ones included: a fix comes out in the next version, never for an older one."
+          "p3": "The command changes no code: the breaking changes of each release are in the <a href=\"/en/reference/changelog\">Changelog</a>, and <code>xd build</code> reports what a template or a component has to change. Only the last release receives fixes, security ones included: a fix comes out in the next version, never for an older one.",
+          "p4": "Dependabot and Renovate update the packages one at a time by default, which would leave the <code>@xaendar/*</code> ones at different versions: group them, so that one pull request updates them all. Dependabot may still open one for a single package to fix a vulnerability: close it and run <code>npx @xaendar/cli@latest update</code>."
         },
         "xdAddLibrary": {
           "title": "xd add library",
