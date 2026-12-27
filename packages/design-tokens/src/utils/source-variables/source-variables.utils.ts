@@ -4,15 +4,33 @@ import { STYLESHEET_EXTENSIONS } from '../project-files/project-files.utils';
 /**
  * The custom properties a script or a template names where a value is given to one: the property of a style
  * (`style.--accent`, `style:--accent`), a whole string (`setProperty('--accent', …)`), or the text of a declaration
- * (`--accent: `). A string asking for a value (`getPropertyValue('--accent')`) gives none.
+ * (`--accent: `). A string asking for a value (`getPropertyValue('--accent')`) gives none, and one another is added to is
+ * the beginning of a name.
  */
-const NAMED = /\bstyle[.:](--[\w\-\u0080-\uffff]+)|(?<!getPropertyValue\(\s*)(['"`])(--[\w\-\u0080-\uffff]+)\2|(?<![\w-])(--[\w\-\u0080-\uffff]+)\s*:/g;
+const NAMED = /\bstyle[.:](--[\w\-\u0080-\uffff]+)|(?<!getPropertyValue\(\s*)(['"`])(--[\w\-\u0080-\uffff]+)\2(?!\s*\+)|(?<![\w-])(--[\w\-\u0080-\uffff]+)\s*:/g;
 
 /**
- * The beginning of a name a template literal makes (`--space-${step}`), but the ones it reads with `var()`. A name wholly made
- * (`--${name}`) is one only where a property is set: elsewhere it is an option of a command.
+ * The beginning of a name made by a template literal (`--space-${step}`) or by an addition (`'--space-' + step`), but the ones
+ * read with `var()` or `getPropertyValue()`.
  */
-const PREFIX = /(?<!var\(\s*)(?<![\w\-}])(--[\w\-\u0080-\uffff]+)\$\{|setProperty\(\s*`(--)\$\{/g;
+const PREFIX = /(?<!var\(\s*)(?<![\w\-}])(--[\w\-\u0080-\uffff]+)\$\{|(?<!getPropertyValue\(\s*)(['"`])(--[\w\-\u0080-\uffff]+)\2\s*\+/g;
+
+/**
+ * A name wholly made (`--${name}`, `'--' + name`), which is a custom property in a script calling `setProperty()`, and can be
+ * an option of a command in any other. After a plus, the dashes are the ones of the modifier of a class.
+ */
+const MADE_NAME = /`--\$\{|(?<!\+\s*)(?:'--'|"--"|`--`)\s*\+/;
+
+/**
+ * The same where it is a custom property in any script: the computed key of an object (`{ [`--${name}`]: value }`), the one a
+ * value is assigned to, the first of a pair given to `Object.fromEntries()`, and the text of a declaration (`--${name}: `).
+ */
+const MADE_PROPERTY = new RegExp([
+  `(?<=[{,]\\s*)\\[\\s*(?:${MADE_NAME.source})[^\\]\\n]{0,200}\\]\\s*:`,
+  `\\[\\s*(?:${MADE_NAME.source})[^\\]\\n]{0,200}\\]\\s*=(?!=)`,
+  `\\bfromEntries\\([^;]{0,300}?\\[\\s*(?:${MADE_NAME.source})`,
+  /(?<![\w\-}])--(?:\$\{[^{}\n]{0,200}\}|['"]\s*\+[^'"\n]{0,200}\+\s*['"])[\w-]*\s*:/.source
+].join('|'));
 
 /**
  * A custom property read by `var()` or by `getPropertyValue()`.
@@ -53,7 +71,7 @@ export function readSourceVariables(text: string): Pick<FileVariables, 'named' |
       const start = index + written.indexOf(name);
       return { name, span: { start, end: start + name.length } };
     }),
-    prefixes: Array.from(text.matchAll(PREFIX), ([, prefix, any]) => prefix ?? any),
+    prefixes: Array.from(text.matchAll(PREFIX), ([, literal, , added]) => literal ?? added).concat((text.includes('setProperty(') && MADE_NAME.test(text)) || MADE_PROPERTY.test(text) ? '--' : []),
     known: Array.from(text.matchAll(DOCUMENTED), ([, name]) => name),
     reads: Array.from(text.matchAll(READ), ([, name]) => name),
     imports

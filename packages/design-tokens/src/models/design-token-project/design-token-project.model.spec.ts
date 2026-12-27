@@ -49,6 +49,14 @@ describe('DesignTokenProject', () => {
     expect(check('@function --shadow(--tint, --size: 2px) { result: 0 var(--size) 4px var(--tint) }')).toEqual([]);
   });
 
+  it('knows the names given with the syntax of Svelte and of Astro, or made by an addition', () => {
+    expect(check('a { x: var(--a) var(--b) var(--c-1) }', undefined, {
+      'a.svelte': '<Slider --a="1" />',
+      'b.astro': '<style define:vars={{ b }}></style>',
+      'c.ts': 'el.style.setProperty("--c-" + step, "1")'
+    })).toEqual([]);
+  });
+
   it('finds a value given to a name nothing reads which is a token written wrong', () => {
     const template = '<p style.--app-acent="{ 1 }" style.--app-surfce="{ 1 }" style.--card-gap="{ 1 }"></p>';
     const dir = createTemporaryProject({ 'tokens.css': ':root { --app-accent: red; --app-surface: white }', 'a.html': template, 'b.css': 'a { x: var(--app-surfce) }' });

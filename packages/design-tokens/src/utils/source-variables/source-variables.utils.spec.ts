@@ -19,6 +19,27 @@ describe('readSourceVariables()', () => {
     expect(readSourceVariables('setProperty(`--space-${step}`, x); setProperty(`--${name}`, x); `card--${kind}`; `${block}--${kind}`; `var(--gap-${step})`').prefixes).toEqual(['--space-', '--']);
   });
 
+  it('reads the beginning of a name an addition makes, which is no name given a value to', () => {
+    const { named, prefixes } = readSourceVariables('setProperty("--space-" + step, x); ({ [\'--gap-\' + step]: x }); getPropertyValue("--no-" + step); "var(--no-" + step');
+
+    expect([named, prefixes]).toEqual([[], ['--space-', '--gap-']]);
+  });
+
+  it.each([
+    'setProperty(`--${name}`, x)', 'setProperty("--" + name, x)', 'style={{ [`--${name}`]: x }}', '({ [\'--\' + name]: x })', '`--${name}: ${x};`', '`--${name}-color: ${x};`',
+    'const key = `--${name}`; style.setProperty(key, x)', 'const key = "--" + name; style.setProperty(key, x)', 'style[`--${name}`] = x', 'Object.fromEntries(Object.entries(theme).map(([name, x]) => [`--${name}`, x]))',
+    'css += "--" + name + ": " + x', '":root{--" + name + "-color:" + x'
+  ])('takes any name for given a value to by %s', text => {
+    expect(readSourceVariables(text).prefixes).toEqual(['--']);
+  });
+
+  it.each([
+    '`--${name}=${x}`', '"--" + name', 'spawn("a", [`--${name}`, "--" + name])', 'x ? [`--${name}`] : []', '`${block}--${name}: `', 'args[`--${name}`] === x',
+    '"card--" + name + ": "', 'setProperty("--a", x); block + "--" + name'
+  ])('takes %s for an option of a command or a class', text => {
+    expect(readSourceVariables(text).prefixes).toEqual([]);
+  });
+
   it('reads the names a component documents', () => {
     expect(readSourceVariables('@cssprop --a - The gap. @cssproperty {<color>} [--b=red] - The color.').known).toEqual(['--a', '--b']);
   });

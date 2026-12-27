@@ -33,4 +33,28 @@ describe('readFileVariables()', () => {
     expect([...declarations, ...uses, ...named].every(({ name, span }) => text.slice(span.start, span.end) === name)).toBe(true);
     expect([Array.from(registered.keys()), prefixes, known, imports]).toEqual([['--e'], ['--h-'], ['--k'], ['theme']]);
   });
+
+  it('reads the names given to a component of Svelte as attributes, which are none elsewhere', () => {
+    const text = '<Slider --rail-color="black"\n  --track-color = {c} />';
+    const { named } = readFileVariables(text, '/a.svelte');
+
+    expect(named.map(({ name, span }) => [name, text.slice(span.start, span.end)])).toEqual([['--rail-color', '--rail-color'], ['--track-color', '--track-color']]);
+    expect(readFileVariables(text, '/a.html').named).toEqual([]);
+  });
+
+  it('reads the beginning of a name an interpolation in braces makes in a style attribute', () => {
+    expect(readFileVariables('<p style="--a-{b}: {c}; color: var(--no-{b})" class="card--{d}"></p><p style="--{b}: 1">', '/a.svelte').prefixes).toEqual(['--a-', '--']);
+  });
+
+  it.each([
+    ['{{ fg, \'text-color\': `${a > b}`, gap: f({ c: { d: 1 }}) }} is:global', ['--fg', '--text-color', '--gap'], []],
+    ['{{ ...theme, fg }}', ['--fg'], ['--']],
+    ['{{ [name]: 1 }}', [], ['--']],
+    ['{theme}', [], ['--']]
+  ])('reads the variables Astro gives to a style: %s', (value, names, prefixes) => {
+    const read = readFileVariables(`<script define:vars={other}></script><style lang="css" define:vars=${value}>p { color: var(--fg) }</style>`, '/a.astro');
+
+    expect(read.known).toEqual(expect.arrayContaining(names));
+    expect(read.prefixes).toEqual(prefixes);
+  });
 });

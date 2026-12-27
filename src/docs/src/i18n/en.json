@@ -6391,7 +6391,7 @@
         },
         "frameworks": {
           "title": "Without Xaendar",
-          "p1": "The plugin is a package of its own, <code>@xaendar/design-tokens</code>, and works in any project built by Vite 6.4, 7.3 or 8, whatever its framework: it reads the <code>.vue</code>, <code>.svelte</code> and <code>.astro</code> files too, and scripts in JavaScript, TypeScript and JSX. It installs no other package.",
+          "p1": "The plugin is a package of its own, <code>@xaendar/design-tokens</code>, and works in any project built by Vite 6.4, 7.3 or 8, whatever its framework: it reads the <code>.vue</code>, <code>.svelte</code> and <code>.astro</code> files too, and scripts in JavaScript, TypeScript and JSX, with the names a framework gives in its own way (<code>--name=</code> on a component of Svelte, <code>define:vars</code> in Astro). It installs no other package.",
           "p2": "The plugin links the stylesheets to the pages Vite reads from an <code>index.html</code>. SvelteKit, Astro and the other frameworks that write their pages themselves have none: write <code>import 'virtual:design-tokens.css';</code> once, in the script of the layout every page uses. It imports the stylesheets of <code>tokens</code>, in their order. If nothing loads them, a warning says so.",
           "p3": "<code>designTokens()</code> takes <code>tokens</code>, <code>dir</code>, the folder the paths start from (the root of Vite by default), and <code>folders</code>, other folders to check, in it or out of it (<code>../../packages/ui</code>). With the CLI of Xaendar there is nothing to add: <code>xaendar.json</code> is enough. The editor features read <code>xaendar.json</code>, so they need a project of Xaendar."
         }
