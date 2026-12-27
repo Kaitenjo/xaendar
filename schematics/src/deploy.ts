@@ -30,6 +30,11 @@ const BUMPS = ['patch', 'minor', 'major', 'none'];
 const SKIP_CHECKS = '--skip-checks';
 
 /**
+ * The step whose commit `none` finishes the release from: one stopped before it is started again with its bump.
+ */
+const COMMIT_STEP = 'Commit and push the release';
+
+/**
  * The arguments of the release.
  */
 type DeployArguments = {
@@ -149,7 +154,7 @@ function listSteps(bump: string, skipChecks: boolean): DeployStep[] {
   const release: DeployStep[] = [
     schematic('Build the packages', 'build-projects'),
     schematic('Pack the packages', 'pack-projects'),
-    schematic('Commit and push the release', 'commit-release'),
+    schematic(COMMIT_STEP, 'commit-release'),
     schematic('Tag the release', 'tag-release'),
     schematic('Publish the packages', 'publish'),
     schematic('Publish the VS Code extension', 'publish-extension')
@@ -173,15 +178,16 @@ function listSteps(bump: string, skipChecks: boolean): DeployStep[] {
  * @param step - The step.
  * @param index - The position of the step, from 0.
  * @param count - The number of steps.
+ * @param left - What the release leaves when it stops there, for who runs it again.
  */
-function runStep(step: DeployStep, index: number, count: number): void {
+function runStep(step: DeployStep, index: number, count: number, left: string): void {
   console.log(`\n▶ [${index + 1}/${count}] ${step.label}\n`);
   const executable = step.command === 'node' ? process.execPath : 'npm';
   // npm is a script (npm.cmd) on Windows, which only a shell runs
   const result = spawnSync(executable, step.args, { cwd: step.cwd, stdio: 'inherit', shell: step.command === 'npm' && process.platform === 'win32' });
   if (result.status !== 0) {
     const reason = result.error ? result.error.message : result.signal ? `signal ${result.signal}` : `exit code ${result.status}`;
-    console.error(`\n❌ Release stopped at "${step.label}" (${reason})`);
+    console.error(`\n❌ Release stopped at "${step.label}" (${reason})${left}`);
     process.exit(result.status || 1);
   }
 }
@@ -193,8 +199,9 @@ function runStep(step: DeployStep, index: number, count: number): void {
 function deploy(): void {
   const { bump, skipChecks } = readArguments();
   const steps = listSteps(bump, skipChecks);
+  const commit = steps.findIndex(({ label }) => label === COMMIT_STEP);
   for (let i = 0; i < steps.length; i++) {
-    runStep(steps[i], i, steps.length);
+    runStep(steps[i], i, steps.length, i > commit ? ', its commit made: --bump=none finishes it' : bump === 'none' ? '' : ', having pushed and published nothing');
   }
 
   console.log('\n✅ Release completed');

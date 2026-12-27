@@ -18,10 +18,11 @@ const STEPS = [
  *
  * @param args - The arguments of `npm run deploy`.
  * @param lockedVersion - The version the lockfile carries, the root `package.json` being at 1.6.0.
+ * @param failing - The script of a step that fails.
  * @returns What the release printed and the steps it ran.
  */
-function deploy(args: readonly string[], lockedVersion = '1.6.0'): ScriptResult & { steps: string[] } {
-  const print = (name: string) => `console.log(['step:', '${name}', ...process.argv.slice(2)].join(' '));`;
+function deploy(args: readonly string[], lockedVersion = '1.6.0', failing?: string): ScriptResult & { steps: string[] } {
+  const print = (name: string) => `console.log(['step:', '${name}', ...process.argv.slice(2)].join(' '));${name === failing ? ' process.exit(3);' : ''}`;
   const { root, run } = createRepository({
     'package.json': '{ "version": "1.6.0" }',
     'package-lock.json': JSON.stringify({ version: lockedVersion, packages: { '': { version: lockedVersion } } }),
@@ -67,5 +68,19 @@ describe('deploy', () => {
 
     expect(deploy(['--bump=none', '--skip-checks']).steps).toEqual([...checks, 'release-changelog', ...last]);
     expect(deploy(['--bump=none', '--skip-checks'], '1.5.2').steps).toEqual([...checks, 'release-changelog', 'npm i --ignore-scripts', ...last]);
+  });
+
+  it.each([
+    ['--bump=minor', 'build-projects', 'Build the packages', ', having pushed and published nothing'],
+    ['--bump=minor', 'commit-release', 'Commit and push the release', ', having pushed and published nothing'],
+    ['--bump=minor', 'tag-release', 'Tag the release', ', its commit made: --bump=none finishes it'],
+    ['--bump=none', 'check-release', 'Check where the release starts from', ''],
+    ['--bump=none', 'publish-extension', 'Check the token of the VS Code extension', '']
+  ])('with %s stops when %s fails, telling whether there is a release to finish', (bump, script, label, left) => {
+    const { status, output, steps } = deploy([bump], '1.6.0', script);
+
+    expect(status).toBe(3);
+    expect(output).toContain(`❌ Release stopped at "${label}" (exit code 3)${left}\n`);
+    expect(steps.at(-1)).toMatch(script);
   });
 });

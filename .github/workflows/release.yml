@@ -47,9 +47,11 @@ jobs:
     permissions:
       contents: read
     steps:
+      # The whole history and the tags, for the commit of the release stopped halfway
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -58,6 +60,11 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             src/docs/package-lock.json
+
+      # In the job release too, on the same commit
+      - name: Go back to the commit of the release stopped halfway
+        if: inputs.bump == 'none'
+        run: npm run checkout-release --prefix schematics
 
       # The npm of the job release
       - name: Update npm
@@ -112,6 +119,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
+
+      # The rest of its packages comes from the sources of the ones it published, whatever reached main since
+      - name: Go back to the commit of the release stopped halfway
+        if: inputs.bump == 'none'
+        run: npm run checkout-release --prefix schematics
 
       # Trusted publishing needs npm 11.5.1 or later, the engines of package.json npm 12. An exact version: the npm
       # publishing through OIDC is never whatever is the latest at that minute

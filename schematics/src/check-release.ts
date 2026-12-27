@@ -235,7 +235,7 @@ function checkNewRelease(): void {
  * the files of the release (see {@link RELEASE_FILES}), every version `update-version` writes being the one of the
  * release: a release stopped while writing them would build packages of mixed versions (`deploy` updates the lockfile
  * when it lags). Otherwise the remaining packages of the version would be built from later commits than the ones
- * already published and tagged: a new version is released instead.
+ * already published and tagged: `release.yml` goes back to the commit of the release before (`checkout-release`).
  */
 function checkStoppedRelease(): void {
   const version = readVersion();
@@ -243,7 +243,7 @@ function checkStoppedRelease(): void {
   const tagCommit = readTagCommit(tag);
   const committed = isReleaseCommit(version, tagCommit);
   if (tagCommit && !committed) {
-    fail(`${tag} names ${tagCommit}, not HEAD ${git('rev-parse', 'HEAD')}: ${RELEASE_BRANCH} moved on since the release of ${version} stopped, and its remaining packages would be built from later commits. Release a new version`);
+    fail(`${tag} names ${tagCommit}, not HEAD ${git('rev-parse', 'HEAD')}: ${RELEASE_BRANCH} moved on since the release of ${version} stopped, and its remaining packages would be built from later commits. Go back to its commit, with git switch --force-create ${RELEASE_BRANCH} ${tag}, or release a new version`);
   }
 
   const changed = readChangedFiles();

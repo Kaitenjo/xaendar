@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { PackageJson } from 'type-fest';
+import type { PackageJson } from 'type-fest';
 
 /**
  * Path of the root `package.json`, whose version names the tag. This script runs from the `schematics` directory.
