@@ -894,7 +894,8 @@ describe('renderToString', () => {
       provideRoot([provideInitializer(owner => {
         const page = (owner as unknown as Record<symbol, ServerPage>)[Symbol.for('xaendar.page')];
         pages.push({ url: page.url, base: page.base, signal: page.signal, request: page.request });
-        page.headers = { 'Cache-Control': 'no-store' };
+        page.headers = { 'Cache-Control': 'public' };
+        page.beforeSend = () => page.headers = { 'Cache-Control': 'no-store' };
         page.status = 302;
         page.location = '/shop/login';
         page.title = 'Login';
@@ -909,6 +910,7 @@ describe('renderToString', () => {
         const request = new Request('https://shop.example/shop/cart?step=2', { headers: { cookie: 'session=1' } });
         const page = await ssr.renderPage(GreetingElement, undefined, { url: '/cart?step=2', base: '/shop/', request, signal, state: { greeting: 'Hi' } });
         expect(pages).toEqual([{ url: '/cart?step=2', base: '/shop/', signal: expect.any(AbortSignal), request }]);
+        // The ones the code of the page left once it was written
         expect(page.headers).toEqual({ 'Cache-Control': 'no-store' });
         expect(page.status).toBe(302);
         expect(page.location).toBe('/shop/login');

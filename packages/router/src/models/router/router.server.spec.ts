@@ -305,8 +305,41 @@ describe('Router on the server', () => {
     const cased: Route[] = [{ path: '', headers: { 'Cache-Control': 'public', VARY: 'Cookie' }, children: [{ path: '', component: User, headers: { 'cache-control': 'no-store' } }] }];
     expect((await render('/', { routes: cased, headers: { Vary: 'Accept' } })).page.headers).toEqual({ 'cache-control': 'no-store', Vary: 'Accept, Cookie' });
     expect((await render('/', { routes })).page.headers).toBeUndefined();
-    expect((await render('/docs/broken', { routes })).page.headers).toBeUndefined();
+    expect((await render('/docs/broken', { routes })).page.headers).toEqual({});
     expect((await render('/docs/closed', { routes })).page.headers).toBeUndefined();
+  });
+
+  it('tells the preloads the Cache-Control the page is sent with, and takes it back from a page that shows an error', async () => {
+    const seen = new Array<unknown>();
+    const look = (): string => {
+      const { headers } = documents.at(-1)![PAGE]!;
+      seen.push(headers && { ...headers });
+      return 'read';
+    };
+    const routes: Route[] = [{ path: 'news', headers: { 'Cache-Control': 'no-store' }, preload: { menu: look }, children: [
+      { path: 'article', component: User, headers: { 'X-Robots-Tag': 'all', 'CACHE-CONTROL': 'public, s-maxage=600' }, preload: { article: look } },
+      { path: 'mine', component: User, headers: { 'Cache-Control': 'public' }, canActivate: [({ response }) => (response!.headers.set('Cache-Control', 'private'), true)], preload: { article: look } },
+      { path: 'list', component: User },
+      { path: 'broken', component: User, errorComponent: Failed, headers: { 'Cache-Control': 'public' }, preload: { article: () => Promise.reject(new Error('down')) } },
+      { path: 'cdn', component: User, headers: { 'Cache-Control': 'private', 'CDN-Cache-Control': 'max-age=600' }, preload: { article: look } }
+    ] }, { path: 'plain', component: User, preload: { value: look } }];
+    const headers = async (path: string, entry?: Record<string, string>): Promise<unknown> => (await render(path, { routes, headers: entry })).page.headers;
+
+    expect(await headers('/news/article')).toEqual({ 'cache-control': 'public, s-maxage=600', 'x-robots-tag': 'all' });
+    expect(seen.splice(0)).toEqual([{ 'cache-control': 'public, s-maxage=600' }, { 'cache-control': 'public, s-maxage=600' }]);
+    expect(await headers('/news/mine')).toEqual({ 'cache-control': 'private' });
+    expect(seen.splice(0)).toEqual([{ 'cache-control': 'private' }, { 'cache-control': 'private' }]);
+    await headers('/news/list', { Vary: 'Cookie' });
+    expect(seen.splice(0)).toEqual([{ 'cache-control': 'no-store', Vary: 'Cookie' }]);
+    await headers('/news/list', { 'Cache-Control': 'max-age=5' });
+    expect(seen.splice(0)).toEqual([{ 'Cache-Control': 'max-age=5' }]);
+    // The header a CDN reads in its place too
+    expect(await headers('/news/cdn')).toEqual({ 'cache-control': 'private', 'cdn-cache-control': 'max-age=600' });
+    expect(seen.splice(0)).toEqual(new Array(2).fill({ 'cache-control': 'private', 'cdn-cache-control': 'max-age=600' }));
+    expect(await headers('/plain')).toBeUndefined();
+    expect(seen.splice(0)).toEqual([undefined]);
+    expect(await headers('/news/broken')).toEqual({});
+    expect(await headers('/news/broken', { Vary: 'Cookie' })).toEqual({ Vary: 'Cookie' });
   });
 
   it('asks the browser not to keep a page a guard let a visitor see, unless its routes, its guards or the entry say how', async () => {

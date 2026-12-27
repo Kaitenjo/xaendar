@@ -9,6 +9,7 @@ import { DEV, SERVER, SITE_ORIGIN } from '../../utils/build-flags/build-flags.ut
 import { isTransferable, type ReachedRequest } from '../../utils/is-transferable/is-transferable.utils';
 import { prepareRequest, type PreparedRequest } from '../../utils/request/request.utils';
 import { readJson, readText } from '../../utils/response/response.utils';
+import { isShared, keepForVisitor } from '../../utils/shared-page/shared-page.utils';
 
 /**
  * The key under which `@xaendar/ssr` gives the document of a page its {@link ServerPage}.
@@ -57,8 +58,10 @@ export type Sent = {
  * header of the request of the page is forwarded to the site (that origin, and `ssr.origin`, the one the browser loads
  * the page from) and, with `credentials: 'include'`, to the ones of `withForwardedCookies` only, as the browser sends
  * its cookies; the `Accept-Language` of that request to the same origins, whatever the credentials, unless the request
- * gives one; never another header; the requests are aborted with the page, and once the page is over (the root of
- * its document disposed): their promises then never settle, as nothing is left to read them.
+ * gives one; never another header. For a page a shared cache may keep neither are forwarded, its HTML showing everyone
+ * what a guest gets; asked for what is of the visitor before its route gives it such a `Cache-Control` (by a guard, an
+ * initializer), the page is sent with `no-store`. The requests are aborted with the page, and once the page is over (the
+ * root of its document disposed): their promises then never settle, as nothing is left to read them.
  *
  * @example
  * ```ts
@@ -183,11 +186,21 @@ export class HttpClient {
         const credentialed = reaching.headers.has('cookie') || reaching.headers.has('authorization') || credentials === 'include' || !!cookie && !site && loaded === undefined && credentials !== 'omit';
         // N.B. Deliberate: the cookie added to the request reaching fetch, after the interceptors, whose URL decides it:
         // an interceptor sending the request elsewhere (`new Request(other, request)` keeps its headers) would carry it
-        const forwarded = !!cookie && !reaching.headers.has('cookie') && forwardsTo(site, origin, credentials, options.cookieOrigins);
+        const due = !!cookie && !reaching.headers.has('cookie') && forwardsTo(site, origin, credentials, options.cookieOrigins);
+        // The page a cache gives to others is written for a guest: what this visitor alone sees, and their language,
+        // would reach them all
+        const shared = isShared(page);
+        const forwarded = due && !shared;
+        if (forwarded) {
+          keepForVisitor(page, reaching.url);
+        } else if (DEV && due) {
+          console.warn(`@xaendar/http: ${reaching.url} is requested without the cookies of the visitor, since the Cache-Control of ${new URL(page.request!.url).pathname} lets a cache give the page to others: it shows what a guest gets, and the browser sends the request again. Give the request credentials: 'omit' if its answer is the same for everyone, or the route a Cache-Control of private`);
+        }
+
         const spoken = reaching.headers.has('accept-language');
         // A visitor sending none (a crawler) sends none with the requests of the page either
-        const follows = !spoken && (site || options.cookieOrigins.includes(origin));
-        reached.push({ credentialed, forwarded, cookies: credentials !== 'omit' && (site || loaded === undefined), language: spoken ? 'request' : follows ? 'page' : undefined });
+        const follows = !spoken && !shared && (site || options.cookieOrigins.includes(origin));
+        reached.push({ credentialed, due, cookies: credentials !== 'omit' && (site || loaded === undefined), language: spoken ? 'request' : follows ? 'page' : undefined });
         if (forwarded || follows && language) {
           const headers = new Headers(reaching.headers);
           if (forwarded) {

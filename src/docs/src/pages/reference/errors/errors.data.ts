@@ -1815,6 +1815,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: '@xaendar/http: http://localhost:3000/api/me is requested without the cookies of the visitor, since the Cache-Control of /article lets a cache give the page to others: it shows what a guest gets, and the browser sends the request again. Give the request credentials: \'omit\' if its answer is the same for everyone, or the route a Cache-Control of private',
+    page: 'patterns/async-data'
+  },
+  {
+    phase: 'Runtime',
+    message: '@xaendar/http: /article is sent with Cache-Control: no-store in place of cache-control: public, s-maxage=600, since a guard or an initializer requested http://localhost:3000/api/me for its visitor, whose answer a cache would give to others. Give the request credentials: \'omit\' if its answer is the same for everyone, or send it from a component',
+    page: 'tools/ssr/deployment'
+  },
+  {
+    phase: 'Runtime',
     message: '@xaendar/router: withBases() is given the base /it/ twice, for "it" and "en": the URL tells the variant by its base',
     page: 'patterns/router'
   },

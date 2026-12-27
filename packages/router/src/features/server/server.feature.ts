@@ -6,6 +6,12 @@ import type { GuardTrace } from '../../types/guard-trace.type';
 import { isNotFound } from '../../utils/not-found/not-found.utils';
 
 /**
+ * The headers telling a cache whether to keep a page, lowercased: `Cache-Control`, and the ones a CDN reads in its place
+ * (`CDN-Cache-Control` and the ones with the name of a vendor, RFC 9213, and `Surrogate-Control`).
+ */
+const CACHE_HEADER = /^(?:.+-)?cache-control$|^surrogate-control$/;
+
+/**
  * Extends the router with the rendering of the page of a request on the server: applied by `provideRouter` wherever the
  * code may run on the server (see `SERVER`), never in the bundle of the browser of an application the plugin of
  * `@xaendar/build-tools` builds.
@@ -19,6 +25,11 @@ export function served(Base: typeof Router): typeof Router {
      * Whether a guard told what the page of the request shows.
      */
     private _asked = false;
+    /**
+     * The headers {@link _announceCache} wrote into the page before the preloads, which are not the ones of its response
+     * yet.
+     */
+    private readonly _announced: Record<string, string> = {};
 
     /**
      * Calls a guard or a preload, remembering that the page is the one a guard let this visitor see.
@@ -75,7 +86,15 @@ export function served(Base: typeof Router): typeof Router {
       try {
         let blocked: boolean | undefined;
         try {
-          blocked = await this._serve(page, url);
+          try {
+            blocked = await this._serve(page, url);
+          } finally {
+            // written again for the page shown, which may be an error page
+            for (const name in this._announced) {
+              delete page.headers![name];
+            }
+          }
+
           if (blocked !== undefined) {
             this._respond(page, blocked);
           }
@@ -93,7 +112,33 @@ export function served(Base: typeof Router): typeof Router {
       }
     }
 
+    /**
+     * Writes into the page, before the preloads of its routes run, the headers for the caches (`Cache-Control`,
+     * `CDN-Cache-Control`) it is sent with once they show: the ones of its guards, else of the innermost route giving
+     * them. What the preloads call reads there whether the page may reach other visitors: the `HttpClient` of
+     * `@xaendar/http` then forwards no cookie, which would have their values, written for this visitor, kept for everyone.
+     *
+     * @param records - The routes the page shows, their guards passed.
+     */
+    protected override _announceCache(records: readonly RouteRecord[]): void {
+      const page = this._server!;
+      const own = namesOf(page);
+      const announce = (name: string, value: string): void => {
+        if (CACHE_HEADER.test(name) && !own.has(name)) {
+          this._announced[name] = value;
+        }
+      };
+      for (const { route } of records) {
+        for (const name in route.headers) {
+          announce(name.toLowerCase(), (route.headers as Readonly<Record<string, string>>)[name]);
+        }
+      }
 
+      this._response!.headers.forEach((value, name) => announce(name, value));
+      if (Object.keys(this._announced).length) {
+        page.headers = { ...page.headers, ...this._announced };
+      }
+    }
 
     /**
      * Writes the status of the response of a page rendered on the server, unless its entry did: the one a guard or a
@@ -148,7 +193,6 @@ export function served(Base: typeof Router): typeof Router {
         }
       }
     }
-
   };
 }
 

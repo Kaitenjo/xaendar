@@ -13,7 +13,7 @@ function pageOf(request: Record<string, string> | null = {}, headers?: ServerPag
  * A request to the site, as the server sends it for a visitor without cookies.
  */
 function reach(given: Partial<ReachedRequest> = {}): ReachedRequest {
-  return { credentialed: false, forwarded: false, cookies: true, language: 'page', ...given };
+  return { credentialed: false, due: false, cookies: true, language: 'page', ...given };
 }
 
 /**
@@ -29,8 +29,8 @@ describe('isTransferable()', () => {
     expect(isTransferable(pageOf(), answer(), reach({ credentialed: true }))).toBe(false);
   });
 
-  it('refuses the value of a request carrying the cookies of the page when a cache may give the page to others', () => {
-    const transferable = (headers?: ServerPage['headers'], forwarded = true): boolean => isTransferable(pageOf({}, headers), answer(), reach({ forwarded }));
+  it('refuses the value of a request the cookies of the page are for when a cache may give the page to others', () => {
+    const transferable = (headers?: ServerPage['headers'], due = true): boolean => isTransferable(pageOf({}, headers), answer(), reach({ due }));
     expect(transferable({ 'Cache-Control': 'public, s-maxage=600' })).toBe(false);
     expect(transferable({ Vary: 'Cookie', 'cache-control': 'no-cache' })).toBe(false);
     expect(transferable({ 'cache-control': 'private="Set-Cookie", max-age=60' })).toBe(false);
@@ -38,7 +38,7 @@ describe('isTransferable()', () => {
     expect(transferable({ 'cache-control': 'no-store' })).toBe(true);
     expect(transferable({ Vary: 'Cookie' })).toBe(true);
     expect(transferable()).toBe(true);
-    // No cookie forwarded: the value is the one of a guest
+    // No cookie on the page: the value is the one of a guest
     expect(transferable({ 'cache-control': 'public' }, false)).toBe(true);
   });
 
@@ -54,7 +54,7 @@ describe('isTransferable()', () => {
     }
 
     for (const site of ['none', 'same-origin', 'same-site']) {
-      expect(isTransferable(pageOf({ 'sec-fetch-site': site }), answer({ Vary: 'Cookie' }), reach({ forwarded: true }))).toBe(true);
+      expect(isTransferable(pageOf({ 'sec-fetch-site': site }), answer({ Vary: 'Cookie' }), reach({ due: true }))).toBe(true);
     }
   });
 

@@ -1,4 +1,5 @@
 import type { ServerPage } from '../../types/server-page.type';
+import { isPrivate, isShared } from '../shared-page/shared-page.utils';
 
 /**
  * What the server knows of a request that reached `fetch`, for {@link isTransferable}.
@@ -10,9 +11,9 @@ export type ReachedRequest = {
    */
   readonly credentialed: boolean;
   /**
-   * Whether the cookies of the page were forwarded to it.
+   * Whether the cookies of the page are for it: forwarded, or kept back from it since the page is shared.
    */
-  readonly forwarded: boolean;
+  readonly due: boolean;
   /**
    * Whether the browser sends it the cookies of the site.
    */
@@ -40,7 +41,7 @@ export type ReachedRequest = {
  */
 export function isTransferable(page: ServerPage, response: Response, reached: ReachedRequest): boolean {
   const shared = isShared(page);
-  if (reached.credentialed || shared && reached.forwarded) {
+  if (reached.credentialed || shared && reached.due) {
     return false;
   }
 
@@ -55,28 +56,6 @@ export function isTransferable(page: ServerPage, response: Response, reached: Re
   // The browser sends every request the languages of its visitor, which the one of the server may not have
   const spoken = reached.language === 'request' || reached.language === 'page' && !shared;
   return spoken || !varies(response, 'accept-language');
-}
-
-/**
- * Tells whether other visitors may receive a page than the one it is rendered for: it answers no request (`xd
- * prerender`), or its `Cache-Control`, saying neither `private` nor `no-store`, lets a cache keep it. A page answering a
- * request without that header is not shared: the server of the project sends it as private.
- *
- * @param page - The page, rendered.
- * @returns `true` when other visitors may receive it.
- */
-function isShared(page: ServerPage): boolean {
-  if (!page.request) {
-    return true;
-  }
-
-  for (const name in page.headers) {
-    if (name.toLowerCase() === 'cache-control') {
-      return !isPrivate(String(page.headers[name]));
-    }
-  }
-
-  return false;
 }
 
 /**
@@ -106,15 +85,4 @@ function varies(response: Response, header: string): boolean {
   }
 
   return false;
-}
-
-/**
- * Tells whether a `Cache-Control` keeps a response for one visitor. `private="Set-Cookie"`, which keeps that header
- * alone, does not.
- *
- * @param cacheControl - The value of the header.
- * @returns `true` for `private` and `no-store`.
- */
-function isPrivate(cacheControl: string): boolean {
-  return /(?:^|,)\s*(?:private|no-store)\s*(?:,|$)/i.test(cacheControl);
 }

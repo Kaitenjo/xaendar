@@ -336,6 +336,16 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** renderPage() or renderToString() was given a locale that is no language tag, often one read from the request as it is.
 - **Fix:** Choose the locale with negotiateLocale() for the Accept-Language header, or matchLocale() for a cookie, among the languages of the application.
 
+### `@xaendar/http: http://localhost:3000/api/me is requested without the cookies of the visitor, since the Cache-Control of /article lets a cache give the page to others: it shows what a guest gets, and the browser sends the request again. Give the request credentials: 'omit' if its answer is the same for everyone, or the route a Cache-Control of private`
+
+- **Cause:** The route of the page, a guard or the entry gives a Cache-Control that says neither private nor no-store, and the page makes a request the cookies of the visitor would go with. With them, a CDN would keep what the first visitor sees and give it to everyone: the server sends the request without, and leaves its value to the browser. Written in development only.
+- **Fix:** Give credentials: 'omit' to a request whose answer is the same for everyone: its value is then written into the page. Leave the others as they are when the page may first show a guest (a user menu), or give the route the Cache-Control private when its page is of one user.
+
+### `@xaendar/http: /article is sent with Cache-Control: no-store in place of cache-control: public, s-maxage=600, since a guard or an initializer requested http://localhost:3000/api/me for its visitor, whose answer a cache would give to others. Give the request credentials: 'omit' if its answer is the same for everyone, or send it from a component`
+
+- **Cause:** A guard, or an initializer of the root, asked the API with the cookies of the visitor, or was given one, before the page had the headers of its route, which let a cache keep it. What they learnt may show anywhere in the page, so a CDN would give everyone what the first visitor sees: the page is sent with no-store. Written in development only.
+- **Fix:** Give credentials: 'omit' to a request whose answer is the same for everyone. Ask for what is of the user with httpResource() in a component, which shows a guest first and loads it in the browser. A route whose guard has to know the visitor gives the Cache-Control private.
+
 ### `@xaendar/router: withBases() is given the base /it/ twice, for "it" and "en": the URL tells the variant by its base`
 
 - **Cause:** Two keys of withBases() have the same path, so the router could not tell which one a URL shows.

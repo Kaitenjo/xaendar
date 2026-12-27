@@ -240,6 +240,47 @@ describe('HttpClient on the server', () => {
     expect([fetched[0].headers.get('cookie'), fetched[0].headers.get('x-trace'), await fetched[0].text()]).toEqual(['session=abc', '1', 'chunk']);
   });
 
+  it('keeps the cookies of the visitor back from the requests of a page a shared cache may keep, telling it in development', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const shared: ServerPage = { ...pageOf({ cookie: 'session=abc' }), headers: { 'cache-control': 'public, s-maxage=600' } };
+    const features = [withServerOrigin('http://internal:8080'), withForwardedCookies(['https://api.example'])];
+    const client = await clientOf({ [PAGE]: shared }, ...features);
+    expect(await transferableOf(client, 'api/me')).toBe(false);
+    expect(await transferableOf(client, { url: 'https://api.example/me', credentials: 'include' })).toBe(false);
+    // The same for everyone: nothing to load again
+    expect(await transferableOf(client, { url: 'api/article', credentials: 'omit' })).toBe(true);
+    expect(fetched.map(request => request.headers.has('cookie'))).toEqual([false, false, false]);
+    expect(warn).not.toHaveBeenCalled();
+    flags.dev = true;
+    await client.fetch('api/me');
+    await client.fetch({ url: 'api/article', credentials: 'omit' });
+    expect(warn.mock.calls).toEqual([[expect.stringMatching(/^@xaendar\/http: http:\/\/internal:8080\/api\/me is requested without the cookies of the visitor, since the Cache-Control of \/shop\/cart lets a cache/)]]);
+    const own = await clientOf({ [PAGE]: { ...shared, headers: { 'cache-control': 'private' } } }, ...features);
+    await own.fetch('api/me');
+    expect(fetched.at(-1)!.headers.get('cookie')).toBe('session=abc');
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('keeps from the caches a page whose guard asked for what is of the visitor before its route let them have it', async () => {
+    const page = pageOf({ cookie: 'session=abc' });
+    const client = await clientOf({ [PAGE]: page }, withServerOrigin('http://internal:8080'));
+    await client.fetch({ url: 'api/rates', credentials: 'omit' });
+    await client.fetch({ url: 'api/rates', headers: { Authorization: 'Bearer key', Cookie: 'service=1' } });
+    expect(page.beforeSend).toBeUndefined();
+    await client.fetch('api/me');
+    page.headers = { 'cache-control': 'public, s-maxage=600' };
+    // No longer shared: what its components ask for is of the visitor too, and joins the page
+    expect(await transferableOf(client, 'api/orders')).toBe(true);
+    expect(fetched.at(-1)!.headers.get('cookie')).toBe('session=abc');
+    page.beforeSend!();
+    expect(page.headers).toEqual({ 'cache-control': 'no-store' });
+    // A guest whose answer sets no cookie is anyone
+    const guest = pageOf();
+    await (await clientOf({ [PAGE]: guest }, withServerOrigin('http://internal:8080'))).fetch('api/me');
+    expect(guest.beforeSend).toBeUndefined();
+  });
+
   it('decides the cookie on the request reaching fetch, after the interceptors, which never see it', async () => {
     const seen: (string | null)[] = [];
     const moved: HttpInterceptor = (request, next) => {
@@ -269,6 +310,11 @@ describe('HttpClient on the server', () => {
     await signed.fetch('api/greeting');
     expect(fetched.map(request => request.headers.get('accept-language'))).toEqual(['it-IT,it;q=0.9', 'it-IT,it;q=0.9', 'it-IT,it;q=0.9', 'fr', null, 'it']);
     expect(fetched.map(request => request.headers.get('cookie'))).toEqual([null, null, null, null, null, 'session=abc']);
+    // A page a cache gives to others is not in the language of its first visitor
+    const shared = await clientOf({ [PAGE]: { ...pageOf({ language: 'it' }), headers: { 'cache-control': 'public' } } }, withServerOrigin('http://internal:8080'));
+    answer = () => new Response('{}', { headers: { Vary: 'Accept-Language' } });
+    expect(await transferableOf(shared, 'api/greeting')).toBe(false);
+    expect(fetched.at(-1)!.headers.has('accept-language')).toBe(false);
   });
 
   it('tells that an answer depending on the language is not transferable when the server did not send the one of the visitor', async () => {
@@ -307,20 +353,19 @@ describe('HttpClient on the server', () => {
       await next(new Request('https://log.example/hit', { method: 'POST', credentials: 'omit' }));
       return response;
     };
-    const page: ServerPage = { ...pageOf({ cookie: 'session=abc' }), headers: {} };
-    const client = await clientOf({ [PAGE]: page }, withServerOrigin('http://internal:8080'), withInterceptors([log]));
+    const client = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'), withInterceptors([log]));
     expect(await transferableOf(client, 'api')).toBe(true);
     expect(await transferableOf(client, { url: 'api', headers: { Authorization: 'Bearer t' } })).toBe(false);
     expect(await transferableOf(client, { url: 'https://api.example/me', credentials: 'include' })).toBe(false);
-    const { transferable } = await client[SEND](prepareRequest('api'), undefined);
-    Object.assign(page.headers!, { 'cache-control': 'public' });
-    expect(transferable?.()).toBe(false);
+    const shared = await clientOf({ [PAGE]: { ...pageOf({ cookie: 'session=abc' }), headers: { 'cache-control': 'public' } } }, withServerOrigin('http://internal:8080'), withInterceptors([log]));
+    expect(await transferableOf(shared, 'api')).toBe(false);
     expect(fetched.map(({ url, headers }) => `${new URL(url).host} ${headers.get('cookie')}`).slice(0, 2)).toEqual(['internal:8080 session=abc', 'log.example null']);
   });
 
   it('tells it by the page, once rendered, by the answer and by whether the browser sends its cookies there', async () => {
     const headers: Record<string, string> = {};
-    const client = await clientOf({ [PAGE]: { ...pageOf({ cookie: 'session=abc' }), headers } }, withServerOrigin('http://internal:8080'), withInterceptors([(request, next) => request.url.endsWith('/kept') ? Promise.resolve(new Response()) : next(request)]));
+    answer = () => new Response('{}', { headers: { Vary: 'Cookie' } });
+    const client = await clientOf({ [PAGE]: { ...pageOf(), headers } }, withServerOrigin('http://internal:8080'), withInterceptors([(request, next) => request.url.endsWith('/kept') ? Promise.resolve(new Response()) : next(request)]));
     const { transferable } = await client[SEND](prepareRequest('api'), undefined);
     expect(transferable?.()).toBe(true);
     headers['cache-control'] = 'max-age=60';
@@ -328,7 +373,6 @@ describe('HttpClient on the server', () => {
     // An answer an interceptor gives by itself
     expect(await transferableOf(client, 'kept')).toBe(true);
     flags.origin = 'https://shop.example';
-    answer = () => new Response('{}', { headers: { Vary: 'Cookie' } });
     const prerendered = await clientOf({ [PAGE]: { base: '/', signal: undefined } });
     expect(await transferableOf(prerendered, 'api/me')).toBe(false);
     expect(await transferableOf(prerendered, { url: 'api/me', credentials: 'omit' })).toBe(true);

@@ -1933,6 +1933,15 @@ export class Router {
   protected _context?(run: Run, url: URL, path: string, data: unknown): ContextOf;
 
   /**
+   * Tells the page of a request the `Cache-Control` it is about to be sent with, before the preloads of its routes run:
+   * defined on the server only, called by `withPreloads()`.
+   *
+   * @param records - The routes the page shows, their guards passed.
+   * @internal
+   */
+  protected _announceCache?(records: readonly RouteRecord[]): void;
+
+  /**
    * Gives the values of the routes a navigation shows, once its guards let it: defined by `withPreloads()` only, called
    * by `withGuards()`.
    *

@@ -234,9 +234,9 @@ describe('httpResource', () => {
     await settle();
     expect(fetched[0].headers.get('cookie')).toBe('consent=all');
     expect(keyOf(0)).toBe('http:GET api/me');
-    // Read once the page is rendered: a route may give the header until then
+    // Whatever a route says later: the page is then sent with no-store
     headers['cache-control'] = 'public, max-age=60';
-    expect(keyOf(0)).toBeUndefined();
+    expect(keyOf(0)).toBe('http:GET api/me');
   });
 
   it('transfers nothing on the server for a request with credentials in a page others may receive, unless asked, nor for one that failed', async () => {

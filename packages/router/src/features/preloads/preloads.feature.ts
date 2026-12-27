@@ -4,6 +4,7 @@ import type { MaybeAsync } from '../../types/guard.type';
 import type { NavigationOutcome } from '../../types/navigation-outcome.type';
 import type { RouteMatch } from '../../types/route-match.type';
 import type { RouterFeature } from '../../types/router-feature.type';
+import { SERVER } from '../../utils/build-flags/build-flags.utils';
 import { sameList, sameRecord } from '../../utils/equality/equality.utils';
 import { matchGuarded } from '../../utils/match/match.utils';
 import { isThenable } from '../../utils/maybe-async/maybe-async.utils';
@@ -237,6 +238,10 @@ function preloading(Base: typeof Router): typeof Router {
     protected _preload(run: Run, match: RouteMatch, first: number, search: string, context: ContextOf): MaybeAsync<Preloaded> {
       const { records, params } = match;
       const { from, loads } = run;
+      if (SERVER && this._server) {
+        this._announceCache!(records);
+      }
+
       const preloads = new Map<RouteRecord, Readonly<Record<string, unknown>>>();
       const pending: Promise<unknown>[] = [];
       // what each route preloading gives the ones below it: its values, and what they still wait for

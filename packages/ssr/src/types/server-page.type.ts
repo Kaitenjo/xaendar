@@ -1,4 +1,5 @@
 import type { PageLink, PageMeta } from '@xaendar/common';
+import type { NoArgsVoidFunction } from '@xaendar/types';
 
 /**
  * What a page rendered on the server knows of its request and tells of its response, held by its document under the key
@@ -30,6 +31,11 @@ export type ServerPage = {
    * the page sends them.
    */
   headers?: Record<string, string | string[]>;
+  /**
+   * Called once the page is written, before its headers are read: the last word on them of the code of the page
+   * (`@xaendar/http` takes back the `Cache-Control` of a route from a page holding what is of its visitor alone).
+   */
+  beforeSend?: NoArgsVoidFunction;
   /**
    * The status of the response, 200 when left `undefined`.
    */

@@ -18,5 +18,10 @@ export type ServerPage = {
   /**
    * The headers of the response, by name, as the entry of the server and the routes write them.
    */
-  readonly headers?: Readonly<Record<string, string | readonly string[]>>;
+  headers?: Record<string, string | string[]>;
+  /**
+   * Called once the page is written, before its headers are read: the client keeps there for its visitor a page holding
+   * what is theirs alone (see `keepForVisitor`).
+   */
+  beforeSend?: () => void;
 };
