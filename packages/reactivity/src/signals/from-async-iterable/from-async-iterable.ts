@@ -45,7 +45,7 @@ export function fromAsyncIterable<Value, Initial = undefined>(source: (context: 
  */
 async function iterate(node: LiveNode, iterable: AsyncIterable<unknown>, abortSignal: AbortSignal): Promise<void> {
   try {
-    const iterator = iterable[Symbol.asyncIterator]();
+    const iterator = 'getReader' in iterable ? readStream(iterable as ReadableStream<unknown>) : iterable[Symbol.asyncIterator]();
     // Not a `for await`, which would close the iterator only at its next value
     abortSignal.addEventListener('abort', () => void close(iterator));
     for (let next = await iterator.next(); !next.done && !abortSignal.aborted; next = await iterator.next()) {
@@ -56,6 +56,26 @@ async function iterate(node: LiveNode, iterable: AsyncIterable<unknown>, abortSi
       deliver(node, error, true);
     }
   }
+}
+
+/**
+ * Iterates a stream through its reader. The async iterator of the streams is not used: closed, it cancels the stream only
+ * once the piece it waits for comes, never for a quiet one, and Safari has it from version 27 only.
+ *
+ * @param stream - The stream.
+ * @returns The iterator, whose `return` cancels the stream and releases it at once.
+ */
+function readStream(stream: ReadableStream<unknown>): AsyncIterator<unknown> {
+  const reader = stream.getReader();
+  return {
+    next: () => reader.read() as Promise<IteratorResult<unknown>>,
+    return: async () => {
+      const cancelled = reader.cancel();
+      // Without waiting: a function giving the same stream again finds it closed, not locked
+      reader.releaseLock();
+      return { done: true, value: await cancelled };
+    }
+  };
 }
 
 /**

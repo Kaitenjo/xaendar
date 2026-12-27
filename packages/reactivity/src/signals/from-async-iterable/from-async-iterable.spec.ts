@@ -42,10 +42,52 @@ describe('fromAsyncIterable', () => {
     controllers[0].enqueue(2);
     await settled();
     expect(values).toEqual([0, 1, 2]);
+    expect(closed).not.toHaveBeenCalled();
 
+    // Without waiting for the next piece
     dispose();
     await settled();
+    expect(closed).toHaveBeenCalledOnce();
     expect(value()).toBe(2);
+  });
+
+  it('keeps its last value when it is read again and its function gives the same stream, closed meanwhile', async () => {
+    const stream = new ReadableStream<number>({ start: controller => controller.enqueue(1) });
+    const value = fromAsyncIterable(() => stream);
+    const first = record(value);
+    await settled();
+    first.dispose();
+    await settled();
+    expect(stream.locked).toBe(false);
+
+    const second = record(value);
+    await settled();
+    expect(second.values).toEqual([1]);
+    second.dispose();
+  });
+
+  it('reads a stream to its end, and gives its error, where the streams have no async iterator', async () => {
+    const error = new Error('offline');
+    const failing = signal(false);
+    const { values, dispose } = record(fromAsyncIterable(() => {
+      const stream = new ReadableStream<number>({
+        start(controller): void {
+          controller.enqueue(1);
+          if (!failing()) {
+            controller.close();
+          }
+        },
+        pull: controller => controller.error(error)
+      });
+      return Object.defineProperty(stream, Symbol.asyncIterator, { value: undefined });
+    }));
+    await settled();
+    expect(values).toEqual([undefined, 1]);
+
+    failing.set(true);
+    await settled();
+    expect(values.at(-1)).toBe(error);
+    dispose();
   });
 
   it('starts another iteration when a signal its function reads changes, the previous one aborted', async () => {

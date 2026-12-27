@@ -88,8 +88,10 @@ export const ITERABLE: SourceFile = {
  */
 async function* prices(symbol: string, signal: AbortSignal): AsyncGenerator<number> {
   const response = await fetch(\`/api/prices/\${symbol}\`, { signal });
-  for await (const line of response.body!.pipeThrough(new TextDecoderStream()).pipeThrough(splitLines())) {
-    yield Number(line);
+  // Not a \`for await\` on the stream, which Safari has from version 27
+  const lines = response.body!.pipeThrough(new TextDecoderStream()).pipeThrough(splitLines()).getReader();
+  for (let line = await lines.read(); !line.done; line = await lines.read()) {
+    yield Number(line.value);
   }
 }
 
