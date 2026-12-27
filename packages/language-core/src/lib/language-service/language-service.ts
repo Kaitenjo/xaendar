@@ -34,8 +34,9 @@ const documentOverlays = new Map<string, VirtualFileEntry>();
 
 /**
  * The last version given to a virtual file or a document overlay. Shared and only growing, so that an entry removed then
- * added again never gets back a version TypeScript keeps the old text of. Removing an entry takes one too, so that it
- * tells whether any of them changed (see `getProjectVersion` of the host).
+ * added again with another text never gets back a version TypeScript keeps the old text of. Removing an entry takes one
+ * too, and so does a virtual file written back, so that it tells whether any of them changed (see `getProjectVersion` of
+ * the host).
  */
 let lastEntryVersion = 0;
 
@@ -50,6 +51,11 @@ const projectLanguageServices = new Map<string, ProjectLanguageService>();
 const NO_FILES: readonly string[] = [];
 
 /**
+ * The extension of a module TypeScript found without types.
+ */
+const JAVASCRIPT_EXTENSION = /^\.[cm]?jsx?$/;
+
+/**
  * The files parsed for every instance (see {@link getDocumentRegistry}), `undefined` until a LanguageService is created.
  */
 let documentRegistry: DocumentRegistry | undefined;
@@ -62,6 +68,12 @@ export class ProjectLanguageService {
    * Generated TS shims, keyed by the absolute path of the virtual file.
    */
   private readonly _virtualFiles = new Map<string, VirtualFileEntry>();
+  /**
+   * The shims removed, keyed by the absolute path of the virtual file: one written again with the same text (a component
+   * compiled again, in the build of another language too) takes back its version, so that TypeScript keeps what it
+   * checked.
+   */
+  private readonly _removedVirtualFiles = new Map<string, VirtualFileEntry>();
   /**
    * Synthetic versions for real files, used to invalidate the LanguageService's
    * internal snapshot cache when a source file changes on disk (mtime-based), as read by the request being answered, or
@@ -100,6 +112,16 @@ export class ProjectLanguageService {
    * (see {@link cacheRealFiles}), until a change of the files is reported: `undefined` until a module is resolved.
    */
   private _moduleResolutionCache: ModuleResolutionCache | undefined;
+  /**
+   * The files importing a module found nowhere or without types, by their normalized path, as resolved while the real
+   * files are cached: a change of the files may be what they wait for.
+   */
+  private readonly _unresolvedImporters = new Set<string>();
+  /**
+   * The suffix of the version of each file that was among the {@link _unresolvedImporters} when a change of the files was
+   * reported, by its normalized path.
+   */
+  private readonly _importVersions = new Map<string, number>();
   /**
    * Real project files known to the Program, populated as the components are
    * processed (see `registerRealFile`).
@@ -164,8 +186,10 @@ export class ProjectLanguageService {
     this._compilerOptions = undefined;
     this._projectFileNames = NO_FILES;
     this._virtualFiles.clear();
+    this._removedVirtualFiles.clear();
     this._realFiles.clear();
     this.invalidateRealFiles();
+    this._importVersions.clear();
   }
 
   /**
@@ -194,11 +218,20 @@ export class ProjectLanguageService {
   /**
    * Forgets what was read of the real files and of the directories (see {@link cacheRealFiles}): a file was created,
    * changed or deleted.
+   *
+   * N.B. TypeScript resolves the imports of a file again only when its version changes: the files importing a module it
+   * found nowhere, or without types, get another one, so that it finds the ones created or installed meanwhile. A module
+   * it found needs none, TypeScript telling by itself when the file is deleted.
    */
   public invalidateRealFiles(): void {
     this._moduleResolutionCache = undefined;
     this._lastRealFileVersions.clear();
     this._forgetReads();
+    for (const importer of this._unresolvedImporters) {
+      this._importVersions.set(importer, this._version);
+    }
+
+    this._unresolvedImporters.clear();
   }
 
   /**
@@ -229,13 +262,21 @@ export class ProjectLanguageService {
 
   /**
    * Updates (or creates) the virtual shim for the given path, bumping its
-   * version only if the content actually changed — this avoids invalidating
-   * the LanguageService's internal cache for no-op writes.
+   * version only if the content actually changed, also from the one it had when it was removed:
+   * this avoids invalidating the LanguageService's internal cache for no-op writes.
    *
    * @param virtualPath - The path of the shim.
    * @param content - The source of the shim.
    */
   public upsertVirtualFile(virtualPath: string, content: string): void {
+    const removed = this._removedVirtualFiles.get(virtualPath);
+    this._removedVirtualFiles.delete(virtualPath);
+    if (removed?.content === content) {
+      this._virtualFiles.set(virtualPath, removed);
+      lastEntryVersion++;
+      return;
+    }
+
     upsertEntry(this._virtualFiles, virtualPath, content);
   }
 
@@ -246,7 +287,11 @@ export class ProjectLanguageService {
    * @param virtualPath - The path of the shim.
    */
   public removeVirtualFile(virtualPath: string): void {
-    removeEntry(this._virtualFiles, virtualPath);
+    const shim = this._virtualFiles.get(virtualPath);
+    if (shim) {
+      this._removedVirtualFiles.set(virtualPath, shim);
+      removeEntry(this._virtualFiles, virtualPath);
+    }
   }
 
   /**
@@ -256,7 +301,9 @@ export class ProjectLanguageService {
    * - the real filesystem (via ts.sys), for actual project source files
    *
    * The root file names are read lazily, so the host always reflects the latest
-   * project files and registered real files without needing to be rebuilt.
+   * project files and registered real files without needing to be rebuilt. The
+   * shims come in the order of their paths, not in the one they are written in:
+   * TypeScript reuses nothing of a Program whose root files change order.
    *
    * @returns The host.
    */
@@ -269,11 +316,13 @@ export class ProjectLanguageService {
       },
       getScriptFileNames: () => [
         ...new Set([...this._projectFileNames, ...this._realFiles]),
-        ...this._virtualFiles.keys(),
+        ...[...this._virtualFiles.keys()].sort(),
       ],
       getScriptVersion: fileName => {
         const virtual = this._virtualFiles.get(fileName);
-        return virtual ? String(virtual.version) : getOverlayVersion(fileName) ?? this._getRealFileVersion(fileName);
+        const version = virtual ? String(virtual.version) : getOverlayVersion(fileName) ?? this._getRealFileVersion(fileName);
+        const importVersion = this._importVersions.get(normalizeFileName(fileName));
+        return importVersion === undefined ? version : `${version}-${importVersion}`;
       },
       getScriptSnapshot: fileName => this._getScriptSnapshot(fileName),
       getCurrentDirectory: () => process.cwd(),
@@ -298,7 +347,8 @@ export class ProjectLanguageService {
 
   /**
    * Resolves the modules a file imports, with the cache of the resolutions every Program shares while the real files are
-   * cached (see {@link cacheRealFiles}), as TypeScript resolves them with a cache of its own for each Program.
+   * cached (see {@link cacheRealFiles}), as TypeScript resolves them with a cache of its own for each Program, and keeps
+   * the file among the {@link _unresolvedImporters} if one is found nowhere or without types.
    *
    * @param host - The host of the LanguageService, which tells the files and the directories that exist.
    * @param moduleLiterals - The module specifiers.
@@ -310,7 +360,12 @@ export class ProjectLanguageService {
    */
   private _resolveModuleNameLiterals(host: ModuleResolutionHost, moduleLiterals: readonly StringLiteralLike[], containingFile: string, redirectedReference: ResolvedProjectReference | undefined, options: CompilerOptions, containingSourceFile: SourceFile): ResolvedModuleWithFailedLookupLocations[] {
     const cache = this._getModuleResolutionCache();
-    return moduleLiterals.map(literal => resolveModuleName(literal.text, containingFile, options, host, cache, redirectedReference, getModeForUsageLocation(containingSourceFile, literal, options)));
+    const resolutions = moduleLiterals.map(literal => resolveModuleName(literal.text, containingFile, options, host, cache, redirectedReference, getModeForUsageLocation(containingSourceFile, literal, options)));
+    if (resolutions.some(({ resolvedModule }) => !resolvedModule || JAVASCRIPT_EXTENSION.test(resolvedModule.extension))) {
+      this._unresolvedImporters.add(normalizeFileName(containingFile));
+    }
+
+    return resolutions;
   }
 
   /**

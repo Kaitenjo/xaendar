@@ -240,6 +240,34 @@ describe('upsertVirtualFile() / removeVirtualFile()', () => {
 
     expect(hosts[0].getScriptVersion('/virtual.ts')).not.toBe(first);
   });
+
+  it('gives a virtual file removed then written again with the same text the version it had', async () => {
+    const { mod, ts } = await load();
+    const { hosts } = mockLanguageServiceFactory(ts);
+    vi.mocked(ts.createDocumentRegistry).mockReturnValue({} as never);
+    mod.getLanguageService({});
+    mod.upsertVirtualFile('/virtual.ts', 'content');
+    const first = hosts[0].getScriptVersion('/virtual.ts');
+
+    mod.removeVirtualFile('/virtual.ts');
+    mod.removeVirtualFile('/virtual.ts');
+    expect(hosts[0].fileExists('/virtual.ts')).toBeFalsy();
+    mod.upsertVirtualFile('/virtual.ts', 'content');
+
+    expect(hosts[0].getScriptVersion('/virtual.ts')).toBe(first);
+    expect(hosts[0].getScriptFileNames()).toEqual(['/virtual.ts']);
+  });
+
+  it('gives the virtual files in the order of their paths, whatever order they are written in', async () => {
+    const { mod, ts } = await load();
+    const { hosts } = mockLanguageServiceFactory(ts);
+    vi.mocked(ts.createDocumentRegistry).mockReturnValue({} as never);
+    mod.getLanguageService({}, ['/z.ts', '/y.ts']);
+    mod.upsertVirtualFile('/b.ts', 'b');
+    mod.upsertVirtualFile('/a.ts', 'a');
+
+    expect(hosts[0].getScriptFileNames()).toEqual(['/z.ts', '/y.ts', '/a.ts', '/b.ts']);
+  });
 });
 
 describe('LanguageServiceHost', () => {
@@ -441,6 +469,7 @@ describe('LanguageServiceHost', () => {
     expect(changes(() => mod.upsertVirtualFile('/shim.ts', 'a'))).toBe(false);
     expect(changes(() => mod.removeVirtualFile('/shim.ts'))).toBe(true);
     expect(changes(() => mod.removeVirtualFile('/shim.ts'))).toBe(false);
+    expect(changes(() => mod.upsertVirtualFile('/shim.ts', 'a'))).toBe(true);
     expect(changes(() => mod.setDocumentOverlay('/src/a.ts', 'a'))).toBe(true);
     expect(changes(() => mod.setDocumentOverlay('/src/a.ts', 'a'))).toBe(false);
     expect(changes(() => mod.removeDocumentOverlay('/src/a.ts'))).toBe(true);
