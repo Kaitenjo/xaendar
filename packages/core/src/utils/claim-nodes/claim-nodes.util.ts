@@ -11,6 +11,7 @@ import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { DEVTOOLS } from '../devtools-hook/devtools-hook.util';
 import { _elementScope, _getScope } from '../element-scope/element-scope.util';
+import { setAdopted } from '../hydrating-components/hydrating-components.util';
 import { deferElementHydration, waitedForTrigger } from '../hydration-triggers/hydration-triggers.util';
 import { _removeNode } from '../node-removal/node-removal.util';
 import { adoptServerStyles } from '../server-styles/server-styles.util';
@@ -97,6 +98,7 @@ export class ClaimNodes implements NodeStrategy {
     const shifted = this._shifted.has(parentNode);
     if (!shifted && node?.nodeType === Node.ELEMENT_NODE && (node as Element).localName === tagName && (is === undefined || (node as Element).getAttribute('is') === is)) {
       this._positions.set(parentNode, node.nextSibling);
+      setAdopted(node as Element);
       return node as Element;
     }
 
@@ -365,6 +367,7 @@ export class ClaimNodes implements NodeStrategy {
    * parent, has none and adopts its nodes later than its parent, which other code may have appended nodes to meanwhile.
    */
   public close(parentNode: Node, block: NodeBlock, end: Node | null = block.anchor): void {
+    setAdopted(null);
     if (block.marker !== undefined) {
       this._removeRest(parentNode, end);
       this._positions.set(parentNode, end?.nextSibling ?? null);
@@ -395,6 +398,7 @@ export class ClaimNodes implements NodeStrategy {
     this._removeRest(root, null);
     this._positions.clear();
     this._shifted.clear();
+    setAdopted(null);
     setNodeStrategy(context, CREATE_NODES);
   }
 

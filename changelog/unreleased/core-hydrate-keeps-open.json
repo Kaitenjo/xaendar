@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `<details>` or a `<dialog>` the user opens or closes before a page rendered on the server hydrates stays as the user left it, also when the template writes its `open`: a question of an FAQ closed again, and a banner closed came back. In a `@hydrate` still waiting, their `toggle` and `close` are recorded and replayed too.",
+  "it": "Un `<details>` o un `<dialog>` che l'utente apre o chiude prima che una pagina renderizzata sul server si idrati resta come l'utente l'ha lasciato, anche quando il template ne scrive l'`open`: una domanda di una FAQ si richiudeva, e un banner chiuso tornava. In un `@hydrate` ancora in attesa vengono registrati e ripetuti anche i loro `toggle` e `close`."
+}

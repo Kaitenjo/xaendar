@@ -5444,7 +5444,7 @@
           },
           "fields": {
             "title": "Campi modificati prima degli script",
-            "p1": "Un campo che l’utente compila prima che arrivino gli script mantiene il suo valore: un template scrive <code>value</code> e <code>checked</code> come attributi, che impostano solo il valore iniziale, e solo dove differiscono. Una direttiva che scrive la proprietà <code>value</code> salta la prima scrittura quando il <code>value</code> del campo differisce dal suo <code>defaultValue</code>: l’utente l’ha cambiato."
+            "p1": "Un campo che l’utente compila prima che arrivino gli script mantiene il suo valore: un template scrive <code>value</code> e <code>checked</code> come attributi, che impostano solo il valore iniziale, e solo dove differiscono. Una direttiva che scrive la proprietà <code>value</code> salta la prima scrittura quando il <code>value</code> del campo differisce dal suo <code>defaultValue</code>: l’utente l’ha cambiato. Anche un <code>&lt;details&gt;</code> o un <code>&lt;dialog&gt;</code> che l’utente ha aperto o chiuso resta così, qualunque cosa dica il suo <code>open</code>: il template lo scrive dal cambio successivo, e un <code>(toggle)</code> dice al componente che cosa ha fatto l’utente."
           },
           "eventReplay": {
             "title": "Eventi prima dell’hydration",
@@ -5545,7 +5545,7 @@
           },
           "meanwhile": {
             "title": "Mentre aspetta",
-            "p1": "Gli eventi sul contenuto vengono registrati: <code>click</code>, <code>dblclick</code>, <code>input</code>, <code>change</code>, <code>submit</code>, <code>keydown</code>, <code>keyup</code>, <code>focusin</code> e <code>focusout</code>. Vengono fermati, e ripetuti in ordine quando il contenuto è idratato, ognuno dopo che i binding cambiati dal precedente sono stati scritti (un pulsante che il primo click disabilita non ne riceve altri), con l’azione predefinita impedita; un <code>submit</code> viene trattenuto, perché lascerebbe la pagina.",
+            "p1": "Gli eventi sul contenuto vengono registrati: <code>click</code>, <code>dblclick</code>, <code>input</code>, <code>change</code>, <code>submit</code>, <code>keydown</code>, <code>keyup</code>, <code>focusin</code> e <code>focusout</code>, insieme al <code>toggle</code> e al <code>close</code> di ciò che l’utente apre e chiude. Vengono fermati, e ripetuti in ordine quando il contenuto è idratato, ognuno dopo che i binding cambiati dal precedente sono stati scritti (un pulsante che il primo click disabilita non ne riceve altri), con l’azione predefinita impedita; un <code>submit</code> viene trattenuto, perché lascerebbe la pagina.",
             "p2": "Lo stato può cambiare nel frattempo: un <code>@if</code> o un testo del contenuto mostra l’HTML del server finché non si idrata, poi ciò che differisce viene renderizzato di nuovo, senza warning. Se i moduli non si caricano, nessuno gestisce l’errore: viene lanciato come errore non gestito, e raggiunge l’evento <code>error</code> di <code>window</code>, e il contenuto resta com’è.",
             "p3": "I moduli dei componenti che renderizza solo il contenuto vengono caricati quando un trigger scatta: la build ne fa chunk a parte. Un componente che il template renderizza anche altrove arriva con il template.",
             "p4": "In una pagina renderizzata nel browser, come quella che un router crea dopo una navigazione, i trigger non contano: il contenuto renderizza appena i moduli dei suoi componenti sono caricati, e l’opzione di un componente non fa nulla."

@@ -7,7 +7,7 @@ import type { _Context } from '../../types/context.type';
 import { _scope, EMPTY_LAYOUT } from '../context/context.util';
 import { _isKey } from '../key-event/key-event.util';
 import { reportError } from '../report-error/report-error.util';
-import { armTriggers, cancelElementHydration, deferElementHydration, keepInert, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers, whenUsed } from './hydration-triggers.util';
+import { armTriggers, cancelElementHydration, deferElementHydration, isInteraction, keepInert, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers, whenUsed } from './hydration-triggers.util';
 
 vi.mock('../report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
@@ -635,6 +635,27 @@ describe('recordEvents', () => {
     recorded.stop();
     select.dispatchEvent(new Event('change', { bubbles: true }));
     expect(onChange).toHaveBeenCalledOnce();
+  });
+});
+
+describe('isInteraction', () => {
+  it('tells what the user did from the events telling what it opened or closed, recorded without firing interaction', async () => {
+    const details = document.body.appendChild(document.createElement('details'));
+    const onEvent = vi.fn();
+    const recorded = recordEvents([details], onEvent);
+    details.dispatchEvent(new Event('toggle'));
+    details.dispatchEvent(new Event('close'));
+    expect(onEvent).not.toHaveBeenCalled();
+    details.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(onEvent).toHaveBeenCalledOnce();
+    expect(recorded.events.map(isInteraction)).toEqual([false, false, true]);
+    const onToggle = vi.fn();
+    details.addEventListener('toggle', onToggle);
+
+    replayEvents(recorded);
+    await replays();
+
+    expect(onToggle).toHaveBeenCalledOnce();
   });
 });
 

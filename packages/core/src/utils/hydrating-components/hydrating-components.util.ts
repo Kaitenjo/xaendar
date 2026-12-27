@@ -6,6 +6,12 @@
 const hydrating = /* @__PURE__ */ new Set<object>();
 
 /**
+ * The element of the server the hydration going on adopted last, whose attributes it writes before it adopts another
+ * one, `null` out of any hydration.
+ */
+let adopted: Element | null = null;
+
+/**
  * Marks the element of a component hydrating (see `CustomElement`), until {@link endHydration}.
  *
  * @param element - The element.
@@ -21,6 +27,7 @@ export function startHydration(element: object): void {
  */
 export function endHydration(element: object): void {
   hydrating.delete(element);
+  adopted = null;
 }
 
 /**
@@ -33,4 +40,25 @@ export function endHydration(element: object): void {
  */
 export function isHydrating(owner: object | undefined): boolean {
   return owner !== undefined && hydrating.has(owner);
+}
+
+/**
+ * Tells which element of the server a hydration adopts (see {@link isBeingAdopted}).
+ *
+ * @param element - The element, `null` once the hydration ends.
+ */
+export function setAdopted(element: Element | null): void {
+  adopted = element;
+}
+
+/**
+ * Tells whether the attributes of an element rendered on the server are being written for the first time in the browser:
+ * by the template adopting it, or by the component it is, hydrating. Until then the user may have changed what the
+ * element shows (see `writeAttributeText`).
+ *
+ * @param element - The element.
+ * @returns `true` while it is.
+ */
+export function isBeingAdopted(element: Element): boolean {
+  return element === adopted || hydrating.has(element);
 }

@@ -5,6 +5,8 @@ import type { _Context } from '../../types/context.type';
 import { _scope, EMPTY_LAYOUT, getNodeStrategy } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { deferElementHydration } from '../hydration-triggers/hydration-triggers.util';
+import { endHydration, startHydration } from '../hydrating-components/hydrating-components.util';
+import { writeAttribute } from '../write-attribute/write-attribute.util';
 import { ClaimNodes, claimShadowRoot, isClaimed, releaseClaim } from './claim-nodes.util';
 
 /**
@@ -51,6 +53,55 @@ describe('ClaimNodes', () => {
       expect(nodeStrategy.element(context, parent, 'b')).toBe(b);
       expect(nodeStrategy.children(p)).toBe(nodeStrategy);
       expect(console.warn).not.toHaveBeenCalled();
+    });
+
+    it('leaves the open of a <details> and of a <dialog> adopted as the user left it, until it changes once hydrated', () => {
+      const root = document.createElement('div').attachShadow({ mode: 'open' });
+      root.innerHTML = '<details></details><dialog open=""></dialog><x-panel></x-panel><details></details>';
+      const [details, dialog, panel, last] = Array.from(root.children);
+      // What the user did before the scripts
+      details.setAttribute('open', '');
+      dialog.removeAttribute('open');
+
+      nodeStrategy.element(context, root, 'details');
+      writeAttribute(details, 'open', false);
+      writeAttribute(details, 'title', 'a');
+      nodeStrategy.element(context, root, 'dialog');
+      writeAttribute(dialog, 'open', '');
+      nodeStrategy.element(context, root, 'x-panel');
+      writeAttribute(panel, 'open', '');
+      nodeStrategy.element(context, root, 'details');
+      nodeStrategy.end(root, context);
+
+      expect(root.innerHTML).toBe('<details open="" title="a"></details><dialog></dialog><x-panel open=""></x-panel><details></details>');
+      writeAttribute(details, 'open', false);
+      writeAttribute(dialog, 'open', '');
+      writeAttribute(last, 'open', '');
+      expect([details, dialog, last].map(element => element.hasAttribute('open'))).toEqual([false, true, true]);
+    });
+
+    it('writes the open of the <details> adopted last once the hydration of the component holding it ended, throwing halfway', () => {
+      const parent = parse('<details></details>');
+      const details = parent.querySelector('details')!;
+      startHydration(parent);
+      nodeStrategy.element(context, parent, 'details');
+
+      endHydration(parent);
+      writeAttribute(details, 'open', true);
+
+      expect(details.open).toBe(true);
+    });
+
+    it('leaves the open of a component extending <details> as the user left it while it hydrates', () => {
+      const details = document.createElement('details');
+
+      startHydration(details);
+      writeAttribute(details, 'open', true);
+      expect(details.open).toBe(false);
+
+      endHydration(details);
+      writeAttribute(details, 'open', true);
+      expect(details.open).toBe(true);
     });
 
     it('removes, once the children of an element adopted are rendered, what the server rendered in it and the browser did not adopt', () => {

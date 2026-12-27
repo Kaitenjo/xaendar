@@ -35,6 +35,12 @@ const USE_EVENTS: readonly string[] = ['click', 'input', 'change', 'submit', 'ke
 const KEY_CONTROLS = 'a[href],button,input,select,textarea,summary';
 
 /**
+ * The events recorded on the content waiting for its hydration: the interactions of the user, and the events telling
+ * what the user opened or closed (a `<details>`, a popover, a `<dialog>`), which the browser dispatches once.
+ */
+const WAITING_EVENTS: readonly string[] = /* @__PURE__ */ _RECORDED_EVENTS.concat('toggle', 'close');
+
+/**
  * The events recorded on the elements of components waiting for the trigger their `@WebComponent` declares, replayed
  * once they are hydrated (see {@link deferElementHydration}).
  */
@@ -186,10 +192,10 @@ export function toIdle(trigger: Trigger): Trigger {
  *
  * The ones the event contract recorded on the targets before the runtime was there come first, in their order: nothing
  * can fire a trigger before the runtime is there, so the caller finds them in the events it gets, and fires `interaction`
- * for them. `onEvent` runs only for the events that follow.
+ * for them (see {@link isInteraction}). `onEvent` runs only for the interactions that follow.
  *
  * @param elements - The elements of the content, or the element of a component.
- * @param onEvent - Runs at each event recorded.
+ * @param onEvent - Runs at each interaction recorded.
  * @returns The events recorded, and the function stopping the recording.
  */
 export function recordEvents(elements: readonly Element[], onEvent: NoArgsVoidFunction): RecordedEvents {
@@ -219,8 +225,11 @@ export function recordEvents(elements: readonly Element[], onEvent: NoArgsVoidFu
       event.preventDefault();
     }
 
-    events.push({ event, target: path[0] });
-    onEvent();
+    const recorded = { event, target: path[0] };
+    events.push(recorded);
+    if (isInteraction(recorded)) {
+      onEvent();
+    }
   };
   const stop = listen(targets, record);
   const add = (added: readonly Element[]) => {
@@ -249,6 +258,17 @@ export function recordEvents(elements: readonly Element[], onEvent: NoArgsVoidFu
       unlisten?.();
     }
   };
+}
+
+/**
+ * Tells whether an event recorded is an interaction of the user, which fires the `interaction` trigger: the `toggle` of
+ * a `<details open>` comes as the parser reads it, and the event contract records any event the templates listen to.
+ *
+ * @param recorded - The event.
+ * @returns `true` when it is one.
+ */
+export function isInteraction({ event }: RecordedEvents['events'][number]): boolean {
+  return _RECORDED_EVENTS.includes(event.type);
 }
 
 /**
@@ -359,7 +379,7 @@ export function deferElementHydration(element: Element, start: NoArgsVoidFunctio
   }
 
   // Fired once the element has done connecting: what the contract recorded was an interaction too
-  if (interaction && recorded.events.length) {
+  if (interaction && recorded.events.some(isInteraction)) {
     queueMicrotask(() => hydrateElement(element, start, armed));
   }
 
@@ -1023,15 +1043,15 @@ function disarmEvents(this: ListenerTriggerHandle, armed: TriggerList): void {
  */
 function listen(targets: readonly EventTarget[], listener: (event: Event) => void): NoArgsVoidFunction {
   for (let i = 0; i < targets.length; i++) {
-    for (let j = 0; j < _RECORDED_EVENTS.length; j++) {
-      targets[i].addEventListener(_RECORDED_EVENTS[j], listener, true);
+    for (let j = 0; j < WAITING_EVENTS.length; j++) {
+      targets[i].addEventListener(WAITING_EVENTS[j], listener, true);
     }
   }
 
   return () => {
     for (let i = 0; i < targets.length; i++) {
-      for (let j = 0; j < _RECORDED_EVENTS.length; j++) {
-        targets[i].removeEventListener(_RECORDED_EVENTS[j], listener, true);
+      for (let j = 0; j < WAITING_EVENTS.length; j++) {
+        targets[i].removeEventListener(WAITING_EVENTS[j], listener, true);
       }
     }
   };

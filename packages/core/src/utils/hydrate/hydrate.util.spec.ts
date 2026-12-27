@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _EVENT_CONTRACT_KEY, CLEANUP, HEADER, WAITS_FOR_HYDRATION } from '../../costants';
 import type { _Context } from '../../types/context.type';
+import type { HydrateBlock } from '../../types/hydrate-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RenderElementEvent } from '../../types/render-element-event.type';
 import { reportError } from '../report-error/report-error.util';
@@ -20,6 +21,7 @@ const { _renderElement } = await import('../render-element/render-element.util')
 const { _renderText } = await import('../render-text/render-text.util');
 const { _hydrate } = await import('./hydrate.util');
 const { replayContractEvents } = await import('../hydration-triggers/hydration-triggers.util');
+const { writeAttribute } = await import('../write-attribute/write-attribute.util');
 const { signal } = await import('@xaendar/reactivity');
 
 type Context = _Context;
@@ -211,6 +213,21 @@ describe('_hydrate', () => {
 
       expect(clicks).toHaveBeenCalledTimes(2);
       expect(root[CLEANUP]).toBeNull();
+    });
+
+    it('writes the open of the <details> a content throwing adopted last, from then on', async () => {
+      const parent = parse('<!--xd-h--><details></details><!--/xd-h-->');
+      const details = parent.querySelector('details')!;
+      const content: HydrateBlock['content'] = (parentNode, context, _, strategy) => {
+        strategy.element(context, parentNode, 'details');
+        throw new Error('label');
+      };
+
+      _hydrate(parent, createRoot(new ClaimNodes('x-host')), null, { triggers: ['load'], content });
+      await flush();
+      writeAttribute(details, 'open', true);
+
+      expect(details.open).toBe(true);
     });
 
     it('gets the nodes of the content as the component holding it does, once it adopted them', async () => {

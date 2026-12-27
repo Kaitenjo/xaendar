@@ -1,4 +1,6 @@
 import { MATHML_NS, SVG_NS, XLINK_NS, XML_NS } from '../../costants';
+import { isBeingAdopted } from '../hydrating-components/hydrating-components.util';
+import { HYDRATION } from '../hydration-flag/hydration-flag.util';
 
 /**
  * The enumerated attributes whose keywords include `false` (lowercase), which a boolean writes as `"true"` or `"false"`
@@ -57,12 +59,16 @@ export function writeAttribute(element: Element, name: string, value: unknown): 
  * attribute only on an element its HTML parser creates, so that a video created here would play its sound, or, with
  * `autoplay`, not start at all.
  *
+ * The `open` of a `<details>` or of a `<dialog>` adopted from the HTML of the server is left as it is while the page
+ * hydrates: the browser writes it as the user opens and closes them, which the user may have done before the scripts
+ * loaded. As the value of a field, it is written from the next change on.
+ *
  * @param element - The element.
  * @param name - The name of the attribute, as the template writes it.
  * @param text - The text, `null` to remove the attribute.
  */
 export function writeAttributeText(element: Element, name: string, text: string | null): void {
-  if (element.getAttribute(name) === text) {
+  if (element.getAttribute(name) === text || (HYDRATION && name === 'open' && (element.localName === 'details' || element.localName === 'dialog') && isBeingAdopted(element))) {
     return;
   }
 

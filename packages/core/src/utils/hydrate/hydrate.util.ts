@@ -9,7 +9,8 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { _StreamSwap } from '../../types/stream-swap.type';
 import { ClaimNodes, hostOf } from '../claim-nodes/claim-nodes.util';
 import { _scope, addCleanup, containerSlot, getNodeStrategy, removeCleanup, setNodeStrategy, suspendScope, trackNode } from '../context/context.util';
-import { armTriggers, keepInert, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
+import { setAdopted } from '../hydrating-components/hydrating-components.util';
+import { armTriggers, isInteraction, keepInert, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
 import { reportError } from '../report-error/report-error.util';
 import { onStreamSwap } from '../stream-parts/stream-parts.util';
 import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
@@ -103,7 +104,7 @@ export function _hydrate(parentNode: HTMLElement, parentContext: _Context, refer
     run.recorded = recorded;
     addCleanup(parentContext, recorded.stop);
     // Fired once the block has been rendered: what the contract recorded was an interaction too
-    if (recorded.events.length) {
+    if (recorded.events.some(isInteraction)) {
       queueMicrotask(() => run.active && interact(run));
     }
   }
@@ -360,6 +361,7 @@ function adopt(run: HydrateRun): void {
     setNodeStrategy(content, getNodeStrategy(parentContext));
   } catch (error) {
     reportError(error);
+    setAdopted(null);
   }
 
   // Hydrated: the block keeps neither the nodes of the server nor the events recorded, and its context no longer holds it
