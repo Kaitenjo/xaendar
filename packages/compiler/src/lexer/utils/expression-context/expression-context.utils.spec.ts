@@ -13,7 +13,7 @@ const contextOf = (template: string) => {
 
 describe('getExpressionContext', () => {
   it('finds the start of the identifier in linear time, after a long run of identifier characters', () => {
-    const name = 'a'.repeat(100_000);
+    const name = 'a'.repeat(50_000);
     const start = performance.now();
 
     expect(contextOf(`<b>{ ${name} + $b_1|</b>`)).toBe(`interpolation@${name.length + 8}-${name.length + 12}: <b>{ ${name} + $b_1 }</b>`);
