@@ -4,6 +4,4 @@
 export type AsyncFunction<
   Arguments extends any[] = any[],
   ReturnType = void
-> = Arguments extends Array<any>
-  ? (...args: Arguments) => Promise<ReturnType>
-  : () => Promise<ReturnType>;
+> = (...args: Arguments) => Promise<ReturnType>;

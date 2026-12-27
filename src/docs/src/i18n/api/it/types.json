@@ -159,7 +159,7 @@
   },
   "AsyncFunction": {
     "summary": "Un tipo funzione che restituisce una promise, costruito dalla tupla dei suoi argomenti e dal tipo in cui si risolve la promise.",
-    "description": "<p><code>AsyncFunction&lt;[id: number], User&gt;</code> è <code>(id: number) =&gt; Promise&lt;User&gt;</code>. Senza argomenti di tipo è <code>(...args: any[]) =&gt; Promise&lt;void&gt;</code>. Va bene qualsiasi funzione che restituisce una promise del genere, <code>async</code> o no.</p><p>È <a href=\"/it/reference/api/types/Function\"><code>Function</code></a> con il tipo di ritorno racchiuso in una <code>Promise</code> e, come quello, un tipo condizionale su <code>Arguments</code>.</p>",
+    "description": "<p><code>AsyncFunction&lt;[id: number], User&gt;</code> è <code>(id: number) =&gt; Promise&lt;User&gt;</code>. Senza argomenti di tipo è <code>(...args: any[]) =&gt; Promise&lt;void&gt;</code>. Va bene qualsiasi funzione che restituisce una promise del genere, <code>async</code> o no.</p><p>È <a href=\"/it/reference/api/types/Function\"><code>Function</code></a> con il tipo di ritorno racchiuso in una <code>Promise</code>.</p>",
     "usage": {
       "typing": {
         "title": "Tipizzare una funzione asincrona",

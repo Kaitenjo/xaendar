@@ -159,7 +159,7 @@
   },
   "AsyncFunction": {
     "summary": "A function type returning a promise, built from the tuple of its arguments and the type the promise resolves to.",
-    "description": "<p><code>AsyncFunction&lt;[id: number], User&gt;</code> is <code>(id: number) =&gt; Promise&lt;User&gt;</code>. Without type arguments it is <code>(...args: any[]) =&gt; Promise&lt;void&gt;</code>. Any function returning such a promise fits, <code>async</code> or not.</p><p>It is <a href=\"/en/reference/api/types/Function\"><code>Function</code></a> with the return type wrapped in a <code>Promise</code> and, like it, a conditional type on <code>Arguments</code>.</p>",
+    "description": "<p><code>AsyncFunction&lt;[id: number], User&gt;</code> is <code>(id: number) =&gt; Promise&lt;User&gt;</code>. Without type arguments it is <code>(...args: any[]) =&gt; Promise&lt;void&gt;</code>. Any function returning such a promise fits, <code>async</code> or not.</p><p>It is <a href=\"/en/reference/api/types/Function\"><code>Function</code></a> with the return type wrapped in a <code>Promise</code>.</p>",
     "usage": {
       "typing": {
         "title": "Typing an async function",

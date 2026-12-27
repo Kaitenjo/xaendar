@@ -178,9 +178,7 @@ export const TYPES_API: ApiPackage = {
       signature: `type AsyncFunction<
   Arguments extends any[] = any[],
   ReturnType = void
-> = Arguments extends Array<any>
-  ? (...args: Arguments) => Promise<ReturnType>
-  : () => Promise<ReturnType>;`,
+> = (...args: Arguments) => Promise<ReturnType>;`,
       usage: [{ key: 'typing', snippets: [ASYNC_FUNCTION] }]
     },
     {

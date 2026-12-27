@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "types"
+  ],
+  "en": "A generic function can return an `AsyncFunction`, such as a `retry` wrapping the function it receives, and an `AsyncFunction` whose arguments are a union of tuples can be called: both were type errors.",
+  "it": "Una funzione generica può restituire una `AsyncFunction`, come un `retry` che avvolge la funzione ricevuta, e una `AsyncFunction` i cui argomenti sono un'unione di tuple si può chiamare: entrambe le cose erano errori di tipo."
+}
