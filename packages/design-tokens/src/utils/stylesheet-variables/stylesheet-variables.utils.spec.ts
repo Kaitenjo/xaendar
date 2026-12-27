@@ -33,6 +33,13 @@ describe('readStylesheetVariables()', () => {
     expect(declarations.map(({ span }) => text.slice(span.start, span.end))).toEqual(['--app-accent', '--app-gap', '--app-accent']);
   });
 
+  it('leaves the comments out of the rules and of the values, which they describe', () => {
+    const read = (text: string, path: string): unknown[] => readStylesheetVariables(text, path).declarations.map(({ rules, value, description }) => [...rules, value, description]);
+
+    expect(read(':root /* light */, /* a */ [data-a="/*"] { --a: 1 /* one */ ; --b: /* two */ }', 'a.css')).toEqual([[':root , [data-a="/*"]', '1', 'one'], [':root , [data-a="/*"]', '', 'two']]);
+    expect(read(':root // light\n  --a: 1px // one\n  --b: 2px', 'a.sss')).toEqual([[':root', '1px', 'one'], [':root', '2px', undefined]]);
+  });
+
   it('reads the properties var() reads, with their place, and whether it gives another value', () => {
     const text = 'a { color: var( --a ); margin: var(--b, var(--c)) VAR(--d,); }';
     const { uses } = readStylesheetVariables(text, 'a.css');
@@ -88,7 +95,7 @@ describe('readStylesheetVariables()', () => {
   });
 
   it('reads SugarSS by its lines, a selector or a value going on after a comma', () => {
-    expect(declared(':root, // all\n[data-theme="light"]\n  --a: 1,\n    2\n.b\n  --c: 3,', 'a.sss')).toEqual([':root, // all [data-theme="light"] | --a: 1,\n    2', '.b | --c: 3,']);
+    expect(declared(':root, // all\n[data-theme="light"]\n  --a: 1,\n    2\n.b\n  --c: 3,', 'a.sss')).toEqual([':root, [data-theme="light"] | --a: 1,\n    2', '.b | --c: 3,']);
     expect(readStylesheetVariables('@property --a\n  syntax: "<color>"', 'a.sss').registered).toEqual(new Map([['--a', { syntax: '<color>', inherits: true }]]));
   });
 
@@ -100,7 +107,7 @@ describe('readStylesheetVariables()', () => {
   });
 
   it.each([
-    [':root\n  --a 1px 2px\n  --b: 2 // x\n.c\n  --d "e"', ['--a: 1px 2px', '--b: 2 // x', '--d: "e"']],
+    [':root\n  --a 1px 2px\n  --b: 2 // x\n.c\n  --d "e"', ['--a: 1px 2px', '--b: 2', '--d: "e"']],
     [':root { --a: 1; --b 2 }\n.c{--d:3}', ['--a: 1', '--b: 2', '--d: 3']],
     [':root {\n  --a: 1\n  --b: 2\n}', ['--a: 1', '--b: 2']]
   ])('reads the names of Stylus however it is written, without the rules: %j', (text, names) => {

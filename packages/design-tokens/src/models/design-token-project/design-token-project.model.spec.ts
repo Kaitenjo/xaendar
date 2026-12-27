@@ -76,6 +76,10 @@ describe('DesignTokenProject', () => {
       expect(checkTokens(`${themed} @property --b { syntax: "*" }`)).toEqual([]);
     });
 
+    it('reads no theme in a comment', () => {
+      expect(checkTokens(':root /* light */ { --a: 1; --b: 2 } .dark { --a: 3 }', 'a { x: var(--b) }')).toEqual([]);
+    });
+
     it('takes no selector declaring names of its own for a theme, and accepts a token every theme declares', () => {
       expect(checkTokens(':root { --a: 1 } .card { --b: 1 }')).toEqual([]);
       expect(checkTokens('.dark { --a: 1; --b: 2 } .light { --a: 1; --b: 2 }')).toEqual([]);

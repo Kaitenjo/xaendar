@@ -61,7 +61,7 @@ const MAX_RULES = 64;
 type Comment = { readonly start: number, readonly end: number };
 
 /**
- * A statement of a stylesheet, by its offsets, and the rules holding it.
+ * A statement of a stylesheet, by its offsets, without the comments after it, and the rules holding it.
  */
 type Statement = { readonly start: number, readonly end: number, readonly rules: readonly string[] };
 
@@ -81,7 +81,7 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
   const registered = new Map<string, { syntax: string, inherits: boolean }>();
   const prefixes = new Array<string>();
   const stylus = extension.startsWith('.styl');
-  const statements = stylus ? splitLines(code, text, /[\n;{}]/) : ['.sass', '.sss'].includes(extension) ? splitLines(code, text, '\n') : splitStatements(code, text);
+  const statements = stylus ? splitLines(code, text, comments, /[\n;{}]/) : ['.sass', '.sss'].includes(extension) ? splitLines(code, text, comments, '\n') : splitStatements(code, text, comments);
   for (let i = 0; i < statements.length; i++) {
     const { start, end, rules } = statements[i];
     const property = PROPERTY_RULE.exec(rules.at(-1) ?? '')?.[1];
@@ -218,9 +218,10 @@ function skipOtherQuotes(text: string, start: number, length: number, quote: str
  *
  * @param code - The stylesheet, masked.
  * @param text - The stylesheet, which the rules are read from.
+ * @param comments - Its comments.
  * @returns The statements, in order.
  */
-function splitStatements(code: string, text: string): Statement[] {
+function splitStatements(code: string, text: string, comments: readonly Comment[]): Statement[] {
   const statements = new Array<Statement>();
   const rules = new Array<string>();
   let deeper = 0;
@@ -232,7 +233,7 @@ function splitStatements(code: string, text: string): Statement[] {
         i = skipBlock(code, i);
       } else {
         if (rules.length < MAX_RULES) {
-          rules.push(readRule(code, text, start, i));
+          rules.push(readRule(text, comments, start, i));
         } else {
           deeper++;
         }
@@ -240,8 +241,9 @@ function splitStatements(code: string, text: string): Statement[] {
         start = i + 1;
       }
     } else if (char === ';' || char === '}' || char === undefined) {
-      if (code.slice(start, i).trim()) {
-        statements.push({ start, end: i, rules: rules.slice() });
+      const statement = code.slice(start, i).trimEnd();
+      if (statement) {
+        statements.push({ start, end: start + statement.length, rules: rules.slice() });
       }
 
       start = i + 1;
@@ -262,11 +264,12 @@ function splitStatements(code: string, text: string): Statement[] {
  *
  * @param code - The stylesheet, masked.
  * @param text - The stylesheet.
+ * @param comments - Its comments.
  * @param separator - What ends a statement, one character: a line break, and in Stylus the braces and the semicolon too,
  *   which it accepts.
  * @returns The statements, in order.
  */
-function splitLines(code: string, text: string, separator: string | RegExp): Statement[] {
+function splitLines(code: string, text: string, comments: readonly Comment[], separator: string | RegExp): Statement[] {
   const statements = new Array<Statement>();
   const parents = new Array<{ readonly indent: number, readonly rule: string }>();
   const lines = code.replace(OPEN_LINE, gap => gap.replaceAll('\n', ' '));
@@ -281,9 +284,9 @@ function splitLines(code: string, text: string, separator: string | RegExp): Sta
         parents.pop();
       }
 
-      statements.push({ start, end, rules: parents.map(({ rule }) => rule) });
+      statements.push({ start, end: start + part.trimEnd().length, rules: parents.map(({ rule }) => rule) });
       if (parents.length < MAX_RULES) {
-        parents.push({ indent, rule: readRule(code, text, start, end) });
+        parents.push({ indent, rule: readRule(text, comments, start, end) });
       }
     }
 
@@ -297,17 +300,23 @@ function splitLines(code: string, text: string, separator: string | RegExp): Sta
 }
 
 /**
- * Reads the selector or the at-rule opening a block, without the comments before it.
+ * Reads the selector or the at-rule opening a block, without its comments: `:root /* light *\/` is no theme.
  *
- * @param code - The stylesheet, masked.
  * @param text - The stylesheet.
+ * @param comments - Its comments.
  * @param start - The offset it starts from.
  * @param end - The offset of its end.
  * @returns The rule, its whitespace made single spaces.
  */
-function readRule(code: string, text: string, start: number, end: number): string {
-  const masked = code.slice(start, end);
-  return text.slice(start + masked.length - masked.trimStart().length, end).trim().replace(/\s+/g, ' ');
+function readRule(text: string, comments: readonly Comment[], start: number, end: number): string {
+  let rule = '';
+  let from = start;
+  for (let i = firstCommentFrom(comments, start); i < comments.length && comments[i].start < end; i++) {
+    rule += text.slice(from, comments[i].start);
+    from = comments[i].end;
+  }
+
+  return (rule + text.slice(from, end)).trim().replace(/\s+/g, ' ');
 }
 
 /**
@@ -369,7 +378,7 @@ function findDescription(text: string, comments: readonly Comment[], start: numb
   let comment: Comment | undefined;
   if (before && !text.slice(before.end, start).trim() && !text.slice(text.lastIndexOf('\n', before.start - 1) + 1, before.start).trim()) {
     comment = before;
-  } else if (after && /^;?[ \t]*$/.test(text.slice(end, after.start))) {
+  } else if (after && /^[ \t]*;?[ \t]*$/.test(text.slice(end, after.start))) {
     comment = after;
   }
 

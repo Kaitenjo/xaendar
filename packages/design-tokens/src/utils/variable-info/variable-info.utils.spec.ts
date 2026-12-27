@@ -16,10 +16,10 @@ describe('findVariableAt()', () => {
 
 describe('describeVariable()', () => {
   it('gives the values, with the rules and the stylesheet of each, and the comments', () => {
-    const dir = createTemporaryProject({ 'tokens.css': ':root {\n  /* The actions */\n  --a: red;\n}\n.dark/**/x {\n  /* The actions */\n  --a: blue;\n}' });
+    const dir = createTemporaryProject({ 'tokens.css': ':root {\n  /* The actions */\n  --a: red;\n}\n[data-a="*/"] {\n  /* The actions */\n  --a: blue;\n}' });
     const { variables } = new DesignTokenProject({ dir, tokens: ['tokens.css'] });
 
-    expect(describeVariable('--a', variables)).toBe('```css\n/* tokens.css · :root */\n--a: red;\n/* tokens.css · .dark/** /x */\n--a: blue;\n```\n\nThe actions');
+    expect(describeVariable('--a', variables)).toBe('```css\n/* tokens.css · :root */\n--a: red;\n/* tokens.css · [data-a="* /"] */\n--a: blue;\n```\n\nThe actions');
     expect(describeVariable('--b', variables)).toBeUndefined();
   });
 });
