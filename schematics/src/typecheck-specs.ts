@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { availableParallelism } from 'node:os';
+import { availableParallelism, totalmem } from 'node:os';
 import { dirname, resolve } from 'node:path';
 
 /**
@@ -45,7 +45,8 @@ function typecheck(name: string, tsconfigPath: string): Promise<TypecheckResult>
     let output = '';
     child.stdout.on('data', chunk => output += chunk);
     child.stderr.on('data', chunk => output += chunk);
-    child.on('close', code => resolvePromise({ name, output, failed: code !== 0 }));
+    // One the system killed, as it does when the memory is over, printed nothing
+    child.on('close', (code, signal) => resolvePromise({ name, output: signal ? `${output}tsc was killed by ${signal} before the end: is the memory enough?` : output, failed: code !== 0 }));
   });
 }
 
@@ -72,10 +73,10 @@ async function typecheckSpecs(): Promise<void> {
     process.exit(1);
   }
 
-  // As many at once as the processors: a `tsc` takes a core and some 300 MB, and the projects are about thirty
+  // A `tsc` takes a core and from 0.8 to 2 GB, and the projects are about thirty: as many at once as the processors, one at most for each 4 GB
   const results: TypecheckResult[] = [];
   let next = 0;
-  await Promise.all(Array.from({ length: availableParallelism() }, async () => {
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(availableParallelism(), Math.round(totalmem() / 4 / 1024 ** 3))) }, async () => {
     while (next < projects.length) {
       const index = next++;
       const { name, tsconfigPath } = projects[index];
