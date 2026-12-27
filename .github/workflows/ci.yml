@@ -92,6 +92,13 @@ jobs:
       - name: Build the packages
         run: npm run build:projects
 
+      # As a user has them: from a registry, with npm, pnpm and yarn. The tests above read their sources, the ones below
+      # copy their folders: only here their dependencies and the files of their tarballs count
+      - name: Install and try the packages
+        run: |
+          npm run pack:projects
+          npm run check:install
+
       # A library built by those packages, with its wrappers, in an application of Angular and one of Vue
       - name: Test the wrappers in Angular and Vue
         run: npm run test:interop

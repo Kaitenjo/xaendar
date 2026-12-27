@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Registry } from './testing/npm.ts';
 import { createRepository, removeRepositories, type ScriptResult } from './testing/release-repository.ts';
+import { createTarball } from './testing/tarball.ts';
 
 afterEach(removeRepositories);
 
 /**
- * The packages built, each with the ones of the release it depends on: `core` as a peer.
+ * The packages packed, each with the ones of the release it depends on: `core` as a peer.
  */
 const PACKAGES = {
   common: {},
@@ -24,8 +25,9 @@ const PACKAGES = {
 function publish(registry: Partial<Registry> = {}, env: Record<string, string> = {}): ScriptResult & { commands: string[] } {
   const { read, run } = createRepository({
     'registry.json': JSON.stringify(registry),
-    'dist/@xaendar/vscode-client/package.json': '{ "name": "@xaendar/vscode-client", "version": "1.6.0" }',
-    ...Object.fromEntries(Object.entries(PACKAGES).map(([name, dependencies]) => [`dist/@xaendar/${name}/package.json`, JSON.stringify({ name: `@xaendar/${name}`, version: '1.6.0', ...dependencies })]))
+    'output/extension.vsix': '',
+    // Among its files, some before its package.json
+    ...Object.fromEntries(Object.entries(PACKAGES).map(([name, dependencies]) => [`output/xaendar-${name}-1.6.0.tgz`, createTarball({ name: `@xaendar/${name}`, version: '1.6.0', ...dependencies }, { LICENSE: 'MIT', 'dist/index.js': 'export {};'.repeat(100) })]))
   });
   // The tests may run in a workflow themselves
   const result = run('publish.ts', [], { PUBLISH_PAUSE: '1', ACTIONS_ID_TOKEN_REQUEST_URL: '', ...env });
@@ -71,6 +73,13 @@ describe('publish', () => {
 
     expect(status).toBe(0);
     expect(targetsOf(commands, 'publish')).toEqual(['common', 'types', 'core', 'forms']);
+  });
+
+  it('stops when no package is packed', () => {
+    const { output, status } = createRepository({}).run('publish.ts', [], { ACTIONS_ID_TOKEN_REQUEST_URL: '' });
+
+    expect(status).toBe(1);
+    expect(output).toContain('npm run pack:projects');
   });
 
   it('leaves out the packages already published', () => {

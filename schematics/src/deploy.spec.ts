@@ -10,7 +10,7 @@ afterEach(removeRepositories);
  */
 const STEPS = [
   'check-release', 'publish-extension', 'check-dependencies', 'release-changelog', 'check-claude-plugin', 'typecheck-specs', 'typecheck-projects',
-  'update-version', 'build-projects', 'pack-projects', 'commit-release', 'tag-release', 'publish'
+  'update-version', 'build-projects', 'pack-projects', 'check-install', 'commit-release', 'tag-release', 'publish'
 ];
 
 /**
@@ -51,7 +51,7 @@ describe('deploy', () => {
     expect(steps).toEqual([
       'check-release --bump=minor', 'publish-extension --check', 'publish --check', 'check-dependencies', 'release-changelog --check --bump=minor',
       'check-claude-plugin', 'typecheck-specs', 'vitest run', 'typecheck-projects',
-      'update-version --bump=minor', 'release-changelog', 'npm i --ignore-scripts', 'build-projects', 'pack-projects',
+      'update-version --bump=minor', 'release-changelog', 'npm i --ignore-scripts', 'build-projects', 'pack-projects', 'check-install',
       'commit-release', 'tag-release', 'publish', 'publish-extension'
     ]);
   });
@@ -63,7 +63,7 @@ describe('deploy', () => {
   });
 
   it('finishes a release stopped without a new version, updating the lockfile only when it lags behind', () => {
-    const last = ['build-projects', 'pack-projects', 'commit-release', 'tag-release', 'publish', 'publish-extension'];
+    const last = ['build-projects', 'pack-projects', 'check-install', 'commit-release', 'tag-release', 'publish', 'publish-extension'];
     const checks = ['check-release --bump=none', 'publish-extension --check', 'publish --check', 'check-dependencies', 'release-changelog --check --bump=none'];
 
     expect(deploy(['--bump=none', '--skip-checks']).steps).toEqual([...checks, 'release-changelog', ...last]);
@@ -72,6 +72,7 @@ describe('deploy', () => {
 
   it.each([
     ['--bump=minor', 'build-projects', 'Build the packages', ', having pushed and published nothing'],
+    ['--bump=minor', 'check-install', 'Install and try the packages packed', ', having pushed and published nothing'],
     ['--bump=minor', 'commit-release', 'Commit and push the release', ', having pushed and published nothing'],
     ['--bump=minor', 'tag-release', 'Tag the release', ', its commit made: --bump=none finishes it'],
     ['--bump=none', 'check-release', 'Check where the release starts from', ''],

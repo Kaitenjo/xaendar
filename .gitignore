@@ -149,3 +149,6 @@ src/docs/public/comparison/
 .angular/
 
 backoffice
+
+# What a release publishes, packed by `npm run pack:projects`: a release finished with --bump=none starts from a clean tree.
+/output/

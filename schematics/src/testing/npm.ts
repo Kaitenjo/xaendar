@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readPackedPackages } from '../lib/packed-packages.ts';
 
 /**
  * The registry the `npm` of the specs talks to: the file `registry.json` at the root of the repository of the test.
@@ -150,7 +151,8 @@ function npm(registryPath: string, command: string, ...args: string[]): void {
 
   let target = args.find(argument => !argument.startsWith('--'))!;
   if (command === 'publish') {
-    const { name, version } = readPackageJson();
+    // The tarball given, one of the folder of the release
+    const { name, version } = readPackedPackages().find(({ file }) => file === target)!.packageJson;
     target = `${name}@${version}`;
   }
 

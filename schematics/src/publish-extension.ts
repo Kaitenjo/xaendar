@@ -1,15 +1,12 @@
 import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-
-/**
- * Folder holding the built VS Code extension. This script runs from the `schematics` directory.
- */
-const EXTENSION_FOLDER = '../dist/@xaendar/vscode-client';
+import { EXTENSION_FILE } from './lib/packed-packages.ts';
 
 /**
  * The command line of `vsce`, the version the lockfile of the repository pins (installed without install scripts),
- * never the latest one `npx` would fetch into the job holding the publishing credentials.
+ * never the latest one `npx` would fetch into the job holding the publishing credentials. This script runs from the
+ * `schematics` directory.
  */
 const VSCE = '../node_modules/@vscode/vsce/vsce';
 
@@ -26,19 +23,17 @@ function isTrustedPublishing(): boolean {
 }
 
 /**
- * Publishes the built VS Code extension to the Marketplace with `vsce publish`.
+ * Publishes the VS Code extension `pack-projects` packed to the Marketplace with `vsce publish`.
  *
  * In the release workflow it authenticates through Trusted Publishing (see {@link isTrustedPublishing}). Elsewhere
  * the Personal Access Token is read from the `VSCE_PAT` environment variable (scope Marketplace > Manage): `vsce` picks
  * it up on its own, so it never appears on the command line.
- * Run `npm run build:projects` first: the extension is published as it is in `dist`. A version already on the
- * Marketplace is skipped (`--skip-duplicate`), so a release stopped at a later step can run again.
+ * A version already on the Marketplace is skipped (`--skip-duplicate`), so a release stopped at a later step can run again.
  * With `--check` it only verifies the authentication, to fail early before a release.
  *
- * Exits the process with code `1` if the extension is not built, the token is missing or the publication fails.
+ * Exits the process with code `1` if the extension is not packed, the token is missing or the publication fails.
  */
 function publishExtension(): void {
-  const extensionPath = resolve(EXTENSION_FOLDER);
   const trusted = isTrustedPublishing();
 
   if (!trusted && !process.env['VSCE_PAT']) {
@@ -53,16 +48,17 @@ function publishExtension(): void {
     return;
   }
 
-  if (!existsSync(resolve(extensionPath, 'package.json'))) {
-    console.error('❌ Extension not built. Please run:');
+  if (!existsSync(EXTENSION_FILE)) {
+    console.error('❌ Extension not packed. Please run:');
     console.error('   npm run build:projects');
+    console.error('   npm run pack:projects');
     process.exit(1);
   }
 
   console.log('🚀 Publishing the VS Code extension...');
 
   try {
-    execSync(`node ${JSON.stringify(resolve(VSCE))} publish --no-dependencies --skip-duplicate${trusted ? ' --oidc' : ''}`, { stdio: 'inherit', cwd: extensionPath });
+    execSync(`node ${JSON.stringify(resolve(VSCE))} publish --packagePath ${JSON.stringify(resolve(EXTENSION_FILE))} --skip-duplicate${trusted ? ' --oidc' : ''}`, { stdio: 'inherit' });
     console.log('✅ VS Code extension published successfully');
   } catch (err) {
     const error = err as Error;

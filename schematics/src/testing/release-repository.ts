@@ -40,7 +40,7 @@ export type ReleaseRepository = {
   /**
    * Writes a file, given its path from the root, with the folders holding it.
    */
-  write: (path: string, content: string) => void;
+  write: (path: string, content: string | Uint8Array) => void;
 
   /**
    * Runs a script as the release does, in a process of its own whose working directory is the `schematics` folder:
@@ -75,7 +75,7 @@ const folders: string[] = [];
  * @param files - The files it holds, their content by their path from its root.
  * @returns The repository.
  */
-export function createRepository(files: Record<string, string>): ReleaseRepository {
+export function createRepository(files: Record<string, string | Uint8Array>): ReleaseRepository {
   const folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'xaendar-release-')));
   folders.push(folder);
   const root = join(folder, 'repository');

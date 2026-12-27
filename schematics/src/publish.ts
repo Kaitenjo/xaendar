@@ -1,16 +1,10 @@
 import { execSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { isPublished, readPublishedPackages } from './lib/published-projects.ts';
-
-/**
- * Base path to the distribution folder containing all scoped packages.
- * This script runs from the `schematics` directory, so we go up one level
- * to reach the monorepo root, then into `dist/@xaendar`.
- */
-const DIST_FOLDER = '../dist/@xaendar';
+import { readPackedPackages, type PackedPackage } from './lib/packed-packages.ts';
+import { readPublishedPackages } from './lib/published-projects.ts';
 
 /**
  * How many times npm is asked the same thing before the release stops: a request that fails, of the many each package
@@ -68,53 +62,27 @@ function checkAuth(): void {
 }
 
 /**
- * The fields of the `package.json` of a built package this script reads.
- */
-interface BuiltPackageJson {
-  name: string;
-  version: string;
-  dependencies?: Record<string, string>;
-  peerDependencies?: Record<string, string>;
-}
-
-/**
- * Reads the `package.json` of a built package.
- *
- * @param projectPath - The folder of the built package.
- * @returns Its `package.json`.
- */
-function readPackageJson(projectPath: string): BuiltPackageJson {
-  return JSON.parse(readFileSync(resolve(projectPath, 'package.json'), { encoding: 'utf-8' })) as BuiltPackageJson;
-}
-
-/**
  * Groups the packages to publish so that each group comes after the packages of the release its own ones depend on,
  * their peers (optional ones included) counted: npm makes a version the latest as soon as it serves it, so a package
  * served before the exact versions it pins would not install until they follow. Packages that depend on each other, or
  * on one that does, have no such order: the process exits with code `1`, naming them.
  *
- * @param projects - The folders of the packages to publish, in {@link DIST_FOLDER}.
- * @returns The same folders, in groups, each group after the ones it depends on.
+ * @param packages - The packages to publish.
+ * @returns The same packages, in groups, each group after the ones it depends on.
  */
-function groupByDependencies(projects: readonly string[]): string[][] {
-  const packageJsons = new Map(projects.map(project => [project, readPackageJson(resolve(DIST_FOLDER, project))]));
-  const projectsByName = new Map(projects.map(project => [packageJsons.get(project)!.name, project]));
-  const dependenciesOf = new Map(projects.map(project => {
-    const { dependencies, peerDependencies } = packageJsons.get(project)!;
-    return [project, Object.keys({ ...dependencies, ...peerDependencies }).flatMap(name => projectsByName.get(name) ?? [])];
-  }));
-
-  const groups: string[][] = [];
-  let pending = [...projects];
+function groupByDependencies(packages: readonly PackedPackage[]): PackedPackage[][] {
+  const groups: PackedPackage[][] = [];
+  let pending = [...packages];
   while (pending.length) {
-    const ready = pending.filter(project => dependenciesOf.get(project)!.every(dependency => !pending.includes(dependency)));
+    const names = new Set(pending.map(({ packageJson }) => packageJson.name));
+    const ready = pending.filter(({ packageJson: { dependencies, peerDependencies } }) => !Object.keys({ ...dependencies, ...peerDependencies }).some(name => names.has(name)));
     if (!ready.length) {
-      console.error(`❌ No order publishes these packages after their dependencies, as they depend on each other or on one that does: ${pending.map(project => `@xaendar/${project}`).join(', ')}`);
+      console.error(`❌ No order publishes these packages after their dependencies, as they depend on each other or on one that does: ${Array.from(names).join(', ')}`);
       process.exit(1);
     }
 
     groups.push(ready);
-    pending = pending.filter(project => !ready.includes(project));
+    pending = pending.filter(packed => !ready.includes(packed));
   }
 
   return groups;
@@ -165,20 +133,21 @@ function isServed(name: string, version: string): Promise<boolean> {
 }
 
 /**
- * Publishes a built package. A version npm accepted before is as good as published, although it may not serve it yet:
- * by the run of the release that stopped, or by an attempt whose answer was lost on the way.
+ * Publishes a package packed, the tarball itself: what `check-install` tried. A version npm accepted before is as good
+ * as published, although it may not serve it yet: by the run of the release that stopped, or by an attempt whose answer
+ * was lost on the way.
  *
  * The terminal stays the one of npm, which asks there for the second factor of who releases from a computer: only the
  * errors it writes are read, then shown.
  *
  * @param name - The name of the package.
  * @param version - Its version.
- * @param projectPath - The folder of the built package.
+ * @param file - The path of its tarball, which npm would take for a repository of GitHub without its `../`.
  */
-async function publish(name: string, version: string, projectPath: string): Promise<void> {
+async function publish(name: string, version: string, file: string): Promise<void> {
   console.log(`🚀 Publishing ${name}...`);
   const message = await askNpm(() => {
-    const { status, stderr } = spawnSync('npm publish --access public --loglevel=notice', { shell: true, cwd: projectPath, encoding: 'utf-8', stdio: ['inherit', 'inherit', 'pipe'] });
+    const { status, stderr } = spawnSync(`npm publish ${file} --access public --loglevel=notice`, { shell: true, encoding: 'utf-8', stdio: ['inherit', 'inherit', 'pipe'] });
     if (stderr.includes('You cannot publish over the previously published versions')) {
       return `⏭️  npm has already accepted ${name}@${version}\n`;
     }
@@ -220,11 +189,8 @@ async function waitUntilServed(versions: Map<string, string>): Promise<void> {
 }
 
 /**
- * Publishes all packages found in {@link DIST_FOLDER} to the npm registry.
- *
- * Iterates over every subdirectory of the dist folder, treating each as a
- * scoped `@xaendar/*` package, and runs `npm publish --access public` inside it, a group of packages once npm serves
- * the ones it depends on (see {@link groupByDependencies}).
+ * Publishes the tarballs `pack-projects` left to the npm registry, a group of packages once npm serves the ones it
+ * depends on (see {@link groupByDependencies}).
  * A package whose version is already on the registry is skipped, so a release stopped at a later step can run again
  * (`npm run deploy -- --bump=none`) without failing here.
  *
@@ -237,18 +203,21 @@ async function waitUntilServed(versions: Map<string, string>): Promise<void> {
  * // Publishes @xaendar/types, @xaendar/common, ..., each after its dependencies
  */
 async function publishAll(): Promise<void> {
-  const projects = readdirSync(DIST_FOLDER).filter(isPublished);
-  console.log(`\n📦 Publishing ${projects.length} @xaendar package(s)...\n`);
+  const packages = readPackedPackages();
+  if (!packages.length) {
+    console.error('❌ No package is packed. Please run:\n   npm run build:projects\n   npm run pack:projects');
+    process.exit(1);
+  }
 
-  for (const group of groupByDependencies(projects)) {
+  console.log(`\n📦 Publishing ${packages.length} @xaendar package(s)...\n`);
+
+  for (const group of groupByDependencies(packages)) {
     const published = new Map<string, string>();
-    for (const project of group) {
-      const projectPath = resolve(DIST_FOLDER, project);
-      const { name, version } = readPackageJson(projectPath);
+    for (const { file, packageJson: { name, version } } of group) {
       if (await isServed(name, version)) {
         console.log(`⏭️  ${name}@${version} is already published\n`);
       } else {
-        await publish(name, version, projectPath);
+        await publish(name, version, file);
         published.set(name, version);
       }
     }

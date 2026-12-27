@@ -115,9 +115,10 @@ function schematic(label: string, script: string, args: string[] = []): DeploySt
 /**
  * Lists the steps of the release, in the order they run: every check comes before the first change (the version), so
  * a release failing a check changes nothing; the commit of the release comes after the install updating the lockfile
- * and after the packages are built and packed, so a build failing leaves no commit, and the tag after the commit, so it
- * names the commit holding its version. The packages and the extension are published last: a version on npm always has
- * its commit and its tag, and a publication failing is finished with `none`, which skips the commit and the tag made.
+ * and after the packages are built, packed and tried once installed, so a build failing leaves no commit nor a version
+ * on npm that does not work, and the tag after the commit, so it names the commit holding its version. The packages and
+ * the extension are published last: a version on npm always has its commit and its tag, and a publication failing is
+ * finished with `none`, which skips the commit and the tag made.
  *
  * The changelog is written once the version is: the changes of `changelog/unreleased` go under it, into the files the
  * commit of the release holds (see `release-changelog`).
@@ -155,6 +156,7 @@ function listSteps(bump: string, skipChecks: boolean): DeployStep[] {
   const release: DeployStep[] = [
     schematic('Build the packages', 'build-projects'),
     schematic('Pack the packages', 'pack-projects'),
+    schematic('Install and try the packages packed', 'check-install'),
     schematic(COMMIT_STEP, 'commit-release'),
     schematic('Tag the release', 'tag-release'),
     schematic('Publish the packages', 'publish'),
