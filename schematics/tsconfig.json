@@ -17,5 +17,7 @@
     "target": "es2024",
     "types": ["node"],
     "outDir": "./dist"
-  }
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.spec.ts", "src/testing"]
 }

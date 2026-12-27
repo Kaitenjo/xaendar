@@ -45,15 +45,16 @@ type DeployArguments = {
 };
 
 /**
- * Reads the arguments of the release: the part of the version to increase from `--bump=patch|minor|major|none`
- * (`npm run deploy -- --bump=minor`), `patch` by default as the release always did, and `--skip-checks`. `none` releases
- * the version already in the `package.json` files, to finish a release stopped halfway: the steps skip what is already
- * done (published packages, extension, commit, tag). `--skip-checks` leaves out the checks `release.yml` runs before,
- * in a job of its own (see `listSteps`).
+ * Reads the arguments of the release: the part of the version to increase, `--bump=patch|minor|major|none`
+ * (`npm run deploy -- --bump=minor`), which has no default, since only who starts the release knows what its version
+ * promises to the projects updating to it, and `--skip-checks`. `none` releases the version already in the
+ * `package.json` files, to finish a release stopped halfway: the steps skip what is already done (published packages,
+ * extension, commit, tag). `--skip-checks` leaves out the checks `release.yml` runs before, in a job of its own (see
+ * `listSteps`).
  *
- * Any other argument, or one given twice, stops the release, since a mistyped one would release a patch: `--bump none`,
- * `--bumb=none`, or `npm run deploy --bump=none`, whose `--bump` npm keeps for itself (`npm_config_bump`) without the
- * `--`, as it does with `--skip-checks` (`npm_config_skip_checks`).
+ * Any other argument, or one given twice, stops the release: `--bump none`, `--bumb=none`, or
+ * `npm run deploy --bump=none`, whose `--bump` npm keeps for itself (`npm_config_bump`) without the `--`, as it does
+ * with `--skip-checks` (`npm_config_skip_checks`).
  *
  * @returns The arguments.
  */
@@ -68,12 +69,12 @@ function readArguments(): DeployArguments {
   const args = process.argv.slice(2);
   const bumps = args.filter(argument => argument.startsWith('--bump='));
   const skips = args.filter(argument => argument === SKIP_CHECKS);
-  if (bumps.length > 1 || skips.length > 1 || bumps.length + skips.length !== args.length) {
-    console.error(`❌ Invalid arguments: ${args.join(' ')}\n   The release takes at most --bump=<value>, with one of ${BUMPS.join(', ')}, and ${SKIP_CHECKS}, each once`);
+  if (bumps.length !== 1 || skips.length > 1 || bumps.length + skips.length !== args.length) {
+    console.error(`❌ Missing or invalid arguments: ${args.join(' ')}\n   The release needs --bump=<value>, with one of ${BUMPS.join(', ')}, and may take ${SKIP_CHECKS}, each once`);
     process.exit(1);
   }
 
-  const bump = bumps.length ? bumps[0].slice('--bump='.length) : 'patch';
+  const bump = bumps[0].slice('--bump='.length);
   if (!BUMPS.includes(bump)) {
     console.error(`❌ Invalid bump value: '${bump}'\n   Accepted values: ${BUMPS.join(', ')}`);
     process.exit(1);
@@ -134,7 +135,7 @@ function listSteps(bump: string, skipChecks: boolean): DeployStep[] {
     schematic('Check where the release starts from', 'check-release', [`--bump=${bump}`]),
     schematic('Check the token of the VS Code extension', 'publish-extension', ['--check']),
     schematic('Check the dependencies of the packages', 'check-dependencies'),
-    schematic('Check the changes to write into the changelog', 'release-changelog', ['--check'])
+    schematic('Check the changes to write into the changelog', 'release-changelog', ['--check', `--bump=${bump}`])
   ];
   if (!skipChecks) {
     checks.push(

@@ -49,14 +49,18 @@ function typecheck(name: string, tsconfigPath: string): Promise<TypecheckResult>
 }
 
 /**
- * Type-checks the specs of every package under `packages`, with the `tsconfig.spec.json` of the package, and the ones
- * of the documentation site in `src/docs`, with its `tsconfig.json`. Vitest strips the types of the specs without
- * checking them: the tests run after this check, which exits with code `1` when a project has errors.
+ * Type-checks the specs of every package under `packages`, with the `tsconfig.spec.json` of the package, the ones of
+ * the schematics, with theirs, and the ones of the documentation site in `src/docs`, with its `tsconfig.json`. Vitest
+ * strips the types of the specs without checking them: the tests run after this check, which exits with code `1` when
+ * a project has errors.
  */
 async function typecheckSpecs(): Promise<void> {
   const packagesRoot = resolve(repositoryRoot, 'packages');
   const projects = readdirSync(packagesRoot).map(name => ({ name: `@xaendar/${name}`, tsconfigPath: resolve(packagesRoot, name, 'tsconfig.spec.json') }));
-  projects.push({ name: 'docs', tsconfigPath: resolve(repositoryRoot, 'src/docs/tsconfig.json') });
+  projects.push(
+    { name: 'schematics', tsconfigPath: resolve(repositoryRoot, 'schematics/tsconfig.spec.json') },
+    { name: 'docs', tsconfigPath: resolve(repositoryRoot, 'src/docs/tsconfig.json') }
+  );
 
   const missing = projects.filter(({ tsconfigPath }) => !existsSync(tsconfigPath));
   if (missing.length) {

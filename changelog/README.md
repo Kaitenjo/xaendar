@@ -13,7 +13,7 @@ A file per change, named after it (`core-hydrate-after-mismatch.json`), so that 
 }
 ```
 
-- `type`: `breaking` (what worked before needs a change of the application), `feature` or `fix`.
+- `type`: `breaking` (what worked before needs a change of the application), `feature` or `fix`. A patch releases fixes alone: with any other change here, the release asks for a minor or a major.
 - `packages`: the folders under `packages/` the change is in (`core`, `ssr`, `vscode-client`…), or `claude-plugin`, each once.
 - `en`, `it`: what changes for the users, in one paragraph on one line, code between backticks (`` `@for` ``). Written for those using the packages, not as a commit message: what they see, not how the code does it.
 

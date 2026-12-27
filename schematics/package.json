@@ -16,6 +16,6 @@
     "publish-extension": "node dist/publish-extension.js",
     "tag-release": "node dist/tag-release.js",
     "typecheck-projects": "node dist/typecheck-projects.js",
-    "update-version": "node dist/update-version.js --bump=patch"
+    "update-version": "node dist/update-version.js"
   }
 }

@@ -1,0 +1,108 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join, resolve } from 'node:path';
+
+/**
+ * The folder of the scripts of the release, `schematics/src`.
+ */
+const SCRIPTS_DIR = resolve(import.meta.dirname, '..');
+
+/**
+ * What a script printed, on both its outputs, and how it ended.
+ */
+export type ScriptResult = {
+  /**
+   * The exit code.
+   */
+  status: number | null;
+
+  /**
+   * The text printed.
+   */
+  output: string;
+};
+
+/**
+ * A repository in a temporary folder, for the scripts of the release to run in.
+ */
+export type ReleaseRepository = {
+  /**
+   * The path of its root.
+   */
+  root: string;
+
+  /**
+   * Reads a file, given its path from the root.
+   */
+  read: (path: string) => string;
+
+  /**
+   * Writes a file, given its path from the root, with the folders holding it.
+   */
+  write: (path: string, content: string) => void;
+
+  /**
+   * Runs a script as the release does, in a process of its own whose working directory is the `schematics` folder:
+   * one of `schematics/src`, given its name, or one of the repository, given its absolute path.
+   */
+  run: (script: string, args?: readonly string[]) => ScriptResult;
+};
+
+/**
+ * The temporary folders created, which {@link removeRepositories} removes.
+ */
+const folders: string[] = [];
+
+/**
+ * Creates a repository in a temporary folder.
+ *
+ * Its scripts reach nothing of the machine: the `npm` they run is the program given, and no variable of Git comes from
+ * the process of the tests, since the one of a hook would name the repository the hook runs for.
+ *
+ * @param files - The files it holds, their content by their path from its root.
+ * @param npm - The source of the program run as `npm`, a module; without it `npm` fails.
+ * @returns The repository.
+ */
+export function createRepository(files: Record<string, string>, npm = 'process.exit(1);'): ReleaseRepository {
+  const folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'xaendar-release-')));
+  folders.push(folder);
+  const bin = join(folder, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'npm.mjs'), npm);
+  // The two names a shell finds the program under, on Linux and on Windows
+  writeFileSync(join(bin, 'npm'), '#!/bin/sh\nexec node "$(dirname "$0")/npm.mjs" "$@"\n', { mode: 0o755 });
+  writeFileSync(join(bin, 'npm.cmd'), '@node "%~dp0npm.mjs" %*\r\n');
+
+  const root = join(folder, 'repository');
+  const write: ReleaseRepository['write'] = (path, content) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), content);
+  };
+  mkdirSync(join(root, 'schematics'), { recursive: true });
+  for (const path in files) {
+    write(path, files[path]);
+  }
+
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
+  env['PATH'] = `${bin}${delimiter}${process.env['PATH']}`;
+
+  return {
+    root,
+    write,
+    read: path => readFileSync(join(root, path), 'utf-8'),
+    run: (script, args = []) => {
+      const { status, stdout, stderr } = spawnSync(process.execPath, [resolve(SCRIPTS_DIR, script), ...args], { cwd: join(root, 'schematics'), encoding: 'utf-8', env });
+      return { status, output: stdout + stderr };
+    }
+  };
+}
+
+/**
+ * Removes the repositories created, after each test.
+ */
+export function removeRepositories(): void {
+  for (const folder of folders.splice(0)) {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}

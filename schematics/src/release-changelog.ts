@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { PackageJson } from 'type-fest';
+import type { PackageJson } from 'type-fest';
 
 /**
  * Folder of the changes still to be released, one fragment each (see `changelog/README.md`). This script runs from the
@@ -191,6 +191,21 @@ function readFragments(): Array<{ name: string, fragment: Fragment }> {
 }
 
 /**
+ * Checks that the changes are ones the version to release may hold: a patch holds fixes alone, since a project asking
+ * for `~1.5.2` updates to it expecting nothing else, and a version published cannot be taken back.
+ *
+ * @param fragments - The changes.
+ * @param bump - The part of the version the release increases, or `none`; `undefined` outside a release.
+ */
+function checkBump(fragments: ReadonlyArray<{ fragment: Fragment }>, bump: string | undefined): void {
+  const others = fragments.filter(({ fragment }) => fragment.type !== 'fix');
+  if (bump === 'patch' && others.length) {
+    const breaking = others.filter(({ fragment }) => fragment.type === 'breaking').length;
+    fail(`A patch holds fixes alone, but changelog/unreleased holds ${breaking} breaking change(s) and ${others.length - breaking} feature(s): release a minor or a major`);
+  }
+}
+
+/**
  * Names a package as its users know it.
  *
  * @param target - A folder of `packages/`, or `claude-plugin`.
@@ -256,11 +271,13 @@ function readVersion(): string {
  *
  * Without fragments it writes nothing: a release run again with `--bump=none`, after the one that stopped wrote the
  * changelog, finds none. A version already in the changelog stops the release, since its changes would be listed in two
- * sections. With `--check` it only checks the fragments, before the release changes anything.
+ * sections. With `--check` it only checks the fragments, before the release changes anything, and with
+ * `--bump=<value>` that the version may hold them too (see {@link checkBump}).
  */
 function releaseChangelog(): void {
   const fragments = readFragments();
   if (process.argv.includes('--check')) {
+    checkBump(fragments, process.argv.find(argument => argument.startsWith('--bump='))?.slice('--bump='.length));
     console.log(`✅ ${fragments.length} change(s) to release, each fragment well formed`);
     return;
   }

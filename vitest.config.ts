@@ -61,6 +61,15 @@ export default defineConfig({
             // the specs of the components of the panel, whose templates the CLI compiles, run with `xd test`
             exclude: ['packages/devtools/panel/**/*.component.spec.ts', '**/node_modules/**']
           }
+        },
+        {
+          // the scripts of the release: each test runs them as the release does, in a process of their own, which the coverage does not see
+          extends: true,
+          test: {
+            name: 'schematics',
+            include: ['schematics/src/**/*.spec.ts'],
+            testTimeout: 30_000
+          }
         }
       ],
       coverage: {

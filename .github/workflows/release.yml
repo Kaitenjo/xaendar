@@ -22,10 +22,12 @@ on:
   workflow_dispatch:
     inputs:
       bump:
-        description: Part of the version to increase (none finishes a release stopped halfway, without a new version)
+        description: Part of the version to increase, a patch holding fixes alone (none finishes a release stopped halfway, without a new version)
         type: choice
-        options: [patch, minor, major, none]
-        default: patch
+        # No default: a run started without it is refused. The form of GitHub selects the first option instead: none
+        # comes first, since it is the one releasing no version nobody chose
+        options: [none, patch, minor, major]
+        required: true
 
 # One release at a time, never cancelled halfway
 concurrency:

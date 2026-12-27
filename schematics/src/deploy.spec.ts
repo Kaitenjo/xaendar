@@ -1,0 +1,71 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createRepository, removeRepositories, type ScriptResult } from './testing/release-repository.ts';
+
+afterEach(removeRepositories);
+
+/**
+ * The scripts of the steps, each of which prints its name and its arguments in place of what it does.
+ */
+const STEPS = [
+  'check-release', 'publish-extension', 'check-dependencies', 'release-changelog', 'check-claude-plugin', 'typecheck-specs', 'typecheck-projects',
+  'update-version', 'build-projects', 'pack-projects', 'commit-release', 'tag-release', 'publish'
+];
+
+/**
+ * Runs a release of steps doing nothing.
+ *
+ * @param args - The arguments of `npm run deploy`.
+ * @param lockedVersion - The version the lockfile carries, the root `package.json` being at 1.6.0.
+ * @returns What the release printed and the steps it ran.
+ */
+function deploy(args: readonly string[], lockedVersion = '1.6.0'): ScriptResult & { steps: string[] } {
+  const print = (name: string) => `console.log(['step:', '${name}', ...process.argv.slice(2)].join(' '));`;
+  const { root, run } = createRepository({
+    'package.json': '{ "version": "1.6.0" }',
+    'package-lock.json': JSON.stringify({ version: lockedVersion, packages: { '': { version: lockedVersion } } }),
+    'schematics/package.json': '{ "type": "module" }',
+    'schematics/dist/deploy.ts': readFileSync(join(import.meta.dirname, 'deploy.ts'), 'utf-8'),
+    'node_modules/vitest/vitest.mjs': print('vitest'),
+    ...Object.fromEntries(STEPS.map(name => [`schematics/dist/${name}.js`, print(name)]))
+  }, print('npm'));
+  const result = run(join(root, 'schematics/dist/deploy.ts'), args);
+  return { ...result, steps: result.output.split('\n').filter(line => line.startsWith('step: ')).map(line => line.slice('step: '.length)) };
+}
+
+describe('deploy', () => {
+  it.each([[[]], [['--skip-checks']], [['--bump=minor', '--bump=major']], [['--bump', 'minor']], [['--bump=next']]])('runs no step for the arguments %j', args => {
+    const { status, output, steps } = deploy(args);
+
+    expect(status).toBe(1);
+    expect(output).toContain('patch, minor, major, none');
+    expect(steps).toEqual([]);
+  });
+
+  it('gives the bump to the checks deciding whether that version can be released, before the first change', () => {
+    const { status, steps } = deploy(['--bump=minor']);
+
+    expect(status).toBe(0);
+    expect(steps).toEqual([
+      'check-release --bump=minor', 'publish-extension --check', 'check-dependencies', 'release-changelog --check --bump=minor',
+      'check-claude-plugin', 'typecheck-specs', 'vitest run', 'typecheck-projects',
+      'update-version --bump=minor', 'release-changelog', 'npm i --ignore-scripts', 'build-projects', 'pack-projects',
+      'commit-release', 'tag-release', 'publish', 'publish-extension'
+    ]);
+  });
+
+  it('leaves out the checks of the job before it', () => {
+    const { steps } = deploy(['--bump=major', '--skip-checks']);
+
+    expect(steps.slice(0, steps.indexOf('update-version --bump=major'))).toEqual(['check-release --bump=major', 'publish-extension --check', 'check-dependencies', 'release-changelog --check --bump=major']);
+  });
+
+  it('finishes a release stopped without a new version, updating the lockfile only when it lags behind', () => {
+    const last = ['build-projects', 'pack-projects', 'commit-release', 'tag-release', 'publish', 'publish-extension'];
+    const checks = ['check-release --bump=none', 'publish-extension --check', 'check-dependencies', 'release-changelog --check --bump=none'];
+
+    expect(deploy(['--bump=none', '--skip-checks']).steps).toEqual([...checks, 'release-changelog', ...last]);
+    expect(deploy(['--bump=none', '--skip-checks'], '1.5.2').steps).toEqual([...checks, 'release-changelog', 'npm i --ignore-scripts', ...last]);
+  });
+});
