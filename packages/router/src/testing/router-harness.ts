@@ -82,7 +82,7 @@ export type RouterHarness = Disposable & {
 };
 
 /**
- * Waits for the outlets, each updating in a microtask after the one above it showed its element.
+ * Waits for the outlets, and for what the page they show queues as it connects.
  */
 async function settled(): Promise<void> {
   for (let i = 0; i < 10; i++) {

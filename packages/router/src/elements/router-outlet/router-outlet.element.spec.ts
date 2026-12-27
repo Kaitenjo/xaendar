@@ -38,6 +38,19 @@ class LayoutPage extends Page {
 }
 class LogsPage extends Page {}
 /**
+ * What the constructor of {@link FaultyPage} throws.
+ */
+const FAULT = new Error('constructor');
+/**
+ * A page whose constructor throws.
+ */
+class FaultyPage extends Page {
+  constructor() {
+    super();
+    throw FAULT;
+  }
+}
+/**
  * A page navigating as it connects.
  */
 class HurriedPage extends Page {
@@ -68,11 +81,13 @@ customElements.define('home-page', HomePage);
 customElements.define('user-page', UserPage);
 customElements.define('layout-page', LayoutPage);
 customElements.define('logs-page', LogsPage);
+customElements.define('faulty-page', FaultyPage);
 customElements.define('hurried-page', HurriedPage);
 customElements.define('anchored-page', AnchoredPage);
 customElements.define('server-user-page', ServerUserPage);
 
 const ROUTES: readonly Route[] = [
+  { path: 'faulty', component: FaultyPage },
   { path: '', component: HomePage },
   { path: 'users/:id', component: UserPage },
   { path: 'lazy', load: () => Promise.resolve(UserPage) },
@@ -127,7 +142,7 @@ async function serve(path: string, ...nodes: Node[]): Promise<{ router: Router, 
 }
 
 /**
- * Waits for the outlets to update, in a microtask after a navigation.
+ * Waits for what a navigation queued.
  */
 const flush = (): Promise<void> => new Promise(resolve => setTimeout(resolve));
 
@@ -369,24 +384,71 @@ describe('RouterOutlet', () => {
     expect(() => outlet.disconnectedCallback()).not.toThrow();
   });
 
-  it('queues one update for several changes, none once removed', async () => {
+  it('queues one update for several changes made without a navigation, none once a navigation made it', async () => {
     const { router, outlet } = await start('/');
+    const update = vi.spyOn(outlet as unknown as { _update: () => void }, '_update');
     const queued: VoidFunction[] = [];
     const queueing = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => queued.push(callback));
     try {
+      await router.refresh();
+      await router.refresh();
+      expect(queued.length).toBe(1);
+      queued[0]();
+      expect(update).toHaveBeenCalledOnce();
+
+      await router.refresh();
       await navigation.navigate(`${ORIGIN}/users/1`).finished;
-      await navigation.navigate(`${ORIGIN}/users/2`).finished;
+      expect(outlet.firstElementChild).toBeInstanceOf(UserPage);
+      expect(update).toHaveBeenCalledTimes(2);
+      queued.forEach(callback => callback());
+      expect(update).toHaveBeenCalledTimes(2);
+
+      // removed before its update, it shows what the router does once inserted again
+      await router.refresh();
+      outlet.remove();
+      queued.at(-1)!();
+      expect(update).toHaveBeenCalledTimes(2);
     } finally {
       queueing.mockRestore();
     }
 
-    expect(queued.length).toBe(1);
-    outlet.remove();
-    queued[0]();
-    expect(outlet.firstElementChild).toBeInstanceOf(HomePage);
     document.body.append(outlet);
     expect(outlet.firstElementChild).toBeInstanceOf(UserPage);
-    expect(router.params()).toEqual({ id: '2' });
+  });
+
+  it('replaces the page left before anything reading the router runs, whatever was notified first', async () => {
+    const { router, outlet } = await start('/users/1');
+    outlet.remove();
+    const seen: [string, Element | null][] = [];
+    // an effect outside of the outlets, notified before them for it reads the router before they do: the active entry of
+    // a menu
+    const path = new Signal.Computed(() => router.path());
+    const watcher = new Signal.subtle.Watcher(() => queueMicrotask(() => seen.push([path.get(), outlet.firstElementChild])));
+    watcher.watch(path);
+    path.get();
+    document.body.append(outlet);
+
+    await router.navigate('/admin/logs');
+    watcher.unwatch(path);
+
+    const layout = outlet.firstElementChild as LayoutPage;
+    expect(layout).toBeInstanceOf(LayoutPage);
+    expect(layout.shadowRoot!.firstElementChild!.firstElementChild).toBeInstanceOf(LogsPage);
+    expect(seen).toEqual([['/admin/logs', layout]]);
+  });
+
+  it('leaves uncaught what the constructor of a page throws, the navigation going on', async () => {
+    const { router, outlet } = await start('/');
+    const queued: VoidFunction[] = [];
+    const queueing = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => queued.push(callback));
+
+    expect(await router.navigate('/faulty')).toBe('done');
+    queueing.mockRestore();
+
+    expect(() => queued.forEach(callback => callback())).toThrow(FAULT);
+    expect(outlet.childElementCount).toBe(0);
+    await router.navigate('/users/1');
+    expect(outlet.firstElementChild).toBeInstanceOf(UserPage);
   });
 
   describe('rendered on the server', () => {

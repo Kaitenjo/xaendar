@@ -43,7 +43,7 @@ function animated(Base: typeof Router): typeof Router {
         return;
       }
 
-      // the outlets update in a microtask queued when the state changes, before the new state is captured
+      // the outlets update with the state, the bindings reading it in a microtask, all before the new state is captured
       const update = (): Promise<void> => Promise.resolve(show());
       const viewTransition = typeof ViewTransition === 'function' && 'types' in ViewTransition.prototype
         ? document.startViewTransition({ update, types: [...transition] })

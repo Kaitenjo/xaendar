@@ -1,5 +1,5 @@
 import { inject } from '@xaendar/di';
-import { ANCHOR, ELEMENTS, ErrorView, PENDING, PROVIDE, RELOADS, Router, SWAP, SWEEP, VIEWS } from '../../models/router/router.model';
+import { ANCHOR, ELEMENTS, ErrorView, PENDING, PROVIDE, RELOADS, Router, SWAP, SWEEP, UPDATES, VIEWS } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 
 /**
@@ -126,6 +126,16 @@ export class RouterOutlet extends HTMLElement {
    * creating the elements again too, so that the watcher hears both with one computation.
    */
   private _view: Signal.Computed<RouteRecord | ErrorView | typeof WAITING | undefined> | undefined;
+  /**
+   * Updates the outlets above it, then itself unless it left the document with the page of one of them: whatever the
+   * order the watchers were notified in, a page left keeps what its outlets show.
+   */
+  private readonly _updateFromAbove = (): void => {
+    this._above?._updateFromAbove();
+    if (this.isConnected) {
+      this._update();
+    }
+  };
 
   /**
    * Finds its depth and the router, then shows the element of its route and follows it.
@@ -190,22 +200,21 @@ export class RouterOutlet extends HTMLElement {
   }
 
   /**
-   * Queues an update after a change of the route of its depth, the signals being unreadable while they notify: the
-   * watcher notifies once until `_update` watches again, so one update is queued for many changes.
+   * Asks for an update after a change of the route of its depth, the signals being unreadable while they notify: the
+   * watcher notifies once until `_update` watches again, so one update is asked for many changes.
+   *
+   * N.B. The router runs it as soon as the state of a navigation is set: in a microtask, it would come after the ones of
+   * the effects notified before it, and the page left would run its bindings with the values of the page shown. The
+   * microtask is for what sets the state without a navigation.
    */
   private _queue(): void {
-    queueMicrotask(() => this._updateFromAbove());
-  }
-
-  /**
-   * Updates the outlets above it, then itself unless it left the document with the page of one of them: whatever the
-   * order the watchers were notified in, a page left keeps what its outlets show.
-   */
-  private _updateFromAbove(): void {
-    this._above?._updateFromAbove();
-    if (this.isConnected) {
-      this._update();
-    }
+    const updates = this._router![UPDATES];
+    updates.add(this._updateFromAbove);
+    queueMicrotask(() => {
+      if (updates.delete(this._updateFromAbove)) {
+        this._updateFromAbove();
+      }
+    });
   }
 
   /**

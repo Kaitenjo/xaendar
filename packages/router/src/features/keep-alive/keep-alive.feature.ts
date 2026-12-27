@@ -214,7 +214,7 @@ function keeping(Base: typeof Router): typeof Router {
       }
 
       super._apply(...shown);
-      // after the outlets, whose update the state just queued
+      // after the outlets, which update once the state is set
       this[SWEEP]();
     }
 

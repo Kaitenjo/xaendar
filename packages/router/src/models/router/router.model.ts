@@ -512,6 +512,12 @@ export const VIEWS: unique symbol = Symbol('views');
 export const RELOADS: unique symbol = Symbol('reloads');
 
 /**
+ * The key of the updates the outlets notified of a change ask for, until they run: written by `<xd-router-outlet>`, run
+ * by the router once it set the state of a navigation.
+ */
+export const UPDATES: unique symbol = Symbol('updates');
+
+/**
  * The key of the elements the outlets show, by record: written by `<xd-router-outlet>`, read for the `canDeactivate`
  * guards.
  */
@@ -817,6 +823,12 @@ export class Router {
    * `document.title` of it.
    */
   public readonly title: Getter<string | undefined>;
+  /**
+   * The updates the outlets notified of a change ask for.
+   *
+   * @internal
+   */
+  public readonly [UPDATES] = new Set<() => void>();
   /**
    * The elements the outlets show, by the record of their route.
    */
@@ -1734,7 +1746,7 @@ export class Router {
       return;
     }
 
-    // the outlets update in a microtask queued when the state changed
+    // what the bindings of the page read of the router changes in a microtask queued when the state changed
     await Promise.resolve();
     // `scroll: 'preserve'` leaves the reader where they are: a switch of language, a tab or a filter in the query
     if (!keepScroll) {
@@ -2000,11 +2012,34 @@ export class Router {
         }
 
         this._apply(url, path, data, decided, force);
+        this._updateOutlets();
       }
     };
     await this._reveal(show, previous === INITIAL_STATE ? undefined : transition);
   }
 
+
+  /**
+   * Makes the outlets show the state just set, before any effect reading the router runs: the page left is gone by then,
+   * and never reads the parameters nor the values of the page shown. What an outlet throws (the constructor of a page)
+   * is an uncaught error, the navigation and the other outlets going on.
+   *
+   * @internal
+   */
+  protected _updateOutlets(): void {
+    const updates = this[UPDATES];
+    for (const update of updates) {
+      updates.delete(update);
+      try {
+        update();
+      } catch (error) {
+        // `reportError` without needing it: the DOM of a spec may have none
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+    }
+  }
 
   /**
    * Shows the page of a navigation: at once, a router without `withViewTransitions()` animating none.
