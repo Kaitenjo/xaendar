@@ -39,7 +39,8 @@ const fixtures = new Set<ComponentFixture<CustomElement>>();
  *
  * @template Component - The component to mount.
  * @template Directives - The custom directives applied to the component, one per item of `directives`.
- * @param component - The class of the component, decorated with `@WebComponent`.
+ * @param component - The class of the component, decorated with `@WebComponent`, with its type arguments when it is
+ *   generic: `PickerComponent<Row, number>`.
  * @param options - The target, the first values of the inputs, the listeners of the events, the directives applied to
  *   the component, its scope and its content.
  * @returns The fixture of the component.

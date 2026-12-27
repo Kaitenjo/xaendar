@@ -22,7 +22,7 @@ export const TYPES_API: ApiPackage = {
   T extends object = object,
   Statics extends Record<string, unknown> | undefined = undefined
 > = (abstract new (...args: any[]) => T) & (Statics extends undefined ? object : Statics) & {
-  prototype: T
+  prototype: NotInferred<T>
 };`,
       members: [
         { name: 'T', group: 'parameters', signature: 'T extends object = object' },
@@ -37,7 +37,7 @@ export const TYPES_API: ApiPackage = {
   T extends object = object,
   Statics extends Record<string, unknown> | undefined = undefined
 > = (new (...args: any[]) => T) & (Statics extends undefined ? object : Statics) & {
-  prototype: T
+  prototype: NotInferred<T>
 };`,
       members: [
         { name: 'T', group: 'parameters', signature: 'T extends object = object' },

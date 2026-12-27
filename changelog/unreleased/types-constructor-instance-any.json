@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "types",
+    "core"
+  ],
+  "en": "`createComponent`, `createFixture` and every function taking a `Constructor<T>` or an `AbstractConstructor<T>` of `@xaendar/types` no longer give `any` for a class known by its signature alone, such as the `new () => Card` a function loading it returns: they give a `Card`, and its misspelled members are reported. The type parameters of a generic class were `any` too: pass it with its type arguments, `createComponent(PickerComponent<Row, number>, …)`, and type with them the field giving it to `@@componentOutlet`, `Constructor<PickerComponent<Row, number>>`, or they are their constraint or `unknown`. The class `customElements.whenDefined()` gives, which can be the one of any element, is refused: tell which component it is, `type as Constructor<Card>`.",
+  "it": "`createComponent`, `createFixture` e ogni funzione che riceve un `Constructor<T>` o un `AbstractConstructor<T>` di `@xaendar/types` non danno più `any` per una classe nota solo per la sua firma, come il `new () => Card` restituito da una funzione che la carica: danno una `Card`, e gli errori di battitura nei suoi membri vengono segnalati. Anche i parametri di tipo di una classe generica erano `any`: passala con i suoi argomenti di tipo, `createComponent(PickerComponent<Row, number>, …)`, e scrivili anche nel tipo del campo che la dà a `@@componentOutlet`, `Constructor<PickerComponent<Row, number>>`, altrimenti sono il loro vincolo oppure `unknown`. La classe data da `customElements.whenDefined()`, che può essere quella di qualunque elemento, viene rifiutata: indica di quale componente si tratta, `type as Constructor<Card>`."
+}

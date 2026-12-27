@@ -56,7 +56,8 @@ import { _createComponent } from '../create-component/create-component.util';
  * });
  * ```
  *
- * @param component - The class of the component, decorated with `@WebComponent`.
+ * @param component - The class of the component, decorated with `@WebComponent`, with its type arguments when it is
+ *   generic: `PickerComponent<Row, number>`.
  * @param options - The target the component is appended to or its owner, the groups of its inputs and of its events, the
  *   directives applied to it and its content.
  * @returns The element of the component, along with the function destroying it.

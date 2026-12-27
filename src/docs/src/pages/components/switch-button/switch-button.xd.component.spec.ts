@@ -20,7 +20,7 @@ function createItems(): Item[] {
  */
 function mount(items: Item[], value?: string) {
   const onValueChange = vi.fn<(event: CustomEvent<Item>) => void>();
-  const fixture = createFixture(SwitchButtonComponent, {
+  const fixture = createFixture(SwitchButtonComponent<string>, {
     inputs: value === undefined ? { items } : { items, value },
     events: { valueChange: onValueChange }
   });

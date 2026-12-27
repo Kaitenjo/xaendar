@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { _ComponentRuntime } from '../../types/component-runtime.type';
 
 await vi.hoisted(async () => {
@@ -52,6 +52,16 @@ describe('createComponent()', () => {
     name.set('Linus');
     await flush();
     expect(ref.element.name()).toBe('Grace');
+  });
+
+  it('gives the component of a class known by its signature alone, and refuses the class of any element', () => {
+    const type: new () => Greeting = Greeting;
+    const { element } = createComponent(type, { target: document.body });
+
+    expectTypeOf(element).toEqualTypeOf<Greeting>();
+    expect(element).toBeInstanceOf(Greeting);
+    // @ts-expect-error the registry, as `customElements.whenDefined`, gives a class of `HTMLElement`s
+    expect(createComponent(customElements.get('x-standalone-greeting')!, { target: document.body }).element).toBeInstanceOf(Greeting);
   });
 
   it('creates the component through the runtime of the components, which the server replaces, with no owner', () => {
