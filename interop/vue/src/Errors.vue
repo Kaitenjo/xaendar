@@ -14,6 +14,8 @@ const takeNumber = (value: number) => value;
   <UiCard heading="Card" :colour="1" />
   <!-- @vue-expect-error The detail is a string -->
   <UiCard heading="Card" @closed="takeNumber($event.detail)" />
+  <!-- @vue-expect-error The detail of an output named like a native event is a string -->
+  <UiInput @input="takeNumber($event.detail)" />
   <!-- @vue-expect-error The model is a string -->
   <UiInput :model-value="1" />
 </template>

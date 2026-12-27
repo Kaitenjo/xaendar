@@ -1,11 +1,16 @@
 import type { ComponentOrDirectiveMetadata } from '@xaendar/compiler';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { afterEach, describe, expect, it } from 'vitest';
+import { dirname } from 'node:path';
+import { createProgram, flattenDiagnosticMessageText, getPreEmitDiagnostics, JsxEmit, ModuleKind, ModuleResolutionKind, ScriptTarget } from 'typescript';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FormField } from '../../types/form-field.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { collectLibraryElements, createElementsDeclarations, createElementsModule, createJsxDeclarations, createVueDeclarations, writeElementsModule, writeLibraryElementTypes } from './library-element-types.utils';
+
+// Two cases check the types of an application, slow on a loaded machine
+vi.setConfig({ testTimeout: 60000 });
 
 /**
  * A component or a directive of a library, with the selector given, and the type parameters given for a generic class.
@@ -43,6 +48,53 @@ const GENERIC_ELEMENTS = collectLibraryElements(analysisOf([
  * The fields of a form among the elements: a card with an input `name` and a member `form`.
  */
 const FORM_FIELDS: ReadonlyMap<string, FormField> = new Map([['ui-card', { attributes: ['disabled', 'form'], members: ['form'] }]]);
+
+/**
+ * The packages the declarations import, with what they read of them: the events of an element join the native ones, as
+ * the `ElementEventMap` of the core does.
+ */
+const PACKAGES: Readonly<Record<string, string>> = {
+  '@xaendar/core': `export type ElementEventMap<Element> = HTMLElementEventMap & (Element extends { events: infer Events } ? { [Name in keyof Events]: CustomEvent<Events[Name]> } : {});
+export type ElementProperties<Element> = Element extends { inputs: infer Inputs } ? Partial<Inputs> : {};`,
+  react: `export interface HTMLAttributes<Element> { id?: string; onChange?: (event: Event) => void; onChangeCapture?: (event: Event) => void; onKeyDown?: (event: Event) => void; onInput?: (event: Event) => void; }
+export type DetailedHTMLProps<Props, Element> = Props & { key?: string };
+export namespace JSX { interface IntrinsicElements {} }`,
+  'react/jsx-runtime': 'export { JSX } from \'react\';',
+  vue: `export interface HTMLAttributes { id?: string; onChange?: (event: Event) => void; onInput?: (event: Event) => void; onKeydown?: (event: Event) => void; }
+export interface PublicProps { key?: string; }
+export interface GlobalComponents {}`
+};
+
+/**
+ * Type-checks a module of an application against the declarations of a library with a field, `ui-field`, that has the
+ * input `value`, the outputs `change`, `input`, `keyDown` and `closed`, and a member `form`.
+ *
+ * @param name - The name of the module.
+ * @param content - Its content.
+ * @returns The errors, each one with its line.
+ */
+function check(name: string, content: string): string[] {
+  const root = outDir = toPosixPath(realpathSync.native(mkdtempSync(`${tmpdir()}/xaendar-element-types-`)));
+  const fields = new Map<string, FormField>([['ui-field', { attributes: ['disabled', 'name', 'form'], members: ['form'] }]]);
+  const elements = collectLibraryElements(analysisOf([['field#Field', metadata('component', 'ui-field')]]))!;
+  const files: Record<string, string> = {
+    'field.d.ts': 'export declare class Field extends HTMLElement { inputs: { value: string }; events: { change: string; input: string; keyDown: number; closed: boolean }; }',
+    'jsx.d.ts': createJsxDeclarations(elements, fields),
+    'vue.d.ts': createVueDeclarations(elements, fields),
+    [name]: content
+  };
+  for (const [path, text] of Object.entries(PACKAGES)) {
+    files[`node_modules/${path}/index.d.ts`] = text;
+  }
+
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(`${root}/${path}`), { recursive: true });
+    writeFileSync(`${root}/${path}`, text);
+  }
+
+  const program = createProgram([`${root}/${name}`], { strict: true, noEmit: true, target: ScriptTarget.ESNext, module: ModuleKind.ESNext, moduleResolution: ModuleResolutionKind.Bundler, jsx: JsxEmit.ReactJSX, types: [] });
+  return getPreEmitDiagnostics(program).map(({ file, start, messageText }) => `${file ? `${file.fileName.slice(root.length + 1)}:${file.getLineAndCharacterOfPosition(start!).line + 1} ` : ''}${flattenDiagnosticMessageText(messageText, '\n').split('\n').at(-1)!.trim()}`);
+}
 
 let outDir: string | undefined;
 
@@ -106,9 +158,42 @@ describe('createJsxDeclarations', () => {
     const declarations = createJsxDeclarations(ELEMENTS, FORM_FIELDS);
 
     expect(declarations).toContain('import type { DetailedHTMLProps, HTMLAttributes } from \'react\';');
-    expect(declarations).toContain('as `on${Name}`]?: (event: ElementEventMap<Element>[Name]) => void }');
+    expect(declarations).toContain('as `on${Name}`]?: (event: XaendarEvent<Element, Name>) => void }');
     expect(declarations).toContain('declare module \'react\' {\n  namespace JSX {\n    interface IntrinsicElements {\n      \'ui-card\': XaendarJsxProps<Card2, \'disabled\'>;\n      \'ui-tile\': XaendarJsxProps<Card>;');
     expect(createJsxDeclarations(GENERIC_ELEMENTS, new Map())).toContain('      \'ui-table\': XaendarJsxProps<Table<any, any>>;');
+  });
+});
+
+describe('the types of the tags', () => {
+  it('type in JSX an output named like a native event, in place of the listener of React, and the attributes of a field', () => {
+    expect(check('app.tsx', `import type {} from './jsx';
+export const typed = <ui-field id="a" value="b" name="c" disabled={false} onchange={event => event.detail.length} oninput={event => event.detail.length} onkeyDown={event => event.detail.toFixed()} onclosed={event => event.detail === true} />;
+export const wrong = <ui-field onchange={event => event.detail.toFixed()} />;
+export const native = <ui-field onChange={() => {}} />;
+export const capture = <ui-field onChangeCapture={() => {}} />;
+export const cased = <ui-field onKeyDown={() => {}} />;
+export const held = <ui-field form="signup" />;
+`)).toEqual([
+      'app.tsx:3 Property \'toFixed\' does not exist on type \'string\'. Did you mean \'fixed\'?',
+      expect.stringMatching(/^app\.tsx:4 Property 'onChange' does not exist on type .* Did you mean 'onchange'\?$/),
+      expect.stringMatching(/^app\.tsx:5 Property 'onChangeCapture' does not exist/),
+      expect.stringMatching(/^app\.tsx:6 Property 'onKeyDown' does not exist .* Did you mean 'onkeyDown'\?$/),
+      expect.stringMatching(/^app\.tsx:7 Property 'form' does not exist/)
+    ]);
+  });
+
+  it('type in Vue an output named like a native event, and the attributes of a field, never disabled by false', () => {
+    expect(check('app.ts', `import type { GlobalComponents } from 'vue';
+import type {} from './vue';
+type Props = InstanceType<GlobalComponents['ui-field']>['$props'];
+export const typed: Props = { id: 'a', value: 'b', name: 'c', form: 'd', disabled: true, onChange: event => event.detail.length, onInput: event => event.detail.length, onKeyDown: event => event.detail.toFixed() };
+export const wrong: Props = { onInput: event => event.detail.toFixed() };
+export const native: Props = { onKeydown: (event: Event) => event.type };
+export const disabled: Props = { disabled: false };
+`)).toEqual([
+      'app.ts:5 Property \'toFixed\' does not exist on type \'string\'. Did you mean \'fixed\'?',
+      expect.stringMatching(/^app\.ts:7 Type 'false' is not assignable to type 'true/)
+    ]);
   });
 });
 
@@ -117,7 +202,7 @@ describe('createVueDeclarations', () => {
     const declarations = createVueDeclarations(ELEMENTS, FORM_FIELDS);
 
     expect(declarations).toContain('import type { HTMLAttributes, PublicProps } from \'vue\';');
-    expect(declarations).toContain('as `on${Capitalize<Name>}`]?: (event: ElementEventMap<Element>[Name]) => void }');
+    expect(declarations).toContain('as `on${Capitalize<Name>}`]?: (event: XaendarEvent<Element, Name>) => void }');
     expect(declarations).toContain('declare module \'vue\' {\n  interface GlobalComponents {\n    \'ui-card\': XaendarVueElement<Card2, \'disabled\' | \'form\'>;\n    \'ui-tile\': XaendarVueElement<Card>;');
     expect(createVueDeclarations(GENERIC_ELEMENTS, new Map())).toContain('    \'ui-table\': XaendarVueElement<Table<any, any>>;');
   });

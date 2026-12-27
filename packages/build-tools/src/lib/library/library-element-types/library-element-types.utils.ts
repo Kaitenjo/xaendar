@@ -30,6 +30,23 @@ export const JSX_DECLARATIONS = 'xaendar-jsx.d.ts';
 export const VUE_DECLARATIONS = 'xaendar-vue.d.ts';
 
 /**
+ * The types of the events of an element, which the declarations for JSX and Vue share. An output may have the name of a
+ * native event (`close`, `change`), so the type of the event tells it, not its name; the `detail` is taken out of the
+ * event, since TypeScript joins the types of both, and an `InputEvent` has a `detail` of its own.
+ */
+const EVENT_TYPES: readonly string[] = [
+  '/**',
+  ' * The names of the outputs of an element and of the change events of its models.',
+  ' */',
+  'type XaendarEventName<Element> = { [Name in keyof ElementEventMap<Element> & string]: ElementEventMap<Element>[Name] extends CustomEvent ? Name : never }[keyof ElementEventMap<Element> & string];',
+  '',
+  '/**',
+  ' * One of those events, as its listeners receive it.',
+  ' */',
+  'type XaendarEvent<Element, Name extends keyof ElementEventMap<Element>> = ElementEventMap<Element>[Name] extends CustomEvent<infer Detail> ? CustomEvent<Detail> : never;'
+];
+
+/**
  * Gives the elements a library defines: its components, a customized built-in element excepted, since its tag is the
  * native one it extends. Two classes with the same name get different local names, and a generic class is typed with
  * `any` for each of its type parameters up to the first one with a default, which the others follow: an element created
@@ -142,8 +159,9 @@ export function createElementsDeclarations(elements: LibraryElement[]): string {
 /**
  * Writes the declarations typing the elements in JSX, as React 19 renders a custom element: a prop the element has is
  * assigned to its property, the inputs included, and `on` followed by the exact name of an event (`onclosed`,
- * `onvalueChange`) listens to it. A field of a form takes the attributes the browser reads on it, except the ones its
- * class has a member named like, which React would write over.
+ * `onvalueChange`) listens to it. The listener React has for a native event with that name (`onChange`) is left out: it
+ * never hears an output that does not bubble. A field of a form takes the attributes the browser reads on it, except the
+ * ones its class has a member named like, which React would write over.
  *
  * @param elements - The elements of the library.
  * @param formFields - The ones the browser takes for fields of a form, by tag.
@@ -155,19 +173,29 @@ export function createJsxDeclarations(elements: LibraryElement[], formFields: Re
     'import type { ElementEventMap, ElementProperties } from \'@xaendar/core\';',
     toImports(elements),
     '',
+    ...EVENT_TYPES,
+    '',
     '/**',
     ' * The attributes of a field of a form.',
     ' */',
     'type XaendarFieldAttributes = { disabled?: boolean; name?: string; form?: string };',
     '',
     '/**',
+    ' * The listeners of React for the native events an element has an output named like (`onChange` for `change`), which',
+    ' * `on` followed by the name of the output replaces.',
+    ' */',
+    'type XaendarReplacedListener<Element, Key = keyof HTMLAttributes<Element>> = Key extends string',
+    '  ? Lowercase<Key> extends `on${Lowercase<XaendarEventName<Element>>}${\'\' | \'capture\'}` ? Key : never',
+    '  : never;',
+    '',
+    '/**',
     ' * The props of an element in JSX: the attributes of React, its inputs, the attributes it takes as a field of a form, and',
     ' * a listener of each of its events.',
     ' */',
-    'type XaendarJsxProps<Element, Attribute extends keyof XaendarFieldAttributes = never> = Omit<DetailedHTMLProps<HTMLAttributes<Element>, Element>, keyof ElementProperties<Element>>',
+    'type XaendarJsxProps<Element, Attribute extends keyof XaendarFieldAttributes = never> = Omit<DetailedHTMLProps<HTMLAttributes<Element>, Element>, keyof ElementProperties<Element> | XaendarReplacedListener<Element>>',
     '  & ElementProperties<Element>',
     '  & Pick<XaendarFieldAttributes, Attribute>',
-    '  & { [Name in Exclude<keyof ElementEventMap<Element>, keyof HTMLElementEventMap> & string as `on${Name}`]?: (event: ElementEventMap<Element>[Name]) => void };',
+    '  & { [Name in XaendarEventName<Element> as `on${Name}`]?: (event: XaendarEvent<Element, Name>) => void };',
     '',
     'declare module \'react\' {',
     '  namespace JSX {',
@@ -197,6 +225,8 @@ export function createVueDeclarations(elements: LibraryElement[], formFields: Re
     'import type { ElementEventMap, ElementProperties } from \'@xaendar/core\';',
     toImports(elements),
     '',
+    ...EVENT_TYPES,
+    '',
     '/**',
     ' * The attributes of a field of a form: `disabled` is `true` or left out (`undefined`), since Vue writes `false` as text,',
     ' * which disables the field.',
@@ -208,11 +238,11 @@ export function createVueDeclarations(elements: LibraryElement[], formFields: Re
     ' * field of a form, and a listener of each of its events.',
     ' */',
     'type XaendarVueElement<Element, Attribute extends keyof XaendarFieldAttributes = never> = new () => Element & {',
-    '  $props: Omit<HTMLAttributes, keyof ElementProperties<Element>>',
+    '  $props: Omit<HTMLAttributes, keyof ElementProperties<Element> | `on${Capitalize<XaendarEventName<Element>>}`>',
     '    & ElementProperties<Element>',
     '    & Pick<XaendarFieldAttributes, Attribute>',
     '    & PublicProps',
-    '    & { [Name in Exclude<keyof ElementEventMap<Element>, keyof HTMLElementEventMap> & string as `on${Capitalize<Name>}`]?: (event: ElementEventMap<Element>[Name]) => void };',
+    '    & { [Name in XaendarEventName<Element> as `on${Capitalize<Name>}`]?: (event: XaendarEvent<Element, Name>) => void };',
     '};',
     '',
     'declare module \'vue\' {',
