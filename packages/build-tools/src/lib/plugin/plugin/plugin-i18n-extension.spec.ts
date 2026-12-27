@@ -285,15 +285,17 @@ describe('the i18n option of the plugin for the messages in code', () => {
     });
     vi.spyOn(process, 'cwd').mockReturnValue(`${root}/enum`);
 
-    const [{ output: [{ code }] }] = await buildWithVite({
+    const [{ output: [{ code, map }] }] = await buildWithVite({
       root: `${root}/enum`,
       configFile: false,
       logLevel: 'silent',
       plugins: [xaendarPlugin({ i18n: { locale: 'it', catalog: { status: '{count}: stato {Status_Open}' }, missing: 'error' } })],
-      build: { write: false, minify: false, lib: { entry: `${root}/enum/src/main.ts`, formats: ['es'] }, rolldownOptions: { external: [/^@xaendar\//] } }
+      build: { write: false, minify: false, sourcemap: true, lib: { entry: `${root}/enum/src/main.ts`, formats: ['es'] }, rolldownOptions: { external: [/^@xaendar\//] } }
     }) as RolldownOutput[];
 
     expect(code).toMatch(/\$\{_1\}: stato \$\{_0\}`\)\("open", count\)/);
+    // The map goes back to the source, through the plugins leaving the module as it is
+    expect(map!.sourcesContent).toEqual([source]);
   }, 60_000);
 });
 

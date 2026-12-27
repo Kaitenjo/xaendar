@@ -36,17 +36,15 @@ import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifi
  */
 export function createTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
   const transformComponent = createComponentTransformHook(state);
-  return async function transform(this, code, path, options) {
-    const result = await transformComponent.call(this, code, path, options);
+  return async function transform(this, code, path) {
+    const result = await transformComponent.call(this, code, path);
     const names = state.devtools && this.environment.config.consumer === 'client' ? generateSignalNames(path, code) : '';
     if (!names) {
       return result;
     }
 
     // Added after the last line, so the map still holds. A component that failed is served as it is
-    return typeof result === 'object' && result !== null
-      ? { ...result, code: result.code! + names }
-      : { code: (result || code) + names, map: null };
+    return { map: null, ...result, code: (result?.code ?? code) + names };
   };
 }
 
@@ -84,9 +82,9 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
  * elements stay the HTML of the server.
  *
  * @param state - The shared plugin state (compiler host, project compiler options/file names, logger).
- * @returns The `transform` hook handler.
+ * @returns The handler, giving `null` for a module left as it is.
  */
-function createComponentTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
+function createComponentTransformHook(state: XaendarPluginState): (this: ThisParameterType<NonNullable<HookHandler<Plugin['transform']>>>, code: string, componentPath: string) => Promise<{ code: string, map: ReturnType<MagicString['generateMap']> | { mappings: '' } } | null> {
   return async function transform(this, code, componentPath) {
     // A virtual module of another plugin (`\0virtual:thing.ts`) is no file of the project
     if (componentPath.startsWith('\0')) {
@@ -419,18 +417,18 @@ function createComponentTransformHook(state: XaendarPluginState): NonNullable<Ho
  * @param code - The code of the file, transpiled by Babel.
  * @param path - The path of the file.
  * @param tsSource - The source of the file, when already read.
- * @returns The code, the classes of its directives marked; unchanged when it declares none, or when they cannot be
- *   marked, which is logged.
+ * @returns The code, the classes of its directives marked, with its map; `null`, which leaves the code and its map to Vite
+ *   (a code given back with no map would lose it), when it declares none, or when they cannot be marked, which is logged.
  */
-async function markDirectives(state: XaendarPluginState, code: string, path: string, tsSource?: SourceFile): Promise<string | { code: string, map: ReturnType<MagicString['generateMap']> }> {
+async function markDirectives(state: XaendarPluginState, code: string, path: string, tsSource?: SourceFile): Promise<{ code: string, map: ReturnType<MagicString['generateMap']> } | null> {
   if (state.isBuild || !TS_FILE_RE.test(path) || !code.includes('Directive')) {
-    return code;
+    return null;
   }
 
   try {
     tsSource ??= createSourceFile(path, await readFile(path, 'utf8'), ScriptTarget.Latest, true);
     if (!getDirectiveDeclarations(tsSource).length) {
-      return code;
+      return null;
     }
 
     const magicString = new MagicString(code);
@@ -441,7 +439,7 @@ async function markDirectives(state: XaendarPluginState, code: string, path: str
     };
   } catch (err) {
     state.logError(err, `Failed to mark the directives of ${path}`);
-    return code;
+    return null;
   }
 }
 

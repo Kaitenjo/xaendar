@@ -253,13 +253,13 @@ beforeEach(() => {
 });
 
 describe('createTransformHook()', () => {
-  it('returns the code unchanged when the file is not a component file', async () => {
+  it('leaves the code and its map as they are when the file is not a component file', async () => {
     const state = createState();
     const hook = createTransformHook(state);
 
     const result = await hook.call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS);
 
-    expect(result).toBe('const x = 1;');
+    expect(result).toBeNull();
     expect(readFile).not.toHaveBeenCalled();
   });
 
@@ -269,22 +269,22 @@ describe('createTransformHook()', () => {
     const run = (code: string, consumer?: 'client' | 'server') => createTransformHook(state).call(createPluginContext(consumer), code, '/src/foo/util.ts', TRANSFORM_OPTIONS);
 
     expect(await run('const count = signal(0);')).toEqual({ code: `const count = signal(0);${names}`, map: null });
-    expect(await run('const count = 0;')).toBe('const count = 0;');
-    expect(await run('const count = signal(0);', 'server')).toBe('const count = signal(0);');
+    expect(await run('const count = 0;')).toBeNull();
+    expect(await run('const count = signal(0);', 'server')).toBeNull();
 
     vi.mocked(findWebComponentErrors).mockReturnValueOnce([{ message: 'wrong' }] as never);
     vi.mocked(readFile).mockResolvedValueOnce('class Foo { }');
     expect(await createTransformHook(state).call(createPluginContext(), 'const count = signal(0);', COMPONENT_PATH, TRANSFORM_OPTIONS)).toEqual({ code: `const count = signal(0);${names.replace('util', 'foo.xd.component')}`, map: null });
   });
 
-  it('reads the source of a TypeScript file mentioning WebComponent outside the component convention, returning it unchanged without components', async () => {
+  it('reads the source of a TypeScript file mentioning WebComponent outside the component convention, leaving it as it is without components', async () => {
     vi.mocked(readFile).mockResolvedValue('import { WebComponent } from \'@xaendar/core\';');
     const state = createState();
     const hook = createTransformHook(state);
 
     const result = await hook.call(createPluginContext(), 'import { WebComponent } from "@xaendar/core";', '/src/foo/util.ts', TRANSFORM_OPTIONS);
 
-    expect(result).toBe('import { WebComponent } from "@xaendar/core";');
+    expect(result).toBeNull();
     expect(readFile).toHaveBeenCalledWith('/src/foo/util.ts', 'utf8');
     expect(findWebComponentErrors).toHaveBeenCalledWith(expect.objectContaining({ fileName: '/src/foo/util.ts' }), false, false, state.compilerOptions);
     expect(extractComponentsMetadataFromSourceFile).not.toHaveBeenCalled();
@@ -386,7 +386,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    expect(await hook.call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS)).toBe('const x = 1;');
+    expect(await hook.call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS)).toBeNull();
     await hook.call(createPluginContext(), 'const y = 1;', '/src/foo/other.ts', TRANSFORM_OPTIONS);
 
     expect(TypeCheckQueue).toHaveBeenCalledOnce();
@@ -409,7 +409,7 @@ describe('createTransformHook()', () => {
     expect(TypeCheckQueue).not.toHaveBeenCalled();
   });
 
-  it('returns the code unchanged when no component metadata could be extracted (undefined map)', async () => {
+  it('leaves the code and its map as they are when no component metadata could be extracted (undefined map)', async () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(undefined);
     const state = createState();
@@ -417,10 +417,10 @@ describe('createTransformHook()', () => {
 
     const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
-    expect(result).toBe('original code');
+    expect(result).toBeNull();
   });
 
-  it('returns the code unchanged when the extracted metadata map is empty', async () => {
+  it('leaves the code and its map as they are when the extracted metadata map is empty', async () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map());
     const state = createState();
@@ -428,7 +428,7 @@ describe('createTransformHook()', () => {
 
     const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
-    expect(result).toBe('original code');
+    expect(result).toBeNull();
   });
 
   it('logs an error and returns null when a selector is already used by another component, registering no metadata', async () => {
@@ -952,12 +952,12 @@ describe('createTransformHook()', () => {
     it('leaves unchanged, in the dev server, a file declaring no directive, and any file in a build', async () => {
       vi.mocked(readFile).mockResolvedValue('import type { CustomDirective } from \'@xaendar/core\';');
 
-      expect(await createTransformHook(createState()).call(createPluginContext(), 'CustomDirective', '/src/util.ts', TRANSFORM_OPTIONS)).toBe('CustomDirective');
+      expect(await createTransformHook(createState()).call(createPluginContext(), 'CustomDirective', '/src/util.ts', TRANSFORM_OPTIONS)).toBeNull();
       expect(readFile).toHaveBeenCalledOnce();
 
       vi.mocked(readFile).mockClear();
-      expect(await createTransformHook(watchState()).call(createPluginContext('client', true), 'Directive code', DIRECTIVE_PATH, TRANSFORM_OPTIONS)).toBe('Directive code');
-      expect(await createTransformHook(createState()).call(createPluginContext(), 'Directive code', '/src/tip/tip.directive.js', TRANSFORM_OPTIONS)).toBe('Directive code');
+      expect(await createTransformHook(watchState()).call(createPluginContext('client', true), 'Directive code', DIRECTIVE_PATH, TRANSFORM_OPTIONS)).toBeNull();
+      expect(await createTransformHook(createState()).call(createPluginContext(), 'Directive code', '/src/tip/tip.directive.js', TRANSFORM_OPTIONS)).toBeNull();
       expect(readFile).not.toHaveBeenCalled();
       expect(injectDevSource).not.toHaveBeenCalled();
     });
@@ -969,7 +969,7 @@ describe('createTransformHook()', () => {
       });
       const state = createState();
 
-      expect(await createTransformHook(state).call(createPluginContext(), 'Directive code', DIRECTIVE_PATH, TRANSFORM_OPTIONS)).toBe('Directive code');
+      expect(await createTransformHook(state).call(createPluginContext(), 'Directive code', DIRECTIVE_PATH, TRANSFORM_OPTIONS)).toBeNull();
       expect(state.logError).toHaveBeenCalledWith('no static block', `Failed to mark the directives of ${DIRECTIVE_PATH}`);
     });
 

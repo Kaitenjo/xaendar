@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The source maps of a build (`build.sourcemap` of Vite) hold every module of the project: the ones that declare no component were left out of them.",
+  "it": "Le source map di una build (`build.sourcemap` di Vite) contengono ogni modulo del progetto: quelli che non dichiarano un componente ne restavano fuori."
+}
