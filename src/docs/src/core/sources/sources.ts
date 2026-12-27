@@ -1,5 +1,5 @@
 import type { SourceFile } from './source-files.utils';
-import { collectFolder, langOf } from './source-files.utils';
+import { collectFolder, collectOutside, langOf, referencesOf } from './source-files.utils';
 
 /**
  * The loader of the raw source of every live example, keyed by path. Examples are real components: the code
@@ -27,20 +27,26 @@ const DEMOS = import.meta.glob<string>([
 ], { query: '?raw', import: 'default' });
 
 /**
- * Loads the source files of a live example.
+ * Loads the source files of a live example: the ones of its folder, then the ones of the other examples they import,
+ * such as the button of `examples/shared`, so that the files shown are all it takes to build it.
  *
  * @param name - The path of the example folder, relative to `src/examples`, e.g. `signals/overview/counter`.
  * @returns The files of the example, in display order.
  */
 export async function loadExampleFiles(name: string): Promise<SourceFile[]> {
   const folder = `../../examples/${name}`;
-  const keys = Object.keys(EXAMPLES).filter(key => key.startsWith(`${folder}/`) && !key.endsWith('.spec.ts'));
   const registry: Record<string, string> = {};
-  await Promise.all(keys.map(async key => {
-    registry[key] = await EXAMPLES[key]();
-  }));
+  let keys = Object.keys(EXAMPLES).filter(key => key.startsWith(`${folder}/`) && !key.endsWith('.spec.ts'));
+  while (keys.length) {
+    const codes = await Promise.all(keys.map(key => EXAMPLES[key]()));
+    const references = keys.flatMap((key, index) => {
+      registry[key] = codes[index];
+      return referencesOf(key, codes[index]).map(path => path in EXAMPLES ? path : `${path}.ts`);
+    });
+    keys = [...new Set(references)].filter(key => key in EXAMPLES && !(key in registry));
+  }
 
-  return collectFolder(registry, folder);
+  return [...collectFolder(registry, folder), ...collectOutside(registry, folder)];
 }
 
 /**

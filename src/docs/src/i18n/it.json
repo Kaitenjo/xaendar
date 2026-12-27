@@ -6550,6 +6550,7 @@
       "eyebrow": "Introduzione",
       "title": "Tutorial: una todo app",
       "lead": "Costruisci una piccola todo app in cinque passi. Ogni passo aggiunge un concetto, e ogni esempio è il codice completo e funzionante di quel passo: confronta i file di due passi consecutivi per vedere esattamente cosa è cambiato.",
+      "following": "Per seguire il tutorial crea un progetto con <code>xd new my-app</code> e copia i file di ogni passo in una sua cartella di <code>src</code>: <code>src/step-1</code>, <code>src/step-2</code> e così via. Un componente compare quando un template lo usa: importalo in quello del componente radice, <code>src/my-app-root/my-app-root.xd.component.html</code>, e scrivi il suo tag. Al passo successivo cambia il numero in entrambe le righe.",
       "step1AStatic": {
         "title": "Passo 1 — Un componente statico",
         "p1": "Ogni componente nasce come una classe decorata con <code>@WebComponent</code>, che indica il suo template e il suo foglio di stile. Per ora il template è HTML semplice.",

@@ -1,10 +1,7 @@
-@import { ButtonComponent } from '../../shared/button/button.xd.component.ts'
-@import { SubmitDirective } from '../../shared/submit/submit.directive.ts'
-
 <h3>My todos</h3>
 <form (submit)="add($event)">
   <input name="title" placeholder="What needs to be done?" autocomplete="off" />
-  <ex-button @@exSubmit variant="primary">Add</ex-button>
+  <button type="submit">Add</button>
 </form>
 @if (todos().length) {
   <ul>
@@ -21,7 +18,7 @@
           />
           { todo.title }
         </label>
-        <ex-button (click)="removeTodo(todo.id)">✕</ex-button>
+        <button type="button" (click)="removeTodo(todo.id)">✕</button>
       </li>
     }
   </ul>

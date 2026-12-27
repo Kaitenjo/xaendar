@@ -109,3 +109,52 @@ export function collectFolder(registry: Readonly<Record<string, string>>, folder
       return rankOf(left.name) - rankOf(right.name) || left.name.localeCompare(right.name);
     });
 }
+
+/**
+ * Finds the files a source file names by a relative path: its imports, the template and the stylesheets of a component.
+ *
+ * @param path - The path of the file.
+ * @param code - The content of the file.
+ * @returns Their paths, resolved from the one of the file, without the extension the import leaves out.
+ */
+export function referencesOf(path: string, code: string): string[] {
+  const references = code.matchAll(/(?:\bfrom|\bimport\(?|templateUrl:|styleUrls?:(?:\s*\[)?)\s*'(\.{1,2}\/[^']+)'/g);
+  return Array.from(references, ([, reference]) => {
+    const segments = path.split('/').slice(0, -1);
+    for (const segment of reference.split('/')) {
+      if (segment === '..') {
+        segments.pop();
+      } else if (segment !== '.') {
+        segments.push(segment);
+      }
+    }
+    return segments.join('/');
+  });
+}
+
+/**
+ * Collects the files out of a folder of a registry of raw files, named by the path that leads to them from the folder,
+ * e.g. `../../shared/button/button.xd.component.ts`: put there, they are where the files of the folder import them.
+ *
+ * Files are grouped by their folder. Within one the class comes first, then the template, the style and anything else.
+ *
+ * @param registry - The raw files, keyed by path.
+ * @param folder - The path of the folder, as used in the keys of the registry, without a trailing slash.
+ * @returns The files that are not in the folder.
+ */
+export function collectOutside(registry: Readonly<Record<string, string>>, folder: string): SourceFile[] {
+  const from = folder.split('/');
+  const folderOf = (name: string) => name.slice(0, name.lastIndexOf('/'));
+
+  return Object.keys(registry)
+    .filter(key => !key.startsWith(`${folder}/`))
+    .map(key => {
+      const to = key.split('/');
+      const up = from.length - from.findIndex((segment, index) => segment !== to[index]);
+      const name = `${'../'.repeat(up)}${to.slice(from.length - up).join('/')}`;
+      return { name, lang: langOf(name), code: registry[key] ?? '' };
+    })
+    .sort((left, right) => folderOf(left.name).localeCompare(folderOf(right.name))
+      || rankOf(left.name) - rankOf(right.name)
+      || left.name.localeCompare(right.name));
+}

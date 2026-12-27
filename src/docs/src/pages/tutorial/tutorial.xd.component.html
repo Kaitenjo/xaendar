@@ -5,6 +5,7 @@
 @import { TodoStep3Component } from '../../examples/tutorial/step-3/step-3.xd.component.ts'
 @import { TodoStep4Component } from '../../examples/tutorial/step-4/step-4.xd.component.ts'
 @import { TodoStep5Component } from '../../examples/tutorial/step-5/step-5.xd.component.ts'
+@import { DocsCodeComponent } from '../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../ui/docs-example/docs-example.xd.component.ts'
 
 <span class="eyebrow">
@@ -16,6 +17,8 @@
 <p class="lead">
   { t(i18n.translations(), 'pages.tutorial.lead') }
 </p>
+<p @@htmlTranslation(key="pages.tutorial.following") />
+<docs-code snippet="tutorial/my-app-root.xd.component.html" />
 
 <h2>
   { t(i18n.translations(), 'pages.tutorial.step1AStatic.title') }

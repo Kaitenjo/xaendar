@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectFolder, langOf } from './source-files.utils';
+import { collectFolder, collectOutside, langOf, referencesOf } from './source-files.utils';
 
 describe('langOf', () => {
   it.each([
@@ -66,5 +66,48 @@ describe('collectFolder', () => {
 
   it('returns nothing for an unknown folder', () => {
     expect(collectFolder(registry, '../examples/nope')).toEqual([]);
+  });
+});
+
+describe('referencesOf', () => {
+  it('finds the imports, the template and the stylesheets, from the folder of the file', () => {
+    const code = `import { signal } from '@xaendar/reactivity';
+import type { Todo } from './todo';
+import '../setup';
+await import('./lazy');
+@WebComponent({ styleUrl: './a.css', templateUrl: './a.xd.component.html' })
+@WebComponent({ styleUrls: ['./b.css'] })`;
+    expect(referencesOf('examples/a/counter/counter.ts', code)).toEqual([
+      'examples/a/counter/todo',
+      'examples/a/setup',
+      'examples/a/counter/lazy',
+      'examples/a/counter/a.css',
+      'examples/a/counter/a.xd.component.html',
+      'examples/a/counter/b.css'
+    ]);
+  });
+
+  it('finds the imports of a template', () => {
+    expect(referencesOf('a/b/c.html', "@import { Button } from '../shared/button.ts'")).toEqual(['a/shared/button.ts']);
+  });
+});
+
+describe('collectOutside', () => {
+  it('names the files out of the folder by the path leading to them, grouped by their folder', () => {
+    const registry = {
+      '../examples/shared/submit/submit.directive.ts': 'submit',
+      '../examples/shared/button/button.css': 'css',
+      '../examples/shared/button/button.xd.component.html': 'html',
+      '../examples/shared/button/button.xd.component.ts': 'ts',
+      '../examples/a/other/card.ts': 'card',
+      '../examples/a/counter/counter.ts': 'own'
+    };
+    expect(collectOutside(registry, '../examples/a/counter').map(file => file.name)).toEqual([
+      '../../shared/button/button.xd.component.ts',
+      '../../shared/button/button.xd.component.html',
+      '../../shared/button/button.css',
+      '../../shared/submit/submit.directive.ts',
+      '../other/card.ts'
+    ]);
   });
 });

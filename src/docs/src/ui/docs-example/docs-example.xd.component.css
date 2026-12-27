@@ -133,7 +133,22 @@
   white-space: nowrap;
 }
 
-/* still read by assistive technologies: it names the button */
+/* the folder takes only the room the name of the file leaves */
+.folder {
+  flex: 1 1 0;
+  max-width: max-content;
+  margin-inline-end: -0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder:empty {
+  display: none;
+}
+
+/* still read by assistive technologies: they name the button */
+.tabs--compact .folder,
 .tabs--compact .label {
   position: absolute;
   width: 1px;

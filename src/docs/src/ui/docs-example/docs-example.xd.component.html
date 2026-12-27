@@ -23,11 +23,13 @@
       <div class="tabs" class.tabs--compact="{compact()}" style.width.px="{compact() ? null : listWidth()}" role="tablist"
         aria-label="{i18n.translations().example.files}" aria-orientation="vertical" @@rovingFocus(orientation="vertical")>
         @for (file of files(); track file.name) {
+          @let nameStart = file.name.lastIndexOf('/') + 1;
           <button class="tab" class.tab--active="{file.name === current().name}" type="button" role="tab"
             id="{`tab-${$index}`}" aria-selected="{file.name === current().name}" aria-controls="source-panel"
             title="{file.name}" (focus)="select(file.name)" (click)="selectTab($event, file.name)">
             <span class="icon" attr.data-lang="{file.lang}" aria-hidden="true"></span>
-            <span class="label">{ file.name }</span>
+            <span class="folder">{ file.name.slice(0, nameStart) }</span>
+            <span class="label">{ file.name.slice(nameStart) }</span>
           </button>
         }
       </div>
