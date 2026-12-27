@@ -396,13 +396,15 @@ describe('createConfigureServerHook()', () => {
       expect(response.end).toHaveBeenCalledWith(`<html><head><script type="module" src="/@vite/client"></script></head><body>${page}</body></html>`);
     });
 
-    it('leaves to the next middleware a request not asking for HTML', async () => {
+    it('leaves to the next middleware a request not asking for HTML, and one a page sends', async () => {
       const { server, request } = configure(async () => '');
 
       const post = await request('POST', 'text/html');
       const json = await request('GET', 'application/json');
       const none = await request('GET', undefined);
+      const own = await request('GET', 'text/html', '/partial', true, false, { 'x-xaendar-page': '1' });
 
+      expect(own.next).toHaveBeenCalledWith();
       expect(post.next).toHaveBeenCalledWith();
       expect(json.next).toHaveBeenCalledWith();
       expect(none.next).toHaveBeenCalledWith();

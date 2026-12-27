@@ -342,6 +342,18 @@ describe('createRequestHandler()', () => {
       expect(console.error).not.toHaveBeenCalled();
     });
 
+    it('renders no page for the request of a page, which no API answers, telling it, and still gives it the files', async () => {
+      const ask = await start({ ...SINGLE_BUILD, 'client/users.json': '[]' });
+      const headers = { 'x-xaendar-page': '1' };
+
+      expect(await ask('/users.json', headers)).toMatchObject({ status: 200, body: '[]' });
+      expect(console.error).not.toHaveBeenCalled();
+      expect(await ask('/api/me?token=secret', headers)).toMatchObject({ status: 404, headers: { 'cache-control': 'no-store' }, body: '' });
+      expect(render).not.toHaveBeenCalled();
+      expect(vi.mocked(console.error).mock.calls).toEqual([[expect.stringMatching(/^@xaendar\/common: a page requested \/api\/me, which no API answers: /)]]);
+      expect(await ask('/api/me')).toMatchObject({ status: 200 });
+    });
+
     it('reads the name of a file from its path decoded, and as it is when it cannot be', async () => {
       const ask = await start({ ...SINGLE_BUILD, 'client/logo.svg': 'logo', 'client/100%.txt': 'all' });
 

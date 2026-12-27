@@ -23,6 +23,13 @@ import { isShared, keepForVisitor } from '../../utils/shared-page/shared-page.ut
 const DEV_SERVER = Symbol.for('xaendar.devServer');
 
 /**
+ * The header marking the requests a page sends to the site while the server renders it: one no API answers reaches the
+ * server of the pages (`createRequestHandler` of `@xaendar/common/node`, the development server), which would render
+ * another page sending it again, endlessly.
+ */
+const PAGE_REQUEST = 'x-xaendar-page';
+
+/**
  * Sends a prepared request (see {@link HttpClient}), for `httpResource`.
  */
 export const SEND = Symbol('send');
@@ -55,12 +62,13 @@ export type Sent = {
  * header of the request of the page is forwarded to the site (that origin, and `ssr.origin`, the one the browser loads
  * the page from) and, with `credentials: 'include'`, to the ones of `withForwardedCookies` only, as the browser sends
  * its cookies; the `Accept-Language` of that request to the same origins, whatever the credentials, unless the request
- * gives one; never another header. The cookies those origins set in their answers join the ones the page sets, as if the
- * browser had received them, and go with the requests that follow. For a page a shared cache may keep neither are
- * forwarded, its HTML showing everyone what a guest gets, and no cookie is added; asked for what is of the visitor before
- * its route gives it such a `Cache-Control` (by a guard, an initializer), the page is sent with `no-store`. The requests
- * are aborted with the page, and once the page is over (the root of its document disposed): their promises then never
- * settle, as nothing is left to read them.
+ * gives one; never another header of the visitor. `X-Xaendar-Page` tells the server of the pages to render none for a
+ * request to the site. The cookies those origins set in their answers join the ones the page sets, as if the browser had
+ * received them, and go with the requests that follow. For a page a shared cache may keep neither are forwarded, its HTML
+ * showing everyone what a guest gets, and no cookie is added; asked for what is of the visitor before its route gives it
+ * such a `Cache-Control` (by a guard, an initializer), the page is sent with `no-store`. The requests are aborted with the
+ * page, and once the page is over (the root of its document disposed): their promises then never settle, as nothing is
+ * left to read them.
  *
  * @example
  * ```ts
@@ -200,11 +208,17 @@ export class HttpClient {
         const spoken = reaching.headers.has('accept-language');
         // A visitor sending none (a crawler) sends none with the requests of the page either
         const follows = !spoken && !shared && (site || options.cookieOrigins.includes(origin));
-        const cookies = credentials !== 'omit' && (site || loaded === undefined);
+        // The site, or an origin the server cannot tell from it
+        const toSite = site || loaded === undefined;
+        const cookies = credentials !== 'omit' && toSite;
         const one: ReachedRequest = { credentialed, due, cookies, unset: false, language: spoken ? 'request' : follows ? 'page' : undefined };
         reached.push(one);
-        if (forwarded || follows && language) {
+        if (toSite || forwarded || follows && language) {
           const headers = new Headers(reaching.headers);
+          if (toSite) {
+            headers.set(PAGE_REQUEST, '1');
+          }
+
           if (forwarded) {
             headers.set('cookie', cookie);
           }

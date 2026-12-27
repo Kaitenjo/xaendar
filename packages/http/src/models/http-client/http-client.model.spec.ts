@@ -235,6 +235,21 @@ describe('HttpClient on the server', () => {
     expect(fetched[1].url).toBe('https://shop.example/api');
   });
 
+  it('marks the requests to the site, and to any origin when it does not know the one of the site, for the server of the pages', async () => {
+    flags.origin = 'https://shop.example';
+    const client = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://internal:8080'), withForwardedCookies(['https://api.example']));
+    for (const url of ['api', 'https://shop.example/api', 'https://api.example/a', 'https://other.example/a']) {
+      await client.fetch(url);
+    }
+
+    flags.origin = undefined;
+    await (await clientOf({ [PAGE]: pageOf() })).fetch('https://shop.example/api');
+    expect(fetched.map(request => request.headers.get('x-xaendar-page'))).toEqual(['1', '1', null, null, '1']);
+    flags.server = false;
+    await (await clientOf({ baseURI: 'https://shop.example/' })).fetch('api');
+    expect(fetched.at(-1)!.headers.has('x-xaendar-page')).toBe(false);
+  });
+
   it('forwards the cookies of the request of the page to the origin of the site and to the ones given only', async () => {
     const client = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'), withForwardedCookies(['https://api.shop.example']));
     await client.fetch('api/me');

@@ -10,6 +10,11 @@ import type { RequestHandlerOptions } from '../types/request-handler-options.typ
 import type { RequestHandler } from '../types/request-handler.type';
 
 /**
+ * The header `@xaendar/http` marks with the requests a page sends to its site while the server renders it.
+ */
+const PAGE_REQUEST = 'x-xaendar-page';
+
+/**
  * Creates the function answering the requests of an application rendered on the server, in production, from the folder `xd build`
  * wrote: the server of `xd new --ssr` gives it to `createServer` of `node:http`.
  *
@@ -25,8 +30,9 @@ import type { RequestHandler } from '../types/request-handler.type';
  * server (the `index.html` of the build of the browser without one, as in a build of Vite alone). `url` is the path of the
  * request with its query string, on the origin of any base it is resolved against. The pages are below the `<base href>` of the
  * template ({@link getBasePath}): with `/shop/`, `/shop` answers a redirect to `/shop/` (308) and the page of any other path is a
- * 404. A page failing to render gets `fallback` with a 500. A visitor leaving aborts the signal of their request. The requests of
- * a connection are answered one at a time.
+ * 404. The request of a page the server renders (`httpResource`), which reaches the pages when no API answers its path, gets a
+ * 404 too, written on the console: its page would send it again, endlessly. A page failing to render gets `fallback` with a 500.
+ * A visitor leaving aborts the signal of their request. The requests of a connection are answered one at a time.
  *
  * In a project with `i18n`, `i18n.json` tells where the pages of each language are. With a build for each, the entry of a language
  * runs in a worker thread of its own, started by its first request. With the mode `runtime`, `render(url, request, { locale, base })`
@@ -98,6 +104,13 @@ export async function createRequestHandler({ dist, fallback }: RequestHandlerOpt
 
     if (!target || (extension !== '.html' && Object.hasOwn(CONTENT_TYPES, extension))) {
       response.writeHead(missing).end();
+      return;
+    }
+
+    if (request.headers[PAGE_REQUEST] !== undefined) {
+      // Anyone may write the header: no cache keeps the answer in place of the page
+      response.writeHead(404, { 'Cache-Control': 'no-store' }).end();
+      console.error(`@xaendar/common: a page requested ${pathname}, which no API answers: the request reached the server of the pages, which answered it with a 404. Check its URL, the proxy in front of the server, and the origin ssr.origin or withServerOrigin() gives`);
       return;
     }
 

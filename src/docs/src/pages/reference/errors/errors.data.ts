@@ -1850,6 +1850,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: '@xaendar/common: a page requested /api/me, which no API answers: the request reached the server of the pages, which answered it with a 404. Check its URL, the proxy in front of the server, and the origin ssr.origin or withServerOrigin() gives',
+    page: 'tools/ssr/deployment'
+  },
+  {
+    phase: 'Runtime',
     message: '@xaendar/http: http://localhost:3000/api/me is requested without the cookies of the visitor, since the Cache-Control of /article lets a cache give the page to others: it shows what a guest gets, and the browser sends the request again. Give the request credentials: \'omit\' if its answer is the same for everyone, or the route a Cache-Control of private',
     page: 'patterns/async-data'
   },

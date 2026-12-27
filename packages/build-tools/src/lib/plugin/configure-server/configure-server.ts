@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import type { Connect, HookHandler, Plugin, ViteDevServer } from 'vite';
 import { DEV_SERVER } from '../../costants/dev-server';
+import { PAGE_REQUEST } from '../../costants/page-request';
 import { SSR_OUTLET } from '../../costants/ssr-outlet';
 import { clearDependencyRegistry } from '../../registry/dependency-registry/dependency-registry';
 import { clearImportRegistry } from '../../registry/import-registry/import-registry';
@@ -93,7 +94,8 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
  * being the path of the request with its query string, which keeps the origin of any base it is resolved against (see
  * `toSameOriginPath` of `@xaendar/common`). The entry is loaded through the server module graph of Vite, so that it and
  * the components it renders follow the changes of their files. A request not asking for HTML is left to the next
- * middleware, and so is an error, once its stack trace points to the sources: an entry not exporting `render` is one.
+ * middleware, and so is one a page sends ({@link PAGE_REQUEST}), which its page would send again, endlessly, and an error,
+ * once its stack trace points to the sources: an entry not exporting `render` is one.
  *
  * The entry is evaluated again once one of its modules changes, while the others keep their state: the mark
  * {@link DEV_SERVER} tells it to the packages keeping one an entry sets once, as `provideRoot` of `@xaendar/di` does.
@@ -109,7 +111,7 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
  * @param next - Hands the request, or an error, to the next middleware.
  */
 async function renderPage(server: ViteDevServer, entry: string, runtime: I18nRuntimeState | undefined, request: Connect.IncomingMessage, response: ServerResponse, next: Connect.NextFunction): Promise<void> {
-  if (request.method !== 'GET' || !request.headers.accept?.includes('text/html')) {
+  if (request.method !== 'GET' || !request.headers.accept?.includes('text/html') || request.headers[PAGE_REQUEST] !== undefined) {
     next();
     return;
   }
