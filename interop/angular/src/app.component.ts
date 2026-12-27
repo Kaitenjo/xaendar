@@ -17,6 +17,8 @@ import { UiCard, UiGroup, UiInput, UiList, UiOption, UiRating, UiSwitch, UiUser 
     <ui-input id="form" [(ngModel)]="email" />
     <ui-input id="control" [formControl]="control" />
     <ui-rating id="rating" [formControl]="rating" name="rating" />
+    <ui-input id="step" [formControl]="saving() ? next : previous" />
+    <ui-input id="previous" [formControl]="previous" />
     <ui-rating id="saving" [disabled]="saving()" />
     <ui-switch [(ngModel)]="on" />
     <ui-list [items]="['a', 'b']" (itemPicked)="picked.set($event.detail)" />
@@ -47,6 +49,8 @@ export class AppComponent {
   protected readonly first = signal(true);
   protected readonly second = signal(false);
   protected readonly rating = new FormControl(3);
+  protected readonly previous = new FormControl('previous');
+  protected readonly next = new FormControl('next');
   protected readonly saving = signal(false);
   protected readonly state = computed(() => JSON.stringify({ name: this.name(), email: this.email(), on: this.on(), changes: this.changes(), closed: this.closed(), picked: this.picked(), options: [this.first(), this.second()] }));
 }

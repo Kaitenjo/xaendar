@@ -96,6 +96,9 @@ describe('createAngularDirective()', () => {
 
     expect(js).toContain('  valueChange = new i0.EventEmitter();');
     expect(js).toContain('    onChanges(this.nativeElement, {\n      textChange: value => {\n        this._changed?.(value);\n        this.valueChange.emit(value);\n      }\n    });');
+    // One listener, calling the callback of the last control the field was given
+    expect(js).toContain('    });\n    this.nativeElement.addEventListener(\'focusout\', () => this._touched?.());\n  }');
+    expect(js).toContain('  registerOnTouched(callback) {\n    this._touched = callback;\n  }');
     expect(js).toContain('  writeValue(value) {\n    this._filled ||= value != null;\n    this.nativeElement.value = value ?? \'\';\n  }');
     expect(js).toContain('  setDisabledState(disabled) {');
     expect(js).toContain('outputs: { valueChange: "valueChange" }, host: { attributes: { "data-xd-wrapped": "" } }, providers: [{ provide: i1.NG_VALUE_ACCESSOR, useExisting: i0.forwardRef(() => UiField), multi: true }]');

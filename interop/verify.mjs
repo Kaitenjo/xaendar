@@ -226,6 +226,8 @@ async function verifyAngular() {
     assertEqual('The field not touched yet', find('#form').classList.contains('ng-touched'), false);
     find('#form').dispatchEvent(new (find('#form').ownerDocument.defaultView.FocusEvent)('focusout'));
     await waitFor('The field touched', () => find('#form').classList.contains('ng-touched'), true);
+    find('#step').dispatchEvent(new (find('#step').ownerDocument.defaultView.FocusEvent)('focusout'));
+    await waitFor('Only the control the field has now touched', () => ['#step', '#previous'].map(field => [find(field).value(), find(field).classList.contains('ng-touched')]), [['next', true], ['previous', false]]);
   });
 }
 

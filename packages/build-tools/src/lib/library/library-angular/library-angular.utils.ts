@@ -124,7 +124,13 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty, formA
       lines.push(`      ${toKey(model.change!)}: value => ${model === form ? `{\n        this._changed?.(value);\n        ${output}.emit(value);\n      }` : `${output}.emit(value)`}${model === models.at(-1) ? '' : ','}`);
     }
 
-    lines.push('    });', '  }');
+    lines.push('    });');
+    if (form) {
+      // Added once: a form directive registers a callback again for each control it is given
+      lines.push('    this.nativeElement.addEventListener(\'focusout\', () => this._touched?.());');
+    }
+
+    lines.push('  }');
   }
 
   for (const input of inputs) {
@@ -149,7 +155,7 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty, formA
       '    } else {', '      Promise.resolve().then(() => start(this.nativeElement));', '    }', '  }',
       '', '  writeValue(value) {', '    this._filled ||= value != null;', `    this.nativeElement.${form.name} = ${formEmpty === undefined ? 'value' : `value ?? ${formEmpty}`};`, '  }',
       '', '  registerOnChange(callback) {', '    this._changed = callback;', '  }',
-      '', '  registerOnTouched(callback) {', '    this.nativeElement.addEventListener(\'focusout\', callback);', '  }'
+      '', '  registerOnTouched(callback) {', '    this._touched = callback;', '  }'
     );
     if (inputNames.includes('disabled')) {
       lines.push('', '  setDisabledState(disabled) {', '    this.disabled = disabled;', '  }');
