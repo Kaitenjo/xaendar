@@ -3,6 +3,7 @@ import { CHECKED, CLEAN, COMPUTING, DIRTY } from '../../costants/computed-flags.
 import { setDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { PRIVATE } from '../../utils/private-symbol/private-symbol';
+import { untrack } from '../../subtle';
 import { State } from '../state/state';
 import { Watcher } from '../watcher/watcher';
 import { Computed } from './computed';
@@ -420,7 +421,7 @@ describe('Computed', () => {
       expect(view.getSources(PRIVATE)).toEqual([hasUser]);
     });
 
-    it('evaluates itself a checked node none of whose sources is stale', () => {
+    it('does not evaluate a checked node whose sources did not change', () => {
       const state = new State(1);
       const callback = vi.fn(() => state.get());
       const computed = new Computed(callback);
@@ -430,8 +431,210 @@ describe('Computed', () => {
       computed.setState(CHECKED, PRIVATE);
 
       expect(computed.get()).toBe(1);
-      expect(callback).toHaveBeenCalledTimes(2);
+      expect(callback).toHaveBeenCalledOnce();
       expect(computed.getState(PRIVATE)).toBe(CLEAN);
+    });
+
+    it('brings the sources up to date in the order read, each one once, until one changes', () => {
+      const state = new State(1);
+      const evaluated = new Array<string>();
+      const source = (name: string, value: () => number) => new Computed(() => {
+        evaluated.push(name);
+        return value();
+      });
+      const first = source('first', () => state.get() && 0);
+      const second = source('second', () => state.get());
+      const third = source('third', () => state.get());
+      const total = source('total', () => first.get() + second.get() + third.get());
+      const watcher = new Watcher(() => { });
+      watcher.watch(total);
+      total.get();
+      evaluated.length = 0;
+
+      state.set(2);
+
+      expect(total.get()).toBe(4);
+      expect(evaluated).toEqual(['first', 'second', 'total', 'third']);
+    });
+
+    it('looks through many sources a fixed number of times, however many of them are evaluated to the same value', () => {
+      const selected = new State(-1);
+      const rows = Array.from({ length: 200 }, (_, id) => new Computed(() => selected.get() === id));
+      const count = new Computed(() => rows.filter(row => row.get()).length);
+      const watcher = new Watcher(() => { });
+      watcher.watch(count);
+      count.get();
+      selected.set(-2);
+
+      const iterations = vi.spyOn(Set.prototype, Symbol.iterator);
+      // Read one by one as their effects would do, then all together
+      rows[0].get();
+      rows[1].get();
+      count.get();
+      const { length } = iterations.mock.calls;
+      iterations.mockRestore();
+
+      expect(length).toBeLessThan(5);
+      expect(count.getState(PRIVATE)).toBe(CLEAN);
+    });
+
+    it('cleans a checked node, and the ones reading it, once others evaluated its few sources to the same value', () => {
+      const state = new State(1);
+      const first = new Computed(() => state.get() && 0);
+      const second = new Computed(() => state.get() && 0);
+      const total = new Computed(() => first.get() + second.get());
+      const shown = new Computed(() => total.get());
+      const watcher = new Watcher(() => { });
+      watcher.watch(shown);
+      shown.get();
+
+      state.set(2);
+      first.get();
+      expect(watcher.getPending()).toEqual([shown]);
+      second.get();
+
+      expect(total.getState(PRIVATE)).toBe(CLEAN);
+      expect(watcher.getPending()).toEqual([]);
+    });
+
+    it('brings a watched source up to date when a node nothing watches reads it again', () => {
+      const state = new State(1);
+      const watched = new Computed(() => state.get() * 2);
+      const watcher = new Watcher(() => { });
+      watcher.watch(watched);
+      const reader = new Computed(() => watched.get() + 1);
+      expect(reader.get()).toBe(3);
+
+      state.set(2);
+
+      expect(reader.get()).toBe(5);
+    });
+
+    it('leaves checked a node of many sources evaluated by others to the same value, for its next read to settle it', () => {
+      const selected = new State(-1);
+      const rows = Array.from({ length: 40 }, (_, id) => new Computed(() => selected.get() === id));
+      const callback = vi.fn(() => rows.filter(row => row.get()).length);
+      const count = new Computed(callback);
+      const notify = vi.fn();
+      const watcher = new Watcher(notify);
+      watcher.watch(count);
+      count.get();
+
+      selected.set(-2);
+      rows.forEach(row => row.get());
+
+      expect(watcher.getPending()).toEqual([count]);
+      expect(count.get()).toBe(0);
+      expect(callback).toHaveBeenCalledOnce();
+      expect(watcher.getPending()).toEqual([]);
+
+      watcher.watch();
+      selected.set(3);
+
+      expect(notify).toHaveBeenCalledTimes(2);
+      expect(count.get()).toBe(1);
+    });
+
+    it('looks at the sources again when one of them made stale another looked at before', () => {
+      const state = new State(1);
+      const written = new State(1);
+      const first = new Computed(() => written.get());
+      const second = new Computed(() => {
+        untrack(() => written.set(state.get()));
+        return state.get() && 0;
+      });
+      const total = new Computed(() => first.get() + second.get());
+      const watcher = new Watcher(() => { });
+      watcher.watch(total);
+      total.get();
+
+      state.set(5);
+
+      expect(total.get()).toBe(5);
+    });
+
+    it('gives the value of its sources when one of them stops what watches it', () => {
+      const state = new State(1);
+      const watcher = new Watcher(() => { });
+      const first = new Computed(() => {
+        if (state.get() === 2) {
+          untrack(() => watcher.unwatch(total));
+        }
+        return 0;
+      });
+      const second = new Computed(() => state.get());
+      const total: Computed<number> = new Computed(() => first.get() + second.get());
+      watcher.watch(total);
+      total.get();
+
+      state.set(2);
+
+      expect(total.get()).toBe(2);
+      expect(total.hasSinks(PRIVATE)).toBe(false);
+    });
+
+    it('finds the cycle of two nodes that came to read each other', () => {
+      const flag = new State(false);
+      const source = new State(0);
+      const unchanged = new Computed(() => source.get() > 5);
+      let writes = true;
+      const first: Computed<number> = new Computed(() => {
+        unchanged.get();
+        return flag.get() ? second.get() : 1;
+      });
+      const second = new Computed(() => {
+        unchanged.get();
+        const value = first.get();
+        if (writes) {
+          writes = false;
+          untrack(() => flag.set(true));
+        }
+        return value;
+      });
+      const watcher = new Watcher(() => { });
+      watcher.watch(second);
+      second.get();
+      first.get();
+
+      source.set(1);
+
+      expect(() => second.get()).toThrow('Circular dependency');
+    });
+
+    it('takes no cycle for the one an exception stopped while it looked at its sources', () => {
+      const state = new State(1);
+      const left = new State(0, { unwatched: () => { throw new Error('unwatched'); } });
+      const first = new Computed(() => (state.get() === 1 ? left.get() : 0));
+      const total = new Computed(() => first.get());
+      const callback = vi.fn(() => total.get());
+      const shown = new Computed(callback);
+      const watcher = new Watcher(() => { });
+      watcher.watch(shown);
+      shown.get();
+
+      state.set(2);
+
+      expect(() => total.get()).toThrow('unwatched');
+      expect(shown.get()).toBe(0);
+      expect(callback).toHaveBeenCalledOnce();
+    });
+
+    it('takes the next changes after an exception stopped the look at its sources', () => {
+      const state = new State(1);
+      const left = new State(0, { unwatched: () => { throw new Error('unwatched'); } });
+      const first = new Computed(() => (state.get() === 1 ? left.get() : 0));
+      const second = new Computed(() => state.get());
+      const total = new Computed(() => first.get() + second.get());
+      const watcher = new Watcher(() => { });
+      watcher.watch(total);
+      total.get();
+
+      state.set(2);
+
+      expect(() => total.get()).toThrow('unwatched');
+      expect(total.get()).toBe(2);
+      state.set(3);
+      expect(total.get()).toBe(3);
     });
 
     it('skips re-evaluation of checked nodes whose sources did not change', () => {

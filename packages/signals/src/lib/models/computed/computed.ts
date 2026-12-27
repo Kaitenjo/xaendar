@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { addToSmallSet, deleteFromSmallSet, emptySmallSet, findInSmallSet, forEachInSmallSet, smallSetHas, smallSetSize, smallSetToArray, type SmallSet } from '@xaendar/common';
-import { ARMED, CHANGED_WHILE_COMPUTING, CHECKED, CLEAN, COMPUTING, DIRTY, EVALUATED, FAILED, STATE_BITS } from '../../costants/computed-flags.constant';
+import { ARMED, CHANGED_WHILE_COMPUTING, CHECKED, CHECKING, CLEAN, COMPUTING, DIRTY, EVALUATED, FAILED, STATE_BITS } from '../../costants/computed-flags.constant';
 import { ComparedCallback } from '../../types/compared-callback.type';
 import { ComputedState } from '../../types/computed-state.type';
 import { SignalOptions } from '../../types/signal-options.type';
@@ -43,7 +43,7 @@ export class Computed<T = any> {
   #outcome: unknown;
   /**
    * The state of this Signal in the first two bits ({@link STATE_BITS}), then what its evaluations and the changes of its
-   * sources left ({@link EVALUATED}, {@link FAILED}, {@link ARMED}, {@link CHANGED_WHILE_COMPUTING}).
+   * sources left ({@link EVALUATED}, {@link FAILED}, {@link ARMED}, {@link CHANGED_WHILE_COMPUTING}, {@link CHECKING}).
    *
    * - `~dirty~`     — value is known to be stale or has never been evaluated.
    * - `~checked~`   — an indirect source changed; may or may not be stale.
@@ -197,9 +197,8 @@ export class Computed<T = any> {
    * Registers this Signal as a source of any outer `Computed` currently
    * being evaluated (automatic dependency tracking).
    *
-   * If the state is `~dirty~` or `~checked~`, walks the source graph
-   * depth-first to find and recalculate the deepest stale `Computed` first,
-   * then re-checks upward until this Signal is `~clean~`.
+   * If the state is `~checked~`, brings its sources up to date first, depth-first and in the order it read them, and
+   * is evaluated again only when one of them changed value; `~dirty~`, it is evaluated right away.
    *
    * @returns The current computed value.
    * @throws The exception thrown by the last evaluation, either by the callback or by `equals`.
@@ -217,7 +216,10 @@ export class Computed<T = any> {
       throw new Error('Circular dependency detected while computing a Computed signal');
     }
 
-    Computed.#refresh(this);
+    // ~clean~, and no State changed since: the cached value is the one to return
+    if (this.#flags & STATE_BITS || this.#version !== GLOBAL_STATE.version) {
+      Computed.#refresh(this);
+    }
 
     /*
       Recorded once the value is up to date: when an outer live Computed reads this one for the first time, this one
@@ -256,11 +258,48 @@ export class Computed<T = any> {
       } else {
         Computed.#settleClean(computed);
       }
-    } else {
-      // ~computing~, it never gets here: reading it is a cycle
-      while ((computed.#flags & STATE_BITS) !== CLEAN) {
-        Computed.#computeValue(Computed.#findDeepestStale(computed));
+      return;
+    }
+
+    /*
+      ~checked~, its sources are brought up to date in the order it read them, each one once, until one tells it that its
+      value changed: ~dirty~, it is evaluated and reads again only the sources it still needs. None did: it is ~clean~.
+      A callback writing a State may have made stale again a source looked at before: then they are looked at again.
+      N.B. Deliberate: one pass, never a search from the first source after each evaluation, which cost the square of the
+      sources: a page showing a list as long as the data of a user froze at every change. The loop is written here, not
+      given to `findInSmallSet`: each Computed of a chain takes one frame of the stack, not three, with which a chain of
+      a few thousand, as the running total of a list, overflows it
+    */
+    computed.#flags |= CHECKING;
+    try {
+      while ((computed.#flags & STATE_BITS) === CHECKED) {
+        const sources = computed.#sources;
+        const size = smallSetSize(sources);
+        const items = sources instanceof Set ? sources.values() : undefined;
+        for (let i = 0; i < size && (computed.#flags & STATE_BITS) === CHECKED; i++) {
+          const source = items ? items.next().value : Array.isArray(sources) ? sources[i] : sources;
+          if (source instanceof Computed) {
+            // Computing or being brought up to date by a read not over yet, it is in a cycle, which the callback finds
+            source.#flags & CHECKING || (source.#flags & STATE_BITS) === COMPUTING ? Computed.#computeValue(computed) : Computed.#refresh(source);
+          }
+        }
+
+        if (smallSetSize(computed.#sinks) === 0) {
+          // A callback of a source stopped the effect watching it: its sources no longer tell it
+          Computed.#refresh(computed);
+        } else if ((computed.#flags & STATE_BITS) === CHECKED && !findInSmallSet(computed.#sources, Computed.#isNotClean, undefined)) {
+          Computed.#settleClean(computed);
+          Computed.#propagateClean(computed);
+        }
       }
+    } finally {
+      // Left on by an exception, a stack overflow too, it would be a cycle for the next reads
+      computed.#flags &= ~CHECKING;
+    }
+
+    // ~computing~, it never gets here: reading it is a cycle
+    if ((computed.#flags & STATE_BITS) !== CLEAN) {
+      Computed.#computeValue(computed);
     }
   }
 
@@ -404,8 +443,8 @@ export class Computed<T = any> {
 
   /**
    * Gives a Computed, marked `~dirty~` as it becomes live, the state its sources tell: `~dirty~` when one changed since
-   * its last evaluation, or may have though they do not tell (see {@link #refresh}), `~checked~` when one is stale itself,
-   * else `~clean~` again.
+   * its last evaluation, or may have though they do not tell (see {@link #refresh}), `~checked~` when one is stale
+   * itself, else `~clean~` again.
    *
    * @param computed - The Computed.
    */
@@ -455,36 +494,6 @@ export class Computed<T = any> {
     if (smallSetSize(this.#sinks) === 0) {
       forEachInSmallSet(this.#sources, Computed.#unlinkSource, this);
     }
-  }
-
-  /**
-   * Recursively walks the source graph depth-first to find the deepest,
-   * left-most `Computed` node that is in a `~dirty~` or `~checked~` state.
-   *
-   * This ensures that recalculation always starts from the bottom of the
-   * dependency graph, so every node sees already-updated dependencies —
-   * the core of glitch-free evaluation.
-   *
-   * Cuts off the search when hitting a `~clean~` `Computed` source, since
-   * its subtree is guaranteed to be up-to-date, and stops at a `~dirty~` one,
-   * evaluated itself: it reads again only the sources it still needs.
-   *
-   * @param computed - The stale `Computed` the search starts from.
-   * @returns The deepest stale `Computed` found, or `computed` itself if none
-   *   of its sources are stale.
-   */
-  static #findDeepestStale(computed: Computed): Computed {
-    /*
-      ~dirty~, a source it read changed value: it is evaluated itself, as the reference polyfill does, reading again only
-      the sources it still needs. Its other stale sources evaluated first ran even when the change made them unread (a
-      guard excluding them), with a state their callback may not expect
-    */
-    if ((computed.#flags & STATE_BITS) === DIRTY) {
-      return computed;
-    }
-
-    const unclearNode = findInSmallSet(computed.#sources, Computed.#isStale, undefined) as Computed | undefined;
-    return unclearNode ? Computed.#findDeepestStale(unclearNode) : computed;
   }
 
   /**
@@ -654,11 +663,15 @@ export class Computed<T = any> {
    * Marks a sink `~checked~` whose immediate sources are all `~clean~` as `~clean~` too, then its own sinks (see
    * {@link #propagateClean}). A Watcher is left as it is.
    *
+   * N.B. Deliberate: a sink reading many sources, kept in a `Set`, stays `~checked~`. Looked through after the evaluation
+   * of each of them, they cost their square; its next read looks at them once (see {@link #refresh}), the Watchers it
+   * told finding it in `getPending`. One being read already is left to that read (see {@link CHECKING}).
+   *
    * @param sink - The sink.
    */
   static #cleanSink(sink: Computed<unknown> | Watcher): void {
-    if (sink instanceof Computed && (sink.#flags & STATE_BITS) === CHECKED && !findInSmallSet(sink.#sources, Computed.#isNotClean, undefined)) {
-      sink.#flags &= ~(STATE_BITS | ARMED);
+    if (sink instanceof Computed && (sink.#flags & (STATE_BITS | CHECKING)) === CHECKED && !(sink.#sources instanceof Set) && !findInSmallSet(sink.#sources, Computed.#isNotClean, undefined)) {
+      Computed.#settleClean(sink);
       Computed.#propagateClean(sink);
     }
   }
@@ -705,7 +718,7 @@ export class Computed<T = any> {
   }
 
   /**
-   * Tells whether a source is a Computed `~dirty~` or `~checked~` (see {@link #findDeepestStale}).
+   * Tells whether a source is a Computed `~dirty~` or `~checked~` (see {@link #armStale}).
    *
    * @param source - The source.
    * @returns `true` when it is.

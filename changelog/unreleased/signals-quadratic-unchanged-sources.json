@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "A computed or an effect reading many computeds that keep their value, as the count of the selected rows of a list, no longer takes a time growing with the square of their number at every change: with 10,000 rows a selection took more than half a second, now a few milliseconds.",
+  "it": "Un computed o un effect che legge molti computed rimasti con lo stesso valore, come il conteggio delle righe selezionate di una lista, non impiega più a ogni cambiamento un tempo che cresce col quadrato del loro numero: con 10.000 righe una selezione richiedeva più di mezzo secondo, ora pochi millisecondi."
+}

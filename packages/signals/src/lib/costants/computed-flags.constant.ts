@@ -44,3 +44,10 @@ export const ARMED = 1 << 4;
  * The flag of a `Computed` told of a change while it was computing, which it could not take.
  */
 export const CHANGED_WHILE_COMPUTING = 1 << 5;
+
+/**
+ * The flag of a live `Computed` `~checked~` whose sources are being brought up to date, one after the other: it becomes
+ * `~clean~` once they all are, not told by each of them, which would look through the others and go up a chain of
+ * `Computed` again and again, on the stack too. A source having it is read by a read not over yet: a cycle.
+ */
+export const CHECKING = 1 << 6;
