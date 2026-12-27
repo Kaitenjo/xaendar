@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@innerHtml` and `sanitizeHtml` no longer keep `<dialog>` by default, and keep its content: a `<dialog open>` written by a user covered the buttons of the application. An application whose HTML needs it adds it with `allowElements: ['dialog']`.",
+  "it": "`@@innerHtml` e `sanitizeHtml` non conservano più `<dialog>` in modo predefinito, ma solo il suo contenuto: un `<dialog open>` scritto da un utente copriva i pulsanti dell'applicazione. Un'applicazione il cui HTML ne ha bisogno lo aggiunge con `allowElements: ['dialog']`."
+}

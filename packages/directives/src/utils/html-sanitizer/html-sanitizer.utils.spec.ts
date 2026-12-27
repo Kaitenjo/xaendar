@@ -139,6 +139,11 @@ describe('sanitizeHtml', () => {
     expect(sanitizeHtml('<a target="docs">a</a>', { removeAttributes: ['target'] })).toBe('<a>a</a>');
   });
 
+  it('removes by default the dialog, which open would cover the application, keeping its content', () => {
+    expect(sanitizeHtml('<dialog open><a href="/x">a</a></dialog>')).toBe('<a href="/x">a</a>');
+    expect(sanitizeHtml('<dialog open>a</dialog>', { allowElements: ['dialog'] })).toBe('<dialog open="">a</dialog>');
+  });
+
   it('removes by default the forms, the SVG, the custom elements, id, name, style and data-*', () => {
     expect(sanitizeHtml('<form><input name="q"><button>Go</button></form><svg><circle r="1"/></svg><x-card id="a" style="color:red" data-id="1">c</x-card>')).toBe('Goc');
   });

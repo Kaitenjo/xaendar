@@ -9,11 +9,13 @@ import { toAsciiLowerCase } from '../html-syntax/html-syntax.utils';
 
 /**
  * The elements kept by default: the ones Angular keeps (`VALID_ELEMENTS` of its sanitizer), the text-level and block
- * elements, the lists, the tables and the media. No form, no SVG, no MathML.
+ * elements, the lists, the tables and the media, but `dialog`: open, the browser shows it over what follows it, out of
+ * the box of the element filled, so that the HTML of a user would cover the buttons of the application. No form, no SVG,
+ * no MathML.
  */
 const DEFAULT_ELEMENTS: ReadonlySet<string> = new Set([
   'a', 'abbr', 'acronym', 'address', 'area', 'article', 'aside', 'audio', 'b', 'bdi', 'bdo', 'big', 'blockquote', 'br',
-  'caption', 'center', 'cite', 'code', 'col', 'colgroup', 'dd', 'del', 'details', 'dfn', 'dialog', 'dir', 'div', 'dl',
+  'caption', 'center', 'cite', 'code', 'col', 'colgroup', 'dd', 'del', 'details', 'dfn', 'dir', 'div', 'dl',
   'dt', 'em', 'figcaption', 'figure', 'font', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hgroup', 'hr', 'i',
   'img', 'ins', 'kbd', 'label', 'li', 'main', 'map', 'mark', 'menu', 'nav', 'ol', 'p', 'picture', 'pre', 'q', 'rp', 'rt',
   'ruby', 's', 'samp', 'section', 'small', 'source', 'span', 'strike', 'strong', 'sub', 'summary', 'sup', 'table',
@@ -112,7 +114,7 @@ export function setHtmlSanitizerOptions(options: HtmlSanitizerOptions | undefine
  * The equivalent of `sanitize(SecurityContext.HTML, html)` of the `DomSanitizer` of Angular, which works on the server
  * too, and can be configured.
  *
- * By default it keeps what Angular keeps: the text-level and block elements, the lists, the tables and the media, with
+ * By default it keeps what Angular keeps, but `dialog`: the text-level and block elements, the lists, the tables and the media, with
  * their presentational attributes, `class`, `title`, `lang`, the URLs and `aria-*`; it removes the scripts, the styles,
  * the templates, the forms, the SVG, the comments, `id`, `name`, `style` and the event handlers. An element removed
  * leaves its content in its place, but a `script`, a `style`, a `template`, a `noscript`, an `iframe` or an `object`,

@@ -8,9 +8,10 @@
 export interface HtmlSanitizerOptions {
   /**
    * The elements kept besides the default ones (the text-level and block elements, the lists, the tables and the media,
-   * as Angular keeps them). `script`, `base` and `meta` are rejected, since they always run code or send
-   * the page elsewhere; an element can still run code once kept: `iframe`, `object`, `embed`, `form`, a custom element
-   * already defined. An SVG `animate` or `set` kept never animates an `href`: an `attributeName` naming one is removed.
+   * as Angular keeps them, but `dialog`, which open covers the page). `script`, `base` and `meta` are rejected, since
+   * they always run code or send the page elsewhere; an element can still run code once kept: `iframe`, `object`,
+   * `embed`, `form`, a custom element already defined. An SVG `animate` or `set` kept never animates an `href`: an
+   * `attributeName` naming one is removed.
    */
   readonly allowElements?: readonly string[];
   /**
