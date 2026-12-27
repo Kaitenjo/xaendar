@@ -1,7 +1,7 @@
 import { slice } from '@xaendar/common';
 import { Dictionary } from '@xaendar/types';
 import globals from 'globals';
-import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isIdentifier, isNonNullExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTaggedTemplateExpression, isTypeNode, Node, SyntaxKind } from 'typescript';
+import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isElementAccessExpression, isIdentifier, isNonNullExpression, isParenthesizedExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTaggedTemplateExpression, isTypeNode, Node, SyntaxKind } from 'typescript';
 import { getRuntimeHelper } from '../../../extension/utils/runtime-call/runtime-call.utils';
 import type { CompilerContext } from '../../../models/compiler-context/compiler-context.model';
 import { ElementNode } from '../../../parser/types/nodes/element-node.type';
@@ -197,24 +197,54 @@ function emitNode(node: Node, parent: Node, generatorContext: CompilerContext, o
 
   /*
     A signal an `@if` narrows is read through the constant holding its value, which TypeScript narrows: the call is kept
-    before it, so that the features of the editor still find the signal (`(root.item(), __if12_item)`)
+    before the access it starts, so that the features of the editor still find the signal (`(root.item(), __if12_item.name)`)
   */
   const callee = getSignalCallee(node);
   const narrowed = callee && needsResolution(callee, node, generatorContext, options) ? options.narrowedSignal(callee.text) : undefined;
-  const emitted = emitResolvedNode(node, parent, generatorContext, options);
-  if (!narrowed) {
-    return emitted;
+  const resolved = emitResolvedNode(node, parent, generatorContext, options);
+  const emitted = narrowed ? { ...resolved, expression: narrowed, segments: segmentOf(narrowed, getTemplateSpan(node)), narrowedCalls: [resolved] } : resolved;
+  const { narrowedCalls } = emitted;
+  return narrowedCalls && !continuesAccess(node, parent, options) ? prependCalls(emitted, narrowedCalls, getTemplateSpan(node)) : emitted;
+}
+
+/**
+ * Tells whether the calls of the narrowed signals a node reads are written before its parent rather than before the node:
+ * a member, an element, a `!`, the parentheses and a call with its arguments follow on from the constant (`user().address.city`,
+ * `isAddress(user()?.address)`). TypeScript narrows such an access only when it finds the constant itself at its start,
+ * and drops in a loop the narrowing of one starting with a comma (`(root.user(), __if12_user).address`).
+ *
+ * @param node - The node.
+ * @param parent - The parent of the node, the node itself when it is the whole expression.
+ * @param options - The options of the resolution.
+ * @returns `true` when the parent holds the calls.
+ */
+function continuesAccess(node: Node, parent: Node, options: Required<ResolveExpressionOptions>): boolean {
+  return parent !== node
+    && !options.isDiscriminant(parent)
+    && (isPropertyAccessExpression(parent) || isElementAccessExpression(parent) || isNonNullExpression(parent) || isParenthesizedExpression(parent) || isCallExpression(parent));
+}
+
+/**
+ * Writes before the text emitted for a node the calls of the narrowed signals it reads through their constants:
+ * `(root.user(), __if12_user.address.city)`.
+ *
+ * @param emitted - The text emitted for the node.
+ * @param calls - The calls, in the order the node makes them.
+ * @param span - The span of the node in the template, if known.
+ * @returns The text, mapped as a whole onto the node too, e.g. for an error on the value narrowed.
+ */
+function prependCalls(emitted: EmittedNode, calls: readonly EmittedNode[], span: Span | undefined): EmittedNode {
+  const segments = new Array<LineMapping>();
+  let expression = '(';
+  for (let i = 0; i < calls.length; i++) {
+    segments.push(...shiftSegments(calls[i].segments, expression.length));
+    expression += `${calls[i].expression}, `;
   }
 
-  const expression = `(${emitted.expression}, ${narrowed})`;
-  const segments = shiftSegments(emitted.segments, 1);
-  const span = getTemplateSpan(node);
-  // The whole read is mapped onto the call, e.g. for an error on the value narrowed, the identifier keeps its own mapping
-  if (span) {
-    segments.push({ columnStart: 0, columnEnd: expression.length, original: span });
-  }
-
-  return { ...emitted, expression, segments };
+  segments.push(...shiftSegments(emitted.segments, expression.length));
+  expression += `${emitted.expression})`;
+  segments.push(...segmentOf(expression, span));
+  return { ...emitted, expression, segments, narrowedCalls: undefined };
 }
 
 /**
@@ -376,6 +406,10 @@ function appendEmitted(result: EmittedNode, sourceText: string, templateDelta: n
 
   result.expression = `${result.expression}${verbatim}${child?.expression ?? ''}`;
   result.reactive = result.reactive || child?.reactive;
+  if (child?.narrowedCalls) {
+    result.narrowedCalls = [...result.narrowedCalls ?? [], ...child.narrowedCalls];
+  }
+
   const variables = child?.variables;
   if (variables?.length) {
     result.variables = mergeVariables(result.variables, variables);
@@ -769,6 +803,7 @@ function mapDefaultOptions(options?: ResolveExpressionOptions): Required<Resolve
     preserveTypeScript: options?.preserveTypeScript ?? false,
     narrowedSignal: options?.narrowedSignal ?? (() => undefined),
     browserGlobals: options?.browserGlobals ?? '',
+    isDiscriminant: options?.isDiscriminant ?? (() => false),
     variableCall: options?.variableCall ?? (() => undefined)
   };
 }

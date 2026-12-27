@@ -7,9 +7,10 @@ import { TypeCheckResult } from '../../types/type-checker-result.type.js';
  * The `root.` the shim reads the members of the component through, as TypeScript quotes it in a message
  * (`'root.maybe' is possibly 'null'`): not after a name or a `.` (`item.root.x`, where `root` is a property). Or a string
  * literal type, written between double quotes with its escapes (`"see root.config"`, the static value of an input), which
- * {@link toTemplateMessage} copies as it is: matched first, the `root.` it holds is never matched alone.
+ * {@link toTemplateMessage} copies as it is: matched first, the `root.` it holds is never matched alone. Or the constant
+ * holding the value of a narrowed signal (`__if12_user`, see `narrowSignals`; `__await12_user` in an `@await`), capturing its name.
  */
-const SHIM_ROOT = /"(?:[^"\\]|\\.)*"?|(?<![.\\$\u200c-\u200d\p{ID_Continue}])root\.(?=[\p{ID_Start}$_\\])/gsu;
+const SHIM_NAME = /"(?:[^"\\]|\\.)*"?|(?<![.\\$\u200c-\u200d\p{ID_Continue}])(?:root\.(?=[\p{ID_Start}$_\\])|__(?:if|await)\d+_([$\u200c-\u200d\p{ID_Continue}]+))/gsu;
 
 /**
  * Finds the narrowest mapping containing a {line, character} position in the generated shim (0-based, same
@@ -70,7 +71,8 @@ function isNarrower(mapping: LineMapping, current: LineMapping): boolean {
 
 /**
  * Writes the message of a diagnostic TypeScript reports on the shim of a template with the names the template writes:
- * a member of the component without the `root.` the shim reads it through. A string literal type (`"see root.config"`,
+ * a member of the component without the `root.` the shim reads it through, the value of a narrowed signal as its call
+ * (`user()` for `__if12_user`). A string literal type (`"see root.config"`,
  * the static value of an input) is copied as it is.
  *
  * @example
@@ -80,7 +82,7 @@ function isNarrower(mapping: LineMapping, current: LineMapping): boolean {
  * @returns The message, naming the members as the template does.
  */
 export function toTemplateMessage(message: string): string {
-  return message.replace(SHIM_ROOT, match => match[0] === '"' ? match : '');
+  return message.replace(SHIM_NAME, (match, signal?: string) => match[0] === '"' ? match : signal ? `${signal}()` : '');
 }
 
 /**

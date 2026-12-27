@@ -68,16 +68,17 @@ describe('resolveExpression', () => {
 
       const { expression } = resolveExpression(validateExpression('user().name', 4).node, context, { resolver: 'root', narrowedSignal: () => '__if0_user' }, segments);
 
-      expect(expression).toBe('(root.user(), __if0_user).name');
+      expect(expression).toBe('(root.user(), __if0_user.name)');
       expect(columns(expression, segments)).toEqual([
         ['user', 4, 8],
         ['root.user', 4, 8],
         ['()', 8, 10],
         ['root.user()', 4, 10],
-        ['(root.user(), __if0_user)', 4, 10],
+        ['__if0_user', 4, 10],
         ['.', 10, 11],
         ['name', 11, 15],
-        ['(root.user(), __if0_user).name', 4, 15]
+        ['__if0_user.name', 4, 15],
+        ['(root.user(), __if0_user.name)', 4, 15]
       ]);
     });
 
@@ -292,9 +293,20 @@ describe('resolveExpression', () => {
     const narrowedSignal = (name: string) => name === 'user' ? '__if0_user' : undefined;
 
     expect(resolve('user()?.name + take(user) + user(1) + user?.() + count()', context, { resolver: 'root', narrowedSignal })).toEqual({
-      expression: '(root.user(), __if0_user)?.name + root.take(root.user) + root.user(1) + root.user?.() + root.count()',
+      expression: '(root.user(), __if0_user?.name) + root.take(root.user) + root.user(1) + root.user?.() + root.count()',
       reactive: true
     });
+  });
+
+  it.each([
+    ['(user())!.addresses[0].city', '(root.user(), (__if0_user)!.addresses[0].city)'],
+    ['rows()[index()].name', '(root.rows(), root.index(), __if0_rows[__if0_index].name)'],
+    ['isAddress(user()?.address)', '(root.user(), root.isAddress(__if0_user?.address))'],
+    ['!user().address && take({ of: user() }, user().name)', '!(root.user(), __if0_user.address) && (root.user(), root.take({ of: (root.user(), __if0_user) }, __if0_user.name))']
+  ])('writes the calls of the narrowed signals before the whole access or call reading them (%s)', (expression, expected) => {
+    const narrowedSignal = (name: string) => ['user', 'rows', 'index'].includes(name) ? `__if0_${name}` : undefined;
+
+    expect(resolve(expression, new GeneratorContext(cache), { resolver: 'root', preserveTypeScript: true, narrowedSignal }).expression).toBe(expected);
   });
 
   it('calls a global named like a narrowed signal', () => {

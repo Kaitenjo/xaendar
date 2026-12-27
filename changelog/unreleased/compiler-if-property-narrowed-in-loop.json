@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "In an `@if` testing a property of the value of a signal, as `@if (user()?.address)`, `user().address` is no longer reported as possibly null inside a `@for`, nor after it. An error on a value read through such a signal names it as the template does (`'user().address' is possibly 'null'`).",
+  "it": "In un `@if` che controlla una proprietà del valore di un signal, come `@if (user()?.address)`, `user().address` non viene più segnalato come forse null dentro un `@for`, né dopo. Un errore su un valore letto attraverso quel signal lo chiama come fa il template (`'user().address' is possibly 'null'`)."
+}

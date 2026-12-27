@@ -1,10 +1,11 @@
-import type { Expression } from 'typescript';
+import { type Expression, isParenthesizedExpression } from 'typescript';
+import type { ResolveExpressionOptions } from '../../../generator/types/resolve-expresion-options.type';
 import type { Span } from '../../../types/span.type';
 import type { TypeCheckContext } from '../../models/context/context';
 import type { Line } from '../../types/line.type';
 import type { TypeCheckResult } from '../../types/type-checker-result.type';
 import { indentLines, line, mapped, plain } from '../line-builder/line-builder.utils';
-import { mappedExpression } from '../mapped-expression/mapped-expression.utils';
+import { mappedExpression, ROOT_OPTIONS } from '../mapped-expression/mapped-expression.utils';
 
 /**
  * The code of the error TypeScript reports on an expression not satisfying the type of a `satisfies`: "Type 'x' does
@@ -21,7 +22,8 @@ const UNCOVERED = /^Type '(.+)' does not satisfy the expected type 'never'\.$/;
  * Writes the opening of the `switch` statement type-checking a `@switch`, block or conditional binding alike. An
  * exhaustive one (`@default never;`) keeps the value of its expression in a constant, `__switch<offset>`, so that
  * TypeScript narrows it through the cases and its `default` can require what is left to be `never` (see
- * {@link typeCheckExhaustiveDefault}).
+ * {@link typeCheckExhaustiveDefault}). The access of the expression stays the one TypeScript tells the types of its object
+ * apart by, when an `@if` narrows the signal it starts with (see `isDiscriminant` of `ResolveExpressionOptions`).
  *
  * @param expression - The expression of the `@switch`.
  * @param span - The span of the `@switch`.
@@ -30,12 +32,18 @@ const UNCOVERED = /^Type '(.+)' does not satisfy the expected type 'never'\.$/;
  * @returns The lines opening the `switch`, up to its `{`.
  */
 export function typeCheckSwitchHeader(expression: Expression, span: Span, exhaustive: boolean, context: TypeCheckContext): Line[] {
+  let discriminant = expression;
+  while (isParenthesizedExpression(discriminant)) {
+    discriminant = discriminant.expression;
+  }
+
+  const options: ResolveExpressionOptions = { ...ROOT_OPTIONS, isDiscriminant: node => node === discriminant };
   if (!exhaustive) {
-    return [line('switch (', mappedExpression(expression, context, span), ') {')];
+    return [line('switch (', mappedExpression(expression, context, span, '', options), ') {')];
   }
 
   const name = getSwitchConstant(span);
-  return [line(`const ${name} = `, mappedExpression(expression, context, span, ';')), plain(`switch (${name}) {`)];
+  return [line(`const ${name} = `, mappedExpression(expression, context, span, ';', options)), plain(`switch (${name}) {`)];
 }
 
 /**

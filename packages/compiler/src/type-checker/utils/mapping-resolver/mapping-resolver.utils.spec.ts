@@ -87,6 +87,11 @@ describe('toTemplateMessage', () => {
     expect(toTemplateMessage('root. or root.1')).toBe('root. or root.1');
   });
 
+  it('writes the value of a narrowed signal as the call of the signal', () => {
+    expect(toTemplateMessage('\'__if12_user.address\' and \'__await3_$ordini.città\' are possibly \'null\'.')).toBe('\'user().address\' and \'$ordini().città\' are possibly \'null\'.');
+    expect(toTemplateMessage('\'item.__if12_user\', \'__if_user\' and \'"__if12_user"\'')).toBe('\'item.__if12_user\', \'__if_user\' and \'"__if12_user"\'');
+  });
+
   it('copies a string literal type as it is, the static value of an input', () => {
     expect(toTemplateMessage('Type \'"see root.config"\' does not satisfy the expected type \'"a" | "b"\'.'))
       .toBe('Type \'"see root.config"\' does not satisfy the expected type \'"a" | "b"\'.');

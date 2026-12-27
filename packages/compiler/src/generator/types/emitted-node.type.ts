@@ -21,4 +21,9 @@ export type EmittedNode = {
    * The mappings of the columns of `expression` to the spans of the template they come from.
    */
   segments: LineMapping[];
+  /**
+   * The calls of the narrowed signals the node reads through their constants, still to be written before the access the
+   * node is part of (see `narrowedSignal` of `ResolveExpressionOptions`), if any.
+   */
+  narrowedCalls?: EmittedNode[];
 };

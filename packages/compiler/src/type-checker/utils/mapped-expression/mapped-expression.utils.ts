@@ -14,7 +14,7 @@ import { mapped, mappedSegments } from '../line-builder/line-builder.utils';
 /**
  * The options resolving an expression of the template by default: the members of the component are read through `root`.
  */
-const ROOT_OPTIONS: ResolveExpressionOptions = { resolver: 'root', preserveTypeScript: true };
+export const ROOT_OPTIONS: ResolveExpressionOptions = { resolver: 'root', preserveTypeScript: true };
 
 /**
  * Resolves an expression of the template into a fragment of a type-check line, mapped as a whole onto `span` and,

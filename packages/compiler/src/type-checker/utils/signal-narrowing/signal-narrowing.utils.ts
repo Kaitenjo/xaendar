@@ -9,7 +9,7 @@ import { plain } from '../line-builder/line-builder.utils';
  * and registers them in the scope of the chain (see `addNarrowedSignal`): the conditions and the branches read each
  * signal through its constant, which TypeScript narrows, e.g. leaving out `null` and `undefined` in the branch of
  * `@if (user())`, while calling the signal again would read its whole type. A signal read without being called, e.g.
- * passed to a function, stays the signal.
+ * passed to a function, stays the signal. The call is kept before the access it starts, for the features of the editor.
  *
  * A signal an enclosing `@if` chain already narrows keeps its constant, so that the narrowings add up.
  *
@@ -17,7 +17,7 @@ import { plain } from '../line-builder/line-builder.utils';
  * // @if (user()) { { user().name } }
  * const __if12_user = root.user();
  * if ((root.user(), __if12_user)) {
- *   (root.user(), __if12_user).name;
+ *   (root.user(), __if12_user.name);
  * }
  *
  * @param conditions - The conditions of the chain, in order.
