@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiCard, UiInput, UiList, UiSwitch, UiUser } from '@acme/ui/vue';
+import { UiCard, UiInput, UiList, UiRating, UiSwitch, UiUser } from '@acme/ui/vue';
 import { computed, ref, useTemplateRef } from 'vue';
 
 /* Uses every kind of binding of the wrappers: inputs, events, v-model with and without a name, and the element */
@@ -8,6 +8,7 @@ const name = ref('Ada');
 const email = ref<string | undefined>('ada@acme.com');
 const user = ref<{ name: string, roles: string[] } | null>({ name: 'Ada', roles: ['admin'] });
 const team = ref('blue');
+const saving = ref(false);
 const on = ref(true);
 const changes = ref(0);
 const closed = ref('');
@@ -22,11 +23,13 @@ const state = computed(() => JSON.stringify({ name: name.value, email: email.val
   </UiCard>
   <UiInput id="model" v-model="name" @value-change="changes++" />
   <UiInput id="named" v-model:value="email" />
+  <UiRating id="saving" :disabled="saving" name="rating" />
   <UiSwitch v-model="on" />
   <UiList :items="['a', 'b']" @item-picked="picked = $event.detail" />
   <UiUser v-if="user" :user="user" :team="team" />
   <pre>{{ state }}</pre>
   <button id="set" @click="name = 'Zoe'; email = 'zoe@acme.com'">Set</button>
   <button id="remove" @click="user = null">Remove</button>
+  <button id="save" @click="saving = !saving">Save</button>
   <button id="close" @click="card!.$el.close('method')">Close</button>
 </template>

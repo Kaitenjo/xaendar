@@ -1,5 +1,6 @@
 import type { ElementWrapperEvent } from './element-wrapper-event.type';
 import type { ElementWrapperInput } from './element-wrapper-input.type';
+import type { FormAttribute } from './form-attribute.type';
 
 /**
  * What the wrappers of an element for the frameworks are written from.
@@ -47,4 +48,9 @@ export type ElementWrapper = {
    * it is a literal and its type has no `null`.
    */
   readonly formEmpty?: string;
+  /**
+   * The attributes the browser reads on a field of a form (see `collectFormFields`) that are no input of the element,
+   * `disabled`, `name` and `form`: the wrapper gives them to the element. Absent when it is no such field.
+   */
+  readonly formAttributes?: readonly FormAttribute[];
 };

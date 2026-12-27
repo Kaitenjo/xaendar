@@ -1,5 +1,6 @@
 import { toModelChangeEvent, WRAPPED_ATTRIBUTE } from '@xaendar/internals';
 import type { ElementWrapper } from '../../types/element-wrapper.type';
+import type { FormAttribute } from '../../types/form-attribute.type';
 import type { GeneratedModule } from '../../types/generated-module.type';
 import { toAccess, toKey, writeDoc } from '../library-wrapper-code/library-wrapper-code.utils';
 
@@ -25,6 +26,13 @@ export function outputOf(element, name) {
 }
 
 /**
+ * Writes an attribute the browser reads on a field of a form, for an element without an input of that name.
+ */
+export function setAttribute(element, name, value) {
+  value == null || value === false ? element.removeAttribute(name) : element.setAttribute(name, value === true ? '' : value);
+}
+
+/**
  * Calls a function with each value a model of an element changes to. Angular listens to the event of the element beside
  * the output of the directive named like it: the event stops here, so that a template gets the value once.
  */
@@ -40,14 +48,25 @@ export function onChange(element, name, callback) {
 
 export declare function outputOf<Value>(element: HTMLElement, name: string): OutputRef<Value>;
 export declare function onChange<Value>(element: HTMLElement, name: string, callback: (value: Value) => void): void;
+export declare function setAttribute(element: HTMLElement, name: string, value: string | boolean | null | undefined): void;
 `
+};
+
+/**
+ * What Angular calls the attributes of a field of a form with, and what they are for.
+ */
+const FORM_ATTRIBUTES: Readonly<Record<FormAttribute, { readonly type: string, readonly doc: string }>> = {
+  disabled: { type: 'boolean | \'\' | null | undefined', doc: 'Whether the field refuses the user and stays out of the form.' },
+  name: { type: 'string | null | undefined', doc: 'The name the form sends the value of the field with.' },
+  form: { type: 'string | null | undefined', doc: 'The id of the form the field takes part in, the one around it when it is not given.' }
 };
 
 /**
  * Writes the Angular directive of an element, matching its tag: its inputs assign the properties of the element, a
  * model is an input and an output, so that a template binds both with `[(value)]`, and the model `value`, or `checked`,
- * is the value of the element for the forms of Angular (`ngModel`, `formControl`). The children of the tag stay the
- * ones of the element, in its slots.
+ * is the value of the element for the forms of Angular (`ngModel`, `formControl`), which also disable it. A field of a
+ * form without an input `disabled`, `name` or `form` takes them as inputs writing its attributes. The children of the
+ * tag stay the ones of the element, in its slots.
  *
  * Angular inserts an element before it writes its inputs: an attribute of the directive, set before the insertion, makes
  * the element wait for its first render until the directive starts it, with its inputs written. A form gives its value
@@ -74,9 +93,10 @@ export function createAngularDirective(wrapper: ElementWrapper): GeneratedModule
  * @param wrapper - The element.
  * @returns The JavaScript.
  */
-function writeDirective({ selector, name, inputs, events, form, formEmpty }: ElementWrapper): string {
+function writeDirective({ selector, name, inputs, events, form, formEmpty, formAttributes = [] }: ElementWrapper): string {
   const models = inputs.filter(({ change }) => change !== undefined);
-  const runtime = [...(models.length ? ['onChange'] : []), ...(events.length ? ['outputOf'] : [])];
+  const runtime = [...(models.length ? ['onChange'] : []), ...(events.length ? ['outputOf'] : []), ...(formAttributes.length ? ['setAttribute'] : [])];
+  const inputNames = [...inputs.map(input => input.name), ...formAttributes];
   const lines = [
     'import * as i0 from \'@angular/core\';',
     ...(form ? ['import * as i1 from \'@angular/forms\';'] : []),
@@ -106,6 +126,10 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty }: Ele
     lines.push('', `  set ${toKey(input.name)}(value) {`, `    this.nativeElement${toAccess(input.name)} = ${input.boolean ? 'value === \'\' || value' : 'value'};`, '  }');
   }
 
+  for (const attribute of formAttributes) {
+    lines.push('', `  set ${attribute}(value) {`, `    setAttribute(this.nativeElement, '${attribute}', value);`, '  }');
+  }
+
   for (const event of events) {
     lines.push('', `  get ${toKey(event.name)}() {`, `    return outputOf(this.nativeElement, ${JSON.stringify(event.name)});`, '  }');
   }
@@ -120,8 +144,8 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty }: Ele
       '', '  registerOnChange(callback) {', '    this._changed = callback;', '  }',
       '', '  registerOnTouched(callback) {', '    this.nativeElement.addEventListener(\'focusout\', callback);', '  }'
     );
-    if (inputs.some(input => input.name === 'disabled')) {
-      lines.push('', '  setDisabledState(disabled) {', '    this.nativeElement.disabled = disabled;', '  }');
+    if (inputNames.includes('disabled')) {
+      lines.push('', '  setDisabledState(disabled) {', '    this.disabled = disabled;', '  }');
     }
   } else {
     lines.push('', '  ngOnInit() {', '    start(this.nativeElement);', '  }');
@@ -135,7 +159,7 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty }: Ele
     `type: ${name}`,
     'isStandalone: true',
     `selector: ${JSON.stringify(selector)}`,
-    ...(inputs.length ? [`inputs: { ${inputs.map(input => `${toKey(input.name)}: ${JSON.stringify(input.name)}`).join(', ')} }`] : []),
+    ...(inputNames.length ? [`inputs: { ${inputNames.map(input => `${toKey(input)}: ${JSON.stringify(input)}`).join(', ')} }`] : []),
     ...(models.length ? [`outputs: { ${models.map(model => toModelChangeEvent(model.name)).map(output => `${toKey(output)}: ${JSON.stringify(output)}`).join(', ')} }`] : []),
     `host: { attributes: { ${JSON.stringify(WRAPPED_ATTRIBUTE)}: "" } }`,
     ...(form ? [`providers: [{ provide: i1.NG_VALUE_ACCESSOR, useExisting: i0.forwardRef(() => ${name}), multi: true }]`] : []),
@@ -157,7 +181,7 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty }: Ele
  * @param wrapper - The element.
  * @returns The declarations.
  */
-function writeDeclarations({ selector, className, module, type, name, doc, inputs, events, form }: ElementWrapper): string {
+function writeDeclarations({ selector, className, module, type, name, doc, inputs, events, form, formAttributes = [] }: ElementWrapper): string {
   const models = inputs.filter(({ change }) => change !== undefined);
   const valueOf = (input: string) => `types.InputValue<${type}, ${JSON.stringify(input)}>`;
   const lines = [
@@ -174,6 +198,10 @@ function writeDeclarations({ selector, className, module, type, name, doc, input
     lines.push(`${writeDoc(input.doc, '  ')}  set ${toKey(input.name)}(value: ${valueOf(input.name)}${input.boolean ? ' | \'\'' : ''});`);
   }
 
+  for (const attribute of formAttributes) {
+    lines.push(`${writeDoc(FORM_ATTRIBUTES[attribute].doc, '  ')}  set ${attribute}(value: ${FORM_ATTRIBUTES[attribute].type});`);
+  }
+
   for (const model of models) {
     lines.push(`  readonly ${toKey(toModelChangeEvent(model.name))}: i0.EventEmitter<${valueOf(model.name)}>;`);
   }
@@ -184,14 +212,15 @@ function writeDeclarations({ selector, className, module, type, name, doc, input
 
   if (form) {
     lines.push(`  writeValue(value: ${valueOf(form.name)}): void;`, `  registerOnChange(callback: (value: ${valueOf(form.name)}) => void): void;`, '  registerOnTouched(callback: () => void): void;');
-    if (inputs.some(input => input.name === 'disabled')) {
+    if (formAttributes.includes('disabled') || inputs.some(input => input.name === 'disabled')) {
       lines.push('  setDisabledState(disabled: boolean): void;');
     }
   }
 
   lines.push(`  ${form ? 'ngAfterContentInit' : 'ngOnInit'}(): void;`, '  ngOnDestroy(): void;');
 
-  const inputMap = inputs.map(input => `${JSON.stringify(input.name)}: { "alias": ${JSON.stringify(input.name)}; "required": ${input.required && input !== form}; };`).join(' ');
+  const inputMap = [...inputs.map(input => ({ name: input.name, required: input.required && input !== form })), ...formAttributes.map(name => ({ name, required: false }))]
+    .map(input => `${JSON.stringify(input.name)}: { "alias": ${JSON.stringify(input.name)}; "required": ${input.required}; };`).join(' ');
   const outputMap = [...models.map(model => toModelChangeEvent(model.name)), ...events.map(event => event.name)].map(output => `${JSON.stringify(output)}: ${JSON.stringify(output)};`).join(' ');
   lines.push(
     `  static ɵfac: i0.ɵɵFactoryDeclaration<${name}, never>;`,

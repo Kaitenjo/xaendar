@@ -75,8 +75,18 @@ describe('createVueComponent()', () => {
   });
 
   it('makes the element of a page written by a server wait until the component is mounted', () => {
-    expect(VUE_RUNTIME.js).toContain('return h(tag, { \'data-xd-wrapped\': \'\' }, slots.default?.());');
+    expect(VUE_RUNTIME.js).toContain('return h(tag, { \'data-xd-wrapped\': \'\', ...(disables && props.disabled && { disabled: \'\' }) }, slots.default?.());');
     expect(VUE_RUNTIME.js).toContain('onMounted(() => start(element = proxy.$el));');
+  });
+
+  it('disables a field of a form by its attribute, only while the prop is true', () => {
+    const { js, dts } = createVueComponent({ ...FIELD, formAttributes: ['disabled', 'name', 'form'] });
+
+    expect(js).toContain('{ value: "textChange" }, [], "value", true);');
+    expect(createVueComponent({ ...DIVIDER, formAttributes: ['disabled'] }).js).toContain('{}, {}, [], undefined, true);');
+    expect(createVueComponent({ ...DIVIDER, formAttributes: ['name'] }).js).toContain('{}, {}, []);');
+    expect(dts).toContain('  disabled?: boolean;\n  name?: string;\n  form?: string;\n');
+    expect(VUE_RUNTIME.js).toContain('data[\'^disabled\'] = props.disabled ? \'\' : null;');
   });
 
   it('destroys the element with the component', () => {

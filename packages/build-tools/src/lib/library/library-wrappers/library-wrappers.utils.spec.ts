@@ -19,6 +19,7 @@ type Fixture = {
   readonly inputs?: Readonly<Record<string, boolean>>;
   readonly events?: readonly string[];
   readonly declaration?: Partial<CustomElementsManifestDeclaration>;
+  readonly formField?: boolean;
 };
 
 /**
@@ -41,7 +42,7 @@ function collect(...fixtures: readonly Fixture[]): ElementWrapper[] {
     declarations: [{ kind: 'class' as const, customElement: true as const, tagName: selector, name: 'Card', ...declaration }],
     exports: []
   }));
-  return collectElementWrappers(analysis, elements, { schemaVersion: '2.1.0', modules });
+  return collectElementWrappers(analysis, elements, { schemaVersion: '2.1.0', modules }, new Set(fixtures.filter(({ formField }) => formField).map(({ selector }) => selector)));
 }
 
 describe('collectElementWrappers()', () => {
@@ -76,6 +77,15 @@ describe('collectElementWrappers()', () => {
       ],
       events: [{ name: 'closed', doc: '@deprecated' }]
     });
+  });
+
+  it('gives a field of a form the attributes the browser reads on it, unless they are its inputs', () => {
+    const members = [{ kind: 'field' as const, name: 'name' }];
+    const [rating, field, card] = collect({ selector: 'ui-rating', formField: true }, { selector: 'ui-field', formField: true, inputs: { name: false }, declaration: { members } }, { selector: 'ui-card' });
+
+    expect(rating.formAttributes).toEqual(['disabled', 'name', 'form']);
+    expect(field.formAttributes).toEqual(['disabled', 'form']);
+    expect(card).not.toHaveProperty('formAttributes');
   });
 
   it('names each wrapper once, with an identifier', () => {

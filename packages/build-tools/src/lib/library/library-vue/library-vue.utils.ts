@@ -15,10 +15,15 @@ import { discard, start } from '../lifecycle.js';
  * the \`v-model\` binding it (\`v-model\` alone for the one of the forms), and its content is the one of the element, whose
  * slots take the children by their \`slot\` attribute. In a page written by a server the browser has the element before
  * Vue assigns its props: an attribute the server writes makes it wait until the component is mounted. The element is
- * destroyed with the component.
+ * destroyed with the component. A field of a form without an input \`disabled\` takes the attribute only while it is true:
+ * any value of it, \`false\` included, disables the element.
  */
-export function wrapElement(name, tag, inputs, models, events, form) {
+export function wrapElement(name, tag, inputs, models, events, form, disables) {
   const props = { ...inputs };
+  if (disables) {
+    props.disabled = { type: Boolean, default: undefined };
+  }
+
   const emits = [...events];
   for (const input in models) {
     emits.push(models[input], \`update:\${input}\`);
@@ -61,10 +66,15 @@ export function wrapElement(name, tag, inputs, models, events, form) {
       return () => {
         if (typeof customElements === 'undefined') {
           // The HTML of a server holds no property: Vue 3.4 would write each one as an attribute
-          return h(tag, { '${WRAPPED_ATTRIBUTE}': '' }, slots.default?.());
+          return h(tag, { '${WRAPPED_ATTRIBUTE}': '', ...(disables && props.disabled && { disabled: '' }) }, slots.default?.());
         }
 
         const data = { ...listeners };
+        if (disables) {
+          // The attribute, whatever the element has under that name
+          data['^disabled'] = props.disabled ? '' : null;
+        }
+
         for (const input in inputs) {
           const prop = props[camelize(input)];
           const value = input === form && prop === undefined ? props.modelValue : prop;
@@ -120,11 +130,12 @@ export function createVueComponent(wrapper: ElementWrapper): GeneratedModule {
  * @param wrapper - The element.
  * @returns The JavaScript.
  */
-function writeComponent({ selector, name, inputs, events, form }: ElementWrapper): string {
+function writeComponent({ selector, name, inputs, events, form, formAttributes }: ElementWrapper): string {
   // A boolean keeps the default of the element when it is not given, which Vue would make false
   const props = inputs.map(input => `${toKey(input.name)}: ${toProp(input.boolean, input.required && input !== form)}`);
   const models = inputs.filter(({ change }) => change !== undefined).map(input => `${toKey(input.name)}: ${JSON.stringify(input.change)}`);
-  const values = [toObject(props), toObject(models), `[${events.map(event => JSON.stringify(event.name)).join(', ')}]`, ...(form ? [JSON.stringify(form.name)] : [])];
+  const disables = !!formAttributes?.includes('disabled');
+  const values = [toObject(props), toObject(models), `[${events.map(event => JSON.stringify(event.name)).join(', ')}]`, ...(form ? [JSON.stringify(form.name)] : disables ? ['undefined'] : []), ...(disables ? ['true'] : [])];
   return [
     `import '#xaendar-elements/${selector}';`,
     'import { wrapElement } from \'./runtime.js\';',
@@ -162,7 +173,7 @@ function toObject(entries: readonly string[]): string {
  * @param wrapper - The element.
  * @returns The declarations.
  */
-function writeDeclarations({ className, module, type, name, doc, inputs, events, form }: ElementWrapper): string {
+function writeDeclarations({ className, module, type, name, doc, inputs, events, form, formAttributes = [] }: ElementWrapper): string {
   const lines = new Array<string>();
   for (const input of inputs) {
     const value = `types.InputValue<${type}, ${JSON.stringify(input.name)}>`;
@@ -175,6 +186,11 @@ function writeDeclarations({ className, module, type, name, doc, inputs, events,
   if (form) {
     const value = `types.InputValue<${type}, ${JSON.stringify(form.name)}>`;
     lines.push(`${writeDoc(`The value of \`v-model\`: \`${form.name}\`.`, '  ')}  modelValue?: ${value};`, `  "onUpdate:modelValue"?: (value: ${value}) => void;`);
+  }
+
+  // The name and the form are attributes the component leaves to its element
+  for (const attribute of formAttributes) {
+    lines.push(`  ${attribute}?: ${attribute === 'disabled' ? 'boolean' : 'string'};`);
   }
 
   for (const event of events) {

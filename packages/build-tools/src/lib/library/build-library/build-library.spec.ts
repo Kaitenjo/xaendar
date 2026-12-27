@@ -60,6 +60,10 @@ vi.mock('../library-element-types/library-element-types.utils', () => ({
   writeLibraryElementTypes: vi.fn()
 }));
 
+vi.mock('../library-form-fields/library-form-fields.utils', () => ({
+  collectFormFields: vi.fn(() => new Set(['ui-field']))
+}));
+
 vi.mock('../library-package/library-package.utils', () => ({
   createLibraryManifest: vi.fn(() => ({ schemaVersion: 1 })),
   createLibraryPackageJson: vi.fn(() => ({ name: '@acme/ui' }))
@@ -84,6 +88,7 @@ import { createExternalMatcher, createLibraryBuildConfig } from '../library-buil
 import { createCustomElementsManifest } from '../library-custom-elements/library-custom-elements.utils';
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
+import { collectFormFields } from '../library-form-fields/library-form-fields.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 import { addTokensToElements, addTokensToPackageJson, readLibraryTokens } from '../library-tokens/library-tokens.utils';
 import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers } from '../library-wrappers/library-wrappers.utils';
@@ -252,7 +257,8 @@ describe('buildLibrary()', () => {
     vi.mocked(collectElementWrappers).mockReturnValueOnce([]);
 
     await buildLibrary({ ...options, wrappers: ['vue'] });
-    expect(collectElementWrappers).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, manifest);
+    expect(collectElementWrappers).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, manifest, new Set(['ui-field']));
+    expect(collectFormFields).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, PROGRAM);
     expect(writeLibraryWrappers).toHaveBeenCalledExactlyOnceWith(OUT_DIR, [], ['vue']);
     expect(addWrappersToPackageJson).toHaveBeenCalledExactlyOnceWith(vi.mocked(createLibraryPackageJson).mock.results.at(-1)!.value, [], ['vue']);
     // They load the signals

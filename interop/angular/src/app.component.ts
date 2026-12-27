@@ -1,13 +1,13 @@
 import { Component, computed, signal, viewChild } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { UiCard, UiInput, UiList, UiSwitch, UiUser } from '@acme/ui/angular';
+import { UiCard, UiInput, UiList, UiRating, UiSwitch, UiUser } from '@acme/ui/angular';
 
 /**
  * Uses every kind of binding of the wrappers: inputs, events, `[(value)]`, `ngModel`, `formControl` and the element.
  */
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, ReactiveFormsModule, UiCard, UiInput, UiList, UiSwitch, UiUser],
+  imports: [FormsModule, ReactiveFormsModule, UiCard, UiInput, UiList, UiRating, UiSwitch, UiUser],
   template: `
     <ui-card [heading]="'Hi ' + name()" tone="danger" closable (closed)="closed.set($event.detail)">
       <p>Hello {{ name() }}</p>
@@ -16,6 +16,8 @@ import { UiCard, UiInput, UiList, UiSwitch, UiUser } from '@acme/ui/angular';
     <ui-input id="model" [(value)]="name" (valueChange)="changes.set(changes() + 1)" />
     <ui-input id="form" [(ngModel)]="email" />
     <ui-input id="control" [formControl]="control" />
+    <ui-rating id="rating" [formControl]="rating" name="rating" />
+    <ui-rating id="saving" [disabled]="saving()" />
     <ui-switch [(ngModel)]="on" />
     <ui-list [items]="['a', 'b']" (itemPicked)="picked.set($event.detail)" />
     @if (user(); as user) {
@@ -24,7 +26,7 @@ import { UiCard, UiInput, UiList, UiSwitch, UiUser } from '@acme/ui/angular';
     <pre>{{ state() }}</pre>
     <button id="set" (click)="name.set('Zoe'); email.set('zoe@acme.com')">Set</button>
     <button id="remove" (click)="user.set(null)">Remove</button>
-    <button id="reset" (click)="control.reset(); control.disable()">Reset</button>
+    <button id="reset" (click)="control.reset(); control.disable(); rating.disable(); saving.set(true)">Reset</button>
     <button id="close" (click)="card().nativeElement.close('method')">Close</button>`
 })
 export class AppComponent {
@@ -38,5 +40,7 @@ export class AppComponent {
   protected readonly closed = signal('');
   protected readonly picked = signal('');
   protected readonly control = new FormControl('control');
+  protected readonly rating = new FormControl(3);
+  protected readonly saving = signal(false);
   protected readonly state = computed(() => JSON.stringify({ name: this.name(), email: this.email(), on: this.on(), changes: this.changes(), closed: this.closed(), picked: this.picked() }));
 }

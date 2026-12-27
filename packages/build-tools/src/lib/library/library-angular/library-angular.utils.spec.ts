@@ -1,5 +1,5 @@
 import { transform } from 'esbuild';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ElementWrapperInput } from '../../types/element-wrapper-input.type';
 import type { ElementWrapper } from '../../types/element-wrapper.type';
 import { ANGULAR_RUNTIME, createAngularDirective } from './library-angular.utils';
@@ -96,6 +96,28 @@ describe('createAngularDirective()', () => {
     expect(js).toContain('    onChange(this.nativeElement, "openChange", value => this.openChange.emit(value));');
     expect(js).not.toContain('setDisabledState');
     expect(dts).not.toContain('setDisabledState');
+  });
+
+  it('takes the attributes of a field of a form as inputs, the one disabling it for the forms too', () => {
+    const { js, dts } = createAngularDirective({ ...FIELD, inputs: [VALUE], formAttributes: ['disabled', 'name'] });
+
+    expect(js).toContain('import { onChange, setAttribute } from \'./runtime.js\';');
+    expect(js).toContain('  set disabled(value) {\n    setAttribute(this.nativeElement, \'disabled\', value);\n  }');
+    expect(js).toContain('  setDisabledState(disabled) {\n    this.disabled = disabled;\n  }');
+    expect(js).toContain('inputs: { value: "value", disabled: "disabled", name: "name" }');
+    expect(dts).toContain('  set disabled(value: boolean | \'\' | null | undefined);');
+    expect(dts).toContain('  set name(value: string | null | undefined);');
+    expect(dts).toContain('  setDisabledState(disabled: boolean): void;');
+    expect(dts).toContain('"disabled": { "alias": "disabled"; "required": false; }; "name": { "alias": "name"; "required": false; }; }');
+  });
+
+  it('writes, and removes, an attribute of a field', async () => {
+    const { setAttribute } = await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(ANGULAR_RUNTIME.js)}`) as { setAttribute(element: object, name: string, value: unknown): void };
+    const element = { setAttribute: vi.fn(), removeAttribute: vi.fn() };
+    [true, '', 'rating', false, null, undefined].forEach(value => setAttribute(element, 'disabled', value));
+
+    expect(element.setAttribute.mock.calls).toEqual([['disabled', ''], ['disabled', ''], ['disabled', 'rating']]);
+    expect(element.removeAttribute).toHaveBeenCalledTimes(3);
   });
 
   it('starts the element once its inputs are written, one a form gives the value to once the form did', () => {

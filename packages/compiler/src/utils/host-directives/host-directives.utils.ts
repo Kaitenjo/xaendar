@@ -160,7 +160,7 @@ export function checkHostDirectives(sources: readonly HostDirectiveSource[], com
  * @returns The host directives, `undefined` when the decorator declares none as an array literal, or its options are not
  *   an object literal.
  */
-function readHostDirectives(decorator: WebComponentDecorator): HostDirectiveDeclaration[] | undefined {
+export function readHostDirectives(decorator: WebComponentDecorator): HostDirectiveDeclaration[] | undefined {
   const argument = decorator.expression.arguments[0];
   const options = argument && unwrapOption(argument);
   const list = options && isObjectLiteralExpression(options) ? getOptionExpression(options, 'hostDirectives') : undefined;

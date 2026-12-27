@@ -3,7 +3,8 @@
 A library of components built by Xaendar and used from the other frameworks, as an application installs it. CI runs it.
 
 - `library`: a workspace with one library, `@acme/ui`, built with its wrappers (`wrappers` in `xaendar.json`): a component
-  with a required input, slots, an event and a method, one whose first render needs its inputs, two with a model a form binds, a generic one.
+  with a required input, slots, an event and a method, one whose first render needs its inputs, two with a model a form
+  binds, a field of a form disabled by its attribute, a generic one.
 - `angular`, `vue`: an application each, using every kind of binding of the wrappers. `errors.component.ts`, `Errors.vue`
   and `Tags.vue` hold what the compiler of the framework has to refuse.
 - `verify.mjs` builds the library with the packages of `dist/@xaendar`, installs each application from its lockfile, and
