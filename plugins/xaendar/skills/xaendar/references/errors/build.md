@@ -229,6 +229,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** One package of Xaendar was updated alone, by hand or by Dependabot or Renovate.
 - **Fix:** npx @xaendar/cli@latest update sets them all to the same version; group @xaendar/* in Dependabot and Renovate.
 
+### `@xaendar/core/signals, which <path> imports, does not exist: import signal, computed, effect and the other functions and types of the signals from @xaendar/reactivity (npm install @xaendar/reactivity), and the types of the inputs, models and queries (InputSignal, ModelSignal, QuerySignal) from @xaendar/core`
+
+- **Cause:** The file was written for a version of Xaendar whose signals were in @xaendar/core.
+- **Fix:** Add @xaendar/reactivity and import the signals from it; InputSignal, ModelSignal and QuerySignal from @xaendar/core.
+
 ### `Error: The manifest of @acme/ui 1.0.0 has the format 3, which this version of Xaendar does not read: update the Xaendar packages of the project.`
 
 - **Cause:** A library built by a later version of Xaendar, whose manifest and compiled templates have a format this version does not know.

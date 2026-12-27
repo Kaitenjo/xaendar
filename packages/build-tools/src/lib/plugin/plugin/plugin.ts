@@ -4,6 +4,7 @@ import type { Logger, Plugin } from 'vite';
 import { I18N_EXTENSION_NAME } from '../../costants/i18n-extension-name';
 import { MODULE_FILE_RE, NODE_MODULES_RE } from '../../costants/module-file-regex';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
+import { REMOVED_SIGNALS_MODULE_RE } from '../../costants/signals-module';
 import { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
 import type { XaendarPluginOptions } from '../../types/xaendar-plugin-options.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -17,6 +18,7 @@ import { createConfigureServerHook } from '../configure-server/configure-server'
 import { createGenerateBundleHook } from '../generate-bundle/generate-bundle';
 import { createHotUpdateHook } from '../hot-update/hot-update';
 import { createLoadHook } from '../load/load';
+import { createRemovedSignalsHook } from '../removed-signals/removed-signals';
 import { createResolveIdHook } from '../resolve-id/resolve-id';
 import { createSourceTransformHook } from '../source-transform/source-transform';
 import { createTransformIndexHtmlHook } from '../transform-index-html/transform-index-html';
@@ -142,6 +144,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
   return [
     {
       name: 'xaendar:source',
+      resolveId: { order: 'pre', filter: { id: REMOVED_SIGNALS_MODULE_RE }, handler: createRemovedSignalsHook() },
       // The order of the hook, not of the plugin: Babel, listed before, is a plugin enforced before the others too
       transform: { order: 'pre', filter: { id: { include: MODULE_FILE_RE, exclude: NODE_MODULES_RE } }, handler: createSourceTransformHook(state) }
     },

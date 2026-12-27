@@ -119,7 +119,7 @@ describe('xaendarPlugin()', () => {
   it('runs the compiler extensions in a hook before the ones of any plugin, on the modules of the project only', () => {
     const [source] = xaendarPlugin();
 
-    expect(source).toEqual({ name: 'xaendar:source', transform: { order: 'pre', filter: { id: { include: expect.any(RegExp), exclude: expect.any(RegExp) } }, handler: expect.any(Function) } });
+    expect(source).toEqual({ name: 'xaendar:source', resolveId: { order: 'pre', filter: { id: expect.any(RegExp) }, handler: expect.any(Function) }, transform: { order: 'pre', filter: { id: { include: expect.any(RegExp), exclude: expect.any(RegExp) } }, handler: expect.any(Function) } });
   });
 
   it('builds a Vite plugin wiring the config, configEnvironment, configResolved, resolveId, load, transform, buildEnd, watchChange, hotUpdate and configureServer hooks', () => {

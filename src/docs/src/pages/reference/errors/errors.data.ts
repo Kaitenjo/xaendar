@@ -1084,6 +1084,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'tools/cli'
   },
   {
+    phase: 'Build',
+    message: '@xaendar/core/signals, which <path> imports, does not exist: import signal, computed, effect and the other functions and types of the signals from @xaendar/reactivity (npm install @xaendar/reactivity), and the types of the inputs, models and queries (InputSignal, ModelSignal, QuerySignal) from @xaendar/core',
+    page: 'signals/overview'
+  },
+  {
     phase: 'TypeChecker',
     message: 'Module \'"<path>"\' has no exported member \'Callout\'.',
     page: 'templates/imports'

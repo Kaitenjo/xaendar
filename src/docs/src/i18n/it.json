@@ -7812,6 +7812,10 @@
       "cause": "Un pacchetto di Xaendar è stato aggiornato da solo, a mano o da Dependabot o Renovate: il codice del compilatore chiama funzioni degli altri che esistono solo nella sua versione, e la pagina resterebbe bianca.",
       "fix": "Aggiornali tutti insieme: npx @xaendar/cli@latest update. In Dependabot e Renovate metti @xaendar/* in un solo gruppo."
     },
+    "@xaendar/core/signals, which <path> imports, does not exist: import signal, computed, effect and the other functions and types of the signals from @xaendar/reactivity (npm install @xaendar/reactivity), and the types of the inputs, models and queries (InputSignal, ModelSignal, QuerySignal) from @xaendar/core": {
+      "cause": "Il file è scritto per una versione di Xaendar i cui signal stavano in @xaendar/core: ora hanno un pacchetto loro.",
+      "fix": "Aggiungi @xaendar/reactivity alle dipendenze e cambia l'import, lasciando a @xaendar/core i tipi di input, model e query."
+    },
     "<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)": {
       "cause": "Un avviso in sviluppo: una seconda classe dichiara un selettore che un'altra classe definisce già, come fanno due versioni di una libreria. Non viene definita globalmente.",
       "fix": "Usala tramite uno scope creato con createScope, scrivendo il nome dello scope prima del suo tag nei template."
