@@ -54,7 +54,7 @@ describe('pwa', () => {
     const { worker, read, printed } = await run(project());
     const { files, version, ...config } = worker();
     expect(Object.keys(files).map(url => url.replace(/-[\w-]{8}\./, '-#.'))).toEqual(['assets/index-#.js', 'assets/lazy-#.js', 'icon.svg', 'images/a.png', './', 'manifest.webmanifest']);
-    expect(config).toEqual({ assets: 'assets/', pages: 'shell', serverPaths: [] });
+    expect(config).toEqual({ assets: ['assets/'], pages: 'shell', serverPaths: [] });
     expect(version).toMatch(/^[\w+/]{12}$/);
     expect(read(Object.keys(files)[0])).toContain('/service-worker.js');
     expect(read('index.html')).toContain('<link rel="manifest" href="/manifest.webmanifest">');
@@ -78,7 +78,7 @@ describe('pwa', () => {
     const root = project({ 'mine.ts': 'const text: string = "mine"; self.addEventListener("sync", () => console.log(text));', 'public/big.png': 'x'.repeat(2_100_000) });
     const { worker, read, printed } = await run(root, { exclude: ['images/**'], serverPaths: ['auth/**'], worker: 'mine.ts' }, { base: '/app/', build: { assetsDir: '' } });
     const { files, assets, serverPaths } = worker();
-    expect([assets, serverPaths]).toEqual([undefined, ['^auth(?:/.*)?$']]);
+    expect([assets, serverPaths]).toEqual([[''], ['^auth(?:/.*)?$']]);
     expect(Object.keys(files)).not.toContain('images/a.png');
     expect(read('index.html')).toContain('href="/app/manifest.webmanifest"');
     expect(read(Object.keys(files).find(url => url.startsWith('index-'))!)).toContain('/app/service-worker.js');
@@ -92,6 +92,12 @@ describe('pwa', () => {
       const { worker, read } = await run(root, undefined, { base });
       expect(read(Object.keys(worker().files).find(path => path.startsWith('assets/index-'))!)).toMatch(new RegExp(`["'\`]${url.replaceAll('.', '\\.')}service-worker\\.js`));
     }
+  });
+
+  it('tells the folders the files of the build are in, whatever their names', async () => {
+    const output = { entryFileNames: 'js/[name]-[hash].js', chunkFileNames: 'js/lazy parts/[name]-[hash].js' };
+    const { worker } = await run(project(), undefined, { build: { rolldownOptions: { output } } });
+    expect(worker().assets).toEqual(['js/', 'js/lazy%20parts/']);
   });
 
   it('stores no page of the server but the offline one', async () => {

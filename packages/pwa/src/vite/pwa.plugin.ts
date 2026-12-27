@@ -4,9 +4,9 @@ import { build, type HtmlTagDescriptor, type Plugin, type ResolvedConfig, type R
 import type { AppManifest } from '../types/app-manifest.type';
 import type { PwaOptions } from '../types/pwa-options.type';
 import type { WorkerConfig } from '../types/worker-config.type';
-import { hash, listBuildFiles } from '../utils/build-files/build-files.utils';
+import { hash, listBuildFiles, listFolders } from '../utils/build-files/build-files.utils';
 import { checkManifest } from '../utils/manifest-check/manifest-check.utils';
-import { encodePath, patternToRegExp } from '../utils/path-pattern/path-pattern.utils';
+import { patternToRegExp } from '../utils/path-pattern/path-pattern.utils';
 import { findWorkerModule } from '../utils/worker-module/worker-module.utils';
 
 /**
@@ -152,8 +152,8 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
       // Once the other plugins wrote their files
       order: 'post',
       sequential: true,
-      async handler() {
-        const { consumer, build: { outDir, assetsDir, lib } } = this.environment.config;
+      async handler(_, bundle) {
+        const { consumer, build: { outDir, lib } } = this.environment.config;
         if (consumer !== 'client' || lib) {
           return;
         }
@@ -189,7 +189,7 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
         const code = await bundleWorker(findProjectWorker());
         const content: Omit<WorkerConfig, 'version'> = {
           files: Object.fromEntries(files.map(({ url, hash }) => [url, hash])),
-          assets: assetsDir ? `${encodePath(assetsDir)}/` : undefined,
+          assets: listFolders(files.filter(({ path }) => path in bundle && !path.endsWith('.html'))),
           pages: shell ? 'shell' : 'network',
           offline: offline && files.find(({ path }) => path === offline)!.url,
           serverPaths: serverPaths.map(patternToRegExp)

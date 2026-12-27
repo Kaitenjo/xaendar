@@ -34,7 +34,7 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
   const name = `${prefix}${version}`;
   const listUrl = new URL(LIST, base).href;
   const files = new Map(Object.entries(hashes).map(([url, hash]) => [new URL(url, base).href, hash]));
-  const assetsUrl = assets && new URL(assets, base).href;
+  const folders = assets.map(folder => new URL(folder, base).href);
   const offlineUrl = offline && new URL(offline, base).href;
   const patterns = serverPaths.map(pattern => new RegExp(pattern));
 
@@ -84,6 +84,20 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
     const languages = scope.navigator.languages.flatMap(language => [language, language.split('-')[0]]).map(language => new URL(`${language}/`, base).href);
     return languages.find(url => files.has(url)) ?? folders[0];
   };
+
+  /**
+   * Tells whether a request may be for a file of the version before this one, which only its cache would tell, too late to leave the
+   * request to the browser.
+   *
+   * @param url - The URL asked for.
+   * @param destination - What the file is for, empty for a `fetch()` of the application.
+   * @returns Whether it is a script or a stylesheet, or the file is in a folder of the ones of the build.
+   */
+  const isBuilt = (url: string, destination: string): boolean => url.startsWith(base)
+    // The version before may have written its modules in folders this one does not have
+    && (/^(?:script|style)$/.test(destination) || folders.some(folder => url.startsWith(folder)
+      // The root holds the pages and the paths of an API too
+      && (folder !== base || (destination !== '' && url.lastIndexOf('/') < base.length))));
 
   /**
    * Stores the files of this version: the ones the version before it has are copied, the others downloaded.
@@ -181,7 +195,7 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
 
     if (files.has(url)) {
       event.respondWith((async () => await read(url) ?? scope.fetch(request))());
-    } else if (assetsUrl && url.startsWith(assetsUrl)) {
+    } else if (isBuilt(url, request.destination)) {
       event.respondWith((async () => {
         const previous = (await listOthers()).at(-1);
         return await (previous === undefined ? undefined : (await caches.open(previous)).match(url, MATCH)) ?? scope.fetch(request);

@@ -37,7 +37,7 @@ class FakeCaches {
 type Started = {
   scope: WorkerScope;
   send: (type: 'install' | 'activate') => Promise<unknown>;
-  ask: (url: string, init?: { method?: string, mode?: string, headers?: Record<string, string>, preload?: Response }) => Promise<Response> | undefined;
+  ask: (url: string, init?: { method?: string, mode?: string, destination?: string, headers?: Record<string, string>, preload?: Response }) => Promise<Response> | undefined;
   message: (data: unknown) => unknown[];
 };
 
@@ -93,10 +93,10 @@ function start(run: (scope: WorkerScope) => void, folder = '/', hasPreload = tru
       listeners.get(type)!({ waitUntil: (promise: Promise<unknown>) => done = promise } as never);
       return done;
     },
-    ask(url, { method = 'GET', mode = 'cors', headers = {}, preload: preloaded } = {}) {
+    ask(url, { method = 'GET', mode = 'cors', destination = '', headers = {}, preload: preloaded } = {}) {
       let answer: Promise<Response> | undefined;
       listeners.get('fetch')!({
-        request: { url: `${ORIGIN}${url}`, method, mode, headers: new Headers(headers) },
+        request: { url: `${ORIGIN}${url}`, method, mode, destination, headers: new Headers(headers) },
         preloadResponse: preloaded && Promise.resolve(preloaded),
         respondWith: (response: Promise<Response>) => answer = response
       } as never);
@@ -111,7 +111,7 @@ function start(run: (scope: WorkerScope) => void, folder = '/', hasPreload = tru
 }
 
 const config = (version: string, { files = ['./', 'assets/main.js', 'logo.svg'], ...options }: Options = {}, folder = '/'): WorkerConfig => ({
-  version, files: Object.fromEntries(files.map(url => [url, hash(built[new URL(url, `${ORIGIN}${folder}`).pathname])])), assets: 'assets/', pages: 'shell', serverPaths: [], ...options
+  version, files: Object.fromEntries(files.map(url => [url, hash(built[new URL(url, `${ORIGIN}${folder}`).pathname])])), assets: ['assets/'], pages: 'shell', serverPaths: [], ...options
 });
 
 /** Installs and activates a version, with the files of the build. */
@@ -214,6 +214,34 @@ describe('runServiceWorker', () => {
     expect(await caches.keys()).toEqual(['pwa|/|2', 'pwa|/|3']);
   });
 
+  it('keeps the files of the previous version beside the pages, leaving the requests of the application to the browser', async () => {
+    publish('/app/', 'page', 'text/html');
+    publish('/app/lazy-1.js', 'lazy');
+    await release('1', { files: ['./', 'lazy-1.js'], assets: ['', 'js/'] }, '/app/');
+    delete server['/app/lazy-1.js'];
+    const worker = await release('2', { files: ['./'], assets: ['', 'js/'] }, '/app/');
+    expect(await read(worker.ask('/app/lazy-1.js', { destination: 'script' }))).toBe('lazy');
+    expect(worker.ask('/app/orders')).toBeUndefined();
+    expect(worker.ask('/app/photos/3.png', { destination: 'image' })).toBeUndefined();
+    expect(worker.ask('/other.js', { destination: 'script' })).toBeUndefined();
+    server['/app/js/3.json'] = text('data');
+    expect(await read(worker.ask('/app/js/3.json'))).toBe('data');
+  });
+
+  it('keeps the modules of the previous version in a folder this one does not have', async () => {
+    for (const path of ['/orders/list-1.js', '/orders/list-1.css', '/orders/list-1.png']) {
+      publish(path, 'old');
+    }
+
+    await release('1', { files: ['./', 'orders/list-1.js', 'orders/list-1.css', 'orders/list-1.png'], assets: ['orders/'] });
+    const worker = await release('2', { files: ['./'], assets: [] });
+    server = {};
+    expect(await read(worker.ask('/orders/list-1.js', { destination: 'script' }))).toBe('old');
+    expect(await read(worker.ask('/orders/list-1.css', { destination: 'style' }))).toBe('old');
+    expect(worker.ask('/orders/list-1.png', { destination: 'image' })).toBeUndefined();
+    expect(worker.ask('/orders/3')).toBeUndefined();
+  });
+
   it('downloads a file unchanged which the browser removed', async () => {
     await release('1');
     caches.stores.get('pwa|/|1')!.delete(`${ORIGIN}/logo.svg`);
@@ -261,7 +289,7 @@ describe('runServiceWorker', () => {
   });
 
   it('answers the pages of the server, then the offline page without the network', async () => {
-    const worker = await release('1', { pages: 'network', files: ['offline.html'], offline: 'offline.html', assets: undefined });
+    const worker = await release('1', { pages: 'network', files: ['offline.html'], offline: 'offline.html', assets: [] });
     server['/orders'] = text('orders', 'text/html');
     expect(preload).toEqual(['enable']);
     expect(await read(worker.ask('/orders', { mode: 'navigate' }))).toBe('orders');

@@ -21,6 +21,16 @@ export function hash(content: string | Buffer): string {
 }
 
 /**
+ * Lists the folders some files are in.
+ *
+ * @param files - The files.
+ * @returns The URL of each folder, relative to the root of the build and ending with `/`, empty for the root itself.
+ */
+export function listFolders(files: readonly BuildFile[]): string[] {
+  return Array.from(new Set(files.map(({ url }) => url.slice(0, url.lastIndexOf('/') + 1))));
+}
+
+/**
  * Lists the files of a build the service worker stores.
  *
  * @param dir - The folder of the build.

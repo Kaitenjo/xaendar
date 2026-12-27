@@ -12,10 +12,12 @@ export type WorkerConfig = {
    */
   readonly files: Readonly<Record<string, string>>;
   /**
-   * The folder of the files whose names change with their content, `assets/`: the ones of the previous version stay there for
-   * the pages opened with it. `undefined` when the build has none of its own.
+   * The folders of the files the bundler wrote, whose names change with their content, `assets/` by default: the ones of the
+   * previous version are looked for there, for the pages opened with it, scripts and stylesheets anywhere. An empty one is the root of the
+   * application, of which only the files the browser loads by itself (an image, a font) are, never what the application asks for with
+   * `fetch()`.
    */
-  readonly assets?: string;
+  readonly assets: readonly string[];
   /**
    * What a page is: the `index.html` of the build, whichever its URL (`shell`), or what the server answers (`network`).
    */
