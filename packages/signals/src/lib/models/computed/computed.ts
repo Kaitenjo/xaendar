@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { addToSmallSet, deleteFromSmallSet, emptySmallSet, findInSmallSet, forEachInSmallSet, smallSetHas, smallSetSize, smallSetToArray, type SmallSet } from '@xaendar/common';
-import { ARMED, CHANGED_WHILE_COMPUTING, CHECKED, CHECKING, CLEAN, COMPUTING, DIRTY, EVALUATED, FAILED, ONE_READ, READ_SHIFT, SAME_SOURCES, STATE_BITS } from '../../costants/computed-flags.constant';
+import { ARMED, CHANGED_WHILE_COMPUTING, CHECKED, CHECKING, CLEAN, COMPUTING, DIRTY, EVALUATED, FAILED, INCOMPLETE, ONE_READ, READ_SHIFT, SAME_SOURCES, STATE_BITS } from '../../costants/computed-flags.constant';
 import { ComparedCallback } from '../../types/compared-callback.type';
 import { ComputedState } from '../../types/computed-state.type';
 import { SignalOptions } from '../../types/signal-options.type';
@@ -44,7 +44,7 @@ export class Computed<T = any> {
   /**
    * The state of this Signal in the first two bits ({@link STATE_BITS}), then what its evaluations and the changes of its
    * sources left ({@link EVALUATED}, {@link FAILED}, {@link ARMED}, {@link CHANGED_WHILE_COMPUTING}, {@link CHECKING},
-   * {@link SAME_SOURCES}).
+   * {@link INCOMPLETE}, {@link SAME_SOURCES}).
    *
    * - `~dirty~`     — value is known to be stale or has never been evaluated.
    * - `~checked~`   — an indirect source changed; may or may not be stale.
@@ -216,6 +216,7 @@ export class Computed<T = any> {
     }
 
     if ((this.#flags & STATE_BITS) === COMPUTING) {
+      Computed.#markIncomplete();
       throw new Error('Circular dependency detected while computing a Computed signal');
     }
 
@@ -231,10 +232,23 @@ export class Computed<T = any> {
     GLOBAL_STATE.computing?.addSource(this, PRIVATE);
 
     if (this.#flags & FAILED) {
+      if (this.#flags & INCOMPLETE) {
+        Computed.#markIncomplete();
+      }
+
       throw this.#outcome;
     }
 
     return this.#outcome as T;
+  }
+
+  /**
+   * Tells the Computed computing, if any, that its sources miss a signal it read (see {@link INCOMPLETE}).
+   */
+  static #markIncomplete(): void {
+    if (GLOBAL_STATE.computing) {
+      GLOBAL_STATE.computing.#flags |= INCOMPLETE;
+    }
   }
 
   /**
@@ -248,14 +262,15 @@ export class Computed<T = any> {
         Without sinks it is not told about the changes of its sources, so it looks at them once a State changed since
         its last evaluation (the global version is another), in the order it read them, and is evaluated again when one
         changed: it becomes ~dirty~ first, which has no sinks to notify, so that it enters ~computing~ and a read of
-        itself is a cycle. One that threw is evaluated again at any change: a source it was reading then may be missing
-        from its sources, as the one closing a cycle. One left ~checked~ by its last sink looks at them too, unless its own
-        evaluation made it so (no State changed since), when they do not tell. Evaluated at every read, a Computed read
-        through several others (diamonds) ran once per path, exponentially, at the first read of a graph
+        itself is a cycle. One in a cycle, or stopped by a stack overflow, is evaluated again at any change: a source may
+        be missing from its sources. One that threw anything else is not: its error is kept as a value is. One left
+        ~checked~ by its last sink looks at them too, unless its own evaluation made it so (no State changed since), when
+        they do not tell. Evaluated at every read, a Computed read through several others (diamonds) ran once per path,
+        exponentially, at the first read of a graph
       */
       const { version } = GLOBAL_STATE;
       const state = computed.#flags & STATE_BITS;
-      if (computed.#version === version ? state !== CLEAN : state === DIRTY || computed.#flags & FAILED || findInSmallSet(computed.#sources, Computed.#hasChanged, computed)) {
+      if (computed.#version === version ? state !== CLEAN : state === DIRTY || computed.#flags & INCOMPLETE || findInSmallSet(computed.#sources, Computed.#hasChanged, computed)) {
         computed.setState(DIRTY, PRIVATE);
         Computed.#computeValue(computed);
       } else {
@@ -495,7 +510,7 @@ export class Computed<T = any> {
    * @param computed - The Computed.
    */
   static #settleMissed(computed: Computed): void {
-    if (computed.#flags & FAILED || computed.#version === GLOBAL_STATE.version || findInSmallSet(computed.#sources, Computed.#changedMeanwhile, computed)) {
+    if (computed.#flags & INCOMPLETE || computed.#version === GLOBAL_STATE.version || findInSmallSet(computed.#sources, Computed.#changedMeanwhile, computed)) {
       return;
     }
 
@@ -563,7 +578,7 @@ export class Computed<T = any> {
    */
   static #computeValue(computed: Computed): void {
     // Evaluated, it is no longer stale: a change reaching it is told as usual
-    computed.#flags &= ~ARMED;
+    computed.#flags &= ~(ARMED | INCOMPLETE);
     /*
       The sources are collected again, without unlinking the previous ones first: a source read by both evaluations
       keeps this Signal as a sink, so it is not unwatched and watched again at every evaluation. Nearly always they are
@@ -603,6 +618,11 @@ export class Computed<T = any> {
       }
       thrown = true;
       outcome = err;
+      // A stack overflow (an `InternalError` in Firefox) may have come before the source being read was recorded: told by
+      // the type alone, as any call would overflow again here, another `RangeError` only running the callback more often
+      if (err instanceof RangeError || (err as Error | undefined)?.name === 'InternalError') {
+        computed.#flags |= INCOMPLETE;
+      }
     } finally {
       GLOBAL_STATE.computing = interrupted;
     }

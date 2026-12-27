@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["signals"],
+  "en": "A computed that threw keeps its error until a signal it read changes, also while nothing watches it. Any signal of the page changing was enough before to run its function again.",
+  "it": "Un computed che ha lanciato un errore lo mantiene finché non cambia un signal che ha letto, anche quando nessuno lo osserva. Prima bastava il cambio di un signal qualsiasi della pagina per eseguire di nuovo la sua funzione."
+}

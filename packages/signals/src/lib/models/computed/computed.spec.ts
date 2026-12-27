@@ -169,6 +169,76 @@ describe('Computed', () => {
       expect(cb).toHaveBeenCalledOnce();
     });
 
+    it('keeps the error cached without sinks while its sources do not change, for the ones reading it too', () => {
+      const fails = new State(true);
+      const other = new State(1);
+      const cb = vi.fn(() => {
+        if (fails.get()) {
+          throw new Error('boom');
+        }
+
+        return 1;
+      });
+      const inner = new Computed(cb);
+      const outer = new Computed(() => inner.get() + 1);
+      expect(() => outer.get()).toThrow('boom');
+
+      other.set(2);
+      expect(() => outer.get()).toThrow('boom');
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(outer);
+      other.set(3);
+      expect(() => outer.get()).toThrow('boom');
+      expect(cb).toHaveBeenCalledOnce();
+
+      watcher.unwatch(outer);
+      fails.set(false);
+      expect(outer.get()).toBe(2);
+    });
+
+    it('evaluates again without sinks a chain that overflowed the stack, read from its start once a State changed', () => {
+      const state = new State(0);
+      const chain = new Array<State<number> | Computed<number>>(state);
+      for (let i = 0; i < 20000; i++) {
+        const previous = chain[i];
+        chain.push(new Computed(() => previous.get() + 1));
+      }
+      expect(() => chain[20000].get()).toThrow(RangeError);
+
+      state.set(1);
+      expect(chain.map(signal => signal.get())[20000]).toBe(20001);
+    });
+
+    it('evaluates again without sinks, at any change, one stopped by the error of a stack overflow of any engine', () => {
+      const errors = [new RangeError('Maximum call stack size exceeded'), Object.assign(new Error('too much recursion'), { name: 'InternalError' })];
+      let overflows = true;
+      const computeds = errors.map(error => new Computed(() => {
+        if (overflows) {
+          throw error;
+        }
+
+        return 1;
+      }));
+      computeds.forEach((computed, i) => expect(() => computed.get()).toThrow(errors[i]));
+
+      overflows = false;
+      new State(0).set(1);
+      expect(computeds.map(computed => computed.get())).toEqual([1, 1]);
+    });
+
+    it('evaluates again without sinks the ones of a cycle that is over, each read alone', () => {
+      const cyclic = new State(true);
+      const first: Computed<number> = new Computed(() => cyclic.get() ? second.get() : 1);
+      const second: Computed<number> = new Computed(() => first.get() + 1);
+      const reader = new Computed(() => second.get() + 1);
+      expect(() => first.get()).toThrow('Circular dependency');
+      expect(() => reader.get()).toThrow('Circular dependency');
+
+      cyclic.set(false);
+      expect(reader.get()).toBe(3);
+      expect(first.get()).toBe(1);
+    });
+
     it('tracks State sources automatically', () => {
       const state = new State(10);
       const computed = new Computed(() => state.get() * 2);
@@ -1213,9 +1283,8 @@ describe('Computed', () => {
     it('tells its Watcher the next change when a stale source left it checked as it became live', () => {
       const other = new State(0);
       const price = new State(1);
-      const rate = new Computed<number>(() => {
-        throw new Error('offline');
-      });
+      // In a cycle, it is stale at any change without sinks
+      const rate: Computed<number> = new Computed(() => rate.get() * 2);
       const total = new Computed(() => price.get() * 10);
       const label = new Computed(() => {
         const value = total.get();
@@ -1227,7 +1296,7 @@ describe('Computed', () => {
       });
       const page = new Watcher(() => undefined);
       page.watch(rate);
-      expect(() => rate.get()).toThrow('offline');
+      expect(() => rate.get()).toThrow('Circular dependency');
       other.set(1);
       label.get();
       page.unwatch(rate);

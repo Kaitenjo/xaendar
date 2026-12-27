@@ -37,7 +37,7 @@
       },
       "errors": {
         "title": "Gli errori restano in cache",
-        "body": "<p>Quando la funzione lancia un errore, l’errore viene memorizzato come un valore: ogni lettura lo rilancia. Finché il signal derivato è osservato, la funzione non viene eseguita di nuovo finché una dipendenza non cambia, e la prossima valutazione andata a buon fine cancella l’errore.</p>"
+        "body": "<p>Quando la funzione lancia un errore, l’errore viene memorizzato come un valore: ogni lettura lo rilancia. La funzione non viene eseguita di nuovo finché una dipendenza non cambia, e la prossima valutazione andata a buon fine cancella l’errore.</p>"
       }
     }
   },
@@ -256,7 +256,7 @@
     "summary": "Il tipo dei signal in sola lettura creati da <code>computed()</code>: una funzione che restituisce il valore derivato, con <code>get</code>.",
     "description": "<p>Un <code>Computed&lt;Value&gt;</code> è ciò che restituisce <a href=\"/it/reference/api/reactivity/computed\"><code>computed()</code></a>. Chiamarlo, come in <code>total()</code>, restituisce il valore derivato, valutandolo quando serve, e lo registra come dipendenza del signal derivato, dell’effetto o del binding del template in esecuzione. Non ha <code>set</code> né <code>update</code>.</p><p>A runtime è una funzione con <code>get</code>, legato a un <a href=\"/it/reference/api/signals/Signal.Computed\"><code>Signal.Computed</code></a> interno; la funzione stessa non è un’istanza di <code>Signal.Computed</code>, e il tipo non la fa passare per tale: i watcher e l’introspezione di <a href=\"/it/reference/api/signals/Signal.subtle\"><code>Signal.subtle</code></a> non la accettano.</p><p>Usa il tipo per annotare membri ed export che contengono un signal derivato creato altrove: come con <a href=\"/it/reference/api/reactivity/Signal\"><code>Signal</code></a>, il compilatore dei template riconosce allora il membro, e i binding degli attributi che lo leggono sono reattivi.</p>",
     "members": {
-      "get": "<p>Restituisce il valore, come chiamare il signal derivato. Prima valuta la funzione quando il valore in cache è vecchio, o sempre quando niente osserva il signal derivato, e lancia l’errore dell’ultima valutazione, se ne ha lanciato uno. Lancia un errore anche in caso di dipendenza circolare, e mentre i signal sono congelati.</p>"
+      "get": "<p>Restituisce il valore, come chiamare il signal derivato. Prima valuta la funzione quando il valore in cache è vecchio, e lancia l’errore dell’ultima valutazione, se ne ha lanciato uno. Lancia un errore anche in caso di dipendenza circolare, e mentre i signal sono congelati.</p>"
     },
     "usage": {
       "readOnlyViews": {
