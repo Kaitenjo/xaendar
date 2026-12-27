@@ -1502,6 +1502,71 @@ describe('provideInitializer', () => {
       expect(log).toEqual(['connected']);
     });
 
+    it('disposes of what the providers of an element removed while it waits created, not of the ones of an element moved', async () => {
+      const log = new Array<string>();
+      let created = 0;
+      class Connection {
+        public readonly id = ++created;
+
+        public [Symbol.dispose](): void {
+          log.push(`closed ${this.id}`);
+        }
+      }
+      const loaded = deferred();
+      const Element = defineLogged(log, [Connection, provideInitializer(() => {
+        log.push(`opened ${inject(Connection).id}`);
+        return loaded.promise;
+      })]);
+      const element = new Element();
+      document.body.append(element);
+      const page = document.createElement('div');
+      document.body.append(page);
+      page.append(element);
+      await flush();
+      expect(log).toEqual(['opened 1']);
+      element.remove();
+      expect(log).toEqual(['opened 1']);
+      await flush();
+      expect(log).toEqual(['opened 1', 'closed 1']);
+      // Inserted again, it starts again
+      page.append(element);
+      loaded.resolve();
+      await flush();
+      expect(log).toEqual(['opened 1', 'closed 1', 'opened 2', 'connected']);
+      // Connected, its class disposes of them
+      element.remove();
+      await flush();
+      expect(log).toEqual(['opened 1', 'closed 1', 'opened 2', 'connected', 'disconnected']);
+    });
+
+    it('disposes of the values of an element removed after an initializer failed, which starts again if inserted again', async () => {
+      const log = new Array<string>();
+      class Connection {
+        public [Symbol.dispose](): void {
+          log.push('closed');
+        }
+      }
+      let offline = true;
+      const Element = defineLogged(log, [Connection, provideInitializer(async () => {
+        inject(Connection);
+        if (offline) {
+          throw new Error('offline');
+        }
+      })]);
+      const element = new Element();
+      const reasons = await unhandled(async () => {
+        document.body.append(element);
+      });
+      expect(reasons).toEqual([new Error('offline')]);
+      element.remove();
+      await flush();
+      expect(log).toEqual(['closed']);
+      offline = false;
+      document.body.append(element);
+      await flush();
+      expect(log).toEqual(['closed', 'connected']);
+    });
+
     it('waits for the injectors above an element without initializers of its own', async () => {
       const loaded = deferred();
       const log = new Array<string>();

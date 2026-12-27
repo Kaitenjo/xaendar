@@ -657,8 +657,9 @@ export function provideRootInitializer(initializer: (owner: Node) => unknown): I
  * initializers (see {@link provideInitializer}), wherever it is in the list, and the ones of the injectors above them,
  * the root included. The `connectedCallback` of an element runs then, and for a Xaendar component its `onInit` and its
  * render; on the server the component is rendered then. An element never connects when one failed; removed meanwhile, it
- * is neither connected nor disconnected. The elements of its subclasses wait too: a subclass declaring its own
- * connection callbacks passes through `@Provide` as well, `@Provide([])` at least.
+ * is neither connected nor disconnected, and what its providers created is disposed of (see {@link disposeProviders}):
+ * inserted again, it starts again. The elements of its subclasses wait too: a subclass declaring its own connection
+ * callbacks passes through `@Provide` as well, `@Provide([])` at least.
  *
  * @returns What the list of the class holds.
  *
@@ -727,7 +728,8 @@ export function resetRoot(): void {
  * created.
  *
  * A Xaendar component calls it in its `onDestroy`; any other element when it knows it will not be used again, since
- * an element disconnected may be moved and connected again. The injector out of the DOM given to a node (see
+ * an element disconnected may be moved and connected again. An element removed while it waits for its initializers (see
+ * {@link waitForInitializers}), whose class is told nothing, calls it by itself. The injector out of the DOM given to a node (see
  * {@link provideOn}) is not the node's: disposing of the node leaves it as it is. Given an injector out of the DOM, it
  * disposes of its values only, the nodes it is given to keeping it: `[Symbol.dispose]()` of the injector unlinks them
  * too.
@@ -1321,7 +1323,8 @@ function startOnConnection(target: CustomElementConstructor): void {
  *
  * An element of a class waiting calls the `connectedCallback` of its class once they are over (see {@link readiness}),
  * never when they failed, and only while it stays connected: its `disconnectedCallback` does not call the one of its
- * class while the connection is held (see {@link DEFERRED}), so that a component never connected is not destroyed.
+ * class while the connection is held (see {@link DEFERRED}), so that a component never connected is not destroyed. No
+ * callback of the class runs then, so what its providers created is disposed of here, unless the element is only moved.
  *
  * @param target - The class.
  * @param initializers - Its initializers, the ones of its parent classes included.
@@ -1351,12 +1354,18 @@ function holdConnection(target: CustomElementConstructor, initializers: readonly
     });
   });
   wrapCallback(target, 'disconnectedCallback', (element, forward) => {
-    if (element[DEFERRED]) {
-      element[DEFERRED] = undefined;
+    if (!element[DEFERRED]) {
+      forward(element);
       return;
     }
 
-    forward(element);
+    element[DEFERRED] = undefined;
+    // An element moved is connected again at once: it goes on waiting, with the values it has
+    queueMicrotask(() => {
+      if (!element.isConnected) {
+        disposeProviders(element as Node);
+      }
+    });
   });
   if (DEV_MODE) {
     HOLDING_CALLBACKS.add(prototype.connectedCallback as object);
