@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkerConfig } from '../types/worker-config.type';
 import type { WorkerScope } from '../types/worker-scope.type';
 import { hash } from '../utils/build-files/build-files.utils';
+import { patternToRegExp } from '../utils/path-pattern/path-pattern.utils';
 import { removeServiceWorker, runServiceWorker } from './index';
 
 const ORIGIN = 'https://site.test';
@@ -153,6 +154,26 @@ describe('runServiceWorker', () => {
     expect(await read(worker.ask('/orders/3?tab=1', { mode: 'navigate' }))).toBe('page');
     expect(await read(worker.ask('/logo.svg', { mode: 'navigate' }))).toBe('logo');
     expect(await read(worker.ask('/assets/main.js'))).toBe('main');
+  });
+
+  it('finds a file whose name the browser encodes less than the build', async () => {
+    const files = ['photo%5B1%5D.png', 'a%7Cb%5Ec.png', 'notes%5B1%5D.html'];
+    files.forEach(url => publish(`/app%5B2%5D/${url}`, url));
+    const built = config('1', { files, serverPaths: [patternToRegExp('files[1]/*')] }, '/app%5B2%5D/');
+    const worker = start(scope => runServiceWorker(scope, built), '/app[2]/');
+    await worker.send('install');
+    server = {};
+    for (const url of ['/app[2]/photo[1].png', '/app[2]/photo%5B1%5D.png', '/app%5B2%5D/photo[1].png']) {
+      expect(await read(worker.ask(url))).toBe('photo%5B1%5D.png');
+    }
+
+    expect(await read(worker.ask('/app[2]/a|b%5Ec.png'))).toBe('a%7Cb%5Ec.png');
+    expect(await read(worker.ask('/app[2]/a|b^c.png'))).toBe('a%7Cb%5Ec.png');
+    expect(await read(worker.ask('/app[2]/notes[1]', { mode: 'navigate' }))).toBe('notes%5B1%5D.html');
+    expect(worker.message({ type: 'pwa:has', scripts: [`${ORIGIN}/app%5B2%5D/photo[1].png`] })).toEqual([true]);
+    expect(worker.ask('/app[2]/files[1]/a', { mode: 'navigate' })).toBeUndefined();
+    await start(removeServiceWorker, '/app[2]/').send('activate');
+    expect(await caches.keys()).toEqual([]);
   });
 
   it('opens the page of the closest folder, as the one of a language', async () => {

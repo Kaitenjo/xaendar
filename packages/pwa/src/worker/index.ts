@@ -29,7 +29,7 @@ const MATCH: CacheQueryOptions = { ignoreVary: true };
  */
 export function runServiceWorker(scope: WorkerScope, { version, files: hashes, assets, pages, offline, serverPaths, excludedPages }: WorkerConfig): void {
   const { caches } = scope;
-  const base = new URL('.', scope.location.href).href;
+  const base = readBase(scope);
   const prefix = cachePrefix(base);
   const name = `${prefix}${version}`;
   const listUrl = new URL(LIST, base).href;
@@ -141,7 +141,7 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
   scope.addEventListener('activate', event => event.waitUntil(activate()));
   scope.addEventListener('message', ({ data, ports }) => {
     if (data?.type === 'pwa:has') {
-      ports[0].postMessage((data.scripts as string[]).every(url => files.has(url)));
+      ports[0].postMessage((data.scripts as string[]).every(url => files.has(toBuildUrl(new URL(url)))));
     }
   });
   scope.addEventListener('fetch', event => {
@@ -150,8 +150,9 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
       return;
     }
 
-    const { origin, pathname, search } = new URL(request.url);
-    const url = `${origin}${pathname}`;
+    const address = new URL(request.url);
+    const { search } = address;
+    const url = toBuildUrl(address);
     if (request.mode === 'navigate') {
       if (pages === 'network') {
         if (offlineUrl) {
@@ -219,7 +220,7 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
  */
 export function removeServiceWorker(scope: WorkerScope): void {
   const { caches } = scope;
-  const prefix = cachePrefix(new URL('.', scope.location.href).href);
+  const prefix = cachePrefix(readBase(scope));
   scope.addEventListener('install', event => event.waitUntil(scope.skipWaiting()));
   scope.addEventListener('activate', event => event.waitUntil((async () => {
     await Promise.all((await caches.keys()).filter(key => key.startsWith(prefix)).map(key => caches.delete(key)));
@@ -230,6 +231,27 @@ export function removeServiceWorker(scope: WorkerScope): void {
       ports[0].postMessage(false);
     }
   });
+}
+
+/**
+ * Gives the folder of the worker, which holds the application.
+ *
+ * @param scope - The global scope of the worker.
+ * @returns Its URL, ending with `/` and written as the ones of the build.
+ */
+function readBase(scope: WorkerScope): string {
+  return toBuildUrl(new URL('.', scope.location.href));
+}
+
+/**
+ * Writes the URL of a file as the build does. A browser asks for it with the characters below encoded or not, as the page holds them:
+ * `encodeURI`, which Vite and the plugin use, encodes them, the browser does not.
+ *
+ * @param url - The URL, as the browser gives it.
+ * @returns The URL with those characters encoded, without its query.
+ */
+function toBuildUrl({ origin, pathname }: URL): string {
+  return `${origin}${pathname.replace(/[[\]^|]/g, encodeURIComponent)}`;
 }
 
 /**
