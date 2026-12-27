@@ -5,6 +5,7 @@ import type { ReadonlySignal } from './readonly-signal.type';
  *
  * Has the `get` and `set` of {@link Signal.State}, and is also callable as a function to read the
  * current value. It is a function, not a `Signal.State`: the `Signal.subtle` API does not accept it.
+ * Its methods are called on it: `promise.then(value => count.set(value))`, not `promise.then(count.set)`, which throws.
  *
  * @template Value - The type of the stored value. Defaults to `unknown`.
  */
