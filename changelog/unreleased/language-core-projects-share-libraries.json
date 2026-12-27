@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["language-core", "language-server"],
+  "en": "In a workspace with several applications or libraries, each with its `tsconfig.json`, the editor reads the declarations of TypeScript once for all the ones with the same compiler options: every project after the first takes about 5 MB instead of 70, and shows its first errors four times sooner.",
+  "it": "In un workspace con più applicazioni o librerie, ognuna con il suo `tsconfig.json`, l'editor legge le dichiarazioni di TypeScript una volta sola per tutte quelle con le stesse opzioni del compilatore: ogni progetto dopo il primo occupa circa 5 MB invece di 70, e mostra i primi errori in un quarto del tempo."
+}

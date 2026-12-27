@@ -60,14 +60,29 @@ describe('getLanguageService()', () => {
   it('creates a LanguageService on first use', async () => {
     const { mod, ts } = await load();
     const { hosts, instances } = mockLanguageServiceFactory(ts);
-    const registry = {};
-    vi.mocked(ts.createDocumentRegistry).mockReturnValue(registry as never);
+    vi.mocked(ts.createDocumentRegistry).mockReturnValue({} as never);
 
     const result = mod.getLanguageService({ strict: true });
 
     expect(result).toBe(instances[0]);
     expect(ts.createLanguageService).toHaveBeenCalledTimes(1);
-    expect(ts.createLanguageService).toHaveBeenCalledWith(hosts[0], registry);
+    expect(ts.createLanguageService).toHaveBeenCalledWith(hosts[0], { getKeyForCompilationSettings: expect.any(Function) });
+  });
+
+  it('gives every instance one registry of the parsed files, whose key leaves out the folder of the paths', async () => {
+    const { mod, ts } = await load();
+    mockLanguageServiceFactory(ts);
+    const getKeyForCompilationSettings = vi.fn((settings: CompilerOptions) => JSON.stringify(settings));
+    vi.mocked(ts.createDocumentRegistry).mockClear().mockReturnValue({ getKeyForCompilationSettings } as never);
+
+    mod.getLanguageService({});
+    mod.getProjectLanguageService('/a/tsconfig.json').getLanguageService({});
+    mod.getProjectLanguageService('/b/tsconfig.json').getLanguageService({});
+
+    expect(ts.createDocumentRegistry).toHaveBeenCalledOnce();
+    const registries = vi.mocked(ts.createLanguageService).mock.calls.slice(-3).map(([, registry]) => registry!);
+    expect(new Set(registries).size).toBe(1);
+    expect(registries[0].getKeyForCompilationSettings({ strict: true, pathsBasePath: '/a' })).toBe('{"strict":true}');
   });
 
   it('reuses the existing LanguageService when compilerOptions are unchanged', async () => {

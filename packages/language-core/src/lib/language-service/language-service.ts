@@ -1,5 +1,5 @@
 import { statSync } from 'node:fs';
-import { CompilerHost, CompilerOptions, createDocumentRegistry, createLanguageService, createModuleResolutionCache, getDefaultLibFilePath, getModeForUsageLocation, LanguageService, LanguageServiceHost, ModuleResolutionCache, ModuleResolutionHost, resolveModuleName, ResolvedModuleWithFailedLookupLocations, ResolvedProjectReference, ScriptSnapshot, SourceFile, StringLiteralLike, sys } from 'typescript';
+import { CompilerHost, CompilerOptions, createDocumentRegistry, createLanguageService, createModuleResolutionCache, DocumentRegistry, getDefaultLibFilePath, getModeForUsageLocation, LanguageService, LanguageServiceHost, ModuleResolutionCache, ModuleResolutionHost, resolveModuleName, ResolvedModuleWithFailedLookupLocations, ResolvedProjectReference, ScriptSnapshot, SourceFile, StringLiteralLike, sys } from 'typescript';
 import type { VirtualFileEntry } from '../types/virtual-file-entry.type';
 import { normalizeFileName } from '../utils/path/path.utils';
 
@@ -40,6 +40,11 @@ let lastEntryVersion = 0;
  * The instances created for the TypeScript projects, keyed by the normalized path of their `tsconfig.json`.
  */
 const projectLanguageServices = new Map<string, ProjectLanguageService>();
+
+/**
+ * The files parsed for every instance (see {@link getDocumentRegistry}), `undefined` until a LanguageService is created.
+ */
+let documentRegistry: DocumentRegistry | undefined;
 
 /**
  * The LanguageService of a TypeScript project, together with the virtual files and the real files it sees.
@@ -115,7 +120,7 @@ export class ProjectLanguageService {
 
     this._compilerOptions = compilerOptions;
     this._projectFileNames = fileNames;
-    this._languageService ??= createLanguageService(this._createHost(), createDocumentRegistry());
+    this._languageService ??= createLanguageService(this._createHost(), getDocumentRegistry());
     return this._languageService;
   }
 
@@ -493,6 +498,26 @@ export function upsertVirtualFile(virtualPath: string, content: string): void {
  */
 export function removeVirtualFile(virtualPath: string): void {
   defaultProjectLanguageService.removeVirtualFile(virtualPath);
+}
+
+/**
+ * Returns the registry of the files parsed for the LanguageServices, creating it on first use: one for every project, so
+ * that the ones compiled with the same options share the syntax trees of the files they have in common, first of all the
+ * libraries of TypeScript.
+ *
+ * N.B. Deliberate: TypeScript puts in the key of the options the folder the `paths` are relative to, different in every
+ * project declaring some, which would share nothing. It only tells how the modules are resolved, which no parsed file
+ * holds, so it is left out.
+ *
+ * @returns The registry.
+ */
+function getDocumentRegistry(): DocumentRegistry {
+  if (!documentRegistry) {
+    const registry = createDocumentRegistry();
+    documentRegistry = { ...registry, getKeyForCompilationSettings: settings => registry.getKeyForCompilationSettings({ ...settings, pathsBasePath: undefined }) };
+  }
+
+  return documentRegistry;
 }
 
 /**

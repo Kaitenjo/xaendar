@@ -2,6 +2,7 @@ import { createRegistry, TemplateError } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
 import { readFileSync, rmSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { getProjectLanguageService } from '../language-service/language-service';
 import { getTemplateHover } from '../template-hover/template-hover';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
@@ -42,6 +43,27 @@ describe('analyzeTemplate', () => {
       normalizeFileName(project.path('src/directives.ts')),
       normalizeFileName(project.path('stubs/core.ts'))
     ].sort());
+  }, TIMEOUT);
+
+  it('shares the libraries of TypeScript between the projects compiled with the same options, each with its own paths', async () => {
+    const other = createFixtureProject();
+    const source = '<p>{title}</p>';
+    const { analysis } = await project.analyze(source);
+    const { analysis: otherAnalysis } = await other.analyze(source);
+    const program = analysis!.languageService.getProgram()!;
+    const otherProgram = otherAnalysis!.languageService.getProgram()!;
+    const library = program.getSourceFiles().find(({ fileName }) => fileName.endsWith('/lib.dom.d.ts'))!;
+
+    expect(program.getCompilerOptions().pathsBasePath).not.toBe(otherProgram.getCompilerOptions().pathsBasePath);
+    expect(otherProgram.getSourceFile(library.fileName)).toBe(library);
+    expect(otherProgram.getSourceFile(other.path('stubs/core.ts'))).toBeDefined();
+
+    // A project closed leaves the files the others use
+    getProjectLanguageService(other.path('tsconfig.json')).dispose();
+    other.dispose();
+    expect(analysis!.languageService.getSemanticDiagnostics(analysis!.shimPath)).toEqual([]);
+    const { analysis: next } = await project.analyze('<b>{title}</b>');
+    expect(next!.languageService.getProgram()!.getSourceFile(library.fileName)).toBe(library);
   }, TIMEOUT);
 
   it('lists no template for a component of a compiled library or one without a template', async () => {
