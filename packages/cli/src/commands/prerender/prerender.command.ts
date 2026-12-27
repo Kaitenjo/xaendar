@@ -252,13 +252,8 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
   const templates = new Array<string>();
   const bases = new Array<string>();
   for (const { folder, prefix } of sites) {
-    const templatePath = resolve(folder, 'index.html');
-    const template = await readFile(templatePath, 'utf-8');
-    if (!template.includes(SSR_OUTLET)) {
-      console.error(`✖  ${templatePath} holds no ${SSR_OUTLET}: write it where the page renders its root component.`);
-      process.exit(1);
-    }
-
+    // It holds the outlet: the build exits without it
+    const template = await readFile(resolve(folder, 'index.html'), 'utf-8');
     templates.push(template);
     bases.push(prefix ?? getBasePath(template).slice(0, -1));
   }

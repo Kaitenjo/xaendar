@@ -114,6 +114,20 @@ describe('buildProject()', () => {
     expect(writeFile).not.toHaveBeenCalled();
   });
 
+  it('exits once built when the index.html of the build of the browser holds no outlet, removed with its comments by a minifier', async () => {
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server' } });
+    vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
+    vi.mocked(readFile).mockResolvedValue(Buffer.from('<body></body>'));
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(buildProject()).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  ${resolve('dist/client/index.html')} holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified.`);
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
   it('throws any other failure reading the index.html of the build of the browser', async () => {
     vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server' } });
     vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);

@@ -9,7 +9,7 @@ import type { PageTarget } from '../types/destination.type';
 /**
  * The comment of the template the HTML of a page takes the place of.
  */
-const OUTLET = '<!--xd-ssr-->';
+export const OUTLET = '<!--xd-ssr-->';
 
 /**
  * Answers a page, and the page of a failure when its document cannot be written (structured data JSON cannot hold, a number given

@@ -5332,7 +5332,7 @@
             },
             "callout2": {
               "heading": "I commenti nell’HTML",
-              "body": "<p>I commenti che il server scrive segnano al browser le parti dinamiche della pagina. Un passaggio che rimuove i commenti dell’HTML, come un minifier o una CDN che ottimizza le pagine, rimuove anche loro: mantienili.</p>"
+              "body": "<p>I commenti che il server scrive segnano al browser le parti dinamiche della pagina. Un passaggio che rimuove i commenti dell’HTML, come un minifier o una CDN che ottimizza le pagine, rimuove anche loro: mantienili. <code>xd build</code> termina con un errore quando l’<code>index.html</code> che ha scritto ha perso il suo <code>&lt;!--xd-ssr--&gt;</code>.</p>"
             },
             "callout3": {
               "heading": "Moduli importati per ciò che fanno",
@@ -7508,6 +7508,14 @@
       "cause": "npm run serve con una build la cui entry del server non esporta render: l’export è stato tolto o rinominato, e il progetto è stato compilato senza passare da xd start o xd prerender, che lo segnalano.",
       "fix": "Esporta da src/entry-server.ts la funzione render(url), che restituisce l’HTML della pagina di un URL, poi ricompila il progetto."
     },
+    "<path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified": {
+      "cause": "Il server parte da una build il cui index.html non ha l’outlet, tolto dopo xd build, che lo segnala, da un passaggio che minimizza l’HTML: ogni pagina arriverebbe vuota. Con una build per lingua l’errore arriva alla prima richiesta della lingua, che riceve un 500.",
+      "fix": "Mantieni i commenti di index.html in ogni passaggio dopo la build, poi compila di nuovo il progetto."
+    },
+    "The template of the page holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified": {
+      "cause": "fillPageTemplate() o streamPageTemplate() con un template che non contiene l’outlet passato alla funzione: la pagina non verrebbe scritta da nessuna parte. Il dev server lo lancia per un index.html senza <!--xd-ssr-->.",
+      "fix": "Scrivi l’outlet nel <body> del template, e passa lo stesso testo alla funzione."
+    },
     "inputs.product.onSave is a function, which cannot be written into the HTML: pass the data it is built from, and build it in the component": {
       "cause": "renderToString() ha ricevuto un input, o un valore del transfer state, che è una funzione o un symbol: l’HTML porta solo dati.",
       "fix": "Passa i dati da cui si costruisce la funzione, e costruiscila nel componente, che gira sul server e nel browser."
@@ -7580,9 +7588,9 @@
       "cause": "xd build, o buildLibrary, con l’outDir di una libreria che esiste, non è vuoto e il cui package.json non nomina la libreria: una cartella di sorgenti, la build dell’applicazione o il pacchetto di un’altra libreria (\"holds the package @acme/forms\"). La build svuota la cartella, quindi si ferma prima di scrivere.",
       "fix": "Dai alla libreria una cartella tutta sua, dist/&lt;cartella&gt; per default. Se nella cartella non serve più nulla, per esempio dopo aver rinominato la libreria, cancellala a mano."
     },
-    "✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.": {
-      "cause": "xd prerender con un index.html senza l’outlet dove il server scrive la pagina: ogni pagina verrebbe scritta senza il suo contenuto. Nessuna pagina viene scritta.",
-      "fix": "Scrivi <!--xd-ssr--> nel <body> di index.html, dove va il componente radice."
+    "✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified.": {
+      "cause": "xd build o xd prerender con un index.html compilato senza l’outlet dove il server scrive la pagina: manca nel sorgente, oppure un plugin di Vite che minimizza l’HTML l’ha tolto insieme agli altri commenti. Ogni pagina verrebbe inviata o scritta senza il suo contenuto.",
+      "fix": "Scrivi <!--xd-ssr--> nel <body> di index.html, dove va il componente radice, e fai mantenere i commenti al minifier (removeComments: false con html-minifier-terser): il browser li legge anche per idratare le pagine."
     },
     "✖  <path>/index.html is missing: the server reads it as the template of its pages.": {
       "cause": "xd build o xd prerender in un progetto con ssr la cui build del browser non scrive index.html, che xd build copia in ssr.outDir come template delle pagine del server.ts generato. Entrambe le build sono state eseguite; il server non ha template.",

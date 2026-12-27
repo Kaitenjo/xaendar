@@ -1300,6 +1300,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: '<path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified',
+    page: 'tools/ssr/deployment'
+  },
+  {
+    phase: 'Runtime',
+    message: 'The template of the page holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'Runtime',
     message: 'inputs.product.onSave is a function, which cannot be written into the HTML: pass the data it is built from, and build it in the component',
     page: 'tools/ssr/transfer-state'
   },
@@ -1520,7 +1530,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
-    message: '✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.',
+    message: '✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified.',
     page: 'tools/ssr/overview'
   },
   {

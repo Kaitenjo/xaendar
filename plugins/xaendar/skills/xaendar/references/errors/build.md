@@ -506,10 +506,10 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** `xd build` in a workspace with two libraries whose `outDir` in `libs` is the same folder ("is the one of charts too"), or one inside the other (`"outDir": "dist"` with the others in `dist/<folder>`): the build of a library empties its folder first, which would remove the package of the other. The same with the folder of the application or of its server (`is the one of the application too`), when `xd build` builds it too. Nothing is built, whichever library is asked for.
 - **Fix:** Give each library a folder of its own, `dist/<folder>` by default.
 
-### `✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.`
+### `✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified.`
 
-- **Cause:** xd prerender with an index.html without the outlet where the server writes the page: every page would be written without its content. No page is written.
-- **Fix:** Write <!--xd-ssr--> in the <body> of index.html, where the root component goes.
+- **Cause:** xd build or xd prerender with a built index.html without the outlet where the server writes the page: it is not in the source, or a plugin of Vite minifying the HTML removed it with the other comments. Every page would be answered or written without its content.
+- **Fix:** Write <!--xd-ssr--> in the <body> of index.html, where the root component goes, and have the minifier keep the comments (removeComments: false with html-minifier-terser): the browser reads them to hydrate the pages too.
 
 ### `✖  <path>/index.html is missing: the server reads it as the template of its pages.`
 

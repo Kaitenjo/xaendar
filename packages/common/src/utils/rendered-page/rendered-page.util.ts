@@ -246,6 +246,8 @@ export function isRedirectPage<Page extends Pick<RenderedPage, 'location' | 'sta
  * `property`) or before the end of its head, then its HTML in place of the outlet. The head is written first, so that
  * an element of the page (the `<title>` of an SVG) is never taken for one of the document, its elements are read as the
  * HTML parser reads them (see {@link scanElements}), and the HTML is inserted as it is, whatever `$` patterns it holds.
+ * Throws when the template holds no outlet, removed with its comments by an HTML minifier for example: the page would be
+ * written nowhere, without notice.
  *
  * @param template - The HTML of the template, `index.html` once built.
  * @param outlet - The comment the page is written in place of (`<!--xd-ssr-->`).
@@ -253,6 +255,10 @@ export function isRedirectPage<Page extends Pick<RenderedPage, 'location' | 'sta
  * @returns The HTML of the document.
  */
 export function fillPageTemplate(template: string, outlet: string, page: RenderedPage): string {
+  if (!template.includes(outlet)) {
+    throw new Error(`The template of the page holds no ${outlet}: write it where the page renders its root component, and keep the comments of the page if it is minified`);
+  }
+
   let document = template;
   if (page.title != null) {
     document = writeTitle(document, `<title>${escapeText(page.title)}</title>`);

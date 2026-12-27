@@ -6,6 +6,7 @@ import { matchLocale, negotiateLocale } from '../../utils/locale/locale.util';
 import { type RenderedPage, toPageRequest } from '../../utils/rendered-page/rendered-page.util';
 import { getBasePath } from '../base-path/base-path.util';
 import { toFileKey } from '../build-file/build-file.util';
+import { OUTLET } from '../page-answer/page-answer.util';
 import type { Destination, PageRenderer, PageTarget, RenderLocale, Site } from '../types/destination.type';
 import type { LocaleManifest } from '../types/locale-manifest.type';
 import type { PrerenderManifest } from '../types/prerender-manifest.type';
@@ -174,15 +175,26 @@ function findLocale(pathname: string, { base, locales }: LocaleManifest): string
  * @param prefix - The path the files are served below.
  * @param folders - The folders of the templates in the build of the server, `''` for the build itself.
  * @param render - Renders its pages.
- * @returns A promise resolving to the site, rejecting when a template is missing or a file cannot be read.
+ * @returns A promise resolving to the site, rejecting when a template is missing or holds no outlet, or a file cannot be read.
  */
 async function createSite(dist: string, prefix: string, folders: readonly string[], render: PageRenderer): Promise<Site> {
   const clientDir = join(dist, 'client');
   const serverDir = join(dist, 'server');
   const templates = new Array<Buffer>();
   for (const folder of folders) {
-    // The index.html of a build without the copy (Vite alone), which holds no page prerendered
-    templates.push(await readIfPresent(join(serverDir, folder, 'index.html')) ?? await readFile(join(clientDir, folder, 'index.html')));
+    let path = join(serverDir, folder, 'index.html');
+    let template = await readIfPresent(path);
+    if (!template) {
+      // The index.html of a build without the copy (Vite alone), which holds no page prerendered
+      path = join(clientDir, folder, 'index.html');
+      template = await readFile(path);
+    }
+
+    if (!template.includes(OUTLET)) {
+      throw new Error(`${path} holds no ${OUTLET}: write it where the page renders its root component, and keep the comments of the page if it is minified`);
+    }
+
+    templates.push(template);
   }
 
   const prerendered = await readIfPresent(join(serverDir, 'prerendered.json'));

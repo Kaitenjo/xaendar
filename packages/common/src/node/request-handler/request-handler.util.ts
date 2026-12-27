@@ -34,8 +34,8 @@ import type { RequestHandler } from '../types/request-handler.type';
  * Accept-Language`) to the one the visitor prefers and `/it` one to `/it/` (308).
  *
  * @param options - The folder of the build and the page of a failure.
- * @returns A promise resolving to the function answering a request, rejecting when the build lacks a file it needs or its entry
- * exports no `render`.
+ * @returns A promise resolving to the function answering a request, rejecting when the build lacks a file it needs, its template
+ * holds no `<!--xd-ssr-->` or its entry exports no `render`.
  *
  * @example
  * ```ts

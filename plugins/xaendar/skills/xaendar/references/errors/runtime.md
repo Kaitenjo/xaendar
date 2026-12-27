@@ -286,6 +286,16 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** npm run serve with a build whose entry of the server does not export render: the export removed or renamed, and the project built without running xd start or xd prerender, which report it.
 - **Fix:** Export from src/entry-server.ts the function render(url), which returns the HTML of the page of a URL, then build the project again.
 
+### `Error: <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified`
+
+- **Cause:** The server starting on a build whose index.html lacks the outlet, removed after xd build, which reports it, by a step minifying the HTML: every page would be answered empty. With a build per language, the first request of the language throws it, answered with a 500.
+- **Fix:** Keep the comments of index.html in every step after the build, then build the project again.
+
+### `Error: The template of the page holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified`
+
+- **Cause:** fillPageTemplate() or streamPageTemplate() given a template without the outlet they are given too: the page would be written nowhere. The dev server throws it for an index.html without <!--xd-ssr-->.
+- **Fix:** Write the outlet in the <body> of the template, and pass the same text to the function.
+
 ### `Error: inputs.product.onSave is a function, which cannot be written into the HTML: pass the data it is built from, and build it in the component`
 
 - **Cause:** renderToString() received an input, or a value of the transfer state, that is a function or a symbol: the HTML carries data only.

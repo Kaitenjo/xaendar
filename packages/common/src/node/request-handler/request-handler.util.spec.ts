@@ -454,6 +454,10 @@ describe('createRequestHandler()', () => {
       await expect(start({ 'server/entry-server.js': ENTRY })).rejects.toThrow('ENOENT');
       await expect(start({ ...SINGLE_BUILD, 'server/entry-server.js': 'export const other = 1;' })).rejects.toThrow('dist/server/entry-server.js does not export render(url): export the function rendering a page on the server from src/entry-server.ts');
       await expect(start({ 'server/entry-server.js': ENTRY, 'server/index.html/': '' })).rejects.toThrow('EISDIR');
+      for (const build of ['server', 'client']) {
+        await expect(start({ 'server/entry-server.js': ENTRY, [`${build}/index.html`]: '<body></body>' })).rejects.toThrow(`${join(build, 'index.html')} holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified`);
+      }
+
       await expect(start({ ...SINGLE_BUILD, 'server/prerendered.json/': '' })).rejects.toThrow('EISDIR');
       await expect(start({ ...SINGLE_BUILD, 'server/prerendered.json': '{' })).rejects.toThrow(SyntaxError);
     });

@@ -6,7 +6,7 @@ import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
 import { resolveBuildConfig } from '../build-config/build-config.utils';
 import { readBuildPlan, removeLocaleManifest, runI18nBuild, writeLocaleManifest } from '../i18n-build/i18n-build.utils';
 import { createPlugins } from '../plugins';
-import { readXaendarConfig, resolveSsrPaths } from '../xaendar-config/xaendar-config.utils';
+import { readXaendarConfig, resolveSsrPaths, SSR_OUTLET } from '../xaendar-config/xaendar-config.utils';
 
 /**
  * Builds the project with the shared plugins: the application for the browser, as its Vite configuration declares it,
@@ -122,7 +122,8 @@ function isWithin(path: string, folder: string): boolean {
  * Copies the `index.html` of the build of the browser, the template of the pages, into the build of the server, which
  * the server reads, since `xd prerender` writes the page of `/` in place of the first one.
  *
- * Exits the process with code `1` when the build of the browser holds no `index.html`.
+ * Exits the process with code `1` when the build of the browser holds no `index.html`, or one without `<!--xd-ssr-->`, which a plugin
+ * minifying it may have removed: every page would be answered without its content.
  *
  * @param clientDir - The folder of the build of the browser.
  * @param serverDir - The folder of the build of the server.
@@ -133,6 +134,11 @@ async function copyTemplate(clientDir: string, serverDir: string): Promise<void>
   const template = await readFile(path).catch((error: NodeJS.ErrnoException) => error.code === 'ENOENT' ? undefined : Promise.reject(error));
   if (!template) {
     console.error(`✖  ${path} is missing: the server reads it as the template of its pages.`);
+    process.exit(1);
+  }
+
+  if (!template.includes(SSR_OUTLET)) {
+    console.error(`✖  ${path} holds no ${SSR_OUTLET}: write it where the page renders its root component, and keep the comments of the page if it is minified.`);
     process.exit(1);
   }
 

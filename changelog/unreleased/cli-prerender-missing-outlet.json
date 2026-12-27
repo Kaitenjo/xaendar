@@ -1,8 +1,9 @@
 {
   "type": "fix",
   "packages": [
-    "cli"
+    "cli",
+    "common"
   ],
-  "en": "`xd prerender` now exits with an error when the built `index.html` holds no `<!--xd-ssr-->`, instead of writing pages without their rendered content and exiting with code 0.",
-  "it": "`xd prerender` ora esce con un errore quando l'`index.html` della build non contiene `<!--xd-ssr-->`, invece di scrivere pagine senza il contenuto renderizzato e uscire con codice 0."
+  "en": "`xd build` and `xd prerender` now exit with an error when the built `index.html` holds no `<!--xd-ssr-->`, which a plugin minifying the HTML removes with the other comments, instead of leaving every page without its rendered content and exiting with code 0. The server made with `createRequestHandler()` reports it too: it does not start, or answers `500` for a language built apart.",
+  "it": "`xd build` e `xd prerender` ora terminano con un errore quando l'`index.html` compilato non contiene `<!--xd-ssr-->`, che un plugin che minimizza l'HTML toglie insieme agli altri commenti, invece di lasciare ogni pagina senza il suo contenuto renderizzato e terminare con codice 0. Lo segnala anche il server creato con `createRequestHandler()`: non parte, o risponde `500` per una lingua compilata a parte."
 }

@@ -89,6 +89,16 @@ describe('fillPageTemplate()', () => {
   });
 });
 
+describe('a template without outlet', () => {
+  it('throws rather than writing the page nowhere, whole or in parts', () => {
+    const template = '<html><body></body></html>';
+    const message = 'The template of the page holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified';
+    expect(() => fillPageTemplate(template, OUTLET, { html: '<p></p>' })).toThrow(message);
+    expect(() => streamPageTemplate(template, OUTLET, { html: '<p></p>' })).toThrow(message);
+    expect(() => streamPageTemplate(template, OUTLET, { html: '<p></p>', stream: new ReadableStream() })).toThrow(message);
+  });
+});
+
 describe('fillPageTemplate() head', () => {
   const head = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>App</title>'
     + '<link rel="canonical" href="/old"><link rel="icon" href="/favicon.ico">'
@@ -153,11 +163,11 @@ describe('fillPageTemplate() head', () => {
       .toBe('<html><head><script type="module" src="/app.js"></script><title>T</title>'
         + '<script type="application/ld+json">{"name":"\\u003c/script>\\u003c!--"}</script><script type="application/ld+json">7</script></head><body><script type="application/ld+json">{"body":1}</script></body></html>');
     // none given leaves the ones of the template, an empty list removes them, one never ended runs to the end
-    expect(fillPageTemplate(`${template}2}</script></head>`, OUTLET, { html: '', lang: 'it' })).toContain('{"old":1}');
-    expect(fillPageTemplate(`${template}2}</script></head>`, OUTLET, { html: '', jsonLd: [] })).toBe('<html><head><script type="module" src="/app.js"></script><title>T</title></head>');
+    expect(fillPageTemplate(`${template}2}</script></head>${OUTLET}`, OUTLET, { html: '', lang: 'it' })).toContain('{"old":1}');
+    expect(fillPageTemplate(`${template}2}</script></head>${OUTLET}`, OUTLET, { html: '', jsonLd: [] })).toBe('<html><head><script type="module" src="/app.js"></script><title>T</title></head>');
     // what JSON cannot write is left out
-    expect(fillPageTemplate('<head></head>', OUTLET, { html: '', jsonLd: [undefined, { id: 1 }, () => 1] })).toBe('<head><script type="application/ld+json">{"id":1}</script></head>');
-    expect(fillPageTemplate(template, OUTLET, { html: '', jsonLd: [] })).toBe('<html><head><script type="module" src="/app.js"></script><title>T</title>');
+    expect(fillPageTemplate(`<head></head>${OUTLET}`, OUTLET, { html: '', jsonLd: [undefined, { id: 1 }, () => 1] })).toBe('<head><script type="application/ld+json">{"id":1}</script></head>');
+    expect(fillPageTemplate(`${template}${OUTLET}`, OUTLET, { html: '', jsonLd: [] })).toBe('<html><head><script type="module" src="/app.js"></script><title>T</title>');
   });
 
   it('reads the head only, before the body, and never what a comment or a script holds', () => {
@@ -183,9 +193,9 @@ describe('fillPageTemplate() head', () => {
   });
 
   it('writes nothing past a comment left open, and a title without end tag up to the end', () => {
-    expect(fillPageTemplate('<html><head><meta charset="utf-8"><!-- open', OUTLET, { html: 'x', title: 'B', links: [{ rel: 'canonical', href: '/a' }] }))
-      .toBe('<html><head><meta charset="utf-8"><!-- open');
-    expect(fillPageTemplate('<html><head><title>A', OUTLET, { html: '', title: 'B' })).toBe('<html><head><title>B</title>');
+    expect(fillPageTemplate(`<html><head><meta charset="utf-8">${OUTLET}<!-- open`, OUTLET, { html: 'x', title: 'B', links: [{ rel: 'canonical', href: '/a' }] }))
+      .toBe('<html><head><meta charset="utf-8">x<!-- open');
+    expect(fillPageTemplate(`<html><head>${OUTLET}<title>A`, OUTLET, { html: '', title: 'B' })).toBe('<html><head><title>B</title>');
     expect(fillPageTemplate(`<html><head><meta name="description" content="Old"><body><meta name="description" content="Body">${OUTLET}`, OUTLET, { html: '', meta: [{ name: 'description', content: 'New' }, { name: 'author', content: 'A' }] }))
       .toBe('<html><head><meta name="description" content="New"><body><meta name="description" content="Body">');
   });
