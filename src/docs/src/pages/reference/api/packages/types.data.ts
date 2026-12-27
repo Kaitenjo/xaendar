@@ -74,16 +74,18 @@ export const TYPES_API: ApiPackage = {
       signature: `type AccessorDecorator<
   Class extends object,
   Value = unknown,
-  Metadata extends object = DecoratorMetadataObject
+  Metadata extends object = DecoratorMetadataObject,
+  SetValue = Value
 > = (value: ClassAccessorDecoratorValue<Value>, context: DecoratorMetadataContext<ClassAccessorDecoratorContext<Class, Value>, Metadata>) => {
   get?(this: Class): Value;
-  set?(this: Class, value: Value): void;
+  set?(this: Class, value: SetValue): void;
   init?(this: Class, initialValue: Value): Value;
 } | void;`,
       members: [
         { name: 'Class', group: 'parameters', signature: 'Class extends object' },
         { name: 'Value', group: 'parameters', signature: 'Value = unknown' },
-        { name: 'Metadata', group: 'parameters', signature: 'Metadata extends object = DecoratorMetadataObject' }
+        { name: 'Metadata', group: 'parameters', signature: 'Metadata extends object = DecoratorMetadataObject' },
+        { name: 'SetValue', group: 'parameters', signature: 'SetValue = Value' }
       ],
       usage: [{ key: 'writing', snippets: [ACCESSOR_DECORATOR] }]
     },
@@ -187,9 +189,7 @@ export const TYPES_API: ApiPackage = {
       signature: `type Function<
   Arguments extends any[] = any[],
   ReturnType = void
-> = Arguments extends Array<any>
-  ? (...args: Arguments) => ReturnType
-  : () => ReturnType;`,
+> = (...args: Arguments) => ReturnType;`,
       usage: [{ key: 'building', snippets: [FUNCTION] }]
     },
     {
@@ -238,7 +238,9 @@ export const TYPES_API: ApiPackage = {
     ? never
     : ContainsChar<\`\${Value}\`, '.'> extends true
       ? never
-      : Value;`,
+      : Value extends 0
+        ? never
+        : Value;`,
       usage: [{ key: 'checkingACount', snippets: [POSITIVE_INTEGER] }]
     },
     {
@@ -251,6 +253,7 @@ export const TYPES_API: ApiPackage = {
       Partial<Pick<T, Exclude<Keys, K>>>
   }[Keys];`,
       members: [
+        { name: 'T', group: 'parameters', signature: 'T extends Object' },
         { name: 'Keys', group: 'parameters', signature: 'Keys extends keyof T = keyof T' }
       ],
       usage: [{ key: 'requiringOne', snippets: [REQUIRE_ONE] }]

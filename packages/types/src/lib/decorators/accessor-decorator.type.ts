@@ -8,15 +8,15 @@ import type { DecoratorMetadataContext } from './decorator-metadata-context.type
  * @template Class - The class that owns the decorated accessor.
  * @template Value - The type of the accessor's value, the same for the original accessor and its replacement.
  * @template Metadata - The shape of the metadata of the class (see {@link DecoratorMetadataContext}).
- * @template SetValue - The type accepted by the replacement setter. It must include `Value`, or TypeScript rejects the
- * decorator on the accessor.
+ * @template SetValue - What the replacement setter receives, for one converting other types into `Value`. TypeScript
+ * applies the decorator only when one of the two types is assignable to the other.
  */
 export type AccessorDecorator<
   Class extends object,
   Value = unknown,
   Metadata extends object = DecoratorMetadataObject,
   SetValue = Value
-> =(value: ClassAccessorDecoratorValue<Value>, context: DecoratorMetadataContext<ClassAccessorDecoratorContext<Class, Value>, Metadata>) => {
+> = (value: ClassAccessorDecoratorValue<Value>, context: DecoratorMetadataContext<ClassAccessorDecoratorContext<Class, Value>, Metadata>) => {
   /**
    * Replacement getter returning a value of `Value`.
    */

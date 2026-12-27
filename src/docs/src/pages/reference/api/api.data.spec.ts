@@ -64,17 +64,32 @@ function findRepositoryRoot(): string {
 }
 
 /**
- * Lists the names exported by a module, following its re-exports.
+ * Lists what a module exports, following its re-exports.
  *
  * @param file - The absolute path of the module.
- * @returns The exported names.
+ * @returns The exported symbols.
  */
-function exportsOf(file: string): string[] {
+function exportsOf(file: string): ts.Symbol[] {
   const program = ts.createProgram([file], { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, noEmit: true });
   const checker = program.getTypeChecker();
   const sourceFile = program.getSourceFile(file);
   const symbol = sourceFile && checker.getSymbolAtLocation(sourceFile);
-  return symbol ? checker.getExportsOfModule(symbol).map(exported => exported.getName()) : [];
+  return symbol ? checker.getExportsOfModule(symbol) : [];
+}
+
+/**
+ * Prints a declaration of a type alias without what does not change its meaning: `export`, the comments, the line breaks
+ * and the separator after the last member of an object type.
+ *
+ * @param declaration - The declaration, in a source file.
+ * @returns The declaration, on one line.
+ */
+function printTypeAlias(declaration: ts.TypeAliasDeclaration): string {
+  const { name, typeParameters, type } = declaration;
+  return ts.createPrinter({ removeComments: true })
+    .printNode(ts.EmitHint.Unspecified, ts.factory.updateTypeAliasDeclaration(declaration, undefined, name, typeParameters, type), declaration.getSourceFile())
+    .replace(/\s+/g, ' ')
+    .replace(/[;,](?= \})/g, '');
 }
 
 /**
@@ -131,7 +146,7 @@ describe.each(API.map(apiPackage => [apiPackage.name, apiPackage] as const))('AP
   const root = findRepositoryRoot();
 
   it('documents every export, and nothing else', () => {
-    const exported = exportsOf(`${root}/${ENTRY_POINTS[name]}`).filter(exportName => !exportName.startsWith('_') && !INTERNAL_EXPORTS.has(exportName));
+    const exported = exportsOf(`${root}/${ENTRY_POINTS[name]}`).map(symbol => symbol.getName()).filter(exportName => !exportName.startsWith('_') && !INTERNAL_EXPORTS.has(exportName));
     const documented = apiPackage.symbols.filter(symbol => symbol.kind !== 'global').map(symbol => symbol.name);
 
     expect(exported.length).toBeGreaterThan(0);
@@ -194,6 +209,23 @@ describe.each(API.map(apiPackage => [apiPackage.name, apiPackage] as const))('AP
       expect(linkLang, link).toBe(lang);
       expect(paths.has(path), link).toBe(true);
     }
+  });
+});
+
+describe('signatures of @xaendar/types', () => {
+  const { symbols } = API.find(apiPackage => apiPackage.name === '@xaendar/types')!;
+  const sources = exportsOf(`${findRepositoryRoot()}/${ENTRY_POINTS['@xaendar/types']}`).flatMap(symbol => symbol.declarations ?? []).filter(ts.isTypeAliasDeclaration);
+
+  it('are the ones of the sources', () => {
+    const documented = ts.createSourceFile('signatures.ts', symbols.map(symbol => symbol.signature).join('\n'), ts.ScriptTarget.ESNext, true).statements;
+
+    expect(documented.filter(ts.isTypeAliasDeclaration).map(printTypeAlias).sort()).toEqual(sources.map(printTypeAlias).sort());
+  });
+
+  it.each(symbols.filter(symbol => symbol.members))('describe every type parameter of $name', ({ name, members }) => {
+    const source = sources.find(declaration => declaration.name.text === name);
+
+    expect(members?.map(member => member.signature)).toEqual(source?.typeParameters?.map(parameter => parameter.getText()));
   });
 });
 
