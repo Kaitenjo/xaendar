@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli",
+    "compiler"
+  ],
+  "en": "A project installed by yarn with its default layout (Plug'n'Play) or with `nodeLinker: pnpm` builds: `xd build` stopped at the decorators, whose Babel plugin found no `@babel/core` there, and with Plug'n'Play it found no compiled library either. The CLI now brings the plugin: `xd new` no longer writes `@babel/plugin-proposal-decorators` in `package.json`, and a project that does not use it in its own configuration can remove it.",
+  "it": "Un progetto installato da yarn con la sua disposizione predefinita (Plug'n'Play) o con `nodeLinker: pnpm` si costruisce: `xd build` si fermava sui decoratori, il cui plugin di Babel lì non trovava `@babel/core`, e con Plug'n'Play non trovava neanche le librerie compilate. Ora è la CLI a portare il plugin: `xd new` non scrive più `@babel/plugin-proposal-decorators` in `package.json`, e un progetto che non lo usa in una sua configurazione può toglierlo."
+}

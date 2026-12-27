@@ -1,3 +1,4 @@
+import decorators from '@babel/plugin-proposal-decorators';
 import babel from '@rolldown/plugin-babel';
 import type { PluginOption } from 'vite';
 import { createBabelHelpersPlugin, importBabelHelpers } from '../babel-helpers/babel-helpers.utils';
@@ -9,6 +10,9 @@ import { linkDecoratorForms } from '../decorator-forms/decorator-forms.utils';
  * decorators, which they import from a single module (see {@link importBabelHelpers}). A decorator of `@xaendar/core`
  * with several forms becomes the export of the form used, so that a bundle holds no other (see
  * {@link linkDecoratorForms}).
+ *
+ * The plugin of the decorators is the one of the CLI, given as it is and not by its name, which Babel would look for in the
+ * project: a package manager letting a package reach only what it declares would give that one no `@babel/core`.
  *
  * It imports nothing of `@xaendar/build-tools`, so that a configuration of Vitest needing only the decorators, as the
  * one of the repository for `@xaendar/directives`, loads it without the compiler.
@@ -24,7 +28,7 @@ export function createBabelPlugin(): PluginOption {
             plugins: [
               linkDecoratorForms,
               [
-                '@babel/plugin-proposal-decorators',
+                decorators,
                 { version: '2023-11' }
               ],
               importBabelHelpers

@@ -1,3 +1,4 @@
+import decorators from '@babel/plugin-proposal-decorators';
 import babel from '@rolldown/plugin-babel';
 import { describe, expect, it, vi } from 'vitest';
 import { importBabelHelpers } from '../babel-helpers/babel-helpers.utils';
@@ -24,7 +25,7 @@ describe('createBabelPlugin()', () => {
     const [presetEntry] = babelCall.presets;
 
     expect(presetEntry.preset()).toEqual({
-      plugins: [linkDecoratorForms, ['@babel/plugin-proposal-decorators', { version: '2023-11' }], importBabelHelpers]
+      plugins: [linkDecoratorForms, [decorators, { version: '2023-11' }], importBabelHelpers]
     });
     expect(presetEntry.rolldown.filter.code).toBe('@');
   });
