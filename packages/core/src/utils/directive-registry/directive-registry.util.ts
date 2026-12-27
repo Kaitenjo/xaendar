@@ -3,6 +3,7 @@ import type { Constructor } from '@xaendar/types';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { StructuralDirective } from '../../models/structural-directive/structural-directive';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
+import { SERVER } from '../server-flag/server-flag.util';
 
 /**
  * Module-private registry mapping each directive selector to its class.
@@ -16,7 +17,8 @@ const directives = new Map<string, Constructor<CustomDirective | StructuralDirec
  * Invoked by the `@Directive` decorator.
  * A class of the file declaring the one registered under the selector replaces it: it is the same directive, defined
  * again by its module evaluated again, as the server rendering of the development server does when the module changes
- * (see `isSameSource`). Another class leaves the selector to the registered one, with a warning in development: two
+ * (see `isSameSource`, compared in development and on the server alone: the bundle of the browser for production holds
+ * no class evaluated again). Another class leaves the selector to the registered one, with a warning in development: two
  * libraries, or two versions of one, declare it, and the application applies the other through a scope (see
  * `createScope`).
  * @param selector - The selector identifying the directive in templates.
@@ -24,7 +26,7 @@ const directives = new Map<string, Constructor<CustomDirective | StructuralDirec
  */
 export function _defineDirective(selector: string, klass: Constructor<CustomDirective | StructuralDirective>): void {
   const registered = directives.get(selector);
-  if (registered && registered !== klass && !isSameSource(registered, klass)) {
+  if (registered && registered !== klass && !((DEV_MODE || SERVER) && isSameSource(registered, klass))) {
     if (DEV_MODE) {
       console.warn(`Selector "${selector}" of directive ${klass.name} is already used by directive ${registered.name}: ${klass.name} is not registered globally, apply it through a scope (createScope)`);
     }

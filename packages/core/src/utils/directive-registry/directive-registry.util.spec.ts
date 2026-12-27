@@ -44,6 +44,29 @@ describe('directive registry', () => {
     expect(_getDirective('re-registered')).toBe(Reevaluated);
   });
 
+  it('replaces it on the server whatever the mode, and never in the browser in production, whose classes have no file', async () => {
+    const register = async (server: boolean): Promise<boolean> => {
+      vi.stubGlobal('__XAENDAR_DEV__', false);
+      vi.stubGlobal('__XAENDAR_SERVER__', server);
+      vi.resetModules();
+      const registry = await import('./directive-registry.util');
+      const First = class extends CustomDirective {
+        public static readonly [DEV_SOURCE] = '/src/first.directive.ts';
+      };
+      const Reevaluated = class extends CustomDirective {
+        public static readonly [DEV_SOURCE] = '/src/first.directive.ts';
+      };
+      registry._defineDirective('re-registered', First);
+      registry._defineDirective('re-registered', Reevaluated);
+      return registry._getDirective('re-registered') === Reevaluated;
+    };
+
+    expect(await register(true)).toBe(true);
+    expect(await register(false)).toBe(false);
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
   it('registers the same class again', () => {
     _defineDirective('same', FirstDirective);
 

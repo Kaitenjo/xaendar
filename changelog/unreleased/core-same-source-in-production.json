@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core"],
+  "en": "An application built for production no longer ships the comparison of the files declaring its components and directives, which only the development server needs: about 100 bytes less in each one.",
+  "it": "Un'applicazione compilata per la produzione non contiene più il confronto dei file che dichiarano componenti e direttive, che serve solo al server di sviluppo: circa 100 byte in meno in ognuna."
+}

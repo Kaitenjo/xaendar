@@ -7,6 +7,7 @@ import { WebComponentOptions } from '../../types/web-component/web-component-opt
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { applyHostCallbacks, describeInvalidHostDirective, hostDirectivesInstalled } from '../../utils/host-directive-hooks/host-directive-hooks.util';
 import { _hasTemplate } from '../../utils/render-registry/render-registry.util';
+import { SERVER } from '../../utils/server-flag/server-flag.util';
 
 /**
  * Decorator that registers a class as a custom web component.
@@ -133,10 +134,11 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
       /*
         A class of another file holding the selector keeps it: two libraries, or two versions of one, declare it, and the
         application uses this one through a scope (see `createScope`). The class of the same file, evaluated again by the
-        development server, is defined again: the registry of the server replaces it
+        development server, is defined again: the registry of the server replaces it. Only that server marks the classes
+        with their file, in the mode production too, so the bundle of the browser leaves the comparison out
       */
       const defined = customElements.get(options.selector);
-      if (defined && defined !== klass && !isSameSource(defined, klass)) {
+      if (defined && defined !== klass && !((DEV_MODE || SERVER) && isSameSource(defined, klass))) {
         if (DEV_MODE) {
           console.warn(`<${options.selector}> is already defined by ${defined.name}: ${klass.name} is not defined globally, use it through a scope (createScope)`);
         }

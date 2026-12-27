@@ -263,6 +263,31 @@ describe('WebComponent decorator', () => {
     get.mockRestore();
   });
 
+  it.each([[true, 1], [false, 0]])('compares the files of the classes in production on the server alone (server: %s)', async (server, times) => {
+    vi.stubGlobal('__XAENDAR_DEV__', false);
+    vi.stubGlobal('__XAENDAR_SERVER__', server);
+    vi.resetModules();
+    const { WebComponent: ProductionWebComponent } = await import('./web-component.decorator');
+    const { CustomElement: ProductionElement } = await import('../../models/custom-element/custom-element');
+    class Defined extends ProductionElement {
+      public static readonly [DEV_SOURCE] = '/src/x.ts';
+    }
+    class Reevaluated extends ProductionElement {
+      public static readonly [DEV_SOURCE] = '/src/x.ts';
+    }
+    const define = vi.spyOn(customElements, 'define').mockImplementation(() => undefined);
+    const get = vi.spyOn(customElements, 'get').mockReturnValue(Defined);
+    const initializers = new Array<Initializer>();
+    ProductionWebComponent({ selector: 'x-production-reevaluated', templateUrl: './x.html' })(Reevaluated, { metadata: {}, addInitializer: (initializer: Initializer) => initializers.push(initializer) } as unknown as ClassDecoratorContext<Constructor<CustomElement>>);
+
+    initializers[0].call(Reevaluated);
+
+    expect(define).toHaveBeenCalledTimes(times);
+    vi.unstubAllGlobals();
+    define.mockRestore();
+    get.mockRestore();
+  });
+
   it('throws when the same class is defined twice, as the registry does', () => {
     class Twice extends CustomElement { }
     decorate('x-twice', Twice);
