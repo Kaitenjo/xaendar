@@ -301,7 +301,7 @@ describe('the content of a message, when the locale changes', () => {
     expect(log).toEqual(['create']);
   });
 
-  it('suspends and resumes a component it moves where the browser has no moveBefore, never destroying it', async () => {
+  it('never destroys a component it moves, also where the DOM disconnects it before inserting it again, as happy-dom does', async () => {
     const { query } = await open(`${IMPORT}<p i18n="@@swapped"><x-field>one</x-field> and <x-field>two</x-field></p>`);
     const fields = [...query('p').children];
     fields.forEach(field => (field as Field).label.set('kept'));

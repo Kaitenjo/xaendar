@@ -1,4 +1,4 @@
-import { _placeNode, _releasePlacedNode, _removeNode } from '@xaendar/core';
+import { _moveNode, _placeNode, _releasePlacedNode, _removeNode } from '@xaendar/core';
 import type { OpenPortal } from '../../types/open-portal.type';
 
 /**
@@ -20,7 +20,7 @@ let holderSheet: CSSStyleSheet | undefined;
  * Moves an element into a target elsewhere in the DOM (see `@@portal`), inside a holder whose shadow root adopts the
  * stylesheets of the shadow root the element was rendered in: the rules of the component keep applying to it, as they
  * apply to nothing else of the target. The element keeps its bindings, its listeners and its effects, which refer to it
- * and not to its place; with `moveBefore`, the components it holds stay connected, keeping their state.
+ * and not to its place, and the components it holds keep their state.
  *
  * A comment takes the place of the element, and the holder stands for it in the scope of its template (`_placeNode` of
  * core): clearing the scope removes the holder as it removes the nodes in place, once the element left (`onLeave`).
@@ -141,15 +141,15 @@ function detach(node: Node): void {
 }
 
 /**
- * Inserts a node into another one, moving it with `moveBefore` where the browser has it and the node is in the document,
- * so that the components it holds are not disconnected, which would suspend them and resume them.
+ * Inserts a node into another one. Both in the document, the framework moves it (see `_moveNode` of core): the components
+ * it holds stay as they are, instead of being suspended and resumed.
  *
  * @param parent - The new parent.
  * @param node - The node.
  * @param reference - The node it is inserted before, `null` to append it.
  */
 function move(parent: ParentNode & Node, node: Node, reference: Node | null = null): void {
-  node.isConnected && parent.isConnected && 'moveBefore' in parent ? parent.moveBefore(node, reference) : parent.insertBefore(node, reference);
+  node.isConnected && parent.isConnected ? _moveNode(parent, node, reference) : parent.insertBefore(node, reference);
 }
 
 /**

@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "directives"
+  ],
+  "en": "In Firefox, a `@for` changing the order of its rows no longer destroys and renders again the components inside other components of the rows it moves: they stay as they are, running no hook, as in Chrome. The same goes for the components inside an element `@@portal` moves, in Safari too.",
+  "it": "In Firefox, un `@for` che cambia l'ordine delle sue righe non distrugge e renderizza più di nuovo i componenti dentro altri componenti delle righe che sposta: restano come sono, senza eseguire nessun hook, come in Chrome. Lo stesso vale per i componenti dentro un elemento che `@@portal` sposta, anche in Safari."
+}

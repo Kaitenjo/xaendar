@@ -12,6 +12,12 @@ import { _EXTERNAL_REMOVALS_KEY } from '../../costants';
 let removals = 0;
 
 /**
+ * Whether the framework is moving a node (see {@link _moveNode}): a component disconnected meanwhile is still in the
+ * document.
+ */
+let moving = false;
+
+/**
  * `globalThis` as the libraries independent of core count their removals on it (see {@link _EXTERNAL_REMOVALS_KEY}).
  */
 type RemovalsHost = { [_EXTERNAL_REMOVALS_KEY]?: number };
@@ -46,6 +52,36 @@ export function _removeChildren(parentNode: Element | ShadowRoot): void {
   } finally {
     removals--;
   }
+}
+
+/**
+ * Moves a node the framework rendered to another place of the document. The components it takes along keep their render,
+ * their state and their effects, and run no hook, in every browser: `moveBefore` tells them nothing in Chromium, but
+ * Firefox disconnects and connects again the ones inside the shadow root of a component moved, as `insertBefore` does
+ * with every one of them in the browsers without `moveBefore`, Safari (see {@link isFrameworkMove}).
+ *
+ * @param parentNode - The node the node is inserted into, in the document as the node is, or in the same tree.
+ * @param node - The node.
+ * @param reference - The node to move it before, `null` to move it to the end.
+ */
+export function _moveNode(parentNode: Node & ParentNode, node: Node, reference: Node | null): void {
+  const outer = moving;
+  moving = true;
+  try {
+    typeof parentNode.moveBefore === 'function' ? parentNode.moveBefore(node, reference) : parentNode.insertBefore(node, reference);
+  } finally {
+    moving = outer;
+  }
+}
+
+/**
+ * Tells whether the framework is moving a node, so that a component the browser disconnects and connects again
+ * meanwhile stays as it is, instead of being suspended and resumed.
+ *
+ * @returns `true` while the framework moves a node.
+ */
+export function isFrameworkMove(): boolean {
+  return moving;
 }
 
 /**

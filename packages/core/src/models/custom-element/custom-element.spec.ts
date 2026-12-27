@@ -19,7 +19,7 @@ import { ClaimNodes } from '../../utils/claim-nodes/claim-nodes.util';
 import { createComponent } from '../../utils/component-creation/component-creation.util';
 import { _scope, addCleanup, clearInline, EMPTY_LAYOUT, forEachChild, mountNode, renderInline } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
-import { _removeChildren, _removeNode, asFrameworkRemoval } from '../../utils/node-removal/node-removal.util';
+import { _moveNode, _removeChildren, _removeNode, asFrameworkRemoval } from '../../utils/node-removal/node-removal.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { _stringifyState } from '../../utils/state-serialization/state-serialization.util';
 import { CustomDirective } from '../custom-directive/custom-directive';
@@ -1321,6 +1321,76 @@ describe('CustomElement', () => {
       expect(queued).toHaveLength(2);
       queued.forEach(callback => expect(callback).toThrow(error));
       destroy(element);
+    });
+
+    describe('moved by the framework', () => {
+      /**
+       * Moves an element to the start of its parent as a browser without `moveBefore` does: its reactions run once it is in
+       * its new place, where happy-dom runs the disconnection before the insertion.
+       */
+      function moveAsBrowser(element: TestElement, meanwhile?: NoArgsVoidFunction): void {
+        const reactions = element as unknown as { connectedCallback(): void, disconnectedCallback(): void };
+        const parent = element.parentNode as ShadowRoot | HTMLElement;
+        Object.assign(parent, { moveBefore: () => {
+          meanwhile?.();
+          reactions.disconnectedCallback();
+          reactions.connectedCallback();
+        } });
+        try {
+          _moveNode(parent, element, parent.firstChild);
+        } finally {
+          delete (parent as Partial<HTMLElement>).moveBefore;
+        }
+      }
+
+      it('stays as it is when the browser disconnects and connects it again, running no hook', async () => {
+        const source = new Signal.State('a');
+        const hooks = { onDisconnect: vi.fn(), onConnect: vi.fn() };
+        const { element, render } = defineSuspendable(source, hooks);
+        document.body.appendChild(element);
+        const run = vi.fn(() => source.get());
+        element.effect(run);
+
+        moveAsBrowser(element);
+
+        expect(hooks.onDisconnect).not.toHaveBeenCalled();
+        expect(hooks.onConnect).not.toHaveBeenCalled();
+        expect(render).toHaveBeenCalledOnce();
+        source.set('b');
+        await flush();
+        expect(run).toHaveBeenCalledTimes(2);
+        destroy(element);
+      });
+
+      it('is suspended when the code run meanwhile removes it from the document', () => {
+        const hooks = { onDisconnect: vi.fn(), onConnect: vi.fn() };
+        const { element } = defineSuspendable(new Signal.State('a'), hooks);
+        document.body.appendChild(element);
+
+        moveAsBrowser(element, () => element.remove());
+
+        expect(hooks.onDisconnect).toHaveBeenCalledOnce();
+        expect(hooks.onConnect).not.toHaveBeenCalled();
+      });
+
+      it('goes on waiting for its hydration, keeping what its constructor created', () => {
+        const host = document.body.appendChild(document.createElement('div'));
+        const element = host.attachShadow({ mode: 'open' }).appendChild(document.createElement(`x-base-${counter++}`));
+        element.attachShadow({ mode: 'open' });
+        const klass = class extends CustomElement { };
+        _defineRender(klass, () => _scope(null, EMPTY_LAYOUT));
+        customElements.define(element.localName, klass);
+        const waiting = element as unknown as TestElement;
+        const clear = vi.fn();
+        addCleanup(waiting._context, clear);
+
+        moveAsBrowser(waiting);
+
+        expect((element as unknown as Record<typeof WAITS_FOR_HYDRATION, () => boolean>)[WAITS_FOR_HYDRATION]()).toBe(true);
+        expect(clear).not.toHaveBeenCalled();
+        host.remove();
+        expect(clear).toHaveBeenCalledOnce();
+      });
     });
   });
 

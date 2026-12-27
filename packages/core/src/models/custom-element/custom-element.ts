@@ -24,7 +24,7 @@ import { endHydration, startHydration } from '../../utils/hydrating-components/h
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 import { cancelElementHydration, deferElementHydration, replayContractEvents, replayElementEvents } from '../../utils/hydration-triggers/hydration-triggers.util';
 import { keepInstanceComponent, keepInstanceEffect, releaseInstanceEffect, startInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
-import { _removeChildren, isFrameworkRemoval, outsideRemoval } from '../../utils/node-removal/node-removal.util';
+import { _removeChildren, isFrameworkMove, isFrameworkRemoval, outsideRemoval } from '../../utils/node-removal/node-removal.util';
 import { _getRender, _hasTemplate } from '../../utils/render-registry/render-registry.util';
 import { reportError } from '../../utils/report-error/report-error.util';
 import { adoptHostServerStyle } from '../../utils/server-styles/server-styles.util';
@@ -525,8 +525,15 @@ export class CustomElement extends HTMLElement {
    * An element rendered on the server removed before hydrating, as the ones of a `@placeholder`, never started: only what
    * its constructor created is disposed. A component already destroyed, disconnected again by the element holding it
    * as that element empties its shadow root, has nothing left to dispose.
+   *
+   * An element the framework moved, with the row of a `@for` or with `@@portal`, stays as it is (see `_moveNode`): it is
+   * in its new place already when the browser tells it that it was disconnected, then that it is connected.
    */
   private disconnectedCallback(): void {
+    if (isFrameworkMove() && this.isConnected) {
+      return;
+    }
+
     switch (this._state) {
       case 'hydrating':
         clear(this._context, false);

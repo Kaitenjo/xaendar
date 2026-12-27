@@ -11,7 +11,7 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import { blockAnchor, blockParent, clear, clearAbandoned, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, isLeaving, nextStaying, nodesEnd, refresh, startBlockRender, update } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _forItems } from '../for-items/for-items.util';
-import { _removeNode } from '../node-removal/node-removal.util';
+import { _moveNode, _removeNode } from '../node-removal/node-removal.util';
 import { _creatingRow } from '../portable/portable.util';
 import { _rowsObserver } from '../rows-observer/rows-observer.util';
 
@@ -614,9 +614,9 @@ function widenBounds(node: Node | null | undefined): void {
  * back, each one before the one moved after it. A node leaving the DOM between them (see `onLeave`), which belonged to a
  * block of the item, is no longer part of it: it stays where it is.
  *
- * moveBefore keeps the nodes in the document: the components of the row are not disconnected, so they keep their
- * render, their state and their effects. insertBefore would destroy and render them again: only a browser without
- * moveBefore moves them so, the rows in their order all the same.
+ * The components of the row keep their render, their state and their effects in every browser (see `_moveNode`). What
+ * the browser itself keeps with `moveBefore` (the focus, the scroll position of the elements inside, an open popover, a
+ * running animation, the page of an `<iframe>`), `insertBefore` loses, in the browsers without `moveBefore`.
  *
  * @param parentNode - The element the item is rendered into.
  * @param first - The first node of the item.
@@ -624,15 +624,14 @@ function widenBounds(node: Node | null | undefined): void {
  * @param reference - The node to move the item before, `null` to move it to the end.
  */
 function moveItem(parentNode: Element, first: Node, last: Node, reference: Node | null): void {
-  const move = typeof parentNode.moveBefore === 'function' ? parentNode.moveBefore : parentNode.insertBefore;
   let node = last;
   let previous = node.previousSibling;
-  move.call(parentNode, node, reference);
+  _moveNode(parentNode, node, reference);
   while (node !== first) {
     const moved: Node = previous!;
     previous = moved.previousSibling;
     if (!isLeaving(moved)) {
-      move.call(parentNode, moved, node);
+      _moveNode(parentNode, moved, node);
       node = moved;
     }
   }

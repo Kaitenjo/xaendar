@@ -1,7 +1,43 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { _EXTERNAL_REMOVALS_KEY } from '../../costants';
-import { _removeChildren, _removeNode, asFrameworkRemoval, isFrameworkRemoval, outsideRemoval } from './node-removal.util';
+import { _moveNode, _removeChildren, _removeNode, asFrameworkRemoval, isFrameworkMove, isFrameworkRemoval, outsideRemoval } from './node-removal.util';
+
+describe('node move', () => {
+  it('moves a node with moveBefore where the browser has it, telling a move of the framework meanwhile, and only then', () => {
+    const parent = document.createElement('div');
+    const [first, last] = [parent.appendChild(document.createElement('p')), parent.appendChild(document.createElement('b'))];
+    const moveBefore = vi.fn(() => expect(isFrameworkMove()).toBe(true));
+    Object.assign(parent, { moveBefore });
+
+    _moveNode(parent, last, first);
+
+    expect(moveBefore).toHaveBeenCalledExactlyOnceWith(last, first);
+    expect(isFrameworkMove()).toBe(false);
+  });
+
+  it('moves a node with insertBefore where the browser has no moveBefore', () => {
+    const parent = document.createElement('div');
+    const [first, last] = [parent.appendChild(document.createElement('p')), parent.appendChild(document.createElement('b'))];
+
+    _moveNode(parent, first, null);
+
+    expect(Array.from(parent.children)).toEqual([last, first]);
+  });
+
+  it('goes on with the move holding another one, and ends when the browser throws', () => {
+    const parent = document.createElement('div');
+    const child = parent.appendChild(document.createElement('p'));
+    Object.assign(parent, { moveBefore: () => {
+      expect(() => _moveNode(child, parent, null)).toThrow();
+      expect(isFrameworkMove()).toBe(true);
+    } });
+
+    _moveNode(parent, child, null);
+
+    expect(isFrameworkMove()).toBe(false);
+  });
+});
 
 describe('node removal', () => {
   it('tells a removal of the framework while it removes a node, and only then', () => {

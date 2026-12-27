@@ -40,7 +40,7 @@ export * from './if/if.util';
 export { _toPropertyName } from './input-names/input-names.util';
 export { _isKey } from './key-event/key-event.util';
 export * from './let/let.util';
-export { _removeNode } from './node-removal/node-removal.util';
+export { _moveNode, _removeNode } from './node-removal/node-removal.util';
 export { onLeave } from './on-leave/on-leave.util';
 export { _placeNode, _releasePlacedNode } from './placed-nodes/placed-nodes.util';
 export { _assertPortable } from './portable/portable.util';
