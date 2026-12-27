@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import type { PackageJson } from 'type-fest';
 import { listEntries, listFiles } from './lib/package-entries.ts';
 import { startRegistry } from './lib/package-registry.ts';
@@ -17,6 +18,16 @@ const PACKAGE_MANAGERS = ['pnpm@11.29.1', 'yarn@1.22.22'];
  * How many lines of what a failed command printed are shown, from the last one.
  */
 const SHOWN_LINES = 40;
+
+/**
+ * The port the production server of the application is started on.
+ */
+const SERVER_PORT = 4391;
+
+/**
+ * How many times the production server is asked for a page while it starts, one every 200 milliseconds.
+ */
+const SERVER_ATTEMPTS = 100;
 
 /**
  * Creates the environment of the commands: the one of a user installing from the registry. The settings npm gives the
@@ -139,8 +150,49 @@ if (problems.size) {
 }
 
 /**
- * Creates an application with `xd new`, as the guide says to, builds it, tests it and type-checks it, then installs and
- * builds it with the other package managers.
+ * Starts the production server of an application built, on the Node running this script, and asks it for a page and for
+ * one that does not exist.
+ *
+ * @param project - The folder of the application.
+ * @param env - The variables of the environment of the server.
+ * @returns `true` when the server renders both, each with its status.
+ */
+async function checkServer(project: string, env: NodeJS.ProcessEnv): Promise<boolean> {
+  const label = `Render the pages with server.ts on Node ${process.versions.node}`;
+  const server = spawn(process.execPath, ['server.ts'], { cwd: project, env: { ...env, PORT: String(SERVER_PORT) }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  server.stdout.on('data', data => output += data);
+  server.stderr.on('data', data => output += data);
+  try {
+    const address = `http://localhost:${SERVER_PORT}`;
+    for (let attempt = 0; attempt < SERVER_ATTEMPTS && server.exitCode === null; attempt++) {
+      await setTimeout(200);
+      const page = await fetch(`${address}/`).catch(() => null);
+      if (!page) {
+        continue;
+      }
+
+      const missing = await fetch(`${address}/nowhere`);
+      const rendered = [await page.text(), await missing.text()].every(html => html.includes('shadowrootmode'));
+      if (page.status === 200 && missing.status === 404 && rendered) {
+        console.log(`✅ ${label}`);
+        return true;
+      }
+
+      output += `\n/ answers ${page.status} and /nowhere ${missing.status}, ${rendered ? 'both' : 'not both'} rendered`;
+      break;
+    }
+
+    console.log(`❌ ${label}\n${output.trim().split('\n').slice(-SHOWN_LINES).map(line => `   ${line}`).join('\n')}`);
+    return false;
+  } finally {
+    server.kill();
+  }
+}
+
+/**
+ * Creates an application with `xd new`, as the guide says to, builds it, renders its pages with its server, tests it and
+ * type-checks it, then installs and builds it with the other package managers.
  *
  * @param registry - The address of the registry.
  * @param folder - The folder to create the application in.
@@ -164,7 +216,7 @@ async function checkApplication(registry: string, folder: string, env: NodeJS.Pr
       && passed;
   }
 
-  passed = await run('Build the application', 'npx --no-install xd build', project, env) && passed;
+  passed = await run('Build the application', 'npx --no-install xd build', project, env) && await checkServer(project, env) && passed;
   passed = await run('Test the application', 'npx --no-install xd test', project, env) && passed;
   return await run('Type-check the application without skipLibCheck', 'npx --no-install tsc --noEmit -p . --skipLibCheck false', project, env) && passed;
 }

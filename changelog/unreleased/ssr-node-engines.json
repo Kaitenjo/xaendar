@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "`@xaendar/ssr` asks for Node 22.12 or later, the versions it runs on, instead of 26.13: on a production server with Node 22 or 24 npm no longer warns, and yarn 1, or npm with `engine-strict`, no longer refuses to install it.",
+  "it": "`@xaendar/ssr` richiede Node 22.12 o successivo, le versioni su cui funziona, invece del 26.13: su un server di produzione con Node 22 o 24 npm non mostra più un avviso, e yarn 1, o npm con `engine-strict`, non si rifiuta più di installarlo."
+}
