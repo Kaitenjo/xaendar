@@ -68,6 +68,11 @@ export type HydrateRun = {
    */
   fired: boolean;
   /**
+   * Whether the modules of the content failed to load, once a trigger fired: the next interaction of the user with the
+   * content loads them again.
+   */
+  failed: boolean;
+  /**
    * Whether the content adopted the nodes of the server.
    */
   hydrated: boolean;
@@ -84,7 +89,7 @@ export type HydrateRun = {
    */
   recorded: RecordedEvents | undefined;
   /**
-   * The load of the modules of the content, `undefined` until it starts and once a prefetch failed.
+   * The load of the modules of the content, `undefined` until it starts and once it failed.
    */
   loaded: Promise<unknown> | undefined;
   /**

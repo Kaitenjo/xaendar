@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "When the modules of a `@hydrate` block fail to load, the next interaction of the user with its content loads them again, and is replayed once the content hydrates: a menu or a form stopped answering until the page was reloaded for a single lost request. Safari still needs the reload, since it remembers a module that failed to load.",
+  "it": "Quando i moduli di un blocco `@hydrate` non si caricano, l'interazione successiva dell'utente con il suo contenuto li ricarica, e viene ripetuta una volta idratato il contenuto: un menu o un form non rispondeva più fino al ricaricamento della pagina per una sola richiesta persa. In Safari il ricaricamento serve ancora, perché ricorda un modulo che non si è caricato."
+}

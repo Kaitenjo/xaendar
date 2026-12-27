@@ -6,6 +6,7 @@ import type { HydrateBlock } from '../../types/hydrate-block.type';
 import type { HydrateRun } from '../../types/hydrate-run.type';
 import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
+import type { RecordedEvents } from '../../types/recorded-events.type';
 import type { _StreamSwap } from '../../types/stream-swap.type';
 import { ClaimNodes, hostOf } from '../claim-nodes/claim-nodes.util';
 import { _scope, addCleanup, containerSlot, getNodeStrategy, removeCleanup, setNodeStrategy, suspendScope, trackNode } from '../context/context.util';
@@ -21,6 +22,12 @@ import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
 const NO_NODES: readonly Node[] = /* @__PURE__ */ Object.freeze([]);
 
 /**
+ * The events telling the state their target is left in, kept when the modules of a block fail to load (see
+ * {@link isStateEvent}).
+ */
+const STATE_EVENTS: readonly string[] = ['input', 'change', 'toggle', 'close'];
+
+/**
  * Renders a `@hydrate` block, whose content the server rendered waits for the first of its triggers to hydrate.
  *
  * In a page rendered on the server, the content stays as the server rendered it, inert, while the component holding it
@@ -29,7 +36,8 @@ const NO_NODES: readonly Node[] = /* @__PURE__ */ Object.freeze([]);
  * content renders are loaded, the content adopts its nodes, the components it holds hydrate whatever their
  * `@WebComponent` declares, and the events are replayed. What the state changed meanwhile is rendered again, without
  * warnings. When the modules fail to load, the error is reported as an uncaught one (see `reportError`), nothing handling
- * it, and the content stays inert.
+ * it, and the content stays inert until the next interaction of the user with it, whatever its triggers, which loads
+ * them again (see {@link waitForRetry}).
  *
  * `visible`, `interaction` and `hover` watch the elements of the content: content the server rendered without elements
  * waits for the browser to be idle in their place. The `when` expression is read by a binding (see `bindWhen`), and
@@ -99,15 +107,27 @@ export function _hydrate(parentNode: HTMLElement, parentContext: _Context, refer
   }
 
   // Recorded until the content is hydrated, after its trigger fires too, while its modules load
-  const recorded = triggers.length && elements.length ? recordEvents(elements, () => interact(run)) : undefined;
-  if (recorded) {
-    run.recorded = recorded;
-    addCleanup(parentContext, recorded.stop);
+  if (triggers.length && elements.length) {
+    const recorded = record(run, elements);
     // Fired once the block has been rendered: what the contract recorded was an interaction too
     if (recorded.events.some(isInteraction)) {
       queueMicrotask(() => run.active && interact(run));
     }
   }
+}
+
+/**
+ * Records the events on the content of a block until it is hydrated (see `recordEvents`).
+ *
+ * @param run - The block.
+ * @param elements - The elements the server rendered for the block.
+ * @returns The events recorded.
+ */
+function record(run: HydrateRun, elements: Element[]): RecordedEvents {
+  const recorded = recordEvents(elements, () => interact(run));
+  run.recorded = recorded;
+  addCleanup(run.parentContext, recorded.stop);
+  return recorded;
 }
 
 /**
@@ -158,6 +178,7 @@ function createRun(parentNode: HTMLElement, parentContext: _Context, slot: numbe
     active: true,
     suspended: false,
     fired: false,
+    failed: false,
     hydrated: false,
     interaction: false,
     prefetchInteraction: false,
@@ -252,27 +273,27 @@ function checkPrefetchWhen(run: HydrateRun): void {
 }
 
 /**
- * Loads the modules of the content of a block, once, for the trigger hydrating it and the ones prefetching them.
+ * Loads the modules of the content of a block, once, for the trigger hydrating it and the ones prefetching them. A load
+ * that fails is forgotten: what needs the modules next loads them again.
  *
  * @param run - The block, whose `load` is defined.
  * @returns The load.
  */
 function loadModules(run: HydrateRun): Promise<unknown> {
-  return run.loaded ??= run.block.load!();
+  return run.loaded ??= run.block.load!().catch((error: unknown) => {
+    run.loaded = undefined;
+    throw error;
+  });
 }
 
 /**
- * Loads the modules of the content of a block without hydrating it: a prefetch failing before a trigger fires is
- * forgotten, not reported, so that the trigger hydrating the content loads them again.
+ * Loads the modules of the content of a block without hydrating it: a failed prefetch is not reported, the trigger
+ * hydrating the content loads them again.
  *
  * @param run - The block, whose `load` is defined.
  */
 function prefetchModules(run: HydrateRun): void {
-  loadModules(run).catch(() => {
-    if (!run.fired) {
-      run.loaded = undefined;
-    }
-  });
+  loadModules(run).catch(() => undefined);
 }
 
 /**
@@ -336,7 +357,48 @@ function fire(run: HydrateRun): void {
   unbindWhen(run.parentContext, run.prefetchWhen);
   run.when = null;
   run.prefetchWhen = null;
-  load(run, () => adopt(run), () => run.recorded?.stop());
+  hydrate(run);
+}
+
+/**
+ * Hydrates the content of a block whose trigger fired once its modules are loaded, or makes it wait for the next
+ * interaction of the user when they fail to load.
+ *
+ * @param run - The block.
+ */
+function hydrate(run: HydrateRun): void {
+  load(run, () => adopt(run), () => waitForRetry(run));
+}
+
+/**
+ * Makes a block whose modules failed to load wait for the next interaction of the user with its content, which loads them
+ * again (see {@link interact}): the network may be back by then. What the user did is forgotten, since the user does it
+ * again on content that did not answer, but for the events telling the state of a field or of what is open, which
+ * stay: a form sent then has the values typed before.
+ *
+ * @param run - The block.
+ */
+function waitForRetry(run: HydrateRun): void {
+  run.failed = true;
+  const { recorded } = run;
+  if (recorded) {
+    // The same array, which the recording adds to
+    recorded.events.splice(0, recorded.events.length, ...recorded.events.filter(isStateEvent));
+  } else {
+    // Only `when` triggers the block, whose content recorded nothing
+    record(run, elementsOf(run.serverNodes));
+  }
+}
+
+/**
+ * Tells whether an event recorded tells the state of its target, which stays, rather than an action of the user: the
+ * click of a checkbox or of a radio button does, since the user sees it checked and does not click it again.
+ *
+ * @param recorded - The event and its target.
+ * @returns `true` when it does.
+ */
+function isStateEvent({ event, target }: RecordedEvents['events'][number]): boolean {
+  return STATE_EVENTS.includes(event.type) || (event.type === 'click' && target instanceof HTMLInputElement && (target.type === 'checkbox' || target.type === 'radio'));
 }
 
 /**
@@ -360,8 +422,8 @@ function adopt(run: HydrateRun): void {
     // The hydration of the content is over: it gets its nodes as the component holding it does
     setNodeStrategy(content, getNodeStrategy(parentContext));
   } catch (error) {
-    reportError(error);
     setAdopted(null);
+    reportError(error);
   }
 
   // Hydrated: the block keeps neither the nodes of the server nor the events recorded, and its context no longer holds it
@@ -426,11 +488,18 @@ function swapServerNodes(run: HydrateRun, { marker, removed, added }: _StreamSwa
 }
 
 /**
- * Handles an event on the content of a block: it fires `interaction`, the one following `prefetch` too.
+ * Handles an event on the content of a block: it fires `interaction`, the one following `prefetch` too, and loads again
+ * the modules that failed to load.
  *
  * @param run - The block.
  */
 function interact(run: HydrateRun): void {
+  if (run.failed) {
+    run.failed = false;
+    hydrate(run);
+    return;
+  }
+
   if (run.prefetchInteraction && !run.fired) {
     prefetchModules(run);
   }
@@ -439,7 +508,6 @@ function interact(run: HydrateRun): void {
     fire(run);
   }
 }
-
 
 /**
  * Returns the elements among some nodes.

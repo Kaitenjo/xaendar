@@ -544,22 +544,93 @@ describe('_hydrate', () => {
       expect(clicks).toHaveBeenCalledOnce();
     });
 
-    it('reports the error and leaves the content inert, its events no longer recorded, when the modules fail to load', async () => {
-      const parent = parse('<!--xd-h--><button>x</button><!--/xd-h-->');
+    it('reports the error when the modules fail to load, and loads them again at the next interaction, replaying it with the state of the fields', async () => {
+      const parent = parse('<!--xd-h--><form><input><button>x</button></form><!--/xd-h-->');
       const error = new Error('offline');
+      const load = vi.fn(() => Promise.reject(error));
+      const content = block('form');
+      const events = new Array<string>();
+      parent.addEventListener('click', () => events.push('click'));
+      parent.addEventListener('input', () => events.push('input'));
+
+      _hydrate(parent, createRoot(new ClaimNodes('x-host')), null, { triggers: ['load'], load, content });
+      parent.querySelector('input')!.dispatchEvent(new Event('input', { bubbles: true }));
+      parent.querySelector('button')!.click();
+      await flush();
+      await flush();
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
+      expect(load).toHaveBeenCalledOnce();
+
+      // Still offline
+      parent.querySelector('button')!.click();
+      await flush();
+      expect(reportError).toHaveBeenCalledTimes(2);
+      expect(content).not.toHaveBeenCalled();
+      expect(events).toEqual([]);
+
+      load.mockImplementation(() => Promise.resolve() as Promise<never>);
+      parent.querySelector('button')!.click();
+      parent.querySelector('button')!.click();
+      await flush();
+      expect(load).toHaveBeenCalledTimes(3);
+      expect(content).toHaveBeenCalledOnce();
+      expect(events).toEqual(['input', 'click', 'click']);
+      expect(parent.querySelector('form')).not.toBeNull();
+    });
+
+    it('keeps the click of a checkbox and of a radio button when the modules fail to load, which tells their state, and drops the others', async () => {
+      const parent = parse('<!--xd-h--><p><input type="checkbox"><input type="radio"><input><button>x</button></p><!--/xd-h-->');
+      const load = vi.fn(() => Promise.reject(new Error('offline')));
+      const [checkbox, radio, text] = Array.from(parent.querySelectorAll('input'));
+      const button = parent.querySelector('button')!;
+      const clicked = new Array<EventTarget | null>();
+      parent.addEventListener('click', event => clicked.push(event.target));
+
+      _hydrate(parent, createRoot(new ClaimNodes('x-host')), null, { triggers: ['interaction'], load, content: block('p') });
+      [checkbox, radio, text, button].forEach(element => element.click());
+      await flush();
+      await flush();
+      load.mockImplementation(() => Promise.resolve() as Promise<never>);
+      button.click();
+      await flush();
+
+      expect(clicked).toEqual([checkbox, radio, button]);
+      expect(checkbox.checked).toBe(true);
+    });
+
+    it('waits for an interaction once the modules fail to load with only when triggering it, whose events were not recorded', async () => {
+      const parent = parse('<!--xd-h--><button>x</button><!--/xd-h-->');
+      const load = vi.fn(() => Promise.reject(new Error('offline')));
       const content = block('button');
       const clicks = vi.fn();
       parent.addEventListener('click', clicks);
+      const root = createRoot(new ClaimNodes('x-host'));
 
-      _hydrate(parent, createRoot(new ClaimNodes('x-host')), null, { triggers: ['load'], load: () => Promise.reject(error), content });
+      _hydrate(parent, root, null, { triggers: [], when: () => true, load, content });
       await flush();
       await flush();
+      load.mockImplementation(() => Promise.resolve() as Promise<never>);
       parent.querySelector('button')!.click();
+      expect(clicks).not.toHaveBeenCalled();
+      await flush();
 
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
-      expect(content).not.toHaveBeenCalled();
+      expect(content).toHaveBeenCalledOnce();
       expect(clicks).toHaveBeenCalledOnce();
-      expect(parent.innerHTML).toBe('<button>x</button><!--/xd-h-->');
+    });
+
+    it('records nothing more once the context is destroyed while it waits to load the modules again', async () => {
+      const parent = parse('<!--xd-h--><button>x</button><!--/xd-h-->');
+      const button = parent.querySelector('button')!;
+      const load = vi.fn(() => Promise.reject(new Error('offline')));
+      const root = createRoot(new ClaimNodes('x-host'));
+      _hydrate(parent, root, null, { triggers: [], when: () => true, load, content: block('button') });
+      await flush();
+      await flush();
+
+      clear(root);
+      button.click();
+
+      expect(load).toHaveBeenCalledOnce();
     });
 
     it('does nothing once its context is destroyed, removing the nodes of the server before the content adopts them, and only then', async () => {
