@@ -1,4 +1,5 @@
 import { getLanguageService } from '@xaendar/language-core';
+import type { LanguageService, Program } from 'typescript';
 import { registerDependency } from '../../registry/dependency-registry/dependency-registry';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -7,8 +8,9 @@ import { reportTemplateDiagnostics } from '../../utils/template-type-check/templ
 import { collectFileDiagnostics, formatTypeDiagnostics } from '../../utils/type-check/type-check.utils';
 
 /**
- * How long the queue waits for the files served to settle, in milliseconds: a check queued meanwhile waits for the next
- * pause, so that the files a page asks for are checked together, once the page has them.
+ * How long the queue waits for the modules served to settle, in milliseconds: a module served meanwhile, a template or a
+ * stylesheet too, moves the checks to the next pause, so that the files a page asks for are checked together, once the
+ * page has them.
  *
  * N.B. Deliberate, for speed: measured on the site, 300 ms let the browser load a page before the checks run (5.7 s for
  * the home page, 10 s with 100 ms, which checked between the requests of the page). Do not shorten it.
@@ -16,15 +18,24 @@ import { collectFileDiagnostics, formatTypeDiagnostics } from '../../utils/type-
 const QUIET_DELAY = 300;
 
 /**
- * How long a check waits at most, in milliseconds, while files keep being served.
+ * How long a check waits at most, in milliseconds, while modules keep being served: past it the checks run to their end.
  */
-const MAX_DELAY = 5000;
+const MAX_DELAY = 30_000;
+
+/**
+ * How long the checks hold the thread at most, in milliseconds, before the server answers the requests received meanwhile.
+ * A single check, or the program they all read, may take longer: TypeScript cannot be interrupted.
+ */
+const SLICE_DURATION = 25;
 
 /**
  * The type-checks of the dev server, run in the background: the `transform` hook queues the files it serves and the
- * templates of their components, and serves them at once; the queue checks them once the files served settle, all on
+ * templates of their components, and serves them at once; the queue checks them once the modules served settle, all on
  * one program, logging the errors and showing them in the overlay of Vite, then watches and registers the files each
  * template depends on (see the `hotUpdate` hook).
+ *
+ * The checks run in slices of {@link SLICE_DURATION}, between which the server answers: once it serves another module, a
+ * page is loading, and the checks left wait for the next pause.
  *
  * N.B. Deliberate, for speed: a component is served before its template is checked, and a file with type errors is
  * served too, its errors reported a moment later. Checking each one as it was served made TypeScript rebuild the
@@ -41,13 +52,26 @@ export class TypeCheckQueue {
    */
   private readonly _files = new Set<string>();
   /**
-   * The timer of the next run, `undefined` while nothing is queued.
+   * The errors found since the queue was last empty, by the path of the file or of the shim they are in: the overlay of
+   * Vite shows its last message only, so they are sent together, once every check is done.
+   */
+  private readonly _errors = new Map<string, readonly string[]>();
+  /**
+   * The timer of the next run, `undefined` while nothing is queued or the checks are running.
    */
   private _timer: ReturnType<typeof setTimeout> | undefined;
   /**
-   * When the oldest check queued was queued, as given by `Date.now()`.
+   * When the queue last stopped being empty, as given by `Date.now()`, `undefined` while it is empty.
    */
-  private _queuedSince = 0;
+  private _queuedSince: number | undefined;
+  /**
+   * Whether the checks are running, giving the thread back between their slices.
+   */
+  private _running = false;
+  /**
+   * Whether a module was served since the checks started running.
+   */
+  private _served = false;
 
   /**
    * @param _state - The plugin state: the compiler options and files of the project, the logger and the dev server.
@@ -75,92 +99,162 @@ export class TypeCheckQueue {
   }
 
   /**
-   * Drops the checks queued, e.g. when the dev server closes.
+   * Tells the queue that the server is serving a module, whatever it is: the checks queued wait for the next pause.
+   */
+  public postpone(): void {
+    if (this._hasChecks()) {
+      this._schedule();
+    }
+  }
+
+  /**
+   * Drops the checks queued, e.g. when the dev server closes, and the errors found: checks running stop at the end of
+   * their slice.
    */
   public cancel(): void {
     clearTimeout(this._timer);
     this._timer = undefined;
+    this._queuedSince = undefined;
     this._templates.clear();
     this._files.clear();
+    this._errors.clear();
   }
 
   /**
-   * Runs the checks queued, all on one program: the files, then the templates. An error of the type-check itself is
-   * logged, never thrown, since nothing awaits the run.
+   * Tells whether a check is queued.
+   *
+   * @returns Whether a file or a template waits to be checked.
    */
-  public run(): void {
-    const templates = Array.from(this._templates.values());
-    const files = Array.from(this._files);
-    this.cancel();
-    try {
-      this._check(templates, files);
-    } catch (error) {
-      this._state.logError(error, 'Failed to type-check');
-    }
+  private _hasChecks(): boolean {
+    return this._files.size > 0 || this._templates.size > 0;
   }
 
   /**
-   * Schedules the next run after a pause of the files served, at most {@link MAX_DELAY} after the oldest check queued.
+   * Schedules the next run after a pause of the modules served, at most {@link MAX_DELAY} after the queue stopped being
+   * empty. The checks running are told instead, and schedule what they leave.
    */
   private _schedule(): void {
     const now = Date.now();
-    if (this._timer === undefined) {
-      this._queuedSince = now;
-    } else {
-      clearTimeout(this._timer);
+    this._queuedSince ??= now;
+    if (this._running) {
+      this._served = true;
+      return;
     }
 
-    this._timer = setTimeout(() => this.run(), Math.max(0, Math.min(QUIET_DELAY, this._queuedSince + MAX_DELAY - now)));
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => void this._run(), Math.max(0, Math.min(QUIET_DELAY, this._queuedSince + MAX_DELAY - now)));
     // A check left queued never keeps the process alive
     this._timer.unref();
   }
 
   /**
-   * Checks the files and the templates, reporting their errors in the terminal and in the overlay of Vite, then watches
-   * and registers the files each template depends on.
-   *
-   * @param templates - The type-checks of the templates.
-   * @param files - The TypeScript files.
+   * Runs the checks queued, giving the thread back after each slice, until none is left or a module is served, which moves
+   * the others to the next pause. An error of the type-check itself is logged, never thrown, since nothing awaits the
+   * run, and ends it.
    */
-  private _check(templates: readonly TemplateTypeCheck[], files: readonly string[]): void {
-    const { compilerOptions, projectFileNames, server } = this._state;
+  private async _run(): Promise<void> {
+    this._timer = undefined;
+    this._running = true;
+    this._served = false;
+    try {
+      while (this._hasChecks() && !(this._served && Date.now() < this._queuedSince! + MAX_DELAY)) {
+        this._checkSlice();
+        await new Promise(resolve => setImmediate(resolve));
+      }
+    } catch (error) {
+      this._state.logError(error, 'Failed to type-check');
+      this._files.clear();
+      this._templates.clear();
+    }
+
+    this._running = false;
+    if (this._hasChecks()) {
+      this._schedule();
+      return;
+    }
+
+    this._queuedSince = undefined;
+    if (this._errors.size) {
+      this._state.server?.environments.client.hot.send({ type: 'error', err: { message: Array.from(this._errors.values()).flat().join('\n\n'), stack: '', plugin: 'xaendar' } });
+      this._errors.clear();
+    }
+  }
+
+  /**
+   * Checks the files, then the templates, taking each out of the queue, until {@link SLICE_DURATION} has passed. The
+   * program is asked for at each slice: the files served since the one before change it.
+   */
+  private _checkSlice(): void {
+    const { compilerOptions, projectFileNames } = this._state;
     const languageService = getLanguageService(compilerOptions, projectFileNames);
-    const logger = server?.config.logger ?? console;
-    const errors = new Array<string>();
-    for (let i = 0; i < files.length; i++) {
-      const diagnostics = collectFileDiagnostics(languageService, files[i]);
-      if (diagnostics.length) {
-        const error = `[TypeChecker] Type check failed\n${formatTypeDiagnostics(diagnostics)}`;
-        this._state.logError('', error);
-        errors.push(error);
-      }
-    }
-
     const program = languageService.getProgram()!;
-    for (let i = 0; i < templates.length; i++) {
-      const { componentPath, shimPath } = templates[i];
-      // A shim removed since its check was queued (a file deleted): TypeScript would throw, ending the run
-      if (!program.getSourceFile(shimPath)) {
-        continue;
-      }
-
-      const templateErrors = reportTemplateDiagnostics(message => logger.warn(`[plugin xaendar] ${message}`), this._state, languageService, templates[i]);
-      if (templateErrors?.length) {
-        errors.push(...templateErrors);
-      }
-
-      const dependencies = collectProjectDependencies(program, shimPath, compilerOptions);
-      for (let j = 0; j < dependencies.length; j++) {
-        const dependency = dependencies[j];
-        if (dependency !== componentPath) {
-          server?.watcher.add(dependency);
-          registerDependency(dependency, componentPath);
-        }
+    const end = performance.now() + SLICE_DURATION;
+    for (const fileName of this._files) {
+      this._files.delete(fileName);
+      this._checkFile(languageService, fileName);
+      if (performance.now() >= end) {
+        return;
       }
     }
 
-    if (errors.length) {
-      server?.environments.client.hot.send({ type: 'error', err: { message: errors.join('\n\n'), stack: '', plugin: 'xaendar' } });
+    for (const [shimPath, check] of this._templates) {
+      this._templates.delete(shimPath);
+      // A shim removed since its check was queued (a file deleted): TypeScript would throw, ending the run
+      if (program.getSourceFile(shimPath)) {
+        this._checkTemplate(languageService, program, check);
+      } else {
+        this._errors.delete(shimPath);
+      }
+
+      if (performance.now() >= end) {
+        return;
+      }
+    }
+  }
+
+  /**
+   * Checks a TypeScript file, reporting its errors in the terminal.
+   *
+   * @param languageService - The language service of the project.
+   * @param fileName - The path of the file.
+   */
+  private _checkFile(languageService: LanguageService, fileName: string): void {
+    const diagnostics = collectFileDiagnostics(languageService, fileName);
+    if (!diagnostics.length) {
+      this._errors.delete(fileName);
+      return;
+    }
+
+    const error = `[TypeChecker] Type check failed\n${formatTypeDiagnostics(diagnostics)}`;
+    this._state.logError('', error);
+    this._errors.set(fileName, [error]);
+  }
+
+  /**
+   * Checks a template, reporting its errors in the terminal, then watches and registers the files it depends on.
+   *
+   * @param languageService - The language service of the project.
+   * @param program - Its program, which holds the shim of the template.
+   * @param check - The type-check of the template.
+   */
+  private _checkTemplate(languageService: LanguageService, program: Program, check: TemplateTypeCheck): void {
+    const { componentPath, shimPath } = check;
+    const { compilerOptions, server } = this._state;
+    const logger = server?.config.logger ?? console;
+    const errors = reportTemplateDiagnostics(message => logger.warn(`[plugin xaendar] ${message}`), this._state, languageService, check);
+    if (errors) {
+      this._errors.set(shimPath, errors);
+    } else {
+      this._errors.delete(shimPath);
+    }
+
+    const dependencies = collectProjectDependencies(program, shimPath, compilerOptions);
+    for (let i = 0; i < dependencies.length; i++) {
+      const dependency = dependencies[i];
+      if (dependency !== componentPath) {
+        server?.watcher.add(dependency);
+        registerDependency(dependency, componentPath);
+      }
     }
   }
 }

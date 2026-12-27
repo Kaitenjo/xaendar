@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The first page opened after `xd start` shows sooner in a project with many components: the type-check in the background waits until the page has its templates and stylesheets too, and leaves the server free to answer while it runs, instead of keeping it silent for seconds.",
+  "it": "La prima pagina aperta dopo `xd start` appare più in fretta in un progetto con molti componenti: il controllo dei tipi in background aspetta che la pagina abbia anche i template e i fogli di stile, e mentre lavora lascia il server libero di rispondere, invece di tenerlo muto per secondi."
+}

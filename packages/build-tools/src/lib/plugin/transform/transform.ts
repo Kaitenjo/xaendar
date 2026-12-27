@@ -63,8 +63,9 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
  *
  * In the dev server, every TypeScript file of the program is also type-checked once it is served, together with the
  * templates (see `TypeCheckQueue`): a file with type errors is served too, and its errors reach the terminal and the
- * overlay of Vite a moment later. In a build, the whole program is checked by the `buildEnd` hook, and so are the
- * templates, all together, outside of the watch mode, which checks each template as it is served.
+ * overlay of Vite a moment later. Every module served, of any kind, postpones the checks queued. In a build, the whole
+ * program is checked by the `buildEnd` hook, and so are the templates, all together, outside of the watch mode, which
+ * checks each template as it is served.
  *
  * The strategy of the environment (see `XaendarPluginState['strategies']`) gives the registration and whether anything
  * is type-checked: for the rendering on the server, a component registers its modules compiled for the server via
@@ -86,6 +87,9 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
  */
 function createComponentTransformHook(state: XaendarPluginState): (this: ThisParameterType<NonNullable<HookHandler<Plugin['transform']>>>, code: string, componentPath: string) => Promise<{ code: string, map: ReturnType<MagicString['generateMap']> | { mappings: '' } } | null> {
   return async function transform(this, code, componentPath) {
+    // Whatever the module, a page is loading: the type-checks queued wait, so that the server answers it first
+    state.typeCheckQueue?.postpone();
+
     // A virtual module of another plugin (`\0virtual:thing.ts`) is no file of the project
     if (componentPath.startsWith('\0')) {
       return null;

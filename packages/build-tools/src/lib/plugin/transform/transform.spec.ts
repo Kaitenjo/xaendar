@@ -76,6 +76,7 @@ vi.mock('../../models/type-check-queue/type-check-queue.model', () => ({
   TypeCheckQueue: vi.fn(function (this: Record<string, unknown>) {
     this.queueFile = vi.fn();
     this.queueTemplate = vi.fn();
+    this.postpone = vi.fn();
   })
 }));
 
@@ -394,6 +395,19 @@ describe('createTransformHook()', () => {
     expect(state.typeCheckQueue!.queueFile).toHaveBeenNthCalledWith(1, '/src/foo/util.ts');
     expect(state.typeCheckQueue!.queueFile).toHaveBeenNthCalledWith(2, '/src/foo/other.ts');
     expect(getLanguageService).not.toHaveBeenCalled();
+  });
+
+  it('postpones the type-checks queued at every module the dev server serves, a virtual one or a stylesheet too', async () => {
+    const state = createState();
+    const hook = createTransformHook(state);
+
+    await hook.call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS);
+    expect(state.typeCheckQueue!.postpone).not.toHaveBeenCalled();
+    await hook.call(createPluginContext(), 'export default "";', '\0virtual:thing', TRANSFORM_OPTIONS);
+    await hook.call(createPluginContext(), '.a {}', '/src/foo/foo.css?inline', TRANSFORM_OPTIONS);
+
+    expect(state.typeCheckQueue!.postpone).toHaveBeenCalledTimes(2);
+    expect(state.typeCheckQueue!.queueFile).toHaveBeenCalledOnce();
   });
 
   it('does not type-check the files that are not TypeScript, nor any file in a build', async () => {
