@@ -5,11 +5,13 @@ import { AnimationEnd } from '../../models/animation-end/animation-end.model';
 import type { DialogOptions } from '../../types/dialog-options.type';
 import type { DialogValue } from '../../types/dialog-value.type';
 import { readAnimationTimes } from '../css-animation/css-animation.utils';
+import { findInitialFocus } from '../initial-focus/initial-focus.utils';
 
 /**
  * Shows a component in a modal `<dialog>` of the browser, at the end of the body, and waits for its answer: the value the
- * component dispatches with its `closed` event, which closes the dialog. The browser keeps the focus inside, makes the
- * rest of the page inert and gives the focus back.
+ * component dispatches with its `closed` event, which closes the dialog. The first element of the component with
+ * `autofocus`, or the first one the Tab key reaches, gets the focus; the browser keeps it inside, makes the rest of the
+ * page inert and gives the focus back.
  *
  * The component is destroyed once the dialog is closed, after the transition or the animation its exit runs, if any. The
  * stylesheet of the document styles the dialog and its `::backdrop`.
@@ -68,6 +70,11 @@ export async function openDialog<Component extends CustomElement, const Directiv
       }
     });
     dialog.showModal();
+    // Only Chromium looks for the element to focus in the shadow root of the component
+    if (document.activeElement === dialog) {
+      findInitialFocus(dialog, true)?.focus();
+    }
+
     await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
     leave(dialog, destroy);
   } catch (error) {

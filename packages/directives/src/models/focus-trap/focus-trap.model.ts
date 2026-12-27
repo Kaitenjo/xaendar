@@ -1,4 +1,5 @@
 import { collectTabbables, deepActiveElement, type FocusableElement } from '@xaendar/internals';
+import { findInitialFocus } from '../../utils/initial-focus/initial-focus.utils';
 
 /**
  * The traps active, the innermost last: only the last one keeps the focus, so that a dialog opened by another one holds
@@ -189,9 +190,7 @@ export class FocusTrap implements EventListenerObject {
    * @param autofocus - Whether an element with `autofocus` comes first.
    */
   private _focusFirst(autofocus: boolean): void {
-    const tabbables = collectTabbables(this._container, { autofocus });
-    const target = (autofocus ? tabbables.find(element => element.hasAttribute('autofocus')) : undefined) ?? tabbables[0];
-
+    const target = findInitialFocus(this._container, autofocus);
     if (target) {
       target.focus();
       return;

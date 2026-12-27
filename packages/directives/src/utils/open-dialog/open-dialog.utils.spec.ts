@@ -94,6 +94,26 @@ describe('openDialog', () => {
     await expect(answer).resolves.toBeUndefined();
   });
 
+  it('gives the focus to the element with autofocus of the component when the browser leaves it to the dialog', () => {
+    // Firefox and Safari do not look in the shadow root of the component; Chromium does, the focus being there already
+    let focused: 'dialog' | 'opener' = 'dialog';
+    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (this: HTMLDialogElement) {
+      this.open = true;
+      this.tabIndex = -1;
+      confirmOf().shadowRoot!.innerHTML = '<button>Cancel</button><input autofocus>';
+      (focused === 'dialog' ? this : opener).focus();
+    });
+    const opener = document.body.appendChild(document.createElement('button'));
+
+    openDialog(ConfirmComponent);
+    expect(confirmOf().shadowRoot!.activeElement?.localName).toBe('input');
+    dialogOf().remove();
+
+    focused = 'opener';
+    openDialog(ConfirmComponent);
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('closes the dialog on a click outside where the browser has no closedby, not on a selection ending there', async () => {
     const answer = openDialog(ConfirmComponent, { closedBy: 'any' });
     const dialog = dialogOf();

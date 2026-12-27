@@ -1833,7 +1833,7 @@
           "li1": "Closed by the user, with Escape or, with <code>closedBy: 'any'</code>, a click outside, it answers <code>undefined</code>. With <code>closedBy: 'none'</code> only the component closes it.",
           "li2": "The options are the ones of <a href=\"/en/components/dynamic-creation\"><code>createComponent</code></a>, without the target: <code>properties</code>, <code>events</code>, <code>directives</code>. Destroying the <code>owner</code> closes the dialog, without an answer.",
           "li3": "<code>label</code> is the name the screen readers give the dialog, <code>dialogClass</code> its class.",
-          "p2": "The browser keeps the focus inside the dialog, makes the rest of the page inert and gives the focus back to the button. The dialog is at the end of the body, so the stylesheet of the document styles it; a transition of its exit is waited for before it is removed."
+          "p2": "The focus goes to the element of the component with <code>autofocus</code>, or to its first field or button. The browser keeps it inside the dialog, makes the rest of the page inert and gives it back to the button. The dialog is at the end of the body, so the stylesheet of the document styles it; a transition of its exit is waited for before it is removed."
         },
         "portal": {
           "title": "Rendering a part elsewhere: @@portal",
