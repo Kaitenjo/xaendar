@@ -1,3 +1,5 @@
+import { getOrInsertComputed } from '@xaendar/common';
+
 /**
  * Tracks which component files depend on which other files of the project.
  *
@@ -26,8 +28,8 @@ const componentPathToDependencies = new Map<string, Set<string>>();
  * @param componentPath - Path of the component depending on `dependencyPath`.
  */
 export function registerDependency(dependencyPath: string, componentPath: string): void {
-  dependencyToComponentPaths.getOrInsert(dependencyPath, new Set()).add(componentPath);
-  componentPathToDependencies.getOrInsert(componentPath, new Set()).add(dependencyPath);
+  getOrInsertComputed(dependencyToComponentPaths, dependencyPath, () => new Set()).add(componentPath);
+  getOrInsertComputed(componentPathToDependencies, componentPath, () => new Set()).add(dependencyPath);
 }
 
 /**

@@ -1,3 +1,4 @@
+import { getOrInsertComputed } from '@xaendar/common';
 import { extractComponentsMetadataFromSourceFile } from '@xaendar/compiler';
 import { COMPONENT_FILE_SUFFIX, normalizeFileName, readDocument } from '@xaendar/language-core';
 import fg from 'fast-glob';
@@ -93,8 +94,8 @@ export class TemplateRegistry {
         }
 
         const templateKey = normalizeFileName(resolve(dirname(componentPath), templateUrl));
-        const components = this._components.getOrInsertComputed(templateKey, () => new Map());
-        components.getOrInsertComputed(componentPath, () => []).push(className);
+        const components = getOrInsertComputed(this._components, templateKey, () => new Map());
+        getOrInsertComputed(components, componentPath, () => []).push(className);
         templates.add(templateKey);
       }
     }

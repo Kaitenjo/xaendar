@@ -1,3 +1,4 @@
+import { getOrInsertComputed } from '@xaendar/common';
 import { removeVirtualFile } from '@xaendar/language-core';
 
 /**
@@ -13,7 +14,7 @@ const componentShims = new Map<string, Set<string>>();
  * @param shimPath - Path of the shim.
  */
 export function registerShim(componentPath: string, shimPath: string): void {
-  componentShims.getOrInsert(componentPath, new Set()).add(shimPath);
+  getOrInsertComputed(componentShims, componentPath, () => new Set()).add(shimPath);
 }
 
 /**

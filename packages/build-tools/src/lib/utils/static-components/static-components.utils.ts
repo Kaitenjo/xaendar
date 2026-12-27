@@ -1,3 +1,4 @@
+import { getOrInsertComputed } from '@xaendar/common';
 import { ASTNodeType, type ComponentMetadata, type ComponentOrDirectiveMetadata, extractComponentMembers, extractComponentsMetadataFromSourceFile, findComponentLogic, findModuleLogic, type ImportNode, parseTemplate, resolveTemplateImports, type SymbolImport, transformTemplate } from '@xaendar/compiler';
 import { getLanguageService, getTemplateUsage, NOT_IMPORTABLE, type TemplateUsage } from '@xaendar/language-core';
 import { dirname } from 'node:path';
@@ -295,9 +296,9 @@ function propagate(nodes: ReadonlyMap<string, ComponentNode>, getProgram: () => 
 function groupPeers(nodes: ReadonlyMap<string, ComponentNode>): Map<string, ComponentNode[]> {
   const peers = new Map<string, ComponentNode[]>();
   for (const node of nodes.values()) {
-    peers.getOrInsertComputed(node.file, () => new Array<ComponentNode>()).push(node);
+    getOrInsertComputed(peers, node.file, () => new Array<ComponentNode>()).push(node);
     if (node.templatePath) {
-      peers.getOrInsertComputed(node.templatePath, () => new Array<ComponentNode>()).push(node);
+      getOrInsertComputed(peers, node.templatePath, () => new Array<ComponentNode>()).push(node);
     }
   }
 
@@ -323,7 +324,7 @@ function toStaticComponents(nodes: ReadonlyMap<string, ComponentNode>): StaticCo
     }
 
     statics.push(selector);
-    const imports = modules.getOrInsertComputed(node.file, () => new Array<string>());
+    const imports = getOrInsertComputed(modules, node.file, () => new Array<string>());
     for (let i = 0; i < node.usages.length; i++) {
       const { component } = node.usages[i];
       const child = nodes.get(component.selector)!;
@@ -333,7 +334,7 @@ function toStaticComponents(nodes: ReadonlyMap<string, ComponentNode>): StaticCo
 
       if (child.logic) {
         // ! is a safe assertion: a component without a template renders no component
-        islands.getOrInsertComputed(node.templatePath!, () => new Set()).add(component.selector);
+        getOrInsertComputed(islands, node.templatePath!, () => new Set()).add(component.selector);
       }
     }
   }

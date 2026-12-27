@@ -8,6 +8,6 @@
     "build": "npm run xd build",
     "pretest": "tsc --noEmit -p tsconfig.json",
     "test": "npm run xd test",
-    "xd": "tsx --tsconfig ../../../tsconfig.json --import ../../../vitest.polyfills.ts ../../cli/src/index.ts"
+    "xd": "tsx --tsconfig ../../../tsconfig.json ../../cli/src/index.ts"
   }
 }

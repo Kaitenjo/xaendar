@@ -180,7 +180,8 @@ async function organizeScripts(fileNames: readonly string[]): Promise<string[]> 
   const { findConfigFile, getDefaultFormatCodeSettings, OrganizeImportsMode, sys } = typescript;
   const projects = new Map<string | undefined, string[]>();
   for (let i = 0; i < fileNames.length; i++) {
-    projects.getOrInsert(findConfigFile(dirname(fileNames[i]), sys.fileExists, 'tsconfig.json'), []).push(fileNames[i]);
+    const configPath = findConfigFile(dirname(fileNames[i]), sys.fileExists, 'tsconfig.json');
+    projects.set(configPath, [...projects.get(configPath) ?? [], fileNames[i]]);
   }
 
   const organized = new Array<string>();

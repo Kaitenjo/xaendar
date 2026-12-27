@@ -1,3 +1,4 @@
+import { getOrInsertComputed } from '@xaendar/common';
 import { type ExtensionRegistry, loadCompilerExtensions, type LoadCompilerExtensionsOptions } from '@xaendar/compiler';
 import { findCompilerExtensionsProject, normalizeFileName } from '@xaendar/language-core';
 import { basename, dirname, resolve } from 'node:path';
@@ -49,7 +50,7 @@ export class ProjectExtensions {
 
     const { projectDir, options } = project;
     const key = [projectDir, options.configDir ?? '', ...options.compilerExtensions ?? []].join('\0');
-    const state = this._projects.getOrInsertComputed(key, () => ({ loading: undefined, loaded: new Map(), watched: new Set() }));
+    const state = getOrInsertComputed(this._projects, key, () => ({ loading: undefined, loaded: new Map(), watched: new Set<string>() }));
     state.loading ??= this._handlers.trusts(projectDir) ? this._load(state, projectDir, options) : this._refuse(projectDir);
     return state.loading;
   }

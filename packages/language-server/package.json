@@ -26,6 +26,7 @@
     "build": false
   },
   "dependencies": {
+    "@xaendar/common": "1.5.2",
     "@xaendar/compiler": "1.5.2",
     "@xaendar/design-tokens": "1.5.2",
     "@xaendar/language-core": "1.5.2",

@@ -1,3 +1,4 @@
+import { getOrInsertComputed } from '@xaendar/common';
 import { ComponentOrDirectiveMetadata } from '@xaendar/compiler';
 import { MetadataEntry } from '../../types/metadata-entry.type';
 import type { SelectorOwner } from '../../types/selector-owner.type';
@@ -90,12 +91,12 @@ export function registerMetadata(className: string, metadataMapping: ComponentOr
     return;
   }
 
-  metadatas.getOrInsert(className, new Map()).set(ownerFile, {
+  getOrInsertComputed(metadatas, className, () => new Map()).set(ownerFile, {
     metadata: metadataMapping,
     lastAccessed: Date.now()
   });
 
-  filePathToMetadataKeys.getOrInsert(ownerFile, new Set()).add(className);
+  getOrInsertComputed(filePathToMetadataKeys, ownerFile, () => new Set()).add(className);
 
   ensureSweepStarted();
 }
@@ -144,7 +145,7 @@ export function registerSelectors(metadataMapping: ComponentOrDirectiveMetadata,
   const selector = getSelectorKey(metadataMapping);
   releaseSelector(selector);
   selectorOwners.set(selector, { ownerFile, className: metadataMapping.className });
-  filePathToSelectors.getOrInsert(ownerFile, new Set()).add(selector);
+  getOrInsertComputed(filePathToSelectors, ownerFile, () => new Set()).add(selector);
 }
 
 /**

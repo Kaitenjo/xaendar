@@ -160,6 +160,23 @@ removeItem(selected, 4); // false: selected is left as it is`
 };
 
 /**
+ * The snippet `get-or-insert-computed.ts`, shown by the API reference of common.
+ */
+export const GET_OR_INSERT_COMPUTED: SourceFile = {
+  name: 'get-or-insert-computed.ts',
+  lang: 'ts',
+  code: `import { getOrInsertComputed } from '@xaendar/common';
+
+/**
+ * The names of the products of each category.
+ */
+const categories = new Map<string, string[]>();
+
+getOrInsertComputed(categories, 'fruit', () => []).push('apple'); // no array yet: it is created and stored
+getOrInsertComputed(categories, 'fruit', () => []).push('pear');  // the array of the map: ['apple', 'pear']`
+};
+
+/**
  * The snippet `slice.ts`, shown by the API reference of common.
  */
 export const SLICE: SourceFile = {

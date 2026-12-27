@@ -1,7 +1,7 @@
 import { EARLY_HINTS } from '../../../tools/ssr/deployment/deployment.snippets';
 import { STREAM_FETCH, STREAM_SERVER } from '../../../tools/ssr/streaming/streaming.snippets';
 import type { ApiPackage } from '../api.data';
-import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, MATCH_LOCALE, NEGOTIATE_LOCALE, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
+import { ENTRIES, GET_OR_INSERT_COMPUTED, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, MATCH_LOCALE, NEGOTIATE_LOCALE, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
 
 /**
  * The symbols of `@xaendar/common`.
@@ -139,6 +139,12 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       kind: 'function',
       signature: 'function removeItem<T>(array: T[], item: T): boolean',
       usage: [{ key: 'removing', snippets: [REMOVE_ITEM] }]
+    },
+    {
+      name: 'getOrInsertComputed',
+      kind: 'function',
+      signature: 'function getOrInsertComputed<Key, Value>(map: Map<Key, Value>, key: Key, compute: (key: Key) => NoInfer<Value>): Value',
+      usage: [{ key: 'grouping', snippets: [GET_OR_INSERT_COMPUTED] }]
     },
     {
       name: 'slice',

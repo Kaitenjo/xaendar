@@ -4,6 +4,7 @@ export * from './early-hints/early-hints.util';
 export * from './html/scan-elements.util';
 export * from './indent/indent.util';
 export * from './locale/locale.util';
+export * from './map/map.util';
 export * from './object/object-utils';
 export * from './rendered-page/rendered-page.util';
 export * from './small-set/small-set.util';

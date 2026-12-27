@@ -1,3 +1,4 @@
+import { getOrInsertComputed } from '@xaendar/common';
 import { resolveModule } from '@xaendar/language-core';
 import { dirname } from 'node:path';
 import { type CompilerOptions, createSourceFile, forEachChild, type ImportDeclaration, isImportDeclaration, isNamedImports, type Node, ScriptTarget } from 'typescript';
@@ -62,7 +63,7 @@ export function createLocaleReader(readFile: (path: string) => string | undefine
     const visited = new Set([file]);
     // The modules found while it is walked are walked too
     for (const current of visited) {
-      const { reads, imports } = modules.getOrInsertComputed(current, readModule);
+      const { reads, imports } = getOrInsertComputed(modules, current, readModule);
       if (reads) {
         return reads;
       }

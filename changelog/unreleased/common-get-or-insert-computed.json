@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "common"
+  ],
+  "en": "`getOrInsertComputed(map, key, compute)` returns the value a map holds for a key, computed and stored when the map does not have it: what the method of `Map` with the same name does, on Node 22 and 24 and in the browsers that lack it too.",
+  "it": "`getOrInsertComputed(map, key, compute)` restituisce il valore che una mappa ha per una chiave, calcolato e salvato quando la mappa non la contiene: ciò che fa il metodo di `Map` con lo stesso nome, anche su Node 22 e 24 e nei browser che non lo hanno."
+}

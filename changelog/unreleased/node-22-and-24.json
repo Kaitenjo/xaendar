@@ -1,0 +1,13 @@
+{
+  "type": "feature",
+  "packages": [
+    "build-tools",
+    "cli",
+    "compiler",
+    "language-core",
+    "ssr",
+    "ssr-compiler"
+  ],
+  "en": "Xaendar runs on Node 22 (from 22.18) and 24 (from 24.11) too, not only on 26: a project is created, served, built, tested and rendered on the server on each of them, where `npm start` and `npm run build` failed with `getOrInsert is not a function`.",
+  "it": "Xaendar funziona anche su Node 22 (dalla 22.18) e 24 (dalla 24.11), non solo sul 26: su ognuno un progetto si crea, si serve, si compila, si testa e si renderizza sul server, mentre prima `npm start` e `npm run build` fallivano con `getOrInsert is not a function`."
+}

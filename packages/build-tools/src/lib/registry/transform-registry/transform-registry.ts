@@ -1,3 +1,5 @@
+import { getOrInsertComputed } from '@xaendar/common';
+
 /**
  * transform-registry.ts
  *
@@ -22,7 +24,7 @@ const transformedFiles = new Map<string, Set<string>>();
  * @param file - The absolute path of the file, without the query of its module.
  */
 export function registerTransformedFile(environment: string, file: string): void {
-  transformedFiles.getOrInsert(environment, new Set()).add(file);
+  getOrInsertComputed(transformedFiles, environment, () => new Set()).add(file);
 }
 
 /**

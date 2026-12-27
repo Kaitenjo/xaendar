@@ -151,6 +151,16 @@
       }
     }
   },
+  "getOrInsertComputed": {
+    "summary": "Returns the value a map holds for a key, after computing and storing it when the map does not have it.",
+    "description": "<p>Does what the <code>getOrInsertComputed</code> method of <code>Map</code> does, also where it is missing: Node 22 and 24, and the browsers without it. <code>compute</code> receives the key and is called only when the map does not have it; the value it returns is stored in the map and returned.</p><p>A key holding <code>undefined</code> counts as present: nothing is computed for it.</p>",
+    "usage": {
+      "grouping": {
+        "title": "Grouping values",
+        "body": "<p>The array of a category is created the first time a product goes in it.</p>"
+      }
+    }
+  },
   "slice": {
     "summary": "Extracts a part of a string as a new string, which does not keep the original in memory.",
     "description": "<p>Returns the same characters as <code>value.slice(start, end)</code>, with the same indexes:</p><ul><li><code>start</code> included;</li><li><code>end</code> excluded;</li><li>a negative index counted from the end;</li><li>a missing one meaning the start or the end of the string.</li></ul><p>The difference is in memory. V8, the engine of Chrome and Node.js, can return the result of <code>String.prototype.slice</code> as a view on the original string, a <em>sliced string</em>, which keeps the whole original alive as long as the part is. <code>slice</code> copies the part through <code>JSON.stringify</code> and <code>JSON.parse</code>, so the result owns its characters and the original can be garbage collected.</p><p>The compiler and the Vite plugin use it for the parts of a source they keep after reading it: names, expressions, texts. The copy has a cost, worth paying for short parts that outlive a long string.</p>",

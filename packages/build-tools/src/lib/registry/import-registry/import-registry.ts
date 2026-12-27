@@ -1,3 +1,5 @@
+import { getOrInsertComputed } from '@xaendar/common';
+
 /**
  * Tracks which component files (`.xd.component.ts`) import which
  * other component files, so that deleting a component can invalidate the
@@ -23,10 +25,10 @@ const componentToImports = new Map<string, Set<string>>();
  * @param componentId - Absolute path of the component file that imports it.
  */
 export function registerImport(importedPath: string, componentId: string): void {
-  const importedPathSet = importToComponents.getOrInsert(importedPath, new Set());
+  const importedPathSet = getOrInsertComputed(importToComponents, importedPath, () => new Set());
   importedPathSet.add(componentId);
 
-  const importedComponentToImportsSet = componentToImports.getOrInsert(componentId, new Set());
+  const importedComponentToImportsSet = getOrInsertComputed(componentToImports, componentId, () => new Set());
   importedComponentToImportsSet.add(importedPath);
 }
 

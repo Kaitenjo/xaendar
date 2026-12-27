@@ -1,3 +1,5 @@
+import { getOrInsertComputed } from '@xaendar/common';
+
 /**
  * template-registry.ts
  *
@@ -35,8 +37,8 @@ const componentPathToTemplates = new Map<string, Set<string>>();
  *   it via `templateUrl`.
  */
 export function registerTemplatePath(templatePath: string, componentPath: string): void {
-  templateToComponentsPath.getOrInsert(templatePath, new Set()).add(componentPath);
-  componentPathToTemplates.getOrInsert(componentPath, new Set()).add(templatePath);
+  getOrInsertComputed(templateToComponentsPath, templatePath, () => new Set()).add(componentPath);
+  getOrInsertComputed(componentPathToTemplates, componentPath, () => new Set()).add(templatePath);
 }
 
 /**

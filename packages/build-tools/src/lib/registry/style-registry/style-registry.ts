@@ -1,3 +1,5 @@
+import { getOrInsertComputed } from '@xaendar/common';
+
 /**
  * Tracks which component files depend on which style files.
  *
@@ -30,8 +32,8 @@ const failedStyleModules = new Map<string, Map<string, string>>();
  * @param componentPath - Absolute path of the component file depending on it.
  */
 export function registerStyleDependency(dependencyPath: string, componentPath: string): void {
-  styleDependencyToComponentPaths.getOrInsert(dependencyPath, new Set()).add(componentPath);
-  componentPathToStyleDependencies.getOrInsert(componentPath, new Set()).add(dependencyPath);
+  getOrInsertComputed(styleDependencyToComponentPaths, dependencyPath, () => new Set()).add(componentPath);
+  getOrInsertComputed(componentPathToStyleDependencies, componentPath, () => new Set()).add(dependencyPath);
 }
 
 /**
@@ -76,7 +78,7 @@ export function clearStyleDependenciesForComponent(componentPath: string): void 
  */
 export function setFailedStyleModule(environment: string, id: string, stylePath: string | undefined): void {
   if (stylePath !== undefined) {
-    failedStyleModules.getOrInsert(environment, new Map()).set(id, stylePath);
+    getOrInsertComputed(failedStyleModules, environment, () => new Map()).set(id, stylePath);
   } else {
     failedStyleModules.get(environment)?.delete(id);
   }

@@ -27,6 +27,7 @@
     "install": false
   },
   "dependencies": {
+    "@xaendar/common": "1.5.2",
     "@xaendar/compiler": "1.5.2",
     "@xaendar/internals": "1.5.2",
     "typescript": "^6.0.3"

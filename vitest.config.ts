@@ -3,8 +3,6 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { createBabelPlugin } from './packages/cli/src/utils/babel-plugin/babel-plugin.utils';
-// for the plugins running in this process on a Node older than 26; the specs load it as a setup file
-import './vitest.polyfills';
 
 type Tsconfig = {
   compilerOptions: {
@@ -44,7 +42,6 @@ export default defineConfig({
       // many specs compile or type-check with TypeScript: a second or two alone, much more on a busy computer, as the ones of the CI are
       testTimeout: 60_000,
       hookTimeout: 60_000,
-      setupFiles: ['./vitest.polyfills.ts'],
       projects: [
         {
           extends: true,

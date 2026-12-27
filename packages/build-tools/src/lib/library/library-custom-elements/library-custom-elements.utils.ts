@@ -1,3 +1,4 @@
+import { getOrInsertComputed } from '@xaendar/common';
 import { type ComponentMetadata, type ExtensionRegistry, type MemberDeclaration, parseTemplate, walkTemplate } from '@xaendar/compiler';
 import { getComponentParts } from '@xaendar/language-core';
 import { toModelName } from '@xaendar/internals';
@@ -49,7 +50,7 @@ export function createCustomElementsManifest(analysis: LibraryAnalysis, program:
   const modules = new Map<string, CustomElementsManifestModule>();
   const moduleOf = (name: string): CustomElementsManifestModule => {
     const path = `${name}.js`;
-    return modules.getOrInsertComputed(path, () => ({ kind: 'javascript-module', path, declarations: [], exports: [] }));
+    return getOrInsertComputed(modules, path, () => ({ kind: 'javascript-module', path, declarations: [], exports: [] }));
   };
 
   for (const [key, metadata] of analysis.declarations) {

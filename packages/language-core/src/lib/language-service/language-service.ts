@@ -1,3 +1,4 @@
+import { getOrInsertComputed } from '@xaendar/common';
 import { statSync } from 'node:fs';
 import { CompilerHost, CompilerOptions, createDocumentRegistry, createLanguageService, createModuleResolutionCache, DocumentRegistry, getDefaultLibFilePath, getModeForUsageLocation, IScriptSnapshot, LanguageService, LanguageServiceHost, ModuleResolutionCache, ModuleResolutionHost, resolveModuleName, ResolvedModuleWithFailedLookupLocations, ResolvedProjectReference, ScriptSnapshot, SourceFile, StringLiteralLike, sys } from 'typescript';
 import type { DiskReads } from '../types/disk-reads.type';
@@ -510,7 +511,7 @@ export function getProjectLanguageService(configPath: string | undefined): Proje
     return defaultProjectLanguageService;
   }
 
-  return projectLanguageServices.getOrInsertComputed(normalizeFileName(configPath), () => new ProjectLanguageService());
+  return getOrInsertComputed(projectLanguageServices, normalizeFileName(configPath), () => new ProjectLanguageService());
 }
 
 /**
