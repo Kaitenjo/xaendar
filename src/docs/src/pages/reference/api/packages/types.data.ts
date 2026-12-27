@@ -238,9 +238,7 @@ export const TYPES_API: ApiPackage = {
     ? never
     : ContainsChar<\`\${Value}\`, '.'> extends true
       ? never
-      : Value extends 0
-        ? never
-        : Value;`,
+      : Value;`,
       usage: [{ key: 'checkingACount', snippets: [POSITIVE_INTEGER] }]
     },
     {

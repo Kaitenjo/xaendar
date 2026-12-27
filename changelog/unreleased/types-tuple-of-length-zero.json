@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "types"
+  ],
+  "en": "`TupleOfLength<0>` of `@xaendar/types` is the empty tuple and `PositiveInteger<0>` is `0`: both were `never`, so a parameter typed with `PositiveInteger` refused zero.",
+  "it": "`TupleOfLength<0>` di `@xaendar/types` è la tupla vuota e `PositiveInteger<0>` è `0`: entrambi erano `never`, quindi un parametro tipizzato con `PositiveInteger` rifiutava lo zero."
+}
