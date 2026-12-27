@@ -68,21 +68,33 @@ function canonicalize(tag: string | undefined): string | undefined {
 declare const __XAENDAR_I18N__: { readonly locale: string } | undefined;
 
 /**
- * Tells the locale of the environment: the one of the build when it is made for one locale (the page says it with its
- * `lang`, but the server renders no document), else the `lang` of the document, else the language of the browser, else
- * English.
+ * Tells the locale the page is written in: the one of the build when it is made for one locale (the page says it with its
+ * `lang`, but the server renders no document), else the `lang` of the document.
+ *
+ * @returns The locale, `undefined` when neither tells one.
  */
-export function detectLocale(): string {
+export function detectPageLocale(): string | undefined {
   const document = (globalThis as { document?: Document }).document;
-  const navigator = (globalThis as { navigator?: Navigator }).navigator;
   const built = typeof __XAENDAR_I18N__ === 'object' ? __XAENDAR_I18N__?.locale : undefined;
-  return canonicalize(built) ?? canonicalize(document?.documentElement.lang) ?? canonicalize(navigator?.language) ?? FALLBACK_LOCALE;
+  return canonicalize(built) ?? canonicalize(document?.documentElement.lang);
+}
+
+/**
+ * Tells the locale of the environment: the one of the page, else the language of the browser, else English.
+ *
+ * @param page - The locale of the page (see `detectPageLocale`): `startI18n`, which writes the `lang` of the document, gives the
+ *   one it found.
+ * @returns The locale.
+ */
+export function detectLocale(page: string | undefined): string {
+  const navigator = (globalThis as { navigator?: Navigator }).navigator;
+  return page ?? canonicalize(navigator?.language) ?? FALLBACK_LOCALE;
 }
 
 /**
  * The locale {@link setLocale} gave, else the one of the environment.
  */
-const current = /* @__PURE__ */ computed(() => chosen() ?? detectLocale());
+const current = /* @__PURE__ */ computed(() => chosen() ?? detectLocale(detectPageLocale()));
 
 /**
  * Gives a signal the locale of the page the server is rendering, if any, read at each call: the pages of a server share
@@ -137,7 +149,8 @@ export const locale: Computed<string> = SERVER ? /* @__PURE__ */ withPageLocale(
  * Never called while the server renders: the locale it gives is the one of the module, which every request shares, where the
  * one of a page is its own (`RenderOptions.locale`).
  *
- * @param tag - A BCP 47 language tag (`'it'`, `'en-gb'`), or `undefined` to go back to the locale of the environment.
+ * @param tag - A BCP 47 language tag (`'it'`, `'en-gb'`), or `undefined` to go back to the locale of the environment: the
+ *   `lang` the document had before `startI18n` wrote it, else the language of the browser.
  * @returns A promise resolving once the locale changed. It rejects with a `RangeError` for a tag that is no language tag, or
  *   that no locale of the application answers, and with the error of the catalog when it fails to load.
  */

@@ -18,7 +18,7 @@
     "usage": {
       "switching": {
         "title": "Cambiare lingua",
-        "body": "<p>Il tag è tenuto nella sua forma canonica; <code>undefined</code> torna al <code>lang</code> del documento.</p>"
+        "body": "<p>Il tag è tenuto nella sua forma canonica; <code>undefined</code> torna al <code>lang</code> che il documento aveva all’inizio, altrimenti alla lingua del browser.</p>"
       }
     }
   },

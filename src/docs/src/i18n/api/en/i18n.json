@@ -18,7 +18,7 @@
     "usage": {
       "switching": {
         "title": "Switching the language",
-        "body": "<p>The tag is kept in its canonical case; <code>undefined</code> goes back to the <code>lang</code> of the document.</p>"
+        "body": "<p>The tag is kept in its canonical case; <code>undefined</code> goes back to the <code>lang</code> the document had at the start, else to the language of the browser.</p>"
       }
     }
   },

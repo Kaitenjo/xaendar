@@ -4,7 +4,7 @@ import type { I18nCatalogs } from '../../types/i18n-catalogs.type';
 import type { StartI18nOptions } from '../../types/start-i18n-options.type';
 import { SERVER } from '../build-flags/build-flags.utils';
 import { LOADED_CATALOGS } from '../loaded-catalogs/loaded-catalogs.utils';
-import { chooseLocale, detectLocale, setLocaleProject } from '../locale/locale.utils';
+import { chooseLocale, detectLocale, detectPageLocale, setLocaleProject } from '../locale/locale.utils';
 
 /**
  * Registers the locales of an application holding every language in one bundle, and starts it in the one of the user: the
@@ -33,6 +33,9 @@ import { chooseLocale, detectLocale, setLocaleProject } from '../locale/locale.u
  */
 export async function startI18n({ sourceLocale, locales }: I18nCatalogs, options?: StartI18nOptions): Promise<void> {
   const available = [sourceLocale, ...Object.keys(locales).filter(tag => tag !== sourceLocale)];
+  // Read once: from the first change on, the lang of the document is the locale chosen. An application giving the option has a
+  // page that does not tell the language of the user: the only one of a build without a server has the lang of the source locale
+  const page = options?.locale === undefined ? detectPageLocale() : undefined;
   // The calls changing the locale so far: only the last one does
   let calls = 0;
 
@@ -54,7 +57,7 @@ export async function startI18n({ sourceLocale, locales }: I18nCatalogs, options
   };
 
   const change = async (tag: string | undefined): Promise<void> => {
-    const locale = tag === undefined ? negotiate(detectLocale()) : matchLocale(tag, available);
+    const locale = tag === undefined ? negotiate(detectLocale(page)) : matchLocale(tag, available);
     if (locale === undefined) {
       throw new RangeError(`setLocale: the application has no locale for "${tag}": it has ${available.join(', ')}`);
     }

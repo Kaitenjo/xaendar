@@ -174,12 +174,27 @@ describe('setLocale with the catalogs of an application', () => {
     expect(ar).toHaveBeenCalledTimes(1);
   });
 
-  it('goes back to the locale detected with undefined', async () => {
-    vi.stubGlobal('navigator', { language: 'it-IT' });
-    root.lang = 'fr';
+  it.each([
+    ['the lang the document had when it started', 'it', 'en', 'it'],
+    ['the language of the browser when the document had none', '', 'it-IT', 'it']
+  ])('goes back with undefined to %s, not to the one it wrote', async (_name, lang, language, expected) => {
+    root.lang = lang;
+    vi.stubGlobal('navigator', { language });
     const { startI18n, setLocale, locale } = await load();
-    await startI18n({ sourceLocale: 'en', locales: { it: loader({}) } });
-    root.lang = '';
+    await startI18n({ sourceLocale: 'en', locales: { it: loader({}), de: loader({}) } });
+    await setLocale('de');
+    expect(root.lang).toBe('de');
+
+    await setLocale(undefined);
+    expect(locale()).toBe(expected);
+    expect(root.lang).toBe(expected);
+  });
+
+  it('goes back with undefined to the language of the browser, whatever the lang of the page, when it was given the locale to start in', async () => {
+    root.lang = 'en';
+    vi.stubGlobal('navigator', { languages: ['it-IT'] });
+    const { startI18n, setLocale, locale } = await load();
+    await startI18n({ sourceLocale: 'en', locales: { it: loader({}), de: loader({}) } }, { locale: 'de' });
 
     await setLocale(undefined);
     expect(locale()).toBe('it');
