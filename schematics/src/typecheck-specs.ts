@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
 import { dirname, resolve } from 'node:path';
 
 /**
@@ -71,7 +72,17 @@ async function typecheckSpecs(): Promise<void> {
     process.exit(1);
   }
 
-  const results = await Promise.all(projects.map(({ name, tsconfigPath }) => typecheck(name, tsconfigPath)));
+  // As many at once as the processors: a `tsc` takes a core and some 300 MB, and the projects are about thirty
+  const results: TypecheckResult[] = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: availableParallelism() }, async () => {
+    while (next < projects.length) {
+      const index = next++;
+      const { name, tsconfigPath } = projects[index];
+      results[index] = await typecheck(name, tsconfigPath);
+    }
+  }));
+
   const failures = results.filter(({ failed }) => failed);
   for (let i = 0; i < failures.length; i++) {
     const { name, output } = failures[i];
