@@ -252,7 +252,7 @@ describe('readBuildPlan()', () => {
 
     const plan = await readBuildPlan('it') as LocaleBuildPlan;
 
-    expect(resolveConfig).toHaveBeenCalledWith({}, 'build', 'production');
+    expect(resolveConfig).toHaveBeenCalledWith({}, 'build', 'production', 'production');
     expect(plan.builds.map(build => [build.outDir, build.serverOutDir])).toEqual([[join(projectDir, 'dist/it/client'), join(projectDir, 'dist/it/server')]]);
   });
 

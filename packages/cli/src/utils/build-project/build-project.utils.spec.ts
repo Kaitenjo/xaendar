@@ -132,7 +132,7 @@ describe('buildProject()', () => {
     });
 
     await expect(buildProject()).rejects.toThrow('process.exit called');
-    expect(resolveConfig).toHaveBeenCalledWith({}, 'build', 'production');
+    expect(resolveConfig).toHaveBeenCalledWith({}, 'build', 'production', 'production');
     expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The folder of the build of the server, ${resolve(outDir)}, holds the one of the browser, ${resolve('dist/client')}, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.`);
     expect(build).not.toHaveBeenCalled();
   });

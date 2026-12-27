@@ -37,7 +37,8 @@ export async function readLibraryTokens({ name, root, tokens }: WorkspaceLibrary
     throw new Error(`Cannot find ${missing}, which the tokens of the library ${name} list: write the path of a stylesheet from its folder, as src/tokens.css.`);
   }
 
-  const config = await resolveConfig({ configFile: false, root, logLevel: 'warn' }, 'build');
+  // N.B. Deliberate: in production, as the build of the library after it, which finds the NODE_ENV Vite writes in the environment here
+  const config = await resolveConfig({ configFile: false, root, logLevel: 'warn' }, 'build', 'production', 'production');
   // One stylesheet importing them all: Vite puts the imports left to the browser before the rules
   const entry = tokens.map(token => `@import ${JSON.stringify(`./${posix.relative(root, token)}`)};`).join('\n');
   const { code } = await preprocessCSS(entry, `${root}/${LIBRARY_TOKENS}`, config);

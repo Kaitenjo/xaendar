@@ -1,12 +1,12 @@
 import { XaendarPluginError, type XaendarPluginOptions } from '@xaendar/build-tools';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { resolveConfig } from 'vite';
 import type { I18nConfig } from '../../types/i18n-config.type';
 import type { I18nUrl } from '../../types/i18n-url.type';
 import type { LocaleBuild } from '../../types/locale-build.type';
 import type { LocaleBuildPlan } from '../../types/locale-build-plan.type';
 import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
+import { resolveBuildConfig } from '../build-config/build-config.utils';
 import { readCatalog } from '../i18n-catalog/i18n-catalog.utils';
 import { canonicalizeLocale } from '../i18n-config/i18n-config.utils';
 import { I18nCommandError } from '../i18n-tools/i18n-tools.utils';
@@ -251,7 +251,7 @@ export async function readBuildPlan(only?: string): Promise<LocaleBuildPlan | Ru
   }
 
   const ssr = readXaendarConfig()?.ssr;
-  const { root, base, build } = await resolveConfig({}, 'build', 'production');
+  const { root, base, build } = await resolveBuildConfig();
   const paths = { base, clientDir: resolve(root, build.outDir), serverDir: ssr && resolveSsrPaths(ssr).outDir };
   return runtime ? planRuntimeBuild(config, paths) : planLocaleBuilds(config, paths, only);
 }

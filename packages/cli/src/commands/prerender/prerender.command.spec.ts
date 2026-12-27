@@ -70,7 +70,7 @@ describe('prerenderCommand()', () => {
     await prerenderCommand().parseAsync([], { from: 'user' });
 
     expect(buildProject).toHaveBeenCalledTimes(1);
-    expect(resolveConfig).toHaveBeenCalledWith({}, 'build', 'production');
+    expect(resolveConfig).toHaveBeenCalledWith({}, 'build', 'production', 'production');
     expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><app-root>/</app-root></body>');
     expect(readFileSync(join(projectDir, 'dist', 'client', 'team', 'index.html'), 'utf-8')).toBe('<body><app-root>/team/</app-root></body>');
   });

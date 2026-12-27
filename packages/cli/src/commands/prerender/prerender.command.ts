@@ -6,10 +6,10 @@ import { statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { resolveConfig } from 'vite';
 import type { LocaleBuild } from '../../types/locale-build.type';
 import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
 import type { XaendarSsrConfig } from '../../types/xaendar-ssr-config.type';
+import { resolveBuildConfig } from '../../utils/build-config/build-config.utils';
 import { buildProject } from '../../utils/build-project/build-project.utils';
 import { writeContentSecurityPolicy } from '../../utils/content-security-policy/content-security-policy.utils';
 import { readBuildPlan, runI18nBuild, toBasePathname, toLocaleBase, writeLocaleManifest } from '../../utils/i18n-build/i18n-build.utils';
@@ -243,7 +243,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
   if (i18n) {
     clientDir = i18n.mode ? i18n.clientDir : i18n.outDir;
   } else {
-    const { root, build } = await resolveConfig({}, 'build', 'production');
+    const { root, build } = await resolveBuildConfig();
     clientDir = resolve(root, build.outDir);
   }
 

@@ -2,7 +2,7 @@ import type { ComponentOrDirectiveMetadata } from '@xaendar/compiler';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomElementsManifest } from '../../types/custom-elements-manifest/custom-elements-manifest.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
@@ -32,6 +32,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -46,6 +47,14 @@ describe('readLibraryTokens()', () => {
     expect(css).toMatch(/^@import (?:url\()?"https:\/\/fonts\.acme\.dev\/a\.css"/);
     expect(css).toContain('--ui-accent: light-dark(blue, cyan);');
     expect(tokens).toEqual([{ name: '--ui-gap', value: '4px' }, { name: '--ui-accent', value: 'light-dark(blue, cyan)', description: 'The actions' }, { name: '--ui-danger', value: '#f00' }]);
+  });
+
+  it('leaves the build of the library after it in production, in a shell setting no NODE_ENV', async () => {
+    vi.stubEnv('NODE_ENV', undefined);
+
+    await read({ 'src/tokens.css': ':root { --ui-gap: 4px }\n' });
+
+    expect(process.env.NODE_ENV).toBe('production');
   });
 
   it('gives none to a library listing none', async () => {

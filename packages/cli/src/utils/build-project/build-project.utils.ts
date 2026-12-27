@@ -1,8 +1,9 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
-import { build, resolveConfig, type Rolldown } from 'vite';
+import { build, type Rolldown } from 'vite';
 import type { LocaleBuild } from '../../types/locale-build.type';
 import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
+import { resolveBuildConfig } from '../build-config/build-config.utils';
 import { readBuildPlan, removeLocaleManifest, runI18nBuild, writeLocaleManifest } from '../i18n-build/i18n-build.utils';
 import { createPlugins } from '../plugins';
 import { readXaendarConfig, resolveSsrPaths } from '../xaendar-config/xaendar-config.utils';
@@ -42,7 +43,7 @@ export async function buildProject(staticReport?: boolean, i18n?: LocaleBuild | 
     if (locale) {
       clientDir = locale.outDir;
     } else {
-      const { root, publicDir, build: { outDir: clientOutDir } } = await resolveConfig({}, 'build', 'production');
+      const { root, publicDir, build: { outDir: clientOutDir } } = await resolveBuildConfig();
       clientDir = resolve(root, clientOutDir);
       sources.push(resolve(root), publicDir);
     }
