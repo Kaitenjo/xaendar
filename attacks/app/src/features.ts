@@ -1,4 +1,4 @@
-import { withGuards, withHead } from '@xaendar/router';
+import { withGuards, withHead, withPreloads } from '@xaendar/router';
 
 /**
  * The features of the router, the same in the browser and on the server. The page `/head` writes what it is given
@@ -6,6 +6,7 @@ import { withGuards, withHead } from '@xaendar/router';
  */
 export const features = [
   withGuards(),
+  withPreloads(),
   withHead(({ url, query }) => {
     const text = typeof query['t'] === 'string' ? query['t'] : undefined;
     return text === undefined ? undefined : {
