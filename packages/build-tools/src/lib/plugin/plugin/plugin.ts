@@ -148,7 +148,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
     {
       name: 'xaendar',
       config: createConfigHook(state, options.i18n),
-      configEnvironment: createConfigEnvironmentHook(),
+      configEnvironment: createConfigEnvironmentHook(state),
       configResolved: createConfigResolvedHook(state),
       buildStart: createBuildStartHook(state),
       resolveId: createResolveIdHook(state),

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The components of a library built with `\"ssr\": true` are now rendered on the server by the applications installing it, in `xd start`, `xd build`, `xd prerender` and the specs rendering on the server: their pages answered 500 (`CSSStyleSheet is not defined`), or left the component empty, as the server loaded the code of the library for the browser.",
+  "it": "I componenti di una libreria costruita con `\"ssr\": true` ora vengono renderizzati sul server dalle applicazioni che la installano, in `xd start`, `xd build`, `xd prerender` e nelle spec che renderizzano sul server: le loro pagine rispondevano 500 (`CSSStyleSheet is not defined`), o lasciavano vuoto il componente, perché il server caricava il codice della libreria per il browser."
+}
