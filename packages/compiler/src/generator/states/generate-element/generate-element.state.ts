@@ -404,7 +404,7 @@ async function mapAttributes(declared: AttributeNode[], owner: DescriptorOwner, 
       role = isDirective ? `${toRoleName(target.slice(2))}_${toRoleName(property)}` : toRoleName(attribute === undefined ? property : name);
       members.push(`value: ${declareElementExpression(owner, role, expression)}`);
       // A URL written into the attribute is checked by the runtime, as the security of the project asks
-      const check = input ? undefined : getUrlCheck(owner.tagName, property);
+      const check = input ? undefined : getUrlCheck(owner.tagName, property, value);
       if (check) {
         appendUrlCheck(members, check);
       }

@@ -26,4 +26,10 @@ export type InterpolationNode = ASTNodeWithSpan<{
    * input takes as it is.
    */
   replacesText?: true;
+  /**
+   * Set by an extension on such an interpolation when it checked, while building, every text the expression can give: a URL
+   * is then written as the static text of the template is, not checked again by the runtime, which would refuse the origins
+   * the template itself may load a resource from (see `getUrlCheck`). Never for a text the application gives.
+   */
+  checkedUrl?: true;
 }>

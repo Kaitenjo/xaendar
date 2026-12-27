@@ -19,7 +19,8 @@ const TRANSLATE = { module: I18N_PACKAGE_NAME, name: '_translate' } as const;
  *
  * - the static value of an attribute marked with `i18n.<attribute>` becomes the call of `_translate`, which gives the text
  *   of the catalog of the `locale` signal, or the one the template writes: a binding, on both sides, which changes the
- *   attribute in place when the locale changes;
+ *   attribute in place when the locale changes. Its URL, checked here, is written as a build in one locale does, whatever
+ *   the origins the application trusts;
  * - the content of an element marked with `i18n`, a `@plural` and a `@select` become a node following the `locale` signal
  *   (see `buildRuntimeNode`): an interpolation for a text, else a `@for` over the parts of the message, which keeps the
  *   elements and moves them where the language writes them. The elements every catalog leaves in their places stay the ones of
@@ -45,7 +46,9 @@ export function translateAtRuntime(ast: readonly ASTNode[], sites: readonly Mess
     if (message.kind === 'attribute') {
       const attribute = findMarkedAttribute(owner as ElementNode, message.attribute!);
       // The text as the template writes it, which the page shows without a translation
-      attribute.value = { ...createRuntimeCall(TRANSLATE, [toStringLiteral(id), toStringLiteral(attribute.value as string)], attribute.span), replacesText: true };
+      const call = createRuntimeCall(TRANSLATE, [toStringLiteral(id), toStringLiteral(attribute.value as string)], attribute.span);
+      // The URLs of the catalogs are checked above, against the one of the template: only the ones of catalogs the build does not know are left to the runtime
+      attribute.value = { ...call, replacesText: true, ...options.catalogs && { checkedUrl: true } };
     } else if (message.kind === 'text') {
       const element = owner as ElementNode;
       const { children } = element;

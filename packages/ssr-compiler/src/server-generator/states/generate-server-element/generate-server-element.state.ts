@@ -192,7 +192,7 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
         pieces.push({ html: ` ${name}="${escapeAttribute(value)}"` });
       } else {
         // A URL is checked as on the client, which adopts the attribute as it is
-        const check = getUrlCheck(tagName, name);
+        const check = getUrlCheck(tagName, name, value);
         const expression = resolve(value.expression, generatorContext);
         pieces.push({ value: `_ssrAttribute('${name}', ${check ? toUrlCheckCall(name, expression, check) : expression})` });
       }
@@ -377,7 +377,7 @@ function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner, targ
     const role = metadata?.type === 'directive' ? `${toRoleName(target!.slice(2))}_${toRoleName(property)}` : toRoleName(attribute === undefined ? property : name);
     const members = [`name: '${property}'`, `value: ${declareElementExpression(owner, role, value.expression)}`, `setter: _setExpression${kind}`];
     // A URL written into the attribute is checked by the runtime, as on the client
-    const check = input ? undefined : getUrlCheck(owner.tagName, property);
+    const check = input ? undefined : getUrlCheck(owner.tagName, property, value);
     if (check) {
       appendUrlCheck(members, check);
     }

@@ -4,6 +4,7 @@
   catalogs `compileCatalog` writes, rendered in the browser, on the server and hydrated.
 */
 import type { ContextCache } from '@xaendar/compiler';
+import type { I18nRuntimeModeOptions } from '../types/i18n-runtime-mode-options.type';
 import * as typescript from 'typescript';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -78,10 +79,10 @@ class Page extends CustomElement {
 }
 
 /**
- * Gives a class what renders its template on each side.
+ * Gives a class what renders its template on each side, the extension given some options besides the ones of every spec.
  */
-async function render(Class: typeof CustomElement, template: string): Promise<void> {
-  const options = { templateDir: '/', signals: ['count', 'label'], cache, extensions, extensionOptions };
+async function render(Class: typeof CustomElement, template: string, i18nOptions: Partial<I18nRuntimeModeOptions> = {}): Promise<void> {
+  const options = { templateDir: '/', signals: ['count', 'label'], cache, extensions, extensionOptions: { '@xaendar/i18n': { ...extensionOptions['@xaendar/i18n'], ...i18nOptions } } };
   ssr._defineServerRender(Class, evaluate(await compileServer(template, options)));
   core._defineRender(Class, evaluate(String(await compile(template, options))));
 }
@@ -89,9 +90,9 @@ async function render(Class: typeof CustomElement, template: string): Promise<vo
 /**
  * Defines a page rendering a template.
  */
-async function register(name: string, template: string): Promise<typeof Page> {
+async function register(name: string, template: string, i18nOptions?: Partial<I18nRuntimeModeOptions>): Promise<typeof Page> {
   const Class = class extends Page { };
-  await render(Class, template);
+  await render(Class, template, i18nOptions);
   customElements.define(name, Class);
   return Class;
 }
@@ -168,6 +169,28 @@ describe('a template of a build holding every locale', () => {
     expect(element.shadowRoot!.querySelector('h1')).toBe(heading);
     expect(heading.title).toBe('Welcome');
     expect((element.shadowRoot!.querySelector('text-badge') as unknown as { label: () => string } & Element).label()).toBe('Label');
+  });
+
+  it('loads a resource from the origin the template writes, which the application trusts nowhere, once the catalogs are checked', async () => {
+    const translations = { it: { video: 'https://player.example/it' } };
+    const video = '<embed i18n.src="@@video" src="https://player.example/en" />';
+    const started = { sourceLocale: 'en', locales: { it: () => Promise.resolve({ default: compileCatalog(translations.it) }) } };
+    await i18n.startI18n(started, { locale: 'it' });
+    const { element, serverHtml, report } = await hydrateFixture(await register('video-page', video, { catalogs: translations }), undefined, { locale: 'it' });
+    const embed = element.shadowRoot!.querySelector('embed')!;
+
+    expect(serverHtml).toContain('<embed src="https://player.example/it">');
+    expect(report).toEqual({ mismatches: [], errors: [] });
+    expect(embed.getAttribute('src')).toBe('https://player.example/it');
+
+    await i18n.setLocale('en');
+    await flush();
+    expect(embed.getAttribute('src')).toBe('https://player.example/en');
+
+    // Catalogs the build does not know are checked by the page
+    const unknown = await register('unknown-video-page', video);
+    const page = document.body.appendChild(new unknown());
+    expect(page.shadowRoot!.querySelector('embed')!.hasAttribute('src')).toBe(false);
   });
 });
 

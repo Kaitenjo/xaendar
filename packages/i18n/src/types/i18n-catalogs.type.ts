@@ -13,7 +13,8 @@ export type I18nCatalogs = {
   readonly sourceLocale: string;
   /**
    * The other locales, by their tag in its canonical case, each with the function loading its catalog: a dynamic import, so
-   * that a page downloads only the catalog it shows.
+   * that a page downloads only the catalog it shows. The build checked the URLs of the ones it knows, which the page writes
+   * unchecked: a catalog the application loads from elsewhere is trusted as its code is.
    */
   readonly locales: Readonly<Record<string, () => Promise<{ readonly default: CompiledCatalog }>>>;
   /**

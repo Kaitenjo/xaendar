@@ -23,7 +23,8 @@ const RUNTIME_HELPERS = new WeakMap<Identifier, ExtensionRuntimeHelper>();
  * again when a signal the function reads changes. A component whose template holds one is interactive for the analysis of
  * the static components.
  *
- * On an attribute, the interpolation standing for its static text is marked with `replacesText` (see `InterpolationNode`).
+ * On an attribute, the interpolation standing for its static text is marked with `replacesText`, and
+ * with `checkedUrl` when the extension checked every URL it can give (see `InterpolationNode`).
  *
  * @example
  * // title="Welcome" becomes a binding calling _shout('Welcome') of @acme/fake/runtime

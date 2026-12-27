@@ -161,7 +161,7 @@
     "description": "<p>The plugin of <code>@xaendar/build-tools</code> writes the module <code>virtual:xaendar-i18n</code> from the <code>i18n</code> section of <code>xaendar.json</code>, when its <code>mode</code> is <code>runtime</code>. <code>@xaendar/i18n</code> declares the module, so a project importing the package needs no declaration of its own.</p>",
     "members": {
       "sourceLocale": "<p>The language the messages are written in, whose texts are in the code.</p>",
-      "locales": "<p>The other languages, each with the function loading its catalog: a page downloads only the one it shows.</p>",
+      "locales": "<p>The other languages, each with the function loading its catalog: a page downloads only the one it shows. The build checks the URLs of the catalogs of <code>xaendar.json</code>, and the page writes them unchecked: put here no catalog of yours whose texts you do not trust.</p>",
       "bases": "<p>The path each language is served below, <code>{ en: '/en/', it: '/it/' }</code>, for <a href=\"/en/reference/api/router/withBases\"><code>withBases()</code></a>. <code>undefined</code> with <code>\"url\": \"none\"</code>.</p>"
     }
   },

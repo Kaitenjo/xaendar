@@ -161,7 +161,7 @@
     "description": "<p>Il plugin di <code>@xaendar/build-tools</code> scrive il modulo <code>virtual:xaendar-i18n</code> dalla sezione <code>i18n</code> di <code>xaendar.json</code>, quando il suo <code>mode</code> è <code>runtime</code>. <code>@xaendar/i18n</code> dichiara il modulo, quindi un progetto che importa il pacchetto non ha bisogno di dichiararlo.</p>",
     "members": {
       "sourceLocale": "<p>La lingua in cui sono scritti i messaggi, i cui testi sono nel codice.</p>",
-      "locales": "<p>Le altre lingue, ognuna con la funzione che ne carica il catalogo: una pagina scarica solo quello che mostra.</p>",
+      "locales": "<p>Le altre lingue, ognuna con la funzione che ne carica il catalogo: una pagina scarica solo quello che mostra. La build controlla gli URL dei cataloghi di <code>xaendar.json</code>, e la pagina li scrive senza controllarli: non aggiungere qui un tuo catalogo dei cui testi non ti fidi.</p>",
       "bases": "<p>Il percorso sotto cui è servita ogni lingua, <code>{ en: '/en/', it: '/it/' }</code>, per <a href=\"/it/reference/api/router/withBases\"><code>withBases()</code></a>. <code>undefined</code> con <code>\"url\": \"none\"</code>.</p>"
     }
   },
