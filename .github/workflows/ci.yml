@@ -170,3 +170,16 @@ jobs:
         run: |
           npm run pack:projects
           npm run check:install
+
+      # The editor runs the server on the Node of the computer it opens the folder of (WSL, SSH, a container), or on its own
+      - name: Check the language server
+        run: npm run check:language-server
+
+      # The Node inside VS Code 1.91, the oldest the extension takes (engines.vscode)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20.9.0
+
+      - name: Check the language server on the oldest VS Code
+        working-directory: schematics
+        run: node dist/check-language-server.js

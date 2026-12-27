@@ -10,6 +10,7 @@
     "check-claude-plugin": "node dist/check-claude-plugin.js",
     "check-dependencies": "node dist/check-dependencies.js",
     "check-install": "node dist/check-install.js",
+    "check-language-server": "node dist/check-language-server.js",
     "check-release": "node dist/check-release.js",
     "checkout-release": "node src/checkout-release.ts",
     "deploy": "node dist/deploy.js",
