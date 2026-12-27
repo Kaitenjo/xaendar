@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { CLEANUP, COMPONENT, CONTAINER_SLOTS, HEADER, KEYS, LAYOUT, PARENT, PARENT_NODE, POSITION } from '../../costants';
+import { TryScope } from '../../models/try-scope/try-scope';
 import { _bindEffect, _bindSite } from '../../signals/binding/binding';
 import type { BindingSite } from '../../types/binding-site.type';
 import type { Cleanup } from '../../types/cleanup.type';
@@ -10,7 +11,6 @@ import type { InlineBranch } from '../../types/inline-branch.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
-import { closeTryScope, openTryScope } from '../try-scope/try-scope.util';
 import { _declare, _read, _scope, _set, addCleanup, addOwnCleanup, bindingsBase, clear, clearInline, containerSlot, createAnchor, ELEMENT_LAYOUT, EMPTY_LAYOUT, endBlockRender, forEachChild, forEachInline, getNodeStrategy, mountNode, moveTo, nodesEnd, propagate, refresh, removeCleanup, renderInline, resumeScope, setNodeStrategy, startBlockRender, STRUCTURAL_LAYOUT, suspendScope, swapNodeStrategy, trackNode, update } from './context.util';
 
 await vi.hoisted(async () => {
@@ -124,9 +124,9 @@ describe('_scope', () => {
   });
 
   it('is collected by the @try rendering its content, and by no other', () => {
-    const scope = openTryScope();
+    const scope = new TryScope();
     const created = _scope(null, EMPTY_LAYOUT);
-    closeTryScope(scope);
+    scope.close();
     _scope(null, EMPTY_LAYOUT);
 
     expect(scope.contexts).toEqual([created]);
@@ -188,11 +188,11 @@ describe('startBlockRender', () => {
     const counter = { runs: 0, source: signal(0) };
     const parentNode = document.createElement('div');
 
-    const scope = openTryScope();
+    const scope = new TryScope();
     const outer = startBlockRender();
     const block = renderBlock(parentNode, counter, { name: 'claim' } as unknown as NodeStrategy);
     endBlockRender(outer, true);
-    closeTryScope(scope);
+    scope.close();
 
     expect(block[PARENT_NODE]).toBe(parentNode);
     expect(scope.contexts).toEqual([block]);

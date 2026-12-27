@@ -25,7 +25,7 @@ import { _toPropertyName } from '../input-names/input-names.util';
 import { discard } from '../discard/discard.util';
 import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput, _updateExposedInput, _updateInput } from '../render-element/render-element.util';
 import { _assertRequiredInputs } from '../required-inputs/required-inputs.util';
-import { isCollected, resumeTryScope, suspendTryScope } from '../try-scope/try-scope.util';
+import { enterTryScope, suspendTryScope } from '../try-scope/try-scope.util';
 
 /**
  * What binds the inputs of a component `createComponent` creates, for the error of a required input left out.
@@ -103,7 +103,7 @@ export function _createComponent<
   // or for one outside of it, it belongs to no lifecycle the @try holds, which would destroy it when a later part of the
   // content throws. Its errors are then reported, as the ones of a component other code inserts
   const ownerContext = owner ? owner() : null;
-  const tryScope = ownerContext !== null && isCollected(ownerContext) ? null : suspendTryScope();
+  const tryScope = suspendTryScope(ownerContext);
   // The root of the component's own bindings: it is never a scope of identifiers, only the owner of their cleanup
   const context = _scope(null, ELEMENT_LAYOUT);
   // Held by the owner, when there is one, before the render, so that what a render failing halfway leaves is cleared along with the owner
@@ -127,9 +127,7 @@ export function _createComponent<
       return element;
     });
   } finally {
-    if (tryScope !== null) {
-      resumeTryScope(tryScope);
-    }
+    enterTryScope(tryScope);
   }
 
   return {

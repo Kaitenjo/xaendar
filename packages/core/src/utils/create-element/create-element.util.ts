@@ -1,18 +1,6 @@
 import { MATHML_NS, SVG_NS } from '../../costants';
 import type { RenderElementNamespace } from '../../types/render-element-namespace.type';
-import { isInTryScope } from '../try-scope/try-scope.util';
-
-/**
- * Tells that {@link constructorError} holds no error, since a constructor may throw `undefined`.
- */
-const NO_ERROR = Symbol('no error');
-
-/**
- * The error the constructor of a component of a scope threw while `createElement` created its element in the content
- * of a `@try`, which the browser reports on `window` instead of throwing it (see {@link createScopedInTry}): `NO_ERROR`
- * while there is none.
- */
-let constructorError: unknown = NO_ERROR;
+import { createElementInTry } from '../try-scope/try-scope.util';
 
 /**
  * Creates an element of a template in its namespace, as the compiler writes it in the constant of the element (see
@@ -64,59 +52,18 @@ export function createNamespacedElement(tagName: string, namespace: RenderElemen
  * @throws The error of the constructor of the custom element, in the content of a `@try`.
  */
 export function _createElement(tagName: string, is?: string, registry?: CustomElementRegistry): HTMLElement {
+  const constructed = createElementInTry(tagName, is, registry);
   if (registry) {
-    return isInTryScope() && registry.get(tagName) ? createScopedInTry(tagName, registry) : document.createElement(tagName, { customElementRegistry: registry });
+    return constructed ?? document.createElement(tagName, { customElementRegistry: registry });
   }
 
-  const Component = isInTryScope() ? customElements.get(is ?? tagName) : undefined;
   if (is === undefined) {
-    return Component ? new Component() : document.createElement(tagName);
+    return constructed ?? document.createElement(tagName);
   }
 
-  const element = Component ? new Component() : document.createElement(tagName, { is });
+  const element = constructed ?? document.createElement(tagName, { is });
   element.setAttribute('is', is);
   return element;
-}
-
-/**
- * Creates the element of a component of a scope in the content of a `@try`, throwing the error of its constructor:
- * `new` throws `Illegal constructor` for a class defined only in a scope, since the constructor of `HTMLElement` reads
- * the global registry, while `createElement` reports the error on `window`, synchronously, and creates an element that
- * is not the component. The error is taken from the event, which is prevented, and thrown.
- *
- * @param tagName - The tag name of the component in the scope.
- * @param registry - The registry of the scope.
- * @returns The element.
- * @throws The error of the constructor of the component.
- */
-function createScopedInTry(tagName: string, registry: CustomElementRegistry): HTMLElement {
-  constructorError = NO_ERROR;
-  window.addEventListener('error', takeConstructorError);
-  let element: HTMLElement;
-  try {
-    element = document.createElement(tagName, { customElementRegistry: registry });
-  } finally {
-    window.removeEventListener('error', takeConstructorError);
-  }
-
-  const error = constructorError;
-  constructorError = NO_ERROR;
-  if (error !== NO_ERROR) {
-    throw error;
-  }
-
-  return element;
-}
-
-/**
- * Takes the error a constructor threw while {@link createScopedInTry} created its element, preventing the report of the
- * browser: the `@try` handles it.
- *
- * @param event - The error event of `window`.
- */
-function takeConstructorError(event: ErrorEvent): void {
-  constructorError = event.error;
-  event.preventDefault();
 }
 
 /**

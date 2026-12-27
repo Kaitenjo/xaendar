@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core"],
+  "en": "Smaller bundles: an application whose templates hold no `@try` no longer holds the code catching the errors of its content: 0.7 KB less, 0.25 KB compressed.",
+  "it": "Bundle più piccoli: un'applicazione i cui template non contengono alcun `@try` non contiene più il codice che cattura gli errori del suo contenuto: 0,7 KB in meno, 0,25 KB compressi."
+}

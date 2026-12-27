@@ -1,41 +1,42 @@
 import type { NoArgsVoidFunction } from '@xaendar/types';
-import type { ChildConnection } from '../../types/child-connection.type';
+import type { TryScope } from '../../models/try-scope/try-scope';
 import type { _Context } from '../../types/context.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
-import type { TryScope } from '../../types/try-scope.type';
 
 /**
  * The innermost `@try` whose content the code running now renders for the first time, `undefined` outside of them. The
  * code of the components the content creates runs in it too, as a function runs in the `try` calling it in JavaScript.
+ *
+ * N.B. Deliberate, to keep the bundles small: what changes inside a `@try` is in the methods of its scope, which only
+ * `_try` creates, so that an application without `@try` bundles none of it. Do not import the class of the scope here
+ * but for its type.
  */
 let current: TryScope | undefined;
 
 /**
- * The connection of the element a template is mounting inside a `@try`, until the component it is takes it (see
- * {@link runConnection}).
- */
-let pending: ChildConnection | undefined;
-
-/**
- * Starts the first render of the content of a `@try`: until {@link closeTryScope}, the contexts created are collected,
- * by it and by the `@try`s holding it, and the components the template creates throw their errors where they are
- * created.
+ * Makes what runs next render the content of a `@try` for the first time, or none.
  *
- * @returns The scope of the `@try`.
+ * @param scope - The scope of the `@try`, `undefined` for none.
+ * @returns The scope of the `@try` that was running, `undefined` for none, to give back when what runs next ends.
  */
-export function openTryScope(): TryScope {
-  current = { contexts: [], outer: current };
-  return current;
+export function enterTryScope(scope: TryScope | undefined): TryScope | undefined {
+  const outer = current;
+  current = scope;
+  return outer;
 }
 
 /**
- * Ends the first render of the content of a `@try`, started by {@link openTryScope}: what runs next, its `@catch`
- * included, is in the `@try` holding it, if any.
+ * Suspends the `@try`s whose content renders for the first time, for code bound to no lifecycle they hold running
+ * meanwhile (a component `createComponent` creates without owner, or for an owner outside of them): the contexts it
+ * creates are not collected, so a content throwing later does not clear them, and its components report their errors,
+ * as the ones other code inserts. The code of an owner whose context the innermost `@try` collected stays in it, which
+ * clears that context when the content throws.
  *
- * @param scope - The scope of the `@try`.
+ * @param owner - The context of the owner of the code, `null` for none.
+ * @returns The scope of the innermost `@try`, to give to {@link enterTryScope} when the code ends.
  */
-export function closeTryScope(scope: TryScope): void {
-  current = scope.outer;
+export function suspendTryScope(owner: _Context | null): TryScope | undefined {
+  return owner !== null && current?.contexts.includes(owner) ? current : enterTryScope(undefined);
 }
 
 /**
@@ -44,58 +45,35 @@ export function closeTryScope(scope: TryScope): void {
  * @returns `true` inside one.
  */
 export function isInTryScope(): boolean {
-  return !!current;
+  return current !== undefined;
 }
 
 /**
- * Tells whether the innermost `@try` whose content renders for the first time collected a context: the content created
- * it, so the `@try` clears it when the content throws.
- *
- * @param context - The context.
- * @returns `true` when the `@try` collected it, `false` outside of any `@try`.
- */
-export function isCollected(context: _Context): boolean {
-  return !!current && current.contexts.includes(context);
-}
-
-/**
- * Suspends the `@try`s whose content renders for the first time, for code bound to no lifecycle they hold running
- * meanwhile (a component `createComponent` creates without owner, or for an owner outside of them): the contexts it
- * creates are not collected, so a content throwing later does not clear them, and its components report their errors,
- * as the ones other code inserts.
- *
- * @returns The scope of the innermost `@try`, for {@link resumeTryScope}.
- */
-export function suspendTryScope(): TryScope | undefined {
-  const scope = current;
-  current = undefined;
-  return scope;
-}
-
-/**
- * Ends what {@link suspendTryScope} started.
- *
- * @param scope - What {@link suspendTryScope} returned.
- */
-export function resumeTryScope(scope: TryScope | undefined): void {
-  current = scope;
-}
-
-/**
- * Collects a context created in the first render of the content of a `@try`, and of the ones holding it.
+ * Collects a context created in the first render of the content of a `@try` (see `TryScope.collect`).
  *
  * @param context - The context.
  */
 export function captureContext(context: _Context): void {
-  for (let scope = current; scope; scope = scope.outer) {
-    scope.contexts.push(context);
-  }
+  current?.collect(context);
+}
+
+/**
+ * Creates the element of a custom element already defined in the content of a `@try`, which catches the error of its
+ * constructor (see `TryScope.createElement`).
+ *
+ * @param tagName - The tag name of the element.
+ * @param is - The selector of the customized built-in element the element is, `undefined` for any other element.
+ * @param registry - The registry of the scope the element is created in, `undefined` for the global one.
+ * @returns The element, `undefined` outside of any `@try` and when no class is defined for it.
+ * @throws The error of the constructor of the custom element.
+ */
+export function createElementInTry(tagName: string, is: string | undefined, registry: CustomElementRegistry | undefined): HTMLElement | undefined {
+  return current?.createElement(tagName, is, registry);
 }
 
 /**
  * Mounts the element of a template with the strategy getting its nodes. Inside a `@try`, the error of the component
- * the element is, connected by the insertion, is thrown here once the element is inserted: the browser reports it
- * instead of throwing it, since it is the one calling the component.
+ * the element is, connected by the insertion, is thrown here once the element is inserted (see `TryScope.mount`).
  *
  * N.B. Deliberate, to save memory: it receives what mounting needs, instead of an arrow mounting the element, which every
  * element of a template would create. Do not pass a closure.
@@ -107,47 +85,16 @@ export function captureContext(context: _Context): void {
  * @throws The error of the connection of the component, inside a `@try`.
  */
 export function connectChild(nodeStrategy: NodeStrategy, element: Element, parentNode: Element, anchor: Comment | null): void {
-  if (!current) {
-    nodeStrategy.mount(element, parentNode, anchor);
-    return;
-  }
-
-  const outer = pending;
-  const connection: ChildConnection = { failure: undefined };
-  pending = connection;
-  try {
-    nodeStrategy.mount(element, parentNode, anchor);
-  } finally {
-    pending = outer;
-  }
-
-  if (connection.failure) {
-    throw connection.failure.error;
-  }
+  current ? current.mount(nodeStrategy, element, parentNode, anchor) : nodeStrategy.mount(element, parentNode, anchor);
 }
 
 /**
  * Runs the connection of a component. Mounted by a template inside a `@try` (see {@link connectChild}), its error is
- * handed to the template, which throws it. Inserted by any other code, it is out of the `@try` running that code, as in
- * the browser, which reports its error: its error is thrown, and its own templates render outside of any `@try`.
+ * handed to the template, which throws it; otherwise it is thrown, and the browser reports it (see `TryScope.connect`).
  *
  * @param connect - Connects the component.
  * @throws The error of the connection of a component no template mounts inside a `@try`.
  */
 export function runConnection(connect: NoArgsVoidFunction): void {
-  const connection = pending;
-  const scope = current;
-  pending = undefined;
-  current = connection && scope;
-  try {
-    connect();
-  } catch (error) {
-    if (!connection) {
-      throw error;
-    }
-
-    connection.failure = { error };
-  } finally {
-    current = scope;
-  }
+  current ? current.connect(connect) : connect();
 }

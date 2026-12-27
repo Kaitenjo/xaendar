@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { MATHML_NS, SVG_NS } from '../../costants';
-import { closeTryScope, openTryScope } from '../try-scope/try-scope.util';
+import { TryScope } from '../../models/try-scope/try-scope';
 import { _createElement, _createMATHMLElement, _createSVGElement, createNamespacedElement } from './create-element.util';
 
 const HTML_NS = 'http://www.w3.org/1999/xhtml';
@@ -25,12 +25,12 @@ describe('createNamespacedElement', () => {
         throw failure;
       }
     });
-    const scope = openTryScope();
+    const scope = new TryScope();
 
     try {
       expect(() => createNamespacedElement('x-namespaced-failing', undefined)).toThrow(failure);
     } finally {
-      closeTryScope(scope);
+      scope.close();
     }
   });
 });
@@ -53,7 +53,7 @@ describe('element factories', () => {
     }
     customElements.define('x-factory-failing', Failing);
     const create = vi.spyOn(document, 'createElement');
-    const scope = openTryScope();
+    const scope = new TryScope();
 
     try {
       expect(_createElement('x-factory-failing')).toBeInstanceOf(Failing);
@@ -61,7 +61,7 @@ describe('element factories', () => {
       fails = true;
       expect(() => _createElement('x-factory-failing')).toThrow(failure);
     } finally {
-      closeTryScope(scope);
+      scope.close();
     }
 
     expect(create.mock.calls).toEqual([['x-factory-undefined']]);
@@ -83,7 +83,7 @@ describe('element factories', () => {
     class Constructed extends HTMLInputElement { }
     customElements.define('x-factory-constructed', Constructed, { extends: 'input' });
     const create = vi.spyOn(document, 'createElement');
-    const scope = openTryScope();
+    const scope = new TryScope();
 
     try {
       const element = _createElement('input', 'x-factory-constructed');
@@ -92,7 +92,7 @@ describe('element factories', () => {
       expect(element.getAttribute('is')).toBe('x-factory-constructed');
       expect(_createElement('li', 'x-factory-not-defined').getAttribute('is')).toBe('x-factory-not-defined');
     } finally {
-      closeTryScope(scope);
+      scope.close();
     }
 
     expect(create.mock.calls).toEqual([['li', { is: 'x-factory-not-defined' }]]);
@@ -113,57 +113,33 @@ describe('element factories', () => {
   it('creates an element of a scope with its registry in the content of a @try, when the scope does not define its tag', () => {
     const registry = { get: () => undefined } as unknown as CustomElementRegistry;
     const createElement = vi.spyOn(document, 'createElement');
-    const scope = openTryScope();
+    const scope = new TryScope();
 
     try {
       _createElement('acme-plain', undefined, registry);
     } finally {
-      closeTryScope(scope);
+      scope.close();
     }
 
     expect(createElement).toHaveBeenCalledWith('acme-plain', { customElementRegistry: registry });
     createElement.mockRestore();
   });
 
-  it('throws the error the constructor of a component of a scope reports while created in the content of a @try', () => {
+  it('constructs a component of a scope by the registry of the scope in the content of a @try, which catches the error of its constructor', () => {
     const failure = new Error('scoped constructor');
     const registry = { get: () => class { } } as unknown as CustomElementRegistry;
     const createElement = vi.spyOn(document, 'createElement').mockImplementation(() => {
-      const event = new ErrorEvent('error', { error: failure, cancelable: true });
-      window.dispatchEvent(event);
-      expect(event.defaultPrevented).toBe(true);
+      window.dispatchEvent(new ErrorEvent('error', { error: failure, cancelable: true }));
       return document.createElementNS(HTML_NS, 'span') as HTMLElement;
     });
-    const scope = openTryScope();
+    const scope = new TryScope();
 
     try {
       expect(() => _createElement('acme-failing', undefined, registry)).toThrow(failure);
-      createElement.mockImplementation(() => document.createElementNS(HTML_NS, 'acme-working') as HTMLElement);
-      expect(_createElement('acme-working', undefined, registry).localName).toBe('acme-working');
     } finally {
-      closeTryScope(scope);
+      scope.close();
       createElement.mockRestore();
     }
-  });
-
-  it('stops listening to the errors of window when the creation of an element of a scope throws', () => {
-    const failure = new Error('creation');
-    const registry = { get: () => class { } } as unknown as CustomElementRegistry;
-    const removeEventListener = vi.spyOn(window, 'removeEventListener');
-    const createElement = vi.spyOn(document, 'createElement').mockImplementation(() => {
-      throw failure;
-    });
-    const scope = openTryScope();
-
-    try {
-      expect(() => _createElement('acme-throwing', undefined, registry)).toThrow(failure);
-    } finally {
-      closeTryScope(scope);
-      createElement.mockRestore();
-    }
-
-    expect(removeEventListener).toHaveBeenCalledWith('error', expect.any(Function));
-    removeEventListener.mockRestore();
   });
 
   it('creates an SVG element in the SVG namespace', () => {

@@ -1285,14 +1285,14 @@ describe('_for with a row throwing in its first run', () => {
   });
 
   it('leaves the rows to the @try whose content renders, which clears them with their nodes', async () => {
-    const { closeTryScope, openTryScope } = await import('../try-scope/try-scope.util');
+    const { TryScope } = await import('../../models/try-scope/try-scope');
     const state = { runs: 0, source: signal(0) };
     const { list, render } = renderFailing(['a', 'b'], 'b', state);
-    const scope = openTryScope();
+    const scope = new TryScope();
     try {
       expect(render).toThrow('b failed');
     } finally {
-      closeTryScope(scope);
+      scope.close();
     }
 
     expect(list.querySelectorAll('li')).toHaveLength(2);

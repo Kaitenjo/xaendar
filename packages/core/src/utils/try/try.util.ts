@@ -1,8 +1,8 @@
 import { _SSR_MARKERS } from '../../costants';
+import { TryScope } from '../../models/try-scope/try-scope';
 import type { _Context } from '../../types/context.type';
 import type { TryBlock } from '../../types/try-block.type';
 import { clear, containerSlot, getNodeStrategy } from '../context/context.util';
-import { closeTryScope, openTryScope } from '../try-scope/try-scope.util';
 
 /**
  * The detail of the marker of a `@try` whose content the server rendered.
@@ -43,7 +43,7 @@ export function _try(parentNode: HTMLElement, parentContext: _Context, reference
   const replaced = nodeBlock.marker === CATCH;
   const strategy = replaced ? nodeStrategy.replace(parentNode, nodeBlock) : nodeStrategy.adopt(parentNode, nodeBlock, CONTENT);
   let rendered: _Context | undefined;
-  const scope = openTryScope();
+  const scope = new TryScope();
 
   let failure: { readonly error: unknown } | undefined;
   try {
@@ -51,7 +51,7 @@ export function _try(parentNode: HTMLElement, parentContext: _Context, reference
   } catch (error) {
     failure = { error };
   } finally {
-    closeTryScope(scope);
+    scope.close();
   }
 
   if (failure) {

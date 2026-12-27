@@ -77,6 +77,12 @@ const LEAVE_CODE = ['registerLeave', 'startLeaving', 'finishLeaving', 'wakeQueri
 const PLACED_NODES_CODE = ['placedNodes'];
 
 /**
+ * What the runtime keeps only to render the content of a `@try`, collecting its scopes and catching the errors of its
+ * components.
+ */
+const TRY_CODE = ['TryScope = class', 'createScopedElement', 'takeConstructorError', 'constructorError', 'no error'];
+
+/**
  * The explanations of the errors a build for development throws, which one for production replaces with a short message,
  * or leaves out with the check of a mistake of the code.
  */
@@ -174,6 +180,12 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(exports), LEAVE_CODE.concat(PLACED_NODES_CODE))).toEqual([]);
     expect(found(await bundle(exports.concat('onLeave')), LEAVE_CODE.concat(PLACED_NODES_CODE))).toEqual(LEAVE_CODE);
     expect(found(await bundle(exports.concat('_placeNode')), LEAVE_CODE.concat(PLACED_NODES_CODE))).toEqual(PLACED_NODES_CODE);
+  });
+
+  it('leaves what changes inside a @try out of an application declaring none, also when it creates components in code', async () => {
+    const exports = ['CustomElement', 'CustomDirective', 'WebComponent', 'createComponent', '_createElement', '_if', '_switch', '_for', '_defer', '_renderPlainElement', '_renderStructuralElement', '_scope'];
+    expect(found(await bundle(exports, true), TRY_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('_try'), true), TRY_CODE)).toEqual(TRY_CODE);
   });
 
   it('leaves the host styling and the host listeners out of an application not declaring them', async () => {
