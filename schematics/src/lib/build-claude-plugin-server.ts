@@ -12,18 +12,26 @@ const TYPESCRIPT_NAMESPACE = 'xaendar-project-typescript';
  * resolves it from the folder `XAENDAR_PROJECT_DIR` names (the working directory without it), so from the folders
  * above it too (the root of a workspace hoisting it). `NODE_PATH` would not do: Node looks first in the `node_modules`
  * above the bundle, where another copy can be, and never in the ones above the folder it names.
+ *
+ * TypeScript 7, whose package exports no API (no `createSourceFile`), cannot check a template: in a project having it, or
+ * no TypeScript, the module loads the one a package of Xaendar in the project depends on.
  */
-const TYPESCRIPT_MODULE = [
-  'const { createRequire } = require(\'node:module\');',
-  'const { join } = require(\'node:path\');',
-  'const dir = process.env.XAENDAR_PROJECT_DIR || process.cwd();',
-  'try {',
-  '  module.exports = createRequire(join(dir, \'package.json\'))(\'typescript\');',
-  '} catch (error) {',
-  '  throw new Error(`Xaendar: TypeScript cannot be found from ${dir}: install typescript in the project.`, { cause: error });',
-  '}',
-  ''
-].join('\n');
+export const TYPESCRIPT_MODULE = `const { createRequire } = require('node:module');
+const { join } = require('node:path');
+const dir = process.env.XAENDAR_PROJECT_DIR || process.cwd();
+const projectRequire = createRequire(join(dir, 'package.json'));
+const loadFrom = findRequire => {
+  try {
+    const typescript = findRequire()('typescript');
+    return typescript.createSourceFile && typescript;
+  } catch {}
+};
+const loadOf = name => loadFrom(() => createRequire(projectRequire.resolve(name + '/package.json')));
+module.exports = loadFrom(() => projectRequire) || loadOf('@xaendar/compiler') || loadOf('@xaendar/cli') || loadOf('@xaendar/build-tools');
+if (!module.exports) {
+  throw new Error('Xaendar: no TypeScript 6 can be found from ' + dir + ': install typescript@6 in the project, whose template checks TypeScript 7 cannot run.');
+}
+`;
 
 /**
  * Bundles `@xaendar/language-server` into `server.cjs`, the language server of the Claude Code plugin, run from the
