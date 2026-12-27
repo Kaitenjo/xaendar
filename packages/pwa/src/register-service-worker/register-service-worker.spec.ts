@@ -140,10 +140,18 @@ describe('registerServiceWorker', () => {
     expect(container.update).toHaveBeenCalledTimes(3);
   });
 
-  it('looks for no version on its own when told so', async () => {
+  it.each([0, -1])('looks for no version on its own when told so with %d', async checkEvery => {
     vi.useFakeTimers();
-    registerServiceWorker({ url, checkEvery: 0 });
+    registerServiceWorker({ url, checkEvery });
     await vi.advanceTimersByTimeAsync(2 * 3_600_000);
     expect(container.update).not.toHaveBeenCalled();
+  });
+
+  it.each([30 * 24 * 3_600_000, Infinity])('waits the longest a browser can when told to look every %d ms', async checkEvery => {
+    vi.useFakeTimers();
+    const timer = vi.spyOn(globalThis, 'setInterval');
+    registerServiceWorker({ url, checkEvery });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(timer.mock.calls.map(([, delay]) => delay)).toEqual([2 ** 31 - 1]);
   });
 });

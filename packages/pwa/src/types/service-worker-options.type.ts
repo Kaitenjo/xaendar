@@ -8,8 +8,8 @@ export type ServiceWorkerOptions = {
    */
   readonly url?: string;
   /**
-   * How often a page left open looks for a new version, in milliseconds: an hour by default, `0` for never. The browser looks
-   * for one each time a page is loaded.
+   * How often a page left open looks for a new version, in milliseconds: an hour by default, `0` for never, 24 days at
+   * most, the longest a browser waits. The browser looks for one each time a page is loaded.
    */
   readonly checkEvery?: number;
 };

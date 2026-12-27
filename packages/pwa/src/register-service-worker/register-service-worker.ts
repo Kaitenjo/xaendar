@@ -13,6 +13,11 @@ declare const __PWA_SERVICE_WORKER__: string | undefined;
 const HOUR = 3_600_000;
 
 /**
+ * The longest delay of a timer, almost 25 days: browsers take a longer one, `Infinity` included, as none.
+ */
+const LONGEST_DELAY = 2 ** 31 - 1;
+
+/**
  * Registers the service worker of the application once the page is loaded, and tells when a newer version than the one the page
  * runs is ready. The page is never loaded again on its own: it goes on with the files of its version until
  * {@link ServiceWorkerUpdates.apply} or the next load.
@@ -48,9 +53,9 @@ export function registerServiceWorker({ url = typeof __PWA_SERVICE_WORKER__ === 
         return;
       }
 
-      if (checkEvery) {
+      if (checkEvery > 0) {
         // Without the network there is nothing to find
-        setInterval(() => registration!.update().catch(() => undefined), checkEvery);
+        setInterval(() => registration!.update().catch(() => undefined), Math.min(checkEvery, LONGEST_DELAY));
       }
     };
 
