@@ -106,7 +106,7 @@ beforeEach(() => {
   vi.mocked(createConfigResolvedHook).mockReturnValue(configResolvedHook);
   buildEndHook = {} as NonNullable<ReturnType<typeof createBuildEndHook>>;
   vi.mocked(createBuildEndHook).mockReturnValue(buildEndHook);
-  vi.mocked(loadTsConfig).mockReturnValue({ options: { target: 99 }, fileNames: ['/project/src/globals.d.ts'] });
+  vi.mocked(loadTsConfig).mockReturnValue({ options: { target: 99 }, fileNames: ['/project/src/globals.d.ts'], configPath: '/project/tsconfig.json' });
   vi.mocked(createConfigureServerHook).mockReturnValue(configureServerHook);
   vi.mocked(createResolveIdHook).mockReturnValue(resolveIdHook);
   vi.mocked(createLoadHook).mockReturnValue(loadHook);

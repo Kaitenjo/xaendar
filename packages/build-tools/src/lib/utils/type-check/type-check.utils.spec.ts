@@ -1,4 +1,4 @@
-import { disposeLanguageService, getLanguageService, upsertVirtualFile } from '@xaendar/language-core';
+import { disposeLanguageService, getLanguageService, registerRealFile, upsertVirtualFile } from '@xaendar/language-core';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -25,6 +25,8 @@ beforeAll(() => {
   const files: Record<string, string> = {
     'main.ts': `import { lib } from 'lib';\nexport const value: number = 'text';\nexport const total = lib;`,
     'valid.ts': 'export const valid = 1;',
+    'host.ts': 'import App from \'./App.vue\';\nimport "./Card.svelte";\nimport { missing } from \'./missing\';\nexport const app = [App, missing, import(`./App.vue`)];',
+    'App.vue': '<template></template>',
     'node_modules/lib/package.json': '{ "name": "lib", "types": "index.d.ts" }',
     'node_modules/lib/index.d.ts': 'export declare const lib: number;\nexport declare const broken: Missing;'
   };
@@ -73,6 +75,14 @@ describe('collectFileDiagnostics()', () => {
     const diagnostics = collectFileDiagnostics(createLanguageService(), `${root}/main.ts`);
 
     expect(diagnostics.map(diagnostic => diagnostic.code)).toEqual([2322]);
+  });
+
+  it('leaves out the imports of the components of Vue and Svelte, which TypeScript cannot read, and no other', () => {
+    const languageService = createLanguageService();
+    registerRealFile(`${root}/host.ts`);
+    const diagnostics = collectFileDiagnostics(languageService, `${root}/host.ts`);
+
+    expect(diagnostics.map(({ code, messageText }) => [code, messageText])).toEqual([[2307, 'Cannot find module \'./missing\' or its corresponding type declarations.']]);
   });
 
   it('returns nothing for a valid file', () => {

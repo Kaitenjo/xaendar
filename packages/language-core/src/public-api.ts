@@ -36,6 +36,7 @@ export type * from './lib/types/template-semantic-token-type.type';
 export type * from './lib/types/template-semantic-token.type';
 export type * from './lib/types/template-usage.type';
 export type * from './lib/types/template-warning.type';
+export type * from './lib/types/ts-config.type';
 export type * from './lib/types/unused-import.type';
 export * from './lib/utils/binding-diagnostics/binding-diagnostics.utils';
 export * from './lib/utils/compiler-options/compiler-options.utils';

@@ -1,6 +1,13 @@
 import { dirname } from 'node:path';
 import type { ParsedCommandLine } from 'typescript';
-import { findConfigFile, parseJsonConfigFileContent, readConfigFile, sys } from 'typescript';
+import { findConfigFile, parseJsonConfigFileContent, readConfigFile, resolveProjectReferencePath, sys } from 'typescript';
+import type { TsConfig } from '../../types/ts-config.type';
+import { normalizeFileName, resolvePosixPath } from '../path/path.utils';
+
+/**
+ * Suffix of the files declaring the components.
+ */
+export const COMPONENT_FILE_SUFFIX = '.xd.component.ts';
 
 /**
  * Loads the `tsconfig.json` applicable to the given directory, using
@@ -9,32 +16,90 @@ import { findConfigFile, parseJsonConfigFileContent, readConfigFile, sys } from 
  * file is found, rather than throwing — type checking simply runs with
  * default settings in that case.
  *
+ * A `tsconfig.json` listing no file but other projects in its `references`, as the templates of Vite write it, holds
+ * the options of none: the project it refers to that includes the components is read instead (see {@link findProject}).
+ *
  * @param fromDir - Directory to start searching for `tsconfig.json` from,
  *   typically the project root or the directory of the component file being
  *   transformed. Must be a file-system path, not a `file://` URL.
- * @returns The resolved `compilerOptions` and the project files matched by the
- *   config's `files`/`include`/`exclude`. The latter must be part of the
+ * @returns The resolved `compilerOptions`, the project files matched by the
+ *   config's `files`/`include`/`exclude` and the path of the config. The files must be part of the
  *   LanguageService program so that ambient declarations (e.g. a
  *   `globals.d.ts` declaring the global `Signal` namespace) are visible to
  *   the type-check shims.
  */
-export function loadTsConfig(fromDir: string): Pick<ParsedCommandLine, 'options' | 'fileNames'> {
+export function loadTsConfig(fromDir: string): TsConfig {
   const configPath = findConfigFile(fromDir, sys.fileExists, 'tsconfig.json');
   if (!configPath) {
-    return { options: {}, fileNames: [] };
+    return { options: {}, fileNames: [], configPath: undefined };
   }
 
-  const configFile = readConfigFile(configPath, sys.readFile);
-  const parsed = parseJsonConfigFileContent(configFile.config, sys, dirname(configPath));
-  return { options: parsed.options, fileNames: parsed.fileNames };
+  const root = readProject(configPath);
+  const { options, fileNames, configPath: path } = findProject(collectProjects(root), fromDir) ?? root;
+  return { options, fileNames, configPath: path };
 }
 
 /**
- * Finds the `tsconfig.json` applicable to the given directory, walking up its parent directories as `loadTsConfig` does.
+ * Reads a configuration file of TypeScript, with the ones it extends.
  *
- * @param fromDir - Directory to start searching for `tsconfig.json` from.
- * @returns The path of the `tsconfig.json`, or `undefined` if no config file is found.
+ * @param configPath - The path of the file.
+ * @returns What the file says, with its path.
  */
-export function findTsConfigPath(fromDir: string): string | undefined {
-  return findConfigFile(fromDir, sys.fileExists, 'tsconfig.json');
+function readProject(configPath: string): ParsedCommandLine & { readonly configPath: string } {
+  const { config } = readConfigFile(configPath, sys.readFile);
+  return Object.assign(parseJsonConfigFileContent(config, sys, dirname(configPath)), { configPath });
+}
+
+/**
+ * Collects the projects with files a configuration stands for: itself, or, when it lists none, the ones it refers to,
+ * and the ones these refer to in turn when they list none either.
+ *
+ * @param project - The project.
+ * @param visited - The paths of the configurations read, each read once.
+ * @returns The projects, in the order of the references.
+ */
+function collectProjects(project: ReturnType<typeof readProject>, visited = new Set([project.configPath])): ReturnType<typeof readProject>[] {
+  if (project.fileNames.length) {
+    return [project];
+  }
+
+  const projects = new Array<ReturnType<typeof readProject>>();
+  for (const reference of project.projectReferences ?? []) {
+    const path = resolveProjectReferencePath(reference);
+    if (!visited.has(path) && sys.fileExists(path)) {
+      visited.add(path);
+      projects.push(...collectProjects(readProject(path), visited));
+    }
+  }
+
+  return projects;
+}
+
+/**
+ * Finds, among several projects, the one of the components of a directory: the first including one of them, else the first
+ * including any component, else the first one.
+ *
+ * @param projects - The projects.
+ * @param dir - The directory.
+ * @returns The project, `undefined` when there is none.
+ */
+function findProject(projects: readonly ReturnType<typeof readProject>[], dir: string): ReturnType<typeof readProject> | undefined {
+  if (projects.length < 2) {
+    return projects[0];
+  }
+
+  const prefix = `${normalizeFileName(resolvePosixPath(dir))}/`;
+  let fallback: ReturnType<typeof readProject> | undefined;
+  for (const project of projects) {
+    const components = project.fileNames.filter(fileName => fileName.endsWith(COMPONENT_FILE_SUFFIX));
+    if (components.some(fileName => normalizeFileName(fileName).startsWith(prefix))) {
+      return project;
+    }
+
+    if (components.length) {
+      fallback ??= project;
+    }
+  }
+
+  return fallback ?? projects[0];
 }

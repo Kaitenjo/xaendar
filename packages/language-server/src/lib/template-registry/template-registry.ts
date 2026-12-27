@@ -1,13 +1,8 @@
 import { extractComponentsMetadataFromSourceFile } from '@xaendar/compiler';
-import { normalizeFileName, readDocument } from '@xaendar/language-core';
+import { COMPONENT_FILE_SUFFIX, normalizeFileName, readDocument } from '@xaendar/language-core';
 import fg from 'fast-glob';
 import { dirname, resolve } from 'node:path';
 import { createSourceFile, ScriptTarget } from 'typescript';
-
-/**
- * Suffix of the files declaring the components.
- */
-export const COMPONENT_FILE_SUFFIX = '.xd.component.ts';
 
 /**
  * Bidirectional template ↔ component index of a workspace, so that a template can be type-checked against the

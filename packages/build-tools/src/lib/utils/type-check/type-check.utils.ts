@@ -15,9 +15,21 @@ const FORMAT_HOST: FormatDiagnosticsHost = {
 };
 
 /**
+ * Codes of the errors of TypeScript on an import it cannot resolve: a module imported for what it exports, and for its
+ * side effects.
+ */
+const UNRESOLVED_IMPORT_CODES: ReadonlySet<number> = new Set([2307, 2882]);
+
+/**
+ * The specifier of a component of Vue or Svelte, with its quotes.
+ */
+const FRAMEWORK_COMPONENT_SPECIFIER = /\.(?:vue|svelte)['"`]$/;
+
+/**
  * Collects the type errors of the whole program, as `tsc --noEmit` does: the ones of the compiler
  * options and the syntactic and semantic ones of every file of the project. The shims of the templates
- * are left out, being checked by the `transform` hook.
+ * are left out, being checked by the `transform` hook, and so are the imports of the components of Vue and Svelte,
+ * which `tsc` alone cannot read.
  *
  * @param languageService - The language service holding the program.
  * @returns The diagnostics found.
@@ -73,12 +85,17 @@ function isProjectFile(program: Program, sourceFile: SourceFile): boolean {
 }
 
 /**
- * Collects the syntactic and semantic diagnostics of a file of the program.
+ * Collects the syntactic and semantic diagnostics of a file of the program, without the ones on the imports of the
+ * components of Vue and Svelte (`import App from './App.vue'`): only the tools of those frameworks (`vue-tsc`) read their
+ * types, and Vite fails on a file that is missing.
  *
  * @param languageService - The language service holding the program.
  * @param fileName - The file.
  * @returns The diagnostics found.
  */
 function collectSourceFileDiagnostics(languageService: LanguageService, fileName: string): Diagnostic[] {
-  return [...languageService.getSyntacticDiagnostics(fileName), ...languageService.getSemanticDiagnostics(fileName)];
+  return [...languageService.getSyntacticDiagnostics(fileName), ...languageService.getSemanticDiagnostics(fileName)].filter(({ code, file, start, length }) => {
+    // ! are safe assertions: the error is on the specifier
+    return !UNRESOLVED_IMPORT_CODES.has(code) || !FRAMEWORK_COMPONENT_SPECIFIER.test(file!.text.slice(start, start! + length!));
+  });
 }

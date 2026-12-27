@@ -1,8 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { findTsConfigPath, loadTsConfig } from './compiler-options.utils';
+import { loadTsConfig } from './compiler-options.utils';
 
 let root: string;
 let counter = 0;
@@ -25,7 +25,7 @@ describe('loadTsConfig()', () => {
   it('returns empty options and no files when no tsconfig.json is found', () => {
     const dir = freshDir();
 
-    expect(loadTsConfig(dir)).toEqual({ options: {}, fileNames: [] });
+    expect(loadTsConfig(dir)).toEqual({ options: {}, fileNames: [], configPath: undefined });
   });
 
   it('loads the compilerOptions from the nearest tsconfig.json', () => {
@@ -58,14 +58,91 @@ describe('loadTsConfig()', () => {
   });
 });
 
-describe('findTsConfigPath()', () => {
-  it('finds the tsconfig.json of the directory or of one of its parents', () => {
+describe('loadTsConfig() with references', () => {
+  /**
+   * Writes the files of a project, the ones of JSON given as objects.
+   *
+   * @param files - The files, by their path in the project.
+   * @returns The directory of the project.
+   */
+  const writeProject = (files: Readonly<Record<string, string | object>>): string => {
     const dir = freshDir();
-    const nested = join(dir, 'src', 'app');
-    mkdirSync(nested, { recursive: true });
-    writeFileSync(join(dir, 'tsconfig.json'), '{}');
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), typeof content === 'string' ? content : JSON.stringify(content));
+    }
 
-    expect(basename(findTsConfigPath(nested)!)).toBe('tsconfig.json');
-    expect(findTsConfigPath(nested)!.replace(/\\/g, '/')).toBe(join(dir, 'tsconfig.json').replace(/\\/g, '/'));
+    return dir;
+  };
+
+  /**
+   * Loads the configuration of a directory of a project.
+   *
+   * @param dir - The directory of the project.
+   * @param from - The directory to load the configuration of, in the project.
+   * @returns The configuration read, its files by name and its target.
+   */
+  const load = (dir: string, from = '') => {
+    const { configPath, fileNames, options } = loadTsConfig(join(dir, from));
+    return { config: relative(dir, configPath!).replace(/\\/g, '/'), files: fileNames.map(fileName => basename(fileName)).sort(), strict: options.strict };
+  };
+
+  it('tells the path of the tsconfig.json, found in a parent directory too', () => {
+    const dir = writeProject({ 'tsconfig.json': {}, 'src/app/a.ts': '' });
+
+    expect(load(dir, 'src/app')).toEqual({ config: 'tsconfig.json', files: ['a.ts'], strict: undefined });
+  });
+
+  it('reads the project including the components, when the tsconfig.json lists no file', () => {
+    const dir = writeProject({
+      'tsconfig.json': { files: [], references: [{ path: './tsconfig.node.json' }, { path: './tsconfig.app.json' }] },
+      'tsconfig.node.json': { include: ['vite.config.ts'] },
+      'tsconfig.app.json': { compilerOptions: { strict: true }, include: ['src'] },
+      'vite.config.ts': '',
+      'src/card/card.xd.component.ts': '',
+      'src/main.ts': ''
+    });
+    const app = { config: 'tsconfig.app.json', files: ['card.xd.component.ts', 'main.ts'], strict: true };
+
+    expect(load(dir)).toEqual(app);
+    expect(load(dir, 'src/card')).toEqual(app);
+  });
+
+  it('prefers the project including the components of the directory', () => {
+    const dir = writeProject({
+      'tsconfig.json': { files: [], references: [{ path: './shop/tsconfig.shop.json' }, { path: './admin' }] },
+      'shop/tsconfig.shop.json': {},
+      'admin/tsconfig.json': { files: [], references: [{ path: './tsconfig.app.json' }, { path: '..' }, { path: './missing' }] },
+      'admin/tsconfig.app.json': { compilerOptions: { strict: true }, include: ['src'] },
+      'shop/cart.xd.component.ts': '',
+      'admin/src/users.xd.component.ts': ''
+    });
+
+    // The templates of a component can be in a folder with no tsconfig.json of its own
+    expect(load(dir)).toEqual({ config: 'shop/tsconfig.shop.json', files: ['cart.xd.component.ts'], strict: undefined });
+    expect(load(dir, 'shop')).toEqual({ config: 'shop/tsconfig.shop.json', files: ['cart.xd.component.ts'], strict: undefined });
+    expect(load(dir, 'admin/src')).toEqual({ config: 'admin/tsconfig.app.json', files: ['users.xd.component.ts'], strict: true });
+    expect(load(dir, 'templates')).toEqual({ config: 'shop/tsconfig.shop.json', files: ['cart.xd.component.ts'], strict: undefined });
+  });
+
+  it('reads the first project with files when none includes a component', () => {
+    const dir = writeProject({
+      'tsconfig.json': { files: [], references: [{ path: './tsconfig.empty.json' }, { path: './tsconfig.app.json' }, { path: './tsconfig.node.json' }] },
+      'tsconfig.empty.json': { files: [] },
+      'tsconfig.app.json': { include: ['src'] },
+      'tsconfig.node.json': { include: ['vite.config.ts'] },
+      'src/main.ts': '',
+      'vite.config.ts': ''
+    });
+
+    expect(load(dir)).toEqual({ config: 'tsconfig.app.json', files: ['main.ts'], strict: undefined });
+  });
+
+  it('keeps the tsconfig.json listing files of its own, or whose references lead to no file', () => {
+    const own = writeProject({ 'tsconfig.json': { include: ['src'], references: [{ path: './tsconfig.app.json' }] }, 'tsconfig.app.json': { include: ['src'] }, 'src/card.xd.component.ts': '' });
+    const empty = writeProject({ 'tsconfig.json': { compilerOptions: { strict: true }, files: [], references: [{ path: './missing.json' }] } });
+
+    expect(load(own)).toEqual({ config: 'tsconfig.json', files: ['card.xd.component.ts'], strict: undefined });
+    expect(load(empty)).toEqual({ config: 'tsconfig.json', files: [], strict: true });
   });
 });

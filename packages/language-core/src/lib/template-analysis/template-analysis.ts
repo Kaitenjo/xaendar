@@ -10,7 +10,7 @@ import type { TemplateAnalysisResult } from '../types/template-analysis-result.t
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { ShimClass } from '../types/shim-class.type';
 import type { TemplateImport } from '../types/template-import.type';
-import { findTsConfigPath, loadTsConfig } from '../utils/compiler-options/compiler-options.utils';
+import { loadTsConfig } from '../utils/compiler-options/compiler-options.utils';
 import { NOT_IMPORTABLE } from '../utils/module-entries/module-entries.utils';
 import { resolveModulePath } from '../utils/module-path/module-path.utils';
 import { normalizeFileName, toPosixPath } from '../utils/path/path.utils';
@@ -341,8 +341,8 @@ export function invalidateTemplateMetadata(fileName: string): void {
  * @returns The options and the files of the project, the project itself and its metadata cache.
  */
 function getProjectContext(templateDir: string): { options: CompilerOptions, fileNames: string[], project: ProjectLanguageService, cache: TemplateMetadataCache } {
-  const { options, fileNames } = loadTsConfig(templateDir);
-  const project = getProjectLanguageService(findTsConfigPath(templateDir));
+  const { options, fileNames, configPath } = loadTsConfig(templateDir);
+  const project = getProjectLanguageService(configPath);
   const serialized = JSON.stringify(options);
   let entry = metadataCaches.get(project);
   if (entry?.options !== serialized) {

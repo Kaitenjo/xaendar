@@ -24,7 +24,6 @@ vi.mock('../project-extensions/project-extensions', () => ({
 }));
 
 vi.mock('../template-registry/template-registry', () => ({
-  COMPONENT_FILE_SUFFIX: '.xd.component.ts',
   TemplateRegistry: vi.fn(function () {
     return registry;
   })

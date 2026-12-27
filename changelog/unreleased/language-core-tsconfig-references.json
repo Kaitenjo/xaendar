@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core",
+    "build-tools"
+  ],
+  "en": "When `tsconfig.json` lists no file and only `references` to other projects, as in the templates of Vite for React, Vue, Svelte, Preact, Solid and Qwik, the build, the dev server and the editor read the project that includes the components (`tsconfig.app.json`), with its `lib`, `paths` and strict options, instead of ignoring them. The build then type-checks the files of that project too.",
+  "it": "Quando `tsconfig.json` non elenca file ma solo `references` ad altri progetti, come nei template di Vite per React, Vue, Svelte, Preact, Solid e Qwik, la build, il dev server e l'editor leggono il progetto che include i componenti (`tsconfig.app.json`), con i suoi `lib`, `paths` e opzioni strict, invece di ignorarli. La build controlla quindi i tipi anche dei file di quel progetto."
+}
