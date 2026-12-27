@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["internals", "core", "directives"],
+  "en": "A photo of some megabytes bound to `src` as a `data:` URL, such as the preview of the one the user chose, no longer stops the page for half a second or more, and a text with a pasted image given to `@@innerHtml` no longer takes about a second of the server at each visit: checking the URL costs a few milliseconds and no copy of it.",
+  "it": "Una foto di qualche megabyte collegata a `src` come URL `data:`, come l'anteprima di quella scelta dall'utente, non ferma più la pagina per mezzo secondo o più, e un testo con un'immagine incollata dato a `@@innerHtml` non occupa più il server per circa un secondo a ogni visita: controllare l'URL costa pochi millisecondi e nessuna copia."
+}

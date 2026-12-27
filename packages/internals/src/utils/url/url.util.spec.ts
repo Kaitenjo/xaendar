@@ -21,6 +21,14 @@ describe('cleanUrl()', () => {
     expect(cleanUrl(`${NULL} java${TAB}scr${LINE_FEED}ipt${CARRIAGE_RETURN}:a b `)).toBe('javascript:a b');
     expect(cleanUrl('   ')).toBe('');
   });
+
+  it('reads an image of some megabytes, as a data: URL, in a time short enough not to stop the page', () => {
+    const image = `data:image/png;base64,${'iVBORw0K'.repeat(1_000_000)}`;
+    const started = performance.now();
+
+    expect(cleanUrl(` ${image}${LINE_FEED}`)).toBe(image);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
 });
 
 describe('readUrlScheme()', () => {

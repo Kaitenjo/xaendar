@@ -38,6 +38,11 @@ const RESOURCE_URL_ATTRIBUTES: ReadonlyMap<string, readonly string[]> = new Map(
 const SCHEME_RELATIVE = /^[/\\]{2}/;
 
 /**
+ * The characters the browser ignores anywhere in a URL: the tabs and the line breaks.
+ */
+const IGNORED_CHARACTERS = /[\t\n\r]+/g;
+
+/**
  * The white spaces separating the URLs of a list (`ping`).
  */
 const URL_SEPARATOR = /[ \t\n\f\r]+/;
@@ -88,15 +93,8 @@ export function cleanUrl(url: string): string {
     end--;
   }
 
-  let cleaned = '';
-  for (let i = start; i < end; i++) {
-    const code = url.charCodeAt(i);
-    if (code !== 9 && code !== 10 && code !== 13) {
-      cleaned = `${cleaned}${url[i]}`;
-    }
-  }
-
-  return cleaned;
+  // Never a character at a time: an image as a `data:` URL is megabytes long, and one without breaks is not copied
+  return url.slice(start, end).replace(IGNORED_CHARACTERS, '');
 }
 
 /**
