@@ -285,6 +285,22 @@ describe('CustomElement', () => {
       destroy(element);
     });
 
+    it('tells that it waits for its first render, inside a shadow root whose component has not adopted it yet', () => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const element = document.createElement(`x-base-${counter++}`);
+      element.attachShadow({ mode: 'open' }).innerHTML = '<p></p>';
+      host.attachShadow({ mode: 'open' }).appendChild(element);
+      const render = defineAfterParse(element);
+      const waits = () => (element as unknown as InstanceType<typeof CustomElement>)[WAITS_FOR_HYDRATION]();
+      expect(waits()).toBe(true);
+      expect(render).not.toHaveBeenCalled();
+
+      document.body.appendChild(element);
+      expect(waits()).toBe(false);
+      destroy(element);
+      host.remove();
+    });
+
     it('hydrates once, created with its declarative shadow root before its class is defined, which happy-dom connects twice', () => {
       const element = document.createElement(`x-base-${counter++}`);
       const root = element.attachShadow({ mode: 'open' });
