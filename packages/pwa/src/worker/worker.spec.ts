@@ -327,6 +327,38 @@ describe('runServiceWorker', () => {
     expect(caches.stores.get('pwa|/|1')!.has(`${ORIGIN}/other.js`)).toBe(false);
   });
 
+  it('goes on from the last version stored whole after an installation interrupted', async () => {
+    publish('/assets/old.js', 'old');
+    const first = await release('1', { files: ['./', 'assets/old.js', 'logo.svg'] });
+    // The browser was closed meanwhile
+    await (await caches.open('pwa|/|2')).put(`${ORIGIN}/logo.svg`, new Response('partial'));
+    expect(await read(first.ask('/assets/main.js'))).toBe('main');
+    fetched = [];
+    const third = await release('3');
+    expect(fetched).toEqual(['/assets/main.js']);
+    expect(await caches.keys()).toEqual(['pwa|/|1', 'pwa|/|3']);
+    delete server['/assets/old.js'];
+    expect(await read(third.ask('/assets/old.js'))).toBe('old');
+  });
+
+  it('leaves the cache of a version being installed alone', async () => {
+    const worker = start(scope => runServiceWorker(scope, config('1')));
+    await worker.send('install');
+    await caches.open('pwa|/|2');
+    await worker.send('activate');
+    expect(await caches.keys()).toEqual(['pwa|/|1', 'pwa|/|2']);
+  });
+
+  it('installs again a version a release goes back to, after the one it takes back', async () => {
+    await release('1');
+    publish('/assets/new.js', 'new');
+    await release('2', { files: ['./', 'assets/new.js'] });
+    const worker = await release('1');
+    expect(await caches.keys()).toEqual(['pwa|/|2', 'pwa|/|1']);
+    delete server['/assets/new.js'];
+    expect(await read(worker.ask('/assets/new.js'))).toBe('new');
+  });
+
   it('installs nothing when the server does not answer with the files of the build, and the version before goes on', async () => {
     server['/assets/main.js'] = text('gone', 'text/plain', 404);
     await expect(release('1')).rejects.toThrow('Cannot store https://site.test/assets/main.js: the server answered 404.');

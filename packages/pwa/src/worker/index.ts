@@ -18,6 +18,21 @@ const LIST = 'pwa-files';
 const MATCH: CacheQueryOptions = { ignoreVary: true };
 
 /**
+ * A version stored whole.
+ */
+type StoredVersion = {
+  /**
+   * The name of its cache.
+   */
+  readonly key: string;
+  readonly cache: Cache;
+  /**
+   * The hash of each of its files, by URL.
+   */
+  readonly files: Readonly<Record<string, string>>;
+};
+
+/**
  * Runs the service worker the plugin writes: it stores the files of a version when it is installed, answers with them, and
  * keeps the ones of the version before it for the pages opened with it. It takes over at once, since those pages find their
  * files: they are told of the new version (see `registerServiceWorker`) and choose when to load it.
@@ -40,11 +55,32 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
   const patterns = serverPaths.map(pattern => new RegExp(pattern));
 
   /**
-   * Lists the caches of the other versions, from the oldest.
+   * Lists the caches made before the one of this version, from the oldest: a later one is of a version being installed.
    *
    * @returns Their names.
    */
-  const listOthers = async (): Promise<string[]> => (await caches.keys()).filter(key => key.startsWith(prefix) && key !== name);
+  const listEarlier = async (): Promise<string[]> => {
+    const keys = (await caches.keys()).filter(key => key.startsWith(prefix));
+    return keys.includes(name) ? keys.slice(0, keys.indexOf(name)) : keys;
+  };
+
+  /**
+   * Finds the version before this one: the last one stored whole, since an installation interrupted, by the browser being closed,
+   * leaves a cache without its list.
+   *
+   * @returns The version, `undefined` when this one is the first.
+   */
+  const findPrevious = async (): Promise<StoredVersion | undefined> => {
+    for (const key of (await listEarlier()).reverse()) {
+      const cache = await caches.open(key);
+      const list = await cache.match(listUrl);
+      if (list) {
+        return { key, cache, files: await list.json() };
+      }
+    }
+
+    return undefined;
+  };
 
   /**
    * Reads a file of this version.
@@ -106,15 +142,13 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
    * Stores the files of this version: the ones the version before it has are copied, the others downloaded.
    */
   const install = async (): Promise<void> => {
-    const previous = (await listOthers()).at(-1);
-    const old = previous === undefined ? undefined : await caches.open(previous);
-    const known: Record<string, string> = await (await old?.match(listUrl))?.json() ?? {};
-    // What an installation interrupted left
+    // What an installation interrupted left, or this very version before the one a release took back
     await caches.delete(name);
+    const previous = await findPrevious();
     const cache = await caches.open(name);
     try {
       await Promise.all(Array.from(files, async ([url, hash]) => {
-        const copy = known[url] === hash ? await old!.match(url, MATCH) : undefined;
+        const copy = previous?.files[url] === hash ? await previous.cache.match(url, MATCH) : undefined;
         await cache.put(url, copy ?? await download(scope, url, hash));
       }));
       // Response.json() is missing in Safari 16
@@ -128,10 +162,11 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
   };
 
   /**
-   * Removes the versions before the previous one, then takes over the pages.
+   * Removes the versions before the previous one, and the ones never stored whole, then takes over the pages.
    */
   const activate = async (): Promise<void> => {
-    await Promise.all((await listOthers()).slice(0, -1).map(key => caches.delete(key)));
+    const previous = await findPrevious();
+    await Promise.all((await listEarlier()).filter(key => key !== previous?.key).map(key => caches.delete(key)));
     const { navigationPreload } = scope.registration;
     // The page is asked for while the worker starts, when it only passes it on
     await (offlineUrl ? navigationPreload?.enable() : navigationPreload?.disable());
@@ -208,8 +243,8 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
       event.respondWith((async () => await read(url) ?? scope.fetch(request))());
     } else if (isBuilt(url, request.destination)) {
       event.respondWith((async () => {
-        const previous = (await listOthers()).at(-1);
-        return await (previous === undefined ? undefined : (await caches.open(previous)).match(url, MATCH)) ?? scope.fetch(request);
+        const previous = await findPrevious();
+        return await previous?.cache.match(url, MATCH) ?? scope.fetch(request);
       })());
     }
   });
