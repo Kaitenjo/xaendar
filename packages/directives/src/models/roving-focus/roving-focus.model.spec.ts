@@ -369,6 +369,105 @@ describe('RovingFocus', () => {
     expect(press(roving, item('c'), 'ArrowDown').defaultPrevented).toBe(false);
   });
 
+  describe('with a text field among the items', () => {
+    const BAR = (field: string) => `<button id="first"></button>${field}<button id="last"></button>`;
+
+    /**
+     * Presses a key on an element through the DOM, the group hearing it on its container as the directive does, and tells
+     * the id of the element of the document focused then.
+     */
+    function type(roving: RovingFocus, container: HTMLElement, target: HTMLElement, key: string, init: KeyboardEventInit = {}): string | undefined {
+      const listener = (event: Event) => {
+        // Out of a shadow root the target is its host, which happy-dom does not apply
+        Object.defineProperty(event, 'target', { value: (target.getRootNode() as Partial<ShadowRoot>).host ?? target });
+        roving.handleEvent(event);
+      };
+      container.addEventListener('keydown', listener);
+      target.focus();
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true, ...init }));
+      container.removeEventListener('keydown', listener);
+      return document.activeElement?.id;
+    }
+
+    /**
+     * Creates a toolbar with a field between two buttons, and gives what a key pressed with the caret, or the selection,
+     * at a place of its text focuses.
+     */
+    function bar(field: string, options: Partial<RovingFocusOptions> = {}) {
+      const { container, roving } = create(BAR(field), { items: 'button, input, textarea', orientation: 'horizontal', ...options });
+      const element = container.querySelector<HTMLInputElement>('#field')!;
+      return (key: string, start?: number, end = start, init?: KeyboardEventInit) => {
+        element.focus();
+        start !== undefined && element.setSelectionRange(start, end!);
+        return type(roving, container, element, key, init);
+      };
+    }
+
+    it('leaves the arrows, Home and End to the field until the caret is at the end they go to', () => {
+      const from = bar('<input id="field" value="hello" />');
+
+      expect(['ArrowRight', 'ArrowLeft', 'Home', 'End'].map(key => from(key, 2))).toEqual(['field', 'field', 'field', 'field']);
+      expect(['ArrowRight', 'End'].map(key => from(key, 5))).toEqual(['last', 'last']);
+      expect(['ArrowLeft', 'Home'].map(key => from(key, 0))).toEqual(['first', 'first']);
+      expect(['ArrowRight', 'End'].map(key => from(key, 0))).toEqual(['field', 'field']);
+    });
+
+    it('leaves the field the keys changing its selection and the ones of the text being composed', () => {
+      const from = bar('<input id="field" value="hello" />');
+
+      expect(from('ArrowRight', 2, 5)).toBe('field');
+      expect(from('ArrowLeft', 0, 5)).toBe('field');
+      expect(from('ArrowRight', 5, 5, { shiftKey: true })).toBe('field');
+      expect(from('ArrowRight', 5, 5, { isComposing: true })).toBe('field');
+    });
+
+    it('follows the direction of the text', () => {
+      const from = bar('<input id="field" value="hello" style="direction: rtl" />');
+
+      expect(from('ArrowRight', 5)).toBe('field');
+      expect(from('ArrowRight', 0)).toBe('last');
+      expect(from('ArrowLeft', 5)).toBe('first');
+    });
+
+    it('takes up and down from a field of one line, not from a textarea with lines left', () => {
+      expect(bar('<input id="field" value="hello" />', { orientation: 'vertical' })('ArrowDown', 2)).toBe('last');
+      document.body.replaceChildren();
+
+      const from = bar('<textarea id="field">one two</textarea>', { orientation: 'vertical' });
+      expect([from('ArrowDown', 2), from('ArrowUp', 2)]).toEqual(['field', 'field']);
+      expect([from('ArrowDown', 7), from('ArrowUp', 0)]).toEqual(['last', 'first']);
+    });
+
+    it('takes the arrows from a field telling no caret, Home and End too unless they are its own', () => {
+      const from = bar('<input id="field" type="number" value="12" />');
+      expect(['ArrowRight', 'ArrowLeft', 'Home', 'End'].map(key => from(key))).toEqual(['last', 'first', 'field', 'field']);
+      document.body.replaceChildren();
+
+      expect(['ArrowRight', 'Home'].map(key => bar('<input id="field" type="checkbox" />')(key))).toEqual(['last', 'first']);
+    });
+
+    it('leaves the keys to a field inside the shadow root of an item', () => {
+      const { container, roving } = create(BAR('<x-field id="field"></x-field>'), { items: 'button, x-field', orientation: 'horizontal' });
+      const root = container.querySelector('x-field')!.attachShadow({ mode: 'open' });
+      root.innerHTML = '<input value="hello" />';
+      const field = root.querySelector('input')!;
+
+      field.setSelectionRange(2, 2);
+      expect(type(roving, container, field, 'ArrowRight')).toBe('field');
+      field.setSelectionRange(5, 5);
+      expect(type(roving, container, field, 'ArrowRight')).toBe('last');
+    });
+
+    it('leaves an item the keys it handles itself', () => {
+      const { container, roving } = create(BAR('<i role="slider" id="slider" tabindex="0"></i>'), { items: 'button, [role=slider]', orientation: 'horizontal' });
+      const slider = container.querySelector<HTMLElement>('#slider')!;
+      slider.addEventListener('keydown', event => event.key === 'ArrowRight' && event.preventDefault());
+
+      expect(type(roving, container, slider, 'ArrowRight')).toBe('slider');
+      expect(type(roving, container, slider, 'ArrowLeft')).toBe('first');
+    });
+  });
+
   describe('with an item chosen', () => {
     const CHOICES = '<i role="radio" id="a" aria-checked="true"></i><i role="radio" id="b" aria-checked="false"></i><i role="radio" id="c" aria-checked="false"></i>';
     const byId = (id: string) => document.getElementById(id)!;

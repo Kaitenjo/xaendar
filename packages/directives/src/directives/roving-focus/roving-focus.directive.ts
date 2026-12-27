@@ -10,6 +10,9 @@ import type { RovingFocusOrientation } from '../../types/roving-focus-orientatio
  * one (`aria-selected`, `aria-checked`), else the current one (`aria-current`), else the last one focused, at first the
  * first one.
  *
+ * The keys an item handles itself, calling `preventDefault()`, and the ones moving the caret of a text field are left to
+ * them: from the field, an arrow moves the focus once the caret is at that end of the text.
+ *
  * The items are the descendants matching `items`, disabled, hidden and inert ones left out, read whenever they are
  * needed: the ones a `@for` or an `@if` adds or removes follow. Nothing runs on the server: the browser writes the
  * `tabindex` once it renders or hydrates the element.

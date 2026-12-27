@@ -135,8 +135,9 @@ export class RovingFocus implements EventListenerObject {
 
   /**
    * Moves the focus for the keys of the pattern pressed on an item, `preventDefault` for them only, makes active an item
-   * focused by the mouse or by code, and the selected one again once the focus leaves the group. An item disabled while it holds the focus keeps it (an `aria-disabled` one
-   * stays focusable): the keys move from its place.
+   * focused by the mouse or by code, and the selected one again once the focus leaves the group. An item disabled while
+   * it holds the focus keeps it (an `aria-disabled` one stays focusable): the keys move from its place. A key an item
+   * handled (`defaultPrevented`) and the ones moving the caret of a text field are left to them.
    *
    * @param event - A `keydown`, a `focusin` or a `focusout` heard on the container.
    */
@@ -165,7 +166,7 @@ export class RovingFocus implements EventListenerObject {
       return;
     }
 
-    const next = this._next(event as KeyboardEvent, found, target);
+    const next = event.defaultPrevented || isFieldKey(event as KeyboardEvent) ? undefined : this._next(event as KeyboardEvent, found, target);
     if (next) {
       event.preventDefault();
       this._activate(found, next);
@@ -420,6 +421,46 @@ function syncOuterGroups(container: Element): void {
   for (let parent = container.parentElement; parent !== null; parent = parent.parentElement) {
     GROUPS.get(parent)?.sync();
   }
+}
+
+/**
+ * The types of `<input>` whose `Home` and `End` are their own, though the browser does not tell where their caret is.
+ */
+const TYPES_WITHOUT_CARET = ['number', 'email', 'range'];
+
+/**
+ * Tells whether a key belongs to the text field it is pressed in, an item or inside the shadow root of one: it moves the
+ * caret, extends the selection, or chooses the text being composed. At the end of the text it has nowhere to move the
+ * caret to, and moves the focus: the items after the field stay in reach. So do the arrows in a field whose caret the
+ * browser does not tell (`selectionStart` is `null`), such as `type="number"`.
+ *
+ * @param event - The `keydown` of an arrow, `Home` or `End`.
+ * @returns `true` when the key is left to the field.
+ */
+function isFieldKey(event: KeyboardEvent): boolean {
+  const field = event.composedPath()[0];
+  const isArea = field instanceof HTMLTextAreaElement;
+  if (!isArea && !(field instanceof HTMLInputElement)) {
+    return false;
+  }
+
+  const { key } = event;
+  const { selectionStart, selectionEnd } = field;
+  if (selectionStart === null) {
+    return (key === 'Home' || key === 'End') && TYPES_WITHOUT_CARET.includes(field.type);
+  }
+
+  if (event.isComposing) {
+    return true;
+  }
+
+  if (!isArea && (key === 'ArrowUp' || key === 'ArrowDown')) {
+    return false;
+  }
+
+  const back = getComputedStyle(field).direction === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+  const end = key === 'Home' || key === 'ArrowUp' || key === back ? 0 : field.value.length;
+  return event.shiftKey || selectionStart !== selectionEnd || selectionStart !== end;
 }
 
 /**
