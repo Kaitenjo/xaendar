@@ -305,6 +305,48 @@ describe('FormAssociatedDirective', () => {
     warn.mockRestore();
   });
 
+  it('gives the browser the first element taking the focus once found invalid without an anchor', async () => {
+    const { element, internals } = createField(field => {
+      field.form.setValue(field.value);
+      field.form.setValidators([value => value ? undefined : { valueMissing: 'Required' }], field.anchor);
+    });
+    document.body.appendChild(element);
+    const setValidity = vi.mocked(internals.setValidity);
+    const find = () => {
+      setValidity.mockClear();
+      element.dispatchEvent(new Event('invalid'));
+      return setValidity.mock.lastCall;
+    };
+    element.shadowRoot!.innerHTML = '<button>1</button>';
+    const button = element.shadowRoot!.firstElementChild as HTMLElement;
+    // Valid for the directive: a component writing its validity on the internals keeps it
+    expect(find()).toBeUndefined();
+
+    element.value.set('');
+    await flush();
+    expect(find()).toEqual([{ valueMissing: true }, 'Required', button]);
+    element.value.set('b');
+    element.form.setCustomErrors([{ name: 'noSundays', message: 'Sunday' }]);
+    await flush();
+    expect(find()).toEqual([{ customError: true }, 'Sunday', button]);
+
+    // The host takes the focus itself
+    element.tabIndex = 0;
+    expect(find()).toBeUndefined();
+    element.removeAttribute('tabindex');
+    const delegates = vi.spyOn(element.shadowRoot!, 'delegatesFocus', 'get').mockReturnValue(true);
+    expect(find()).toBeUndefined();
+    delegates.mockRestore();
+    const anchor = document.createElement('input');
+    element.anchor.set(anchor);
+    await flush();
+    expect(find()).toBeUndefined();
+    element.anchor.set(undefined);
+    await flush();
+    button.remove();
+    expect(find()).toBeUndefined();
+  });
+
   it('writes nothing where the DOM has no ElementInternals, as on the server', () => {
     const { element } = createField(field => {
       field.form.setValue(field.value);

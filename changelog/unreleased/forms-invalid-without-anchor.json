@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "An invalid component with `FormAssociatedDirective` that gives `setValidators` no anchor, or is made invalid by the validators of `@@formField`, now gets the focus and the message of the browser on the first element it shows that takes the focus, in its shadow root or in its slots; before, the submission was blocked with no message unless the host itself took the focus.",
+  "it": "Un componente non valido con `FormAssociatedDirective` che non dà un anchor a `setValidators`, o reso non valido dai validatori di `@@formField`, ora riceve il focus e il messaggio del browser sul primo elemento che mostra e che prende il focus, nel suo shadow root o nei suoi slot; prima l'invio era bloccato senza alcun messaggio, a meno che fosse l'host stesso a prendere il focus."
+}

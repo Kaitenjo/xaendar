@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { findFormErrors, isNativeFormField, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, readNativeErrors, readNativeValue, validityMessage, writeFormValidity, writeState } from './form-field.utils';
+import { findFocusable, findFormErrors, isNativeFormField, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, readNativeErrors, readNativeValue, validityMessage, writeFormValidity, writeState } from './form-field.utils';
 import { maxLength, required } from '../validators/validators.utils';
 
 /**
@@ -107,6 +107,37 @@ describe('form control', () => {
     expect(readNativeValue(select)).toEqual(['a', 'c']);
     expect(readNativeValue(document.createElement('select'))).toBe('');
     expect(readNativeValue(textarea)).toBe('text');
+  });
+
+  it('finds the first element a component shows taking the focus, neither hidden, disabled nor inert', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<p>text</p><a>no link</a><input type="hidden"><button disabled>1</button><button tabindex="-1">2</button>
+      <div inert><button>3</button></div><div style="display: none"><button>4</button></div><button style="visibility: hidden">5</button>
+      <svg tabindex="0"></svg>`;
+    expect(findFocusable(host)).toBeUndefined();
+
+    const last = root.appendChild(document.createElement('div'));
+    last.tabIndex = 0;
+    expect(findFocusable(host)).toBe(last);
+
+    const inner = document.createElement('div');
+    root.insertBefore(inner, last);
+    const select = inner.attachShadow({ mode: 'open' }).appendChild(document.createElement('select'));
+    expect(findFocusable(host)).toBe(select);
+    inner.setAttribute('inert', '');
+    expect(findFocusable(host)).toBe(last);
+    host.remove();
+  });
+
+  it('finds the element taking the focus among the ones given to a slot, else in its fallback content', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    host.attachShadow({ mode: 'open' }).innerHTML = '<div><slot><button>fallback</button></slot></div>';
+    expect(findFocusable(host)?.textContent).toBe('fallback');
+
+    host.innerHTML = '<span>label</span><span><input></span>';
+    expect(findFocusable(host)).toBe(host.querySelector('input'));
+    host.remove();
   });
 
   it('reads the files of a file field, which the validators count, rather than the path the browser makes up', () => {

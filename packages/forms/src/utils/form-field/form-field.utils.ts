@@ -30,6 +30,17 @@ const VALIDITY_FLAGS: ReadonlyArray<keyof ValidityStateFlags> = ['valueMissing',
 const DEFAULT_MESSAGE = 'This value is not valid.';
 
 /**
+ * The elements taking the focus of the user, not disabled: the ones the browser can show a message on.
+ */
+const FOCUSABLE = ':is(a[href], button, input:not([type="hidden"]), select, textarea, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]):not([tabindex^="-"], :disabled)';
+
+/**
+ * What `checkVisibility` checks besides `display: none`: `visibility: hidden`, which takes no focus either, under both the
+ * name of the specification and the one Chrome first shipped.
+ */
+const VISIBILITY_CHECK: CheckVisibilityOptions = { visibilityProperty: true, checkVisibilityCSS: true };
+
+/**
  * Finds the errors of a value, computed by validators in order: each error of each validator, in the order they are
  * returned.
  *
@@ -94,6 +105,31 @@ export function writeFormValidity(internals: ElementInternals, errors: readonly 
   }
 
   internals.setValidity(flags, validityMessage(errors), anchor);
+}
+
+/**
+ * Finds the first element a component shows that takes the focus now: in its shadow root, in the ones of the components
+ * inside, and among the elements given to their slots, as the options of a group of choices.
+ *
+ * @param parent - The component, or an element inside it.
+ * @returns The element, `undefined` when none takes the focus.
+ */
+export function findFocusable(parent: Element): HTMLElement | undefined {
+  const assigned = parent instanceof HTMLSlotElement ? parent.assignedElements() : [];
+  const children = parent.shadowRoot?.children ?? (assigned.length ? assigned : parent.children);
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (child.hasAttribute('inert')) {
+      continue;
+    }
+
+    const found = child instanceof HTMLElement && child.matches(FOCUSABLE) && child.checkVisibility(VISIBILITY_CHECK) ? child : findFocusable(child);
+    if (found) {
+      return found;
+    }
+  }
+
+  return undefined;
 }
 
 /**

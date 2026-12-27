@@ -5,7 +5,7 @@ import type { FormError } from '../../types/form-error.type';
 import type { FormValidator } from '../../types/form-validator.type';
 import type { FormValueSource } from '../../types/form-value-source.type';
 import type { FormValue } from '../../types/form-value.type';
-import { findFormErrors, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, writeFormValidity } from '../../utils/form-field/form-field.utils';
+import { findFocusable, findFormErrors, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, writeFormValidity } from '../../utils/form-field/form-field.utils';
 
 /**
  * Makes a component a field of the form holding it, as the native ones are: its value goes with the form under the
@@ -72,7 +72,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    */
   private _customErrors: readonly FormError[] = NO_FORM_ERRORS;
   /**
-   * Gives the element of the shadow root the browser shows the message on, if any.
+   * Gives the element of the shadow root the browser shows the message on, if any (see `_giveAnchor` without it).
    */
   private _anchor?: (() => HTMLElement | undefined);
   /**
@@ -112,6 +112,10 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * the element holding the directive anyway, and the one added again at a later connection is the same.
    */
   private readonly _onEdit = (): void => this.update();
+  /**
+   * Hears the `invalid` of the element (see `_giveAnchor`), added as `_onEdit` is.
+   */
+  private readonly _onInvalid = (): void => this._giveAnchor();
 
   /**
    * The `ElementInternals` of the element, attached once by the directive: the object of the browser itself, for what
@@ -160,6 +164,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   public afterRender(): void {
     this.element.addEventListener('input', this._onEdit, true);
     this.element.addEventListener('change', this._onEdit, true);
+    this.element.addEventListener('invalid', this._onInvalid);
     this.effect(() => this._update());
   }
 
@@ -227,8 +232,10 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * Each call replaces the validators set before, as Angular's `setValidators`; an empty list removes them.
    *
    * @param validators - The validators, in the order their messages are chosen; none removes the ones set before.
-   * @param anchor - Returns the element of the shadow root the browser shows the message on, followed until it exists;
-   *   the host when it returns `undefined` or is missing.
+   * @param anchor - Returns the element of the shadow root the browser shows the message on, moving the focus to it,
+   *   followed until it exists. When it returns `undefined` or is missing, the element is the host if it takes the focus
+   *   itself, by its `tabindex` or `delegatesFocus`, else the first one the component shows taking it, slotted ones
+   *   included, when the browser finds the component invalid.
    */
   public setValidators(validators: readonly FormValidator[], anchor?: () => HTMLElement | undefined): void {
     this._anchor = anchor;
@@ -270,7 +277,8 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
 
   /**
    * Called when the form is reset, forwarded by the component: writes back into the signal given to {@link setValue} the
-   * value it had then, or the one of {@link setInitialValue}. A component declaring its own `formResetCallback` calls this one.
+   * value it had then, or the one of {@link setInitialValue}. A component declaring its own `formResetCallback` calls this
+   * one.
    */
   public formResetCallback(): void {
     untracked(this._source)?.set(this._initial);
@@ -303,6 +311,25 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
     const errors = this._disabled() ? NO_FORM_ERRORS : findFormErrors(this._validators(), value);
     this._errors.set(errors);
     this._writeValidity(errors, this._anchor?.());
+  }
+
+  /**
+   * Chooses the element the browser shows the message on when the component gives none and the host takes no focus: the
+   * browser then blocks the submission showing nothing, but for a line in the console. Called at the `invalid` event,
+   * which the browser dispatches before moving the focus, rather than with the validity, since what takes the focus
+   * changes with what the component renders and shows. A component writing its validity on `internals` itself keeps it.
+   */
+  private _giveAnchor(): void {
+    const { element } = this;
+    const own = untracked(this._errors);
+    if (!own.length && !this._customErrors.length || element.shadowRoot?.delegatesFocus || element.hasAttribute('tabindex') || untracked(() => this._anchor?.())) {
+      return;
+    }
+
+    const anchor = findFocusable(element);
+    if (anchor) {
+      this._writeValidity(own, anchor);
+    }
   }
 
   /**
