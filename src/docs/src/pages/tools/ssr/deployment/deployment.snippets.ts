@@ -1,6 +1,35 @@
 import type { SourceFile } from '../../../../core/sources/source-files.utils';
 
 /**
+ * The snippet `server.ts` of a new project with a path answered before its pages, shown by the page tools/ssr/deployment and the API
+ * reference of common/node.
+ */
+export const SERVER: SourceFile = {
+  name: 'server.ts',
+  lang: 'ts',
+  code: `import { createRequestHandler, startServer } from '@xaendar/common/node';
+import { createServer } from 'node:http';
+import { resolve } from 'node:path';
+
+const handler = await createRequestHandler({
+  dist: resolve(import.meta.dirname, 'dist'),
+  fallback: '<my-app-root></my-app-root>'
+});
+
+const server = createServer((request, response) => {
+  // A path of your own, before the files and the pages
+  if (request.url === '/health') {
+    response.end('ok');
+    return;
+  }
+
+  return handler(request, response);
+}).setTimeout(60_000);
+
+startServer(server, Number(process.env.PORT ?? 3000));`
+};
+
+/**
  * The snippet of a `server.ts` sending early hints, shown by the page tools/ssr/deployment and the API reference of
  * common.
  */
@@ -8,18 +37,19 @@ export const EARLY_HINTS: SourceFile = {
   name: 'server.ts',
   lang: 'ts',
   code: `import { getEarlyHints } from '@xaendar/common';
+import { readFile } from 'node:fs/promises';
 
 // Once, as the server starts: every page loads them
-const hints = getEarlyHints(template);
+const hints = getEarlyHints(await readFile(resolve(import.meta.dirname, 'dist/server/index.html'), 'utf-8'));
 
-const server = createServer(async (request, response) => {
+const server = createServer((request, response) => {
   // Only for a page a browser opens, before rendering it
   if (hints.length && request.headers['sec-fetch-mode'] === 'navigate') {
     response.writeEarlyHints({ link: hints });
   }
 
-  // …
-});`
+  return handler(request, response);
+}).setTimeout(60_000);`
 };
 
 /**

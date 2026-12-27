@@ -1,5 +1,5 @@
 import { XaendarPluginError, type XaendarPluginOptions } from '@xaendar/build-tools';
-import { writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { resolveConfig } from 'vite';
 import type { I18nConfig } from '../../types/i18n-config.type';
@@ -293,6 +293,22 @@ export function readLocaleOptions(locale?: string): XaendarPluginOptions['i18n']
 export async function writeLocaleManifest(plan: LocaleBuildPlan | RuntimeBuildPlan): Promise<void> {
   const manifest: LocaleManifest = { sourceLocale: plan.sourceLocale, locales: plan.locales, base: toBasePathname(plan.base), ...(plan.mode && { mode: plan.mode, url: plan.url }) };
   await writeFile(join(plan.root, LOCALE_MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+/**
+ * Removes the file {@link writeLocaleManifest} wrote when the project had an `i18n` section: its server would look for the build of
+ * each language, which the one of a project without `i18n` does not write. A file of the project with that name, next to a build of
+ * the server written among its sources, stays.
+ *
+ * @param serverDir - The folder of the build of the server.
+ * @returns A promise resolving once there is none.
+ */
+export async function removeLocaleManifest(serverDir: string): Promise<void> {
+  const path = join(dirname(serverDir), LOCALE_MANIFEST);
+  const content = await readFile(path, 'utf-8').catch(() => '');
+  if (/^\{\s+"sourceLocale": .+,\s+"locales": \[/.test(content)) {
+    await rm(path);
+  }
 }
 
 /**

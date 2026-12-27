@@ -10,6 +10,7 @@ vi.mock('node:fs', () => ({
 import type { Entry } from '../../../types/entry.type';
 import { buildLibraryStructure } from '../../generate/library/library-structure/library-structure';
 import { CLIENT_RENDERING, ROUTED_CLIENT_RENDERING, ROUTED_SERVER_RENDERING, SERVER_RENDERING } from '../rendering/rendering';
+import { serverTs } from '../templates/server-ts/server-ts';
 import { buildStructure } from './structure';
 
 beforeEach(() => {
@@ -82,7 +83,7 @@ describe('buildStructure()', () => {
 
     expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'server.ts', 'src']);
     expect(children?.map((entry) => entry.name)).toEqual(['index.html', 'main.ts', 'bootstrap.ts', 'my-app-root', 'styles.css', 'entry-server.ts']);
-    expect(content('server.ts')).toContain('const FALLBACK = \'<my-app-root></my-app-root>\';');
+    expect(content('server.ts')).toContain('fallback: \'<my-app-root></my-app-root>\'');
     expect(content('entry-server.ts', children)).toContain('(request ? renderToStream : renderPage)(MyAppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) })');
     expect(content('package.json')).toContain('"@xaendar/ssr": "^1.2.3"');
     expect(content('xaendar.json')).toContain('"entry": "src/entry-server",');
@@ -139,27 +140,23 @@ describe('buildStructure()', () => {
       expect(content('my-app-root/my-app-root.xd.component.html', children)).toContain('<xd-router-outlet />');
     });
 
-    it('serves each language under its prefix when it renders on the server', () => {
-      const { entries, content } = build(ROUTED_SERVER_RENDERING);
+    it.each(['build', 'runtime'] as const)('gets the server of any project when it renders on the server, with i18n %s', mode => {
+      const { entries, content } = build(ROUTED_SERVER_RENDERING, mode);
 
-      expect(content('server.ts')).toContain('negotiateLocale');
-      expect(content('server.ts')).toContain('const DIST = resolve(import.meta.dirname, \'dist\');');
-      expect(content('server.ts')).toContain('const FALLBACK = \'<my-app-root></my-app-root>\';');
+      expect(content('server.ts')).toBe(serverTs('my-app-root'));
       expect(entries.filter((entry) => entry.name === 'server.ts')).toHaveLength(1);
     });
 
     describe('in the mode runtime', () => {
-      it('starts every language in bootstrap.ts, entry-server.ts and server.ts, and changes it in the root component', () => {
-        const { entries, children, content } = build(ROUTED_SERVER_RENDERING, 'runtime');
+      it('starts every language in bootstrap.ts and entry-server.ts, and changes it in the root component', () => {
+        const { children, content } = build(ROUTED_SERVER_RENDERING, 'runtime');
 
         expect(JSON.parse(content('xaendar.json')).i18n).toMatchObject({ mode: 'runtime', url: 'prefix' });
-        expect(content('server.ts')).toContain('const prefixed = manifest.url === \'prefix\';');
         expect(content('bootstrap.ts', children)).toContain('withBases(catalogs.bases!, setLocale)');
         expect(content('entry-server.ts', children)).toContain('withBases(catalogs.bases!)');
         expect(content('my-app-root/my-app-root.xd.component.html', children)).toContain('(click)="choose(language.tag)"');
         expect(content('my-app-root/my-app-root.xd.component.html', children)).toContain('<xd-router-outlet />');
         expect(content('my-app-root/my-app-root.xd.component.ts', children)).toContain('switchBase(this.router, tag)');
-        expect(entries.filter(entry => entry.name === 'server.ts')).toHaveLength(1);
         expect(children.filter(entry => entry.name === 'entry-server.ts')).toHaveLength(1);
       });
 
@@ -173,11 +170,10 @@ describe('buildStructure()', () => {
       });
     });
 
-    it('leaves the server of a project without i18n as it is', () => {
+    it('writes no catalog in a project without i18n', () => {
       vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ version: '1.2.3' }));
       const entries = buildStructure({ name: 'my-app', style: 'css', rendering: SERVER_RENDERING });
 
-      expect((entries.find((entry) => entry.name === 'server.ts') as { content: string }).content).not.toContain('negotiateLocale');
       expect(entries.some((entry) => entry.name === 'locale')).toBe(false);
     });
   });

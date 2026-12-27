@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { XaendarPluginError } from '@xaendar/build-tools';
@@ -19,6 +19,7 @@ import {
   toBasePathname,
   toLocaleBase,
   toLocaleOptions,
+  removeLocaleManifest,
   toRuntimeOptions,
   writeLocaleManifest
 } from './i18n-build.utils';
@@ -308,6 +309,25 @@ describe('writeLocaleManifest()', () => {
     await writeLocaleManifest({ mode: 'runtime', url: 'none', root: projectDir, base: '/', sourceLocale: 'en', locales: ['en', 'it'], clientDir: projectDir, i18n: { locale: 'en' } });
 
     expect(JSON.parse(readFileSync(join(projectDir, LOCALE_MANIFEST), 'utf-8'))).toEqual({ sourceLocale: 'en', locales: ['en', 'it'], base: '/', mode: 'runtime', url: 'none' });
+  });
+});
+
+describe('removeLocaleManifest()', () => {
+  it('removes the languages written next to the build of the server, if any', async () => {
+    await writeLocaleManifest({ root: projectDir, base: '/', sourceLocale: 'en', locales: ['en', 'it'], builds: [] });
+
+    await removeLocaleManifest(join(projectDir, 'server'));
+    await removeLocaleManifest(join(projectDir, 'server'));
+
+    expect(existsSync(join(projectDir, LOCALE_MANIFEST))).toBe(false);
+  });
+
+  it('leaves a file of the project with the same name', async () => {
+    writeFileSync(join(projectDir, LOCALE_MANIFEST), '{ "locales": ["en", "it"], "defaultLocale": "en" }');
+
+    await removeLocaleManifest(join(projectDir, 'server'));
+
+    expect(existsSync(join(projectDir, LOCALE_MANIFEST))).toBe(true);
   });
 });
 

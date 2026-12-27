@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "common",
+    "cli"
+  ],
+  "en": "The server of an application rendered on the server is in `@xaendar/common/node`: `createRequestHandler({ dist, fallback })` answers the requests from what `xd build` and `xd prerender` wrote, in one language or more, and `startServer(server, port)` starts it. The `server.ts` of `xd new --ssr` is a few lines calling them, so its fixes reach a project by updating the packages. In an existing project replace `server.ts` with the one of a new project, keeping what you added before the call of the handler.",
+  "it": "Il server di un'applicazione renderizzata sul server è in `@xaendar/common/node`: `createRequestHandler({ dist, fallback })` risponde alle richieste da ciò che `xd build` e `xd prerender` hanno scritto, in una o più lingue, e `startServer(server, port)` lo avvia. Il `server.ts` di `xd new --ssr` è di poche righe che le chiamano, così le sue correzioni arrivano a un progetto aggiornando i pacchetti. In un progetto esistente sostituisci `server.ts` con quello di un progetto nuovo, mettendo ciò che hai aggiunto prima della chiamata dell'handler."
+}

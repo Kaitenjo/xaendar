@@ -1,0 +1,95 @@
+import type { IncomingHttpHeaders } from 'node:http';
+import { pathToFileURL } from 'node:url';
+import { Worker } from 'node:worker_threads';
+import type { RenderedPage } from '../../utils/rendered-page/rendered-page.util';
+import type { PageRenderer } from '../types/destination.type';
+import { getCommonUrl } from './common-url/common-url.util';
+
+/**
+ * The code each worker runs: it loads the entry built for its language, then renders the pages the server forwards.
+ */
+const WORKER = `
+const { parentPort, workerData } = require('node:worker_threads');
+// A rejection nothing handles would stop the worker, and every page it renders
+process.on('unhandledRejection', error => console.error(error));
+const running = new Map();
+const ready = Promise.all([import(workerData.common), import(workerData.entry)]).then(([{ toPageRequest }, { render }]) => {
+  if (!render) {
+    throw new Error(workerData.name + ' does not export render(url): export the function rendering a page on the server from src/entry-server.ts');
+  }
+
+  return (url, headers, signal) => render(url, toPageRequest(url, headers, undefined, signal));
+});
+ready.catch(() => undefined);
+parentPort.on('message', async ({ id, url, headers }) => {
+  if (!url) {
+    // The visitor of the page left
+    running.get(id)?.abort();
+    return;
+  }
+
+  const left = new AbortController();
+  running.set(id, left);
+  try {
+    const page = await (await ready)(url, headers, left.signal);
+    // The parts following a page go through a stream the server reads
+    parentPort.postMessage({ id, page }, page.stream ? [page.stream] : []);
+  } catch (error) {
+    parentPort.postMessage({ id, error: error instanceof Error ? error.stack ?? error.message : String(error) });
+  } finally {
+    running.delete(id);
+  }
+});
+`;
+
+/**
+ * What the worker answers to a page asked for: the page, or the text of the error rendering it.
+ */
+type WorkerAnswer = { readonly id: number, readonly page?: string | RenderedPage, readonly error?: string };
+
+/**
+ * Creates the renderer of an entry running in a worker thread of its own, started once its first page is asked for, and again
+ * after it stopped: two builds of an application define the same custom elements, and one process holds one registry of them.
+ *
+ * @param entry - The absolute path of the entry built for the server.
+ * @param name - What the entry is called in the messages of the worker.
+ * @returns The function rendering the page of a URL.
+ */
+export function createWorkerRenderer(entry: string, name: string): PageRenderer {
+  let worker: Worker | undefined;
+  let last = 0;
+  const pending = new Map<number, PromiseWithResolvers<string | RenderedPage>>();
+  const fail = (stopped: Worker, error: unknown): void => {
+    if (worker === stopped) {
+      worker = undefined;
+    }
+
+    for (const waiting of pending.values()) {
+      waiting.reject(error);
+    }
+
+    pending.clear();
+  };
+
+  return (url: string, headers: IncomingHttpHeaders, left: AbortSignal) => {
+    if (!worker) {
+      const started = new Worker(WORKER, { eval: true, workerData: { common: getCommonUrl(), entry: pathToFileURL(entry).href, name } });
+      started.on('message', ({ id, page, error }: WorkerAnswer) => {
+        const { resolve, reject } = pending.get(id)!;
+        pending.delete(id);
+        error === undefined ? resolve(page!) : reject(new Error(error));
+      });
+      started.on('error', error => fail(started, error));
+      started.on('exit', () => fail(started, new Error(`The worker rendering ${name} stopped`)));
+      worker = started;
+    }
+
+    const waiting = Promise.withResolvers<string | RenderedPage>();
+    const id = ++last;
+    pending.set(id, waiting);
+    const rendering = worker;
+    rendering.postMessage({ id, url, headers });
+    left.addEventListener('abort', () => pending.has(id) && rendering.postMessage({ id }), { once: true });
+    return waiting.promise;
+  };
+}

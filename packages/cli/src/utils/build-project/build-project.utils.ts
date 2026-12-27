@@ -3,7 +3,7 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { build, resolveConfig, type Rolldown } from 'vite';
 import type { LocaleBuild } from '../../types/locale-build.type';
 import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
-import { readBuildPlan, runI18nBuild, writeLocaleManifest } from '../i18n-build/i18n-build.utils';
+import { readBuildPlan, removeLocaleManifest, runI18nBuild, writeLocaleManifest } from '../i18n-build/i18n-build.utils';
 import { createPlugins } from '../plugins';
 import { readXaendarConfig, resolveSsrPaths } from '../xaendar-config/xaendar-config.utils';
 
@@ -161,6 +161,11 @@ export async function buildLocales(staticReport?: boolean, only?: string): Promi
     const plan = await readBuildPlan(only);
     if (!plan) {
       await buildProject(staticReport);
+      const ssr = readXaendarConfig()?.ssr;
+      if (ssr) {
+        await removeLocaleManifest(resolveSsrPaths(ssr).outDir);
+      }
+
       return;
     }
 

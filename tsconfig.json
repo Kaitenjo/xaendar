@@ -18,6 +18,7 @@
       "@xaendar/build-tools": ["./packages/build-tools/src/public-api"],
       "@xaendar/cli/project": ["./packages/cli/src/project"],
       "@xaendar/common": ["./packages/common/src/public-api"],
+      "@xaendar/common/node": ["./packages/common/src/node/index"],
       "@xaendar/internals": ["./packages/internals/src/public-api"],
       "@xaendar/core": ["./packages/core/src/public-api"],
       "@xaendar/core/devtools": ["./packages/core/src/devtools/index"],

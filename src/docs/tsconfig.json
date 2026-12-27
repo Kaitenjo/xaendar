@@ -20,6 +20,7 @@
     "skipLibCheck": true,
     "paths": {
       "@xaendar/common": ["../../packages/common/src/public-api"],
+      "@xaendar/common/node": ["../../packages/common/src/node/index"],
       "@xaendar/internals": ["../../packages/internals/src/public-api"],
       "@xaendar/core": ["../../packages/core/src/public-api"],
       "@xaendar/core/testing": ["../../packages/core/src/testing/index.ts"],

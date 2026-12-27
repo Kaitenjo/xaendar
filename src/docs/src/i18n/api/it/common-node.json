@@ -1,0 +1,28 @@
+{
+  "createRequestHandler": {
+    "summary": "Crea la funzione che risponde alle richieste di un’applicazione renderizzata sul server, in produzione, dalla cartella scritta da <code>xd build</code>.",
+    "description": "<p>Il <code>server.ts</code> di <code>xd new --ssr</code> la passa a <code>createServer()</code> di <code>node:http</code>. Risponde con una pagina scritta da <code>xd prerender</code> per il path e la query string esatti della sua route, serve gli altri file della build, e renderizza ogni altro path con il <code>render(url, request)</code> esportato dall’entry del server, al posto di <code>&lt;!--xd-ssr--&gt;</code>. In un progetto con <code>i18n</code> legge le lingue dall’<code>i18n.json</code> della build: ogni richiesta riceve la risposta nella lingua del suo path, del suo cookie o del suo <code>Accept-Language</code>.</p><p>La promise viene rifiutata, quindi il server non parte, quando nella build manca il template delle pagine o la sua entry non esporta <code>render</code>. La promise della funzione, invece, non viene mai rifiutata: ciò che fallisce viene scritto in console e la risposta è un <code>500</code>. Tutto ciò che risponde è in <a href=\"/it/tools/ssr/deployment\">Produzione e deploy</a>.</p>",
+    "usage": {
+      "server": {
+        "title": "Aggiungere una risposta tua",
+        "body": "Rispondi a un path prima dell’handler, o imposta un header che ogni risposta ha, come un <code>Content-Security-Policy</code>, poi chiamalo: gli header di una pagina sostituiscono quelli impostati prima."
+      }
+    }
+  },
+  "startServer": {
+    "summary": "Avvia il server di un’applicazione renderizzata sul server e lo tiene in funzione.",
+    "description": "<p>La pagina di un visitatore non ferma mai il server per gli altri: un rifiuto che nessuno gestisce, come quello di una promise dimenticata da un componente, viene scritto in console, mentre Node terminerebbe il processo.</p>"
+  },
+  "RequestHandlerOptions": {
+    "summary": "Le opzioni di <code>createRequestHandler</code>: la cartella della build e la pagina di un errore.",
+    "description": "<p>L’argomento di <a href=\"/it/reference/api/common/node/createRequestHandler\"><code>createRequestHandler()</code></a>.</p>",
+    "members": {
+      "dist": "<p>Il path assoluto della cartella scritta da <code>xd build</code>, che contiene <code>client</code> e <code>server</code>, o una cartella per ogni lingua.</p>",
+      "fallback": "<p>L’HTML scritto al posto di <code>&lt;!--xd-ssr--&gt;</code>, con un <code>500</code>, quando il rendering di una pagina fallisce: il componente radice senza contenuto, che il browser renderizza.</p>"
+    }
+  },
+  "RequestHandler": {
+    "summary": "Risponde a una richiesta di un server di <code>node:http</code>.",
+    "description": "<p>Ciò con cui si risolve la promise di <a href=\"/it/reference/api/common/node/createRequestHandler\"><code>createRequestHandler()</code></a>. A ogni richiesta restituisce una promise che si risolve quando la risposta è scritta, o resta solo da inviare, e che non viene mai rifiutata.</p>"
+  }
+}

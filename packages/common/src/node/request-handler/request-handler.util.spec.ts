@@ -1,0 +1,625 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer, type IncomingHttpHeaders, request as sendRequest, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import type { WorkerOptions } from 'node:worker_threads';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RenderedPage } from '../../utils/rendered-page/rendered-page.util';
+import type { RenderLocale } from '../types/destination.type';
+import type { RequestHandler } from '../types/request-handler.type';
+import { createRequestHandler } from './request-handler.util';
+
+/**
+ * The workers started by the servers, and the module they load in place of the build of common.
+ */
+const workers = vi.hoisted(() => ({ common: '', started: new Array<{ name: string, terminate(): Promise<number> }>() }));
+
+vi.mock('node:worker_threads', async importOriginal => {
+  const { Worker, ...threads } = await importOriginal<typeof import('node:worker_threads')>();
+  return {
+    ...threads,
+    Worker: class extends Worker {
+      readonly name: string;
+
+      constructor(code: string, options: WorkerOptions) {
+        super(code, options);
+        this.name = options.workerData.name;
+        workers.started.push(this);
+      }
+    }
+  };
+});
+
+vi.mock('../worker-renderer/common-url/common-url.util', () => ({ getCommonUrl: () => workers.common }));
+
+/**
+ * The folders written by the specs, removed at the end.
+ */
+const folders = new Array<string>();
+
+/**
+ * The servers of a spec, closed after it.
+ */
+const servers = new Array<Server>();
+
+/**
+ * Renders the pages of the entries running in this process.
+ */
+const render = vi.fn<(url: string, request: Request, locale?: RenderLocale) => Promise<string | RenderedPage>>();
+
+/**
+ * The entry of a build in this process, whose pages {@link render} renders.
+ */
+const ENTRY = 'export const render = (...values) => globalThis.renderInSpec(...values);';
+
+/**
+ * The template of the pages, the `index.html` of a build.
+ */
+const TEMPLATE = '<html><body><!--xd-ssr--></body></html>';
+
+/**
+ * The files of a project in one language.
+ */
+const SINGLE_BUILD: Readonly<Record<string, string>> = {
+  'server/entry-server.js': ENTRY,
+  'server/index.html': TEMPLATE,
+  'client/index.html': TEMPLATE,
+  'client/app.js': 'app'
+};
+
+/**
+ * What a server answers.
+ */
+type Answer = { status: number, statusMessage: string, headers: IncomingHttpHeaders, body: string };
+
+/**
+ * Asks a server for a path, sent as it is written.
+ */
+type Ask = (path: string, headers?: Record<string, string>, method?: string) => Promise<Answer>;
+
+/**
+ * Writes files into a folder of the system.
+ *
+ * @param files - Their content by path, from the folder: a path ending with `/` is a folder.
+ * @returns A promise resolving to the folder.
+ */
+async function writeFiles(files: Readonly<Record<string, string>>): Promise<string> {
+  const folder = await mkdtemp(join(tmpdir(), 'xaendar-server-'));
+  folders.push(folder);
+  for (const [name, content] of Object.entries(files)) {
+    const path = join(folder, name);
+    await mkdir(name.endsWith('/') ? path : dirname(path), { recursive: true });
+    if (!name.endsWith('/')) {
+      await writeFile(path, content);
+    }
+  }
+
+  return folder;
+}
+
+/**
+ * Listens on a free port with a handler.
+ *
+ * @param handler - The handler.
+ * @returns A promise resolving to the port.
+ */
+async function listen(handler: RequestHandler): Promise<number> {
+  const server = createServer(handler);
+  servers.push(server);
+  await new Promise<void>(resolve => server.listen(0, resolve));
+  return (server.address() as AddressInfo).port;
+}
+
+/**
+ * Starts a server on what `xd build` wrote.
+ *
+ * @param files - The files of `dist`, by path.
+ * @returns A promise resolving to the function asking it for a path.
+ */
+async function start(files: Readonly<Record<string, string>>): Promise<Ask> {
+  const port = await listen(await createRequestHandler({ dist: await writeFiles(files), fallback: '<app-root></app-root>' }));
+  return (path, headers = {}, method = 'GET') => new Promise((resolve, reject) => {
+    sendRequest({ port, path, headers, method, agent: false }, response => {
+      const chunks = new Array<Buffer>();
+      response.on('data', chunk => chunks.push(chunk));
+      response.on('error', reject);
+      response.on('end', () => resolve({ status: response.statusCode!, statusMessage: response.statusMessage!, headers: response.headers, body: Buffer.concat(chunks).toString('utf-8') }));
+    }).on('error', reject).end();
+  });
+}
+
+/**
+ * Creates the stream of the parts following a page.
+ *
+ * @param parts - The parts: an error makes the stream fail.
+ * @returns The stream.
+ */
+function streamOf(...parts: (string | Error)[]): ReadableStream<string> {
+  return new ReadableStream({
+    pull: controller => {
+      const part = parts.shift();
+      part === undefined ? controller.close() : part instanceof Error ? controller.error(part) : controller.enqueue(part);
+    }
+  });
+}
+
+beforeEach(() => {
+  render.mockReset();
+  render.mockImplementation(async (url, _request, locale) => locale ? { html: `<p>${url} ${locale.locale} ${locale.base}</p>`, lang: locale.locale } : `<p>${url}</p>`);
+  Object.assign(globalThis, { renderInSpec: render });
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  for (const server of servers.splice(0)) {
+    server.closeAllConnections();
+    server.close();
+  }
+
+  for (const worker of workers.started.splice(0)) {
+    await worker.terminate();
+  }
+});
+
+afterAll(async () => {
+  for (const folder of folders) {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+describe('createRequestHandler()', () => {
+  describe('of a project in one language', () => {
+    it('renders a page into the template with the entry, its path and query string on the origin of any base, for the request', async () => {
+      const ask = await start(SINGLE_BUILD);
+
+      const page = await ask('/users/john.doe?a=1', { cookie: 'sid=1' });
+      expect(page).toMatchObject({ status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, body: '<html><body><p>/users/john.doe?a=1</p></body></html>' });
+      const [url, request, locale] = render.mock.calls[0];
+      expect([url, new URL(request.url).pathname, request.headers.get('cookie'), locale]).toEqual(['/users/john.doe?a=1', '/users/john.doe', 'sid=1', undefined]);
+      await ask('//evil.test/x');
+      expect(render.mock.calls[1][0]).toBe('/evil.test/x');
+    });
+
+    it('keeps a rendered page out of the shared caches, unless its route tells otherwise, and has the browser read every file as its type', async () => {
+      const ask = await start(SINGLE_BUILD);
+
+      expect((await ask('/a')).headers).toMatchObject({ 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-cache' });
+      expect((await ask('/app.js')).headers).toMatchObject({ 'x-content-type-options': 'nosniff', 'content-type': 'text/javascript' });
+      render.mockResolvedValue({ html: '', headers: { 'Cache-Control': 'max-age=60' } });
+      expect((await ask('/a')).headers['cache-control']).toBe('max-age=60');
+    });
+
+    it('answers a page with its status, its head and its headers, a redirect with its location and no body, each header the server writes once', async () => {
+      const pages: Record<string, RenderedPage> = {
+        '/missing': { html: '<b>$& $\' $` $$</b>', status: 404, title: 'Not found', headers: { 'content-type': 'text/plain', 'set-cookie': ['a=1', 'b=2'], 'location': '/x' } },
+        '/old': { html: '', status: 308, location: '/new', headers: { location: '/other', Vary: 'Cookie' } }
+      };
+      render.mockImplementation(async url => pages[url]);
+      const ask = await start({ ...SINGLE_BUILD, 'server/index.html': '<head><title>App</title></head><!--xd-ssr-->' });
+
+      expect(await ask('/missing')).toMatchObject({
+        status: 404, body: '<head><title>Not found</title></head><b>$& $\' $` $$</b>', headers: { 'content-type': 'text/html; charset=utf-8', 'set-cookie': ['a=1', 'b=2'], location: '/x' }
+      });
+      expect(await ask('/old')).toMatchObject({ status: 308, body: '', headers: { location: '/new', vary: 'Cookie' } });
+    });
+
+    it('sends the parts of a page as they are ready, a page failing meanwhile ending there', async () => {
+      render.mockImplementation(async url => ({ html: '<p></p>', status: 203, stream: url === '/' ? streamOf('<i>1</i>', '<i>2</i>') : streamOf('<i>1</i>', new Error('failed')) }));
+      const ask = await start(SINGLE_BUILD);
+
+      expect(await ask('/')).toMatchObject({ status: 203, body: '<html><body><p></p><i>1</i><i>2</i></body></html>' });
+      await expect(ask('/failing')).rejects.toThrow('aborted');
+    });
+
+    it('answers the root component with a 500 when a page fails, or when Node refuses its status or a header', async () => {
+      render.mockImplementation(async url => {
+        if (url === '/fail') {
+          throw new Error('boom');
+        }
+
+        return url === '/status' ? { html: '', status: 99999 } : { html: '', location: '/a\r\nb', status: 302, headers: { 'X-A': 'b' } };
+      });
+      const ask = await start(SINGLE_BUILD);
+
+      for (const url of ['/fail', '/status', '/header']) {
+        const answer = await ask(url);
+        expect(answer, url).toMatchObject({ status: 500, statusMessage: 'Internal Server Error', body: '<html><body><app-root></app-root></body></html>' });
+        expect(answer.headers).not.toHaveProperty('x-a');
+      }
+
+      expect(console.error).toHaveBeenCalledTimes(3);
+    });
+
+    it('closes the connection of a page refused once its headers are sent', async () => {
+      render.mockResolvedValue({ html: '', stream: {} as ReadableStream<string> });
+      const ask = await start(SINGLE_BUILD);
+
+      await expect(ask('/')).rejects.toThrow();
+      expect(console.error).toHaveBeenCalledOnce();
+    });
+
+    it('aborts the page of a visitor leaving, answering and reporting nothing', async () => {
+      const aborted = new Promise<void>(resolve => render.mockImplementation((_url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => {
+        reject(signal.reason);
+        resolve();
+      }))));
+      const port = await listen(await createRequestHandler({ dist: await writeFiles(SINGLE_BUILD), fallback: '' }));
+      const request = sendRequest({ port, path: '/' }).on('error', () => undefined);
+      request.end();
+      await vi.waitFor(() => expect(render).toHaveBeenCalled());
+      request.destroy();
+
+      await aborted;
+      await new Promise(resolve => setImmediate(resolve));
+      expect(console.error).not.toHaveBeenCalled();
+    });
+
+    it('renders no page for a visitor who left while the files were read', async () => {
+      const handler = await createRequestHandler({ dist: await writeFiles(SINGLE_BUILD), fallback: '' });
+      let answered: Promise<void> | undefined;
+      const port = await listen(async (request, response) => {
+        answered = handler(request, response);
+        response.destroy();
+      });
+
+      await expect(new Promise((resolve, reject) => sendRequest({ port, path: '/' }, resolve).on('error', reject).end())).rejects.toThrow();
+      await answered;
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it('serves the files of the build, a dot in their path or not, a 404 for a missing one, and renders any other path', async () => {
+      const ask = await start({ ...SINGLE_BUILD, 'client/legal/terms.html': 'terms', 'client/LICENSE': 'license', 'client/empty.css': '' });
+
+      expect(await ask('/app.js?v=1')).toMatchObject({ status: 200, body: 'app' });
+      expect(await ask('/legal/terms.html')).toMatchObject({ body: 'terms', headers: { 'content-type': 'text/html; charset=utf-8' } });
+      expect(await ask('/LICENSE')).toMatchObject({ body: 'license', headers: { 'content-type': 'application/octet-stream' } });
+      expect(await ask('/empty.css')).toMatchObject({ status: 200, body: '' });
+      expect(await ask('/other.js')).toMatchObject({ status: 404, body: '' });
+      for (const url of ['/legal', '/legal/', '/%E0%A4%A', '/other.html', '/other.bin']) {
+        expect((await ask(url)).body, url).toBe(`<html><body><p>${url}</p></body></html>`);
+      }
+    });
+
+    it('refuses a path going up out of the build, also encoded so that the URL keeps it', async () => {
+      const ask = await start({ ...SINGLE_BUILD, 'client/client-old/secret.js': 'public', 'client-old/secret.js': 'secret', 'client.txt': 'secret' });
+
+      expect((await ask('/%2e%2e/client-old/secret.js')).body).toBe('public');
+      for (const url of ['/..%2Fclient-old%2Fsecret.js', '/..%2Fclient.txt', '/..%2F..%2F..%2Fetc%2Fpasswd', '/..']) {
+        expect((await ask(url)).body, url).not.toContain('secret');
+      }
+    });
+
+    it('never serves the template, by its name or by another one reading it', async () => {
+      const ask = await start({ ...SINGLE_BUILD, 'client/INDEX.HTML': 'other', 'client/copy': TEMPLATE, 'client/about/index.html': '<h1>About</h1>' });
+
+      for (const url of ['/index.html', '/INDEX.HTML', '/%69ndex.html', '/copy']) {
+        expect((await ask(url)).body, url).toContain(`<p>${url}</p>`);
+      }
+
+      expect((await ask('/about/index.html')).body).toBe('<h1>About</h1>');
+    });
+
+    it('renders into the index.html of the build of the browser without a copy in the one of the server, as in a build of Vite alone', async () => {
+      const ask = await start({ 'server/entry-server.js': ENTRY, 'client/index.html': '<main><!--xd-ssr--></main>' });
+
+      expect((await ask('/about')).body).toBe('<main><p>/about</p></main>');
+    });
+
+    it('does not start without a template, a render, or with a file it cannot read or parse', async () => {
+      await expect(start({ 'server/entry-server.js': ENTRY })).rejects.toThrow('ENOENT');
+      await expect(start({ ...SINGLE_BUILD, 'server/entry-server.js': 'export const other = 1;' })).rejects.toThrow('dist/server/entry-server.js does not export render(url): export the function rendering a page on the server from src/entry-server.ts');
+      await expect(start({ 'server/entry-server.js': ENTRY, 'server/index.html/': '' })).rejects.toThrow('EISDIR');
+      await expect(start({ ...SINGLE_BUILD, 'server/prerendered.json/': '' })).rejects.toThrow('EISDIR');
+      await expect(start({ ...SINGLE_BUILD, 'server/prerendered.json': '{' })).rejects.toThrow(SyntaxError);
+    });
+  });
+
+  describe('with the pages xd prerender wrote', () => {
+    /**
+     * The files of a build `xd prerender` wrote: the page of `/` in place of the `index.html` of the build of the browser, a page
+     * answering 203 with its headers, a redirect page, a `404.html` and `prerendered.json`.
+     */
+    const PRERENDERED_BUILD: Readonly<Record<string, string>> = {
+      ...SINGLE_BUILD,
+      'client/index.html': '<main>home</main>',
+      'client/en/guide/index.html': '<main>guide</main>',
+      'client/search/index.html': '<main>tea</main>',
+      'client/café/index.html': '<main>café</main>',
+      'client/old/index.html': '<meta http-equiv="refresh" content="0; url=/en/guide">',
+      'client/404.html': '<main>not found</main>',
+      'client/legal/terms.html': '<main>terms</main>',
+      'server/prerendered.json': JSON.stringify({
+        pages: {
+          '/': { file: 'index.html' },
+          '/en/guide': { file: 'en/guide/index.html', status: 203, headers: { 'Cache-Control': 'max-age=300', 'content-type': 'text/plain' } },
+          '/search?q=tea': { file: 'search/index.html' },
+          '/caf%C3%A9': { file: 'café/index.html' }
+        },
+        hidden: ['old/index.html', '404.html']
+      })
+    };
+
+    it('answers each at its route, with its status and its headers, rendering nothing', async () => {
+      const ask = await start(PRERENDERED_BUILD);
+
+      expect(await ask('/')).toMatchObject({ status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, body: '<main>home</main>' });
+      expect(await ask('/en/guide')).toMatchObject({ status: 203, headers: { 'cache-control': 'max-age=300', 'content-type': 'text/html; charset=utf-8' }, body: '<main>guide</main>' });
+      expect((await ask('/search?q=tea')).body).toBe('<main>tea</main>');
+      expect((await ask('/caf%C3%A9')).body).toBe('<main>café</main>');
+      // The path a server gives the entry
+      expect((await ask('/x/../en/guide')).body).toBe('<main>guide</main>');
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it('renders any other query string, slash or encoding of a route, and the ones whose guards read the request', async () => {
+      const ask = await start(PRERENDERED_BUILD);
+
+      for (const url of ['/search?q=mate', '/search', '/en/guide/', '/caf%c3%a9', '/en/guide?utm_source=mail', '/old']) {
+        expect((await ask(url)).body, url).toContain(`<p>${url}</p>`);
+      }
+    });
+
+    it('never serves the files of the pages by their path, under another case or in NFD too', async () => {
+      const ask = await start({ ...PRERENDERED_BUILD, 'client/EN/GUIDE/INDEX.HTML': 'guide', 'client/cafe\u0301/index.html': 'café', 'client/Index.html': 'home' });
+
+      for (const url of ['/index.html', '/Index.html', '/en/guide/index.html', '/EN/GUIDE/INDEX.HTML', '/caf%C3%A9/index.html', '/cafe%CC%81/index.html', '/old/index.html', '/404.html']) {
+        expect((await ask(url)).body, url).toContain(`<p>${url}</p>`);
+      }
+
+      expect((await ask('/legal/terms.html')).body).toBe('<main>terms</main>');
+    });
+
+    it('renders a route whose file is outside of the build of the browser, or missing, and a 500 for a header Node refuses', async () => {
+      const ask = await start({
+        ...PRERENDERED_BUILD,
+        'server/prerendered.json': JSON.stringify({ pages: { '/escape': { file: '../server/index.html' }, '/gone': { file: 'gone/index.html' }, '/bad': { file: '404.html', headers: { 'X-Bad': 'a\r\nb' } } } })
+      });
+
+      expect((await ask('/escape')).body).toContain('<p>/escape</p>');
+      expect((await ask('/gone')).body).toContain('<p>/gone</p>');
+      expect(await ask('/bad')).toMatchObject({ status: 500, body: '<html><body><app-root></app-root></body></html>' });
+      expect(console.error).toHaveBeenCalledWith(expect.objectContaining({ code: 'ERR_INVALID_CHAR' }));
+    });
+  });
+
+  describe('of a project with a build for each language', () => {
+    /**
+     * Writes the entry of a language, whose pages tell what they are given.
+     *
+     * @param locale - The language.
+     * @returns Its source.
+     */
+    function writeEntry(locale: string): string {
+      return `export const render = async (url, request) => {
+        if (url.endsWith('/fail')) {
+          throw new Error('boom');
+        }
+
+        if (url.endsWith('/stop')) {
+          process.exit();
+        }
+
+        if (url.endsWith('/crash')) {
+          setTimeout(() => { throw new Error('crash'); });
+        }
+
+        return url.endsWith('/wait') || url.endsWith('/crash')
+          ? new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(new Error('left'))))
+          : { html: '<p>${locale} ' + url + ' ' + request.headers.get('cookie') + '</p>', stream: url.endsWith('/parts') ? new ReadableStream({ start: controller => { controller.enqueue('<i></i>'); controller.close(); } }) : undefined };
+      };`;
+    }
+
+    /**
+     * Gives the files of a project built in English and Italian, the Italian one without the copy of its template.
+     *
+     * @param extra - The files it adds, or replaces.
+     * @param base - The base of the project.
+     * @returns The files, by path.
+     */
+    function createFiles(extra: Record<string, string> = {}, base = '/'): Record<string, string> {
+      return {
+        'i18n.json': JSON.stringify({ sourceLocale: 'en', locales: ['en', 'it'], base }),
+        'en/server/entry-server.js': writeEntry('en'),
+        'en/server/index.html': '<html lang="en"><!--xd-ssr--></html>',
+        'en/client/index.html': '',
+        'it/server/entry-server.js': writeEntry('it'),
+        'it/client/index.html': '<html lang="it"><!--xd-ssr--></html>',
+        'it/client/assets/app.js': 'ciao',
+        ...extra
+      };
+    }
+
+    beforeEach(async () => {
+      workers.common = pathToFileURL(join(await writeFiles({ 'common.mjs': 'export const toPageRequest = (url, headers, _secure, signal) => new Request(new URL(url, \'http://localhost\'), { headers: { cookie: headers.cookie ?? \'none\' }, signal });' }), 'common.mjs')).href;
+    });
+
+    it.each([
+      ['it-IT,it;q=0.9,en;q=0.8', '/it/?a=1'],
+      ['fr, en;q=0.5', '/en/?a=1'],
+      [undefined, '/en/?a=1']
+    ])('redirects the root to the language of Accept-Language %s, to %s, varying on it', async (header, location) => {
+      const ask = await start(createFiles());
+
+      expect(await ask('/?a=1', header === undefined ? {} : { 'accept-language': header })).toMatchObject({ status: 302, headers: { location, vary: 'Accept-Language' } });
+      expect(workers.started).toHaveLength(0);
+    });
+
+    it('renders the pages of a language in its template, in a worker of its own started once, for the request', async () => {
+      const ask = await start(createFiles());
+
+      expect((await ask('/it/about?x=1', { cookie: 'a=1' })).body).toBe('<html lang="it"><p>it /it/about?x=1 a=1</p></html>');
+      expect((await ask('/it/parts')).body).toBe('<html lang="it"><p>it /it/parts none</p></html><i></i>');
+      expect((await ask('/en/')).body).toBe('<html lang="en"><p>en /en/ none</p></html>');
+      expect(workers.started.map(worker => worker.name)).toEqual(['dist/it/server/entry-server.js', 'dist/en/server/entry-server.js']);
+    });
+
+    it('serves the files of a language below its prefix, never its template nor a file of another', async () => {
+      const ask = await start(createFiles());
+
+      expect(await ask('/it/assets/app.js')).toMatchObject({ status: 200, body: 'ciao', headers: { 'content-type': 'text/javascript' } });
+      expect((await ask('/it/assets/other.js')).status).toBe(404);
+      expect((await ask('/it/index.html')).body).toContain('<p>it /it/index.html');
+      expect((await ask('/it/..%2F..%2Fen/client/index.html')).body).toContain('<p>it ');
+    });
+
+    it('serves the languages below the base of the build, whatever it ends with, a 404 for any other path, and redirects a language without its slash', async () => {
+      const ask = await start(createFiles({}, '/app'));
+
+      expect((await ask('/app/', { 'accept-language': 'it' })).headers.location).toBe('/app/it/');
+      expect(await ask('/app/it?a=1')).toMatchObject({ status: 308, headers: { location: '/app/it/?a=1' } });
+      expect((await ask('/app/it/')).body).toContain('<p>it /app/it/ none</p>');
+      for (const url of ['/app', '/', '/it/', '/app/de/', '/app/italian/', '/app/assets/app.js']) {
+        expect((await ask(url)).status, url).toBe(404);
+      }
+    });
+
+    it('answers the pages xd prerender wrote, rendering nothing', async () => {
+      const ask = await start(createFiles({
+        'it/server/prerendered.json': JSON.stringify({ pages: { '/it/about': { file: 'about/index.html', status: 203, headers: { 'X-Page': 'about' } } } }),
+        'it/client/about/index.html': 'about'
+      }));
+
+      expect(await ask('/it/about')).toMatchObject({ status: 203, body: 'about', headers: { 'x-page': 'about' } });
+      expect(workers.started).toHaveLength(0);
+    });
+
+    it('answers a 500 for a language that is not built, looking for it again, and serves the others', async () => {
+      const { 'it/client/index.html': template, ...files } = createFiles();
+      const dist = await writeFiles(files);
+      const port = await listen(await createRequestHandler({ dist, fallback: '' }));
+
+      expect((await fetch(`http://localhost:${port}/it/`)).status).toBe(500);
+      expect((await fetch(`http://localhost:${port}/en/`)).status).toBe(200);
+      await writeFile(join(dist, 'it/client/index.html'), template);
+      expect((await fetch(`http://localhost:${port}/it/`)).status).toBe(200);
+    });
+
+    it('answers the root component with a 500 when a page fails or its worker stops, another worker rendering the next', async () => {
+      const ask = await start(createFiles());
+
+      for (const url of ['/it/fail', '/it/stop', '/it/crash']) {
+        expect(await ask(url), url).toMatchObject({ status: 500, body: '<html lang="it"><app-root></app-root></html>' });
+      }
+
+      expect((await ask('/it/')).status).toBe(200);
+      expect(workers.started).toHaveLength(3);
+      expect(console.error).toHaveBeenNthCalledWith(1, expect.objectContaining({ message: expect.stringContaining('boom') }));
+      expect(console.error).toHaveBeenNthCalledWith(2, expect.objectContaining({ message: 'The worker rendering dist/it/server/entry-server.js stopped' }));
+    });
+
+    it('reports the file to fix when the entry of a language exports no render', async () => {
+      const ask = await start(createFiles({ 'it/server/entry-server.js': 'export const other = 1;' }));
+
+      expect((await ask('/it/')).status).toBe(500);
+      expect(console.error).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('dist/it/server/entry-server.js does not export render(url)') }));
+    });
+
+    it('aborts the page of a visitor leaving, reporting nothing, and goes on with the others', async () => {
+      const port = await listen(await createRequestHandler({ dist: await writeFiles(createFiles()), fallback: '' }));
+      const request = sendRequest({ port, path: '/it/wait' }).on('error', () => undefined);
+      request.end();
+      await vi.waitFor(() => expect(workers.started).toHaveLength(1));
+      request.destroy();
+
+      expect((await fetch(`http://localhost:${port}/it/`)).status).toBe(200);
+      expect(console.error).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('of a project with every language in one build', () => {
+    /**
+     * Gives the files of a project built in English, Italian and Arabic, each language below its prefix.
+     *
+     * @param extra - The files it adds, or replaces.
+     * @param base - The base of the project.
+     * @returns The files, by path.
+     */
+    function createPrefixed(extra: Record<string, string> = {}, base = '/'): Record<string, string> {
+      return {
+        'i18n.json': JSON.stringify({ sourceLocale: 'en', locales: ['en', 'it', 'ar'], base, mode: 'runtime', url: 'prefix' }),
+        'server/entry-server.js': ENTRY,
+        'server/en/index.html': '<html lang="en"><!--xd-ssr--></html>',
+        'server/it/index.html': '<html lang="it"><!--xd-ssr--></html>',
+        'server/ar/index.html': '<html lang="ar" dir="rtl"><!--xd-ssr--></html>',
+        'client/assets/app.js': 'app',
+        ...extra
+      };
+    }
+
+    /**
+     * The files of a project whose languages share their URLs.
+     */
+    const SHARED_BUILD: Readonly<Record<string, string>> = {
+      ...SINGLE_BUILD,
+      'i18n.json': JSON.stringify({ sourceLocale: 'en', locales: ['en', 'it', 'pt-BR'], base: '/', mode: 'runtime', url: 'none' })
+    };
+
+    it('renders each page in the language its path is below, in the template of the language, redirecting the root and a language without its slash', async () => {
+      const ask = await start(createPrefixed({}, '/app'));
+
+      expect(await ask('/app/', { 'accept-language': 'it' })).toMatchObject({ status: 302, headers: { location: '/app/it/', vary: 'Accept-Language' } });
+      expect(await ask('/app/it?a=1')).toMatchObject({ status: 308, headers: { location: '/app/it/?a=1' } });
+      const [italian, arabic] = await Promise.all([ask('/app/it/about?x=1'), ask('/app/ar/')]);
+      expect(italian.body).toBe('<html lang="it"><p>/app/it/about?x=1 it /app/it/</p></html>');
+      expect(arabic.body).toBe('<html lang="ar" dir="rtl"><p>/app/ar/ ar /app/ar/</p></html>');
+      expect(italian.headers).not.toHaveProperty('vary');
+    });
+
+    it('serves the files the languages share below the base, a 404 for any other path below no language, and never a template', async () => {
+      const ask = await start(createPrefixed({ 'client/it/index.html': 'page', 'client/copy.html': '<html lang="it"><!--xd-ssr--></html>', 'secret.txt': 'secret' }, '/app/'));
+
+      expect(await ask('/app/assets/app.js')).toMatchObject({ status: 200, body: 'app' });
+      for (const url of ['/assets/app.js', '/app/it/other.js', '/app/copy.html', '/app/IT/index.html', '/app/..%2Fsecret.txt', '/app/fr/', '/app/italian/', '/it/']) {
+        expect((await ask(url)).status, url).toBe(404);
+      }
+
+      expect((await ask('/app/it/index.html')).body).toContain('<p>/app/it/index.html it /app/it/</p>');
+    });
+
+    it('answers the pages xd prerender wrote, and the root component in the language asked for when a page fails', async () => {
+      const ask = await start(createPrefixed({
+        'server/prerendered.json': JSON.stringify({ pages: { '/it/about': { file: 'it/about/index.html' } } }),
+        'client/it/about/index.html': 'about'
+      }));
+
+      expect((await ask('/it/about')).body).toBe('about');
+      expect(render).not.toHaveBeenCalled();
+      render.mockRejectedValue(new Error('boom'));
+      expect(await ask('/ar/')).toMatchObject({ status: 500, body: '<html lang="ar" dir="rtl"><app-root></app-root></html>' });
+    });
+
+    it.each([
+      [{ cookie: 'sid=1; locale=it', 'accept-language': 'pt' }, 'it'],
+      [{ cookie: 'locale=PT-br' }, 'pt-BR'],
+      [{ cookie: 'locale=de', 'accept-language': 'it' }, 'it'],
+      [{ cookie: 'mylocale=it' }, 'en'],
+      [{ 'accept-language': 'pt-BR,en;q=0.5' }, 'pt-BR'],
+      [{}, 'en']
+    ])('renders a page for %o in %s when the languages share their URLs, varying on both headers', async (headers, locale) => {
+      const ask = await start(SHARED_BUILD);
+
+      const page = await ask('/', headers as Record<string, string>);
+      expect(page).toMatchObject({ status: 200, headers: { vary: 'Cookie, Accept-Language' } });
+      expect(page.body).toBe(`<html lang="${locale}"><body><p>/ ${locale} undefined</p></body></html>`);
+    });
+
+    it('answers the prerendered pages in the source language alone, and varies a redirect too', async () => {
+      const ask = await start({ ...SHARED_BUILD, 'server/prerendered.json': JSON.stringify({ pages: { '/': { file: 'index.html' } } }), 'client/index.html': 'home' });
+
+      expect(await ask('/')).toMatchObject({ body: 'home', headers: { vary: 'Cookie, Accept-Language' } });
+      expect((await ask('/', { cookie: 'locale=it' })).body).toContain('<p>/ it undefined</p>');
+      render.mockResolvedValue({ html: '', status: 302, location: '/new' });
+      expect(await ask('/old')).toMatchObject({ status: 302, headers: { vary: 'Cookie, Accept-Language', location: '/new' } });
+    });
+
+    it('does not start without the template of a language or a render', async () => {
+      const { 'server/it/index.html': _template, ...files } = createPrefixed();
+
+      await expect(start(files)).rejects.toThrow('ENOENT');
+      await expect(start(createPrefixed({ 'server/entry-server.js': '' }))).rejects.toThrow('does not export render(url, request, options)');
+    });
+  });
+});

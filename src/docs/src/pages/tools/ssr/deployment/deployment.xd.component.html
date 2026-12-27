@@ -3,7 +3,7 @@
 @import { DocsCalloutComponent } from '../../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../../ui/docs-code/docs-code.xd.component.ts'
 @import { SERVER_CONFIG } from '../../../reference/api/packages/router.snippets.ts'
-@import { EARLY_HINTS, SSR_VITE_CONFIG } from './deployment.snippets.ts'
+@import { EARLY_HINTS, SERVER, SSR_VITE_CONFIG } from './deployment.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.tools.ssr.deployment.eyebrow') }
@@ -29,6 +29,7 @@
 <docs-code snippet="tools/ssr-build.txt" />
 <p @@htmlTranslation(key="pages.tools.ssr.deployment.production.p1") />
 <p @@htmlTranslation(key="pages.tools.ssr.deployment.production.p2") />
+<docs-code snippet="{SERVER}" />
 <p @@htmlTranslation(key="pages.tools.ssr.deployment.production.p3") />
 <p @@htmlTranslation(key="pages.tools.ssr.deployment.production.p4") />
 <p @@htmlTranslation(key="pages.tools.ssr.deployment.production.p5") />
