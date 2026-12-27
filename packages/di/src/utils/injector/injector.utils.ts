@@ -2,12 +2,12 @@ import { DIToken } from '../../models/di-token/di-token.model';
 import type { GivenInitializer } from '../../types/given-initializer.type';
 import type { GivenProvider } from '../../types/given-provider.type';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
-import type { InspectedProvider } from '../../types/inspected-provider.type';
 import type { InjectOptions } from '../../types/inject-options.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { InjectorLink } from '../../types/injector-link.type';
 import type { InjectorProvidersOf } from '../../types/injector-providers-of.type';
 import type { Injector } from '../../types/injector.type';
+import type { InspectedProvider } from '../../types/inspected-provider.type';
 import type { MergeInjectOptions } from '../../types/merge-inject-options.type';
 import type { OptionalInjectOptions } from '../../types/optional-inject-options.type';
 import type { ProviderFields } from '../../types/provider-fields.type';
@@ -80,6 +80,24 @@ const DOCUMENT_NODE = 9;
  * The `nodeType` of a document fragment, a shadow root included.
  */
 const DOCUMENT_FRAGMENT_NODE = 11;
+
+/**
+ * The class of the nodes of the DOM, `undefined` where there is none, as on the server.
+ */
+const NODE = /* @__PURE__ */ (() => typeof Node === 'function' ? Node : undefined)();
+
+/**
+ * The accessor giving the parent of a node (see {@link unshadowed}), `undefined` where the DOM has none.
+ *
+ * N.B. Deliberate, as {@link NODE_TYPE}: a constant found as the module is evaluated. Found at each read, or kept in an
+ * object by name, a lookup takes longer than reading the property in WebKit and on the server.
+ */
+const PARENT_NODE = /* @__PURE__ */ accessorOf('parentNode');
+
+/**
+ * The accessor giving the `nodeType` of a node (see {@link unshadowed}), `undefined` where the DOM has none.
+ */
+const NODE_TYPE = /* @__PURE__ */ accessorOf('nodeType');
 
 /**
  * The value of a provider not created yet, in the state of a node (see {@link STATE}).
@@ -2037,44 +2055,48 @@ function findUndefinedAncestor(node: InjectionNode): string | undefined {
  * @returns The node, `null` at the top of a tree.
  */
 function parentOf(node: InjectionNode): InjectionNode | null {
-  const { nodeType, localName } = node;
-  // a document has no parent
-  if (nodeType === DOCUMENT_NODE) {
-    return null;
+  const parent = unshadowed(node, 'parentNode', PARENT_NODE) as InjectionNode | null | undefined;
+  if (parent) {
+    return parent;
   }
 
-  if (localName !== 'form' && !isNamed(localName) && !isNamed(nodeType)) {
-    return node.parentNode ?? (nodeType === DOCUMENT_FRAGMENT_NODE ? node.host ?? null : null);
+  // Read as it is: an element named `nodeType` is not the number of a fragment
+  if (node.nodeType === DOCUMENT_FRAGMENT_NODE) {
+    return node.host ?? null;
   }
 
-  // a form or a document, the nodes whose named elements shadow their properties: a control named `parentNode` is
-  // read as the parent of its form (and one named `localName` hides that it is a form), an element named `nodeType`
-  // hides that a document is one, and the lookup would turn for good between the two
-  return unshadowed(node, 'nodeType') === DOCUMENT_NODE ? null : unshadowed(node, 'parentNode') as InjectionNode | null ?? null;
-}
-
-/**
- * Tells whether what a property of a node gave is an element named after it, shadowing the property: a form and a
- * document give their elements by name before their own properties.
- *
- * @param value - What the property gave.
- * @returns Whether it is an element rather than the value of the property.
- */
-function isNamed(value: unknown): boolean {
-  return typeof value === 'object' && value !== null;
+  // A component of a DOM a test emulates, rendered by the server, is in no tree of that DOM: `@xaendar/ssr` places it
+  // with a property of its own. Never the property of a form nor of a document, which has no `localName`: it may be an
+  // element named after it
+  const { localName } = node;
+  return SERVER && typeof localName === 'string' && localName !== 'form' ? node.parentNode ?? null : null;
 }
 
 /**
  * Reads a property of a node through the accessor of `Node`, which no element named after it shadows; the property
  * itself where the DOM has no such accessor, as the one of the server, and for what is no node of it.
  *
+ * N.B. Deliberate: a form and a document give their elements by name before their own properties, so a control named
+ * `parentNode` would be the parent of its form, and the lookup would turn for good between the two. Reading every node
+ * this way costs less than telling the ones a name may shadow.
+ *
  * @param node - The node.
  * @param name - The property.
+ * @param read - Its accessor, `undefined` where the DOM has none.
  * @returns Its value.
  */
-function unshadowed(node: InjectionNode, name: 'nodeType' | 'parentNode'): unknown {
-  const read = typeof Node === 'function' && node instanceof Node ? Object.getOwnPropertyDescriptor(Node.prototype, name)?.get : undefined;
-  return read ? read.call(node) : node[name];
+function unshadowed(node: InjectionNode, name: 'nodeType' | 'parentNode', read: (() => unknown) | undefined): unknown {
+  return read && node instanceof NODE! ? read.call(node) : node[name];
+}
+
+/**
+ * Finds the accessor of a property of `Node`.
+ *
+ * @param name - The property.
+ * @returns The accessor, `undefined` where the DOM has none.
+ */
+function accessorOf(name: 'nodeType' | 'parentNode'): (() => unknown) | undefined {
+  return NODE && Object.getOwnPropertyDescriptor(NODE.prototype, name)?.get;
 }
 
 /**
@@ -2084,8 +2106,7 @@ function unshadowed(node: InjectionNode, name: 'nodeType' | 'parentNode'): unkno
  * @returns Whether it is one.
  */
 function isDocument(node: InjectionNode): boolean {
-  const { nodeType } = node;
-  return nodeType === DOCUMENT_NODE || (isNamed(nodeType) && unshadowed(node, 'nodeType') === DOCUMENT_NODE);
+  return unshadowed(node, 'nodeType', NODE_TYPE) === DOCUMENT_NODE;
 }
 
 /**

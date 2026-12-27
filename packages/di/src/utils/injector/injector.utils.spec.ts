@@ -5,7 +5,7 @@ import { DIToken } from '../../models/di-token/di-token.model';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { Provider } from '../../types/provider.type';
-import { CONNECTED, defineClassProviders, defineRootClass, DISPOSED, disposeProviders, inject, injectInto, isForgotten, MERGE, OPTIONAL, INITIALIZED, provideInitializer, provideRoot, provideRootInitializer, resetRoot, SELF, SKIP_SELF, STATE, toFlags, waitForInitializers } from './injector.utils';
+import { CONNECTED, defineClassProviders, defineRootClass, DISPOSED, disposeProviders, INITIALIZED, inject, injectInto, isForgotten, MERGE, OPTIONAL, provideInitializer, provideRoot, provideRootInitializer, resetRoot, SELF, SKIP_SELF, STATE, toFlags, waitForInitializers } from './injector.utils';
 
 // `DEV_MODE` read through a getter, so that a spec checks what a build for production leaves out
 const devMode = vi.hoisted(() => ({ value: true }));
@@ -242,6 +242,24 @@ describe('providers', () => {
     }
   });
 
+  it('reads the parent the server gives an element of an emulated DOM, in no tree of it, but never a control of a form', () => {
+    const URL_TOKEN = new DIToken<string>('url');
+    const page = connect([{ token: URL_TOKEN, value: '/api' }]);
+    const element = document.createElement('div');
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    form.append(input);
+    Object.defineProperty(element, 'parentNode', { value: page, configurable: true });
+    Object.defineProperty(form, 'parentNode', { value: input, configurable: true });
+    Object.defineProperty(element, 'isConnected', { value: true });
+    Object.defineProperty(input, 'isConnected', { value: true });
+    expect(inject(element, URL_TOKEN)).toBe('/api');
+    expect(inject(input, URL_TOKEN, { optional: true })).toBeUndefined();
+    server.value = false;
+    expect(inject(element, URL_TOKEN, { optional: true })).toBeUndefined();
+    server.value = true;
+  });
+
   it('reads the parent of a form that is no node of the DOM as a property', () => {
     const URL_TOKEN = new DIToken<string>('url');
     const page = connect([{ token: URL_TOKEN, value: '/api' }]);
@@ -249,20 +267,24 @@ describe('providers', () => {
     expect(inject({ localName: 'form' } as unknown as Node, URL_TOKEN, { optional: true })).toBeUndefined();
   });
 
-  it('reads the parent of a form as a property where the DOM has no accessor, as the one of the server', () => {
-    const URL_TOKEN = new DIToken<string>('url');
-    const page = connect([{ token: URL_TOKEN, value: '/api' }]);
-    const form = page.appendChild(document.createElement('form'));
+  it('reads the parent of a node as a property where the DOM has no accessor for it, or no class of the nodes, as the one of the server', async () => {
     const descriptor = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode')!;
+    const form = document.body.appendChild(document.createElement('form'));
+    class Page {}
+    Object.defineProperty(form, 'parentNode', { value: { nodeType: 1, constructor: Page }, configurable: true });
     Object.defineProperty(Node.prototype, 'parentNode', { value: null, writable: true, configurable: true });
-    Object.defineProperty(form, 'parentNode', { value: page, configurable: true });
     try {
-      expect(inject(form, URL_TOKEN)).toBe('/api');
-      vi.stubGlobal('Node', undefined);
-      expect(inject(form, URL_TOKEN)).toBe('/api');
+      for (const nodes of [Node, undefined]) {
+        vi.stubGlobal('Node', nodes);
+        vi.resetModules();
+        const di = await import('./injector.utils');
+        di.defineClassProviders(Page as never, [{ token: API_URL, value: '/api' }]);
+        expect(di.inject(form, API_URL)).toBe('/api');
+      }
     } finally {
       vi.unstubAllGlobals();
       Object.defineProperty(Node.prototype, 'parentNode', descriptor);
+      delete (form as { parentNode?: unknown }).parentNode;
     }
   });
 
