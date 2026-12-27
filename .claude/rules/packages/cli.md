@@ -7,6 +7,7 @@ paths:
 
 The `xd` CLI (`commander`, `src/commands/`).
 
+- `src/xd.ts` (`xaendar.executable`, the `bin` of the published package) checks the version of Node against the `engines` of its `package.json`, then imports `index.ts`: import nothing else there, Vite and Babel fail while they load on an older Node. From the sources `bin/xd.mjs` runs `index.ts` itself.
 - `src/index.ts` leaves the command to the CLI installed in the project (`findProjectCli`, as `@xaendar/cli` resolves from the working folder) when it is not the one running, a global `xd`: the extension a project installs (`@xaendar/i18n`) works only with the copy of the compiler it resolves itself, whose `WeakMap`s hold what its nodes stand for.
 - `update [version]` (`commands/update`) sets every `@xaendar/*` version of the `package.json` of the project and of its `libs` to one version (`updateVersions`, on the text: `overrides` included, operator and format kept, anything but a single version left and listed), then installs with the package manager of the nearest lockfile (`findPackageManager`: the one of npm last, as `xd new` leaves it). It rewrites no code, by the owner's choice: do not propose migrations.
   - `index.ts` never leaves it to the CLI of the project, which may not have it: it is meant for `npx @xaendar/cli@latest update`.

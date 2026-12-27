@@ -40,10 +40,10 @@ export type XaendarPackageJson = PackageJson & {
      */
     install?: string | false;
     /**
-     * If `true`, all dependencies are bundled inline (not externalized).
-     * Used for CLI executables that should be self-contained.
+     * The module the command of the package runs (`xd`), relative to the package root: built beside the entry, which it
+     * imports once it has checked the version of Node, and named by the `bin` of the published package, not its `exports`.
      */
-    executable?: boolean;
+    executable?: string;
     /**
      * Whether to generate source maps for the output files.
      * Defaults to `true`.

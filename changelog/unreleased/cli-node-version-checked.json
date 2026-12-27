@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd` started on a version of Node it does not run on says in one line which ones it needs, instead of failing with an error that does not name them.",
+  "it": "`xd` avviato su una versione di Node su cui non funziona dice in una riga quali gli servono, invece di fallire con un errore che non le nomina."
+}

@@ -29,7 +29,7 @@
       "./project": "src/project.ts"
     },
     "dts": false,
-    "executable": true,
+    "executable": "src/xd.ts",
     "install": "npm install --global @xaendar/cli"
   },
   "dependencies": {

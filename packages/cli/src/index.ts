@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { program } from 'commander';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

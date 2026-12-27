@@ -154,7 +154,7 @@ async function buildBrowser(projectPath: string, panel?: string): Promise<void> 
  * - Secondary entries: `xaendar.entries`, each a path of the `exports` of its own (`@xaendar/compiler/extension`), sharing
  *   with the main one the chunks of the code both import, so that a module is evaluated once.
  * - Output: `dist/@xaendar/{projectName}` in the workspace root.
- * - If `noExternal` is set, all dependencies are bundled inline (self-contained executable).
+ * - Command: `xaendar.executable`, built as `dist/xd.js`, the `xd` of the `bin` of the published package.
  * - Declaration files are emitted unless `xaendar.dts` is explicitly `false`.
  */
 async function buildNode(projectName: string, projectPath: string, pkg: XaendarPackageJson): Promise<void> {
@@ -192,6 +192,7 @@ async function buildNode(projectName: string, projectPath: string, pkg: XaendarP
   await tsupBuild({
     entry: {
       [projectName]: entryPath,
+      ...(pkg.xaendar?.executable && { xd: resolve(projectPath, pkg.xaendar.executable).replace(/\\/g, '/') }),
       ...Object.fromEntries(secondaryEntries.map(({ name, module }) => [name, resolve(projectPath, module).replace(/\\/g, '/')]))
     },
     minify: true,
@@ -214,15 +215,7 @@ async function buildNode(projectName: string, projectPath: string, pkg: XaendarP
 
 function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackageJson, options: { types: { types: string } | object, outDir: string, entries: Record<string, object> }): void {
   const { compilerExtension, signals } = pkg.xaendar ?? {};
-  const executable = pkg.xaendar?.executable === true;
-  let bin: Record<string, unknown> = {};
-  if (executable) {
-    bin = {
-      bin: {
-        xd: `dist/${projectName}.js`,
-      }
-    }
-  }
+  const bin = pkg.xaendar?.executable ? { bin: { xd: 'dist/xd.js' } } : {};
 
   const distPkg = {
     name: pkg.name!,

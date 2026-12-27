@@ -64,6 +64,8 @@ When `count` changes, the runtime updates the text node of the first paragraph, 
 
 ## Getting started
 
+Xaendar runs on Node 22 (from 22.18), 24 (from 24.11), and 26 or later: `node --version` tells yours.
+
 ```bash
 # Install the CLI once, globally (or use it through npx)
 npm install --global @xaendar/cli
