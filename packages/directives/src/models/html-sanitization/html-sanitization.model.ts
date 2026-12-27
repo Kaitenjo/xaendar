@@ -8,9 +8,19 @@ import { decodeCharacterReferences, isSafeAnimationTarget, isSafeUrlAttribute, i
 import { HtmlTokenizer } from '../html-tokenizer/html-tokenizer.model';
 
 /**
- * The elements the HTML parser stops at when it looks for the `p` to close (its "button scope"), and the `a`.
+ * The elements the HTML parser stops at when it looks for the `p` to close (its "button scope").
  */
 const BUTTON_SCOPE: ReadonlySet<string> = new Set(['applet', 'button', 'caption', 'html', 'marquee', 'object', 'table', 'td', 'template', 'th']);
+
+/**
+ * The elements the HTML parser stops at when it looks for the `a` to close: a table is none of them.
+ */
+const LINK_SCOPE: ReadonlySet<string> = new Set(['applet', 'caption', 'marquee', 'object', 'td', 'template', 'th']);
+
+/**
+ * The elements of a table holding what is no part of it.
+ */
+const CELLS: ReadonlySet<string> = new Set(['caption', 'td', 'th']);
 
 /**
  * The elements the HTML parser stops at when it looks for the `li`, the `dd` or the `dt` to close: the "special" ones
@@ -46,11 +56,11 @@ const CLOSING_P: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The elements whose start tag closes other elements open, besides the `p`: the items of the lists, the rows and the
- * cells of the tables, the annotations of a `ruby`, the links and the headings.
+ * The elements whose start tag closes other elements open, besides the `p`: the items of the lists, the
+ * annotations of a `ruby`, the links, the headings and a table written in another one, outside its cells.
  */
 const IMPLIED_ENDS: ReadonlyMap<string, ImpliedEnd> = new Map([
-  ['a', { closes: new Set(['a']), scope: BUTTON_SCOPE }],
+  ['a', { closes: new Set(['a']), scope: LINK_SCOPE }],
   ['dd', { closes: new Set(['dd', 'dt']), scope: LIST_ITEM_SCOPE }],
   ['dt', { closes: new Set(['dd', 'dt']), scope: LIST_ITEM_SCOPE }],
   ['h1', HEADINGS],
@@ -62,13 +72,49 @@ const IMPLIED_ENDS: ReadonlyMap<string, ImpliedEnd> = new Map([
   ['li', { closes: new Set(['li']), scope: LIST_ITEM_SCOPE }],
   ['rp', { closes: new Set(['rp', 'rt']), scope: new Set(['ruby']) }],
   ['rt', { closes: new Set(['rp', 'rt']), scope: new Set(['ruby']) }],
-  ['tbody', { closes: new Set(['tbody', 'tfoot', 'thead']), scope: new Set(['table', 'template']) }],
-  ['td', { closes: new Set(['td', 'th']), scope: new Set(['table', 'template', 'tr']) }],
-  ['tfoot', { closes: new Set(['tbody', 'tfoot', 'thead']), scope: new Set(['table', 'template']) }],
-  ['th', { closes: new Set(['td', 'th']), scope: new Set(['table', 'template', 'tr']) }],
-  ['thead', { closes: new Set(['tbody', 'tfoot', 'thead']), scope: new Set(['table', 'template']) }],
-  ['tr', { closes: new Set(['tr']), scope: new Set(['table', 'template']) }]
+  ['table', { closes: new Set(['table']), scope: new Set(['caption', 'td', 'template', 'th']) }]
 ]);
+
+/**
+ * The parts of a table, each with the elements holding it: its start tag closes what is open inside the nearest one, and
+ * outside of a table the HTML parser drops it, or, on a page of the server, closes the cell the HTML is written in.
+ */
+const TABLE_PARTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['caption', new Set(['table'])],
+  ['col', new Set(['colgroup', 'table'])],
+  ['colgroup', new Set(['table'])],
+  ['tbody', new Set(['table'])],
+  ['td', new Set(['table', 'tbody', 'tfoot', 'thead', 'tr'])],
+  ['tfoot', new Set(['table'])],
+  ['th', new Set(['table', 'tbody', 'tfoot', 'thead', 'tr'])],
+  ['thead', new Set(['table'])],
+  ['tr', new Set(['table', 'tbody', 'tfoot', 'thead'])]
+]);
+
+/**
+ * The elements holding only parts of a table: the HTML parser writes anything else before the table.
+ */
+const TABLE_HOSTS: ReadonlySet<string> = new Set(['colgroup', 'table', 'tbody', 'tfoot', 'thead', 'tr']);
+
+/**
+ * The elements of an SVG or of MathML holding other ones: the HTML parser reads no HTML there, and the tags of
+ * `FOREIGN_ENDS` close them, up to the SVG.
+ */
+const FOREIGN_HOSTS: ReadonlySet<string> = new Set(['clipPath', 'defs', 'g', 'marker', 'mask', 'math', 'mrow', 'pattern', 'svg', 'switch', 'symbol', 'text', 'textPath', 'tspan']);
+
+/**
+ * The elements whose start tag closes the SVG or the MathML it is written in.
+ */
+const FOREIGN_ENDS: ReadonlySet<string> = new Set([
+  'b', 'big', 'blockquote', 'body', 'br', 'center', 'code', 'dd', 'div', 'dl', 'dt', 'em', 'embed', 'font', 'h1', 'h2',
+  'h3', 'h4', 'h5', 'h6', 'head', 'hr', 'i', 'img', 'li', 'listing', 'menu', 'meta', 'nobr', 'ol', 'p', 'pre', 'ruby', 's',
+  'small', 'span', 'strike', 'strong', 'sub', 'sup', 'table', 'tt', 'u', 'ul', 'var'
+]);
+
+/**
+ * The elements of an SVG whose content is HTML again (the one of a `title` is read as a text).
+ */
+const HTML_IN_SVG: ReadonlySet<string> = new Set(['desc', 'foreignobject']);
 
 /**
  * The elements without content nor end tag.
@@ -109,8 +155,10 @@ const MAX_DEPTH = 512;
  * to text), the values of the attributes are between double quotes, encoded (`"`, `<` and `>`), each element is closed,
  * in order, and an end tag without its start tag is dropped (on the server, a `</div>` would close the element filled).
  * The elements the HTML parser closes on its own are closed where it would (an `li` before the next `li`, a `p` before a
- * `div`), and a non-void element closing itself (`<div />`) is written as an empty element. The texts of an element
- * holding raw text kept (`style`, if allowed) only encode `<`, which the parser of an SVG would read as a tag.
+ * `div`), and the ones with which it would close the element filled, or one holding it, are removed: on the server the
+ * HTML is written in the page, where a `tr` ends the cell it is in, an `li` its item, a `div` its `p`. And a non-void
+ * element closing itself (`<div />`) is written as an empty element. The texts of an element holding raw text kept
+ * (`style`, if allowed) only encode `<`, which the parser of an SVG would read as a tag.
  *
  * Unlike the sanitizer of Angular, built on the parser of the browser, it needs no DOM: it gives the same HTML on the
  * server, where the page is rendered, and in the browser.
@@ -120,6 +168,18 @@ export class HtmlSanitization {
    * What the sanitization keeps.
    */
   private readonly _policy: HtmlSanitizerPolicy;
+  /**
+   * The name of the element the HTML fills, its `localName`.
+   */
+  private readonly _host: string;
+  /**
+   * Whether that element holds only parts of a table (see `TABLE_HOSTS`).
+   */
+  private readonly _fillsTable: boolean;
+  /**
+   * Whether that element is one of an SVG or of MathML (see `FOREIGN_HOSTS`).
+   */
+  private readonly _fillsForeign: boolean;
   /**
    * The HTML written so far.
    */
@@ -154,9 +214,13 @@ export class HtmlSanitization {
    * Creates the sanitization of an HTML.
    *
    * @param policy - What the sanitization keeps.
+   * @param host - The name of the element the HTML fills, its `localName`.
    */
-  constructor(policy: HtmlSanitizerPolicy) {
+  constructor(policy: HtmlSanitizerPolicy, host: string) {
     this._policy = policy;
+    this._host = host;
+    this._fillsTable = TABLE_HOSTS.has(host);
+    this._fillsForeign = FOREIGN_HOSTS.has(host);
   }
 
   /**
@@ -175,10 +239,10 @@ export class HtmlSanitization {
 
       switch (tokenizer.kind) {
         case 'text':
-          this._output = `${this._output}${tokenizer.text.replace(/[<>]/g, character => character === '<' ? '&lt;' : '&gt;')}`;
+          this._writeText(tokenizer.text.replace(/[<>]/g, character => character === '<' ? '&lt;' : '&gt;'));
           break;
         case 'raw-text':
-          this._output = `${this._output}${tokenizer.text.replace(/</g, '&lt;')}`;
+          this._writeText(tokenizer.text.replace(/</g, '&lt;'));
           break;
         case 'start-tag':
           this._writeStartTag(tokenizer);
@@ -207,6 +271,17 @@ export class HtmlSanitization {
   }
 
   /**
+   * Writes a text, encoded: none between the parts of the table the HTML fills, where the page would show it before it.
+   *
+   * @param text - The text.
+   */
+  private _writeText(text: string): void {
+    if (!this._fillsTable || this._isAnyOpen(CELLS)) {
+      this._output = `${this._output}${text}`;
+    }
+  }
+
+  /**
    * Writes a start tag with the attributes kept, once the elements it closes are closed, or removes it.
    *
    * @param tokenizer - The tokenizer, on the start tag.
@@ -223,13 +298,9 @@ export class HtmlSanitization {
       return;
     }
 
-    if (CLOSING_P.has(name)) {
-      this._closeImplied(P_END);
-    }
-
-    const impliedEnd = IMPLIED_ENDS.get(name);
-    if (impliedEnd) {
-      this._closeImplied(impliedEnd);
+    if (!this._closeBefore(name)) {
+      (this._removedElements ??= new Set()).add(name);
+      return;
     }
 
     const opens = !VOID_ELEMENTS.has(name) && !tokenizer.selfClosing;
@@ -307,26 +378,70 @@ export class HtmlSanitization {
   }
 
   /**
+   * Closes the elements a start tag closes, as the HTML parser does.
+   *
+   * @param name - The name of the start tag.
+   * @returns `false` when it would close the element filled, or one holding it: the tag cannot be written.
+   */
+  private _closeBefore(name: string): boolean {
+    const parents = TABLE_PARTS.get(name);
+    if (parents) {
+      return this._closeToParent(parents);
+    }
+
+    if ((this._fillsTable && !this._isAnyOpen(CELLS)) || (this._fillsForeign && FOREIGN_ENDS.has(name) && !this._isAnyOpen(HTML_IN_SVG))) {
+      return false;
+    }
+
+    const impliedEnd = IMPLIED_ENDS.get(name);
+    return (!CLOSING_P.has(name) || this._closeImplied(P_END)) && (!impliedEnd || this._closeImplied(impliedEnd));
+  }
+
+  /**
+   * Closes what is open inside the nearest element holding a part of a table.
+   *
+   * @param parents - The names of the elements holding it.
+   * @returns `false` when neither an element open nor the one filled holds it.
+   */
+  private _closeToParent(parents: ReadonlySet<string>): boolean {
+    for (let i = this._open.length - 1; i >= 0; i--) {
+      if (parents.has(this._open[i]) || this._open[i] === 'template') {
+        this._closeFrom(i + 1);
+        return true;
+      }
+    }
+
+    if (!parents.has(this._host)) {
+      return false;
+    }
+
+    this._closeFrom(0);
+    return true;
+  }
+
+  /**
    * Closes the element a start tag closes, if open, as the HTML parser does.
    *
    * @param impliedEnd - The elements the start tag closes, and the ones the search stops at.
+   * @returns `false` when the one to close is the element filled, or could be one holding it: only the search for an
+   *   item of a list goes on past an element filled which is no scope, since a `p` or a link there cannot be known.
    */
-  private _closeImplied({ closes, scope }: ImpliedEnd): void {
+  private _closeImplied({ closes, scope }: ImpliedEnd): boolean {
     if (!this._isAnyOpen(closes)) {
-      return;
+      const reachesHost = scope === null ? this._open.length === 0 : !this._isAnyOpen(scope);
+      return !reachesHost || !(closes.has(this._host) || (scope === LIST_ITEM_SCOPE && !scope.has(this._host)));
     }
 
-    for (let i = this._open.length - 1; i >= 0; i--) {
-      const open = this._open[i];
-      if (closes.has(open)) {
-        this._closeFrom(i);
-        return;
-      }
-
-      if (scope === null || scope.has(open)) {
-        return;
-      }
+    let i = this._open.length - 1;
+    while (scope !== null && !closes.has(this._open[i]) && !scope.has(this._open[i])) {
+      i--;
     }
+
+    if (closes.has(this._open[i])) {
+      this._closeFrom(i);
+    }
+
+    return true;
   }
 
   /**

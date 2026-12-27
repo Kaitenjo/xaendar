@@ -24,8 +24,10 @@ import { releaseHtml, renderHtml } from '../../utils/inner-html/inner-html.utils
  * here, with `xaendar#inner-html-unsafe` when trusted or sanitized by the application: a `Content-Security-Policy`
  * requiring Trusted Types lists the names it allows in its `trusted-types`.
  *
- * Apply it to an element that can hold the HTML: on a page rendered on the server, a `div` or a `ul` of the HTML would
- * close a `p` holding it, as the browser reads the page.
+ * Apply it to an element that can hold the HTML: the tags with which the browser, reading the page the server rendered,
+ * would close the element are removed, their content kept (a `div` in a `p`, a `tr` in a `td`, an `li` without its list
+ * in a `div`). What holds the element is not known: a `div` of the HTML in a `span` closes a `p` around it, a link closes
+ * a link.
  *
  * @example
  * ```html

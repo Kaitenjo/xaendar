@@ -74,6 +74,16 @@ describe('renderHtml', () => {
     expect(element.innerHTML).toBe('<p style="color: red">a</p>');
   });
 
+  it('keeps the HTML inside the element, by its name', async () => {
+    const { renderHtml } = await load();
+    const list = document.createElement('ul');
+    const item = document.createElement('li');
+
+    expect(renderHtml(list, '<li>a</li>', undefined, undefined)).toBeUndefined();
+    expect(renderHtml(item, '<li>a</li>', undefined, undefined)).toEqual({ removedElements: ['li'], removedAttributes: [] });
+    expect([list.innerHTML, item.innerHTML]).toEqual(['<li>a</li>', 'a']);
+  });
+
   it('empties the element for null and undefined', async () => {
     const { renderHtml } = await load();
     const element = document.createElement('div');

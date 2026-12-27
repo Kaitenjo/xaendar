@@ -114,13 +114,13 @@ export function setHtmlSanitizerOptions(options: HtmlSanitizerOptions | undefine
  * The equivalent of `sanitize(SecurityContext.HTML, html)` of the `DomSanitizer` of Angular, which works on the server
  * too, and can be configured.
  *
- * By default it keeps what Angular keeps, but `dialog`: the text-level and block elements, the lists, the tables and the media, with
- * their presentational attributes, `class`, `title`, `lang`, the URLs and `aria-*`; it removes the scripts, the styles,
- * the templates, the forms, the SVG, the comments, `id`, `name`, `style` and the event handlers. An element removed
- * leaves its content in its place, but a `script`, a `style`, a `template`, a `noscript`, an `iframe` or an `object`,
- * removed with theirs. A URL is kept when relative, of the schemes `http`, `https`, `mailto`, `tel`, `ftp` and `sms`, or a
- * `data:` URL of an image, an audio or a video in base64: otherwise its attribute is removed, where Angular prefixes it
- * with `unsafe:`. The URLs of a `srcset`, which Angular does not check, are checked one by one.
+ * By default it keeps what Angular keeps, but `dialog`: the text-level and block elements, the lists, the tables and the
+ * media, with their presentational attributes, `class`, `title`, `lang`, the URLs and `aria-*`; it removes the scripts,
+ * the styles, the templates, the forms, the SVG, the comments, `id`, `name`, `style` and the event handlers. An element
+ * removed leaves its content in its place, but a `script`, a `style`, a `template`, a `noscript`, an `iframe` or an
+ * `object`, removed with theirs. A URL is kept when relative, of the schemes `http`, `https`, `mailto`, `tel`, `ftp` and
+ * `sms`, or a `data:` URL of an image, an audio or a video in base64: otherwise its attribute is removed, where Angular
+ * prefixes it with `unsafe:`. The URLs of a `srcset`, which Angular does not check, are checked one by one.
  *
  * The options are read once for each object: create them once (a constant, a field), not at each call. They may not keep
  * what always runs code: a `script`, a `base` or a `meta`, an event handler attribute (`on*`), a `srcdoc`, a
@@ -137,13 +137,18 @@ export function setHtmlSanitizerOptions(options: HtmlSanitizerOptions | undefine
  * // '<p style="color: red" data-id="1">Hi</p>'
  * ```
  *
+ * The HTML stays in the element it is written into, on a page of the server too, where a `tr` would end the cell holding
+ * it and an `li` its item: the parts of a table without their `table`, and the items without their list, are removed, their
+ * content kept, unless `element` names the table, the row or the list they fill.
+ *
  * @param html - The HTML to sanitize.
  * @param options - What to keep besides, or in place of, what is kept by default.
+ * @param element - The name of the element the HTML is written into (`tbody`, `ul`), its `localName`: a `div` by default.
  * @returns The HTML sanitized.
  * @throws If the options keep what always runs code.
  */
-export function sanitizeHtml(html: string, options?: HtmlSanitizerOptions): string {
-  return sanitizeHtmlWithReport(html, options).html;
+export function sanitizeHtml(html: string, options?: HtmlSanitizerOptions, element?: string): string {
+  return sanitizeHtmlWithReport(html, options, element).html;
 }
 
 /**
@@ -151,11 +156,12 @@ export function sanitizeHtml(html: string, options?: HtmlSanitizerOptions): stri
  *
  * @param html - The HTML to sanitize.
  * @param options - What to keep besides, or in place of, what is kept by default.
+ * @param element - The name of the element the HTML is written into, a `div` by default.
  * @returns The HTML sanitized, and what was removed from it.
  * @throws If the options keep what always runs code.
  */
-export function sanitizeHtmlWithReport(html: string, options?: HtmlSanitizerOptions): HtmlSanitizeResult {
-  return new HtmlSanitization(readPolicy(options)).run(html);
+export function sanitizeHtmlWithReport(html: string, options?: HtmlSanitizerOptions, element = 'div'): HtmlSanitizeResult {
+  return new HtmlSanitization(readPolicy(options), element).run(html);
 }
 
 /**

@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "directives"
+  ],
+  "en": "The HTML of `@@innerHtml` no longer leaves its element in a page rendered on the server, where a `<tr>` or an `<li>` written by a user added rows and items to the application: the sanitizer removes the tags that would close the element, or the cell or the item holding it, and keeps their content (a `<div>` in a `<p>`, a `<tr>` without its table, an `<li>` without its list in a `<div>`). Apply the directive to an element that can hold the HTML; `sanitizeHtml` takes the name of the element as its third argument, `sanitizeHtml(rows, undefined, 'tbody')`, a `div` by default.",
+  "it": "L'HTML di `@@innerHtml` non esce più dal suo elemento in una pagina renderizzata sul server, dove un `<tr>` o un `<li>` scritto da un utente aggiungeva righe e voci all'applicazione: il sanificatore toglie i tag che chiuderebbero l'elemento, o la cella o la voce che lo contiene, e ne conserva il contenuto (un `<div>` in un `<p>`, un `<tr>` senza la sua tabella, un `<li>` senza la sua lista in un `<div>`). Applica la direttiva a un elemento che può contenere l'HTML; `sanitizeHtml` riceve il nome dell'elemento come terzo argomento, `sanitizeHtml(rows, undefined, 'tbody')`, un `div` se non lo si indica."
+}

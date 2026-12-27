@@ -48,7 +48,7 @@ export function renderHtml(element: Element, content: HtmlContent, options: Html
     return undefined;
   }
 
-  const result = sanitizeHtmlWithReport(content, options);
+  const result = sanitizeHtmlWithReport(content, options, element.localName);
   writeHtml(element, result.html, SANITIZED_HTML_POLICY);
   return result.report;
 }

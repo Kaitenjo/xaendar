@@ -245,7 +245,7 @@ export class AppHtmlDirective extends CustomDirective<HTMLElement> {
 
   public onInit(): void {
     this.effect(() => {
-      this.element.innerHTML = sanitizeHtml(this.html());
+      this.element.innerHTML = sanitizeHtml(this.html(), undefined, this.element.localName);
     });
   }
 }

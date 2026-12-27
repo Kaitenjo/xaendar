@@ -139,6 +139,12 @@ describe('sanitizeHtml', () => {
     expect(sanitizeHtml('<a target="docs">a</a>', { removeAttributes: ['target'] })).toBe('<a>a</a>');
   });
 
+  it('keeps the HTML inside the element it is written into, a div unless told', () => {
+    expect(sanitizeHtml('<tr><td>a</td></tr><li>b</li>')).toBe('ab');
+    expect(sanitizeHtml('<tr><td>a</td></tr>', undefined, 'tbody')).toBe('<tr><td>a</td></tr>');
+    expect(sanitizeHtml('<li>b</li>', undefined, 'ul')).toBe('<li>b</li>');
+  });
+
   it('removes by default the dialog, which open would cover the application, keeping its content', () => {
     expect(sanitizeHtml('<dialog open><a href="/x">a</a></dialog>')).toBe('<a href="/x">a</a>');
     expect(sanitizeHtml('<dialog open>a</dialog>', { allowElements: ['dialog'] })).toBe('<dialog open="">a</dialog>');

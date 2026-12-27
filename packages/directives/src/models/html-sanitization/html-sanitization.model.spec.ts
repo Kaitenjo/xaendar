@@ -16,10 +16,10 @@ function policy(elements: string[], attributes: string[] = []): HtmlSanitizerPol
 }
 
 /**
- * Sanitizes an HTML with a policy.
+ * Sanitizes an HTML with a policy, filling an element: by default one that can hold any of it but the parts of a table.
  */
-function sanitize(html: string, elements: string[], attributes?: string[]): string {
-  return new HtmlSanitization(policy(elements, attributes)).run(html).html;
+function sanitize(html: string, elements: string[], attributes?: string[], host = 'article'): string {
+  return new HtmlSanitization(policy(elements, attributes), host).run(html).html;
 }
 
 describe('HtmlSanitization', () => {
@@ -79,6 +79,39 @@ describe('HtmlSanitization', () => {
     expect(sanitize('<h1><b><h2>', ['b', 'h1', 'h2'])).toBe('<h1><b><h2></h2></b></h1>');
   });
 
+  it('removes the tags with which the parser would close the element filled, or the item holding it, keeping their content', () => {
+    const names = ['a', 'b', 'blockquote', 'button', 'div', 'h1', 'h2', 'li', 'p', 'ul'];
+    expect(sanitize('<b>a<div>b</div><p>c', names, [], 'p')).toBe('<b>abc</b>');
+    expect(sanitize('<button><p>a</p></button>', names, [], 'p')).toBe('<button><p>a</p></button>');
+    expect(sanitize('<h1>a</h1><b><h1>b', names, [], 'h2')).toBe('a<b><h1>b</h1></b>');
+    expect(sanitize('<a>a</a><b>b</b>', names, [], 'a')).toBe('a<b>b</b>');
+    expect(sanitize('<li>a<b><li>b', names, [], 'li')).toBe('a<b>b</b>');
+    expect(sanitize('<p><li>a</p><ul><li>b</ul><blockquote><li>c', names, [], 'div')).toBe('<p></p>a<ul><li>b</li></ul><blockquote><li>c</li></blockquote>');
+    expect(sanitize('<li>a<li>b', names, [], 'ul')).toBe('<li>a</li><li>b</li>');
+    expect(new HtmlSanitization(policy(['tr']), 'div').run('<tr>a').report).toEqual({ removedElements: ['tr'], removedAttributes: [] });
+  });
+
+  it('keeps the parts of a table in a table, or in the element of one they fill, with nothing between them', () => {
+    const names = ['b', 'caption', 'col', 'colgroup', 'table', 'tbody', 'td', 'template', 'tr'];
+    expect(sanitize('<tr><td>a<caption>b<col><tbody>c', names, [], 'td')).toBe('abc');
+    expect(sanitize('<tr><td>a<b>b<tr><td>c</table>', names, [], 'tbody')).toBe('<tr><td>a<b>b</b></td></tr><tr><td>c</td></tr>');
+    expect(sanitize('a<b>b</b><table><td>c<table><td>d</table><tr>e<td>f', names, [], 'tr')).toBe('<td>c<table><td>d</td></table>e</td><td>f</td>');
+    expect(sanitize('<caption>a<colgroup><col><tr>', names, [], 'table')).toBe('<caption>a</caption><colgroup><col></colgroup><tr></tr>');
+    expect(sanitize('<template><tr><td>a</template>', names, [], 'div')).toBe('<template><tr><td>a</td></tr></template>');
+    expect(sanitize('<table><b><table><tr><td>a', names, [], 'td')).toBe('<table><b></b></table><table><tr><td>a</td></tr></table>');
+  });
+
+  it('removes the tags with which the parser would leave the SVG filled, but where its content is HTML', () => {
+    const names = ['b', 'circle', 'desc', 'p'];
+    expect(sanitize('<b>a</b><circle></circle><desc><b>c</b></desc><p>d', names, [], 'g')).toBe('a<circle></circle><desc><b>c</b></desc>d');
+    expect(sanitize('<b>a</b>', names, [], 'desc')).toBe('<b>a</b>');
+  });
+
+  it('closes a link before the one written in a table of its content, outside the cells', () => {
+    expect(sanitize('<a>a<table><a>b</a><tr><td>c', ['a', 'table', 'td', 'tr'])).toBe('<a>a<table></table></a><a>b</a>c');
+    expect(sanitize('<a>a<table><td><a>b', ['a', 'table', 'td'])).toBe('<a>a<table><td><a>b</a></td></table></a>');
+  });
+
   it('encodes only the < of the raw text of an element allowed', () => {
     expect(sanitize('<style>a > b { content: "</style>', ['style'])).toBe('<style>a > b { content: "</style>');
     expect(sanitize('<style>x</p><img src=x onerror=alert(1)></style>', ['style'])).toBe('<style>x&lt;/p>&lt;img src=x onerror=alert(1)></style>');
@@ -93,17 +126,17 @@ describe('HtmlSanitization', () => {
   });
 
   it('reports the elements and the attributes removed, each once', () => {
-    const result = new HtmlSanitization(policy(['a'], ['href'])).run('<a href="javascript:x" onclick="y">1</a><script>1</script><script>2</script><a onclick="z">');
+    const result = new HtmlSanitization(policy(['a'], ['href']), 'div').run('<a href="javascript:x" onclick="y">1</a><script>1</script><script>2</script><a onclick="z">');
 
     expect(result.report).toEqual({ removedElements: ['script'], removedAttributes: ['a[href]', 'a[onclick]'] });
   });
 
   it('reports only the attributes, or only the elements, removed', () => {
-    expect(new HtmlSanitization(policy(['a'])).run('<a x>').report).toEqual({ removedElements: [], removedAttributes: ['a[x]'] });
-    expect(new HtmlSanitization(policy([])).run('<a>').report).toEqual({ removedElements: ['a'], removedAttributes: [] });
+    expect(new HtmlSanitization(policy(['a']), 'div').run('<a x>').report).toEqual({ removedElements: [], removedAttributes: ['a[x]'] });
+    expect(new HtmlSanitization(policy([]), 'div').run('<a>').report).toEqual({ removedElements: ['a'], removedAttributes: [] });
   });
 
   it('reports nothing when nothing is removed, the comments aside', () => {
-    expect(new HtmlSanitization(policy(['b'])).run('<b>x</b><!-- c -->')).toEqual({ html: '<b>x</b>', report: undefined });
+    expect(new HtmlSanitization(policy(['b']), 'div').run('<b>x</b><!-- c -->')).toEqual({ html: '<b>x</b>', report: undefined });
   });
 });
