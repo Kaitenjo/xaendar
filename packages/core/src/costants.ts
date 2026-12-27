@@ -379,9 +379,11 @@ export const _HYDRATE_KEY: unique symbol = Symbol.for('xaendar.hydrate');
 /**
  * The key of the method of a component destroying it while it is suspended, taken out of the document with the DOM APIs:
  * nothing disconnects it a second time, so who keeps it aside calls it once it forgets it (`withKeepAlive()` of
- * `@xaendar/router`, getting the same symbol from `Symbol.for`, without importing core).
+ * `@xaendar/router` and the wrappers of a library for Angular and Vue, getting the same symbol from `Symbol.for`, without
+ * importing core). Called while the component is still in the document, for its exit animation, it is destroyed by its
+ * removal.
  *
- * N.B. A key of the global symbol registry, which `@xaendar/router` reads: never change it.
+ * N.B. A key of the global symbol registry, which `@xaendar/router` and the wrappers read: never change it.
  */
 export const _DISCARD_KEY: unique symbol = Symbol.for('xaendar.discard');
 /**

@@ -7,9 +7,10 @@ import { LIFECYCLE_MODULE } from './library-wrapper-lifecycle.utils';
  */
 type Lifecycle = {
   start(element: object): void;
+  discard(element: object): void;
 };
 
-const { start } = await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(LIFECYCLE_MODULE)}`) as Lifecycle;
+const { discard, start } = await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(LIFECYCLE_MODULE)}`) as Lifecycle;
 
 /**
  * Creates what the module reads of an element.
@@ -73,5 +74,18 @@ describe('start()', () => {
     start(createElement({ connectedCallback: () => { throw error; } }));
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
+  });
+});
+
+describe('discard()', () => {
+  it('destroys the element, then the components in the shadow roots inside it', () => {
+    const calls = new Array<string>();
+    const createComponent = (name: string, inside: readonly object[] = []) => ({
+      [Symbol.for('xaendar.discard')]: () => calls.push(name),
+      shadowRoot: { querySelectorAll: () => inside }
+    });
+    discard(createComponent('card', [{ shadowRoot: null }, createComponent('button', [createComponent('icon')]), createComponent('menu')]));
+
+    expect(calls).toEqual(['card', 'button', 'icon', 'menu']);
   });
 });

@@ -1056,13 +1056,30 @@ describe('CustomElement', () => {
       const { element, calls } = defineSuspendable(source);
       document.body.appendChild(element);
       const discard = () => (element as unknown as InstanceType<typeof CustomElement>)[_DISCARD_KEY]();
-      expect(discard()).toBe(false);
       element.remove();
       calls.length = 0;
 
       expect(discard()).toBe(true);
       expect(discard()).toBe(false);
       expect(calls).toEqual(['onDestroy']);
+    });
+
+    it('destroys an element discarded in the document when it leaves it, and suspends it again once it is rendered again', () => {
+      const source = new Signal.State('a');
+      const { element, calls } = defineSuspendable(source);
+      document.body.appendChild(element);
+      calls.length = 0;
+      expect((element as unknown as InstanceType<typeof CustomElement>)[_DISCARD_KEY]()).toBe(false);
+      expect(calls).toEqual([]);
+
+      element.remove();
+      expect(calls).toEqual(['onDestroy']);
+      expect(Signal.subtle.hasSinks(source)).toBe(false);
+
+      document.body.appendChild(element);
+      calls.length = 0;
+      element.remove();
+      expect(calls).not.toContain('onDestroy');
     });
 
     it('destroys a suspended element the framework removes before the browser told it of its insertion', () => {

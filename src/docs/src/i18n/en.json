@@ -5853,8 +5853,8 @@
           "p4Li2": "an event gives the <code>CustomEvent</code> of the component, its value in <code>detail</code>; only the outputs of the models give the value itself;",
           "p4Li3": "the children go to the slots by their <code>slot</code> attribute, in Vue too: <code>v-slot</code> is for the components of Vue;",
           "p4Li4": "the element, with its methods, is the <code>nativeElement</code> of the directive in Angular, and the <code>$el</code> of the component in Vue;",
-          "p4Li5": "a component extending a native element (<code>extends</code>) has no wrapper, and a generic one is typed with <code>any</code>.",
-          "p4Li6": "the life of a component is the one it has in Xaendar: in <code>onInit</code> and in the first render every input already has its value, required ones included, also in a page written by a server."
+          "p4Li5": "a component extending a native element (<code>extends</code>) has no wrapper, and a generic one is typed with <code>any</code>;",
+          "p4Li6": "the life of a component is the one it has in Xaendar: in <code>onInit</code> and in the first render every input already has its value, required ones included, also in a page written by a server, and <code>onDestroy</code> runs when Angular or Vue removes it for good, once its exit animation is over, not when they move it or keep it aside. A tag written without its wrapper is only <a href=\"/en/components/lifecycle\">suspended</a> when the host removes it: a component meant for any framework releases its resources in <code>onDisconnect</code>."
         },
         "hostServer": {
           "title": "When the host renders on the server",

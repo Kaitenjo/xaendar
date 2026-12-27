@@ -6,7 +6,7 @@ import { computed, ref, useTemplateRef } from 'vue';
 const card = useTemplateRef<InstanceType<typeof UiCard>>('card');
 const name = ref('Ada');
 const email = ref<string | undefined>('ada@acme.com');
-const user = ref({ name: 'Ada', roles: ['admin'] });
+const user = ref<{ name: string, roles: string[] } | null>({ name: 'Ada', roles: ['admin'] });
 const team = ref('blue');
 const on = ref(true);
 const changes = ref(0);
@@ -24,8 +24,9 @@ const state = computed(() => JSON.stringify({ name: name.value, email: email.val
   <UiInput id="named" v-model:value="email" />
   <UiSwitch v-model="on" />
   <UiList :items="['a', 'b']" @item-picked="picked = $event.detail" />
-  <UiUser :user="user" :team="team" />
+  <UiUser v-if="user" :user="user" :team="team" />
   <pre>{{ state }}</pre>
   <button id="set" @click="name = 'Zoe'; email = 'zoe@acme.com'">Set</button>
+  <button id="remove" @click="user = null">Remove</button>
   <button id="close" @click="card!.$el.close('method')">Close</button>
 </template>

@@ -52,7 +52,7 @@ describe('createAngularDirective()', () => {
   it('writes the directive assigning the inputs, its events read from the element and left out of its outputs', () => {
     const { js } = createAngularDirective(CARD);
 
-    expect(js).toContain('import * as i0 from \'@angular/core\';\nimport \'#xaendar-elements/ui-card\';\nimport { start } from \'../lifecycle.js\';\nimport { outputOf } from \'./runtime.js\';\n');
+    expect(js).toContain('import * as i0 from \'@angular/core\';\nimport \'#xaendar-elements/ui-card\';\nimport { discard, start } from \'../lifecycle.js\';\nimport { outputOf } from \'./runtime.js\';\n');
     expect(js).toContain('  set heading(value) {\n    this.nativeElement.heading = value;\n  }');
     expect(js).toContain('  set closable(value) {\n    this.nativeElement.closable = value === \'\' || value;\n  }');
     expect(js).toContain('  set "aria-label"(value) {\n    this.nativeElement["aria-label"] = value;\n  }');
@@ -103,10 +103,14 @@ describe('createAngularDirective()', () => {
     const field = createAngularDirective(FIELD);
 
     expect(card.js).toContain('  ngOnInit() {\n    start(this.nativeElement);\n  }');
-    expect(card.dts).toContain('  ngOnInit(): void;');
+    expect(card.dts).toContain('  ngOnInit(): void;\n  ngOnDestroy(): void;');
     expect(field.js).not.toContain('ngOnInit');
     expect(field.js).toContain('    if (this._filled || !this._injector.get(i1.NgControl, null, { self: true, optional: true })) {\n      start(this.nativeElement);\n    } else {\n      Promise.resolve().then(() => start(this.nativeElement));\n    }');
     expect(field.dts).toContain('  ngAfterContentInit(): void;');
+  });
+
+  it('destroys the element Angular removes for good', () => {
+    expect(createAngularDirective(DIVIDER).js).toContain('  ngOnDestroy() {\n    discard(this.nativeElement);\n  }');
   });
 
   it('writes the directive of an element without inputs nor events', () => {

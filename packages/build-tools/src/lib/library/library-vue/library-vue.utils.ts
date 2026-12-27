@@ -7,14 +7,15 @@ import { toKey, writeDoc } from '../library-wrapper-code/library-wrapper-code.ut
  * The code the Vue components of the elements share.
  */
 export const VUE_RUNTIME: GeneratedModule = {
-  js: `import { camelize, defineComponent, getCurrentInstance, h, onMounted } from 'vue';
-import { start } from '../lifecycle.js';
+  js: `import { camelize, defineComponent, getCurrentInstance, h, onMounted, onUnmounted } from 'vue';
+import { discard, start } from '../lifecycle.js';
 
 /**
  * Makes the Vue component rendering an element: its props are assigned to the properties of the element, a model updates
  * the \`v-model\` binding it (\`v-model\` alone for the one of the forms), and its content is the one of the element, whose
  * slots take the children by their \`slot\` attribute. In a page written by a server the browser has the element before
- * Vue assigns its props: an attribute the server writes makes it wait until the component is mounted.
+ * Vue assigns its props: an attribute the server writes makes it wait until the component is mounted. The element is
+ * destroyed with the component.
  */
 export function wrapElement(name, tag, inputs, models, events, form) {
   const props = { ...inputs };
@@ -53,7 +54,10 @@ export function wrapElement(name, tag, inputs, models, events, form) {
       }
 
       const { proxy } = getCurrentInstance();
-      onMounted(() => start(proxy.$el));
+      let element;
+      onMounted(() => start(element = proxy.$el));
+      // Unmounted before it was mounted, in a Suspense given up, it has none
+      onUnmounted(() => element && discard(element));
       return () => {
         if (typeof customElements === 'undefined') {
           // The HTML of a server holds no property: Vue 3.4 would write each one as an attribute

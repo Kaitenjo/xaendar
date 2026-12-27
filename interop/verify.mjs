@@ -189,6 +189,9 @@ async function drive(root, field, checkMore) {
     Object.assign(state, { name: 'Zoe', email: 'zoe@acme.com' });
     await waitForState('The state after a change of the application', state);
     await waitFor('The inputs after a change of the application', readInputs, ['Hi Zoe', 'danger', true, 'Zoe', 'zoe@acme.com', false, ['a', 'b']]);
+    const user = find('ui-user');
+    find('#remove').click();
+    await waitFor('The element removed for good, destroyed', () => [user.isConnected, user.destroyed], [false, true]);
     await checkMore?.(find, waitFor);
   } finally {
     await browser.close();

@@ -18,7 +18,14 @@ export class UserComponent extends CustomElement {
   /** @internal */
   public startedWith = '';
 
+  /** @internal */
+  public destroyed = false;
+
   public onInit(): void {
     this.startedWith = `${this.user().name} of ${this.team()}`;
+  }
+
+  public onDestroy(): void {
+    this.destroyed = true;
   }
 }

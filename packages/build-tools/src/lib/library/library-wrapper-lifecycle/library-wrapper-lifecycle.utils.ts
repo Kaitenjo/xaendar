@@ -27,4 +27,14 @@ export function start(element) {
     }
   }
 }
+
+/**
+ * Destroys an element its framework removed for good, along with the components in its shadow root: a component taken
+ * out of the page by other code only waits to be inserted again. One still in the page, during an exit animation, is
+ * destroyed when it leaves it. The children of the tag are left to their own wrappers: the framework may show them again.
+ */
+export function discard(element) {
+  element[Symbol.for('xaendar.discard')]?.();
+  element.shadowRoot?.querySelectorAll('*').forEach(discard);
+}
 `;

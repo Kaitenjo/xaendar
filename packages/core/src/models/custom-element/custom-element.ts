@@ -245,6 +245,11 @@ export class CustomElement extends HTMLElement {
    */
   private declare _state: 'hydrating' | 'idle' | 'rendering' | 'rendered' | 'suspended' | 'destroyed';
   /**
+   * Whether who holds the element is done with it while it is still in the document, during an exit animation: its
+   * removal then destroys it (see `_DISCARD_KEY`). Written only then: no other element has the field.
+   */
+  private declare _discarded?: boolean;
+  /**
    * The root of the Web Component, where the content is rendered: the declarative shadow root of an element rendered on
    * the server, which `attachShadow` would empty, or a new one. `null` for a customized built-in element without a
    * template, which renders nothing: its content is the one its tag holds, which a shadow root would hide, and most of
@@ -404,15 +409,18 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
-   * Destroys the component while it is suspended, once who took it out of the document forgets it (see `_DISCARD_KEY`).
-   * The components inside it are suspended on their own: the caller destroys them too.
+   * Destroys the component, once who took it out of the document with the DOM APIs forgets it (see `_DISCARD_KEY`): at
+   * once while it is suspended, when it leaves the document while it is still there. The components inside it are
+   * suspended on their own: the caller calls it on them too.
    *
-   * @returns `true` when it was suspended, `false` when there was nothing to do.
+   * @returns `true` when it was suspended, `false` when it destroyed nothing yet.
    */
   public [_DISCARD_KEY](): boolean {
     const suspended = this._state === 'suspended';
     if (suspended) {
       this._destroy();
+    } else if (this._state === 'rendered') {
+      this._discarded = true;
     }
 
     return suspended;
@@ -520,10 +528,10 @@ export class CustomElement extends HTMLElement {
    * Called by the browser engine each time the element is removed from the DOM.
    *
    * Removed by the code of the application with the DOM APIs, a rendered element is suspended (see {@link _suspend}),
-   * and resumes when it is inserted again. Removed by the framework (see `_removeNode`), or while it renders, it is
-   * destroyed: invokes `onDestroy`, if declared, then invokes `context.clear()` to dispose the effects created via
-   * {@link effect} and all the other active signal subscriptions and detach event listeners, and finally stops the query
-   * signals.
+   * and resumes when it is inserted again. Removed by the framework (see `_removeNode`), while it renders, or once who
+   * holds it is done with it (see `_DISCARD_KEY`), it is destroyed: invokes `onDestroy`, if declared, then invokes
+   * `context.clear()` to dispose the effects created via {@link effect} and all the other active signal subscriptions
+   * and detach event listeners, and finally stops the query signals.
    *
    * The nodes of the template are not removed: a destroyed component's shadow root goes with it. When code outside
    * Xaendar inserts it again, it renders again, emptying its shadow root first (see {@link connectedCallback}).
@@ -566,8 +574,11 @@ export class CustomElement extends HTMLElement {
         break;
 
       case 'rendered':
-        // Removed by the code of the application, with the DOM APIs: it may be inserted again, as a library moving it does
-        if (!isFrameworkRemoval()) {
+        if (this._discarded) {
+          // Inserted again, it renders again: who takes it then may move it
+          this._discarded = false;
+        } else if (!isFrameworkRemoval()) {
+          // Removed by the code of the application, with the DOM APIs: it may be inserted again, as a library moving it does
           this._suspend();
           return;
         }

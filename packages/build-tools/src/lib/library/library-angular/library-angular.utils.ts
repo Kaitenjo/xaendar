@@ -53,7 +53,8 @@ export declare function onChange<Value>(element: HTMLElement, name: string, call
  * the element wait for its first render until the directive starts it, with its inputs written. A form gives its value
  * later than an input, and `ngModel` later still, in a microtask after the `null` it writes first: an element with a
  * model of the forms starts once their directives are ready, or after that microtask when one of them has given it no
- * value yet.
+ * value yet. Angular tells the directive when the element is gone for good, which the element alone cannot tell from
+ * being moved: it is destroyed then.
  *
  * N.B. Deliberate: the directive is written in the format Angular publishes its libraries in (the partial declarations
  * of `ɵɵngDeclareDirective`), which the compiler of every later version links, so that the build of a library needs
@@ -80,7 +81,7 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty }: Ele
     'import * as i0 from \'@angular/core\';',
     ...(form ? ['import * as i1 from \'@angular/forms\';'] : []),
     `import '#xaendar-elements/${selector}';`,
-    'import { start } from \'../lifecycle.js\';',
+    'import { discard, start } from \'../lifecycle.js\';',
     ...(runtime.length ? [`import { ${runtime.join(', ')} } from './runtime.js';`] : []),
     '',
     `export class ${name} {`,
@@ -125,6 +126,8 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty }: Ele
   } else {
     lines.push('', '  ngOnInit() {', '    start(this.nativeElement);', '  }');
   }
+
+  lines.push('', '  ngOnDestroy() {', '    discard(this.nativeElement);', '  }');
 
   const metadata = [
     'minVersion: "14.0.0"',
@@ -186,7 +189,7 @@ function writeDeclarations({ selector, className, module, type, name, doc, input
     }
   }
 
-  lines.push(`  ${form ? 'ngAfterContentInit' : 'ngOnInit'}(): void;`);
+  lines.push(`  ${form ? 'ngAfterContentInit' : 'ngOnInit'}(): void;`, '  ngOnDestroy(): void;');
 
   const inputMap = inputs.map(input => `${JSON.stringify(input.name)}: { "alias": ${JSON.stringify(input.name)}; "required": ${input.required && input !== form}; };`).join(' ');
   const outputMap = [...models.map(model => toModelChangeEvent(model.name)), ...events.map(event => event.name)].map(output => `${JSON.stringify(output)}: ${JSON.stringify(output)};`).join(' ');

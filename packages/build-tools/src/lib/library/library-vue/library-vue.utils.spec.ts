@@ -76,7 +76,11 @@ describe('createVueComponent()', () => {
 
   it('makes the element of a page written by a server wait until the component is mounted', () => {
     expect(VUE_RUNTIME.js).toContain('return h(tag, { \'data-xd-wrapped\': \'\' }, slots.default?.());');
-    expect(VUE_RUNTIME.js).toContain('onMounted(() => start(proxy.$el));');
+    expect(VUE_RUNTIME.js).toContain('onMounted(() => start(element = proxy.$el));');
+  });
+
+  it('destroys the element with the component', () => {
+    expect(VUE_RUNTIME.js).toContain('onUnmounted(() => element && discard(element));');
   });
 
   it.each([CARD, FIELD, DIVIDER])('writes modules without syntax errors for $selector', async wrapper => {

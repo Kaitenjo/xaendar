@@ -18,9 +18,12 @@ import { UiCard, UiInput, UiList, UiSwitch, UiUser } from '@acme/ui/angular';
     <ui-input id="control" [formControl]="control" />
     <ui-switch [(ngModel)]="on" />
     <ui-list [items]="['a', 'b']" (itemPicked)="picked.set($event.detail)" />
-    <ui-user [user]="user()" [team]="team()" />
+    @if (user(); as user) {
+      <ui-user [user]="user" [team]="team()" />
+    }
     <pre>{{ state() }}</pre>
     <button id="set" (click)="name.set('Zoe'); email.set('zoe@acme.com')">Set</button>
+    <button id="remove" (click)="user.set(null)">Remove</button>
     <button id="reset" (click)="control.reset(); control.disable()">Reset</button>
     <button id="close" (click)="card().nativeElement.close('method')">Close</button>`
 })
@@ -28,7 +31,7 @@ export class AppComponent {
   protected readonly card = viewChild.required(UiCard);
   protected readonly name = signal('Ada');
   protected readonly email = signal('ada@acme.com');
-  protected readonly user = signal({ name: 'Ada', roles: ['admin'] });
+  protected readonly user = signal<{ name: string, roles: string[] } | null>({ name: 'Ada', roles: ['admin'] });
   protected readonly team = signal('blue');
   protected readonly on = signal(true);
   protected readonly changes = signal(0);
