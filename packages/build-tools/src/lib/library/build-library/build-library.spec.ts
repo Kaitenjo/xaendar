@@ -62,7 +62,8 @@ vi.mock('../library-element-types/library-element-types.utils', () => ({
 }));
 
 vi.mock('../library-form-fields/library-form-fields.utils', () => ({
-  collectFormFields: vi.fn(() => new Set(['ui-field']))
+  collectFormFields: vi.fn(() => new Set(['ui-field'])),
+  collectNullInputs: vi.fn(() => new Set(['ui-field.value']))
 }));
 
 vi.mock('../library-package/library-package.utils', () => ({
@@ -89,7 +90,7 @@ import { createExternalMatcher, createLibraryBuildConfig } from '../library-buil
 import { createCustomElementsManifest } from '../library-custom-elements/library-custom-elements.utils';
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
-import { collectFormFields } from '../library-form-fields/library-form-fields.utils';
+import { collectFormFields, collectNullInputs } from '../library-form-fields/library-form-fields.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 import { addTokensToElements, addTokensToPackageJson, readLibraryTokens } from '../library-tokens/library-tokens.utils';
 import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers } from '../library-wrappers/library-wrappers.utils';
@@ -323,8 +324,9 @@ describe('buildLibrary()', () => {
     vi.mocked(collectElementWrappers).mockReturnValueOnce([]);
 
     await buildLibrary({ ...options, wrappers: ['vue'] });
-    expect(collectElementWrappers).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, manifest, new Set(['ui-field']));
+    expect(collectElementWrappers).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, manifest, new Set(['ui-field']), new Set(['ui-field.value']));
     expect(collectFormFields).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, PROGRAM);
+    expect(collectNullInputs).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, PROGRAM);
     expect(writeLibraryWrappers).toHaveBeenCalledExactlyOnceWith(OUT_DIR, [], ['vue']);
     expect(addWrappersToPackageJson).toHaveBeenCalledExactlyOnceWith(vi.mocked(createLibraryPackageJson).mock.results.at(-1)!.value, [], ['vue']);
     // They load the signals

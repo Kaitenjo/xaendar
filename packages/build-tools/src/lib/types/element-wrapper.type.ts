@@ -44,10 +44,10 @@ export type ElementWrapper = {
    */
   readonly form?: ElementWrapperInput;
   /**
-   * The code of the value a form resetting its control writes in place of `null`: the initial value of the model, when
-   * it is a literal and its type has no `null`.
+   * Whether a form clearing the element writes the initial value of the model in place of `null`: its type takes no
+   * `null`. Absent when it takes it, and for a required model, which has no initial value.
    */
-  readonly formEmpty?: string;
+  readonly formInitial?: boolean;
   /**
    * The attributes the browser reads on a field of a form (see `collectFormFields`) that are no input of the element,
    * `disabled`, `name` and `form`: the wrapper gives them to the element. Absent when it is no such field.

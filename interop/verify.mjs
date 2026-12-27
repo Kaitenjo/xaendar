@@ -219,10 +219,10 @@ async function verifyAngular() {
   checkServerHtml(await readFile(join(root, 'index.html'), 'utf-8'));
   await drive(root, 'form', async (find, waitFor) => {
     assertEqual('The attribute of a field not disabled', find('#saving').getAttribute('disabled'), null);
-    assertEqual('The value of the form control', find('#control').value(), 'control');
+    assertEqual('The values of the form controls', [find('#control').value(), find('#rating').value()], ['control', 3]);
     find('#reset').click();
     await waitFor('The form control reset and disabled', () => [find('#control').value(), find('#control').disabled()], ['', true]);
-    await waitFor('The fields disabled by their attribute', () => [find('#rating').value(), find('#rating').getAttribute('disabled'), find('#saving').getAttribute('disabled')], [3, '', '']);
+    await waitFor('The fields disabled by their attribute, the one reset with its initial value', () => [find('#rating').value(), find('#rating').getAttribute('disabled'), find('#saving').getAttribute('disabled')], [0, '', '']);
     assertEqual('The field not touched yet', find('#form').classList.contains('ng-touched'), false);
     find('#form').dispatchEvent(new (find('#form').ownerDocument.defaultView.FocusEvent)('focusout'));
     await waitFor('The field touched', () => find('#form').classList.contains('ng-touched'), true);

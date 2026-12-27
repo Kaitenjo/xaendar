@@ -40,7 +40,7 @@ const FIELD: ElementWrapper = {
   inputs: [VALUE, { name: 'disabled', doc: '', required: false, boolean: true }],
   events: [],
   form: VALUE,
-  formEmpty: '\'\''
+  formInitial: true
 };
 
 /**
@@ -99,7 +99,8 @@ describe('createAngularDirective()', () => {
     // One listener, calling the callback of the last control the field was given
     expect(js).toContain('    });\n    this.nativeElement.addEventListener(\'focusout\', () => this._touched?.());\n  }');
     expect(js).toContain('  registerOnTouched(callback) {\n    this._touched = callback;\n  }');
-    expect(js).toContain('  writeValue(value) {\n    this._filled ||= value != null;\n    this.nativeElement.value = value ?? \'\';\n  }');
+    expect(js).toContain('  writeValue(value) {\n    this._filled ||= value != null;\n    // An element whose class is not loaded yet starts with that value by itself\n    if (value != null || \'value\' in this.nativeElement) {\n      this.nativeElement.value = value ?? this._initial;\n    }\n  }');
+    expect(js).toContain('  _initial = this.nativeElement.value?.();\n  valueChange =');
     expect(js).toContain('  setDisabledState(disabled) {');
     expect(js).toContain('outputs: { valueChange: "valueChange" }, host: { attributes: { "data-xd-wrapped": "" } }, providers: [{ provide: i1.NG_VALUE_ACCESSOR, useExisting: i0.forwardRef(() => UiField), multi: true }]');
     expect(dts).toContain('export declare class UiField implements i1.ControlValueAccessor {');
@@ -108,11 +109,12 @@ describe('createAngularDirective()', () => {
     expect(dts).toContain('  setDisabledState(disabled: boolean): void;');
   });
 
-  it('writes the value of a form as it is without an initial value to write in place of null, and no state of a field that cannot be disabled', () => {
-    const wrapper: ElementWrapper = { ...FIELD, inputs: [VALUE, { ...VALUE, name: 'open', change: 'openChange' }], formEmpty: undefined };
+  it('writes the value of a form as it is when its type takes null, and no state of a field that cannot be disabled', () => {
+    const wrapper: ElementWrapper = { ...FIELD, inputs: [VALUE, { ...VALUE, name: 'open', change: 'openChange' }], formInitial: undefined };
     const { js, dts } = createAngularDirective(wrapper);
 
-    expect(js).toContain('    this.nativeElement.value = value;\n');
+    expect(js).toContain('  writeValue(value) {\n    this._filled ||= value != null;\n    this.nativeElement.value = value;\n  }');
+    expect(js).not.toContain('_initial');
     expect(js).toContain('      },\n      openChange: value => this.openChange.emit(value)\n    });');
     expect(js).not.toContain('setDisabledState');
     expect(dts).not.toContain('setDisabledState');

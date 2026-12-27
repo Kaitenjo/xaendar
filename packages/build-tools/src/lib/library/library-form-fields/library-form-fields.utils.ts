@@ -1,14 +1,24 @@
 import { getWebComponentDeclarations, readHostDirectives } from '@xaendar/compiler';
-import { type ClassLikeDeclaration, type Expression, isClassLike, isPropertyDeclaration, type Program, type Symbol, SyntaxKind, type TypeChecker } from 'typescript';
+import { type ClassLikeDeclaration, type Expression, isClassLike, isPropertyDeclaration, type Program, type Symbol, SyntaxKind, type TypeChecker, TypeFlags } from 'typescript';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryElement } from '../../types/library-element.type';
-import { toElementSource } from '../library-custom-elements/library-custom-elements.utils';
+import { findAccessor, findValueType, toElementSource } from '../library-custom-elements/library-custom-elements.utils';
 
 /**
  * The callbacks the browser calls on a form-associated element: a host directive declaring one makes its component
  * such an element, as `@WebComponent` does when it defines the class.
  */
 const FORM_CALLBACKS: readonly string[] = ['formAssociatedCallback', 'formDisabledCallback', 'formResetCallback', 'formStateRestoreCallback'];
+
+/**
+ * The inputs holding the value of an element for a form of a framework, when they are models: the first one it has.
+ */
+export const FORM_MODELS: readonly string[] = ['value', 'checked'];
+
+/**
+ * The types that take the `null` a form writes to clear a field, alone or in a union.
+ */
+const NULL_TYPES = TypeFlags.Null | TypeFlags.Any | TypeFlags.Unknown;
 
 /**
  * Finds the elements of a library the browser takes for fields of a form, which it disables, names and gives to a form
@@ -32,6 +42,35 @@ export function collectFormFields(analysis: LibraryAnalysis, elements: readonly 
   }
 
   return fields;
+}
+
+/**
+ * Finds the inputs a form may bind (see {@link FORM_MODELS}) whose type takes the `null` it clears them with. The types
+ * tell, not their text in the Custom Elements Manifest, where the name of an alias may hide a `null`.
+ *
+ * @param analysis - What the build reads of the sources of the library.
+ * @param elements - The elements of the library.
+ * @param program - The program of the library.
+ * @returns The inputs, each one as the tag of its element and its name: `ui-rating.value`.
+ */
+export function collectNullInputs(analysis: LibraryAnalysis, elements: readonly LibraryElement[], program: Program): ReadonlySet<string> {
+  const checker = program.getTypeChecker();
+  const inputs = new Set<string>();
+  for (let i = 0; i < elements.length; i++) {
+    const { selector, module, className } = elements[i];
+    const source = toElementSource(analysis.entries[module], className, analysis.base, program);
+    for (const [key, { name: property, declaration, exposed }] of analysis.declarations.get(`${module}#${className}`)!.properties) {
+      // The element holds an input of a host directive under the name it is exposed with
+      const name = exposed ? key : property;
+      const accessor = FORM_MODELS.includes(name) && findAccessor(property, declaration, source);
+      const type = accessor && findValueType(checker.getTypeOfSymbol(accessor), checker, 'InputSignal', 'ModelSignal');
+      if (type && (type.isUnion() ? type.types : [type]).some(({ flags }) => flags & NULL_TYPES)) {
+        inputs.add(`${selector}.${name}`);
+      }
+    }
+  }
+
+  return inputs;
 }
 
 /**

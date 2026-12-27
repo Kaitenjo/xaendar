@@ -1,19 +1,27 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import type { Program } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { LibraryAnalysis } from '../../types/library-analysis.type';
+import type { LibraryElement } from '../../types/library-element.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { collectLibraryElements } from '../library-element-types/library-element-types.utils';
-import { collectFormFields } from './library-form-fields.utils';
+import { collectFormFields, collectNullInputs } from './library-form-fields.utils';
 
 // Each case checks the types of a project of its own, slow on a loaded machine
 vi.setConfig({ testTimeout: 60000 });
 
 /**
- * Temporary directory holding the fixture library.
+ * Temporary directory holding the fixture libraries, a folder for each case.
  */
 let root: string;
+
+/**
+ * Incrementing id giving each case a library of its own.
+ */
+let counter = 0;
 
 beforeAll(() => {
   root = toPosixPath(realpathSync.native(mkdtempSync(join(tmpdir(), 'xaendar-form-fields-'))));
@@ -33,19 +41,38 @@ function toFiles(classes: Record<string, string>): Record<string, string> {
   return {
     'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', target: 'esnext', strict: true }, include: ['src/**/*.ts'] }),
     'node_modules/@xaendar/core/package.json': '{ "name": "@xaendar/core", "types": "index.d.ts" }',
-    'node_modules/@xaendar/core/index.d.ts': 'export declare class CustomElement { onInit?(): void; }\nexport declare class CustomDirective { onInit?(): void; }\nexport declare const WebComponent: any;\n',
+    'node_modules/@xaendar/core/index.d.ts': 'export declare class CustomElement { onInit?(): void; }\nexport declare class CustomDirective { onInit?(): void; }\nexport declare const WebComponent: any;\nexport declare const Directive: any;\nexport declare const Model: any;\nexport declare const Property: any;\nexport type InputSignal<Value> = { (): Value };\nexport type ModelSignal<Value> = InputSignal<Value> & { set(value: Value): void };\n',
     'node_modules/@xaendar/forms/package.json': '{ "name": "@xaendar/forms", "types": "index.d.ts" }',
     'node_modules/@xaendar/forms/index.d.ts': 'import { CustomDirective } from \'@xaendar/core\';\nexport declare class FormAssociatedDirective extends CustomDirective { formDisabledCallback(disabled: boolean): void; }\nexport declare class OtherDirective extends CustomDirective {}\n',
     'src/element.html': '<p></p>',
     'src/public-api.ts': Object.keys(classes).map(selector => `export * from './${selector}';`).join('\n'),
     'src/base.ts': 'import { CustomElement } from \'@xaendar/core\';\nexport class StaticBase extends CustomElement { static formAssociated = true; }\nexport const mixin = (Base: any): any => Base;\n',
-    ...Object.fromEntries(Object.entries(classes).map(([selector, text], index) => [`src/${selector}.ts`, `import { CustomElement, WebComponent } from '@xaendar/core';\nimport { FormAssociatedDirective, OtherDirective } from '@xaendar/forms';\nimport { mixin, StaticBase } from './base';\n${text.replace('Element', `Element${index}`)}\n`]))
+    ...Object.fromEntries(Object.entries(classes).map(([selector, text], index) => [`src/${selector}.ts`, `import { CustomDirective, CustomElement, Directive, InputSignal, Model, ModelSignal, Property, WebComponent } from '@xaendar/core';\nimport { FormAssociatedDirective, OtherDirective } from '@xaendar/forms';\nimport { mixin, StaticBase } from './base';\n${text.replace('Element', `Element${index}`)}\n`]))
   };
+}
+
+/**
+ * Reads a library whose elements are the given classes (see {@link toFiles}).
+ *
+ * @param classes - The class of each element.
+ * @returns What the functions under test read of it.
+ */
+async function readLibrary(classes: Record<string, string>): Promise<[LibraryAnalysis, readonly LibraryElement[], Program]> {
+  const folder = `${root}/${counter++}`;
+  for (const [path, content] of Object.entries(toFiles(classes))) {
+    mkdirSync(dirname(`${folder}/${path}`), { recursive: true });
+    writeFileSync(`${folder}/${path}`, content);
+  }
+
+  const library = { name: '@acme/ui', root: folder, entry: `${folder}/src/public-api.ts`, ssr: false, customElements: [] };
+  const program = createLibraryProgram(library, `${folder}/dist`);
+  const analysis = await analyzeLibrary(library, program);
+  return [analysis, collectLibraryElements(analysis)!, program];
 }
 
 describe('collectFormFields()', () => {
   it('finds the elements a host directive, a static field or an ancestor makes fields of a form', async () => {
-    const files = toFiles({
+    const library = await readLibrary({
       'ui-class': '@WebComponent({ selector: \'ui-class\', templateUrl: \'./element.html\', hostDirectives: [OtherDirective, FormAssociatedDirective] }) export class Element extends CustomElement {}',
       'ui-object': '@WebComponent({ selector: \'ui-object\', templateUrl: \'./element.html\', hostDirectives: ([{ directive: FormAssociatedDirective, events: [] }] as const) }) export class Element extends CustomElement {}',
       'ui-static': '@WebComponent({ selector: \'ui-static\', templateUrl: \'./element.html\' }) export class Element extends CustomElement { static formAssociated = true; }',
@@ -56,15 +83,40 @@ describe('collectFormFields()', () => {
       'ui-mixin': '@WebComponent({ selector: \'ui-mixin\', templateUrl: \'./element.html\' }) export class Element extends mixin(CustomElement) {}',
       'ui-plain': 'const sealed = (klass: unknown, context: unknown) => undefined;\nconst named = () => sealed;\n@sealed @named() @WebComponent({ selector: \'ui-plain\', templateUrl: \'./element.html\' }) export class Element extends CustomElement {}'
     });
-    for (const [path, content] of Object.entries(files)) {
-      mkdirSync(dirname(`${root}/${path}`), { recursive: true });
-      writeFileSync(`${root}/${path}`, content);
-    }
+    expect(Array.from(collectFormFields(...library)).sort()).toEqual(['ui-class', 'ui-decorated-parent', 'ui-getter', 'ui-object', 'ui-static', 'ui-static-parent']);
+  });
+});
 
-    const library = { name: '@acme/ui', root, entry: `${root}/src/public-api.ts`, ssr: false, customElements: [] };
-    const program = createLibraryProgram(library, `${root}/dist`);
-    const analysis = await analyzeLibrary(library, program);
+describe('collectNullInputs()', () => {
+  /**
+   * Writes the class of an element with a model `value`.
+   *
+   * @param type - The type of the model.
+   * @returns The class.
+   */
+  const withValue = (type: string) => `type Tone = 'a' | 'b';\ntype Choice = Tone | null;\n@WebComponent({ selector: 'ui-field', templateUrl: './element.html' }) export class Element extends CustomElement { @Model() accessor value!: ModelSignal<${type}>; }`;
 
-    expect(Array.from(collectFormFields(analysis, collectLibraryElements(analysis)!, program)).sort()).toEqual(['ui-class', 'ui-decorated-parent', 'ui-getter', 'ui-object', 'ui-static', 'ui-static-parent']);
+  it.each([
+    ['string | null', true],
+    ['Choice', true],
+    ['Choice | undefined', true],
+    ['number | Choice', true],
+    ['null', true],
+    ['any', true],
+    ['unknown', true],
+    ['Tone', false],
+    ['string | undefined', false],
+    ['Map<string, string | null | undefined>', false]
+  ])('tells whether a model of type %s takes null', async (type, takesNull) => {
+    expect(Array.from(collectNullInputs(...await readLibrary({ 'ui-field': withValue(type) })))).toEqual(takesNull ? ['ui-field.value'] : []);
+  });
+
+  it('reads the inputs a form may bind only, the one of a host directive by the name it is exposed with', async () => {
+    const library = await readLibrary({
+      'ui-exposed': '@Directive({ selector: \'uiField\' }) export class Field extends CustomDirective { @Model() accessor text!: ModelSignal<Date | null>; @Model() accessor value!: ModelSignal<string | null>; }\n@WebComponent({ selector: \'ui-exposed\', templateUrl: \'./element.html\', hostDirectives: [{ directive: Field, properties: [{ name: \'text\', alias: \'checked\' }, { name: \'value\', alias: \'other\' }] }] }) export class Element extends CustomElement {}',
+      'ui-inputs': '@WebComponent({ selector: \'ui-inputs\', templateUrl: \'./element.html\' }) export class Element extends CustomElement { @Property() accessor label!: InputSignal<string | null>; @Property() accessor value: any; @Model() accessor checked!: ModelSignal<boolean>; }'
+    });
+
+    expect(Array.from(collectNullInputs(...library))).toEqual(['ui-exposed.checked']);
   });
 });

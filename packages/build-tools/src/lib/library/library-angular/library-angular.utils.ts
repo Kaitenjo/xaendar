@@ -69,9 +69,10 @@ const FORM_ATTRIBUTES: Readonly<Record<FormAttribute, { readonly type: string, r
 /**
  * Writes the Angular directive of an element, matching its tag: its inputs assign the properties of the element, a
  * model is an input and an output, so that a template binds both with `[(value)]`, and the model `value`, or `checked`,
- * is the value of the element for the forms of Angular (`ngModel`, `formControl`), which also disable it. A field of a
- * form without an input `disabled`, `name` or `form` takes them as inputs writing its attributes. The children of the
- * tag stay the ones of the element, in its slots.
+ * is the value of the element for the forms of Angular (`ngModel`, `formControl`), which also disable it and, when they
+ * clear it (`null`), give it back the value it started with, unless its type has a `null`. A field of a form without
+ * an input `disabled`, `name` or `form` takes them as inputs writing its attributes. The children of the tag stay the
+ * ones of the element, in its slots.
  *
  * Angular inserts an element before it writes its inputs: an attribute of the directive, set before the insertion, makes
  * the element wait for its first render until the directive starts it, with its inputs written. A form gives its value
@@ -98,7 +99,7 @@ export function createAngularDirective(wrapper: ElementWrapper): GeneratedModule
  * @param wrapper - The element.
  * @returns The JavaScript.
  */
-function writeDirective({ selector, name, inputs, events, form, formEmpty, formAttributes = [] }: ElementWrapper): string {
+function writeDirective({ selector, name, inputs, events, form, formInitial, formAttributes = [] }: ElementWrapper): string {
   const models = inputs.filter(({ change }) => change !== undefined);
   const runtime = [...(models.length ? ['onChanges'] : []), ...(events.length ? ['outputOf'] : []), ...(formAttributes.length ? ['setAttribute'] : [])];
   const inputNames = [...inputs.map(input => input.name), ...formAttributes];
@@ -111,7 +112,8 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty, formA
     '',
     `export class ${name} {`,
     '  nativeElement = i0.inject(i0.ElementRef).nativeElement;',
-    ...(form ? ['  _injector = i0.inject(i0.Injector);'] : [])
+    ...(form ? ['  _injector = i0.inject(i0.Injector);'] : []),
+    ...(form && formInitial ? ['  // The value its model starts with, read before anything writes it', `  _initial = this.nativeElement.${form.name}?.();`] : [])
   ];
   for (const model of models) {
     lines.push(`  ${toKey(toModelChangeEvent(model.name))} = new i0.EventEmitter();`);
@@ -148,12 +150,18 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty, formA
   // Angular has added the listeners of the template: the component adds its own as it starts
   const listen = models.length ? ['    delete this.nativeElement.addEventListener;'] : [];
   if (form) {
+    const write = formInitial
+      ? [
+        '    // An element whose class is not loaded yet starts with that value by itself',
+        `    if (value != null || '${form.name}' in this.nativeElement) {`, `      this.nativeElement.${form.name} = value ?? this._initial;`, '    }'
+      ]
+      : [`    this.nativeElement.${form.name} = value;`];
     lines.push(
       '', '  ngAfterContentInit() {', ...listen,
       '    // Read now: a directive of the forms needs this one to be created',
       '    if (this._filled || !this._injector.get(i1.NgControl, null, { self: true, optional: true })) {', '      start(this.nativeElement);',
       '    } else {', '      Promise.resolve().then(() => start(this.nativeElement));', '    }', '  }',
-      '', '  writeValue(value) {', '    this._filled ||= value != null;', `    this.nativeElement.${form.name} = ${formEmpty === undefined ? 'value' : `value ?? ${formEmpty}`};`, '  }',
+      '', '  writeValue(value) {', '    this._filled ||= value != null;', ...write, '  }',
       '', '  registerOnChange(callback) {', '    this._changed = callback;', '  }',
       '', '  registerOnTouched(callback) {', '    this._touched = callback;', '  }'
     );

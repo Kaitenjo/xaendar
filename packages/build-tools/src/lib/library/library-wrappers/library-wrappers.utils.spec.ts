@@ -12,7 +12,7 @@ import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers 
 
 /**
  * What a case declares of an element: its inputs, `required` or not, its models and its events by the name of the
- * metadata, and its description in the Custom Elements Manifest.
+ * metadata, its description in the Custom Elements Manifest and the inputs taking `null`.
  */
 type Fixture = {
   readonly selector: string;
@@ -20,6 +20,7 @@ type Fixture = {
   readonly events?: readonly string[];
   readonly declaration?: Partial<CustomElementsManifestDeclaration>;
   readonly formField?: boolean;
+  readonly nullInputs?: readonly string[];
 };
 
 /**
@@ -42,7 +43,7 @@ function collect(...fixtures: readonly Fixture[]): ElementWrapper[] {
     declarations: [{ kind: 'class' as const, customElement: true as const, tagName: selector, name: 'Card', ...declaration }],
     exports: []
   }));
-  return collectElementWrappers(analysis, elements, { schemaVersion: '2.1.0', modules }, new Set(fixtures.filter(({ formField }) => formField).map(({ selector }) => selector)));
+  return collectElementWrappers(analysis, elements, { schemaVersion: '2.1.0', modules }, new Set(fixtures.filter(({ formField }) => formField).map(({ selector }) => selector)), new Set(fixtures.flatMap(({ selector, nullInputs = [] }) => nullInputs.map(name => `${selector}.${name}`))));
 }
 
 describe('collectElementWrappers()', () => {
@@ -93,23 +94,22 @@ describe('collectElementWrappers()', () => {
   });
 
   it.each([
-    ['value', { value: '\'\'' , type: 'string' }, 'value', '\'\''],
-    ['checked', { value: 'false', type: 'boolean' }, 'checked', 'false'],
-    ['value', { value: 'null', type: 'string | null' }, 'value', undefined],
-    ['value', { value: '\'\'', type: 'string | null' }, 'value', undefined],
-    ['value', { value: '0' }, 'value', '0'],
-    ['value', { value: 'createDate()', type: 'Date' }, 'value', undefined],
-    ['value', {}, 'value', undefined],
-    ['open', { value: 'false', type: 'boolean' }, undefined, undefined]
-  ])('finds the model "%s" %o a form binds, with the literal to write in place of null', (name, { value, type }: { value?: string, type?: string }, form, formEmpty) => {
+    ['value', {}, 'value', true],
+    ['checked', {}, 'checked', true],
+    ['value', { nullInputs: ['value'] }, 'value', undefined],
+    ['value', { nullInputs: ['checked'] }, 'value', true],
+    ['value', { required: true }, 'value', undefined],
+    ['open', {}, undefined, undefined]
+  ])('finds the model "%s" %o a form binds, telling whether its initial value replaces null', (name, { required = false, nullInputs }: { required?: boolean, nullInputs?: string[] }, form, formInitial) => {
     const [field] = collect({
       selector: 'ui-field',
-      inputs: { [name]: false },
+      inputs: { [name]: required },
       events: [`${name}Change`],
-      declaration: { members: [{ kind: 'field', name, ...(type && { type: { text: type } }), ...(value && { default: value }) }] }
+      declaration: { members: [{ kind: 'field', name }] },
+      nullInputs
     });
 
-    expect([field.form?.name, field.formEmpty]).toEqual([form, formEmpty]);
+    expect([field.form?.name, field.formInitial]).toEqual([form, formInitial]);
   });
 
   it('takes the model value before checked, and never an input that is not a model', () => {

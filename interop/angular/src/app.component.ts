@@ -32,7 +32,7 @@ import { UiCard, UiGroup, UiInput, UiList, UiOption, UiRating, UiSwitch, UiUser 
     <pre>{{ state() }}</pre>
     <button id="set" (click)="name.set('Zoe'); email.set('zoe@acme.com')">Set</button>
     <button id="remove" (click)="user.set(null)">Remove</button>
-    <button id="reset" (click)="control.reset(); control.disable(); rating.disable(); saving.set(true)">Reset</button>
+    <button id="reset" (click)="control.reset(); control.disable(); rating.reset(); rating.disable(); saving.set(true)">Reset</button>
     <button id="close" (click)="card().nativeElement.close('method')">Close</button>`
 })
 export class AppComponent {

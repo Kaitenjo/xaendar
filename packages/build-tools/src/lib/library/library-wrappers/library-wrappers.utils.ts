@@ -14,6 +14,7 @@ import type { LibraryPackageJson } from '../../types/library-package-json.type';
 import type { LibraryWrapper } from '../../types/library-wrapper.type';
 import { ANGULAR_RUNTIME, createAngularDirective } from '../library-angular/library-angular.utils';
 import { VUE_DECLARATIONS } from '../library-element-types/library-element-types.utils';
+import { FORM_MODELS } from '../library-form-fields/library-form-fields.utils';
 import { createVueComponent, VUE_RUNTIME } from '../library-vue/library-vue.utils';
 import { toDocText } from '../library-wrapper-code/library-wrapper-code.utils';
 import { LIFECYCLE_MODULE } from '../library-wrapper-lifecycle/library-wrapper-lifecycle.utils';
@@ -66,12 +67,6 @@ export type EventOf<Element, Name extends string> = Name extends keyof ElementEv
 `;
 
 /**
- * A literal a wrapper may write as code: a string without escapes, a number, a boolean, an empty array or object. The
- * default of a JSDoc (`@default`) may be any text.
- */
-const LITERAL = /^(?:'[^'\\\n]*'|"[^"\\\n]*"|-?\d+(?:\.\d+)?|true|false|\[\]|\{\})$/;
-
-/**
  * The attributes a field of a form is disabled, named and given to a form by.
  */
 const FORM_ATTRIBUTES: readonly FormAttribute[] = ['disabled', 'name', 'form'];
@@ -84,9 +79,10 @@ const FORM_ATTRIBUTES: readonly FormAttribute[] = ['disabled', 'name', 'form'];
  * @param elements - The elements of the library.
  * @param manifest - Its Custom Elements Manifest.
  * @param formFields - The tags of the elements the browser takes for fields of a form (see `collectFormFields`).
+ * @param nullInputs - The inputs taking the `null` of a form (see `collectNullInputs`).
  * @returns The wrappers, in the order of the elements.
  */
-export function collectElementWrappers(analysis: LibraryAnalysis, elements: readonly LibraryElement[], manifest: CustomElementsManifest, formFields: ReadonlySet<string>): ElementWrapper[] {
+export function collectElementWrappers(analysis: LibraryAnalysis, elements: readonly LibraryElement[], manifest: CustomElementsManifest, formFields: ReadonlySet<string>, nullInputs: ReadonlySet<string>): ElementWrapper[] {
   const declarations = new Map(manifest.modules.flatMap(module => module.declarations).map(declaration => [declaration.tagName, declaration]));
   const names = new Set<string>();
   return elements.map(({ selector, module, className, local, type }) => {
@@ -119,7 +115,7 @@ export function collectElementWrappers(analysis: LibraryAnalysis, elements: read
       doc: toDocText(declaration),
       inputs,
       events: (declaration.events ?? []).filter(({ name }) => !changes.has(name)).map(event => ({ name: event.name, doc: toDocText(event) })),
-      ...readForm(inputs, fields),
+      ...readForm(selector, inputs, nullInputs),
       ...(formFields.has(selector) && { formAttributes: FORM_ATTRIBUTES.filter(attribute => !inputs.some(input => input.name === attribute)) })
     };
   });
@@ -139,19 +135,14 @@ function isBoolean({ type }: CustomElementsManifestField): boolean {
 /**
  * Finds the model of an element a form binds: `value`, else `checked`.
  *
- * @param inputs - The inputs of the element.
- * @param fields - The inputs, in the Custom Elements Manifest.
- * @returns The model and the value a form resetting it writes, nothing when the element has none.
+ * @param selector - The tag of the element.
+ * @param inputs - Its inputs.
+ * @param nullInputs - The inputs taking the `null` of a form.
+ * @returns The model and whether a form clearing it writes its initial value, nothing when the element has none.
  */
-function readForm(inputs: readonly ElementWrapperInput[], fields: readonly CustomElementsManifestField[]): Pick<ElementWrapper, 'form' | 'formEmpty'> {
-  const form = ['value', 'checked'].map(name => inputs.find(input => input.name === name && input.change !== undefined)).find(input => input);
-  if (!form) {
-    return {};
-  }
-
-  const { default: value, type } = fields.find(({ name }) => name === form.name)!;
-  const isEmptyLiteral = value !== undefined && LITERAL.test(value) && !type?.text.split(' | ').includes('null');
-  return { form, ...(isEmptyLiteral && { formEmpty: value }) };
+function readForm(selector: string, inputs: readonly ElementWrapperInput[], nullInputs: ReadonlySet<string>): Pick<ElementWrapper, 'form' | 'formInitial'> {
+  const form = FORM_MODELS.map(name => inputs.find(input => input.name === name && input.change !== undefined)).find(input => input);
+  return form ? { form, ...(!form.required && !nullInputs.has(`${selector}.${form.name}`) && { formInitial: true }) } : {};
 }
 
 /**
