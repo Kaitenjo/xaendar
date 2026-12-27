@@ -133,9 +133,9 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
   return {
     name: 'xaendar-pwa',
     enforce: 'post',
-    config({ base = '/' }, { command }): UserConfig | undefined {
+    config({ base }, { command }): UserConfig | undefined {
       // The page registers no worker in development, nor once the application gave it up
-      return command === 'build' && !remove ? { define: { __PWA_SERVICE_WORKER__: JSON.stringify(`${base}${file}`) } } : undefined;
+      return command === 'build' && !remove ? { define: { __PWA_SERVICE_WORKER__: JSON.stringify(`${resolveBase(base)}${file}`) } } : undefined;
     },
     configResolved(resolved) {
       config = resolved;
@@ -200,4 +200,20 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
       }
     }
   };
+}
+
+/**
+ * Gives the base of the build as Vite resolves it, which it does only after the plugins add their constants.
+ *
+ * @param base - The `base` of the configuration.
+ * @returns The base, ending with `/`: a path from the root of the site, `./` for a relative one or the URL of another origin.
+ */
+function resolveBase(base = '/'): string {
+  if (!base || base === './') {
+    return './';
+  }
+
+  // Any other relative one is the root for Vite, which warns about it
+  const path = base.startsWith('.') ? '/' : /^(?:[a-z][a-z\d+.-]*:\/)?\//i.test(base) ? base : `/${base}`;
+  return path.endsWith('/') ? path : `${path}/`;
 }

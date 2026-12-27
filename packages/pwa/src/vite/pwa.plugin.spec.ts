@@ -86,6 +86,14 @@ describe('pwa', () => {
     expect(printed[0]).toBe('[pwa] Every visitor downloads big.png in advance (2.1 MB): add it to "exclude" if the application can do without it offline.');
   });
 
+  it('registers the worker below the base as Vite resolves it', async () => {
+    const root = project();
+    for (const [base, url] of [['/app', '/app/'], ['app', '/app/'], ['', './'], ['./', './'], ['../app', '/'], ['https://cdn.test/app', 'https://cdn.test/app/']]) {
+      const { worker, read } = await run(root, undefined, { base });
+      expect(read(Object.keys(worker().files).find(path => path.startsWith('assets/index-'))!)).toMatch(new RegExp(`["'\`]${url.replaceAll('.', '\\.')}service-worker\\.js`));
+    }
+  });
+
   it('stores no page of the server but the offline one', async () => {
     const root = project({ 'public/offline.html': '<p>offline</p>', 'public/about.html': '<p>about</p>' });
     const { files, pages, offline } = (await run(root, { pages: 'network', offline: 'offline.html' })).worker();
