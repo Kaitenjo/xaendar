@@ -76,6 +76,16 @@ describe('generateElement', () => {
     expect(functionsToProcess?.size).toBe(0);
   });
 
+  it('opens a scope of the runtime for the content of an element applying a structural directive only when it renders a block', async () => {
+    const opensScope = async (template: string) => {
+      const [{ fn }] = (await run(template)).functionsToProcess!.values();
+      return fn.context.opensScope;
+    };
+
+    expect(await opensScope('<p *show>@if (a()) { <b></b> }</p>')).toBe(true);
+    expect(await opensScope('<p *show><b></b></p>')).toBe(false);
+  });
+
   it('generates a standard <template> with the HTML of its static content, without a function rendering its children', async () => {
     const result = await run('<template id="row"><li class="a">it\'s</li></template>');
 
