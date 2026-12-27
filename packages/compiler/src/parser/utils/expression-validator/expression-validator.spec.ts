@@ -135,7 +135,26 @@ describe('validateExpression', () => {
 
     it('rejects a template literal tagged by an optional chain, accepting one tagged otherwise', () => {
       expect(() => validateExpression('a?.b`x`')).toThrow('An optional chain cannot tag a template literal');
+      expect(() => validateExpression('a?.`x`')).toThrow('An optional chain cannot tag a template literal');
+      expect(() => validateExpression('a?.b.c?.`x${1}`')).toThrow('An optional chain cannot tag a template literal');
+      expect(() => validateExpression('a?.b!!`x`')).toThrow('An optional chain cannot tag a template literal');
       expect(() => validateExpression('a.b`x`')).not.toThrow();
+      expect(() => validateExpression('a.b!`x`')).not.toThrow();
+      expect(() => validateExpression('(a?.b)`x`')).not.toThrow();
+      expect(() => validateExpression('a`${b?.c}`')).not.toThrow();
+    });
+
+    it.each(['({ a?: b })', 'f({ x: 1, a? })', '({ in a: b })', '({ x: 1, in a })'])('rejects "%s", whose member is written as the one of a type', source => {
+      expect(() => validateExpression(source)).toThrow('A member of an object literal is its name and its value, or its name alone');
+      expect(() => validateExpression('({ a: b ? c : d, b: e?.f, in: a in b, x })')).not.toThrow();
+    });
+
+    it.each(['({ __proto__: a, __proto__: b })', 'f({ __proto__: a, x: 1, "__proto__": b })', '({ __proto__, \'__proto__\': b })'])('rejects "%s", which sets the prototype twice', source => {
+      expect(() => validateExpression(source)).toThrow("An object literal can set '__proto__' only once.");
+    });
+
+    it.each(['({ __proto__: a, x: 1 })', '({ __proto__: a, ...b })', '({ __proto__: { __proto__: a } })', '({ x: 1, x: 2 })'])('accepts "%s", which sets it once', source => {
+      expect(() => validateExpression(source)).not.toThrow();
     });
 
     it.each(['String.raw`a\nb`', 'tag`a\\\r\nb`', 'tag`a${b}c\rd`', 'x + format`a ${b}\u2028\n`'])('rejects the tagged template %j, written on several lines, on the template', source => {

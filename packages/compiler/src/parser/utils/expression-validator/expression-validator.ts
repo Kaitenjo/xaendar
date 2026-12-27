@@ -1,5 +1,5 @@
 import { slice } from '@xaendar/common';
-import { type BinaryExpression, type Diagnostic, type Expression, LanguageVariant, Node, type PostfixUnaryExpression, type PrefixUnaryExpression, ScriptTarget, SourceFile, SyntaxKind, type TaggedTemplateExpression, type TemplateLiteral, VariableStatement, createScanner, createSourceFile, factory, flattenDiagnosticMessageText, forEachChild, identifierToKeywordKind, isAsExpression, isBinaryExpression, isCallExpression, isIdentifier, isNoSubstitutionTemplateLiteral, isOptionalChain } from 'typescript';
+import { type BinaryExpression, type Diagnostic, type Expression, LanguageVariant, Node, type ObjectLiteralElementLike, type ObjectLiteralExpression, type PostfixUnaryExpression, type PrefixUnaryExpression, type PropertyAssignment, ScriptTarget, type ShorthandPropertyAssignment, SourceFile, SyntaxKind, type TaggedTemplateExpression, type TemplateLiteral, VariableStatement, createScanner, createSourceFile, factory, flattenDiagnosticMessageText, forEachChild, identifierToKeywordKind, isAsExpression, isBinaryExpression, isCallExpression, isIdentifier, isNoSubstitutionTemplateLiteral, isNonNullExpression, isOptionalChain, isStringLiteral } from 'typescript';
 import type { Span } from '../../../types/span.type';
 import { forEachExpressionChild } from '../../../utils/expression-children/expression-children.utils';
 import { ExpressionValidationResult } from '../../types/expression-validation-result.type';
@@ -493,14 +493,25 @@ function isAllowedNode(node: Node): boolean {
     }
 
     /*
-      An optional chain cannot tag a template literal: `a?.b`x`` is a syntax error. The strings of a tagged template are
-      written on one line: the generated code is indented line by line, and the line breaks its tag reads as written
-      cannot be written otherwise (an untagged literal is written on one line by the generators, with the same value).
-      Its substitutions are code, which may go on several lines
+      An optional chain cannot tag a template literal: `a?.b`x`` and `a?.`x`` are syntax errors. The strings of a tagged
+      template are written on one line: the generated code is indented line by line, and the line breaks its tag reads as
+      written cannot be written otherwise (an untagged literal is written on one line by the generators, with the same
+      value). Its substitutions are code, which may go on several lines
     */
     case SyntaxKind.TaggedTemplateExpression: {
-      const { tag, template } = node as TaggedTemplateExpression;
-      return !isOptionalChain(tag) && !stringsHoldLineBreak(template);
+      const tagged = node as TaggedTemplateExpression;
+      return !hasOptionalTag(tagged) && !stringsHoldLineBreak(tagged.template);
+    }
+
+    // { key: value }, { ...defaults, name }: the prototype set twice is a syntax error
+    case SyntaxKind.ObjectLiteralExpression:
+      return (node as ObjectLiteralExpression).properties.filter(setsPrototype).length < 2;
+
+    // key: value, name: TypeScript reads there what only the member of a type has too (`key?: value`, `in key: value`)
+    case SyntaxKind.PropertyAssignment:
+    case SyntaxKind.ShorthandPropertyAssignment: {
+      const { name, initializer } = node as PropertyAssignment | ShorthandPropertyAssignment & { initializer?: undefined };
+      return !forEachChild(node, child => child !== name && child !== initializer);
     }
 
     // ---- Literals ----
@@ -591,11 +602,7 @@ function isAllowedNode(node: Node): boolean {
     case SyntaxKind.ArrayLiteralExpression:
 
     // ---- Objects ----
-    // { key: value }, { ...defaults, name }
-    case SyntaxKind.ObjectLiteralExpression:
-    case SyntaxKind.PropertyAssignment:
-    case SyntaxKind.ShorthandPropertyAssignment:
-    // { ...obj } inside an object literal
+    // { ...obj } inside an object literal, checked above with its other members
     case SyntaxKind.SpreadAssignment:
 
     // ---- Spread ----
@@ -638,6 +645,33 @@ function isLogicalExpression(node: Node): boolean {
  */
 function isNullishExpression(node: Node): boolean {
   return isBinaryExpression(node) && node.operatorToken.kind === SyntaxKind.QuestionQuestionToken;
+}
+
+/**
+ * Tells whether a template literal is tagged by an optional chain: the tag is one (`a?.b`), also followed by a `!`, which
+ * the generated code leaves out, or the literal is written after a `?.` of its own (`` a?.`text` ``).
+ *
+ * @param node - The tagged template.
+ * @returns `true` when the tag is optional.
+ */
+function hasOptionalTag(node: TaggedTemplateExpression): boolean {
+  let tag: Expression = node.tag;
+  while (isNonNullExpression(tag)) {
+    tag = tag.expression;
+  }
+
+  return isOptionalChain(tag) || !!forEachChild(node, ({ kind }) => kind === SyntaxKind.QuestionDotToken);
+}
+
+/**
+ * Tells whether a member of an object literal sets its prototype, as `__proto__: value` does whether the name is quoted or
+ * not. So does `{ __proto__ }`, which the generated code writes with its value (`__proto__: this.__proto__`).
+ *
+ * @param member - The member.
+ * @returns `true` when it sets the prototype.
+ */
+function setsPrototype({ name }: ObjectLiteralElementLike): boolean {
+  return !!name && (isIdentifier(name) || isStringLiteral(name)) && name.text === '__proto__';
 }
 
 /**
@@ -685,9 +719,16 @@ function buildDisallowedMessage(node: Node): string {
       return "'++' and '--' are not allowed inside template expressions: they assign.";
 
     case SyntaxKind.TaggedTemplateExpression:
-      return isOptionalChain((node as TaggedTemplateExpression).tag)
+      return hasOptionalTag(node as TaggedTemplateExpression)
         ? 'An optional chain cannot tag a template literal, e.g. a?.b`text`.'
         : "A tagged template literal is written on one line in templates: the code generated from the template, indented line by line, cannot keep the line breaks its tag reads as written. Write them as \\n, or as ${'\\n'} where the tag reads the raw strings (String.raw).";
+
+    case SyntaxKind.ObjectLiteralExpression:
+      return "An object literal can set '__proto__' only once.";
+
+    case SyntaxKind.PropertyAssignment:
+    case SyntaxKind.ShorthandPropertyAssignment:
+      return "A member of an object literal is its name and its value, or its name alone: '?' and the modifiers are for the types.";
 
     case SyntaxKind.ThisKeyword:
     case SyntaxKind.SuperKeyword:
