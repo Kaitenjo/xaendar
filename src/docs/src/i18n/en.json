@@ -6767,6 +6767,10 @@
       "cause": "A tag written otherwise than the parser of the browser names the element: an HTML or MathML element not in lower case (<DIV>, <SVG>, <My-Card>), an SVG element not named as the parser names it (<clippath> for <clipPath>, <foreignobject>). The browser gives its own name to the element the server writes, while the code rendering the template would create the element as written, which no style, query or hydration finds, or an HTML element drawing nothing for an <SVG>.",
       "fix": "Write the tag as the message says: in lower case, but for the SVG elements holding upper-case letters (clipPath, foreignObject, linearGradient, feGaussianBlur…)."
     },
+    "[Parser] <UserCard> is no element of HTML: a component is written with the tag its selector gives it, e.g. <user-card>": {
+      "cause": "A tag written as the class of a component, as in Vue, React or Svelte. When the class is imported by the template the message starts with <UserCard> names what the template imports as UserCard. In a template the tag of a component is the selector of its @WebComponent, a custom element name with a hyphen.",
+      "fix": "Import the class with @import, if it is not yet, and write its selector as the tag: <user-card />. The tag in the message is only an example made from the name: the one to write is the selector of the component."
+    },
     "[Parser] The encoding of an <annotation-xml> decides whether the browser reads its content as HTML or as MathML: write it as a static attribute, e.g. encoding=\"text/html\"": {
       "cause": "An <annotation-xml> whose encoding is bound or written by a branch of a conditional binding: the parser of the browser reads its content as HTML for text/html or application/xhtml+xml, as MathML otherwise, while the code rendering the template creates its content in a namespace chosen when it is compiled.",
       "fix": "Write the encoding as a static attribute, e.g. <annotation-xml encoding=\"text/html\">, and render two elements with @if if it varies."

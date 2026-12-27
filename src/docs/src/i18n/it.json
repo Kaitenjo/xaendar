@@ -6767,6 +6767,10 @@
       "cause": "Un tag scritto diversamente da come il parser del browser chiama l’elemento: un elemento HTML o MathML non in minuscolo (<DIV>, <SVG>, <My-Card>), un elemento SVG non chiamato come lo chiama il parser (<clippath> per <clipPath>, <foreignobject>). Il browser dà il proprio nome all’elemento scritto dal server, mentre il codice che renderizza il template creerebbe l’elemento come è scritto, che nessuno stile, query o idratazione trova, o un elemento HTML che non disegna nulla per un <SVG>.",
       "fix": "Scrivi il tag come indica il messaggio: in minuscolo, tranne gli elementi SVG con lettere maiuscole (clipPath, foreignObject, linearGradient, feGaussianBlur…)."
     },
+    "[Parser] <UserCard> is no element of HTML: a component is written with the tag its selector gives it, e.g. <user-card>": {
+      "cause": "Un tag scritto con il nome della classe di un componente, come in Vue, React o Svelte. Quando la classe è importata dal template il messaggio comincia con <UserCard> names what the template imports as UserCard. In un template il tag di un componente è il selector del suo @WebComponent, un nome di custom element con un trattino.",
+      "fix": "Importa la classe con @import, se non lo è già, e scrivi come tag il suo selector: <user-card />. Il tag nel messaggio è solo un esempio ricavato dal nome: quello da scrivere è il selector del componente."
+    },
     "[Parser] The encoding of an <annotation-xml> decides whether the browser reads its content as HTML or as MathML: write it as a static attribute, e.g. encoding=\"text/html\"": {
       "cause": "Un <annotation-xml> il cui encoding è in binding o scritto da un ramo di un conditional binding: il parser del browser ne legge il contenuto come HTML per text/html o application/xhtml+xml, come MathML altrimenti, mentre il codice che renderizza il template ne crea il contenuto in un namespace scelto alla compilazione.",
       "fix": "Scrivi l’encoding come attributo statico, ad esempio <annotation-xml encoding=\"text/html\">, e renderizza due elementi con @if se varia."

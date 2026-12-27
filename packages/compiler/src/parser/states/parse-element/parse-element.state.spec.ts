@@ -121,6 +121,24 @@ describe('parseElement', () => {
     }));
   });
 
+  it.each([
+    ['the class of an imported component', '@import { UserCard } from "./user-card"; <UserCard />', 'UserCard', 'names what the template imports as UserCard', '<user-card>'],
+    ['an imported component named like an element', '@import { Button } from "./button"; <Button>x</Button>', 'Button', 'names what the template imports as Button', '<my-button>'],
+    ['the class of a component not imported', '<UserCard></UserCard>', 'UserCard', 'is no element of HTML', '<user-card>'],
+    ['a class of a single word', '<Card />', 'Card', 'is no element of HTML', '<my-card>'],
+    ['a class after a scope', '<legacy:UserCard />', 'UserCard', 'is no element of HTML', '<legacy:user-card>']
+  ])('tells to write the selector for %s', (_description, template, written, reason, tag) => {
+    const start = template.indexOf(written, template.indexOf('<'));
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: `<${written}> ${reason}: a component is written with the tag its selector gives it, e.g. ${tag}`,
+      span: { start, end: start + written.length }
+    }));
+  });
+
+  it.each(['Button', 'A', 'Title'])('tells to write <%s>, not imported, in lower case: it names an element', tagName => {
+    expect(() => parse(`<${tagName}>x</${tagName}>`)).toThrow(`<${tagName}> is read by the parser of the browser as <${tagName.toLowerCase()}>`);
+  });
+
   it('parses the children of the elements the parser of the browser reads HTML in as HTML elements', () => {
     const [svg, math] = parse('<svg><desc><b>x</b></desc></svg><math><mtext><b>y</b></mtext><annotation-xml encoding="text/html"><p>z</p></annotation-xml><annotation-xml><mi>w</mi></annotation-xml></math>') as ElementNode[];
     const [mtext, html, mathml] = math.children as ElementNode[];

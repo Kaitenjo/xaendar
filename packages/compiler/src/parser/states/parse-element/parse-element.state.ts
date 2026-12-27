@@ -1,3 +1,4 @@
+import { toKebabCase } from '@xaendar/common';
 import { describeInvalidScopeName, isRawTextElement, isValidCustomElementName, isVoidElement } from '@xaendar/internals';
 import type { Function, NoArgsFunction } from '@xaendar/types';
 import { TokenType } from '../../../lexer/types/token-type.enum';
@@ -90,7 +91,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   assertAllowedTag(tagName, nameSpan);
   assertParsedAsWritten(tagName, cursor, nameSpan);
   assertTemplateCase(tagName, cursor.namespace, nameSpan);
-  assertTagCase(tagName, cursor.namespace, nameSpan);
+  assertTagCase(tagName, scope, cursor, nameSpan);
   if (scope !== undefined) {
     assertScopedTag(scope, tagName, scopeSpan!, nameSpan);
   }
@@ -461,16 +462,40 @@ function assertTemplateCase(tagName: string, parentNamespace: ElementNamespace, 
  * while the code rendering the template creates the element as written (a `<DIV>` would be an element no style, query or
  * hydration finds as a `<div>`, an `<SVG>` an HTML element drawing nothing).
  *
+ * A tag naming what the template imports, or written as the class of a component (`<UserCard>`, see
+ * `namesComponentClass`), is told to be written with the selector of the component.
+ *
  * @param tagName - The name of the tag.
- * @param parentNamespace - The namespace of the element holding it.
+ * @param scope - The scope the tag is written with, if any.
+ * @param cursor - The parser cursor, holding the namespace of the element around the tag and the names imported.
  * @param nameSpan - The span of the tag name.
  * @throws If the tag names the element otherwise.
  */
-function assertTagCase(tagName: string, parentNamespace: ElementNamespace, nameSpan: Span): void {
-  const name = readTagName(tagName, parentNamespace);
+function assertTagCase(tagName: string, scope: string | undefined, cursor: ParserCursor, nameSpan: Span): void {
+  const name = readTagName(tagName, cursor.namespace);
   if (name !== tagName) {
+    const imported = scope === undefined && cursor.importedNames.has(tagName);
+    if (imported || namesComponentClass(tagName, name, cursor.namespace)) {
+      const selector = toKebabCase(tagName);
+      const tag = `<${scope === undefined ? '' : `${scope}:`}${selector.includes('-') ? selector : `my-${selector}`}>`;
+      throw new Error(`<${tagName}> ${imported ? `names what the template imports as ${tagName}` : 'is no element of HTML'}: a component is written with the tag its selector gives it, e.g. ${tag}`, { cause: nameSpan });
+    }
+
     throw new Error(`<${tagName}> is read by the parser of the browser as <${name}>: write <${name}>`, { cause: nameSpan });
   }
+}
+
+/**
+ * Tells whether a tag looks like the class of a component, as other frameworks write one (`<UserCard>`): it starts with
+ * an upper-case letter, holds no hyphen and names no element of HTML in lower case.
+ *
+ * @param tagName - The name of the tag, as written.
+ * @param name - The name the parser of the browser gives to the element.
+ * @param parentNamespace - The namespace of the element holding it.
+ * @returns `true` if the tag looks like the class of a component.
+ */
+function namesComponentClass(tagName: string, name: string, parentNamespace: ElementNamespace): boolean {
+  return /^[A-Z][^-]*$/.test(tagName) && getElementNamespace(name, parentNamespace) === 'html' && !HTML_ELEMENTS.has(name) && name !== 'a' && name !== 'title';
 }
 
 /**
