@@ -15,6 +15,7 @@ await vi.hoisted(async () => {
 const { input } = await import('../../signals/input/input');
 const { createModelPrototype, model } = await import('../../signals/model/model');
 const { computed, effect, signal } = await import('@xaendar/reactivity');
+const { CreatedComponent } = await import('../../models/created-component/created-component');
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
 // The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
 CustomDirective[INSTALL_HOST_DIRECTIVES]();
@@ -26,10 +27,11 @@ const { _try } = await import('../try/try.util');
 const { _defineRender } = await import('../render-registry/render-registry.util');
 const { _createComponent, _setCreatedInputs } = await import('./create-component.util');
 const { createComponent } = await import('../component-creation/component-creation.util');
+const { _removeNode } = await import('../node-removal/node-removal.util');
 
 /**
- * The scopes a scope holds: the ones of its containers, then the ones its cleanups hold, as the branch of a conditional
- * binding or the scope of a component created in code.
+ * The scopes a scope holds: the ones of its containers, then the ones of the components created in code among its
+ * cleanups.
  */
 function childrenOf(context: _Context): _Context[] {
   const children = new Array<_Context>();
@@ -38,8 +40,8 @@ function childrenOf(context: _Context): _Context[] {
   const cleanups = Array.isArray(cleanup) ? cleanup : cleanup ? [cleanup] : [];
   for (let i = 0; i < cleanups.length; i++) {
     const item = cleanups[i];
-    if (typeof item !== 'function' && 'scope' in item) {
-      children.push(item.scope as _Context);
+    if (item instanceof CreatedComponent) {
+      children.push(item.context);
     }
   }
 
@@ -538,6 +540,23 @@ describe('_createComponent', () => {
       expect(childrenOf(connected)).toHaveLength(0);
     });
 
+    it('removes the element also from where other code moved it, or inserted it again after the framework destroyed it', () => {
+      const target = document.body.appendChild(document.createElement('div'));
+      const other = document.body.appendChild(document.createElement('div'));
+      const moved = _createComponent(owner, Card, { target });
+      other.append(moved.element);
+      moved.destroy();
+      expect(other.childNodes).toHaveLength(0);
+      expect(moved.element.destroyed).toHaveBeenCalledOnce();
+
+      const removed = _createComponent(owner, Card, { target });
+      _removeNode(document.body, target);
+      other.append(removed.element);
+      removed.destroy();
+      expect(other.childNodes).toHaveLength(0);
+      expect(removed.element.destroyed).toHaveBeenCalledTimes(2);
+    });
+
     it('does nothing when called again, or after its owner is cleared', () => {
       const context = _scope(null, EMPTY_LAYOUT);
       const { element, destroy } = _createComponent(() => context, Card, { target: document.body });
@@ -548,6 +567,58 @@ describe('_createComponent', () => {
 
       expect(element.isConnected).toBe(false);
       expect(element.destroyed).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('destroyed by the framework with the nodes around it', () => {
+    it.each(['with an owner', 'without owner'])('releases what is bound to the component created %s', async kind => {
+      const context = _scope(null, EMPTY_LAYOUT);
+      // The element of a block of a template, which then removes it
+      const target = document.body.appendChild(document.createElement('div'));
+      const heading = signal('first');
+      const read = vi.fn(() => heading());
+      const { element, destroy } = _createComponent(kind === 'with an owner' ? () => context : null, Card, { target, properties: [{ heading: read }], directives: [Tooltip] });
+      expect(childrenOf(context)).toHaveLength(kind === 'with an owner' ? 1 : 0);
+
+      _removeNode(document.body, target);
+      read.mockClear();
+      heading.set('second');
+      await flush();
+
+      expect(element.destroyed).toHaveBeenCalledOnce();
+      expect(lastTooltip().destroyed).toHaveBeenCalledOnce();
+      expect(read).not.toHaveBeenCalled();
+      expect(childrenOf(context)).toHaveLength(0);
+      expect(element.parentNode).toBe(target);
+
+      destroy();
+      clear(context);
+      expect(element.destroyed).toHaveBeenCalledOnce();
+    });
+
+    it.each(['the element around it', 'its owner'])('releases what is bound to the component whose first render destroys %s', async kind => {
+      const parent = _createComponent(null, Card, { target: document.body });
+      const target = document.body.appendChild(document.createElement('div'));
+      const Closing = define(class Closing extends CustomElement {
+        public readonly heading = input<string>('');
+
+        public onInit(): void {
+          kind === 'its owner' ? parent.destroy() : _removeNode(document.body, target);
+        }
+      });
+      const heading = signal('first');
+      const read = vi.fn(() => heading());
+      const { element, destroy } = createComponent(Closing, { owner: parent.element, target, properties: [{ heading: read }], directives: [Tooltip] });
+      read.mockClear();
+      heading.set('second');
+      await flush();
+
+      expect(element).toBeInstanceOf(Closing);
+      expect(element.isConnected).toBe(false);
+      expect(read).not.toHaveBeenCalled();
+      expect(lastTooltip().destroyed).toHaveBeenCalledOnce();
+      expect(() => destroy()).not.toThrow();
+      parent.destroy();
     });
   });
 

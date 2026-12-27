@@ -23,6 +23,7 @@ import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
 import { _moveNode, _removeChildren, _removeNode, asFrameworkRemoval } from '../../utils/node-removal/node-removal.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { _stringifyState } from '../../utils/state-serialization/state-serialization.util';
+import { CreatedComponent } from '../created-component/created-component';
 import { CustomDirective } from '../custom-directive/custom-directive';
 import type { Output } from '../output/output';
 import { CustomElement } from './custom-element';
@@ -31,8 +32,8 @@ import { CustomElement } from './custom-element';
 CustomDirective[INSTALL_HOST_DIRECTIVES]();
 
 /**
- * The scopes a scope holds: the ones of its containers, then the ones its cleanups hold, as the branch of a conditional
- * binding or the scope of a component created in code.
+ * The scopes a scope holds: the ones of its containers, then the ones of the components created in code among its
+ * cleanups.
  */
 function childrenOf(context: _Context): _Context[] {
   const children = new Array<_Context>();
@@ -41,8 +42,8 @@ function childrenOf(context: _Context): _Context[] {
   const cleanups = Array.isArray(cleanup) ? cleanup : cleanup ? [cleanup] : [];
   for (let i = 0; i < cleanups.length; i++) {
     const item = cleanups[i];
-    if (typeof item !== 'function' && 'scope' in item) {
-      children.push(item.scope as _Context);
+    if (item instanceof CreatedComponent) {
+      children.push(item.context);
     }
   }
 

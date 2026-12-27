@@ -24,6 +24,8 @@ import { _createComponent } from '../create-component/create-component.util';
  * Without `owner` the component belongs to nothing: it lives until `destroy` of the returned reference, which removes it
  * and disposes its bindings. Removing its element with the DOM APIs suspends the component (see
  * `CustomElement.onDisconnect`), which resumes once inserted again; the effects binding its inputs go on until `destroy`.
+ * The framework destroys it, with or without `owner`, as it removes the element around it (a branch of an `@if` left,
+ * holding the target): its bindings are disposed then too.
  *
  * With `owner`, a component or a directive, the component is destroyed along with the owner (when the framework destroys
  * the component, see `onDestroy`, or disconnects the directive), right after the effects the owner created, or earlier by

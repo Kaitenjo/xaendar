@@ -173,6 +173,11 @@ export const QUERIES = Symbol('Queries');
  */
 export const IS_RENDERED = Symbol('IsRendered');
 /**
+ * Key of what is bound to a `CustomElement` `createComponent` created (see `CreatedComponent`), which its destruction
+ * releases.
+ */
+export const CREATION = Symbol('Creation');
+/**
  * Key of the method of a `CustomElement` or of a `CustomDirective` telling whether it is suspended (see
  * `CustomElement.onDisconnect`): what it creates meanwhile waits for it to resume.
  */

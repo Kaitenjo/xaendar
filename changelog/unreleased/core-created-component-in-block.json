@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A component created with `createComponent` inside an element the template then removes, as a panel shown by an `@if`, no longer stays in memory with its bindings running until its owner is destroyed: they are released as soon as it is destroyed.",
+  "it": "Un componente creato con `createComponent` dentro un elemento che il template poi rimuove, come un pannello mostrato da un `@if`, non resta più in memoria con i suoi binding attivi finché il suo owner non viene distrutto: vengono liberati appena il componente viene distrutto."
+}

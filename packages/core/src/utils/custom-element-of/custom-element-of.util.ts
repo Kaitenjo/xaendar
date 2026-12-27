@@ -74,7 +74,7 @@ function createCustomElementClass(base: Constructor<HTMLElement>): Constructor<C
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
     if (key !== 'constructor') {
-      Object.defineProperty(klass.prototype, key, members[key as keyof typeof members]);
+      Object.defineProperty(klass.prototype, key, members[key as keyof typeof members] as PropertyDescriptor);
     }
   }
 

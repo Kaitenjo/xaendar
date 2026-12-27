@@ -1,6 +1,7 @@
 import type { _Effect as Effect } from '@xaendar/reactivity';
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { CLEANUP, COMPONENT, LAYOUT } from '../../costants';
+import { CreatedComponent } from '../../models/created-component/created-component';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import type { BindingSite } from '../../types/binding-site.type';
 import type { Cleanup } from '../../types/cleanup.type';
@@ -177,6 +178,9 @@ function collectCleanups(cleanups: Cleanup | ReadonlyArray<Cleanup | null> | nul
       collectCleanups(cleanup.effect, found);
     } else if (cleanup && 'scope' in cleanup) {
       collectScope(cleanup.scope, found);
+    } else if (cleanup instanceof CreatedComponent) {
+      // The bindings of a component created in code belong to the one creating it
+      collectScope(cleanup.context, found);
     }
   }
 }

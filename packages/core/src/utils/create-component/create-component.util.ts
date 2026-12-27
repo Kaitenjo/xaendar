@@ -1,7 +1,8 @@
 import { keys } from '@xaendar/common';
 import { untracked } from '@xaendar/reactivity';
 import type { Constructor, Function, NoArgsFunction } from '@xaendar/types';
-import { HEADER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS } from '../../costants';
+import { CREATION, HEADER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS } from '../../costants';
+import { CreatedComponent } from '../../models/created-component/created-component';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import type { _Context } from '../../types/context.type';
@@ -14,15 +15,13 @@ import type { CreateComponentOptionsWithOptionalTarget } from '../../types/creat
 import type { CreateComponentOptions } from '../../types/create-component/create-component-options.type';
 import type { ExposableBindings } from '../../types/create-component/exposable-bindings.type';
 import type { ExposedEventListener } from '../../types/create-component/exposed-event-listener.type';
-import type { ScopeHolder } from '../../types/scope-holder.type';
 import type { TemplateHandler } from '../../types/template-handler.type';
-import { _scope, addOwnCleanup, clear, ELEMENT_LAYOUT, removeCleanup } from '../context/context.util';
+import { _scope, addOwnCleanup, clear, ELEMENT_LAYOUT } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { getExtendedTagName, getSelector } from '../get-selector/get-selector.util';
 import { resolveHostDirectives } from '../host-directive-hooks/host-directive-hooks.util';
 import { _toPropertyName } from '../input-names/input-names.util';
-import { discard } from '../discard/discard.util';
 import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput, _updateExposedInput, _updateInput } from '../render-element/render-element.util';
 import { _assertRequiredInputs } from '../required-inputs/required-inputs.util';
 import { enterTryScope, suspendTryScope } from '../try-scope/try-scope.util';
@@ -38,9 +37,9 @@ const REQUIRED_INPUTS_BINDER = 'a group without condition of createComponent';
  * reads them, the directives are applied and the content appended once it is. Implements `createComponent`, which resolves the owner
  * and the target.
  *
- * The context of the component is a child of the context of its owner, so it is cleared along with it; `destroy` clears it earlier,
- * removing it from the context the owner has at that moment, which is not the one it had at the creation when the owner was not
- * connected yet. Without owner nothing holds the context: the component lives until `destroy`.
+ * What is bound to the component belongs to the context of its owner, so it is cleared along with it; `destroy` clears it earlier, and
+ * so does the framework destroying the component with the nodes around it (see `CreatedComponent`). Without owner nothing else holds
+ * it: the component lives until then.
  * The creation is not tracked by an effect it is called in.
  *
  * @param owner - Returns the current context of the component or of the directive creating the component, `null` for a component
@@ -107,40 +106,34 @@ export function _createComponent<
   // The root of the component's own bindings: it is never a scope of identifiers, only the owner of their cleanup
   const context = _scope(null, ELEMENT_LAYOUT);
   // Held by the owner, when there is one, before the render, so that what a render failing halfway leaves is cleared along with the owner
-  const holder: ScopeHolder = { scope: context };
+  const created = new CreatedComponent(context, owner);
   if (ownerContext !== null) {
-    addOwnCleanup(ownerContext, holder);
+    addOwnCleanup(ownerContext, created);
   }
 
   const { attributes, events, conditionalBindings, directives } = bindings;
-  let element: Component;
+  let element!: Component;
   try {
-    element = untracked(() => {
-      _renderDirectiveElement(options.target, context, null, { tagName: extended ?? selector, is: extended && selector, scope, attributes, events, conditionalBindings, directives, slot: HEADER });
-      // The element is the first node tracked by the context, the only one rendered in it
-      const element = context[HEADER] as Component;
+    untracked(() => {
+      // Held before it is mounted: the code its first render runs may destroy it
+      _renderDirectiveElement(options.target, context, null, { tagName: extended ?? selector, is: extended && selector, scope, attributes, events, conditionalBindings, directives, slot: HEADER }, node => created.hold(element = node as Component));
       // Appended once the directives are applied, as a template renders the children of a tag: they are not tracked, so they stay in the element
       if (options.content?.length) {
         element.append(...options.content);
       }
-
-      return element;
     });
   } finally {
     enterTryScope(tryScope);
   }
 
+  if (element[CREATION] !== created) {
+    // Destroyed as it was created, alone or with its owner: the directives applied to it since go too
+    clear(context, false);
+  }
+
   return {
     element,
-    destroy: () => {
-      if (owner) {
-        removeCleanup(owner(), holder);
-      }
-
-      // Out of the document already, taken out with the DOM APIs: its removal would not destroy it
-      discard(element);
-      clear(context);
-    }
+    destroy: () => created.destroy()
   };
 }
 

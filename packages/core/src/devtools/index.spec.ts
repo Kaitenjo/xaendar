@@ -23,6 +23,7 @@ const { _defineRender } = await import('../utils/render-registry/render-registry
 const { _bindEffect, _bindSite } = await import('../signals/binding/binding');
 const { _if } = await import('../utils/if/if.util');
 const { bindWhen } = await import('../utils/when-binding/when-binding.util');
+const { createComponent } = await import('../utils/component-creation/component-creation.util');
 const { createFixture, destroyFixtures } = await import('../utils/component-fixture/component-fixture.util');
 const { _createEffect: createEffect } = await import('@xaendar/reactivity');
 const { claimShadowRoot } = await import('../utils/claim-nodes/claim-nodes.util');
@@ -221,6 +222,15 @@ describe('@xaendar/core/devtools', () => {
     _if(document.createElement('div'), context, null, { branches: [branch] } as never);
 
     expect(names(getEffects({ _context: context, _hostDirectivesContext: null } as never))).toEqual(['inline']);
+  });
+
+  it('finds the bindings of a component created in code among the effects of its owner', () => {
+    const { element } = createFixture(Bare);
+    const { destroy } = createComponent(Counter as never, { owner: element, properties: [{ by: () => count() }] } as never);
+
+    expect(names(getEffects(element))).toEqual(['step']);
+    destroy();
+    expect(getEffects(element)).toEqual([]);
   });
 
   it('describes an effect of no component, a long one cut, and the one of a resource', () => {

@@ -122,11 +122,12 @@ export function _renderPlainElement(parentNode: Element, context: _Context, anch
  * @param context - The current template execution scope.
  * @param anchor - The node to insert the element before, or `null` to append it.
  * @param element - The element to render, a constant of the module of the template.
+ * @param prepare - Receives the element before it is bound and mounted, for `createComponent`: a template passes none.
  * @throws When no custom directive is registered for the selector of a directive, and, in the content of a `@try`, the
  *   error of the component the element is.
  */
-export function _renderDirectiveElement(parentNode: Element, context: _Context, anchor: Comment | null, element: RenderElement): void {
-  renderElement(parentNode, context, anchor, element, element.slot, null, ELEMENT_DIRECTIVES);
+export function _renderDirectiveElement(parentNode: Element, context: _Context, anchor: Comment | null, element: RenderElement, prepare: ((element: Element) => void) | null = null): void {
+  renderElement(parentNode, context, anchor, element, element.slot, prepare, ELEMENT_DIRECTIVES);
 }
 
 /**

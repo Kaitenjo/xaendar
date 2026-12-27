@@ -2,7 +2,7 @@ import { keys } from '@xaendar/common';
 import { WRAPPED_ATTRIBUTE } from '@xaendar/internals';
 import { EffectOptions } from '@xaendar/reactivity';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
-import { _CLIENT_ATTRIBUTE, _DISCARD_KEY, _HYDRATE_ATTRIBUTE, _HYDRATE_KEY, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, IS_SUSPENDED, OWN_CREATION, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
+import { _CLIENT_ATTRIBUTE, _DISCARD_KEY, _HYDRATE_ATTRIBUTE, _HYDRATE_KEY, _SERVER_INPUTS_ATTRIBUTE, CREATION, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, IS_SUSPENDED, OWN_CREATION, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
 import { isInputSignal } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import type { ElementQuery } from '../../signals/types/element-query.type';
@@ -31,6 +31,7 @@ import { reportError } from '../../utils/report-error/report-error.util';
 import { adoptHostServerStyle } from '../../utils/server-styles/server-styles.util';
 import { _parseState } from '../../utils/state-serialization/state-serialization.util';
 import { runConnection } from '../../utils/try-scope/try-scope.util';
+import type { CreatedComponent } from '../created-component/created-component';
 import type { CustomDirective } from '../custom-directive/custom-directive';
 
 /**
@@ -249,6 +250,12 @@ export class CustomElement extends HTMLElement {
    * removal then destroys it (see `_DISCARD_KEY`). Written only then: no other element has the field.
    */
   private declare _discarded?: boolean;
+
+  /**
+   * What is bound to the component when `createComponent` created it: declared only, so that the ones of the templates
+   * have no such field.
+   */
+  public declare [CREATION]?: CreatedComponent;
   /**
    * The root of the Web Component, where the content is rendered: the declarative shadow root of an element rendered on
    * the server, which `attachShadow` would empty, or a new one. `null` for a customized built-in element without a
@@ -598,7 +605,8 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
-   * Destroys the component (see {@link disconnectedCallback}): invokes `onDestroy`, if declared, then disposes it.
+   * Destroys the component (see {@link disconnectedCallback}): invokes `onDestroy`, if declared, then disposes it, with
+   * what `createComponent` bound to it.
    */
   private _destroy(): void {
     this._state = 'destroyed';
@@ -612,6 +620,7 @@ export class CustomElement extends HTMLElement {
     }
 
     this._dispose();
+    this[CREATION]?.release();
   }
 
   /**
