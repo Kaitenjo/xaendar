@@ -242,6 +242,27 @@ describe('providers', () => {
     }
   });
 
+  it('starts the initializers below a form and a document whose elements are named localName and shadowRoot', () => {
+    const MISSING = new DIToken<string>('missing');
+    const initializer = vi.fn();
+    const form = document.createElement('form');
+    const image = document.createElement('img');
+    document.body.append(form);
+    for (const node of [form, document]) {
+      Object.defineProperty(node, 'localName', { value: image, configurable: true });
+      Object.defineProperty(node, 'shadowRoot', { value: image, configurable: true });
+    }
+
+    try {
+      const element = connect([provideInitializer(initializer)], form);
+      expect(initializer).toHaveBeenCalledOnce();
+      expect(() => inject(element, MISSING)).toThrow(`No provider of DIToken(missing) for <${element.localName}>`);
+    } finally {
+      delete (document as { localName?: unknown }).localName;
+      delete (document as { shadowRoot?: unknown }).shadowRoot;
+    }
+  });
+
   it('reads the parent the server gives an element of an emulated DOM, in no tree of it, but never a control of a form', () => {
     const URL_TOKEN = new DIToken<string>('url');
     const page = connect([{ token: URL_TOKEN, value: '/api' }]);

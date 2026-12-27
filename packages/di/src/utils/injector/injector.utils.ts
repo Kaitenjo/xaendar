@@ -1581,7 +1581,8 @@ function aboveOf(node: InjectionNode): Started | undefined {
     }
 
     const { localName } = current;
-    if (current.shadowRoot && localName?.includes('-')) {
+    // The name first: a form and a document, which give their elements by name before their own properties, have none like it
+    if (isCustomName(localName) && current.shadowRoot) {
       const registry = current.customElementRegistry ?? globalThis.customElements;
       if (!registry.get(localName)) {
         return registry.whenDefined(localName).then(() => aboveOf(node) ?? true);
@@ -2062,7 +2063,7 @@ function findUndefinedAncestor(node: InjectionNode): string | undefined {
   let current = parentOf(node);
   while (current) {
     const { localName } = current;
-    if (localName?.includes('-') && !(current.customElementRegistry ?? globalThis.customElements)?.get(localName)) {
+    if (isCustomName(localName) && !(current.customElementRegistry ?? globalThis.customElements)?.get(localName)) {
       return localName;
     }
 
@@ -2070,6 +2071,16 @@ function findUndefinedAncestor(node: InjectionNode): string | undefined {
   }
 
   return undefined;
+}
+
+/**
+ * Tells whether the `localName` of a node is one of a custom element.
+ *
+ * @param localName - The `localName`: of a form and of a document, any element named after it, which hides their own.
+ * @returns Whether it is a name with a hyphen.
+ */
+function isCustomName(localName: unknown): localName is string {
+  return typeof localName === 'string' && localName.includes('-');
 }
 
 /**
