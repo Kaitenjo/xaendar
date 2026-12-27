@@ -6,6 +6,7 @@
 # - `release` can push and publish, and runs none of the packages the lockfile installs: it makes the commit and the tag
 #   and publishes the files packed;
 # - `extension` publishes the extension packed, and could publish nothing on npm;
+# - `open-vsx` publishes the same file on Open VSX, once the owner has given it a token: until then it says so and ends;
 # - `docs` deploys the documentation.
 #
 # Set up once:
@@ -22,6 +23,11 @@
 # - VS Code Marketplace: a Trusted Publishing policy of the publisher (marketplace.visualstudio.com/manage → publisher →
 #   Trusted Publishing → Create: owner Kaitenjo, repository xaendar, workflow release.yml, environment marketplace).
 #   `vsce publish --oidc` then authenticates this workflow through OIDC too: no Personal Access Token.
+# - Open VSX, which Cursor, Windsurf and VSCodium install their extensions from: an account (open-vsx.org, with the one of
+#   GitHub), the publisher agreement signed from its settings, an access token made there, then the namespace the
+#   extension is published in, from a computer:
+#     npx ovsx create-namespace xaendar --pat <token>
+#   and the token as the secret OVSX_PAT of the environment marketplace (gh secret set OVSX_PAT --env marketplace).
 # - The rulesets of .github/rulesets, given to GitHub by hand: main is never rewritten nor deleted, and the tag of a
 #   release never moves, since the Claude plugin is installed from it. The release pushes a commit on top of main and a
 #   new tag, which they allow.
@@ -210,6 +216,38 @@ jobs:
 
       - name: Publish the extension
         run: npm run publish-extension --prefix schematics
+
+  # The same file on Open VSX. Apart from the job above: the token it needs is never where the packages of vsce run, and
+  # Node alone publishes the file
+  open-vsx:
+    name: Open VSX
+    needs: [pack, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: marketplace
+    # Releases only from main
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          artifact-ids: ${{ needs.pack.outputs.packages }}
+          path: output
+
+      - name: Publish the extension on Open VSX
+        run: node src/publish-open-vsx.ts
+        working-directory: schematics
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
 
   # The documentation of the version just released, deployed only after the packages are published (docs.yml)
   docs:

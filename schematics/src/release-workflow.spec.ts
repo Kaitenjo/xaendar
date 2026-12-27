@@ -9,7 +9,7 @@ const JOBS = new Map(readFileSync(resolve(import.meta.dirname, '../../.github/wo
   .split(/^jobs:$/m)[1]
   // A comment before a job is of the job
   .replace(/^ *#.*\n/gm, '')
-  .split(/^ {2}(?=\w+:$)/m)
+  .split(/^ {2}(?=[\w-]+:$)/m)
   .slice(1)
   .map(text => [text.slice(0, text.indexOf(':')), text]));
 
@@ -37,9 +37,15 @@ describe('release.yml', () => {
     expect(JOBS.get('pack')).not.toMatch(/id-token|environment:|secrets/);
   });
 
-  it('runs in the job with the credentials scripts Node runs alone', () => {
+  it('gives the token of Open VSX to a job of its own, which installs nothing', () => {
+    expect(Array.from(JOBS).filter(([, text]) => text.includes('OVSX_PAT')).map(([name]) => name)).toEqual(['open-vsx']);
+    expect(JOBS.get('open-vsx')).toContain('node src/publish-open-vsx.ts');
+    expect(JOBS.get('open-vsx')).not.toContain('id-token');
+  });
+
+  it('runs in the jobs with the credentials scripts Node runs alone', () => {
     expect(JOBS.get('release')).toContain('node schematics/src/deploy.ts "--bump=$BUMP" --job=release');
-    for (const script of ['deploy', 'checkout-release', 'check-release', 'publish', 'update-version', 'release-changelog', 'check-packed', 'commit-release', 'tag-release']) {
+    for (const script of ['deploy', 'checkout-release', 'check-release', 'publish', 'update-version', 'release-changelog', 'check-packed', 'commit-release', 'tag-release', 'publish-open-vsx']) {
       expect([script, collectPackages(join(import.meta.dirname, `${script}.ts`))]).toEqual([script, []]);
     }
   });

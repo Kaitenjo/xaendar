@@ -144,7 +144,7 @@ function schematic(label: string, script: string, args: string[] = []): DeploySt
  * and the changelog and leaves the packages in `output`; `release`, from the same commit, writes the same version, the
  * same changelog and the lockfile, checks that those are the packages of the release, commits, tags and publishes them.
  * The other checks are the CI (`ci.yml`), which runs before; the packages are tried by `pack` once their files can no
- * longer change, and the extension is published by a job of its own.
+ * longer change, and the extension is published by two jobs of its own, one per registry.
  *
  * @param bump - The part of the version to increase, or `none`.
  * @param job - The job of `release.yml` whose steps run, every step without one.
@@ -196,7 +196,8 @@ function listSteps(bump: string, job?: Job): DeployStep[] {
         ...pack,
         schematic('Install and try the packages packed', 'check-install'),
         ...publish,
-        schematic('Publish the VS Code extension', 'publish-extension')
+        schematic('Publish the VS Code extension', 'publish-extension'),
+        schematic('Publish the VS Code extension on Open VSX', 'publish-open-vsx')
       ];
   }
 }

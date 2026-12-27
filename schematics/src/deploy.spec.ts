@@ -9,7 +9,7 @@ afterEach(removeRepositories);
  * The scripts of the steps, each of which prints its name and its arguments instead of running.
  */
 const STEPS = [
-  'check-release', 'publish-extension', 'check-dependencies', 'release-changelog', 'check-claude-plugin', 'typecheck-specs', 'typecheck-projects',
+  'check-release', 'publish-extension', 'publish-open-vsx', 'check-dependencies', 'release-changelog', 'check-claude-plugin', 'typecheck-specs', 'typecheck-projects',
   'update-version', 'build-projects', 'pack-projects', 'check-install', 'check-packed', 'commit-release', 'tag-release', 'publish'
 ];
 
@@ -53,7 +53,7 @@ describe('deploy', () => {
       'check-release --bump=minor', 'publish-extension --check', 'publish --check', 'check-dependencies', 'release-changelog --check --bump=minor',
       'check-claude-plugin', 'typecheck-specs', 'vitest run', 'typecheck-projects',
       'update-version --bump=minor', 'release-changelog', 'npm i --package-lock-only --ignore-scripts', 'build-projects', 'pack-projects', 'check-install',
-      'commit-release', 'tag-release', 'publish', 'publish-extension'
+      'commit-release', 'tag-release', 'publish', 'publish-extension', 'publish-open-vsx'
     ]);
   });
 
