@@ -7,10 +7,10 @@ import { startServer } from './start-server.util';
  *
  * @returns The listeners of the process, by event, and the server.
  */
-function start(): { listeners: Map<string, (error: unknown) => void>, server: { listen: ReturnType<typeof vi.fn> } } {
+function start(): { listeners: Map<string, (error: unknown) => void>, server: { listen: ReturnType<typeof vi.fn>, on: ReturnType<typeof vi.fn> } } {
   const listeners = new Map<string, (error: unknown) => void>();
   vi.spyOn(process, 'on').mockImplementation(((event: string, listener: (error: unknown) => void) => listeners.set(event, listener)) as unknown as typeof process.on);
-  const server = { listen: vi.fn() };
+  const server = { listen: vi.fn(), on: vi.fn() };
   startServer(server as unknown as Server, 4000);
   return { listeners, server };
 }
@@ -29,10 +29,21 @@ describe('startServer()', () => {
     expect(log).toHaveBeenCalledWith('Listening on http://localhost:4000');
   });
 
-  it('keeps running after a rejection nothing handles, reporting it', () => {
+  it.each(['unhandledRejection', 'uncaughtException'])('keeps running after an %s, reporting it', event => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    start().listeners.get('unhandledRejection')!('refused');
+    start().listeners.get(event)!('refused');
 
     expect(error).toHaveBeenCalledWith('refused');
+  });
+
+  it('ends the process with the code 1 when the server cannot start', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const [event, fail] = start().server.on.mock.calls[0];
+    fail('taken');
+
+    expect(event).toBe('error');
+    expect(error).toHaveBeenCalledWith('taken');
+    expect(exit).toHaveBeenCalledWith(1);
   });
 });

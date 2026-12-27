@@ -14,7 +14,7 @@ import { createRequestHandler } from './request-handler.util';
 /**
  * The workers started by the servers, and the module they load in place of the build of common.
  */
-const workers = vi.hoisted(() => ({ common: '', started: new Array<{ name: string, terminate(): Promise<number> }>() }));
+const workers = vi.hoisted(() => ({ common: '', started: new Array<{ name: string, emit(event: string, error?: Error): boolean, terminate(): Promise<number> }>() }));
 
 vi.mock('node:worker_threads', async importOriginal => {
   const { Worker, ...threads } = await importOriginal<typeof import('node:worker_threads')>();
@@ -460,8 +460,13 @@ describe('createRequestHandler()', () => {
           process.exit();
         }
 
-        if (url.endsWith('/crash')) {
-          setTimeout(() => { throw new Error('crash'); });
+        if (url.endsWith('/timer') || url.endsWith('/crash') || url.endsWith('/late')) {
+          setTimeout(() => { throw new Error('crash'); }, 20);
+        }
+
+        if (url.endsWith('/crash') || url.endsWith('/late')) {
+          // As for the memory of the worker running out, which no listener catches
+          process.removeAllListeners('uncaughtException');
         }
 
         return url.endsWith('/wait') || url.endsWith('/crash')
@@ -566,6 +571,35 @@ describe('createRequestHandler()', () => {
       expect(workers.started).toHaveLength(3);
       expect(console.error).toHaveBeenNthCalledWith(1, expect.objectContaining({ message: expect.stringContaining('boom') }));
       expect(console.error).toHaveBeenNthCalledWith(2, expect.objectContaining({ message: 'The worker rendering dist/it/server/entry-server.js stopped' }));
+    });
+
+    it('goes on with the worker after an error in a timer of a component', async () => {
+      const ask = await start(createFiles());
+
+      expect((await ask('/it/timer')).status).toBe(200);
+      await new Promise(resolve => setTimeout(resolve, 60));
+      expect((await ask('/it/')).status).toBe(200);
+      expect(workers.started).toHaveLength(1);
+    });
+
+    it('reports what stops a worker while no page waits, another one rendering the next', async () => {
+      const ask = await start(createFiles());
+
+      expect((await ask('/it/late')).status).toBe(200);
+      await vi.waitFor(() => expect(console.error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: 'crash' })));
+      expect((await ask('/it/')).status).toBe(200);
+      expect(workers.started).toHaveLength(2);
+    });
+
+    it('leaves the pages of the next worker alone when the one before it, failed already, ends', async () => {
+      const ask = await start(createFiles());
+      await ask('/it/');
+      workers.started[0].emit('error', new Error('crash'));
+      const page = ask('/it/');
+      await vi.waitFor(() => expect(workers.started).toHaveLength(2), { interval: 1 });
+      workers.started[0].emit('exit');
+
+      expect((await page).status).toBe(200);
     });
 
     it('reports the file to fix when the entry of a language exports no render', async () => {

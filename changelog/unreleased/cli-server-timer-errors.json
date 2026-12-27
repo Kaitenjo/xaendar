@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli",
+    "common"
+  ],
+  "en": "An error a component throws in a `setTimeout`, or in the listener of an event, no longer stops the server of `xd new --ssr` for every visitor: it is written on the console, as a rejected promise is.",
+  "it": "Un errore lanciato da un componente in un `setTimeout`, o nel listener di un evento, non ferma più il server di `xd new --ssr` per tutti i visitatori: viene scritto in console, come una promise rifiutata."
+}

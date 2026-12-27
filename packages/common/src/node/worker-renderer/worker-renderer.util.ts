@@ -10,8 +10,9 @@ import { getCommonUrl } from './common-url/common-url.util';
  */
 const WORKER = `
 const { parentPort, workerData } = require('node:worker_threads');
-// A rejection nothing handles would stop the worker, and every page it renders
+// An error or a rejection nothing handles would stop the worker, and every page it renders
 process.on('unhandledRejection', error => console.error(error));
+process.on('uncaughtException', error => console.error(error));
 const running = new Map();
 const ready = Promise.all([import(workerData.common), import(workerData.entry)]).then(([{ toPageRequest }, { render }]) => {
   if (!render) {
@@ -60,10 +61,12 @@ export function createWorkerRenderer(entry: string, name: string): PageRenderer 
   let last = 0;
   const pending = new Map<number, PromiseWithResolvers<string | RenderedPage>>();
   const fail = (stopped: Worker, error: unknown): void => {
-    if (worker === stopped) {
-      worker = undefined;
+    // Its exit follows its error, when another worker may already render the next pages
+    if (worker !== stopped) {
+      return;
     }
 
+    worker = undefined;
     for (const waiting of pending.values()) {
       waiting.reject(error);
     }
@@ -79,7 +82,14 @@ export function createWorkerRenderer(entry: string, name: string): PageRenderer 
         pending.delete(id);
         error === undefined ? resolve(page!) : reject(new Error(error));
       });
-      started.on('error', error => fail(started, error));
+      started.on('error', error => {
+        // The pages waiting report it otherwise
+        if (!pending.size) {
+          console.error(error);
+        }
+
+        fail(started, error);
+      });
       started.on('exit', () => fail(started, new Error(`The worker rendering ${name} stopped`)));
       worker = started;
     }

@@ -11,7 +11,7 @@
   },
   "startServer": {
     "summary": "Starts the server of an application rendered on the server and keeps it running.",
-    "description": "<p>The page of one visitor never stops the server for the others: a rejection nothing handles, such as the one of a promise a component forgets, is written on the console, where Node would end the process.</p>"
+    "description": "<p>The page of one visitor never stops the server for the others: an error thrown in a timer or in the listener of an event, or a rejection nothing handles, such as the one of a promise a component forgets, is written on the console, where Node would end the process. A server that cannot start, its port taken, ends the process with the code <code>1</code>.</p>"
   },
   "RequestHandlerOptions": {
     "summary": "The options of <code>createRequestHandler</code>: the folder of the build and the page of a failure.",

@@ -11,7 +11,7 @@
   },
   "startServer": {
     "summary": "Avvia il server di un’applicazione renderizzata sul server e lo tiene in funzione.",
-    "description": "<p>La pagina di un visitatore non ferma mai il server per gli altri: un rifiuto che nessuno gestisce, come quello di una promise dimenticata da un componente, viene scritto in console, mentre Node terminerebbe il processo.</p>"
+    "description": "<p>La pagina di un visitatore non ferma mai il server per gli altri: un errore lanciato in un timer o nel listener di un evento, o un rifiuto che nessuno gestisce, come quello di una promise dimenticata da un componente, viene scritto in console, mentre Node terminerebbe il processo. Un server che non può partire, perché la porta è occupata, termina il processo con il codice <code>1</code>.</p>"
   },
   "RequestHandlerOptions": {
     "summary": "Le opzioni di <code>createRequestHandler</code>: la cartella della build e la pagina di un errore.",
