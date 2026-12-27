@@ -1545,6 +1545,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: '✖  The route /broken is not written: the request api/orders failed (fetch failed: connect ECONNREFUSED 127.0.0.1:3000). Its page would show the error to everyone.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
     message: '✖  The route /data waits for a promise that never settles: nothing is left running that could settle it. Do not wait on the server for what only a browser does.',
     page: 'tools/ssr/overview'
   },

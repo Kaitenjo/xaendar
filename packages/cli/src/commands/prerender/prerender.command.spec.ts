@@ -185,6 +185,28 @@ describe('prerenderCommand()', () => {
     expect(existsSync(join(projectDir, 'dist', 'client', 'a.b', 'index.html'))).toBe(true);
   });
 
+  it('exits on a page whose requests failed, naming them, writing neither it nor the list of the pages', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/broken'] } }));
+    writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), `export function render(url) {
+      if (url !== '/') {
+        const failed = globalThis[Symbol.for('xaendar.failedRequests')];
+        failed.push({ url: 'api/a', error: new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED') }) }, { url: 'api/b', error: new Error('HTTP 503') }, { url: 'api/c', error: 'refused' });
+      }
+      return '<p></p>';
+    }`);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+
+    expect(process.exit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(error).toHaveBeenCalledExactlyOnceWith('✖  The route /broken is not written: the request api/a failed (fetch failed: connect ECONNREFUSED), the request api/b failed (HTTP 503), the request api/c failed (refused). Its page would show the error to everyone.');
+    expect(existsSync(join(projectDir, 'dist', 'client', 'broken'))).toBe(false);
+    expect(existsSync(join(projectDir, 'dist', 'server', 'prerendered.json'))).toBe(false);
+  });
+
   it.each([
     ['The build of the project', ['/'], 'export const render = () => ``;', () => vi.mocked(buildProject).mockImplementation(() => {
       Reflect.set(globalThis, 'waiting', true);

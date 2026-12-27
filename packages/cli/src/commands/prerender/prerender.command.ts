@@ -64,6 +64,12 @@ function exitWaiting(): void {
 const NOT_FOUND_PATH = '/__xd-not-found__';
 
 /**
+ * The key of `globalThis` holding the requests of the page being rendered that failed, which `httpResource` of
+ * `@xaendar/http` adds: neither package depends on the other.
+ */
+const FAILED_REQUESTS = Symbol.for('xaendar.failedRequests');
+
+/**
  * A page `xd prerender` wrote that the server of the application answers as it is.
  */
 type PrerenderedPage = {
@@ -97,6 +103,31 @@ type PrerenderManifest = {
    */
   hidden: string[];
 };
+
+/**
+ * A request of a page that failed: no answer, or a status from 500.
+ */
+type FailedRequest = {
+  /**
+   * The URL, as the code of the page writes it.
+   */
+  readonly url: string;
+  /**
+   * What the request failed with.
+   */
+  readonly error: unknown;
+};
+
+/**
+ * Describes a request that failed.
+ *
+ * @param request - The request.
+ * @returns Its URL and the message of its error, with the one of its cause, where `fetch` tells what the network did.
+ */
+function describeFailure({ url, error }: FailedRequest): string {
+  const { message, cause } = error instanceof Error ? error : { message: String(error), cause: undefined };
+  return `the request ${url} failed (${message}${cause instanceof Error ? `: ${cause.message}` : ''})`;
+}
 
 /**
  * What the entry of the server exports for `xd prerender`.
@@ -195,7 +226,8 @@ type PrerenderSite = {
  *
  * Exits the process with code `1`, writing no page, when the project does not render on the server, its `index.html`
  * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files (`/index.html`,
- * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx or throws, a redirect
+ * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx or throws, an `httpResource` of a page fails
+ * (no answer, or a 5xx), a redirect
  * `_redirects` cannot hold is met, or a route names a file the command writes; also when a page, or anything before it,
  * waits for a promise that never settles (see {@link exitWaiting}).
  *
@@ -295,9 +327,19 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
     process.exit(1);
   }
 
-  const renderUrl = async (url: string, options: PageOptions | undefined): Promise<RenderedPage> => {
-    waitingFor = `The route ${url}`;
-    return await joinParts(toRenderedPage(await (options ? render(url, undefined, options) : render(url))));
+  // Below the base of the application, the one of the language too, as the server is asked for it
+  const renderRoute = async (route: string, base: string, options: PageOptions | undefined): Promise<RenderedPage> => {
+    waitingFor = `The route ${route}`;
+    const url = `${base}${route}`;
+    const failed = new Array<FailedRequest>();
+    Reflect.set(globalThis, FAILED_REQUESTS, failed);
+    const page = await orExit(route, (async () => joinParts(toRenderedPage(await (options ? render(url, undefined, options) : render(url)))))());
+    if (failed.length) {
+      console.error(`✖  The route ${route} is not written: ${failed.map(describeFailure).join(', ')}. Its page would show the error to everyone.`);
+      process.exit(1);
+    }
+
+    return page;
   };
 
   let listed = ssr.prerender ?? ['/'];
@@ -343,9 +385,9 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
     for (let j = 0; j < routes.length; j++) {
       const route = routes[j];
       const file = siteFiles[i][j];
-      // What the server of the application is asked for: below its base, the one of the language too
+      // What the server of the application is asked for
       const url = `${bases[i]}${route}`;
-      const page = await orExit(route, renderUrl(url, options));
+      const page = await renderRoute(route, bases[i], options);
       const status = page.status ?? 200;
       if (status >= 500) {
         console.error(`✖  The route ${route} answers ${status}: fix the error of its page.`);
@@ -407,7 +449,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
       const path = toSameOriginPath(pattern || '/').replace(/\/$/, '');
       const file = resolve(folder, `.${toFilePath(path || '/')}`, '404.html');
       const route = `${path}${NOT_FOUND_PATH}`;
-      const page = await orExit(route, renderUrl(`${bases[i]}${route}`, options));
+      const page = await renderRoute(route, bases[i], options);
       if (page.status === 404) {
         await orExit(route, writePage(file, templates[i], page, ssr.csp));
         manifest.hidden.push(toManifestPath(clientDir, file));

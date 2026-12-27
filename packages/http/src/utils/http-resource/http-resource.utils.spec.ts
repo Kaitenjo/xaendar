@@ -255,6 +255,30 @@ describe('httpResource', () => {
     expect(created.map((_, index) => keyOf(index))).toEqual([undefined, 'http:GET api/me', expect.stringMatching(/^http:GET api\/public #[0-9a-z]+$/), undefined, 'http:GET https://evil.example/a']);
   });
 
+  it('tells xd prerender the requests that failed, but the ones answered from 400 to 499 and the ones aborted', async () => {
+    const key = Symbol.for('xaendar.failedRequests');
+    const failed: Array<{ url: string, error: unknown }> = [];
+    vi.stubGlobal(key as unknown as string, failed);
+    answer = request => {
+      if (request.url.endsWith('refused')) {
+        throw new TypeError('fetch failed');
+      }
+
+      return request.url.endsWith('missing') ? new Response('', { status: 404 }) : request.url.endsWith('down') ? new Response('', { status: 503 }) : Response.json({});
+    };
+    const owner = ownerOf(documentOf({ base: '/', signal: undefined }));
+    ['api/refused', 'api/missing', 'api/down', 'api/fine'].forEach(url => httpResource(() => url, { owner }));
+    httpResource(() => 'api/refused?disposed', { owner })[Symbol.dispose]();
+    await settle();
+    Reflect.deleteProperty(globalThis, key);
+    expect(failed).toEqual([{ url: 'api/refused', error: new TypeError('fetch failed') }, { url: 'api/down', error: expect.any(HttpError) }]);
+
+    // A server answering requests keeps none
+    httpResource(() => 'api/down', { owner });
+    await settle();
+    expect(failed).toHaveLength(2);
+  });
+
   it('keys a request by a digest of its credentials and headers too, so that one the server left out never takes the value of another', async () => {
     const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/', { headers: { cookie: 'session=abc' } }), headers: { 'Cache-Control': 'max-age=60' } };
     const owner = ownerOf(documentOf(page));

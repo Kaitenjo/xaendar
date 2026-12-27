@@ -19,6 +19,12 @@ import { pageOf } from '../server-page/server-page.utils';
 const TRANSFERABLE = /* @__PURE__ */ new WeakMap<PreparedRequest, () => boolean>();
 
 /**
+ * The key of `globalThis` under which `xd prerender` puts the array it reads after each page: the requests that failed,
+ * whose error the page would show to everyone until the next build. Nothing is there on a server answering requests.
+ */
+const FAILED_REQUESTS = /* @__PURE__ */ Symbol.for('xaendar.failedRequests');
+
+/**
  * Creates a resource loading a request (see `resource()` of `@xaendar/reactivity`): sent again whenever the signals
  * `request` reads give another request (another method, URL, query, headers or body), the previous one aborted;
  * `undefined` loads nothing. The value is the JSON of the response, or what `parse` reads; a status out of 200-299 is an
@@ -99,6 +105,11 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
         // Aborted with its component, a request is no longer needed, unless the page itself was given up waiting for it
         if (page && (!abortSignal.aborted || page.signal?.aborted)) {
           reportFailure(page, params, error);
+        }
+
+        // An answer from 400 to 499 is of the page (no such product); an aborted request is of no page
+        if (!abortSignal.aborted && !(error instanceof HttpError && error.status < 500)) {
+          (globalThis as { [FAILED_REQUESTS]?: Array<{ readonly url: string, readonly error: unknown }> })[FAILED_REQUESTS]?.push({ url: params.url, error });
         }
       }
 
