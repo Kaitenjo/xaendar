@@ -3,7 +3,7 @@ import { addToSmallSet, deleteFromSmallSet, emptySmallSet, smallSetHas, smallSet
 import { NoArgsVoidFunction } from '@xaendar/types';
 import { SignalEqual } from '../../types/signal-equal.type';
 import { SignalOptions } from '../../types/signal-options.type';
-import { isDevMode } from '../../utils/dev-mode/dev-mode';
+import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { forEachSettled } from '../../utils/for-each-settled/for-each-settled';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { PRIVATE, assertPrivateContext } from '../../utils/private-symbol/private-symbol';
@@ -217,7 +217,7 @@ export class State<T = any> {
         this.#watched();
       } catch (error) {
         // This log is not present in the TC39 spec, could be removed in next versions
-        if (isDevMode()) {
+        if (DEV_CODE && isDevMode()) {
           console.error('Error thrown while running a State Signal watched callback:', error);
         }
         throw error;
@@ -253,7 +253,7 @@ export class State<T = any> {
         this.#unwatched();
       } catch (error) {
         // This log is not present in the TC39 spec, could be removed in next versions
-        if (isDevMode()) {
+        if (DEV_CODE && isDevMode()) {
           console.error('Error thrown while running a State Signal unwatched callback:', error);
         }
         throw error;

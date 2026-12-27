@@ -3,7 +3,7 @@ import { addToSmallSet, deleteFromSmallSet, emptySmallSet, findInSmallSet, forEa
 import { ComputedState } from '../../types/computed-state.type';
 import { SignalEqual } from '../../types/signal-equal.type';
 import { SignalOptions } from '../../types/signal-options.type';
-import { isDevMode } from '../../utils/dev-mode/dev-mode';
+import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { forEachSettled } from '../../utils/for-each-settled/for-each-settled';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { PRIVATE, assertPrivateContext } from '../../utils/private-symbol/private-symbol';
@@ -350,12 +350,11 @@ export class Computed<T = any> {
   /**
    * Transitions this Signal to a new evaluation state.
    *
-   * Only valid transitions (as defined by the state machine) are allowed.
-   * Invalid transitions throw an error.
+   * A transition the state machine does not have, which only a mistake of the polyfill can ask for, is ignored, and
+   * logged in dev mode: a build for production does not check it.
    *
    * @param newState - The target state.
    * @param symbol - Private access symbol; rejects calls from outside the library.
-   * @throws If the transition from the current state to `newState` is not allowed.
    * @internal
    * @see Signal algorithms — "Signal.Computed State machine"
    */
@@ -402,7 +401,7 @@ export class Computed<T = any> {
       return false;
     }
 
-    if (!this.#isValidTransition(this.#state, newState)) {
+    if (DEV_CODE && !isValidTransition(this.#state, newState)) {
       if (isDevMode()) {
         console.warn(`Invalid state transition from ${this.#state} to ${newState} in Computed Signal`);
         console.warn(new Error().stack)
@@ -582,7 +581,7 @@ export class Computed<T = any> {
       newValue = this.#callback.call(this);
     } catch (err) {
       // This log is not present in the TC39 spec, could be removed in next versions
-      if (isDevMode()) {
+      if (DEV_CODE && isDevMode()) {
         console.error('Error thrown while computing a Computed signal:', err);
       }
       thrown = true;
@@ -856,17 +855,29 @@ export class Computed<T = any> {
       source.removeSink(computed, PRIVATE);
     }
   }
+}
 
-  #isValidTransition(from: ComputedState, to: ComputedState): boolean {
-    switch (from) {
-      case 'checked':
-        return to === 'clean' || to === 'dirty';
-      case 'clean':
-        return to === 'checked' || to === 'dirty';
-      case 'dirty':
-        return to === 'computing';
-      case 'computing':
-        return to === 'clean';
-    }
+/**
+ * Tells whether a Computed may go from a state to another one. A `~checked~` one computes too, which the proposal does not
+ * have: the stale source it waits for is computing and reads it back, a cycle its callback finds, once.
+ *
+ * N.B. Deliberate: a function of the module, not a private method, which a bundler keeps with its class: a build for
+ * production leaves it out with the check calling it.
+ *
+ * @param from - The state the Computed has.
+ * @param to - Another state.
+ * @returns `true` when it may.
+ * @see Signal algorithms — "Signal.Computed State machine"
+ */
+function isValidTransition(from: ComputedState, to: ComputedState): boolean {
+  switch (from) {
+    case 'checked':
+      return to !== 'checked';
+    case 'clean':
+      return to === 'checked' || to === 'dirty';
+    case 'dirty':
+      return to === 'computing';
+    case 'computing':
+      return to === 'clean';
   }
 }

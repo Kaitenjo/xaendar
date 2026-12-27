@@ -2,7 +2,7 @@ import { Computed } from './models/computed/computed';
 import { State } from './models/state/state';
 import { Watcher } from './models/watcher/watcher';
 import { currentComputed, hasSinks, hasSources, introspectSinks, introspectSources, untrack } from './subtle';
-import { setDevMode } from './utils/dev-mode/dev-mode';
+import { DEV_CODE, setDevMode } from './utils/dev-mode/dev-mode';
 
 /**
  * Loads the Signals library by defining the `Signal` global object with the following properties:
@@ -21,10 +21,13 @@ import { setDevMode } from './utils/dev-mode/dev-mode';
  * This function should be called once to initialize the Signals library and make its API available globally.
  *
  * @param options - Optional configuration object.
- * @param options.devMode - When `true`, enables development mode with extra runtime checks and logging.
+ * @param options.devMode - When `true`, enables development mode, which logs the errors of the callbacks and the invalid
+ *   state transitions. A build for production holds none of its code, so that there it does nothing.
  */
 export function loadSignals(options?: { devMode?: boolean }): void {
-  setDevMode(options?.devMode ?? false)
+  if (DEV_CODE) {
+    setDevMode(options?.devMode ?? false);
+  }
 
   /*
     The global declaration is the public shape of the proposal, made nominal by a brand of its own: the classes of the

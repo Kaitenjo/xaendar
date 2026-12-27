@@ -1,7 +1,7 @@
 import { addToSmallSet, deleteFromSmallSet, emptySmallSet, forEachInSmallSet, SmallSet, smallSetHas, smallSetSize, smallSetToArray } from '@xaendar/common';
 import { NoArgsVoidFunction } from '@xaendar/types';
 import { WatcherState } from '../../types/watcher-state.type';
-import { isDevMode } from '../../utils/dev-mode/dev-mode';
+import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { assertPrivateContext, PRIVATE } from '../../utils/private-symbol/private-symbol';
 import { Computed } from '../computed/computed';
@@ -200,10 +200,10 @@ export class Watcher {
   }
 
   /**
-   * Set the current state of the Watcher.
+   * Set the current state of the Watcher. A transition the proposal does not have, which only a mistake of the polyfill
+   * can ask for, is ignored, and logged in dev mode: a build for production does not check it.
    * @param newState - The new state to set.
    * @param symbol - The private symbol for prevent external calls.
-   * @throws If the transition from `pending` to `watching` is attempted.
    */
   public setState(newState: WatcherState, symbol: symbol): void {
     assertPrivateContext(symbol);
@@ -212,7 +212,7 @@ export class Watcher {
       return;
     }
 
-    if (!this.#isValidTransition(this.#state, newState)) {
+    if (DEV_CODE && !isValidTransition(this.#state, newState)) {
       if (isDevMode()) {
         console.warn(`Invalid state transition from ${this.#state} to ${newState} in Watcher`);
         console.warn(new Error().stack)
@@ -245,24 +245,13 @@ export class Watcher {
       this.#notifyCallback.call(this);
     } catch (error) {
       // This log is not present in the TC39 spec, could be removed in next versions
-      if (isDevMode()) {
+      if (DEV_CODE && isDevMode()) {
         console.error('Error thrown while running a Watcher notify callback:', error);
       }
       throw error;
     } finally {
       this.setState('waiting', PRIVATE);
       GLOBAL_STATE.frozen = false;
-    }
-  }
-
-  #isValidTransition(from: WatcherState, to: WatcherState): boolean {
-    switch (from) {
-      case 'waiting':
-        return to === 'watching';
-      case 'watching':
-        return to === 'pending' || to === 'waiting';
-      case 'pending':
-        return to === 'waiting';
     }
   }
 }
@@ -280,5 +269,26 @@ function collectPending(signal: State<unknown> | Computed<unknown>, pending: Com
     if (state === 'dirty' || state === 'checked') {
       pending.push(signal);
     }
+  }
+}
+
+/**
+ * Tells whether a Watcher may go from a state to another one.
+ *
+ * N.B. Deliberate: a function of the module, not a private method, which a bundler keeps with its class: a build for
+ * production leaves it out with the check calling it.
+ *
+ * @param from - The state the Watcher has.
+ * @param to - Another state.
+ * @returns `true` when the proposal has the transition.
+ */
+function isValidTransition(from: WatcherState, to: WatcherState): boolean {
+  switch (from) {
+    case 'waiting':
+      return to === 'watching';
+    case 'watching':
+      return to === 'pending' || to === 'waiting';
+    case 'pending':
+      return to === 'waiting';
   }
 }

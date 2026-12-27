@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "A cycle among `Computed` that something watches is found at once: the callback of the one read back no longer runs again inside itself, and dev mode no longer warns of an invalid state transition for it.",
+  "it": "Un ciclo tra `Computed` osservati da qualcosa viene trovato subito: la callback di quello riletto non viene più eseguita di nuovo dentro sé stessa, e la dev mode non segnala più per questo una transizione di stato non valida."
+}

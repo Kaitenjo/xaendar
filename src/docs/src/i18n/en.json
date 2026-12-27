@@ -3526,7 +3526,7 @@
         },
         "devMode": {
           "title": "Dev mode",
-          "p1": "In dev mode the polyfill logs the errors thrown inside computed signals, watchers and the <code>watched</code>/<code>unwatched</code> callbacks, and warns about invalid state transitions of the graph. <code>loadSignals</code> installs the global object only once, but applies <code>devMode</code> at every call."
+          "p1": "In dev mode the polyfill logs the errors thrown inside computed signals, watchers and the <code>watched</code>/<code>unwatched</code> callbacks, and warns about invalid state transitions of the graph. <code>loadSignals</code> installs the global object only once, but applies <code>devMode</code> at every call. The code of dev mode is left out of a build for production (<code>xd build</code>): there <code>devMode: true</code> logs nothing."
         },
         "edgeCases": {
           "title": "Edge cases",

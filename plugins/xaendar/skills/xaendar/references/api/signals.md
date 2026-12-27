@@ -175,7 +175,7 @@ The target of a query, the element type it resolves to, and the options of the c
 loadSignals({ devMode?: boolean }?): void
 ```
 
-Installs the global Signal polyfill. It must run before @xaendar/core is loaded: call it in the entry point, then load the application with a dynamic import.
+Installs the global Signal polyfill. It must run before @xaendar/core is loaded: call it in the entry point, then load the application with a dynamic import. `devMode` logs the errors thrown by the callbacks and the invalid state transitions; a build for production (`xd build`) holds none of its code, so there it does nothing.
 
 ### SignalOptions (type)
 

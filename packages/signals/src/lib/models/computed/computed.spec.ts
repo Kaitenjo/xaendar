@@ -216,6 +216,34 @@ describe('Computed', () => {
       }
     });
 
+    it('finds the cycle of a watched Computed its stale source reads back, running its callback once', () => {
+      setDevMode(true);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const cyclic = new State(false);
+      const total: Computed<number> = new Computed(() => cyclic.get() ? page.get() : 0);
+      const label = new Computed(() => page.get());
+      const callback = vi.fn(() => {
+        try {
+          return total.get();
+        } catch {
+          return label.get();
+        }
+      });
+      const page: Computed<number> = new Computed(callback);
+      new Watcher(() => undefined).watch(page);
+      page.get();
+      callback.mockClear();
+
+      cyclic.set(true);
+
+      expect(() => page.get()).toThrow('Circular dependency detected');
+      expect(callback).toHaveBeenCalledOnce();
+      expect(warnSpy).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
+      setDevMode(false);
+    });
+
     it('registers itself as source of an outer Computed', () => {
       const addSource = vi.fn();
       GLOBAL_STATE.computing = { addSource } as unknown as Computed;

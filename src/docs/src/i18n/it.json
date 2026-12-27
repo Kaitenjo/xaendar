@@ -3526,7 +3526,7 @@
         },
         "devMode": {
           "title": "Dev mode",
-          "p1": "In dev mode il polyfill registra gli errori lanciati dentro signal derivati, watcher e callback <code>watched</code>/<code>unwatched</code>, e segnala le transizioni di stato non valide del grafo. <code>loadSignals</code> installa l’oggetto globale una sola volta, ma applica <code>devMode</code> a ogni chiamata."
+          "p1": "In dev mode il polyfill registra gli errori lanciati dentro signal derivati, watcher e callback <code>watched</code>/<code>unwatched</code>, e segnala le transizioni di stato non valide del grafo. <code>loadSignals</code> installa l’oggetto globale una sola volta, ma applica <code>devMode</code> a ogni chiamata. Il codice della dev mode è escluso da una build di produzione (<code>xd build</code>): lì <code>devMode: true</code> non registra nulla."
         },
         "edgeCases": {
           "title": "Casi limite",
