@@ -132,7 +132,8 @@ function schematic(label: string, script: string, args: string[] = []): DeploySt
  * finished with `none`, which skips the commit and the tag made.
  *
  * The changelog is written once the version is: the changes of `changelog/unreleased` go under it, into the files the
- * commit of the release holds (see `release-changelog`).
+ * commit of the release holds (see `release-changelog`), before the build, since the VS Code extension takes its own
+ * from them.
  *
  * With `none` the version is not updated: the release finishes one stopped halfway, and the later steps skip what is
  * already done. The lockfile is updated only when it lags behind the version, the release having stopped before: once
@@ -140,10 +141,10 @@ function schematic(label: string, script: string, args: string[] = []): DeploySt
  *
  * On a computer every step runs. In `release.yml` a program of the build could publish in the name of the owner, so the
  * ones the lockfile installs never run where the credentials are, and each job has its steps: `pack` writes the version
- * and leaves the packages in `output`; `release`, from the same commit, writes the same version with the changelog,
- * checks that those are the packages of the release, commits, tags and publishes them. The other checks are the CI
- * (`ci.yml`), which runs before; the packages are tried by `pack` once their files can no longer change, and the
- * extension is published by a job of its own.
+ * and the changelog and leaves the packages in `output`; `release`, from the same commit, writes the same version, the
+ * same changelog and the lockfile, checks that those are the packages of the release, commits, tags and publishes them.
+ * The other checks are the CI (`ci.yml`), which runs before; the packages are tried by `pack` once their files can no
+ * longer change, and the extension is published by a job of its own.
  *
  * @param bump - The part of the version to increase, or `none`.
  * @param job - The job of `release.yml` whose steps run, every step without one.
@@ -154,12 +155,13 @@ function listSteps(bump: string, job?: Job): DeployStep[] {
   const checkPublishers = schematic('Check that npm lets the packages be published', 'publish', ['--check']);
   const checkChangelog = schematic('Check the changes to write into the changelog', 'release-changelog', ['--check', `--bump=${bump}`]);
   const version = bump === 'none' ? [] : [schematic('Update the version', 'update-version', [`--bump=${bump}`])];
+  const changelog = schematic('Write the changelog', 'release-changelog');
   // The root depends on no package of the repository: only the new version is written, and nothing is installed
   const lockfile: DeployStep = { label: 'Update the lockfile', command: 'npm', args: ['i', '--package-lock-only', '--ignore-scripts'], cwd: REPOSITORY_ROOT };
   const texts = [
     ...version,
     // After the version it is written under; with `none` too, for a release stopped before it: it writes nothing once done
-    schematic('Write the changelog', 'release-changelog'),
+    changelog,
     ...bump !== 'none' || lockfileLags() ? [lockfile] : []
   ];
   const pack = [
@@ -174,7 +176,7 @@ function listSteps(bump: string, job?: Job): DeployStep[] {
 
   switch (job) {
     case 'pack':
-      return [checkRelease, checkChangelog, ...version, ...pack];
+      return [checkRelease, checkChangelog, ...version, changelog, ...pack];
 
     case 'release':
       return [checkRelease, checkPublishers, ...texts, schematic('Check the packages packed', 'check-packed'), ...publish];

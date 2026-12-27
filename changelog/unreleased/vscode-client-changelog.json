@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["vscode-client"],
+  "en": "The page of the extension has its changelog, on the Marketplace and in the editor: the changes of the extension and of its language server, release by release.",
+  "it": "La pagina dell'estensione ha il suo changelog, sul Marketplace e nell'editor: le novità dell'estensione e del suo language server, versione per versione."
+}

@@ -3,6 +3,7 @@ import { createRequire, findPackageJSON } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { build as tsupBuild } from 'tsup';
 import { XaendarPackageJson } from '../types/xaendar-package-json.type.js';
+import { createExtensionChangelog } from './extension-changelog.js';
 
 /**
  * Options for building an extension package and its embedded language server.
@@ -185,7 +186,8 @@ function copyTypeScriptLibraries(outDir: string): void {
  * Writes the extension `package.json`, copying the manifest fields of the source one (`displayName`, `keywords`,
  * `repository`, `homepage`, `bugs`, `engines`, `activationEvents`, `contributes` and `capabilities`), and copies into output the `syntaxes`
  * folder holding the grammars it contributes plus the `README.md`, `LICENSE`, `icon.png` and `.vscodeignore` files,
- * when present.
+ * when present. The `CHANGELOG.md` beside them, which the Marketplace and the editor show, is made from the one of the
+ * repository (see {@link createExtensionChangelog}).
  *
  * The Marketplace rejects scoped names, so the extension is published as `xaendar` whatever the source name is.
  *
@@ -233,4 +235,6 @@ function writePackageJsonForExtensionProject(projectName: string, projectPath: s
       copyFileSync(assetPath, resolve(outDir, assets[i]));
     }
   }
+
+  writeFileSync(resolve(outDir, 'CHANGELOG.md'), createExtensionChangelog(readFileSync(resolve(projectPath, '../../CHANGELOG.md'), 'utf-8')), 'utf-8');
 }

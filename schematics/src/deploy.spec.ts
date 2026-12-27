@@ -60,7 +60,7 @@ describe('deploy', () => {
   it('divides the release between the job building the packages and the one publishing them', () => {
     expect(deploy(['--bump=major', '--job=pack'])).toMatchObject({
       status: 0,
-      steps: ['check-release --bump=major', 'release-changelog --check --bump=major', 'update-version --bump=major', 'build-projects', 'pack-projects']
+      steps: ['check-release --bump=major', 'release-changelog --check --bump=major', 'update-version --bump=major', 'release-changelog', 'build-projects', 'pack-projects']
     });
     expect(deploy(['--bump=major', '--job=release'])).toMatchObject({
       status: 0,
@@ -85,7 +85,7 @@ describe('deploy', () => {
 
     expect(deploy(['--bump=none', '--job=release']).steps).toEqual([...first, ...last]);
     expect(deploy(['--bump=none', '--job=release'], '1.5.2').steps).toEqual([...first, 'npm i --package-lock-only --ignore-scripts', ...last]);
-    expect(deploy(['--bump=none', '--job=pack']).steps).toEqual(['check-release --bump=none', 'release-changelog --check --bump=none', 'build-projects', 'pack-projects']);
+    expect(deploy(['--bump=none', '--job=pack']).steps).toEqual(['check-release --bump=none', 'release-changelog --check --bump=none', 'release-changelog', 'build-projects', 'pack-projects']);
   });
 
   it.each([
