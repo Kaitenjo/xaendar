@@ -60,7 +60,7 @@ describe('xd add storybook', () => {
     const packageJson = JSON.parse(read('package.json'));
     expect(packageJson.scripts).toEqual({ 'build-storybook': 'storybook build', start: 'xd start', storybook: 'storybook dev -p 6006' });
     expect(Object.entries(packageJson.devDependencies)).toEqual([
-      ['@storybook/addon-docs', '^11.1.0'], ['@xaendar/storybook', '^1.2.3'], ['storybook', '^11.1.0'], ['vite', '^8.4.2']
+      ['@storybook/addon-docs', '^11.1.0'], ['@xaendar/storybook', '1.2.3'], ['storybook', '^11.1.0'], ['vite', '^8.4.2']
     ]);
     expect(installPackages).toHaveBeenCalledWith('npm', dir);
     expect(log[0]).toBe(`✔  Storybook added:\n   ${join('.storybook/main.ts')}\n   ${join('.storybook/preview.ts')}\n   .gitignore\n   package.json`);
@@ -90,6 +90,8 @@ describe('xd add storybook', () => {
     vi.mocked(installPackages).mockReturnValue(false);
     await add();
     expect(log).toContain('✖  npm install failed: run it again to install @storybook/addon-docs, @xaendar/storybook, storybook.');
+    expect(log).toContain('●  Files written:\n   .storybook/main.ts\n   .storybook/preview.ts\n   package.json');
+    expect(log.join()).not.toContain('Storybook added');
     expect(process.exitCode).toBe(1);
     expect(existsSync(join(dir, '.gitignore'))).toBe(false);
   });

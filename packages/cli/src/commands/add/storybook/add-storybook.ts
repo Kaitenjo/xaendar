@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { resolveConfig } from 'vite';
-import { addPackages, createProjectWriter } from '../../../utils/project-writer/project-writer.utils';
+import { addPackages, createProjectWriter, pinPackages } from '../../../utils/project-writer/project-writer.utils';
 import { enterProject, readProjectStyle } from '../../../utils/xaendar-config/xaendar-config.utils';
-import { readCliVersion } from '../../new/structure/structure';
 import { storybookMainTs } from '../templates/storybook-main-ts/storybook-main-ts';
 import { storybookPreviewTs } from '../templates/storybook-preview-ts/storybook-preview-ts';
 
@@ -54,11 +53,11 @@ export async function addStorybook(): Promise<void> {
     writer.write(gitignorePath, `${gitignore.trimEnd()}\n\n# Storybook\n${BUILD_FOLDER}\n`);
   }
 
-  addPackages(dir, writer, {
+  const installed = addPackages(dir, writer, {
     scripts: { 'build-storybook': 'storybook build', storybook: 'storybook dev -p 6006' },
-    devDependencies: { '@storybook/addon-docs': STORYBOOK_VERSION, '@xaendar/storybook': `^${readCliVersion()}`, storybook: STORYBOOK_VERSION }
+    devDependencies: { '@storybook/addon-docs': STORYBOOK_VERSION, ...pinPackages(['@xaendar/storybook']), storybook: STORYBOOK_VERSION }
   });
 
-  console.log(`✔  Storybook added:\n${writer.written.map(path => `   ${path}`).join('\n')}`);
+  console.log(`${installed ? '✔  Storybook added' : '●  Files written'}:\n${writer.written.map(path => `   ${path}`).join('\n')}`);
   console.log('●  Write the stories of a component next to it, in <name>.stories.ts: xd generate component writes them from now on. Then run the script storybook.');
 }

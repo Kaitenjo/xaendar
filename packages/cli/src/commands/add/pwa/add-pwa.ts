@@ -3,9 +3,8 @@ import { join, relative, resolve } from 'node:path';
 import { resolveConfig } from 'vite';
 import type { XaendarConfig } from '../../../types/xaendar-config.type';
 import { toJson } from '../../../utils/library/library.utils';
-import { addPackages, createProjectWriter } from '../../../utils/project-writer/project-writer.utils';
+import { addPackages, createProjectWriter, pinPackages } from '../../../utils/project-writer/project-writer.utils';
 import { enterProject } from '../../../utils/xaendar-config/xaendar-config.utils';
-import { readCliVersion } from '../../new/structure/structure';
 import { manifestWebmanifest } from '../templates/manifest-webmanifest/manifest-webmanifest';
 import { offlineHtml } from '../templates/offline-html/offline-html';
 import { pwaTs } from '../templates/pwa-ts/pwa-ts';
@@ -53,8 +52,8 @@ export async function addPwa(): Promise<void> {
 
   create(resolve(root, 'pwa.ts'), pwaTs());
   const imported = importPwa(resolve(root, 'bootstrap.ts'), write);
-  addPackages(project.dir, writer, { dependencies: { '@xaendar/pwa': `^${readCliVersion()}` } });
-  console.log(`✔  Service worker and web app manifest added:\n${written.map(path => `   ${path}`).join('\n')}`);
+  const installed = addPackages(project.dir, writer, { dependencies: pinPackages(['@xaendar/pwa']) });
+  console.log(`${installed ? '✔  Service worker and web app manifest added' : '●  Files written'}:\n${written.map(path => `   ${path}`).join('\n')}`);
   if (!imported) {
     console.log("●  Import './pwa' from the module starting the application, once loadSignals() ran: it registers the service worker.");
   }
