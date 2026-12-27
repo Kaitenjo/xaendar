@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `prefetch` of a `@defer` or of a `@hydrate` that failed, for a moment without network, is no longer kept: the trigger rendering or hydrating the content loads its modules again, instead of showing the `@error` at once or leaving the content inert. Safari alone never asks again for a module that failed until the page is reloaded.",
+  "it": "Un `prefetch` di un `@defer` o di un `@hydrate` fallito, per un momento senza rete, non viene più ricordato: il trigger che renderizza o idrata il contenuto carica di nuovo i suoi moduli, invece di mostrare subito l'`@error` o di lasciare il contenuto inerte. Solo Safari non chiede più un modulo fallito finché la pagina non viene ricaricata."
+}

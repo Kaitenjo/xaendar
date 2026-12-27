@@ -4775,7 +4775,7 @@
           "title": "Loading the modules first",
           "p1": "A trigger written after <code>prefetch</code> loads the modules of the content without rendering it: when the trigger rendering the content fires, the modules are already there, or on their way, and the content waits for the same load. <code>prefetch</code> takes every trigger, <code>when</code> included. A block declaring only triggers following <code>prefetch</code> renders its content when the browser is idle. Here moving the pointer over the button loads the comments, whose component is in a chunk of its own, and the click shows them:",
           "example": "Comments loaded when the pointer moves over the button, shown at the first click",
-          "p2": "Without modules to load, because every component of the content is loaded with the page too, <code>prefetch</code> does nothing. A prefetch that fails is not reported: the trigger rendering the content shows the <code>@error</code>."
+          "p2": "Without modules to load, because every component of the content is loaded with the page too, <code>prefetch</code> does nothing. A prefetch that fails is not reported: the trigger rendering the content loads the modules again, and shows the <code>@error</code> only if they fail then too. Safari is the exception: it never asks again for a module that failed until the page is reloaded, so the <code>@error</code> is shown."
         },
         "blocks": {
           "title": "@placeholder, @loading and @error",
@@ -5529,7 +5529,7 @@
             },
             "prefetch": {
               "title": "Loading the code first",
-              "p1": "A trigger written after <code>prefetch</code> loads the modules of the components only the content renders, without hydrating it: when the trigger hydrating the content fires, its code is already there, or on its way. Only a template has it."
+              "p1": "A trigger written after <code>prefetch</code> loads the modules of the components only the content renders, without hydrating it: when the trigger hydrating the content fires, its code is already there, or on its way; after a prefetch that failed, the trigger loads it again, except in Safari, which never asks again for a module that failed until the page is reloaded. Only a template has it."
             }
           },
           "placeholder": {

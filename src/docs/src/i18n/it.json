@@ -4775,7 +4775,7 @@
           "title": "Caricare prima i moduli",
           "p1": "Un trigger scritto dopo <code>prefetch</code> carica i moduli del contenuto senza renderizzarlo: quando scatta il trigger che renderizza il contenuto, i moduli sono già lì, o in arrivo, e il contenuto aspetta lo stesso caricamento. <code>prefetch</code> accetta ogni trigger, <code>when</code> compreso. Un blocco che dichiara solo trigger che seguono <code>prefetch</code> renderizza il contenuto quando il browser è inattivo. Qui passare con il puntatore sul pulsante carica i commenti, il cui componente sta in un chunk a parte, e il click li mostra:",
           "example": "Commenti caricati quando il puntatore passa sul pulsante, mostrati al primo click",
-          "p2": "Senza moduli da caricare, perché ogni componente del contenuto viene caricato anche con la pagina, <code>prefetch</code> non fa niente. Un prefetch che fallisce non viene segnalato: il trigger che renderizza il contenuto mostra l’<code>@error</code>."
+          "p2": "Senza moduli da caricare, perché ogni componente del contenuto viene caricato anche con la pagina, <code>prefetch</code> non fa niente. Un prefetch che fallisce non viene segnalato: il trigger che renderizza il contenuto carica di nuovo i moduli, e mostra l’<code>@error</code> solo se falliscono anche allora. Safari fa eccezione: non chiede più un modulo fallito finché la pagina non viene ricaricata, quindi compare l’<code>@error</code>."
         },
         "blocks": {
           "title": "@placeholder, @loading e @error",
@@ -5529,7 +5529,7 @@
             },
             "prefetch": {
               "title": "Caricare prima il codice",
-              "p1": "Un trigger scritto dopo <code>prefetch</code> carica i moduli dei componenti che renderizza solo il contenuto, senza idratarlo: quando scatta il trigger che idrata il contenuto, il suo codice è già lì, o in arrivo. Solo un template lo ha."
+              "p1": "Un trigger scritto dopo <code>prefetch</code> carica i moduli dei componenti che renderizza solo il contenuto, senza idratarlo: quando scatta il trigger che idrata il contenuto, il suo codice è già lì, o in arrivo; dopo un prefetch fallito, il trigger lo carica di nuovo, tranne in Safari, che non chiede più un modulo fallito finché la pagina non viene ricaricata. Solo un template lo ha."
             }
           },
           "placeholder": {

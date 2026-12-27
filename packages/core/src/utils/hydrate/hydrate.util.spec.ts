@@ -374,6 +374,37 @@ describe('_hydrate', () => {
       expect(reportError).toHaveBeenCalledExactlyOnceWith(failure);
     });
 
+    it('loads the modules again at the trigger hydrating the content once the prefetch failed', async () => {
+      const parent = parse('<!--xd-h--><button>x</button><!--/xd-h-->');
+      const load = vi.fn(() => Promise.resolve()).mockRejectedValueOnce(new Error('offline'));
+      const content = block('button');
+
+      _hydrate(parent, createRoot(new ClaimNodes('x-host')), null, { triggers: ['interaction'], prefetch: ['load'], load, content });
+      await flush();
+      parent.querySelector('button')!.click();
+      await flush();
+
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(content).toHaveBeenCalledOnce();
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it('reports the error of a prefetch failing once the trigger hydrating the content waits for it', async () => {
+      const parent = parse('<!--xd-h--><button>x</button><!--/xd-h-->');
+      const pending = Promise.withResolvers<void>();
+      const load = vi.fn(() => pending.promise);
+      const failure = new Error('offline');
+
+      _hydrate(parent, createRoot(new ClaimNodes('x-host')), null, { triggers: ['interaction'], prefetch: ['load'], load, content: block('button') });
+      await flush();
+      parent.querySelector('button')!.click();
+      pending.reject(failure);
+      await flush();
+
+      expect(load).toHaveBeenCalledOnce();
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(failure);
+    });
+
     it('waits for the browser to be idle in place of visible and interaction when the server rendered no element, without warnings for what changed meanwhile', async () => {
       const parent = parse('<!--xd-h-->text<!--/xd-h-->');
       const content = block('b');

@@ -37,7 +37,7 @@ const loadedBlocks = new WeakSet<DeferBlock>();
  * `when` expression, read by a binding (see `_bindEffect`), fires once it is truthy.
  *
  * The triggers following `prefetch`, and the expression of the `when` following it, load the modules without rendering
- * the content: the trigger rendering it waits for the same load. The `@placeholder` is shown at least for its `minimum`,
+ * the content: the trigger rendering it waits for the same load, or starts another one when it failed. The `@placeholder` is shown at least for its `minimum`,
  * from when it is rendered. The `@loading` is shown once the modules have loaded for its `after`, and the `@placeholder`
  * has been shown for its `minimum`: it is never shown when they load sooner. Once shown, it stays at least for its own
  * `minimum`.
@@ -326,7 +326,8 @@ function renderPart(parentContext: _Context, slot: number, part: NonNullable<Def
 }
 
 /**
- * Loads the modules of the content of a block, once.
+ * Loads the modules of the content of a block, once. A load failing before anything waits to render what it loads, a
+ * prefetch, is forgotten: the trigger rendering the content starts another one.
  *
  * @param run - The block, whose `load` is defined.
  * @returns The load.
@@ -339,7 +340,7 @@ function load(run: DeferRun): Promise<unknown> {
       run.settled = true;
       loadedBlocks.add(run.block);
     }, () => {
-      run.settled = true;
+      run.fired ? run.settled = true : run.loaded = undefined;
     });
   }
 

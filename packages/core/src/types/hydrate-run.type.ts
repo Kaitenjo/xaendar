@@ -79,7 +79,7 @@ export type HydrateRun = {
    */
   recorded: RecordedEvents | undefined;
   /**
-   * The load of the modules of the content, `undefined` until it starts.
+   * The load of the modules of the content, `undefined` until it starts and once a prefetch failed.
    */
   loaded: Promise<unknown> | undefined;
   /**

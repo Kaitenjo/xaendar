@@ -65,7 +65,7 @@ export type DeferRun = {
    */
   state: DeferBlockState;
   /**
-   * The load of the modules of the content, `undefined` until it starts.
+   * The load of the modules of the content, `undefined` until it starts and once a prefetch failed.
    */
   loaded: Promise<unknown> | undefined;
   /**

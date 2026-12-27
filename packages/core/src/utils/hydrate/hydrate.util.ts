@@ -258,13 +258,17 @@ function loadModules(run: HydrateRun): Promise<unknown> {
 }
 
 /**
- * Loads the modules of the content of a block without hydrating it: a failed prefetch is not reported, the trigger
- * hydrating the content reports its error.
+ * Loads the modules of the content of a block without hydrating it: a prefetch failing before a trigger fires is
+ * forgotten, not reported, so that the trigger hydrating the content loads them again.
  *
  * @param run - The block, whose `load` is defined.
  */
 function prefetchModules(run: HydrateRun): void {
-  loadModules(run).catch(() => undefined);
+  loadModules(run).catch(() => {
+    if (!run.fired) {
+      run.loaded = undefined;
+    }
+  });
 }
 
 /**

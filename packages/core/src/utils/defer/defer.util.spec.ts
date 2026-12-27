@@ -571,6 +571,34 @@ describe('_defer', () => {
       expect(error.mock.calls[0][4]).toBe(failure);
     });
 
+    it('loads them again at the trigger rendering the content once the prefetch failed, the @loading shown meanwhile', async () => {
+      const element = parent();
+      const load = vi.fn(() => Promise.resolve()).mockRejectedValueOnce(new Error('offline'));
+
+      _defer(element, createRoot(), null, { triggers: ['interaction'], prefetch: ['load'], load, content: part('b'), placeholder: part('button'), loading: part('i'), error: part('s') });
+      await flush();
+      element.querySelector('button')!.click();
+      await flush();
+
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
+    it('shows the @error of a prefetch failing once the trigger rendering the content waits for it', async () => {
+      const element = parent();
+      const pending = Promise.withResolvers<void>();
+      const load = vi.fn(() => pending.promise);
+
+      _defer(element, createRoot(), null, { triggers: ['interaction'], prefetch: ['load'], load, content: part('b'), placeholder: part('button'), error: part('s') });
+      await flush();
+      element.querySelector('button')!.click();
+      pending.reject(new Error('offline'));
+      await flush();
+
+      expect(load).toHaveBeenCalledOnce();
+      expect(element.innerHTML).toBe('<s></s><!--defer-->');
+    });
+
     it('stops prefetching once the content renders', async () => {
       const element = parent();
       const soon = signal(false);
