@@ -45,6 +45,15 @@ function child(parent: ParentNode): HTMLElement {
   return element;
 }
 
+/**
+ * Lets the promises settled so far run their callbacks.
+ */
+async function flush(): Promise<void> {
+  for (let i = 0; i < 10; i++) {
+    await Promise.resolve();
+  }
+}
+
 class Counter {
   public static created = 0;
   public readonly id = ++Counter.created;
@@ -239,6 +248,66 @@ describe('providers', () => {
     } finally {
       delete (document as { nodeType?: unknown }).nodeType;
       delete (document as { parentNode?: unknown }).parentNode;
+    }
+  });
+
+  it('warns, in development, of an ancestor passed by before its class, which provides the token, was defined', async () => {
+    const URL_TOKEN = new DIToken<string>('url', { factory: () => 'root' });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const Page = class extends HTMLElement {};
+    defineClassProviders(Page, [{ token: URL_TOKEN, value: 'page' }]);
+    const [pageTag, plainTag] = [`x-element-${tags++}`, `x-element-${tags++}`];
+    const page = document.createElement(pageTag);
+    const plain = document.createElement(plainTag);
+    const above = connect([{ token: API_URL, value: 'above' }]);
+    // A container never defined, and a name with a hyphen that is not the one of a custom element
+    above.append(page);
+    page.append(plain);
+    plain.append(document.createElement('x-never-defined'), document.createElement('font-face'));
+    const counter = child(plain.lastElementChild!);
+    try {
+      expect(inject(counter, URL_TOKEN)).toBe('root');
+      expect(inject(counter, URL_TOKEN)).toBe('root');
+      expect(inject(counter, URL_TOKEN, { skipSelf: true })).toBe('root');
+      expect(inject(counter, API_URL)).toBe('above');
+      customElements.define(plainTag, class extends HTMLElement {});
+      customElements.define(pageTag, Page);
+      await flush();
+      expect(warn.mock.calls).toEqual([[expect.stringMatching(new RegExp(`^<div> injected DIToken\\(url\\) before <${pageTag}>, which provides it, was defined`))]]);
+      expect(inject(counter, URL_TOKEN)).toBe('page');
+      await flush();
+      expect(warn).toHaveBeenCalledOnce();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('warns of such an ancestor for an optional injection, a merge and a value given further up, not in production', async () => {
+    const LIST = new DIToken<readonly string[]>('list');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const pass = async (use: (node: HTMLElement) => void): Promise<number> => {
+      const Page = class extends HTMLElement {};
+      defineClassProviders(Page, [{ token: API_URL, value: 'page' }, { token: LIST, value: ['page'] }]);
+      const tag = `x-element-${tags++}`;
+      const page = document.createElement(tag);
+      connect([{ token: API_URL, value: 'above' }]).append(page);
+      use(child(page));
+      customElements.define(tag, Page);
+      await flush();
+      const { length } = warn.mock.calls;
+      warn.mockClear();
+      return length;
+    };
+    try {
+      expect(await pass(node => expect(inject(node, LIST, { optional: true })).toBeUndefined())).toBe(1);
+      expect(await pass(node => expect(inject(node, LIST, { merge: true })).toEqual([]))).toBe(1);
+      expect(await pass(node => expect(inject(node, LIST, { merge: true, skipSelf: true })).toEqual([]))).toBe(1);
+      expect(await pass(node => expect(inject(node, API_URL)).toBe('above'))).toBe(1);
+      devMode.value = false;
+      expect(await pass(node => expect(inject(node, API_URL)).toBe('above'))).toBe(0);
+    } finally {
+      devMode.value = true;
+      warn.mockRestore();
     }
   });
 
@@ -873,15 +942,6 @@ describe('provideInitializer', () => {
    */
   function deferred(): PromiseWithResolvers<void> {
     return Promise.withResolvers<void>();
-  }
-
-  /**
-   * Lets the promises settled so far run their callbacks.
-   */
-  async function flush(): Promise<void> {
-    for (let i = 0; i < 10; i++) {
-      await Promise.resolve();
-    }
   }
 
   /**

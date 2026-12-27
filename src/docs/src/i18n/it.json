@@ -2079,7 +2079,7 @@
           },
           "callout2": {
             "heading": "Un antenato definito dopo",
-            "body": "Un elemento connesso prima che sia definita la classe dell’antenato che fornisce il suo valore non lo trova, e l’errore nomina l’antenato: inietta una volta definita la classe."
+            "body": "Un elemento connesso prima che sia definita la classe dell’antenato che fornisce il suo valore lo salta: riceve, e tiene, il valore trovato più in alto, per esempio alla radice. Quando non ce n’è nessuno un errore nomina l’antenato, a meno che l’iniezione sia opzionale. In sviluppo un avviso nella console segnala l’antenato saltato, quando la sua classe viene definita. In una pagina scritta in HTML definisci prima gli elementi esterni, oppure inietta una volta definita la classe."
           }
         }
       },

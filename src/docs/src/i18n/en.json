@@ -2079,7 +2079,7 @@
           },
           "callout2": {
             "heading": "An ancestor defined later",
-            "body": "An element connected before the class of the ancestor providing its value is defined does not find it, and the error names the ancestor: inject once the class is defined."
+            "body": "An element connected before the class of the ancestor providing its value is defined passes it by: it gets, and keeps, the value found further up, at the root for instance. When there is none an error names the ancestor, unless the injection is optional. In development a warning in the console tells of an ancestor passed by, once its class is defined. In a page written in HTML define the outer elements first, or inject once the class is defined."
           }
         }
       },

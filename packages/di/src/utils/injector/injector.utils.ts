@@ -253,6 +253,12 @@ const WAITING: GivenInitializer = { initializer: () => undefined };
 const HOLDING_CALLBACKS = /* @__PURE__ */ new WeakSet<object>();
 
 /**
+ * The warnings {@link watchUndefinedAncestors} gives once an ancestor is defined, each given or awaited once. Filled in
+ * development alone.
+ */
+const WATCHED_INJECTIONS = /* @__PURE__ */ new Set<string>();
+
+/**
  * The callbacks an element holding its connection does not forward while its injectors are pending.
  */
 const HELD_CALLBACKS = ['connectedCallback', 'disconnectedCallback'] as const;
@@ -1204,6 +1210,10 @@ function lookup(node: InjectionNode, token: Token<unknown>, flags: number): unkn
   while (current) {
     const value = findIn(current, token);
     if (value !== NOT_FOUND) {
+      if (DEV_MODE) {
+        watchUndefinedAncestors(node, start, current, token);
+      }
+
       return value;
     }
 
@@ -1212,6 +1222,10 @@ function lookup(node: InjectionNode, token: Token<unknown>, flags: number): unkn
   }
 
   const value = findInRoot(rootOf(top), token);
+  if (DEV_MODE && (value !== NOT_FOUND || flags & OPTIONAL)) {
+    watchUndefinedAncestors(node, start, null, token);
+  }
+
   return value === NOT_FOUND ? notFound(node, token, flags) : value;
 }
 
@@ -1766,6 +1780,10 @@ function lookupMerged(node: InjectionNode, token: Token<unknown>, flags: number)
       current = flags & SELF ? null : parentOf(current);
     }
 
+    if (DEV_MODE && !root && !(flags & SELF)) {
+      watchUndefinedAncestors(node, flags & SKIP_SELF ? parentOf(node) : node, null, token);
+    }
+
     if (root ? !(flags & SKIP_SELF) : !(flags & SELF)) {
       const value = findInRoot(rootOf(top), token);
       if (value !== NOT_FOUND) {
@@ -2071,6 +2089,40 @@ function findUndefinedAncestor(node: InjectionNode): string | undefined {
   }
 
   return undefined;
+}
+
+/**
+ * Warns, in development, of the ancestors a lookup passed by before their class was defined, once they are and declare a
+ * provider of the token: the injection keeps the value found further up, or none, for good and in silence. An element
+ * whose class gives nothing of the token, or never defined (a tag kept as a container), is not told.
+ *
+ * @param node - The node the value is injected into.
+ * @param start - The node the lookup started from.
+ * @param end - The node giving the value, `null` when it came from the root or no provider gave one.
+ * @param token - The token.
+ */
+function watchUndefinedAncestors(node: InjectionNode, start: InjectionNode | null, end: InjectionNode | null, token: Token<unknown>): void {
+  for (let current = start; current && current !== end; current = parentOf(current)) {
+    const { localName } = current;
+    const registry = current.customElementRegistry ?? globalThis.customElements;
+    if (!isCustomName(localName) || !registry || registry.get(localName)) {
+      continue;
+    }
+
+    // Text alone is kept until the definition, once for all the elements injecting the token alike: never a node
+    const message = `${describe(node)} injected ${nameOf(token)} before <${localName}>, which provides it, was defined: it did not get its value, and keeps the one found further up, or none. Define <${localName}> before the elements inside it, or inject the value once it is defined (customElements.whenDefined)`;
+    if (WATCHED_INJECTIONS.has(message)) {
+      continue;
+    }
+
+    WATCHED_INJECTIONS.add(message);
+    // Rejected for a name of SVG or MathML with a hyphen (`font-face`)
+    registry.whenDefined(localName).then(() => {
+      if (indexOfToken(classProvidersOf(registry.get(localName)!) ?? [], token) !== -1) {
+        console.warn(message);
+      }
+    }, () => undefined);
+  }
 }
 
 /**
