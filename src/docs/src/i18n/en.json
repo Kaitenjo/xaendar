@@ -6360,7 +6360,8 @@
         "frameworks": {
           "title": "Without Xaendar",
           "p1": "The plugin is a package of its own, <code>@xaendar/design-tokens</code>, and works in any project built by Vite, whatever its framework: it reads the <code>.vue</code>, <code>.svelte</code> and <code>.astro</code> files too, and scripts in JavaScript, TypeScript and JSX. It installs no other package.",
-          "p2": "<code>designTokens()</code> takes <code>tokens</code>, <code>dir</code>, the folder the paths start from (the root of Vite by default), and <code>folders</code>, other folders to check, in it or out of it (<code>../../packages/ui</code>). With the CLI of Xaendar there is nothing to add: <code>xaendar.json</code> is enough. The editor features read <code>xaendar.json</code>, so they need a project of Xaendar."
+          "p2": "The plugin links the stylesheets to the pages Vite reads from an <code>index.html</code>. SvelteKit, Astro and the other frameworks that write their pages themselves have none: write <code>import 'virtual:design-tokens.css';</code> once, in the script of the layout every page uses. It imports the stylesheets of <code>tokens</code>, in their order. If nothing loads them, a warning says so.",
+          "p3": "<code>designTokens()</code> takes <code>tokens</code>, <code>dir</code>, the folder the paths start from (the root of Vite by default), and <code>folders</code>, other folders to check, in it or out of it (<code>../../packages/ui</code>). With the CLI of Xaendar there is nothing to add: <code>xaendar.json</code> is enough. The editor features read <code>xaendar.json</code>, so they need a project of Xaendar."
         }
       },
       "pwa": {
@@ -8012,6 +8013,10 @@
     "Cannot find the folder ../ui, whose design tokens are to be checked: write its path from <path>.": {
       "cause": "An entry of <code>folders</code> of <code>designTokens()</code>, or the <code>root</code> of a library in <code>libs</code>, leads to no folder: its files are not checked, and the names they declare are not known.",
       "fix": "Correct the path, which starts from <code>dir</code>, the root of Vite when it is left out, or from the folder of <code>xaendar.json</code>."
+    },
+    "No page loads the design tokens: Vite links them only to a page it reads from an index.html. Write import 'virtual:design-tokens.css'; in the layout of the pages.": {
+      "cause": "The framework writes its pages without an <code>index.html</code>, as SvelteKit and Astro do, and no file of the project imports the stylesheets of the tokens.",
+      "fix": "Import <code>virtual:design-tokens.css</code> in the layout every page uses, or the stylesheets themselves."
     },
     "The custom properties cannot be checked: <message>": {
       "cause": "The check of the design tokens failed, not the project: the build and the dev server go on without its warnings.",

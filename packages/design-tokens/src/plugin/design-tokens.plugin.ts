@@ -1,14 +1,28 @@
 import { existsSync } from 'node:fs';
-import { relative } from 'node:path';
+import { basename, relative } from 'node:path';
 import type { HtmlTagDescriptor, Plugin, ResolvedConfig, UserConfig } from 'vite';
 import { DesignTokenProject } from '../models/design-token-project/design-token-project.model';
 import type { DesignTokensOptions } from '../types/design-tokens-options.type';
 import { isInFolder, resolvePosixPath } from '../utils/path/path.utils';
+import { STYLESHEET } from '../utils/project-files/project-files.utils';
 
 /**
  * The feature `light-dark()` of Lightning CSS (`Features.LightDark`), a number so that the package installs nothing.
  */
 const LIGHT_DARK = 1 << 20;
+
+/**
+ * The module importing the stylesheets of the tokens, for the pages Vite reads from no `index.html`. TypeScript takes its name
+ * for the one of a stylesheet, which the types of Vite know.
+ */
+const TOKENS_MODULE = 'virtual:design-tokens.css';
+
+/**
+ * The module {@link TOKENS_MODULE} resolves to: a script, so that Vite reads each stylesheet as any other, whatever its
+ * language is, and the dev server updates it alone. Written as a file of the root: SvelteKit finds the stylesheets a page of the
+ * dev server starts with following the URLs of the modules, which lead to no module when an id holds a `\0`.
+ */
+const RESOLVED_TOKENS_MODULE = '/__design-tokens.js';
 
 /**
  * How long the check of the dev server waits for the files to settle, in milliseconds: a page loads first.
@@ -19,7 +33,8 @@ const QUIET_DELAY = 300;
  * Creates the Vite plugin for the design tokens of a project, whichever framework it is written with:
  *
  * - every page links the stylesheets of the tokens, first in its `<head>`: they are bundled by the build, and updated without
- *   reloading the page by the dev server;
+ *   reloading the page by the dev server. A framework writing its pages without an `index.html` (SvelteKit, Astro) imports
+ *   them from `virtual:design-tokens.css` in the layout of its pages;
  * - `light-dark()` stays as it is written, so that a `color-scheme` set on any element chooses the colors below it. Rewritten
  *   for older browsers, it would follow only the ones the stylesheets Vite bundles set on the page;
  * - the custom properties of the project are checked (see `getFileWarnings`): the build and the dev server warn about them,
@@ -44,9 +59,28 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
   // The root of Vite first
   let checked: string[];
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let loaded = false;
   // The dev server checks once a page is asked for: the one of Vitest serves none
   let served = false;
   const reported = new Set<string>();
+
+  /**
+   * Tells whether the pages load the tokens, as far as it can be known: Vite links them to a page or reads one of them as a
+   * module, or a file of the project imports or links something with the name of one, whichever alias leads to it: another
+   * build may be the one reading it. The build of a library has no page, and a dev server with an `index.html` links them once
+   * it serves it.
+   *
+   * @returns `false` when nothing loads them.
+   */
+  const areLoaded = (): boolean => {
+    if (loaded || config.build.lib || (config.command === 'serve' && existsSync(resolvePosixPath(config.root, 'index.html')))) {
+      return true;
+    }
+
+    const files = new Set(project.tokenFiles);
+    const names = new Set([TOKENS_MODULE, ...tokens, ...files].map(getStylesheetName));
+    return Array.from(project.paths).some(path => !files.has(path) && project.readFile(path)?.imports.some(imported => names.has(getStylesheetName(imported))));
+  };
 
   /**
    * Finds what is to be corrected in the files of the root of Vite, and in the ones of the folders the plugin is given.
@@ -64,7 +98,7 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
       const before = project.readText(path)!.slice(0, span.start).split('\n');
       return `${relative(projectDir, path)}:${before.length}:${before.at(-1)!.length + 1}\n${message}`;
     })));
-    return warnings;
+    return areLoaded() ? warnings : [`No page loads the design tokens: Vite links them only to a page it reads from an index.html. Write import '${TOKENS_MODULE}'; in the layout of the pages.`, ...warnings];
   };
 
   /**
@@ -119,11 +153,40 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
       // The server watches its root alone: a stylesheet of a package and a library of the workspace are out of it
       const [root, ...others] = checked;
       server.watcher.add([...project.tokenFiles, ...others.filter(folder => !isInFolder(folder, root))]);
+      // A framework writing its own pages does not call `transformIndexHtml`. Once a page is written, what it loads is known: a
+      // URL with no page tells nothing
+      server.middlewares.use((request, response, next) => {
+        if (!served && request.headers.accept?.includes('text/html')) {
+          response.once('finish', () => {
+            if (response.statusCode < 400) {
+              served = true;
+              schedule();
+            }
+          });
+        }
+
+        next();
+      });
+    },
+    resolveId: {
+      filter: { id: /^(?:virtual:design-tokens\.css|\/__design-tokens\.js)$/ },
+      handler: () => RESOLVED_TOKENS_MODULE
+    },
+    load: {
+      filter: { id: /^\/__design-tokens\.js$/ },
+      handler: () => ({ code: project.tokenFiles.map(file => `import ${JSON.stringify(file)};\n`).join(''), moduleSideEffects: true })
+    },
+    transform: {
+      filter: { id: STYLESHEET },
+      handler(_code, id) {
+        loaded ||= project.tokenFiles.includes(id.replace(/\?.*$/, ''));
+      }
     },
     transformIndexHtml: {
       // Before Vite reads the page: it bundles the stylesheets, or serves them, and writes the base before their URLs
       order: 'pre',
       handler(_html, { server }): HtmlTagDescriptor[] {
+        loaded = true;
         if (server) {
           served = true;
           schedule();
@@ -151,4 +214,15 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
       }
     }
   };
+}
+
+/**
+ * Takes the name of a stylesheet out of a path, without what may be left out: its folder, its extension, its query and the
+ * underscore of a Sass partial.
+ *
+ * @param path - The path, as written.
+ * @returns The name.
+ */
+function getStylesheetName(path: string): string {
+  return basename(path.replace(/\?.*$/, '')).replace(/^_|\.\w+$/g, '');
 }

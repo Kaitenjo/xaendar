@@ -706,6 +706,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** An entry of `folders` of `designTokens()`, or the `root` of a library in `libs`, leads to no folder: its files are not checked, and the names they declare are not known.
 - **Fix:** Correct the path, which starts from `dir`, the root of Vite when it is left out, or from the folder of `xaendar.json`.
 
+### `No page loads the design tokens: Vite links them only to a page it reads from an index.html. Write import 'virtual:design-tokens.css'; in the layout of the pages.`
+
+- **Cause:** The framework writes its pages without an `index.html`, as SvelteKit and Astro do, and no file of the project imports the stylesheets of the tokens.
+- **Fix:** Import `virtual:design-tokens.css` in the layout every page uses, or the stylesheets themselves.
+
 ### `The custom properties cannot be checked: <message>`
 
 - **Cause:** The check of the design tokens failed, not the project: the build and the dev server go on without its warnings.

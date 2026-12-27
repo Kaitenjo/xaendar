@@ -6360,7 +6360,8 @@
         "frameworks": {
           "title": "Senza Xaendar",
           "p1": "Il plugin è un pacchetto a parte, <code>@xaendar/design-tokens</code>, e funziona in qualsiasi progetto costruito da Vite, qualunque sia il suo framework: legge anche i file <code>.vue</code>, <code>.svelte</code> e <code>.astro</code>, e gli script in JavaScript, TypeScript e JSX. Non installa nessun altro pacchetto.",
-          "p2": "<code>designTokens()</code> accetta <code>tokens</code>, <code>dir</code>, la cartella da cui partono i percorsi (di default la root di Vite), e <code>folders</code>, altre cartelle da controllare, al suo interno o fuori (<code>../../packages/ui</code>). Con la CLI di Xaendar non c’è niente da aggiungere: basta <code>xaendar.json</code>. Le funzioni dell’editor leggono <code>xaendar.json</code>, quindi servono un progetto Xaendar."
+          "p2": "Il plugin collega i fogli di stile alle pagine che Vite legge da un <code>index.html</code>. SvelteKit, Astro e gli altri framework che scrivono da sé le loro pagine non ne hanno: scrivi <code>import 'virtual:design-tokens.css';</code> una volta, nello script del layout usato da ogni pagina. Importa i fogli di stile di <code>tokens</code>, nel loro ordine. Se niente li carica, un avviso lo dice.",
+          "p3": "<code>designTokens()</code> accetta <code>tokens</code>, <code>dir</code>, la cartella da cui partono i percorsi (di default la root di Vite), e <code>folders</code>, altre cartelle da controllare, al suo interno o fuori (<code>../../packages/ui</code>). Con la CLI di Xaendar non c’è niente da aggiungere: basta <code>xaendar.json</code>. Le funzioni dell’editor leggono <code>xaendar.json</code>, quindi servono un progetto Xaendar."
         }
       },
       "pwa": {
@@ -8012,6 +8013,10 @@
     "Cannot find the folder ../ui, whose design tokens are to be checked: write its path from <path>.": {
       "cause": "Una voce di <code>folders</code> di <code>designTokens()</code>, o la <code>root</code> di una libreria in <code>libs</code>, non porta a nessuna cartella: i suoi file non sono controllati, e i nomi che dichiarano non sono noti.",
       "fix": "Correggi il percorso, che parte da <code>dir</code>, o dalla root di Vite se manca, oppure dalla cartella di <code>xaendar.json</code>."
+    },
+    "No page loads the design tokens: Vite links them only to a page it reads from an index.html. Write import 'virtual:design-tokens.css'; in the layout of the pages.": {
+      "cause": "Il framework scrive le sue pagine senza un <code>index.html</code>, come fanno SvelteKit e Astro, e nessun file del progetto importa i fogli di stile dei token.",
+      "fix": "Importa <code>virtual:design-tokens.css</code> nel layout usato da ogni pagina, oppure i fogli di stile stessi."
     },
     "The custom properties cannot be checked: <message>": {
       "cause": "È fallito il controllo dei design token, non il progetto: la build e il server di sviluppo vanno avanti senza i suoi avvisi.",

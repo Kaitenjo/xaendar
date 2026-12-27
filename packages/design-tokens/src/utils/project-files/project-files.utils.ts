@@ -7,9 +7,10 @@ import { resolvePosixPath } from '../path/path.utils';
 const FILE = /(?<!\.d|\.spec|\.test)\.(?:css|scss|sass|less|html|vue|svelte|astro|[cm]?[jt]sx?)$/;
 
 /**
- * The stylesheets whose custom properties are read, of the languages Vite compiles and this package knows.
+ * The stylesheets whose custom properties are read, of the languages Vite compiles and this package knows, with the query a
+ * module of Vite can have or without.
  */
-const STYLESHEET = /\.(?:css|scss|sass|less)$/;
+export const STYLESHEET = /\.(?:css|scss|sass|less)(?:$|\?)/;
 
 /**
  * The folders never read: what is installed, built, or hidden.

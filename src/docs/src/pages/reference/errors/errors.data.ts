@@ -1885,6 +1885,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
+    message: 'No page loads the design tokens: Vite links them only to a page it reads from an index.html. Write import \'virtual:design-tokens.css\'; in the layout of the pages.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
     message: 'The custom properties cannot be checked: <message>',
     page: 'tools/design-tokens'
   },
