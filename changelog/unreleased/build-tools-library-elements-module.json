@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The package of a library exports `./elements`, a module defining all its elements: `import '@acme/ui/elements'` in an application writing its tags outside Xaendar (React, Svelte, a plain page). `import '@acme/ui'` alone defines none in a production build, as the bundler drops it. A secondary entry, or a file declaring a component, can no longer take that path.",
+  "it": "Il pacchetto di una libreria esporta `./elements`, un modulo che definisce tutti i suoi elementi: `import '@acme/ui/elements'` in un'applicazione che scrive i suoi tag fuori da Xaendar (React, Svelte, una pagina senza framework). `import '@acme/ui'` da solo, in una build di produzione, non ne definisce nessuno, perché il bundler lo elimina. Quel percorso non può più essere preso da una entry secondaria, né da un file che dichiara un componente."
+}

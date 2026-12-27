@@ -186,8 +186,13 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `Error: The secondary entry ./jsx of @acme/ui takes the path of the exports its package gives to a file the build writes: choose another path.`
 
-- **Cause:** xd build of a library one of whose `entries` takes `./jsx`, `./vue`, `./package.json` or `./xaendar-manifest.json` (a file the build writes), or the path of the module of a component or of a directive (`./card/card.xd.component`, `the module of a component or of a directive`).
+- **Cause:** xd build of a library one of whose `entries` takes `./elements`, `./jsx`, `./vue`, `./package.json` or `./xaendar-manifest.json` (a file the build writes), or the path of the module of a component or of a directive (`./card/card.xd.component`, `the module of a component or of a directive`).
 - **Fix:** Give the secondary entry another path (`./testing`).
+
+### `Error: <path>/src/elements.ts declares a component or a directive and takes the path ./elements of the exports the package of @acme/ui gives to a file the build writes: rename it.`
+
+- **Cause:** xd build of a library whose component or directive is in `elements.ts`, `jsx.ts` or `vue.ts` (`angular.ts` with its wrappers) in the folder of the entry: the package exports the module of each component by its path, and gives `./elements`, `./jsx` and `./vue` to files of its own.
+- **Fix:** Rename the file (`card.xd.component.ts`), or move it to a folder.
 
 ### `Error: The module <path>/src/testing/index.ts of the secondary entry ./testing of @acme/ui is missing or is not a file of the program of its tsconfig.json: write its path with its extension, relative to the folder of the library, such as src/testing/index.ts, and include it.`
 

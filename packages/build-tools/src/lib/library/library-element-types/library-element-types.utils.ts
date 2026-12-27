@@ -4,9 +4,18 @@ import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryElement } from '../../types/library-element.type';
 
 /**
- * The declarations typing the elements of a library in the DOM (`HTMLElementTagNameMap`), always read with the entry.
+ * The name of the module defining the elements of a library, which its package exports as `./elements`, without
+ * extension: an application writing their tags outside Xaendar imports it for that alone. The entry cannot do it: the
+ * bundlers drop an import of it that reads no name, as `sideEffects` leaves it out, so that importing one component from
+ * it does not bring the others.
  */
-export const ELEMENTS_DECLARATIONS = 'xaendar-elements.d.ts';
+export const ELEMENTS_MODULE = 'xaendar-elements';
+
+/**
+ * The declarations typing the elements of a library in the DOM (`HTMLElementTagNameMap`), always read with the entry,
+ * and with the module defining them.
+ */
+export const ELEMENTS_DECLARATIONS = `${ELEMENTS_MODULE}.d.ts`;
 
 /**
  * The declarations typing the elements of a library in JSX (React 19), read when the application imports them.
@@ -70,6 +79,41 @@ export async function writeLibraryElementTypes(outDir: string, analysis: Library
   const entry = `${outDir}/${analysis.entry}.d.ts`;
   const path = posix.relative(posix.dirname(entry), `${outDir}/${ELEMENTS_DECLARATIONS}`);
   await writeFile(entry, `/// <reference path="${path.startsWith('.') ? path : `./${path}`}" />\n${await readFile(entry, 'utf-8')}`, 'utf-8');
+}
+
+/**
+ * Writes the module defining the elements of a library (see {@link ELEMENTS_MODULE}), beside the ones of its build for
+ * the browser and, when it renders on the server, of the one for the server.
+ *
+ * @param outDir - The folder of the package.
+ * @param analysis - The analysis of the library.
+ * @param ssr - Whether the library renders on the server.
+ * @returns A promise resolving once the files are written.
+ */
+export async function writeElementsModule(outDir: string, analysis: LibraryAnalysis, ssr: boolean): Promise<void> {
+  const code = createElementsModule(analysis);
+  await writeFile(`${outDir}/${ELEMENTS_MODULE}.js`, code, 'utf-8');
+  if (ssr) {
+    await writeFile(`${outDir}/server/${ELEMENTS_MODULE}.js`, code, 'utf-8');
+  }
+}
+
+/**
+ * Writes the imports of the modules of the components a library exports, each one defining its elements when it is
+ * evaluated: the customized built-in elements too, which an application writes as `<button is="ui-button">`.
+ *
+ * @param analysis - The analysis of the library.
+ * @returns The content of the module, an import per line, in the order of the modules.
+ */
+export function createElementsModule(analysis: LibraryAnalysis): string {
+  const modules = new Set<string>();
+  for (const [key, { type }] of analysis.declarations) {
+    if (type === 'component') {
+      modules.add(key.slice(0, key.lastIndexOf('#')));
+    }
+  }
+
+  return Array.from(modules).sort().map(module => `import './${module}.js';\n`).join('');
 }
 
 /**

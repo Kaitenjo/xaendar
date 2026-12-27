@@ -1,10 +1,10 @@
 import type { ComponentOrDirectiveMetadata } from '@xaendar/compiler';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import { toPosixPath } from '../../utils/path/path.utils';
-import { collectLibraryElements, createElementsDeclarations, createJsxDeclarations, createVueDeclarations, writeLibraryElementTypes } from './library-element-types.utils';
+import { collectLibraryElements, createElementsDeclarations, createElementsModule, createJsxDeclarations, createVueDeclarations, writeElementsModule, writeLibraryElementTypes } from './library-element-types.utils';
 
 /**
  * A component or a directive of a library, with the selector given, and the type parameters given for a generic class.
@@ -113,6 +113,35 @@ describe('createVueDeclarations', () => {
     expect(declarations).toContain('as `on${Capitalize<Name>}`]?: (event: ElementEventMap<Element>[Name]) => void }');
     expect(declarations).toContain('declare module \'vue\' {\n  interface GlobalComponents {\n    \'ui-card\': XaendarVueElement<Card2>;');
     expect(createVueDeclarations(GENERIC_ELEMENTS)).toContain('    \'ui-table\': XaendarVueElement<Table<any, any>>;');
+  });
+});
+
+describe('createElementsModule', () => {
+  it('imports once each module declaring a component, the customized built-in ones too, and none of the directives', () => {
+    const analysis = analysisOf([
+      ['tile/tile#Tile', metadata('component', 'ui-tile')],
+      ['card/card#Card', metadata('component', 'ui-card')],
+      ['card/card#CardHeader', metadata('component', 'ui-card-header')],
+      ['button/button#Button', metadata('component', 'ui-button', 'button')],
+      ['tip/tip#Tip', metadata('directive', 'uiTip')]
+    ]);
+
+    expect(createElementsModule(analysis)).toBe('import \'./button/button.js\';\nimport \'./card/card.js\';\nimport \'./tile/tile.js\';\n');
+  });
+});
+
+describe('writeElementsModule', () => {
+  it('writes the module beside the ones of the browser, and of the server when the library renders there', async () => {
+    outDir = toPosixPath(mkdtempSync(`${tmpdir()}/xaendar-element-types-`));
+    mkdirSync(`${outDir}/server`);
+    const analysis = analysisOf([['card/card#Card', metadata('component', 'ui-card')]]);
+
+    await writeElementsModule(outDir, analysis, false);
+    expect(readFileSync(`${outDir}/xaendar-elements.js`, 'utf-8')).toBe('import \'./card/card.js\';\n');
+    expect(existsSync(`${outDir}/server/xaendar-elements.js`)).toBe(false);
+
+    await writeElementsModule(outDir, analysis, true);
+    expect(readFileSync(`${outDir}/server/xaendar-elements.js`, 'utf-8')).toBe('import \'./card/card.js\';\n');
   });
 });
 

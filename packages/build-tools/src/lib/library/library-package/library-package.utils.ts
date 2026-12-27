@@ -7,7 +7,7 @@ import type { LibraryPackageJson } from '../../types/library-package-json.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { CUSTOM_ELEMENTS_MANIFEST } from '../library-custom-elements/library-custom-elements.utils';
-import { collectLibraryElements, JSX_DECLARATIONS, VUE_DECLARATIONS } from '../library-element-types/library-element-types.utils';
+import { collectLibraryElements, ELEMENTS_MODULE, JSX_DECLARATIONS, VUE_DECLARATIONS } from '../library-element-types/library-element-types.utils';
 
 /**
  * The fields of the `package.json` of a library left out of its package: the ones serving its development only, and the
@@ -237,8 +237,8 @@ function toPackageModule(module: string, base: string): string {
 
 /**
  * Writes the `exports` of the package of a library: its entry, its secondary entries, leading to their modules
- * (`./testing` to `./testing/index.js`), and the module of each exported component and directive, with `./jsx` and
- * `./vue` when it defines elements, and its manifests.
+ * (`./testing` to `./testing/index.js`), and the module of each exported component and directive, with `./elements`,
+ * the module defining its elements, `./jsx` and `./vue` when it has some, and its manifests.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param ssr - Whether the library renders on the server.
@@ -253,8 +253,10 @@ function createExports(analysis: LibraryAnalysis, ssr: boolean): Record<string, 
     }
   }
 
-  // The declarations typing the elements in JSX and in Vue, which an application imports when it uses them there
+  // The module defining the elements, and the declarations typing them in JSX and in Vue, which an application imports
+  // when it writes their tags there
   if (collectLibraryElements(analysis)?.length) {
+    exports['./elements'] = toConditions(ELEMENTS_MODULE, ssr);
     exports['./jsx'] = { types: `./${JSX_DECLARATIONS}` };
     exports['./vue'] = { types: `./${VUE_DECLARATIONS}` };
     exports[`./${CUSTOM_ELEMENTS_MANIFEST}`] = `./${CUSTOM_ELEMENTS_MANIFEST}`;
@@ -285,7 +287,8 @@ function toConditions(name: string, ssr: boolean): Record<string, string> {
 
 /**
  * Lists the files of the package of a library that have side effects: the modules defining a component or a directive
- * when they are evaluated, the chunks they share, and the entry and each secondary entry when it runs code of its own
+ * when they are evaluated, the one importing them all (see {@link ELEMENTS_MODULE}), the chunks they share, and the entry
+ * and each secondary entry when it runs code of its own
  * (see `LibraryAnalysis.entrySideEffects` and `LibrarySecondaryEntry.sideEffects`), unless the library declares none:
  * left out, the bundler of an application drops that code, which the sources of a library declaring no `sideEffects`
  * keep.
@@ -312,6 +315,10 @@ function createSideEffects(analysis: LibraryAnalysis, ssr: boolean, declared: bo
 
   for (const name of analysis.modules.values()) {
     names.add(name);
+  }
+
+  if (collectLibraryElements(analysis)?.length) {
+    names.add(ELEMENTS_MODULE);
   }
 
   const files = new Array<string>();

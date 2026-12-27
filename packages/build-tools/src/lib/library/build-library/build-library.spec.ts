@@ -58,6 +58,7 @@ vi.mock('../library-declarations/library-declarations.utils', () => ({
 
 vi.mock('../library-element-types/library-element-types.utils', () => ({
   collectLibraryElements: vi.fn(),
+  writeElementsModule: vi.fn(),
   writeLibraryElementTypes: vi.fn()
 }));
 
@@ -89,7 +90,7 @@ import { analyzeLibrary, createLibraryProgram } from '../library-analysis/librar
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
 import { createCustomElementsManifest } from '../library-custom-elements/library-custom-elements.utils';
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
-import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
+import { collectLibraryElements, writeElementsModule, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { collectFormFields, collectNullInputs } from '../library-form-fields/library-form-fields.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 import { addTokensToElements, addTokensToPackageJson, readLibraryTokens } from '../library-tokens/library-tokens.utils';
@@ -338,16 +339,18 @@ describe('buildLibrary()', () => {
     expect(writeLibraryWrappers).toHaveBeenCalledOnce();
   });
 
-  it('writes the declarations typing its elements when the library defines some', async () => {
+  it('writes the module defining its elements and the declarations typing them when the library defines some', async () => {
     const elements = [{ selector: 'ui-card', local: 'Card', className: 'Card', module: 'card/card', type: 'Card' }];
     vi.mocked(collectLibraryElements).mockReturnValueOnce(undefined).mockReturnValueOnce(elements);
 
     await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
     expect(writeLibraryElementTypes).not.toHaveBeenCalled();
+    expect(writeElementsModule).not.toHaveBeenCalled();
 
     await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
     expect(collectLibraryElements).toHaveBeenCalledWith(ANALYSIS);
     expect(writeLibraryElementTypes).toHaveBeenCalledExactlyOnceWith(OUT_DIR, ANALYSIS, elements);
+    expect(writeElementsModule).toHaveBeenCalledExactlyOnceWith(OUT_DIR, ANALYSIS, false);
   });
 
   it('runs builds started together one after the other, in the order of the calls, the compiler keeping its registries for the process', async () => {

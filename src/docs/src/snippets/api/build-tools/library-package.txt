@@ -6,6 +6,7 @@ dist/ui/
 │  └─ card.xd.component.d.ts
 ├─ chunks/                          # the code the modules share
 ├─ server/                          # with ssr: the same modules compiled for the server
+├─ xaendar-elements.js              # defines every element of the library, imported as ./elements
 ├─ xaendar-manifest.json            # the components and directives, read by the compiler of the applications
 ├─ custom-elements.json            # the Custom Elements Manifest, read by Storybook and other tools
 ├─ xaendar-wrappers/               # with wrappers: the directives of Angular, the components of Vue

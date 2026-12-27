@@ -13,7 +13,7 @@ import { analyzeLibrary, createLibraryProgram } from '../library-analysis/librar
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
 import { createCustomElementsManifest, CUSTOM_ELEMENTS_MANIFEST } from '../library-custom-elements/library-custom-elements.utils';
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
-import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
+import { collectLibraryElements, writeElementsModule, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { collectFormFields, collectNullInputs } from '../library-form-fields/library-form-fields.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 import { addTokensToElements, addTokensToPackageJson, LIBRARY_TOKENS, readLibraryTokens } from '../library-tokens/library-tokens.utils';
@@ -41,6 +41,8 @@ let queue: Promise<unknown> = Promise.resolve();
  * - with `ssr`, the same modules compiled for the server, in `server`;
  * - the declarations of the modules (`.d.ts`), and the ones typing its elements in the DOM, in JSX and in Vue (see
  *   `writeLibraryElementTypes`);
+ * - `xaendar-elements.js`, exported as `./elements`, the module importing the ones of all its components, for the
+ *   applications writing their tags outside Xaendar (see `writeElementsModule`);
  * - `xaendar-manifest.json`, describing the components and the directives it exports (see `LibraryManifest`);
  * - with `tokens`, `tokens.css`, the design tokens of the library, which an application lists among its own;
  * - its `package.json` (see `createLibraryPackageJson`), and the `README.md` and the license of the library.
@@ -106,6 +108,7 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   const elements = collectLibraryElements(analysis);
   if (elements?.length) {
     await writeLibraryElementTypes(outDir, analysis, elements);
+    await writeElementsModule(outDir, analysis, library.ssr);
   }
 
   if (customElements) {

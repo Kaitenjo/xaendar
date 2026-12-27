@@ -1,7 +1,7 @@
 import { type ComponentOrDirectiveMetadata, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile } from '@xaendar/compiler';
 import { loadTsConfig } from '@xaendar/language-core';
 import { posix } from 'node:path';
-import { canHaveModifiers, createProgram, createSourceFile, getModifiers, isClassDeclaration, isImportDeclaration, type Program, ScriptTarget, type SourceFile, SyntaxKind, SymbolFlags, type TypeChecker } from 'typescript';
+import { canHaveModifiers, createProgram, createSourceFile, getModifiers, isClassDeclaration, isImportDeclaration, type Program, ScriptTarget, type SourceFile, SymbolFlags, SyntaxKind, type TypeChecker } from 'typescript';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryBuild } from '../../types/library-build.type';
 import type { LibrarySecondaryEntry } from '../../types/library-secondary-entry.type';
@@ -21,10 +21,10 @@ const DECLARATION_DECORATOR = /@(?:WebComponent|Directive)\s*\(/;
 const SERVER_FOLDER = 'server';
 
 /**
- * The paths of the `exports` of the package of a library the build gives to files of its own, which a secondary entry
- * cannot take. `./angular` is one too with the wrappers for Angular.
+ * The paths of the `exports` of the package of a library the build gives to files of its own, which neither a secondary
+ * entry nor the module of a component or of a directive can take. `./angular` is one too with the wrappers for Angular.
  */
-const RESERVED_PATHS: ReadonlySet<string> = new Set(['./jsx', './vue', './package.json', './custom-elements.json', './xaendar-manifest.json']);
+const RESERVED_PATHS: ReadonlySet<string> = new Set(['./elements', './jsx', './vue', './package.json', './custom-elements.json', './xaendar-manifest.json']);
 
 /**
  * The stories of the components, for Storybook: no part of the package, as its specs.
@@ -79,7 +79,8 @@ export function createLibraryProgram(library: LibraryBuild, outDir: string): Pro
  * @throws If the entry is not a file of the program (a path without its extension, a file its `tsconfig.json` leaves
  *   out), whose exports would be read as none, if a module declares a component or a directive outside of the folder of
  *   the entry, or, when the library
- *   renders on the server, in its folder `server`, where the build for the server goes, or two of them define the same
+ *   renders on the server, in its folder `server`, where the build for the server goes, or in a file whose path the
+ *   package gives to one the build writes (`src/elements.ts`), or two of them define the same
  *   selector, or if a secondary entry cannot be built (see {@link collectSecondaryEntries}).
  */
 export async function analyzeLibrary(library: WorkspaceLibrary, program: Program): Promise<LibraryAnalysis> {
@@ -114,6 +115,10 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
     // The build for the server empties the folder `server` of the package, which would lose the module of the browser
     if (library.ssr && name.startsWith(`${SERVER_FOLDER}/`)) {
       throw new Error(`${fileName} declares a component or a directive in ${base}/${SERVER_FOLDER}, the folder of the package holding the build for the server of ${library.name}, which renders on the server: move it to another folder.`);
+    }
+
+    if (isReservedPath(`./${name}`, library)) {
+      throw new Error(`${fileName} declares a component or a directive and takes the path ./${name} of the exports the package of ${library.name} gives to a file the build writes: rename it.`);
     }
 
     entries[name] = fileName;
@@ -154,7 +159,7 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
  * @param modules - The modules declaring a component or a directive, mapped to their name.
  * @returns The secondary entries, by the path of the `exports` of the package they take.
  * @throws If a secondary entry takes the path of the module of a component or of a directive, or one the package gives
- *   to a file of its own (`./jsx`, `./vue`, `./angular`, `./package.json`, the
+ *   to a file of its own (`./elements`, `./jsx`, `./vue`, `./angular`, `./package.json`, the
  *   manifests), if its module is missing or is
  *   not a file of the program, or is outside of the folder of the entry, or, when the library renders on the server, in
  *   its folder `server`, which the build for the server empties.
@@ -170,7 +175,7 @@ function collectSecondaryEntries(library: WorkspaceLibrary, program: Program, ba
   for (let i = 0; i < paths.length; i++) {
     const path = paths[i];
     const fileName = library.entries[path];
-    const isReserved = RESERVED_PATHS.has(path) || (path === './angular' && library.wrappers?.includes('angular'));
+    const isReserved = isReservedPath(path, library);
     if (isReserved || modulePaths.has(path)) {
       throw new Error(`The secondary entry ${path} of ${library.name} takes the path of the exports its package gives to ${isReserved ? 'a file the build writes' : 'the module of a component or of a directive'}: choose another path.`);
     }
@@ -194,6 +199,17 @@ function collectSecondaryEntries(library: WorkspaceLibrary, program: Program, ba
   }
 
   return secondaryEntries;
+}
+
+/**
+ * Tells whether the package of a library gives a path of its `exports` to a file the build writes.
+ *
+ * @param path - The path, starting with `./`.
+ * @param library - The library.
+ * @returns `true` when it does.
+ */
+function isReservedPath(path: string, library: WorkspaceLibrary): boolean {
+  return RESERVED_PATHS.has(path) || (path === './angular' && !!library.wrappers?.includes('angular'));
 }
 
 /**

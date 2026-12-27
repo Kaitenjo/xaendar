@@ -151,6 +151,7 @@ describe('analyzeLibrary()', () => {
   });
 
   it.each([
+    ['./elements', 'a file the build writes'],
     ['./jsx', 'a file the build writes'],
     ['./vue', 'a file the build writes'],
     ['./custom-elements.json', 'a file the build writes'],
@@ -255,6 +256,12 @@ describe('analyzeLibrary()', () => {
 
     await expect(analyzeLibrary(library, createLibraryProgram(library, '/out'))).rejects.toThrow(`${library.root}/src/server/card.xd.component.ts declares a component or a directive in ${library.root}/src/server, the folder of the package holding the build for the server of @acme/ui, which renders on the server: move it to another folder.`);
     expect((await analyzeLibrary(browserOnly, createLibraryProgram(browserOnly, '/out'))).entries).toHaveProperty('server/card.xd.component');
+  });
+
+  it('throws on a component declared in a module whose path the package gives to a file the build writes', async () => {
+    const library = writeLibrary({ 'src/public-api.ts': 'export {};\n', 'src/elements.ts': component('CardComponent', 'ui-card') });
+
+    await expect(analyzeLibrary(library, createLibraryProgram(library, '/out'))).rejects.toThrow(`${library.root}/src/elements.ts declares a component or a directive and takes the path ./elements of the exports the package of @acme/ui gives to a file the build writes: rename it.`);
   });
 
   it('throws on a selector declared twice', async () => {

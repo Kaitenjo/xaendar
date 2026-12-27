@@ -279,15 +279,22 @@ describe('createLibraryPackageJson()', () => {
     expect(createLibraryPackageJson({ name: '@acme/ui', sideEffects: false }, analysis, false, '1.2.0', NONE).sideEffects).toEqual(['./card.js', './tile.js', './chunks/*.js']);
   });
 
-  it('exports the declarations typing its elements in JSX and in Vue, and its Custom Elements Manifest, when the library defines elements', () => {
-    const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysisOf([['card#Card', component('Card', 'number')]]), false, '1.2.0', NONE);
+  it('exports the module defining its elements, a side effect, the declarations typing them in JSX and in Vue, and its Custom Elements Manifest, when the library defines elements', () => {
+    const analysis = analysisOf([['card#Card', component('Card', 'number')]]);
+    const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysis, false, '1.2.0', NONE);
 
     expect(packageJson.exports).toMatchObject({
+      './elements': { types: './xaendar-elements.d.ts', default: './xaendar-elements.js' },
       './jsx': { types: './xaendar-jsx.d.ts' },
       './vue': { types: './xaendar-vue.d.ts' },
       './custom-elements.json': './custom-elements.json'
     });
     expect(packageJson.customElements).toBe('./custom-elements.json');
+    expect(packageJson.sideEffects).toEqual(['./card.js', './tile.js', './xaendar-elements.js', './chunks/*.js']);
+
+    const rendering = createLibraryPackageJson({ name: '@acme/ui', sideEffects: false }, analysis, true, '1.2.0', NONE);
+    expect(rendering.exports).toMatchObject({ './elements': { types: './xaendar-elements.d.ts', 'xaendar-server': './server/xaendar-elements.js', default: './xaendar-elements.js' } });
+    expect(rendering.sideEffects).toEqual(expect.arrayContaining(['./xaendar-elements.js', './server/xaendar-elements.js']));
   });
 
   it('exports only the code of the browser of a library not rendering on the server', () => {

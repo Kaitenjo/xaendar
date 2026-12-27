@@ -117,7 +117,7 @@ let elements: Promise<unknown> | undefined;
 /** Defines the elements, once for the page. */
 function defineElements(): Promise<unknown> {
   loadSignals();
-  return elements ??= import('@acme/ui');
+  return elements ??= import('@acme/ui/elements');
 }
 
 export function Profile() {
@@ -157,12 +157,15 @@ picker.addEventListener('changed', event => console.log(event.detail));`
 export const INTEGRATIONS_LIBRARY_TYPES: SourceFile = {
   name: 'main.tsx',
   lang: 'ts',
-  code: `// The tags of the library are typed in the DOM as soon as its package is imported
-import '@acme/ui';
+  code: `import { loadSignals } from '@xaendar/signals';
 // In JSX (React 19): props for the inputs, on + the exact name of each event
 import type {} from '@acme/ui/jsx';
 // In the templates of Vue: props for the inputs, @ + the exact name of each event
 import type {} from '@acme/ui/vue';
+
+loadSignals();
+// Defines every element of the library, and types their tags in the DOM
+await import('@acme/ui/elements');
 
 const panel = <ui-card size="3" onclosed={event => console.log(event.detail.reason)} />;`
 };
