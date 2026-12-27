@@ -7,6 +7,12 @@ import { compileCatalog, compileMessage } from './compiled-catalog.utils';
  */
 const compiled = (text: string) => compileCatalog({ id: text }).id;
 
+describe('the names of a build', () => {
+  it('take the place of the ids, a message without one left out', () => {
+    expect(compileCatalog({ title: 'Ciao', spaced: ' a  b ', unused: 'x' }, { title: 'k3f', spaced: '9ab' })).toEqual({ k3f: 'Ciao', '9ab': 'a b', '9ab=': ' a  b ' });
+  });
+});
+
 describe('compileCatalog', () => {
   it('gives a text for a message that is only one, its escapes read', () => {
     expect(compileCatalog({ a: 'Ciao', b: '\\{a\\} l\'ora' })).toEqual({ a: 'Ciao', b: '{a} l\'ora' });

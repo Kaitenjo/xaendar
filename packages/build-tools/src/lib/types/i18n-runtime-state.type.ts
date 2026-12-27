@@ -1,4 +1,4 @@
-import type { I18nRuntimeOptions } from './i18n-runtime-options.type';
+import type { I18nRuntimeCatalogs, I18nRuntimeOptions } from './i18n-runtime-options.type';
 
 /**
  * What the plugin keeps of a build holding every locale (the `i18n` option with `mode: 'runtime'`).
@@ -20,10 +20,18 @@ export type I18nRuntimeState = {
    * Compiles a catalog into what the browser reads (`compileCatalog` of `@xaendar/i18n/compiler` of the project).
    *
    * @param catalog - The translations by id of message.
+   * @param names - The names of the messages, {@link nameMessages}.
    * @returns The compiled catalog, plain JSON.
    * @throws If a translation is not written in the format of the catalogs.
    */
-  readonly compile: (catalog: Readonly<Record<string, string>>) => unknown;
+  readonly compile: (catalog: Readonly<Record<string, string>>, names: Readonly<Record<string, string>>) => unknown;
+  /**
+   * Gives each message the short name the code and the compiled catalogs call it by (`nameMessages` of the same module).
+   *
+   * @param catalogs - The translations of each locale.
+   * @returns The names, by id of message.
+   */
+  readonly nameMessages: (catalogs: I18nRuntimeCatalogs) => Readonly<Record<string, string>>;
   /**
    * The compiled catalog of each locale but the source one, as JSON. Another map each time the catalogs are read.
    */

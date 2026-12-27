@@ -11,7 +11,7 @@ const KNOWN = ['locale', 'catalog', 'missing'];
 /**
  * The options the extension reads for a build holding every locale.
  */
-const RUNTIME_KNOWN = ['mode', 'sourceLocale', 'catalogs', 'missing'];
+const RUNTIME_KNOWN = ['mode', 'sourceLocale', 'catalogs', 'names', 'missing'];
 
 /**
  * What `missing` can be.
@@ -34,8 +34,8 @@ const RUNTIME_EXAMPLE = "{ mode: 'runtime', sourceLocale: 'en', catalogs: { it: 
  * @param options - What `CompileOptions.extensionOptions` holds for `@xaendar/i18n`.
  * @returns The options, `mode` telling which ones.
  * @throws If they are not an object with a valid `locale`, a `catalog` of texts and a `missing` of the ones allowed, or
- *   with a `mode` of `'runtime'`, a valid `sourceLocale` and `catalogs` by locale, or name an option the extension does not
- *   read.
+ *   with a `mode` of `'runtime'`, a valid `sourceLocale`, `catalogs` by locale and `names` by id, or name an option the
+ *   extension does not read.
  */
 export function readCatalogOptions(options: unknown): I18nCatalogOptions {
   if (typeof options !== 'object' || options === null || Array.isArray(options)) {
@@ -81,7 +81,7 @@ function readBuildOptions(options: Readonly<Record<string, unknown>>): I18nBuild
  * @throws As {@link readCatalogOptions}.
  */
 function readRuntimeOptions(options: Readonly<Record<string, unknown>>): I18nRuntimeModeOptions {
-  const { sourceLocale, catalogs, missing } = options;
+  const { sourceLocale, catalogs, names, missing } = options;
   assertKnown(options, RUNTIME_KNOWN, RUNTIME_EXAMPLE);
   assertLocale('sourceLocale', sourceLocale, RUNTIME_EXAMPLE);
   if (catalogs !== undefined) {
@@ -92,8 +92,12 @@ function readRuntimeOptions(options: Readonly<Record<string, unknown>>): I18nRun
     }
   }
 
+  if (names !== undefined && !isRecord(names)) {
+    throw new Error('The names of @xaendar/i18n are what nameMessages(catalogs) gives, the ones compileCatalog compiled the catalogs with');
+  }
+
   assertMissing(missing, RUNTIME_EXAMPLE);
-  return { mode: 'runtime', sourceLocale, catalogs: catalogs as I18nRuntimeModeOptions['catalogs'], missing };
+  return { mode: 'runtime', sourceLocale, catalogs: catalogs as I18nRuntimeModeOptions['catalogs'], names: names as I18nRuntimeModeOptions['names'], missing };
 }
 
 /**

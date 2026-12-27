@@ -8,15 +8,15 @@ import type { I18nRuntimeState } from '../../types/i18n-runtime-state.type';
 import { findPathLocale, reloadCatalogs, startI18nRuntime, toLocaleBases } from './i18n-runtime.utils';
 
 /**
- * The folder of the projects: `app` depends on `@xaendar/i18n`, `old` on one compiling no catalog, `bare` on none.
+ * The folder of the projects: `app` depends on `@xaendar/i18n`, `old` on one naming no message, `bare` on none.
  */
 let root: string;
 
 beforeAll(() => {
   root = realpathSync.native(mkdtempSync(join(tmpdir(), 'xaendar-i18n-runtime-')));
   const compiler = {
-    app: 'export { default, compileCatalog } from \'@xaendar/i18n/compiler\';\n',
-    old: 'export { default } from \'@xaendar/i18n/compiler\';\n'
+    app: 'export { default, compileCatalog, nameMessages } from \'@xaendar/i18n/compiler\';\n',
+    old: 'export { default, compileCatalog } from \'@xaendar/i18n/compiler\';\n'
   };
   for (const [name, content] of Object.entries(compiler)) {
     const folder = join(root, name, 'node_modules/@xaendar/i18n');
@@ -49,12 +49,14 @@ async function start(options: Partial<I18nRuntimeOptions>, project = 'app') {
 describe('startI18nRuntime()', () => {
   it('compiles the catalogs, and gives the extension the ones the application loads', async () => {
     const { i18nRuntime, extensionOptions } = await start({ catalogs: { 'pt-br': { hi: 'Olá, {name}' }, it: JSON.parse('{ "__proto__": "Ciao" }') as Record<string, string> }, files: { it: join(root, 'app', 'it.json') }, missing: 'error' });
+    const names = (extensionOptions as Record<string, { readonly names: Readonly<Record<string, string>> }>)['@xaendar/i18n'].names;
 
     expect(i18nRuntime!.sourceLocale).toBe('en');
     expect(i18nRuntime!.locales).toEqual(['en', 'pt-BR', 'it']);
-    expect([...i18nRuntime!.catalogs]).toEqual([['pt-BR', '{"hi":["Olá, ",["name"]]}'], ['it', '{"__proto__":"Ciao"}']]);
+    expect([...i18nRuntime!.catalogs]).toEqual([['pt-BR', `{"${names.hi}":["Olá, ",["name"]]}`], ['it', `{"${Object.entries(names)[0][1]}":"Ciao"}`]]);
+    expect(Object.keys(names)).toEqual(['__proto__', 'hi']);
     expect([...i18nRuntime!.files]).toEqual([join(root, 'app', 'it.json').replaceAll('\\', '/')]);
-    expect(extensionOptions).toEqual({ other: 1, '@xaendar/i18n': { mode: 'runtime', sourceLocale: 'en', catalogs: { 'pt-BR': { hi: 'Olá, {name}' }, it: expect.any(Object) }, missing: 'error' } });
+    expect(extensionOptions).toEqual({ other: 1, '@xaendar/i18n': { mode: 'runtime', sourceLocale: 'en', catalogs: { 'pt-BR': { hi: 'Olá, {name}' }, it: expect.any(Object) }, names, missing: 'error' } });
   });
 
   it('holds the source locale alone without catalogs', async () => {
@@ -93,15 +95,16 @@ describe('reloadCatalogs()', () => {
     const catalogs = vi.fn(() => ({ it: { hi: 'Ciao' } }));
     const state = await start({ catalogs });
     const runtime = state.i18nRuntime!;
+    const names = runtime.nameMessages({ it: { hi: 'Ciao' } });
     catalogs.mockReturnValue({ it: { hi: 'Salve' } });
 
     reloadCatalogs(state, runtime);
-    expect(runtime.catalogs.get('it')).toBe('{"hi":"Salve"}');
-    expect(state.extensionOptions).toMatchObject({ '@xaendar/i18n': { catalogs: { it: { hi: 'Salve' } } } });
+    expect(runtime.catalogs.get('it')).toBe(JSON.stringify({ [names.hi]: 'Salve' }));
+    expect(state.extensionOptions).toMatchObject({ '@xaendar/i18n': { catalogs: { it: { hi: 'Salve' } }, names } });
 
     catalogs.mockReturnValue({ it: { hi: '{' } });
     expect(() => reloadCatalogs(state, runtime)).toThrow(XaendarPluginError);
-    expect(runtime.catalogs.get('it')).toBe('{"hi":"Salve"}');
+    expect(runtime.catalogs.get('it')).toBe(JSON.stringify({ [names.hi]: 'Salve' }));
   });
 });
 

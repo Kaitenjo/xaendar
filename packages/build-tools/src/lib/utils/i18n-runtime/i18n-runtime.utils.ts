@@ -10,6 +10,20 @@ import { toBasePath } from '../locale-build/locale-build.utils';
 import { resolvePosixPath, toPosixPath } from '../path/path.utils';
 
 /**
+ * What the module of the compiler extension of `@xaendar/i18n` exports for a build holding every locale.
+ */
+type CatalogCompiler = {
+  /**
+   * Compiles a catalog.
+   */
+  readonly compileCatalog: I18nRuntimeState['compile'];
+  /**
+   * Names the messages.
+   */
+  readonly nameMessages: I18nRuntimeState['nameMessages'];
+};
+
+/**
  * Prepares a build holding every locale: finds what compiles the catalogs in the `@xaendar/i18n` of the project, reads and
  * compiles them, and gives the compiler extension its options, the same catalogs the application loads, since the code of a
  * message depends on what each language does of its elements.
@@ -22,10 +36,10 @@ import { resolvePosixPath, toPosixPath } from '../path/path.utils';
  */
 export async function startI18nRuntime(state: Pick<XaendarPluginState, 'extensionOptions' | 'i18nRuntime'>, options: I18nRuntimeOptions, dir: string): Promise<void> {
   const sourceLocale = toTag(options.sourceLocale);
-  const compile = await loadCatalogCompiler(dir);
+  const { compileCatalog, nameMessages } = await loadCatalogCompiler(dir);
   const catalogs = readCatalogs(options);
   const files = Object.values(options.files ?? {}).map(file => resolvePosixPath(file));
-  const runtime: I18nRuntimeState = { options, sourceLocale, locales: [sourceLocale, ...Object.keys(catalogs)], compile, catalogs: new Map(), files: new Set(files), messageModules: new Set() };
+  const runtime: I18nRuntimeState = { options, sourceLocale, locales: [sourceLocale, ...Object.keys(catalogs)], compile: compileCatalog, nameMessages, catalogs: new Map(), files: new Set(files), messageModules: new Set() };
   applyCatalogs(state, runtime, catalogs);
   state.i18nRuntime = runtime;
 }
@@ -70,7 +84,8 @@ export function findPathLocale(bases: Readonly<Record<string, string>>, pathname
 }
 
 /**
- * Compiles the catalogs, then gives them to the application and to the compiler extension: nothing changes when one fails.
+ * Compiles the catalogs, then gives them to the application and to the compiler extension, with the names both call the messages
+ * by: nothing changes when one fails.
  *
  * @param state - The shared plugin state.
  * @param runtime - The locales.
@@ -78,18 +93,19 @@ export function findPathLocale(bases: Readonly<Record<string, string>>, pathname
  * @throws A {@link XaendarPluginError} naming the file of the catalog that cannot be compiled.
  */
 function applyCatalogs(state: Pick<XaendarPluginState, 'extensionOptions'>, runtime: I18nRuntimeState, catalogs: I18nRuntimeCatalogs): void {
-  const { options, sourceLocale, compile } = runtime;
+  const { options, sourceLocale, compile, nameMessages } = runtime;
+  const names = nameMessages(catalogs);
   const compiled = new Map<string, string>();
   for (const locale of Object.keys(catalogs)) {
     try {
-      compiled.set(locale, JSON.stringify(compile(catalogs[locale])));
+      compiled.set(locale, JSON.stringify(compile(catalogs[locale], names)));
     } catch (error) {
       throw new XaendarPluginError(`Cannot read ${describeCatalog(options, locale)}: ${(error as Error).message}`, { cause: error });
     }
   }
 
   runtime.catalogs = compiled;
-  state.extensionOptions = { ...state.extensionOptions, [I18N_EXTENSION_NAME]: { mode: 'runtime', sourceLocale, catalogs, missing: options.missing } };
+  state.extensionOptions = { ...state.extensionOptions, [I18N_EXTENSION_NAME]: { mode: 'runtime', sourceLocale, catalogs, names, missing: options.missing } };
 }
 
 /**
@@ -140,19 +156,19 @@ function toTag(locale: string): string {
 }
 
 /**
- * Loads what compiles the catalogs, `compileCatalog` of `@xaendar/i18n/compiler`, from the module of the compiler extension of
- * the project, so that the application reads what its own version of the package writes.
+ * Loads what compiles the catalogs, `compileCatalog` and `nameMessages` of `@xaendar/i18n/compiler`, from the module of the
+ * compiler extension of the project, so that the application reads what its own version of the package writes.
  *
  * @param dir - The folder of the project.
- * @returns The function.
- * @throws A {@link XaendarPluginError} when the package is not installed, or does not export it.
+ * @returns The functions.
+ * @throws A {@link XaendarPluginError} when the package is not installed, or does not export them.
  */
-async function loadCatalogCompiler(dir: string): Promise<I18nRuntimeState['compile']> {
+async function loadCatalogCompiler(dir: string): Promise<CatalogCompiler> {
   const entry = findCompilerExtensionEntry(dir, I18N_EXTENSION_NAME);
-  const module = entry && await import(/* @vite-ignore */ `${pathToFileURL(entry.file).href}?v=${entry.mtimeMs}`) as { readonly compileCatalog?: I18nRuntimeState['compile'] };
-  if (!module?.compileCatalog) {
+  const module = entry && await import(/* @vite-ignore */ `${pathToFileURL(entry.file).href}?v=${entry.mtimeMs}`) as Partial<CatalogCompiler>;
+  if (!module?.compileCatalog || !module.nameMessages) {
     throw new XaendarPluginError(`The package ${I18N_EXTENSION_NAME} of the project${entry ? `, ${entry.file},` : ''} compiles no catalog, which the mode "runtime" of the i18n section of xaendar.json needs: install its latest version, \`npm install ${I18N_EXTENSION_NAME}\``);
   }
 
-  return module.compileCatalog;
+  return { compileCatalog: module.compileCatalog, nameMessages: module.nameMessages };
 }

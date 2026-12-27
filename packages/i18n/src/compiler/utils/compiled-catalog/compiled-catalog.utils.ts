@@ -5,6 +5,7 @@ import type { CompiledPart } from '../../../types/compiled-part.type';
 import { MESSAGE_ID } from '../../constants/message-id.constant';
 import { MessageSyntaxError } from '../../models/message-syntax-error/message-syntax-error.model';
 import type { MessageNode } from '../../types/message-node.type';
+import { getMessageName } from '../message-names/message-names.utils';
 import { parseMessage } from '../message-parser/message-parser.utils';
 import { collapseMessageWhitespace } from '../message-text/message-text.utils';
 
@@ -30,12 +31,14 @@ const ELEMENT_NUMBER = /^[1-9]\d*$/;
  * // { title: 'Ciao', hello: ['Ciao, ', ['name'], '! ', [1, 'Apri']] }
  *
  * @param catalog - The translations by id of message, in the format of the catalogs (see `extractMessages`).
+ * @param names - The name of each message in the build (see `nameMessages`), the ones the extension is given: the entries are then
+ *   by name, and a message without one, which no code can look up, has none. Without it they are by id.
  * @returns The compiled catalog.
  * @throws If a key is no id of a message, naming it (its control characters as escapes: a build prints the error in a terminal,
  *   which would run them), or if a translation is not a text or is not written in the format of the catalogs (a
  *   `MessageSyntaxError`), naming the id of its message.
  */
-export function compileCatalog(catalog: Readonly<Record<string, string>>): CompiledCatalog {
+export function compileCatalog(catalog: Readonly<Record<string, string>>, names?: Readonly<Record<string, string>>): CompiledCatalog {
   const compiled = new Array<[string, CompiledMessage]>();
   const ids = Object.keys(catalog);
   for (let i = 0; i < ids.length; i++) {
@@ -50,13 +53,14 @@ export function compileCatalog(catalog: Readonly<Record<string, string>>): Compi
       throw new Error(`The translation of the message "${id}" is a text: write it as one, "${id}": "Ciao, {name}!"`);
     }
 
-    if (text) {
+    const name = getMessageName(id, names);
+    if (text && name) {
       const nodes = parseMessage(text, id);
       const message = compileMessage(nodes, id);
-      compiled.push([id, message]);
+      compiled.push([name, message]);
       const exact = nodes.every(({ kind }) => kind === 'text' || kind === 'argument') ? compileMessage(nodes, id, true) : message;
       if (JSON.stringify(exact) !== JSON.stringify(message)) {
-        compiled.push([`${id}=`, exact]);
+        compiled.push([`${name}=`, exact]);
       }
     }
   }

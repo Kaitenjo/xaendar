@@ -29,6 +29,7 @@ export type { XliffUnit } from './types/xliff-unit.type';
 export { extractCodeMessages } from './utils/code-messages/code-messages.utils';
 export { compileCatalog } from './utils/compiled-catalog/compiled-catalog.utils';
 export { getI18nData } from './utils/i18n-data/i18n-data.utils';
+export { nameMessages } from './utils/message-names/message-names.utils';
 export { parseMessage } from './utils/message-parser/message-parser.utils';
 export { checkTranslation } from './utils/translation/translation.utils';
 export { fromXliff, toXliff } from './utils/xliff/xliff.utils';

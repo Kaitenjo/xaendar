@@ -70,12 +70,26 @@
     "summary": "Compiles the catalog of a language into the one the browser downloads.",
     "description": "<p>For the build tools: <code>xaendarPlugin()</code> calls it for each language of a build holding them all. The messages are parsed once here, so the browser needs no parser; an empty translation is left out, and its message shows the text of the code. A key that is no id of a message (letters, digits and <code>_ . : -</code>) is an error, and a message that is not valid is a <a href=\"/en/reference/api/i18n/compiler/MessageSyntaxError\"><code>MessageSyntaxError</code></a>.</p>",
     "members": {
-      "catalog": "<p>The texts by id, in the format of the catalogs.</p>"
+      "catalog": "<p>The texts by id, in the format of the catalogs.</p>",
+      "names": "<p>What <code>nameMessages()</code> gives, when the extension has them too: the entries are by name, and a message without one is left out. Without them the entries are by id.</p>"
     },
     "usage": {
       "compile": {
         "title": "What it gives",
         "body": "<p>A text stays a text; one with values and elements becomes its parts.</p>"
+      }
+    }
+  },
+  "nameMessages": {
+    "summary": "Gives the messages short names for a build holding every language.",
+    "description": "<p>For the build tools: <code>xaendarPlugin()</code> calls it. An id is some eleven random characters, which compression cannot shorten; the code and the catalogs of one build can call a message by three. A name depends on the id, so adding a message leaves nearly all the others as they are. The catalogs you write, the errors and the commands keep the ids.</p>",
+    "members": {
+      "catalogs": "<p>The translations by language and id, all the ones the application loads.</p>"
+    },
+    "usage": {
+      "name": {
+        "title": "Naming the messages of a build",
+        "body": "<p>Give the same names to <code>compileCatalog()</code> and to the extension: with other ones the code would not find the translations.</p>"
       }
     }
   },
@@ -134,7 +148,7 @@
   },
   "I18nRuntimeModeOptions": {
     "summary": "The options of a build holding every language, whose messages follow the locale.",
-    "description": "<p><code>sourceLocale</code> is the language the messages are written in, <code>catalogs</code> the translations by language and id, read to check them and to know what the code of a message must be able to show, and <code>missing</code> what a message with no translation in one of them is, <code>warning</code> by default. The catalogs reach the browser apart, compiled by <a href=\"/en/reference/api/i18n/compiler/compileCatalog\"><code>compileCatalog()</code></a>.</p>"
+    "description": "<p><code>sourceLocale</code> is the language the messages are written in, <code>catalogs</code> the translations by language and id, read to check them and to know what the code of a message must be able to show, and <code>missing</code> what a message with no translation in one of them is, <code>warning</code> by default. <code>names</code> are the ones of <a href=\"/en/reference/api/i18n/compiler/nameMessages\"><code>nameMessages()</code></a> the catalogs are compiled with, which the code writes in place of the ids. The catalogs reach the browser apart, compiled by <a href=\"/en/reference/api/i18n/compiler/compileCatalog\"><code>compileCatalog()</code></a>.</p>"
   },
   "MissingTranslation": {
     "summary": "What a message with no translation, or an empty one, does.",

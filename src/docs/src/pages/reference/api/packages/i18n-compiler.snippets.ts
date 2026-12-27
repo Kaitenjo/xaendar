@@ -61,3 +61,19 @@ export const COMPILE_CATALOG: SourceFile = {
 compileCatalog({ title: 'Ciao', hello: 'Ciao, {name}! <1>Apri</1>', later: '' });
 // { title: 'Ciao', hello: ['Ciao, ', ['name'], '! ', [1, 'Apri']] }`
 };
+
+/**
+ * The snippet `name-messages.ts`, shown by the API reference of the compiler entry of i18n.
+ */
+export const NAME_MESSAGES: SourceFile = {
+  name: 'name-messages.ts',
+  lang: 'ts',
+  code: `import { compileCatalog, nameMessages } from '@xaendar/i18n/compiler';
+
+const catalogs = { it: { 'home.title': 'Ciao' }, fr: { 'home.title': 'Salut' } };
+const names = nameMessages(catalogs);
+
+compileCatalog(catalogs.it, names);
+// The options of the extension, whose code looks the messages up by the same names
+const options = { mode: 'runtime', sourceLocale: 'en', catalogs, names };`
+};

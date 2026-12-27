@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { CHECK, COMPILE_CATALOG, EXTRACT, XLIFF } from './i18n-compiler.snippets';
+import { CHECK, COMPILE_CATALOG, EXTRACT, NAME_MESSAGES, XLIFF } from './i18n-compiler.snippets';
 
 /**
  * The symbols of `@xaendar/i18n/compiler`.
@@ -83,11 +83,22 @@ export const I18N_COMPILER_API: ApiPackage = {
     {
       name: 'compileCatalog',
       kind: 'function',
-      signature: 'function compileCatalog(catalog: Readonly<Record<string, string>>): CompiledCatalog',
+      signature: 'function compileCatalog(catalog: Readonly<Record<string, string>>, names?: Readonly<Record<string, string>>): CompiledCatalog',
       members: [
-        { name: 'catalog', group: 'parameters', signature: 'catalog: Readonly<Record<string, string>>' }
+        { name: 'catalog', group: 'parameters', signature: 'catalog: Readonly<Record<string, string>>' },
+        { name: 'names', group: 'parameters', signature: 'names?: Readonly<Record<string, string>>' }
       ],
       usage: [{ key: 'compile', snippets: [COMPILE_CATALOG] }],
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'nameMessages',
+      kind: 'function',
+      signature: 'function nameMessages(catalogs: Readonly<Record<string, Readonly<Record<string, string>>>>): Readonly<Record<string, string>>',
+      members: [
+        { name: 'catalogs', group: 'parameters', signature: 'catalogs: Readonly<Record<string, Readonly<Record<string, string>>>>' }
+      ],
+      usage: [{ key: 'name', snippets: [NAME_MESSAGES] }],
       guides: ['tools/internationalization']
     },
     {
@@ -196,6 +207,7 @@ export const I18N_COMPILER_API: ApiPackage = {
   readonly mode: 'runtime';
   readonly sourceLocale: string;
   readonly catalogs?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly names?: Readonly<Record<string, string>>;
   readonly missing?: MissingTranslation;
 };`,
       guides: ['tools/internationalization']

@@ -103,7 +103,7 @@ function lookUpMessages(sites: readonly CodeMessageSite[], code: string, fileNam
       report({ message: 'This msg is evaluated once, when its module is loaded: its text stays in the locale of that moment when the locale changes. Evaluate it where the text is read, in a function, a getter or a computed: const title = () => msg`…`', span });
     }
 
-    result.overwrite(span.start, span.end, writeCodeLookup(site, name));
+    result.overwrite(span.start, span.end, writeCodeLookup(site, name, options.names));
   }
 
   result.append(`\nimport { ${name === LOOKUP ? LOOKUP : `${LOOKUP} as ${name}`} } from ${JSON.stringify(I18N_PACKAGE_NAME)};\n`);

@@ -70,12 +70,26 @@
     "summary": "Compila il catalogo di una lingua in quello che il browser scarica.",
     "description": "<p>Per gli strumenti di build: <code>xaendarPlugin()</code> la chiama per ogni lingua di una build che le contiene tutte. I messaggi sono analizzati qui una volta sola, quindi il browser non ha bisogno di un parser; una traduzione vuota viene tralasciata, e il suo messaggio mostra il testo del codice. Una chiave che non è l’id di un messaggio (lettere, cifre e <code>_ . : -</code>) è un errore, e un messaggio non valido è un <a href=\"/it/reference/api/i18n/compiler/MessageSyntaxError\"><code>MessageSyntaxError</code></a>.</p>",
     "members": {
-      "catalog": "<p>I testi per id, nel formato dei cataloghi.</p>"
+      "catalog": "<p>I testi per id, nel formato dei cataloghi.</p>",
+      "names": "<p>Ciò che restituisce <code>nameMessages()</code>, quando li ha anche l’estensione: le voci sono per nome, e un messaggio che non ne ha uno resta fuori. Senza, le voci sono per id.</p>"
     },
     "usage": {
       "compile": {
         "title": "Che cosa restituisce",
         "body": "<p>Un testo resta un testo; uno con valori ed elementi diventa le sue parti.</p>"
+      }
+    }
+  },
+  "nameMessages": {
+    "summary": "Dà ai messaggi nomi corti per una build che contiene tutte le lingue.",
+    "description": "<p>Per gli strumenti di build: la chiama <code>xaendarPlugin()</code>. Un id è fatto di circa undici caratteri casuali, che la compressione non può accorciare; il codice e i cataloghi di una stessa build possono chiamare un messaggio con tre. Un nome dipende dall’id, quindi aggiungere un messaggio lascia quasi tutti gli altri come sono. I cataloghi che scrivi, gli errori e i comandi tengono gli id.</p>",
+    "members": {
+      "catalogs": "<p>Le traduzioni per lingua e id, tutte quelle che l’applicazione carica.</p>"
+    },
+    "usage": {
+      "name": {
+        "title": "Dare un nome ai messaggi di una build",
+        "body": "<p>Dai gli stessi nomi a <code>compileCatalog()</code> e all’estensione: con altri il codice non troverebbe le traduzioni.</p>"
       }
     }
   },
@@ -134,7 +148,7 @@
   },
   "I18nRuntimeModeOptions": {
     "summary": "Le opzioni di una build che contiene tutte le lingue, i cui messaggi seguono il locale.",
-    "description": "<p><code>sourceLocale</code> è la lingua in cui sono scritti i messaggi, <code>catalogs</code> le traduzioni per lingua e id, lette per controllarle e per sapere cosa il codice di un messaggio deve poter mostrare, e <code>missing</code> cosa è un messaggio senza traduzione in una di esse, <code>warning</code> per default. I cataloghi arrivano al browser a parte, compilati da <a href=\"/it/reference/api/i18n/compiler/compileCatalog\"><code>compileCatalog()</code></a>.</p>"
+    "description": "<p><code>sourceLocale</code> è la lingua in cui sono scritti i messaggi, <code>catalogs</code> le traduzioni per lingua e id, lette per controllarle e per sapere cosa il codice di un messaggio deve poter mostrare, e <code>missing</code> cosa è un messaggio senza traduzione in una di esse, <code>warning</code> per default. <code>names</code> sono quelli di <a href=\"/it/reference/api/i18n/compiler/nameMessages\"><code>nameMessages()</code></a> con cui sono compilati i cataloghi, che il codice scrive al posto degli id. I cataloghi arrivano al browser a parte, compilati da <a href=\"/it/reference/api/i18n/compiler/compileCatalog\"><code>compileCatalog()</code></a>.</p>"
   },
   "MissingTranslation": {
     "summary": "Cosa fa un messaggio senza traduzione, o con una vuota.",

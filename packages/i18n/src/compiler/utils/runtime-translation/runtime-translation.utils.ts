@@ -3,6 +3,7 @@ import { I18N_PACKAGE_NAME } from '../../constants/i18n-package-name.constant';
 import type { I18nRuntimeModeOptions } from '../../types/i18n-runtime-mode-options.type';
 import type { MessageSite } from '../../types/message-site.type';
 import { findMarkedAttribute } from '../message-extraction/message-extraction.utils';
+import { getMessageName } from '../message-names/message-names.utils';
 import { trackMessageRefs } from '../message-refs/message-refs.utils';
 import { buildRuntimeNode, buildStaticNodes } from '../runtime-nodes/runtime-nodes.utils';
 import { checkTranslations } from '../translation-lookup/translation-lookup.utils';
@@ -24,6 +25,8 @@ const TRANSLATE = { module: I18N_PACKAGE_NAME, name: '_translate' } as const;
  *   elements and moves them where the language writes them. The elements every catalog leaves in their places stay the ones of
  *   the template, with an interpolation for each text around and inside them (see `buildStaticNodes`).
  *
+ * The code calls each message by its name in the build (see `getMessageName`).
+ *
  * @param ast - The nodes of the template, which are changed.
  * @param sites - The messages of the template (see `collectMessageSites`).
  * @param options - The options of the build.
@@ -35,13 +38,14 @@ const TRANSLATE = { module: I18N_PACKAGE_NAME, name: '_translate' } as const;
 export function translateAtRuntime(ast: readonly ASTNode[], sites: readonly MessageSite[], options: I18nRuntimeModeOptions, report: (warning: ExtensionWarning) => void, registry: ExtensionRegistry): void {
   const assertRefs = trackMessageRefs(ast, sites, registry);
   for (let i = 0; i < sites.length; i++) {
-    const site = sites[i];
-    const { message, owner } = site;
+    const { message, owner } = sites[i];
     const translations = checkTranslations(message, options, 'template', report, message.kind === 'attribute' ? (owner as ElementNode).tagName : undefined);
+    const id = getMessageName(message.id, options.names);
+    const site = { ...sites[i], message: { ...message, id } };
     if (message.kind === 'attribute') {
       const attribute = findMarkedAttribute(owner as ElementNode, message.attribute!);
       // The text as the template writes it, which the page shows without a translation
-      attribute.value = { ...createRuntimeCall(TRANSLATE, [toStringLiteral(message.id), toStringLiteral(attribute.value as string)], attribute.span), replacesText: true };
+      attribute.value = { ...createRuntimeCall(TRANSLATE, [toStringLiteral(id), toStringLiteral(attribute.value as string)], attribute.span), replacesText: true };
     } else if (message.kind === 'text') {
       const element = owner as ElementNode;
       const { children } = element;

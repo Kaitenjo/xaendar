@@ -64,8 +64,13 @@ describe('readCatalogOptions with the mode of a build holding every locale', () 
     expect(() => readCatalogOptions({ ...RUNTIME, catalogs: { it: 'Ciao' } })).toThrow('which the one of "it" is not');
   });
 
+  it('reads the names of the messages, and rejects what holds none by id', () => {
+    expect(readCatalogOptions({ ...RUNTIME, names: { a: 'k3f' } })).toMatchObject({ names: { a: 'k3f' } });
+    expect(() => readCatalogOptions({ ...RUNTIME, names: ['k3f'] })).toThrow('The names of @xaendar/i18n are what nameMessages(catalogs) gives');
+  });
+
   it('rejects another way of treating a missing translation, and the options of a build in one locale', () => {
     expect(() => readCatalogOptions({ ...RUNTIME, missing: 'fail' })).toThrow('The missing option of @xaendar/i18n is one of \'error\', \'warning\', \'ignore\', as in { mode: \'runtime\'');
-    expect(() => readCatalogOptions({ ...RUNTIME, locale: 'it' })).toThrow('@xaendar/i18n reads no option "locale": its options are mode, sourceLocale, catalogs, missing');
+    expect(() => readCatalogOptions({ ...RUNTIME, locale: 'it' })).toThrow('@xaendar/i18n reads no option "locale": its options are mode, sourceLocale, catalogs, names, missing');
   });
 });

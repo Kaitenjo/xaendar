@@ -23,6 +23,11 @@ export type I18nRuntimeModeOptions = {
    */
   readonly catalogs?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /**
+   * The name the code calls each message by in place of its id, shorter (see `nameMessages`): give the ones the catalogs are
+   * compiled with, a message left out being one no language translates. Without it the code writes the ids.
+   */
+  readonly names?: Readonly<Record<string, string>>;
+  /**
    * What a message one of the catalogs has no translation for does, as in a build in one locale: it shows the text of the
    * source in that locale. A translation that is not valid is always an error. Defaults to `'warning'`.
    */

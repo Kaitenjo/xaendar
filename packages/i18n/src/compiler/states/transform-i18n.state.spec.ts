@@ -384,6 +384,15 @@ describe('the transform of the i18n extension for a build holding every locale',
     expect(server).toContain('</b>.');
   });
 
+  it('calls the messages by the names of the build, and the errors by their ids', async () => {
+    const template = '<p i18n="@@a" i18n.title="@@b" title="B">A</p>@plural (count(), \'@@c\') { @one { <i>x</i> } @other { y } }<p i18n="@@d">D</p>';
+    const options = { ...RUNTIME, names: { a: 'k3f', b: '9ab', c: 'x1y' } };
+    const { client } = await build(template, options);
+
+    expect(client!.match(/_(?:translate|choiceParts)\('\w*'/g)!.sort()).toEqual(['_choiceParts(\'x1y\'', '_translate(\'\'', '_translate(\'9ab\'', '_translate(\'k3f\'']);
+    expect((await build('<p i18n="@@a">A</p>', { ...options, catalogs: { it: { a: '{x}' } } })).diagnostics[0]).toMatchObject({ message: expect.stringContaining('The translation of the message "a"') });
+  });
+
   it('keeps the whitespace of the template in a text every catalog writes alike, which it does not tell apart', async () => {
     const template = '<pre i18n="@@a">\n  See\n  <a href="/">it</a>,\n  <b>{ a() }</b>\n  .\n</pre>';
     const { client } = await build(template, { ...RUNTIME, catalogs: { it: { a: 'Vedi <1>questo</1>, <2>{a}</2> .' } } });
