@@ -5,7 +5,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { MANUAL_SUBCLASS, SUBCLASS_TEMPLATE } from './inheritance.snippets.ts'
+@import { MANUAL_SUBCLASS, MIXIN, SUBCLASS_TEMPLATE } from './inheritance.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.components.inheritance.eyebrow') }
@@ -33,6 +33,14 @@
 </h2>
 <p @@htmlTranslation(key="pages.components.inheritance.extendingAComponent.p1") />
 <docs-code snippet="{SUBCLASS_TEMPLATE}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.components.inheritance.mixins.title') }
+</h2>
+<p @@htmlTranslation(key="pages.components.inheritance.mixins.p1") />
+<docs-code snippet="{MIXIN}" />
+<p @@htmlTranslation(key="pages.components.inheritance.mixins.p2") />
+<p @@htmlTranslation(key="pages.components.inheritance.mixins.p3") />
 
 <section class="edge-cases">
   <h2>

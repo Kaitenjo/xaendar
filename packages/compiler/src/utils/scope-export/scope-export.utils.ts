@@ -1,16 +1,7 @@
-import { type Expression, type ImportDeclaration, type ObjectLiteralExpression, type PropertyName, type SourceFile, type Statement, SyntaxKind, type VariableDeclaration, isCallExpression, isIdentifier, isImportDeclaration, isNamedImports, isObjectLiteralExpression, isPropertyAssignment, isShorthandPropertyAssignment, isStringLiteral, isStringLiteralLike, isVariableStatement } from 'typescript';
-import type { DeclarationFinder } from '../../types/declaration-finder.type';
+import { type Expression, type ImportDeclaration, type ObjectLiteralExpression, type PropertyName, type SourceFile, isCallExpression, isIdentifier, isImportDeclaration, isNamedImports, isObjectLiteralExpression, isPropertyAssignment, isShorthandPropertyAssignment, isStringLiteral, isStringLiteralLike } from 'typescript';
 import type { ScopeDeclaration } from '../../types/scope-declaration.type';
 import type { ScopeEntry } from '../../types/scope-entry.type';
-import { DEFAULT_COMPILER_OPTIONS, getCoreImport, resolveModuleExport } from '../resolve-declaration/resolve-declaration.utils';
-
-/**
- * Finds the module-level variables of a file, the exported ones for an export.
- */
-const SCOPE_VARIABLE_FINDER: DeclarationFinder<VariableDeclaration> = {
-  local: (statement, localName) => findVariable(statement, localName),
-  exported: (statement, exportedName) => isVariableStatement(statement) && statement.modifiers?.some(modifier => modifier.kind === SyntaxKind.ExportKeyword) ? findVariable(statement, exportedName) : undefined
-};
+import { DEFAULT_COMPILER_OPTIONS, getCoreImport, resolveModuleExport, VARIABLE_FINDER } from '../resolve-declaration/resolve-declaration.utils';
 
 /**
  * Reads the scope a module exports, `export const legacy = createScope('legacy', { elements, directives })`
@@ -27,7 +18,7 @@ const SCOPE_VARIABLE_FINDER: DeclarationFinder<VariableDeclaration> = {
  * @throws When the call of `createScope` is not written statically.
  */
 export function readScopeExport(modulePath: string, exportName: string, compilerOptions = DEFAULT_COMPILER_OPTIONS): ScopeDeclaration | undefined {
-  const variable = resolveModuleExport(modulePath, exportName, SCOPE_VARIABLE_FINDER, { compilerOptions, dependencies: new Set(), visitedClasses: new Set() });
+  const variable = resolveModuleExport(modulePath, exportName, VARIABLE_FINDER, { compilerOptions, dependencies: new Set() });
   const initializer = variable?.declaration.initializer;
   if (!initializer || !isCallExpression(initializer) || !isIdentifier(initializer.expression) || getCoreImport(initializer.expression, variable.sourceFile) !== 'createScope') {
     return undefined;
@@ -137,15 +128,4 @@ function importedName(importClause: ImportDeclaration['importClause'], local: st
  */
 function propertyName(name: Expression | PropertyName): string | undefined {
   return isIdentifier(name) || isStringLiteralLike(name) ? name.text : undefined;
-}
-
-/**
- * Finds the variable a statement declares with a name.
- *
- * @param statement - A top-level statement.
- * @param name - The name of the variable.
- * @returns The declaration, `undefined` when the statement declares none with the name.
- */
-function findVariable(statement: Statement, name: string): VariableDeclaration | undefined {
-  return isVariableStatement(statement) ? statement.declarationList.declarations.find(declaration => isIdentifier(declaration.name) && declaration.name.text === name) : undefined;
 }

@@ -1,4 +1,4 @@
-import { ClassElement, CompilerOptions, EntityName, Expression, FunctionDeclaration, Identifier, ModifierFlags, Node, ParameterPropertyDeclaration, PropertyDeclaration, SourceFile, Statement, SyntaxKind, TypeNode, VariableDeclaration, forEachChild, getCombinedModifierFlags, isArrowFunction, isCallExpression, isFunctionDeclaration, isFunctionExpression, isGetAccessorDeclaration, isIdentifier, isImportDeclaration, isImportTypeNode, isLiteralTypeNode, isMethodDeclaration, isNamespaceImport, isParameter, isPropertyAccessExpression, isPropertyDeclaration, isQualifiedName, isStringLiteralLike, isTypeReferenceNode, isVariableStatement } from 'typescript';
+import { ClassElement, CompilerOptions, EntityName, Expression, FunctionDeclaration, Identifier, ModifierFlags, Node, ParameterPropertyDeclaration, PropertyDeclaration, SourceFile, SyntaxKind, TypeNode, VariableDeclaration, forEachChild, getCombinedModifierFlags, isArrowFunction, isCallExpression, isFunctionDeclaration, isFunctionExpression, isGetAccessorDeclaration, isIdentifier, isImportDeclaration, isImportTypeNode, isLiteralTypeNode, isMethodDeclaration, isNamespaceImport, isParameter, isPropertyAccessExpression, isPropertyDeclaration, isQualifiedName, isStringLiteralLike, isTypeReferenceNode } from 'typescript';
 import { BUILTIN_SIGNAL_MODULES } from '../../costants/builtin-signal-modules.constant';
 import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model';
 import { GLOBAL_IDENTIFIERS } from '../../generator/utils/generator/generator.utils';
@@ -12,7 +12,7 @@ import type { SignalImportBindings } from '../../types/signal-import-bindings.ty
 import type { ClassDeclarationWithName } from '../../types/typescript-decorator-nodes/class-declaration-with-name.type';
 import { HTML_ELEMENT, getNativeClassMembers } from '../dom-members/dom-members.utils';
 import { findNativeClass } from '../metadata/metadata.utils';
-import { DEFAULT_COMPILER_OPTIONS, clearSourceFileCache, getClassMembers, isExportedAs, resolveBaseClass, resolveModuleExport, resolveReference } from '../resolve-declaration/resolve-declaration.utils';
+import { DEFAULT_COMPILER_OPTIONS, VARIABLE_FINDER, clearSourceFileCache, getClassMembers, isExportedAs, resolveClassChain, resolveModuleExport, resolveReference } from '../resolve-declaration/resolve-declaration.utils';
 
 /**
  * State shared by every step of the reading of the signals of a class or of a module: how the modules are resolved, and
@@ -29,14 +29,6 @@ const FUNCTION_FINDER: DeclarationFinder<FunctionDeclaration> = {
 };
 
 /**
- * Finds the module-level variable declarations of a file: the module signals a member can be initialised with.
- */
-const VARIABLE_FINDER: DeclarationFinder<VariableDeclaration> = {
-  local: (statement, localName) => findVariable(statement, localName),
-  exported: (statement, exportedName) => isVariableStatement(statement) && statement.modifiers?.some(modifier => modifier.kind === SyntaxKind.ExportKeyword) ? findVariable(statement, exportedName) : undefined
-};
-
-/**
  * Statically resolves the class members of a component (including those
  * inherited from a base class — possibly from a pre-compiled library with
  * only `.d.ts` available) that change how its template is compiled, without any
@@ -46,7 +38,8 @@ const VARIABLE_FINDER: DeclarationFinder<VariableDeclaration> = {
  * Walks the `extends` chain: a base class can be declared in the same file,
  * or imported (also through a namespace import, e.g. `extends ns.Base`) from
  * a project file, an npm package or a TypeScript path alias, all resolved with
- * the TypeScript module resolution. Re-exports (`export { X } from`,
+ * the TypeScript module resolution; a mixin (`extends Counting(Base)`) is followed
+ * to the class it returns, then to its argument. Re-exports (`export { X } from`,
  * `export * from`, `export { X }`, `export default X`) are followed until the
  * class declaration is found. `.d.ts` files never carry initializers,
  * so for them only the explicit type-annotation shape
@@ -63,7 +56,7 @@ const VARIABLE_FINDER: DeclarationFinder<VariableDeclaration> = {
  * signal or another such method are listed too: a template binding calling
  * them is reactive. Calls that can't be traced back to a signal don't count.
  *
- * Unresolvable ancestors (missing file, class expressions, mixins, etc.) are
+ * Unresolvable ancestors (missing file, mixins of a compiled package, etc.) are
  * skipped silently: this can only ever produce a false negative for THAT
  * ancestor's own members, which degrades to the existing conservative
  * default (treated as reactive), never to an incorrect "not a signal".
@@ -79,9 +72,7 @@ const VARIABLE_FINDER: DeclarationFinder<VariableDeclaration> = {
  */
 export function extractComponentMembers(sourceFile: SourceFile, classDeclaration: ClassDeclarationWithName, compilerOptions = DEFAULT_COMPILER_OPTIONS, registry?: ExtensionRegistry): ComponentMembers {
   const context = createContext(compilerOptions, registry);
-  context.visitedClasses.add(classDeclaration);
-
-  const chain = collectClassChain({ sourceFile, declaration: classDeclaration }, context);
+  const chain = resolveClassChain({ sourceFile, declaration: classDeclaration }, compilerOptions, context.dependencies).reverse();
   const signals = collectSignalMembers(chain, context);
   const reactiveMembers = [...signals, ...collectReactiveMethods(chain, new Set(signals), context)];
   const shadowingMembers = [...new Set([...collectNativeShadowingMembers(chain[0], compilerOptions), ...collectShadowingMembers(chain)])];
@@ -96,7 +87,7 @@ export function extractComponentMembers(sourceFile: SourceFile, classDeclaration
  * @returns The state.
  */
 function createContext(compilerOptions: CompilerOptions, registry: ExtensionRegistry | undefined): SignalResolutionContext {
-  return { compilerOptions, dependencies: new Set(), visitedClasses: new Set(), signalModules: registry?.signalModules ?? BUILTIN_SIGNAL_MODULES };
+  return { compilerOptions, dependencies: new Set(), signalModules: registry?.signalModules ?? BUILTIN_SIGNAL_MODULES };
 }
 
 /**
@@ -127,23 +118,6 @@ function collectShadowingMembers(chain: readonly ResolvedClass[]): string[] {
     return isNamedMember(member) && !isStatic && GLOBAL_IDENTIFIERS.has(member.name.text) ? [member.name.text] : [];
   }));
   return [...new Set(members)];
-}
-
-/**
- * Collects the inheritance chain of `klass`, skipping the base classes that can't be resolved.
- *
- * @param klass - The class whose chain is collected.
- * @param context - State of the current extraction.
- * @returns The classes of the chain, the farthest base class first and `klass` last.
- */
-function collectClassChain(klass: ResolvedClass, context: SignalResolutionContext): ResolvedClass[] {
-  const base = resolveBaseClass(klass, context);
-  if (!base || context.visitedClasses.has(base.declaration)) {
-    return [klass];
-  }
-
-  context.visitedClasses.add(base.declaration);
-  return [...collectClassChain(base, context), klass];
 }
 
 /**
@@ -267,21 +241,6 @@ function readsReactiveMember(reads: MemberReads, reactive: ReadonlySet<string>, 
  */
 function isNamedMember(member: ClassElement | ParameterPropertyDeclaration): member is (ClassElement | ParameterPropertyDeclaration) & { name: Identifier } {
   return !!member.name && isIdentifier(member.name);
-}
-
-/**
- * Finds the variable named `name` declared by `statement`.
- *
- * @param statement - The statement to inspect.
- * @param name - The name of the variable.
- * @returns The variable declaration, or `undefined` if `statement` doesn't declare it.
- */
-function findVariable(statement: Statement, name: string): VariableDeclaration | undefined {
-  if (!isVariableStatement(statement)) {
-    return;
-  }
-
-  return statement.declarationList.declarations.find(declaration => isIdentifier(declaration.name) && declaration.name.text === name);
 }
 
 /**

@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "build-tools",
+    "language-core"
+  ],
+  "en": "The compiler reads the class a mixin returns: with `class Stepper extends Steps(CustomElement)`, a template binds the inputs and the events `Steps` declares, checked against their types, and `close()` in the template of the component calls the method of the mixin, no longer `window.close()`. Before, a binding of an input of a mixin wrote an attribute without a message. A base class the compiler cannot read, as the one a mixin of a package without its sources returns, gives a warning on the class of the component, in the build and in the editor.",
+  "it": "Il compiler legge la classe che un mixin restituisce: con `class Stepper extends Steps(CustomElement)`, un template lega gli input e gli eventi che `Steps` dichiara, controllati rispetto ai loro tipi, e `close()` nel template del componente chiama il metodo del mixin, non più `window.close()`. Prima il binding di un input di un mixin scriveva un attributo senza alcun messaggio. Una classe base che il compiler non può leggere, come quella restituita da un mixin di un pacchetto senza sorgenti, dà un avviso sulla classe del componente, nella build e nell’editor."
+}

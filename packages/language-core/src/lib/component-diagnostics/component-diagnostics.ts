@@ -1,4 +1,4 @@
-import { checkModuleWithExtensions, describeSelectorConflict, type ExtensionRegistry, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getWebComponentDeclarations, type WebComponentError } from '@xaendar/compiler';
+import { checkModuleWithExtensions, describeSelectorConflict, type ExtensionRegistry, findHostDirectiveErrors, findWebComponentErrors, findWebComponentWarnings, getWebComponentDeclarations, type WebComponentError } from '@xaendar/compiler';
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import * as typescript from 'typescript';
@@ -19,9 +19,10 @@ import { readSsr } from '../utils/xaendar-config/xaendar-config.utils';
  * `xaendar.json` declares no `ssr` (nothing without the file), a `templateUrl` or a `styleUrl` leading to a
  * missing file, the host directives the runtime would reject (see `findHostDirectiveErrors`), and a selector declared
  * by another component of the TypeScript project of the file, which the build
- * finds only among the components it reaches. The inputs named like an attribute every element reflects are warnings,
- * as the build reports them (see `findReflectedInputs`). The extensions of the compiler add what they find in the module (see
- * `CompilerExtension.checkModule`), reading the file parsed here.
+ * finds only among the components it reaches. The inputs named like an attribute every element reflects and the base
+ * classes the compiler cannot read are warnings, as the build reports them (see `findWebComponentWarnings`). The
+ * extensions of the compiler add what they find in the module (see `CompilerExtension.checkModule`), reading the file
+ * parsed here.
  *
  * @param fileName - The path of the component file.
  * @param text - The current text of the component file, unsaved changes included.
@@ -49,9 +50,9 @@ export async function getComponentDiagnostics(fileName: string, text: string, re
     }
   }
 
-  const reflected = findReflectedInputs(sourceFile);
-  for (let i = 0; i < reflected.length; i++) {
-    diagnostics.push({ message: reflected[i].message, span: reflected[i].span, warning: true });
+  const warnings = findWebComponentWarnings(sourceFile, options);
+  for (let i = 0; i < warnings.length; i++) {
+    diagnostics.push({ message: warnings[i].message, span: warnings[i].span, warning: true });
   }
 
   // The project is read only for a file declaring a component

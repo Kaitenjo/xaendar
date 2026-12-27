@@ -1,4 +1,4 @@
-import type { ClassDeclaration } from 'typescript';
+import type { ClassLikeDeclaration } from 'typescript';
 import type { ComponentPropertyMetadataWithSpan } from '../models/component-property-metadata-with-span/component-property-metadata-with-span.model';
 import type { ComponentPropertyMetadata } from '../type-checker/models/component-property-metadata/component-property-metadata.model';
 import type { ComponentContentTemplateMetadata } from './component-content-template-metadata.type';
@@ -34,5 +34,5 @@ export type CollectedBindings = {
    * @param second - The property declared after it.
    * @param declaration - The class declaring the second one.
    */
-  readonly onConflict?: (name: string, first: ComponentPropertyMetadata, second: ComponentPropertyMetadataWithSpan, declaration: ClassDeclaration) => void;
+  readonly onConflict?: (name: string, first: ComponentPropertyMetadata, second: ComponentPropertyMetadataWithSpan, declaration: ClassLikeDeclaration) => void;
 };

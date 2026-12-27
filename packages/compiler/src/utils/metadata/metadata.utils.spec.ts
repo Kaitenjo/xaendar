@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createSourceFile, ModuleKind, ModuleResolutionKind, ScriptTarget, SourceFile, SyntaxKind } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
-import { describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, getOwnerType } from './metadata.utils';
+import { describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentWarnings, findWebComponentErrors, getDirectiveDeclarations, getOwnerType } from './metadata.utils';
 
 const sourceFileOf = (code: string): SourceFile => createSourceFile('component.ts', code, ScriptTarget.Latest, true);
 const extract = (code: string) => extractComponentsMetadataFromSourceFile(sourceFileOf(code));
@@ -477,6 +477,77 @@ describe('extractComponentsMetadataFromSourceFile', () => {
         untypedChange: { type: 'any', declaration: metadata?.properties.get('untyped')?.declaration }
       });
       expect(code.slice(metadata!.events.get('onChange')!.declaration!.span.start, metadata!.events.get('onChange')!.declaration!.span.end)).toBe('checked');
+    });
+  });
+
+  describe('mixins', () => {
+    const INPUT = '@Property(1) accessor step!: InputSignal<number>; @Event() accessor changed!: Output<number>; @Query.contentTemplate(\'row\') accessor row!: QuerySignal<TemplateRef<[]> | null>;';
+    const extend = (heritage: string, code: string, members = '') => extract(`${code}\n${component(members).replace('class MyEl', `class MyEl extends ${heritage}`)}`);
+
+    it.each([
+      ['a function returning a class it declares, after its overloads', 'Counting(CustomElement)', `function Counting(base: typeof CustomElement): typeof CustomElement;\nfunction Counting(base: unknown) { log(base); class Counting extends base { ${INPUT} } return Counting; }`],
+      ['an arrow function returning a class expression, cast', 'Counting(CustomElement)', `const Counting = (base: any) => (class extends base { ${INPUT} } as unknown)!;`],
+      ['a function expression returning a variable', 'Counting(CustomElement)', `const Counting = function (base) { let other; const Counting = class extends base { ${INPUT} }, { a } = b; return Counting satisfies unknown; };`],
+      ['a function given its options first', 'counting({ by: 2 })(CustomElement)', `const counting = ({ by }, unused) => base => class extends base { ${INPUT} };`],
+      ['mixins composed by a function', 'Both(CustomElement)', `const Counting = base => class extends base { ${INPUT} };\nconst Named = base => class extends base {};\nfunction Both(base) { return Named(Counting(base)); }`],
+      ['a mixin of a class with inputs', 'Named(Base<string>)', `const Named = base => class extends base {};\nclass Base extends CustomElement { ${INPUT} }`],
+      ['the base class a parameter has by default', 'Named()', `function Named(base = Base) { return class extends base {}; }\nclass Base extends CustomElement { ${INPUT} }`],
+      ['a class below two calls of a mixin', 'Named(Counting(Named(CustomElement)))', `const Named = base => class extends base {};\nconst Counting = base => class extends Named(base) { ${INPUT} };`],
+      ['a class whose base class uses the same mixin', 'Named(Base)', `const Named = base => class extends base {};\nconst Counting = base => class extends base { ${INPUT} };\nclass Base extends Named(Counting(CustomElement)) {}`],
+      ['two classes of one function', 'Counting(CustomElement)', `function Counting(base) { class Counting extends base { ${INPUT} } class Named extends Counting {} return Named; }`],
+      ['a mixin extending what it returns', 'Counting(CustomElement)', `const Counting = base => class extends Counting(base) { ${INPUT} };`],
+      ['a variable holding the class', 'Counted', `const Counting = base => class extends base { ${INPUT} };\nconst Counted = Counting(CustomElement);`]
+    ])('collects the inputs, the events and the content templates of %s', async (_name, heritage, code) => {
+      const metadata = (await extend(heritage, code))!.get('MyEl')!;
+
+      expect([...metadata.properties.keys()]).toEqual(['step']);
+      expect(metadata.properties.get('step')!.type).toBe(propertyType('MyEl', 'step'));
+      expect(metadata.events.get('changed')!.type).toBe(eventType('MyEl', 'changed'));
+      expect([...metadata.contentTemplates!.keys()]).toEqual(['row']);
+      expect(metadata).not.toHaveProperty('unknownContentTemplates');
+    });
+
+    it('does not copy the type of a transform which only the function names', async () => {
+      const transform = (type: string) => `function Sizing<Size>(base) { interface Local {} type Alias = string; enum Kind {} class Known {} return class extends base { @Property(0, { transform: (value: ${type}) => 0 }) accessor size!: InputSignal<number>; }; }`;
+      const incoming = '(import(\'component\').MyEl[\'size\'] extends import(\'@xaendar/core\').InputSignal<any, infer Incoming> ? Incoming : never)';
+
+      for (const [type, expected] of [['string', 'string'], ['Size', incoming], ['Local', incoming], ['Alias[]', incoming], ['Kind', incoming], ['Known', incoming]]) {
+        expect((await extend('Sizing(CustomElement)', transform(type)))!.get('MyEl')!.properties.get('size')!.type).toBe(expected);
+      }
+    });
+
+    it.each([
+      ['a function without its code', 'Counting(CustomElement)', 'declare function Counting(base: unknown): any;', 'Counting(CustomElement)'],
+      ['a function returning a class or another', 'Counting(CustomElement)', 'const Counting = base => flag ? base : class extends base {};', 'Counting(CustomElement)'],
+      ['a class called as a function', 'Counting(CustomElement)', 'class Counting {}', 'Counting(CustomElement)'],
+      ['a function returning nothing', 'Counting(CustomElement)', 'function Counting(base) { return; }', 'Counting(CustomElement)'],
+      ['a function calling itself', 'Counting(CustomElement)', 'function Counting(base) { return Counting(base); }', 'Counting(base)'],
+      ['a variable holding a call which cannot be followed', 'Counted', 'const Counted = library.counting(CustomElement);', 'library.counting(CustomElement)'],
+      ['a base class using one', 'Base', 'class Base extends counting(CustomElement) {}', 'counting(CustomElement)'],
+      ['a class or another', '(flag ? CustomElement : Other)', 'class Other extends CustomElement {}', 'flag ? CustomElement : Other'],
+      ['a function returning a variable given its value later', 'Counting(CustomElement)', 'function Counting(base) { let Counted; if (flag) { Counted = class extends base {}; } return Counted; }', 'Counting(CustomElement)'],
+      ['a class destructured from the argument of a function', 'Counting({ base: CustomElement })', 'class base extends CustomElement {}\nconst Counting = ({ by: [, by], base }) => class extends base {};', 'base'],
+      ['a member of an object', 'bases.Counted', 'const bases = {};', 'bases.Counted'],
+      ['a variable without its value', 'Typed', 'declare const Typed: typeof CustomElement;', 'Typed'],
+      ['a variable holding itself', 'Loop', 'const Loop = Loop;', 'Loop']
+    ])('warns of %s, on the base class of the component', (_name, heritage, code, base) => {
+      const sourceFile = sourceFileOf(`${code}\n${component().replace('class MyEl', `class MyEl extends ${heritage}`)}`);
+
+      expect(findWebComponentWarnings(sourceFile).map(({ message, span }) => [message, sourceFile.text.slice(span.start, span.end)])).toEqual([
+        [`The compiler cannot read ${base}, a base class of MyEl: the inputs and the events it declares are unknown to the templates, and so are its members named like a global (close, open). Declare them in MyEl, in another base class or in a host directive`, heritage]
+      ]);
+    });
+
+    it('warns of no class it follows to customElementOf, to CustomElement or back to itself', () => {
+      for (const code of ['extends Named(customElementOf(HTMLButtonElement))', 'extends xd.customElementOf(HTMLButtonElement)', 'extends Named(CustomElement)', 'extends xd.CustomElement', 'extends Named(MyEl)', '']) {
+        expect(findWebComponentWarnings(sourceFileOf(`import { CustomElement, customElementOf } from '@xaendar/core';\nimport * as xd from '@xaendar/core';\nconst Named = base => class extends base {};\n${component().replace('class MyEl', `class MyEl ${code}`)}`))).toEqual([]);
+      }
+    });
+
+    it('finds the native class given to a mixin', () => {
+      const errors = findWebComponentErrors(sourceFileOf(`import { customElementOf } from '@xaendar/core';\nconst Named = base => class extends base {};\n${component().replace('class MyEl', 'class MyEl extends Named(customElementOf(HTMLButtonElement))')}`), true);
+
+      expect(errors).toEqual([expect.objectContaining({ message: expect.stringContaining('MyEl extends customElementOf(HTMLButtonElement)') })]);
     });
   });
 

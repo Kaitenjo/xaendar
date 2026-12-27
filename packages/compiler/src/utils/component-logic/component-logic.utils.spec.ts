@@ -243,6 +243,10 @@ describe('findComponentLogic', () => {
       expect(findComponentLogic(declarationOf('@WebComponent({ }) class A extends mixin(Base) { }'))).toBe('extends mixin(Base), whose code cannot be read');
     });
 
+    it('counts as logic the class of a mixin, whose function is evaluated with its module', () => {
+      expect(findComponentLogic(declarationOf('import { CustomElement } from \'@xaendar/core\';\nconst Named = base => class extends base { };\n@WebComponent({ }) class A extends Named(CustomElement) { }'))).toBe('extends Named(CustomElement), whose code cannot be read');
+    });
+
     it('ends at a chain going back to itself', () => {
       expect(findComponentLogic(declarationOf('class B extends A { }\n@WebComponent({ }) class A extends B { }'))).toBeUndefined();
     });

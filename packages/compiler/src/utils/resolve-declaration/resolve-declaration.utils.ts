@@ -1,10 +1,12 @@
 import { readFileSync, statSync } from 'node:fs';
-import { ClassDeclaration, ClassElement, CompilerOptions, createModuleResolutionCache, createSourceFile, Declaration, Expression, FunctionDeclaration, Identifier, ImportDeclaration, isClassDeclaration, isConstructorDeclaration, isExportAssignment, isExportDeclaration, isIdentifier, isImportDeclaration, isNamedExports, isNamedImports, isNamespaceImport, isParameterPropertyDeclaration, isPropertyAccessExpression, isStringLiteral, isStringLiteralLike, ModuleKind, ModuleResolutionCache, ModuleResolutionKind, ParameterPropertyDeclaration, resolveModuleName, ScriptTarget, SourceFile, SyntaxKind, sys } from 'typescript';
+import { ArrowFunction, BindingName, CallExpression, ClassDeclaration, ClassElement, ClassLikeDeclaration, CompilerOptions, createModuleResolutionCache, createSourceFile, Declaration, ExportAssignment, Expression, FunctionDeclaration, FunctionExpression, Identifier, ImportDeclaration, isArrowFunction, isAsExpression, isBlock, isCallExpression, isClassDeclaration, isClassExpression, isClassLike, isConstructorDeclaration, isExportAssignment, isExportDeclaration, isExpressionWithTypeArguments, isFunctionDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isNamedExports, isNamedImports, isNamespaceImport, isNonNullExpression, isOmittedExpression, isParameterPropertyDeclaration, isParenthesizedExpression, isPropertyAccessExpression, isReturnStatement, isSatisfiesExpression, isStringLiteral, isStringLiteralLike, isVariableDeclaration, isVariableStatement, ModuleKind, ModuleResolutionCache, ModuleResolutionKind, ParameterPropertyDeclaration, resolveModuleName, ScriptTarget, SourceFile, Statement, SyntaxKind, sys, VariableDeclaration } from 'typescript';
 import type { CachedSourceFile } from '../../types/cached-source-file.type';
 import type { DeclarationFinder } from '../../types/declaration-finder.type';
 import type { ResolutionContext } from '../../types/resolution-context.type';
 import type { ResolvedClass } from '../../types/resolved-class.type';
 import type { ResolvedDeclaration } from '../../types/resolved-declaration.type';
+import type { ScopedExpression } from '../../types/scoped-expression.type';
+import type { UnresolvedBase } from '../../types/unresolved-base.type';
 
 /**
  * Module resolution used when the caller doesn't supply the project compiler
@@ -28,6 +30,41 @@ const CLASS_FINDER: DeclarationFinder<ClassDeclaration> = {
   local: (statement, localName) => isClassDeclaration(statement) && statement.name?.text === localName ? statement : undefined,
   exported: (statement, exportedName) => isClassDeclaration(statement) && isExportedAs(statement, exportedName) ? statement : undefined
 };
+
+/**
+ * Finds the module-level variable declarations of a file.
+ */
+export const VARIABLE_FINDER: DeclarationFinder<VariableDeclaration> = {
+  local: (statement, localName) => findVariable(statement, localName),
+  // `const count = signal(0); export { count };` is followed by resolveExported
+  exported: (statement, exportedName) => isVariableStatement(statement) && statement.modifiers?.some(modifier => modifier.kind === SyntaxKind.ExportKeyword) ? findVariable(statement, exportedName) : undefined
+};
+
+/**
+ * Finds what the base class of a component may be read from: a class, a function returning one, whose overloads have no
+ * body to read, or a variable or an `export default` holding one of them.
+ */
+const BASE_CLASS_FINDER: DeclarationFinder<ClassDeclaration | FunctionDeclaration | VariableDeclaration | ExportAssignment> = {
+  local: (statement, localName) => CLASS_FINDER.local(statement, localName) ?? (isReadableFunction(statement) && statement.name?.text === localName ? statement : VARIABLE_FINDER.local(statement, localName)),
+  exported: (statement, exportedName) => {
+    if (isExportAssignment(statement)) {
+      return exportedName === 'default' && !statement.isExportEquals ? statement : undefined;
+    }
+
+    return CLASS_FINDER.exported(statement, exportedName) ?? (isReadableFunction(statement) && isExportedAs(statement, exportedName) ? statement : VARIABLE_FINDER.exported(statement, exportedName));
+  }
+};
+
+/**
+ * The function of `@xaendar/core` creating the class of a customized built-in element.
+ */
+const CUSTOM_ELEMENT_OF = 'customElementOf';
+
+/**
+ * How many names and calls are followed to the class an expression gives, and how many classes an inheritance chain has: a
+ * function calling itself, or a variable holding itself, gives no class, and a mixin extending what it returns no end.
+ */
+const MAX_FOLLOWED = 100;
 
 /**
  * Parsed files declaring the resolved declarations, keyed by path. Components usually share the same
@@ -102,7 +139,7 @@ export function resolveModulePath(moduleName: string, containingFile: string, co
  *   or its base class can't be resolved.
  */
 export function resolveBaseClassOf(klass: ResolvedClass, compilerOptions = DEFAULT_COMPILER_OPTIONS): ResolvedClass | undefined {
-  return resolveBaseClass(klass, { compilerOptions, dependencies: new Set(), visitedClasses: new Set() });
+  return resolveBaseClass(klass, { compilerOptions, dependencies: new Set() });
 }
 
 /**
@@ -115,16 +152,45 @@ export function resolveBaseClassOf(klass: ResolvedClass, compilerOptions = DEFAU
  * @returns The files, the one of the class left out.
  */
 export function findInheritanceFiles(klass: ResolvedClass, compilerOptions = DEFAULT_COMPILER_OPTIONS): string[] {
-  const context: ResolutionContext = { compilerOptions, dependencies: new Set(), visitedClasses: new Set() };
-  let current: ResolvedClass | undefined = klass;
-  // A circular inheritance ends at the first class walked again
-  while (current && !context.visitedClasses.has(current.declaration)) {
-    context.visitedClasses.add(current.declaration);
-    current = resolveBaseClass(current, context);
+  const dependencies = new Set<string>();
+  resolveClassChain(klass, compilerOptions, dependencies);
+  dependencies.delete(klass.sourceFile.fileName);
+  return [...dependencies];
+}
+
+/**
+ * Resolves the inheritance chain of a class, up to the one extending nothing, or a class which cannot be resolved (see
+ * {@link findUnresolvedBase}). A circular inheritance ends at the first class walked again.
+ *
+ * The class of a mixin is another one at each call, told apart by its scope: `Toggle(Step(Toggle(Base)))` holds the one of
+ * `Toggle` twice, and `Base` after it.
+ *
+ * @param klass - The class, with the file declaring it.
+ * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
+ * @param dependencies - The files read to resolve the chain, filled.
+ * @returns The classes, `klass` first.
+ */
+export function resolveClassChain(klass: ResolvedClass, compilerOptions = DEFAULT_COMPILER_OPTIONS, dependencies = new Set<string>()): ResolvedClass[] {
+  const context: ResolutionContext = { compilerOptions, dependencies };
+  const chain = [klass];
+  let base = resolveBaseClass(klass, context);
+  while (base && chain.length < MAX_FOLLOWED && !includesClass(chain, base)) {
+    chain.push(base);
+    base = resolveBaseClass(base, context);
   }
 
-  context.dependencies.delete(klass.sourceFile.fileName);
-  return [...context.dependencies];
+  return chain;
+}
+
+/**
+ * Tells whether an inheritance chain holds a class.
+ *
+ * @param chain - The classes of the chain.
+ * @param klass - The class.
+ * @returns `true` when one of them is the same class, created by the same call when a mixin returns it.
+ */
+function includesClass(chain: readonly ResolvedClass[], { declaration, scope }: ResolvedClass): boolean {
+  return chain.some(walked => walked.declaration === declaration && walked.scope === scope);
 }
 
 /**
@@ -137,7 +203,7 @@ export function findInheritanceFiles(klass: ResolvedClass, compilerOptions = DEF
  * @returns The class with the file declaring it, or `undefined` when it can't be resolved.
  */
 export function resolveClassReference(sourceFile: SourceFile, expression: Expression, compilerOptions = DEFAULT_COMPILER_OPTIONS): ResolvedClass | undefined {
-  return resolveReference(sourceFile, expression, CLASS_FINDER, { compilerOptions, dependencies: new Set(), visitedClasses: new Set() }, new Set());
+  return resolveReference(sourceFile, expression, CLASS_FINDER, { compilerOptions, dependencies: new Set() }, new Set());
 }
 
 /**
@@ -155,24 +221,238 @@ export function resolveClassReference(sourceFile: SourceFile, expression: Expres
  * @returns The class with the file declaring it, `undefined` when the module exports no class under that name.
  */
 export function resolveExportedClass(fileName: string, exportedName: string, compilerOptions = DEFAULT_COMPILER_OPTIONS): ResolvedClass | undefined {
-  return resolveModuleExport(fileName, exportedName, CLASS_FINDER, { compilerOptions, dependencies: new Set(), visitedClasses: new Set() });
+  return resolveModuleExport(fileName, exportedName, CLASS_FINDER, { compilerOptions, dependencies: new Set() });
 }
 
 /**
- * Resolves the class `klass` directly extends, if any.
+ * Resolves the class `klass` directly extends, if any: the one its `extends` clause names, or the one the function it
+ * calls returns, a mixin (`extends Counting(CustomElement)`), whose own base class is then the argument of the call.
  *
  * @param klass - The class whose base class is resolved.
  * @param context - State of the current extraction.
  * @returns The base class with the file declaring it, or `undefined` when
  *   `klass` extends nothing or its base class can't be resolved.
  */
-export function resolveBaseClass({ sourceFile, declaration }: ResolvedClass, context: ResolutionContext): ResolvedClass | undefined {
+function resolveBaseClass(klass: ResolvedClass, context: ResolutionContext): ResolvedClass | undefined {
+  const base = followBaseClass(klass, context);
+  return base && 'declaration' in base && isClassLike(base.declaration) ? { ...base, declaration: base.declaration } : undefined;
+}
+
+/**
+ * Finds the expression the base class of `klass` comes from when no class of a file can be read for it: a call the
+ * compiler cannot follow (`customElementOf(HTMLButtonElement)`, a mixin of a compiled package), or the name of a global
+ * class. The names, the variables and the calls leading to it are followed: `Base` in the class of a mixin gives the
+ * argument of its call.
+ *
+ * @param klass - The class whose base class is looked for.
+ * @param compilerOptions - Project compiler options, driving how the modules are resolved.
+ * @returns The expression with its file, `undefined` when the class extends nothing or a class that can be read.
+ */
+export function findUnresolvedBase(klass: ResolvedClass, compilerOptions = DEFAULT_COMPILER_OPTIONS): UnresolvedBase | undefined {
+  const base = followBaseClass(klass, { compilerOptions, dependencies: new Set() });
+  return base && 'expression' in base ? base : undefined;
+}
+
+/**
+ * Tells whether an expression is a call of `customElementOf` of `@xaendar/core`, imported under any name or through a
+ * namespace: the class it returns declares no input, event nor member but the ones of `CustomElement` and of its argument.
+ *
+ * @param expression - The expression.
+ * @param sourceFile - The file of the expression.
+ * @returns `true` for such a call.
+ */
+export function isCustomElementOfCall(expression: Expression, sourceFile: SourceFile): boolean {
+  if (!isCallExpression(expression)) {
+    return false;
+  }
+
+  const { expression: callee } = expression;
+  return isIdentifier(callee)
+    ? getCoreImport(callee, sourceFile) === CUSTOM_ELEMENT_OF
+    : isPropertyAccessExpression(callee) && callee.name.text === CUSTOM_ELEMENT_OF && isIdentifier(callee.expression) && isCoreNamespace(callee.expression, sourceFile);
+}
+
+/**
+ * A function which may return a class.
+ */
+type ReadableFunction = FunctionDeclaration | FunctionExpression | ArrowFunction;
+
+/**
+ * What an `extends` clause leads to: a class, or a function returning one, with the names each reads from the functions
+ * enclosing it.
+ */
+type FollowedDeclaration<D extends ClassLikeDeclaration | ReadableFunction = ClassLikeDeclaration | ReadableFunction> = ResolvedDeclaration<D> & Pick<ResolvedClass, 'scope'>;
+
+/**
+ * Follows the `extends` clause of a class (see {@link followExpression}).
+ *
+ * @param klass - The class.
+ * @param context - State of the current resolution.
+ * @returns What it leads to, `undefined` when the class extends nothing.
+ */
+function followBaseClass({ sourceFile, declaration, scope }: ResolvedClass, context: ResolutionContext): FollowedDeclaration | UnresolvedBase | undefined {
   const expression = getBaseClassExpression(declaration);
-  if (!expression) {
+  return expression && followExpression({ sourceFile, expression, scope }, context);
+}
+
+/**
+ * Follows an expression to the class or the function it gives, without running anything: a name to what it refers to (a
+ * parameter to the argument of the call), a variable to its initializer, a call to what the function returns.
+ *
+ * @param scoped - The expression, with what its names refer to.
+ * @param context - State of the current resolution.
+ * @param followed - How many names and calls led to the expression.
+ * @returns The class or the function, or the expression which cannot be followed further.
+ */
+function followExpression(scoped: ScopedExpression, context: ResolutionContext, followed = 0): FollowedDeclaration | UnresolvedBase {
+  const { sourceFile, scope } = scoped;
+  let { expression } = scoped;
+  while (isParenthesizedExpression(expression) || isAsExpression(expression) || isNonNullExpression(expression) || isSatisfiesExpression(expression) || isExpressionWithTypeArguments(expression)) {
+    expression = expression.expression;
+  }
+
+  if (isClassExpression(expression) || isArrowFunction(expression) || isFunctionExpression(expression)) {
+    return { sourceFile, declaration: expression, scope };
+  }
+
+  const unresolved: UnresolvedBase = { sourceFile, expression, scope, unreadable: true };
+  if (followed === MAX_FOLLOWED) {
+    return unresolved;
+  }
+
+  if (isIdentifier(expression) && scope?.has(expression.text)) {
+    const named = scope.get(expression.text);
+    return !named ? unresolved : 'expression' in named ? followExpression(named, context, followed + 1) : named;
+  }
+
+  if (isCallExpression(expression)) {
+    // Its source may be read, in the repository of the framework, but gives no more than its declaration
+    if (isCustomElementOfCall(expression, sourceFile)) {
+      return { ...unresolved, unreadable: false };
+    }
+
+    const called = followExpression({ sourceFile, expression: expression.expression, scope }, context, followed + 1);
+    const returned = 'declaration' in called && !isClassLike(called.declaration) ? getReturnedExpression({ ...called, declaration: called.declaration }, expression, unresolved) : undefined;
+    const result = returned ? followExpression(returned, context, followed + 1) : unresolved;
+    // Of a function returning a class or another, the call tells more than the expression choosing it
+    return 'declaration' in result || !result.unreadable || isCallExpression(result.expression) ? result : unresolved;
+  }
+
+  const resolved = resolveReference(sourceFile, expression, BASE_CLASS_FINDER, context, new Set());
+  if (!resolved) {
+    // A name no file declares is the one of a global class, or of a module TypeScript reports as missing
+    return { ...unresolved, unreadable: !isIdentifier(expression) && !isNamespaceMember(expression, sourceFile) };
+  }
+
+  const { declaration } = resolved;
+  if (!isVariableDeclaration(declaration) && !isExportAssignment(declaration)) {
+    return { sourceFile: resolved.sourceFile, declaration };
+  }
+
+  const value = isExportAssignment(declaration) ? declaration.expression : declaration.initializer;
+  // A declaration file gives the type of a variable, never its value. The one TypeScript writes there for the mixins of a
+  // class (`Card_base`) tells nothing of them: the manifest of the package describes the class
+  return value
+    ? followExpression({ sourceFile: resolved.sourceFile, expression: value }, context, followed + 1)
+    : { ...unresolved, unreadable: !sourceFile.isDeclarationFile };
+}
+
+/**
+ * Tells whether an expression is a member of a namespace import (`ns.Base`).
+ *
+ * @param expression - The expression.
+ * @param sourceFile - The file of the expression.
+ * @returns `true` for such a member.
+ */
+function isNamespaceMember(expression: Expression, sourceFile: SourceFile): boolean {
+  return isPropertyAccessExpression(expression) && isIdentifier(expression.expression) && !!findNamespaceImport(sourceFile, expression.expression.text);
+}
+
+/**
+ * Finds the expression a call of a function returns: the body of an arrow function, or what the last `return` of the
+ * body itself gives.
+ *
+ * @param called - The function.
+ * @param call - The call.
+ * @param caller - Where the call is, which the names of its arguments are read from.
+ * @returns The expression, its names bound to the ones of the call, `undefined` for a function returning none.
+ */
+function getReturnedExpression({ sourceFile, declaration, scope: enclosing }: FollowedDeclaration<ReadableFunction>, call: CallExpression, caller: ScopedExpression): ScopedExpression | undefined {
+  // ! is a safe assertion: only the functions with a body are found
+  const body = declaration.body!;
+  const scope = new Map(enclosing);
+  for (let i = 0; i < declaration.parameters.length; i++) {
+    const { name, initializer } = declaration.parameters[i];
+    const argument = call.arguments[i];
+    declareName(name, argument ? { ...caller, expression: argument } : initializer && { sourceFile, expression: initializer, scope }, scope);
+  }
+
+  if (!isBlock(body)) {
+    return { sourceFile, expression: body, scope };
+  }
+
+  let returned: ScopedExpression | undefined;
+  for (let i = 0; i < body.statements.length; i++) {
+    const statement = body.statements[i];
+    if (isClassDeclaration(statement) && statement.name) {
+      scope.set(statement.name.text, { sourceFile, declaration: statement, scope });
+    } else if (isVariableStatement(statement)) {
+      for (const { name, initializer } of statement.declarationList.declarations) {
+        declareName(name, initializer && { sourceFile, expression: initializer, scope }, scope);
+      }
+    } else if (isReturnStatement(statement) && statement.expression) {
+      returned = { sourceFile, expression: statement.expression, scope };
+    }
+  }
+
+  return returned;
+}
+
+/**
+ * Gives the names a parameter or a variable declares in a call of a function what they hold: a name destructured from a
+ * value hides the ones around the function, its own value is not read.
+ *
+ * @param name - The name, or the names destructured.
+ * @param value - The value, `undefined` when none is given.
+ * @param scope - The names of the call, filled.
+ */
+function declareName(name: BindingName, value: ScopedExpression | undefined, scope: Map<string, ScopedExpression | ResolvedClass | undefined>): void {
+  if (isIdentifier(name)) {
+    scope.set(name.text, value);
     return;
   }
 
-  return resolveReference(sourceFile, expression, CLASS_FINDER, context, new Set());
+  for (let i = 0; i < name.elements.length; i++) {
+    const element = name.elements[i];
+    if (!isOmittedExpression(element)) {
+      declareName(element.name, undefined, scope);
+    }
+  }
+}
+
+/**
+ * Tells whether a statement declares a function with a body, which a declaration file and an overload lack.
+ *
+ * @param statement - The statement.
+ * @returns `true` for such a function.
+ */
+function isReadableFunction(statement: Statement): statement is FunctionDeclaration {
+  return isFunctionDeclaration(statement) && !!statement.body;
+}
+
+/**
+ * Finds the variable named `name` declared by `statement`.
+ *
+ * @param statement - The statement to inspect.
+ * @param name - The name of the variable.
+ * @returns The variable declaration, or `undefined` if `statement` doesn't declare it.
+ */
+function findVariable(statement: Statement, name: string): VariableDeclaration | undefined {
+  if (!isVariableStatement(statement)) {
+    return;
+  }
+
+  return statement.declarationList.declarations.find(declaration => isIdentifier(declaration.name) && declaration.name.text === name);
 }
 
 /**
@@ -181,7 +461,7 @@ export function resolveBaseClass({ sourceFile, declaration }: ResolvedClass, con
  * @param declaration - The class declaration to inspect.
  * @returns The extended expression, or `undefined` when the class extends nothing.
  */
-export function getBaseClassExpression(declaration: ClassDeclaration): Expression | undefined {
+export function getBaseClassExpression(declaration: ClassLikeDeclaration): Expression | undefined {
   const extendsClause = declaration.heritageClauses?.find(clause => clause.token === SyntaxKind.ExtendsKeyword);
   return extendsClause?.types[0].expression;
 }
@@ -193,8 +473,9 @@ export function getBaseClassExpression(declaration: ClassDeclaration): Expressio
  * @param declaration - The class declaration to inspect.
  * @returns The members, in declaration order.
  */
-export function getClassMembers(declaration: ClassDeclaration): (ClassElement | ParameterPropertyDeclaration)[] {
-  return declaration.members.flatMap<ClassElement | ParameterPropertyDeclaration>(member => isConstructorDeclaration(member) ? member.parameters.filter(parameter => isParameterPropertyDeclaration(parameter, member)) : [member]);
+export function getClassMembers(declaration: ClassLikeDeclaration): (ClassElement | ParameterPropertyDeclaration)[] {
+  const members: readonly ClassElement[] = declaration.members;
+  return members.flatMap<ClassElement | ParameterPropertyDeclaration>(member => isConstructorDeclaration(member) ? member.parameters.filter(parameter => isParameterPropertyDeclaration(parameter, member)) : [member]);
 }
 
 /**

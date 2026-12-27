@@ -32,3 +32,41 @@ export const SUBCLASS_TEMPLATE: SourceFile = {
 })
 export class BigStepperComponent extends StepperComponent {}`
 };
+
+/**
+ * The snippet `steps.ts`, shown by the page components/inheritance.
+ */
+export const MIXIN: SourceFile = {
+  name: 'steps.ts',
+  lang: 'ts',
+  code: `type Constructor<Type> = new (...args: any[]) => Type;
+
+/**
+ * What the mixin adds to a class, for TypeScript.
+ */
+export interface Stepped {
+  step: InputSignal<number>;
+  next(): void;
+}
+
+export function Steps<Base extends Constructor<CustomElement>>(base: Base): Base & Constructor<Stepped> {
+  class Steps extends base {
+    @Property(1)
+    public accessor step!: InputSignal<number>;
+
+    public readonly count = signal(0);
+
+    public next(): void {
+      this.count.update(count => count + this.step());
+    }
+  }
+
+  return Steps;
+}
+
+@WebComponent({
+  selector: 'ex-tally',
+  templateUrl: './tally.xd.component.html'
+})
+export class TallyComponent extends Steps(CustomElement) {}`
+};

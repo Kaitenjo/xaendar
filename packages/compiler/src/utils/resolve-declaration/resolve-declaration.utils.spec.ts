@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createSourceFile, isClassDeclaration, ScriptTarget, VariableStatement } from 'typescript';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearSourceFileCache, findInheritanceFiles, resolveBaseClassOf, resolveClassReference, resolveExportedClass } from './resolve-declaration.utils';
+import type { ResolvedClass } from '../../types/resolved-class.type';
+import { clearSourceFileCache, findInheritanceFiles, findUnresolvedBase, resolveBaseClassOf, resolveClassReference, resolveExportedClass } from './resolve-declaration.utils';
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
@@ -56,6 +57,21 @@ const write = (file: string, content: string): void => {
 const posix = (path: string): string => path.replace(/\\/g, '/');
 
 /**
+ * Parses `source`, placed in a fresh directory, and finds its `Cmp` class.
+ *
+ * @param source - The TypeScript source declaring a `Cmp` class.
+ * @param prepare - Callback adding sibling fixture files to the fresh directory.
+ * @returns The class, with its file.
+ */
+const parse = (source: string, prepare: (dir: string) => void): ResolvedClass => {
+  const dir = posix(join(root, `case-${counter++}`));
+  mkdirSync(dir, { recursive: true });
+  prepare(dir);
+  const sourceFile = createSourceFile(`${dir}/main.ts`, source, ScriptTarget.Latest, true);
+  return { sourceFile, declaration: sourceFile.statements.filter(isClassDeclaration).find(statement => statement.name?.text === 'Cmp')! };
+};
+
+/**
  * Parses `source`, placed in a fresh directory, and resolves the base class of its `Cmp` class.
  *
  * @param source - The TypeScript source declaring a `Cmp` class.
@@ -63,13 +79,9 @@ const posix = (path: string): string => path.replace(/\\/g, '/');
  * @returns The name of the resolved base class and the file declaring it, relative to the directory.
  */
 const resolve = (source: string, prepare: (dir: string) => void = () => undefined): { name: string | undefined, file: string } | undefined => {
-  const dir = posix(join(root, `case-${counter++}`));
-  mkdirSync(dir, { recursive: true });
-  prepare(dir);
-  const sourceFile = createSourceFile(`${dir}/main.ts`, source, ScriptTarget.Latest, true);
-  const declaration = sourceFile.statements.filter(isClassDeclaration).find(statement => statement.name?.text === 'Cmp')!;
-  const base = resolveBaseClassOf({ sourceFile, declaration });
-  return base && { name: base.declaration.name?.text, file: posix(base.sourceFile.fileName).replace(`${dir}/`, '') };
+  const klass = parse(source, prepare);
+  const base = resolveBaseClassOf(klass);
+  return base && { name: base.declaration.name?.text, file: posix(base.sourceFile.fileName).replace(`${dirname(klass.sourceFile.fileName)}/`, '') };
 };
 
 describe('resolveBaseClassOf', () => {
@@ -88,6 +100,37 @@ describe('resolveBaseClassOf', () => {
   it('resolves nothing when the class extends nothing or an unknown class', () => {
     expect(resolve('class Cmp {}')).toBeUndefined();
     expect(resolve('class Cmp extends Missing {}')).toBeUndefined();
+  });
+
+  it('follows the function a file exports by default, whose names are the ones of its file', () => {
+    for (const exported of ['export default base => class Counting extends base {};', 'const Counting = base => class Counting extends base {};\nexport default Counting;', 'export default function (base) { return class Counting extends base {}; }']) {
+      expect(resolve('import Counted from \'./counting\';\nclass Cmp extends Counted(Base) {}', dir => write(`${dir}/counting.ts`, exported))).toEqual({ name: 'Counting', file: 'counting.ts' });
+    }
+  });
+});
+
+describe('findUnresolvedBase', () => {
+  /**
+   * Resolves the package of the framework to a file of the directory, as the repository does to its sources.
+   */
+  const find = (source: string, prepare: (dir: string) => void) => {
+    const klass = parse(source, prepare);
+    const base = findUnresolvedBase(klass, { paths: { '@xaendar/core': [`${dirname(klass.sourceFile.fileName)}/core.ts`] } });
+    return base && { text: base.expression.getText(base.sourceFile), unreadable: base.unreadable };
+  };
+
+  it('does not follow customElementOf into its source', () => {
+    expect(find('import { customElementOf } from \'@xaendar/core\';\nclass Cmp extends customElementOf(HTMLButtonElement) {}', dir => {
+      write(`${dir}/core.ts`, 'export function customElementOf(base) { let klass = CLASSES.get(base); return klass; }');
+    })).toEqual({ text: 'customElementOf(HTMLButtonElement)', unreadable: false });
+  });
+
+  it('cannot read a variable of a declaration file, but the one TypeScript writes for the base class of a class', () => {
+    const declarations = (dir: string) => write(`${dir}/library.d.ts`, 'export declare const Counted: unknown;\ndeclare const Card_base: unknown;\nexport declare class Card extends Card_base {}');
+
+    expect(find('import { Counted } from \'./library\';\nclass Cmp extends Counted {}', declarations)).toEqual({ text: 'Counted', unreadable: true });
+    const card = resolveBaseClassOf(parse('import { Card } from \'./library\';\nclass Cmp extends Card {}', declarations))!;
+    expect(findUnresolvedBase(card)).toMatchObject({ unreadable: false });
   });
 });
 

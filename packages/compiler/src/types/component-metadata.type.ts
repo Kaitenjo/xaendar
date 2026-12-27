@@ -66,8 +66,8 @@ export type ComponentMetadata = {
   contentTemplates?: Map<string, ComponentContentTemplateMetadata>;
   /**
    * Whether the component may read content templates `contentTemplates` leaves out: a query naming its template
-   * otherwise than with a string (a constant), a mixin among its base classes, or a base class of a compiled library
-   * whose manifest describes none. A template given under a name it doesn't know is then not rejected.
+   * otherwise than with a string (a constant), a base class the compiler cannot read (a mixin of a compiled package), or one of
+   * a compiled library whose manifest describes none. A template given under a name it doesn't know is then not rejected.
    */
   unknownContentTemplates?: true;
   /**

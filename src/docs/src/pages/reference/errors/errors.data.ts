@@ -975,6 +975,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
+    message: 'The compiler cannot read Openable(CustomElement), a base class of XCard: the inputs and the events it declares are unknown to the templates, and so are its members named like a global (close, open). Declare them in XCard, in another base class or in a host directive - <path>',
+    page: 'components/inheritance'
+  },
+  {
+    phase: 'Build',
     message: 'The hostDirectives option of XCard must be an array literal: the compiler reads it from the source - <path>',
     page: 'directives/custom'
   },

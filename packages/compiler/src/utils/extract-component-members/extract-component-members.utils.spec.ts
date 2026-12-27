@@ -345,6 +345,17 @@ describe('extractComponentMembers', () => {
       expect(setup('class Cmp extends a.b.Base {}')).toEqual([]);
     });
 
+    it('resolves the class a mixin returns, and the one it is given, through the files declaring them', () => {
+      const { reactiveMembers: members, shadowingMembers, dependencies, dir } = extract('import { Openable } from \'./openable\';\nimport { Base } from \'./base\';\nclass Cmp extends Openable(Base) {}', dir => {
+        write(join(dir, 'base.d.ts'), BASE_DTS);
+        write(join(dir, 'openable.ts'), `${SIGNALS_IMPORT}export function Openable(base) { return class extends base { opened = signal(false); open() { this.opened(); } close() {} }; }`);
+      });
+
+      expect(members).toEqual(['x', 'opened', 'open']);
+      expect(shadowingMembers).toEqual(expect.arrayContaining(['open', 'close']));
+      expect(dependencies).toEqual([`${dir}/openable.ts`, `${dir}/base.d.ts`]);
+    });
+
     it('resolves base classes declared in the same file', () => {
       expect(setup(`${SIGNALS_IMPORT}class Base { b = signal(1); }\nclass Cmp extends Base { own = signal(1); }`)).toEqual(['b', 'own']);
       expect(setup(`${SIGNALS_IMPORT}import { Base } from './base';\nclass Middle extends Base { m = signal(1); }\nclass Cmp extends Middle {}`, dir => write(join(dir, 'base.d.ts'), BASE_DTS))).toEqual(['x', 'm']);

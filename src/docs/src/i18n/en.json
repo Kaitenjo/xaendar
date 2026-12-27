@@ -551,6 +551,12 @@
           "title": "Extending a component",
           "p1": "A component can extend another one. The subclass needs its own decorator, which gives it a selector and a render function; its <code>templateUrl</code> can point to the template of the parent. The options of the decorator are not inherited, except the <code>hostDirectives</code>: the ones of the parent are applied to the subclass too, before its own, and its templates bind the inputs and the events they expose. The subclass, its parent and their host directives are one: a directive cannot be declared again, and an exposed name cannot be the one of an input, an event or a member of either class."
         },
+        "mixins": {
+          "title": "Mixins",
+          "p1": "A mixin is a function taking a class and returning one that extends it, so that components with different base classes can share the same members. The compiler follows the call to the class the function returns, then to the class it is given: templates bind the inputs and the events of the mixin, and read its members, as if a base class declared them.",
+          "p2": "The return type tells TypeScript which members the mixin adds, <code>step</code> and <code>next</code> here: a template can read only those.",
+          "p3": "The compiler reads the source of the function: one that returns a class or another, or one of a package published without its sources, gives a warning, because its inputs and events stay unknown to the templates. Use a base class or a <a href=\"/en/directives/custom\">host directive</a> there."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout3": {
@@ -4935,7 +4941,7 @@
           "title": "Templates checked against the component",
           "p1": "The compiler reads the queries of the component a template is given to: a name it does not read, a template it requires and is missing, two templates for a query reading one are errors on the template, and the parameters of each one must accept the arguments the component renders it with, the type of its <code>TemplateRef</code>. The error is reported on the name of the template, as for a function passed where another one is expected.",
           "p2": "A parameter can then be written without type: it takes the type of its argument. <code>&lt;template row(user)&gt;</code> given to <code>&lt;user-list&gt;</code> gives <code>user</code> the type <code>User</code>, and given to a generic component its type comes from the inputs: <code>&lt;ex-table-view rows=\"{orders()}\"&gt;</code> gives <code>Order</code>.",
-          "p3": "Only the templates given as content are typed this way: a template passed as the value of an input, or rendered by name, still declares the types of its parameters. A component of another library without metadata, or of a library compiled before its manifest described the templates, is not checked. A query names its template with a string (a template literal too): one named by a constant, a mixin among the base classes or a base class of a library whose manifest describes no template lets the component be given templates under any name, the names it reads still checked."
+          "p3": "Only the templates given as content are typed this way: a template passed as the value of an input, or rendered by name, still declares the types of its parameters. A component of another library without metadata, or of a library compiled before its manifest described the templates, is not checked. A query names its template with a string (a template literal too): one named by a constant, a mixin the compiler cannot read among the base classes or a base class of a library whose manifest describes no template lets the component be given templates under any name, the names it reads still checked."
         },
         "columns": {
           "title": "Several templates with one name",
@@ -6956,6 +6962,10 @@
       "cause": "Two inputs of the component, its own or inherited, bound by the same name: an input aliased as the property of another one (@Property('', { alias: 'size' }) accessor label next to accessor size), or two inputs with the same alias. A binding could set either.",
       "fix": "Give one of them another alias, or remove it."
     },
+    "The compiler cannot read Openable(CustomElement), a base class of XCard: the inputs and the events it declares are unknown to the templates, and so are its members named like a global (close, open). Declare them in XCard, in another base class or in a host directive - <path>": {
+      "cause": "A warning, not an error: the compiler cannot follow a base class of the component to its source, because a function of a package published without its sources returns it, or because it is one class or another (<code>flag ? First : Second</code>). A binding of an input of that class writes an attribute, and a member named like a global calls the one of the browser.",
+      "fix": "Extend one class of the project, or the one a function of the project returns, or declare the members in the component or in a host directive."
+    },
     "The hostDirectives option of XCard must be an array literal: the compiler reads it from the source - <path>": {
       "cause": "hostDirectives given as a constant or a computed value, or listing a spread, or the exposed properties and events given so: the plugin reads them from the source code, and would expose nothing.",
       "fix": "Write the host directives as an array literal in the decorator, each exposure as a string literal or { name, alias } with string literals."
@@ -7561,7 +7571,7 @@
       "fix": "Apply the structural directive to an element wrapping the component, or pass the template as the value of an input."
     },
     "[TypeChecker] <user-list> reads no content template named \"rwo\": UserListComponent reads row (@Query.contentTemplate)": {
-      "cause": "A <code>&lt;template&gt;</code> among the children of a component under a name none of its <code>@Query.contentTemplate</code>, <code>contentTemplateRequired</code> or <code>contentTemplateAll</code> reads: the component would never render it. The message lists the names it reads. A component that may read names the compiler cannot know (a query naming its template with a constant, a mixin among its base classes, a base class of a library whose manifest describes no template) accepts any name.",
+      "cause": "A <code>&lt;template&gt;</code> among the children of a component under a name none of its <code>@Query.contentTemplate</code>, <code>contentTemplateRequired</code> or <code>contentTemplateAll</code> reads: the component would never render it. The message lists the names it reads. A component that may read names the compiler cannot know (a query naming its template with a constant, a mixin it cannot read among its base classes, a base class of a library whose manifest describes no template) accepts any name.",
       "fix": "Rename the template to one of the names the component reads, or add the query to the component."
     },
     "[TypeChecker] <user-list> is given the template \"row\" more than once, while UserListComponent reads one: pass one, or read them all with @Query.contentTemplateAll": {

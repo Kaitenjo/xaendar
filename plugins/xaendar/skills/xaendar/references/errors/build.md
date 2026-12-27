@@ -99,6 +99,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** Two inputs of the component, its own or inherited, bound by the same name: an input aliased as the property of another one (`@Property('', { alias: 'size' }) accessor label` next to `accessor size`), or two inputs with the same alias. A binding could set either.
 - **Fix:** Give one of them another alias, or remove it.
 
+### `The compiler cannot read Openable(CustomElement), a base class of XCard: the inputs and the events it declares are unknown to the templates, and so are its members named like a global (close, open). Declare them in XCard, in another base class or in a host directive - <path>`
+
+- **Cause:** A warning, not an error: the compiler cannot follow a base class of the component to its source, because a function of a package published without its sources returns it, or because it is one class or another (`flag ? First : Second`). A binding of an input of that class writes an attribute, and a member named like a global calls the one of the browser.
+- **Fix:** Extend one class of the project, or the one a function of the project returns, or declare the members in the component or in a host directive.
+
 ### `The hostDirectives option of XCard must be an array literal: the compiler reads it from the source - <path>`
 
 - **Cause:** hostDirectives given as a constant or a computed value, or listing a spread, or the exposed properties and events given so: the plugin reads them from the source code, and would expose nothing.

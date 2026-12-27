@@ -1,6 +1,6 @@
 import { slice, toKebabCase } from '@xaendar/common';
 import { acceptsShadowRoot, isValidCustomElementName, toModelChangeEvent } from '@xaendar/internals';
-import { CallExpression, ClassDeclaration, CompilerOptions, Decorator, EntityName, EnumDeclaration, Expression, forEachChild, FunctionDeclaration, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, InterfaceDeclaration, isArrayLiteralExpression, isArrowFunction, isCallExpression, isClassDeclaration, isDecorator, isEnumDeclaration, isExportDeclaration, isFunctionDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isImportTypeNode, isInterfaceDeclaration, isLiteralTypeNode, isMethodDeclaration, isNamedExports, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeQueryNode, isTypeReferenceNode, isVariableStatement, ModifierFlags, ModifierLike, Node, NodeArray, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteralLike, SyntaxKind, TypeAliasDeclaration, TypeNode, TypeParameterDeclaration, VariableStatement } from 'typescript';
+import { CallExpression, ClassDeclaration, ClassLikeDeclaration, CompilerOptions, Decorator, EntityName, EnumDeclaration, Expression, forEachChild, FunctionDeclaration, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, InterfaceDeclaration, isArrayLiteralExpression, isArrowFunction, isBlock, isCallExpression, isClassDeclaration, isClassLike, isDecorator, isEnumDeclaration, isExportDeclaration, isFunctionDeclaration, isFunctionExpression, isFunctionLike, isIdentifier, isImportDeclaration, isImportTypeNode, isInterfaceDeclaration, isLiteralTypeNode, isMethodDeclaration, isNamedExports, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isSourceFile, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeQueryNode, isTypeReferenceNode, isVariableStatement, ModifierFlags, ModifierLike, Node, NodeArray, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteralLike, SyntaxKind, TypeAliasDeclaration, TypeNode, TypeParameterDeclaration, VariableStatement } from 'typescript';
 import { toStringLiteral } from '../../generator/utils/generator/generator.utils';
 import { ComponentPropertyMetadataWithSpan } from '../../models/component-property-metadata-with-span/component-property-metadata-with-span.model';
 import { ComponentPropertyMetadata } from '../../type-checker/models/component-property-metadata/component-property-metadata.model';
@@ -19,6 +19,7 @@ import type { LibraryComponentMetadata } from '../../types/library-component-met
 import type { LibraryDirectiveMetadata } from '../../types/library-directive-metadata.type';
 import type { MemberDeclaration } from '../../types/member-declaration.type';
 import type { ResolvedClass } from '../../types/resolved-class.type';
+import type { ScopedExpression } from '../../types/scoped-expression.type';
 import type { ClassDeclarationWithName } from '../../types/typescript-decorator-nodes/class-declaration-with-name.type';
 import type { DirectiveDecorator } from '../../types/typescript-decorator-nodes/directive-decorator.type';
 import type { EventDecorator } from '../../types/typescript-decorator-nodes/event-decorator.type';
@@ -29,7 +30,7 @@ import { findOption, findUnnamedOption, getOptionName, getOptionValue, getString
 import { getNativeClassMembers, getNativeClassOfTag, HTML_ELEMENT } from '../dom-members/dom-members.utils';
 import { addHostDirectiveBindings, checkHostDirectives, describeUnreadableHostDirectives, hasHostDirectives } from '../host-directives/host-directives.utils';
 import { readLibraryClass } from '../package-libraries/package-libraries.utils';
-import { DEFAULT_COMPILER_OPTIONS, getBaseClassExpression, getClassMembers, getCoreImport, readDecoratorPath, resolveBaseClassOf, resolveExportedClass, resolveModulePath } from '../resolve-declaration/resolve-declaration.utils';
+import { DEFAULT_COMPILER_OPTIONS, findUnresolvedBase, getBaseClassExpression, getClassMembers, isCustomElementOfCall, readDecoratorPath, resolveClassChain, resolveExportedClass, resolveModulePath } from '../resolve-declaration/resolve-declaration.utils';
 import { toTypeCheckModuleSpecifier } from '../symbol-imports/symbol-imports.utils';
 
 /**
@@ -93,6 +94,45 @@ export async function extractComponentsMetadataFromSourceFile(sourceFile: Source
   }
 
   return metadatas;
+}
+
+/**
+ * Finds what the build and the editor warn of in the components of a source file: the inputs named like an attribute
+ * every element reflects (see {@link findReflectedInputs}) and the base classes the compiler cannot read (see
+ * {@link reportUnreadableBase}).
+ *
+ * @param sourceFile - The source file declaring the components.
+ * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
+ * @returns The warnings.
+ */
+export function findWebComponentWarnings(sourceFile: SourceFile, compilerOptions?: CompilerOptions): WebComponentError[] {
+  const warnings = findReflectedInputs(sourceFile);
+  const declarations = getWebComponentDeclarations(sourceFile);
+  for (let i = 0; i < declarations.length; i++) {
+    reportUnreadableBase(warnings, { sourceFile, declaration: declarations[i].klass }, compilerOptions);
+  }
+
+  return warnings;
+}
+
+/**
+ * Reports a base class of a component the compiler cannot read, as the one a mixin of a compiled package returns, which has
+ * a declaration alone, or a class or another: what it declares is unknown, so a binding of an input of it would write an
+ * attribute, and a method named like a global (`close`) would not hide it in the template.
+ *
+ * @param warnings - The warnings, filled.
+ * @param klass - The class of the component, with the file declaring it.
+ * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
+ */
+function reportUnreadableBase(warnings: WebComponentError[], klass: ResolvedClass, compilerOptions: CompilerOptions | undefined): void {
+  // ! is a safe assertion: the chain holds the class itself
+  const base = findUnresolvedBase(resolveClassChain(klass, compilerOptions).at(-1)!, compilerOptions);
+  if (base?.unreadable) {
+    const { sourceFile, declaration } = klass;
+    const className = declaration.name!.text;
+    // ! is a safe assertion: a class extending nothing has no base class to resolve
+    reportAt(warnings, sourceFile, `The compiler cannot read ${base.expression.getText(base.sourceFile)}, a base class of ${className}: the inputs and the events it declares are unknown to the templates, and so are its members named like a global (close, open). Declare them in ${className}, in another base class or in a host directive`, getBaseClassExpression(declaration)!);
+  }
 }
 
 /**
@@ -448,52 +488,28 @@ function findNativeClassError(klass: ResolvedClass, extended: string | undefined
  * @returns The name of the native class, `undefined` when the chain cannot be followed up to it.
  */
 export function findNativeClass(klass: ResolvedClass, compilerOptions: CompilerOptions | undefined): string | undefined {
-  const visitedClasses = new Set<ClassDeclaration>();
-  let current: ResolvedClass | undefined = klass;
-  while (current && !visitedClasses.has(current.declaration)) {
-    visitedClasses.add(current.declaration);
-    const expression = getBaseClassExpression(current.declaration);
-    const native = expression && readNativeClass(expression, current.sourceFile);
-    if (native) {
-      return native;
-    }
-
-    current = resolveBaseClassOf(current, compilerOptions);
-  }
-
-  return undefined;
+  const base = findUnresolvedBase(resolveClassChain(klass, compilerOptions).at(-1)!, compilerOptions);
+  return base && readNativeClass(base);
 }
 
 /**
- * Reads the native class the `extends` clause of a class names directly: the argument of `customElementOf(…)` of
+ * Reads the native class the last class of a chain extends: the argument of `customElementOf(…)` of
  * `@xaendar/core`, or `HTMLElement`, which `CustomElement` extends.
  *
- * @param expression - The expression of the `extends` clause.
- * @param sourceFile - The file of the class.
- * @returns The name of the native class, `undefined` when the clause names another class.
+ * @param base - The expression the base class comes from, with its file (see `findUnresolvedBase`).
+ * @returns The name of the native class, `undefined` when the expression names another class.
  */
-function readNativeClass(expression: Expression, sourceFile: SourceFile): string | undefined {
+function readNativeClass({ expression, sourceFile }: ScopedExpression): string | undefined {
   if (isIdentifier(expression)) {
     return expression.text === HTML_ELEMENT ? HTML_ELEMENT : undefined;
   }
 
-  if (!isCustomElementOfCall(expression, sourceFile)) {
+  if (!isCallExpression(expression) || !isCustomElementOfCall(expression, sourceFile)) {
     return undefined;
   }
 
   const [base] = expression.arguments;
   return base && isIdentifier(base) ? base.text : undefined;
-}
-
-/**
- * Tells whether an expression calls `customElementOf` of `@xaendar/core`.
- *
- * @param expression - The expression.
- * @param sourceFile - The file of the expression.
- * @returns `true` for a call of `customElementOf`.
- */
-function isCustomElementOfCall(expression: Expression, sourceFile: SourceFile): expression is CallExpression & { expression: Identifier } {
-  return isCallExpression(expression) && isIdentifier(expression.expression) && getCoreImport(expression.expression, sourceFile) === 'customElementOf';
 }
 
 /**
@@ -540,31 +556,17 @@ export function findHostDirectiveErrors(sourceFile: SourceFile, compilerOptions?
  */
 function collectHostDirectiveSources(klass: ResolvedClass, decorator: WebComponentDecorator, compilerOptions: CompilerOptions | undefined): HostDirectiveSource[] {
   const sources = new Array<HostDirectiveSource>();
-  addAncestorSources(klass, compilerOptions, new Set([klass.declaration]), sources);
+  const chain = resolveClassChain(klass, compilerOptions);
+  for (let i = chain.length - 1; i > 0; i--) {
+    const { sourceFile, declaration } = chain[i];
+    const inherited = findClassDecorator<WebComponentDecorator>(declaration, 'WebComponent', sourceFile);
+    if (inherited) {
+      sources.push({ sourceFile, decorator: inherited, own: false });
+    }
+  }
+
   sources.push({ sourceFile: klass.sourceFile, decorator, own: true });
   return sources;
-}
-
-/**
- * Adds the `@WebComponent` decorators of the ancestors of a class, the farthest first.
- *
- * @param klass - The class, with the file declaring it.
- * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
- * @param visitedClasses - Classes already walked, to stop on circular inheritance.
- * @param sources - The decorators collected so far, filled in place.
- */
-function addAncestorSources(klass: ResolvedClass, compilerOptions: CompilerOptions | undefined, visitedClasses: Set<ClassDeclaration>, sources: HostDirectiveSource[]): void {
-  const base = resolveBaseClassOf(klass, compilerOptions);
-  if (!base || visitedClasses.has(base.declaration)) {
-    return;
-  }
-
-  visitedClasses.add(base.declaration);
-  addAncestorSources(base, compilerOptions, visitedClasses, sources);
-  const decorator = findClassDecorator<WebComponentDecorator>(base.declaration, 'WebComponent', base.sourceFile);
-  if (decorator) {
-    sources.push({ sourceFile: base.sourceFile, decorator, own: false });
-  }
 }
 
 /**
@@ -577,19 +579,12 @@ function addAncestorSources(klass: ResolvedClass, compilerOptions: CompilerOptio
  */
 function collectMemberNames(klass: ResolvedClass, compilerOptions: CompilerOptions | undefined): Set<string> {
   const names = new Set<string>();
-  const visitedClasses = new Set<ClassDeclaration>();
-  let current: ResolvedClass | undefined = klass;
-  while (current && !visitedClasses.has(current.declaration)) {
-    visitedClasses.add(current.declaration);
-    addOwnMemberNames(current.declaration, names);
-    const base = resolveBaseClassOf(current, compilerOptions);
-    if (!base) {
-      addGlobalBaseMembers(current, names, compilerOptions);
-    }
-
-    current = base;
+  const chain = resolveClassChain(klass, compilerOptions);
+  for (let i = 0; i < chain.length; i++) {
+    addOwnMemberNames(chain[i].declaration, names);
   }
 
+  addGlobalBaseMembers(chain.at(-1)!, names, compilerOptions);
   return names;
 }
 
@@ -599,7 +594,7 @@ function collectMemberNames(klass: ResolvedClass, compilerOptions: CompilerOptio
  * @param declaration - The class.
  * @param names - The names of the members, filled in place.
  */
-function addOwnMemberNames(declaration: ClassDeclaration, names: Set<string>): void {
+function addOwnMemberNames(declaration: ClassLikeDeclaration, names: Set<string>): void {
   const members = getClassMembers(declaration);
   for (let i = 0; i < members.length; i++) {
     const member = members[i];
@@ -621,9 +616,9 @@ function addOwnMemberNames(declaration: ClassDeclaration, names: Set<string>): v
  * @param names - The names of the members, filled in place.
  * @param compilerOptions - Project compiler options, driving how the module of `CustomElement` is resolved.
  */
-function addGlobalBaseMembers({ sourceFile, declaration }: ResolvedClass, names: Set<string>, compilerOptions: CompilerOptions | undefined): void {
-  const base = getBaseClassExpression(declaration);
-  const native = base && readNativeClass(base, sourceFile);
+function addGlobalBaseMembers(klass: ResolvedClass, names: Set<string>, compilerOptions: CompilerOptions | undefined): void {
+  const base = findUnresolvedBase(klass, compilerOptions);
+  const native = base && readNativeClass(base);
   if (!native) {
     return;
   }
@@ -632,7 +627,7 @@ function addGlobalBaseMembers({ sourceFile, declaration }: ResolvedClass, names:
     names.add(name);
   }
 
-  const customElement = isCustomElementOfCall(base, sourceFile) ? resolveCustomElement(sourceFile, compilerOptions) : undefined;
+  const customElement = isCustomElementOfCall(base.expression, base.sourceFile) ? resolveCustomElement(base.sourceFile, compilerOptions) : undefined;
   if (customElement) {
     addOwnMemberNames(customElement.declaration, names);
   }
@@ -786,7 +781,7 @@ function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: So
   // Inherited accessors are referenced through the class too: its type exposes them, even when the base class isn't exported
   const accessorOwner = getAccessorOwnerType(klass, sourceFile);
   const bindings: CollectedBindings = { properties: new Map(), events: new Map(), contentTemplates: new Map(), unknownContentTemplates: false, onConflict };
-  collectBindingsMetadata({ sourceFile, declaration: klass }, kind, accessorOwner, compilerOptions, new Set([klass]), bindings);
+  collectBindingsMetadata({ sourceFile, declaration: klass }, kind, accessorOwner, compilerOptions, bindings);
 
   const mappedProperties = new Map<string, ComponentPropertyMetadata>();
   for (const [propName, { name, type, required, alias, declaration, exposed, attribute }] of bindings.properties.entries()) {
@@ -816,34 +811,43 @@ function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: So
  * A base class of a compiled library, whose declaration file keeps no decorator, gives the inputs, the events and the
  * content templates its manifest describes, its own ancestors' included. Other base classes that can't be resolved are
  * skipped, like the ones of other declaration files. A class may then read content templates the compiler does not
- * know of: through a mixin (`extends Sortable(Base)`), or a component of a library whose manifest describes none.
+ * know of: through a base class that cannot be read (a mixin of a compiled package, `extends Sortable(Base)`), or a component
+ * of a library whose manifest describes none.
  *
  * @param klass - The class to collect the accessors of, with the file declaring it.
  * @param kind - Whether the class is a component or a directive, used in the error messages.
  * @param accessorOwner - The type of the class the metadata are extracted for, as referenced from any file (see {@link getAccessorOwnerType}).
  * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
- * @param visitedClasses - Classes already walked, to stop on circular inheritance.
  * @param bindings - The accessors collected so far, filled in place.
  * @throws If two properties resolve to the same name.
  */
-function collectBindingsMetadata(klass: ResolvedClass, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], accessorOwner: string, compilerOptions: CompilerOptions | undefined, visitedClasses: Set<ClassDeclaration>, bindings: CollectedBindings): void {
-  const base = resolveBaseClassOf(klass, compilerOptions);
-  if (base && !visitedClasses.has(base.declaration)) {
-    visitedClasses.add(base.declaration);
-    const library = base.declaration.name && readLibraryClass(base.sourceFile.fileName, base.declaration.name.text);
-    if (library) {
-      collectLibraryBindings(library, klass, bindings);
-    } else {
-      collectBindingsMetadata(base, kind, accessorOwner, compilerOptions, visitedClasses, bindings);
-    }
-  } else if (!base) {
-    const expression = getBaseClassExpression(klass.declaration);
-    if (expression && isCallExpression(expression) && !isCustomElementOfCall(expression, klass.sourceFile)) {
-      bindings.unknownContentTemplates = true;
-    }
+function collectBindingsMetadata(klass: ResolvedClass, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], accessorOwner: string, compilerOptions: CompilerOptions | undefined, bindings: CollectedBindings): void {
+  const chain = resolveClassChain(klass, compilerOptions);
+  let library: LibraryComponentMetadata | LibraryDirectiveMetadata | undefined;
+  let nearest = 1;
+  while (nearest < chain.length && !(library = readLibraryBase(chain[nearest]))) {
+    nearest++;
   }
 
-  collectOwnBindingsMetadata(klass, kind, accessorOwner, bindings);
+  if (library) {
+    collectLibraryBindings(library, chain[nearest - 1], bindings);
+  } else if (findUnresolvedBase(chain[nearest - 1], compilerOptions)?.unreadable) {
+    bindings.unknownContentTemplates = true;
+  }
+
+  for (let i = nearest - 1; i >= 0; i--) {
+    collectOwnBindingsMetadata(chain[i], kind, accessorOwner, bindings);
+  }
+}
+
+/**
+ * Reads what the manifest of a compiled library tells of a base class.
+ *
+ * @param base - The base class, with the file declaring it.
+ * @returns The metadata, `undefined` for a class no manifest describes.
+ */
+function readLibraryBase({ sourceFile, declaration }: ResolvedClass): LibraryComponentMetadata | LibraryDirectiveMetadata | undefined {
+  return declaration.name && readLibraryClass(sourceFile.fileName, declaration.name.text);
 }
 
 /**
@@ -1109,12 +1113,12 @@ function getDecoratedClassDeclarations<D extends ClassDecoratorNode>(sourceFile:
 }
 
 /**
- * Tells whether a statement is a class declaration with a name.
+ * Tells whether a node is a class declaration with a name.
  *
- * @param node - The statement to inspect.
- * @returns `true` if the statement declares a named class, `false` otherwise.
+ * @param node - The node to inspect.
+ * @returns `true` if the node declares a named class, `false` otherwise.
  */
-function classDeclarationHasName(node: Statement): node is ClassDeclarationWithName {
+function classDeclarationHasName(node: Node): node is ClassDeclarationWithName {
   return isClassDeclaration(node) && !!node.name?.text;
 }
 
@@ -1147,7 +1151,7 @@ function extractHostDirectiveBindings({ declaration, sourceFile }: ResolvedClass
  * @param sourceFile - The file of the class, whose imports give the names of the decorators.
  * @returns The matching decorator node, or `undefined` when the class is not decorated with it.
  */
-function findClassDecorator<D extends ClassDecoratorNode>(classDecl: ClassDeclaration, decoratorName: D['expression']['expression']['text'], sourceFile: SourceFile): D | undefined {
+function findClassDecorator<D extends ClassDecoratorNode>(classDecl: ClassLikeDeclaration, decoratorName: D['expression']['expression']['text'], sourceFile: SourceFile): D | undefined {
   const decorators = getDecorators(classDecl);
   if (!decorators?.length) {
     return undefined;
@@ -1589,9 +1593,31 @@ function findTransformIncomingType(property: PropertyDeclaration, name: string, 
     return undefined;
   }
 
-  // The accessors read are members of class declarations
-  const typeParameters = collectTypeParameterNames((property.parent as ClassDeclaration).typeParameters, signature.typeParameters);
+  const typeParameters = collectTypeParameterNames(signature.typeParameters);
+  addLocalTypeNames(property, typeParameters);
   return qualifyType(parameterType, sourceFile, typeParameters) ?? incoming;
+}
+
+/**
+ * Adds the types only the code around an accessor names, which another file cannot reference: the type parameters of its
+ * class and, for the class of a mixin, the ones of the function returning it and the types its body declares.
+ *
+ * @param property - The accessor.
+ * @param names - The names of the types, filled.
+ */
+function addLocalTypeNames(property: PropertyDeclaration, names: Set<string>): void {
+  for (let node: Node = property.parent; !isSourceFile(node); node = node.parent) {
+    if (isClassLike(node) || isFunctionLike(node)) {
+      node.typeParameters?.forEach(({ name }) => names.add(name.text));
+    } else if (isBlock(node)) {
+      for (let i = 0; i < node.statements.length; i++) {
+        const statement = node.statements[i];
+        if ((isInterfaceDeclaration(statement) || isTypeAliasDeclaration(statement) || isClassDeclaration(statement) || isEnumDeclaration(statement)) && statement.name) {
+          names.add(statement.name.text);
+        }
+      }
+    }
+  }
 }
 
 /**

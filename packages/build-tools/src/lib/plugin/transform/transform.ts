@@ -1,4 +1,4 @@
-import { compile, ComponentMembers, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, TypeCheckResult } from '@xaendar/compiler';
+import { compile, ComponentMembers, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findWebComponentErrors, findWebComponentWarnings, getDirectiveDeclarations, TypeCheckResult } from '@xaendar/compiler';
 import { createShim, findExportName, getLanguageService, registerRealFile } from '@xaendar/language-core';
 import MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
@@ -155,11 +155,11 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       return markDirectives(state, code, componentPath, tsSource);
     }
 
-    // An input named like an attribute every element reflects is a warning, once, in the environment type-checking
+    // An input named like an attribute every element reflects and a base class the compiler cannot read are warnings, once, in the environment type-checking
     if (strategy.typeCheck) {
-      const reflected = findReflectedInputs(tsSource);
-      for (let i = 0; i < reflected.length; i++) {
-        this.warn(`${reflected[i].message} - ${componentPath}`);
+      const warnings = findWebComponentWarnings(tsSource, state.compilerOptions);
+      for (let i = 0; i < warnings.length; i++) {
+        this.warn(`${warnings[i].message} - ${componentPath}`);
       }
     }
 

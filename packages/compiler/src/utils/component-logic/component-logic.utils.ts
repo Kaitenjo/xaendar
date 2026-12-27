@@ -84,7 +84,8 @@ export function findComponentLogic({ klass, decorator }: ComponentDeclaration, c
     }
 
     current = resolveBaseClassOf(current, compilerOptions);
-    if (!current || current.sourceFile.isDeclarationFile) {
+    // The class of a mixin reads what its function holds, whose code would be evaluated too
+    if (!current || current.sourceFile.isDeclarationFile || current.scope) {
       return `extends ${extended.getText(sourceFile)}, whose code cannot be read`;
     }
   }
