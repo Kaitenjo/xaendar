@@ -1,0 +1,9 @@
+# What the page of a new issue shows besides the form of a bug
+blank_issues_enabled: true
+contact_links:
+  - name: A vulnerability
+    url: https://github.com/Kaitenjo/xaendar/security/advisories/new
+    about: Report it in private, never in an issue.
+  - name: The documentation
+    url: https://xaendar.eu
+    about: The guides, the reference and the error messages, with what causes each one.

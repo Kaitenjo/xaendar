@@ -133,6 +133,10 @@ npm ci --ignore-scripts --prefix src/docs   # the dependencies of the site
 npm start                                   # http://localhost:4200
 ```
 
+## Contributing
+
+[`CONTRIBUTING.md`](CONTRIBUTING.md) tells how to run the specs and to send a change. A bug goes to the [issues](https://github.com/Kaitenjo/xaendar/issues/new/choose), whose form asks for the versions and an example.
+
 ## Security
 
 To report a vulnerability, use [GitHub's private form](https://github.com/Kaitenjo/xaendar/security/advisories/new), never a public issue.
