@@ -1,5 +1,5 @@
 import type { Function, MethodDecorator } from '@xaendar/types';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { INTERNAL_HOST_LISTENERS } from '../../costants';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
@@ -43,6 +43,20 @@ describe('HostListener decorator', () => {
   it('throws for a key event naming no key or a modifier that does not exist', () => {
     expect(() => HostListener('keydown.')).toThrow('@HostListener(\'keydown.\'): The key event "keydown." names no key: write it after the last dot, e.g. keydown.enter');
     expect(() => HostListener('window:keydown.ctrl.s')).toThrow('@HostListener(\'window:keydown.ctrl.s\'): "ctrl" is not a modifier of the key event "keydown.ctrl.s": alt, control, meta, shift or code');
+  });
+
+  it('reads the key of a key event in production too, without checking its name', async () => {
+    vi.stubGlobal('__XAENDAR_DEV__', false);
+    vi.resetModules();
+    const { HostListener: ProductionHostListener } = await import('./host-listener.decorator');
+    vi.unstubAllGlobals();
+    vi.resetModules();
+    const metadata: DecoratorMetadataObject = {};
+    const context = { kind: 'method', name: 'handle', static: false, metadata, access: { get: () => undefined } };
+    (ProductionHostListener('keydown.enter') as unknown as (value: unknown, context: unknown) => void)(() => undefined, context);
+
+    expect((metadata as WebComponentMetadata)[INTERNAL_HOST_LISTENERS]).toEqual([expect.objectContaining({ name: 'keydown', key: { event: 'keydown', key: 'enter', modifiers: 0 } })]);
+    expect(() => ProductionHostListener('keydown.ctrl.s')).not.toThrow();
   });
 
   it('replaces the listener of its parent a class declares again on the method it overrides, which both would call', () => {

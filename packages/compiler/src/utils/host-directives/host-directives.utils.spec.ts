@@ -238,6 +238,15 @@ ${decorator('[Tooltip, { directive: Tooltip }]')}
 class MyEl extends Base { }`)).toEqual([['MyEl declares the host directive Tooltip more than once', 'Tooltip']]);
   });
 
+  it('reports a name of a member only some browsers give HTMLElement, which the types of the DOM lack', () => {
+    const hostDirectives = '[{ directive: Tooltip, properties: [{ name: \'text\', alias: \'when\' }, { name: \'pos\', alias: \'cue\' }] }]';
+
+    expect(errorsOf(component('', decorator(hostDirectives))).map(([message]) => message)).toEqual([
+      'MyEl already has a member named "when", which Tooltip cannot expose as an input',
+      'MyEl already has a member named "cue", which Tooltip cannot expose as an input'
+    ]);
+  });
+
   it('reports a name of a member of HTMLElement, which the last class of the chain extends', () => {
     const hostDirectives = decorator('[{ directive: Tooltip, properties: [{ name: \'text\', alias: \'id\' }, { name: \'pos\', alias: \'onclick\' }] }]');
 

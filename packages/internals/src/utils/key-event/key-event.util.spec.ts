@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { KEY_MODIFIERS, parseKeyEvent } from './key-event.util';
 
 describe('parseKeyEvent()', () => {
@@ -51,5 +51,18 @@ describe('parseKeyEvent()', () => {
   it('throws for a modifier named twice', () => {
     expect(() => parseKeyEvent('keydown.shift.Shift.a')).toThrow('The key event "keydown.shift.Shift.a" names "shift" twice');
     expect(() => parseKeyEvent('keydown.code.code.keya')).toThrow('The key event "keydown.code.code.keya" names "code" twice');
+  });
+
+  it('throws nothing in an application built for production, whose first run in development told the mistakes', async () => {
+    vi.stubGlobal('__XAENDAR_DEV__', false);
+    vi.resetModules();
+    const { parseKeyEvent: parseInProduction } = await import('./key-event.util');
+    vi.unstubAllGlobals();
+    vi.resetModules();
+
+    expect(parseInProduction('keydown.control.s')).toEqual({ event: 'keydown', key: 's', modifiers: KEY_MODIFIERS.control });
+    expect(() => parseInProduction('keydown.')).not.toThrow();
+    expect(() => parseInProduction('keydown.ctrl.s')).not.toThrow();
+    expect(() => parseInProduction('keydown.shift.shift.a')).not.toThrow();
   });
 });

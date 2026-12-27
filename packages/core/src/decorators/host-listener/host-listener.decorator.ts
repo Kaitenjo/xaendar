@@ -7,6 +7,7 @@ import type { HostListenerDecorator } from '../../types/host/host-listener-decor
 import type { HostListenerEvent } from '../../types/host/host-listener-event.type';
 import type { HostListenerHandler } from '../../types/host/host-listener-handler.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { _addHostMetadata, _bindHostListeners } from '../../utils/host-bindings/host-bindings.util';
 
 /**
@@ -36,8 +37,8 @@ const TARGETS = ['window', 'document', 'visualViewport'];
  * @param name - The name of the event, prefixed by `window:` or `document:` to listen to the window or the document.
  * @param options - The options the listener is added with: `capture`, `once` and `passive`.
  * @returns A decorator for a method, not static.
- * @throws If the name, or what follows its prefix, is empty, if it is a key event naming no key or a modifier that does
- *   not exist, and, once applied, if the method is static.
+ * @throws In development, if the name, or what follows its prefix, is empty, if it is a key event naming no key or a
+ *   modifier that does not exist, and, once applied, if the method is static.
  *
  * @example
  * ```ts
@@ -65,7 +66,7 @@ const TARGETS = ['window', 'document', 'visualViewport'];
 export function HostListener<const Name extends string, This extends EventHost = EventHost>(name: Name, options?: HostListenerBinding['options']): HostListenerDecorator<This, HostListenerEvent<Name>> {
   const binding = toBinding(name, options);
   return (_value: unknown, context: DecoratorMetadataContext<ClassMethodDecoratorContext<This, HostListenerHandler<HostListenerEvent<Name>>>, WebComponentMetadata>): void => {
-    if (context.static) {
+    if (DEV_MODE && context.static) {
       throw new Error(`@HostListener('${name}') cannot decorate the static method ${String(context.name)}`);
     }
 
@@ -82,23 +83,17 @@ export function HostListener<const Name extends string, This extends EventHost =
  * @param name - The name given to `@HostListener`.
  * @param options - The options of the listener.
  * @returns The listener, without the method reading it.
- * @throws If the name, or what follows its prefix, is empty, or if it is a key event naming no key or a modifier that
- *   does not exist.
+ * @throws In development, if the name, or what follows its prefix, is empty, or if it is a key event naming no key or a
+ *   modifier that does not exist.
  */
 function toBinding(name: string, options: HostListenerBinding['options']): Omit<HostListenerBinding, 'member' | 'read'> {
   const target = TARGETS.find(prefix => name.startsWith(`${prefix}:`));
   const event = target ? name.slice(target.length + 1) : name;
-  if (!event) {
+  if (DEV_MODE && !event) {
     throw new Error(`@HostListener('${name}') names no event`);
   }
 
-  let key: KeyEventFilter | undefined;
-  try {
-    key = parseKeyEvent(event);
-  } catch (error) {
-    throw new Error(`@HostListener('${name}'): ${(error as Error).message}`, { cause: error });
-  }
-
+  const key = DEV_MODE ? checkKeyEvent(name, event) : parseKeyEvent(event);
   let binding: Omit<HostListenerBinding, 'member' | 'read'>;
   if (!key) {
     binding = { name: event, options };
@@ -111,6 +106,22 @@ function toBinding(name: string, options: HostListenerBinding['options']): Omit<
   }
 
   return target ? Object.assign(binding, { target }) : binding;
+}
+
+/**
+ * Reads the key of a key event in development, where a mistake in its name throws, naming the decorator.
+ *
+ * @param name - The name given to `@HostListener`.
+ * @param event - The name of the event, without the target.
+ * @returns The key, `undefined` for any other event.
+ * @throws If the event is a key event naming no key or a modifier that does not exist, or twice.
+ */
+function checkKeyEvent(name: string, event: string): KeyEventFilter | undefined {
+  try {
+    return parseKeyEvent(event);
+  } catch (error) {
+    throw new Error(`@HostListener('${name}'): ${(error as Error).message}`, { cause: error });
+  }
 }
 
 /**

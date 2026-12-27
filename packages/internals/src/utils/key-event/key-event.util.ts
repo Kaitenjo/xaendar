@@ -1,4 +1,5 @@
 import type { KeyEventFilter } from '../../types/key-event-filter.type';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
  * The modifiers a key event may name (`keydown.control.s`), each one a bit of the mask of `KeyEventFilter.modifiers`,
@@ -14,7 +15,8 @@ export const KEY_MODIFIERS = { alt: 1, control: 2, meta: 4, shift: 8 } as const;
  *
  * @param name - The name of the event, as written in the template or given to `@HostListener`.
  * @returns The filter, `undefined` for the name of any other event, `keydown` alone included.
- * @throws If the name of a key event names no key, or names a modifier that does not exist, or twice.
+ * @throws Everywhere but in an application built for production (see `DEV_MODE`), if the name of a key event names no
+ *   key, or names a modifier that does not exist, or twice.
  */
 export function parseKeyEvent(name: string): KeyEventFilter | undefined {
   const dot = name.indexOf('.');
@@ -25,7 +27,7 @@ export function parseKeyEvent(name: string): KeyEventFilter | undefined {
 
   const parts = name.slice(dot + 1).toLowerCase().split('.');
   const key = parts[parts.length - 1];
-  if (!key) {
+  if (DEV_MODE && !key) {
     throw new Error(`The key event "${name}" names no key: write it after the last dot, e.g. ${event}.enter`);
   }
 
@@ -34,11 +36,11 @@ export function parseKeyEvent(name: string): KeyEventFilter | undefined {
   for (let i = 0; i < parts.length - 1; i++) {
     const part = parts[i];
     const modifier = Object.hasOwn(KEY_MODIFIERS, part) ? KEY_MODIFIERS[part as keyof typeof KEY_MODIFIERS] : 0;
-    if (!modifier && part !== 'code') {
+    if (DEV_MODE && !modifier && part !== 'code') {
       throw new Error(`"${part}" is not a modifier of the key event "${name}": alt, control, meta, shift or code`);
     }
 
-    if (modifier ? modifiers & modifier : code) {
+    if (DEV_MODE && (modifier ? modifiers & modifier : code)) {
       throw new Error(`The key event "${name}" names "${part}" twice`);
     }
 

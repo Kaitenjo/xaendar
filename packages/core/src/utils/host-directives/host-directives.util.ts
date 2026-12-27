@@ -1,4 +1,4 @@
-import { describeDuplicateHostDirective, describeEventExposure, describeInputExposure } from '@xaendar/internals';
+import { describeDuplicateHostDirective, describeEventExposure, describeInputExposure, isEngineMember } from '@xaendar/internals';
 import type { Constructor, Dictionary } from '@xaendar/types';
 import { DIRECTIVE_CONNECT, DIRECTIVE_ORDER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, INTERNAL_HOST_DIRECTIVES, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
@@ -14,6 +14,7 @@ import type { HostDirectives } from '../../types/web-component/host-directives.t
 import type { ResolvedHostDirective } from '../../types/web-component/resolved-host-directive.type';
 import type { ResolvedHostDirectives } from '../../types/web-component/resolved-host-directives.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { describeInvalidHostDirective, NO_HOST_DIRECTIVE_MAP, NO_HOST_DIRECTIVES } from '../host-directive-hooks/host-directive-hooks.util';
 
@@ -114,25 +115,24 @@ function createHostDirective(element: CustomElement, directives: ResolvedHostDir
  * once per class: every element of a class has the same fields, and the ones that the upgrade found assigned by code
  * outside the templates were removed by {@link _createHostDirectives} already. A class found faulty is checked again,
  * throwing for each of its elements. Do not check every element, nor in the constructor, which runs before the fields
- * of the subclasses are created.
+ * of the subclasses are created. Nothing is checked in production.
  *
  * @param element - The component, connecting.
- * @throws When a field of the component has the name an input of one of its host directives is exposed with.
+ * @throws In development, when a field of the component has the name an input of one of its host directives is exposed
+ *   with.
  */
 export function _checkExposedFields(element: CustomElement): void {
   const klass = element.constructor;
-  if (CHECKED_FIELDS.has(klass)) {
-    return;
-  }
-
-  const { inputs } = _resolveHostDirectives(klass);
-  if (inputs) {
-    for (const name in inputs) {
-      throwIfDescribed(describeInputExposure(true, false, Object.hasOwn(element, name), name, name, klass.name, inputs[name]!.directive.name));
+  if (DEV_MODE && !CHECKED_FIELDS.has(klass)) {
+    const { inputs } = _resolveHostDirectives(klass);
+    if (inputs) {
+      for (const name in inputs) {
+        throwIfDescribed(describeInputExposure(true, false, Object.hasOwn(element, name), name, name, klass.name, inputs[name]!.directive.name));
+      }
     }
-  }
 
-  CHECKED_FIELDS.add(klass);
+    CHECKED_FIELDS.add(klass);
+  }
 }
 
 /**
@@ -142,12 +142,16 @@ export function _checkExposedFields(element: CustomElement): void {
  * outside the templates sets it as an input of the component: its getter returns the input signal of the directive,
  * created only when read, and its setter writes into it.
  *
+ * N.B. Deliberate: the checks run in development only. They find mistakes of the code the first run shows, but for one: a
+ * browser may give `HTMLElement` a member named like an exposed input after the application is published. The accessor
+ * hides it, and the application works as before; do not throw there, which leaves the page blank.
+ *
  * @param klass - The class of the component, or of a directive, which has none.
  * @returns The host directives of the class.
- * @throws When a directive is declared twice along the chain, when a directive does not declare an input or an event it
- *   exposes, when an input is exposed with the name of an input or of a member of the component or of an input another
- *   host directive exposes, or an event with the name of an event of the component or of an event another host
- *   directive exposes.
+ * @throws In development, when a directive is declared twice along the chain, when a directive does not declare an input
+ *   or an event it exposes, when an input is exposed with the name of an input or of a member of the component or of an
+ *   input another host directive exposes, or an event with the name of an event of the component or of an event another
+ *   host directive exposes.
  */
 export function _resolveHostDirectives(klass: object): ResolvedHostDirectives {
   let resolved = RESOLVED.get(klass);
@@ -223,7 +227,10 @@ function computeHostDirectives(klass: object): ResolvedHostDirectives {
   const className = (klass as { name: string }).name;
   const prototype = (klass as { prototype: object }).prototype;
   // The inputs, the events and the members of the class are checked against every exposure of the chain
-  checkInherited(inherited, className, metadata, prototype);
+  if (DEV_MODE) {
+    checkInherited(inherited, className, metadata, prototype);
+  }
+
   if (!declarations?.length) {
     return inherited;
   }
@@ -233,12 +240,12 @@ function computeHostDirectives(klass: object): ResolvedHostDirectives {
   for (let i = 0; i < declarations.length; i++) {
     const declaration = declarations[i];
     const { directive: Directive, properties, events }: HostDirectiveOptions = typeof declaration === 'function' ? { directive: declaration } : declaration;
-    if (directives.some(resolved => resolved.directive === Directive)) {
+    if (DEV_MODE && directives.some(resolved => resolved.directive === Directive)) {
       throw new Error(describeDuplicateHostDirective(className, Directive.name));
     }
 
     // Any other class would fail only once the component connects, with no word of its declaration
-    if (!(DIRECTIVE_CONNECT in (Directive as { prototype: object }).prototype)) {
+    if (DEV_MODE && !(DIRECTIVE_CONNECT in (Directive as { prototype: object }).prototype)) {
       throw new Error(describeInvalidHostDirective(className, Directive.name));
     }
 
@@ -303,7 +310,9 @@ function resolveEvents(Directive: Constructor<CustomDirective>, members: HostDir
   for (let i = 0; i < members.length; i++) {
     const { name, alias } = toExposure(members[i]);
     // The events this directive exposed already among the others: dispatched under the same name, one would stand for both
-    throwIfDescribed(describeEventExposure(!!declared?.has(name), !!metadata?.[INTERNAL_EVENTS]?.has(alias) || isExposedEvent(directives, alias) || exposes(events, alias), name, alias, className, Directive.name));
+    if (DEV_MODE) {
+      throwIfDescribed(describeEventExposure(!!declared?.has(name), !!metadata?.[INTERNAL_EVENTS]?.has(alias) || isExposedEvent(directives, alias) || exposes(events, alias), name, alias, className, Directive.name));
+    }
 
     events.set(name, alias);
   }
@@ -368,8 +377,11 @@ function exposeInputs(Directive: Constructor<CustomDirective>, members: HostDire
     const { name, alias } = toExposure(members[i]);
     const property = aliasToAttribute?.[name];
     // A member of the class, of an ancestor or of `HTMLElement` would be hidden by the accessor, or hide it
-    throwIfDescribed(describeInputExposure(!!property, !!metadata?.[INTERNAL_ALIAS_TO_ATTRIBUTE]?.[alias] || !!exposed[alias], alias in prototype, name, alias, className, Directive.name));
-    // ! is safe: an input the directive does not declare has thrown
+    if (DEV_MODE) {
+      throwIfDescribed(describeInputExposure(!!property, !!metadata?.[INTERNAL_ALIAS_TO_ATTRIBUTE]?.[alias] || !!exposed[alias], alias in prototype || isEngineMember(alias), name, alias, className, Directive.name));
+    }
+
+    // ! is safe: an input the directive does not declare has thrown in development
     Object.defineProperty(prototype, alias, getExposedAccessor(Directive, property!));
     exposed[alias] = { directive: Directive, property: property! };
   }

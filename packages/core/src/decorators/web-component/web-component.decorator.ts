@@ -156,8 +156,8 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
  *
  * @param className - The name of the component class.
  * @param declarations - The host directives the component declares.
- * @throws When none is a custom directive and no component installed it before: the resolution of the host directives,
- *   which says it of the first one that is not, would not run.
+ * @throws In development, when none is a custom directive and no component installed it before: the resolution of the
+ *   host directives, which says it of the first one that is not, would not run.
  */
 function installHostDirectives(className: string, declarations: NonNullable<WebComponentOptions['hostDirectives']>): void {
   for (let i = 0; i < declarations.length; i++) {
@@ -166,7 +166,7 @@ function installHostDirectives(className: string, declarations: NonNullable<WebC
     Directive[INSTALL_HOST_DIRECTIVES]?.();
   }
 
-  if (!hostDirectivesInstalled()) {
+  if (DEV_MODE && !hostDirectivesInstalled()) {
     const first = declarations[0];
     throw new Error(describeInvalidHostDirective(className, (typeof first === 'function' ? first : first.directive).name));
   }

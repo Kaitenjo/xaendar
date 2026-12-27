@@ -92,7 +92,7 @@ const TRY_CODE = ['TryScope = class', 'createScopedElement', 'takeConstructorErr
  * The explanations of the errors a build for development throws, which one for production replaces with a short message,
  * or leaves out with the check of a mistake of the code.
  */
-const DEV_MESSAGES = ['a customized built-in element cannot be', 'a clone would hold a copy', 'only a templateUrl gives it', 'its rows keep changing its items', 'the content of each branch changes', 'changes the resources selecting', 'an iterable (a Map, a Set', 'which runs again once it is inserted again', 'bound as an attribute', 'which another member binds already', 'is not a unit of CSS', 'the classes, the style and the parts are not', 'a structural directive holds no element'];
+const DEV_MESSAGES = ['a customized built-in element cannot be', 'a clone would hold a copy', 'only a templateUrl gives it', 'its rows keep changing its items', 'the content of each branch changes', 'changes the resources selecting', 'an iterable (a Map, a Set', 'which runs again once it is inserted again', 'bound as an attribute', 'which another member binds already', 'is not a unit of CSS', 'the classes, the style and the parts are not', 'a structural directive holds no element', 'cannot expose', 'declares the host directive', 'which is not a custom directive', 'is not a modifier of the key event', 'names no event', 'virtualKeyboardPolicy'];
 
 /**
  * What only `@xaendar/core/testing` holds: the fixtures, the waiting for the work scheduled, the keyboard, focus and
@@ -146,7 +146,7 @@ describe('the bundle of @xaendar/core', () => {
   }, 30_000);
 
   it('leaves the checks of the code and the explanations of the errors out of a build for production', async () => {
-    const exports = ['WebComponent', 'HostAttribute', 'Attribute', 'Reflected', 'createComponent', '_await', '_for', '_if', '_setProperty'];
+    const exports = ['CustomDirective', 'WebComponent', 'HostAttribute', 'HostListener', 'Attribute', 'Reflected', 'createComponent', '_await', '_for', '_if', '_setProperty'];
     expect(found(await bundle(exports, false, true), DEV_MESSAGES)).toEqual(DEV_MESSAGES);
     expect(found(await bundle(exports, false, false), DEV_MESSAGES)).toEqual([]);
   });

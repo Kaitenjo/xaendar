@@ -1,4 +1,4 @@
-import { describeDuplicateHostDirective, describeEventExposure, describeInputExposure } from '@xaendar/internals';
+import { describeDuplicateHostDirective, describeEventExposure, describeInputExposure, isEngineMember } from '@xaendar/internals';
 import { CompilerOptions, Expression, isArrayLiteralExpression, isObjectLiteralExpression, isPropertyAssignment, isShorthandPropertyAssignment, isSpreadElement, isStringLiteralLike, Node, ObjectLiteralElementLike, ObjectLiteralExpression } from 'typescript';
 import { findOption, findUnnamedOption, getOptionValue, getStringOption, unwrapOption } from '../decorator-options/decorator-options.utils';
 import { ComponentPropertyMetadata } from '../../type-checker/models/component-property-metadata/component-property-metadata.model';
@@ -128,7 +128,7 @@ export function checkHostDirectives(sources: readonly HostDirectiveSource[], com
       if (dirProperties?.length) {
         for (let k = 0; k < dirProperties.length; k++) {
           const { name, alias, node } = dirProperties[k];
-          const message = describeInputExposure(exposed.properties.has(name), properties.has(alias) || inputs.has(alias), members.has(alias), name, alias, className, directiveName);
+          const message = describeInputExposure(exposed.properties.has(name), properties.has(alias) || inputs.has(alias), members.has(alias) || isEngineMember(alias), name, alias, className, directiveName);
           if (message) {
             report(message, own ? node : undefined);
           }

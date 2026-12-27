@@ -108,7 +108,7 @@ export function createHostDirectives(element: CustomElement): HostDirectives {
 }
 
 /**
- * Checks the fields of a component holding host directives, against the inputs they expose.
+ * Checks the fields of a component holding host directives, against the inputs they expose. Called in development only.
  *
  * @param element - The component, which holds host directives: the hooks are installed.
  */

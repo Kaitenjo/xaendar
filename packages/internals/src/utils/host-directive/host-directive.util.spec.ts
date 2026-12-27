@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeDuplicateHostDirective, describeEventExposure, describeInputExposure } from './host-directive.util';
+import { describeDuplicateHostDirective, describeEventExposure, describeInputExposure, isEngineMember } from './host-directive.util';
 
 describe('describeDuplicateHostDirective', () => {
   it('names the component and the directive', () => {
@@ -30,5 +30,13 @@ describe('describeEventExposure', () => {
   it('reports an event the directive does not declare first, then a name taken by an event', () => {
     expect(describeEventExposure(false, true, 'opened', 'shown', 'MyEl', 'Tooltip')).toBe('Tooltip does not declare an event named "opened"');
     expect(describeEventExposure(true, true, 'opened', 'shown', 'MyEl', 'Tooltip')).toBe('MyEl already has an event named "shown", which Tooltip cannot expose');
+  });
+});
+
+describe('isEngineMember', () => {
+  it('tells the members only some browsers give HTMLElement', () => {
+    expect(isEngineMember('when')).toBe(true);
+    expect(isEngineMember('cue')).toBe(true);
+    expect(isEngineMember('label')).toBe(false);
   });
 });

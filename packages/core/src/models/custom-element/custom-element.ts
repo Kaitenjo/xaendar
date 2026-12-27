@@ -748,7 +748,7 @@ export class CustomElement extends HTMLElement {
     }
 
     // The fields exist only once the constructors of the subclasses have run
-    if (this._hostDirectivesContext) {
+    if (DEV_MODE && this._hostDirectivesContext) {
       checkExposedFields(this);
     }
 

@@ -7400,11 +7400,11 @@
       "fix": "Name the attribute, or the class after class.: @HostAttribute('class.on')."
     },
     "Error: @HostListener('') names no event": {
-      "cause": "A @HostListener with an empty name, or with nothing after window: or document:. Thrown when the class is defined.",
+      "cause": "A @HostListener with an empty name, or with nothing after window: or document:. Thrown in development, when the class is defined.",
       "fix": "Name the event: @HostListener('click'), @HostListener('window:resize')."
     },
     "Error: @HostListener('keydown.ctrl.s'): \"ctrl\" is not a modifier of the key event \"keydown.ctrl.s\": alt, control, meta, shift or code": {
-      "cause": "A @HostListener on a key event naming a part that is not a modifier. A name naming no key (keydown.) or a modifier twice throws the other messages of the key events, after the same prefix. Thrown when the class is defined.",
+      "cause": "A @HostListener on a key event naming a part that is not a modifier. A name naming no key (keydown.) or a modifier twice throws the other messages of the key events, after the same prefix. Thrown in development, when the class is defined.",
       "fix": "Use alt, control, meta, shift and code, once each, then the key: @HostListener('document:keydown.control.s')."
     },
     "Error: @HostAttribute('role') cannot decorate the static member defaultRole": {
@@ -7412,7 +7412,7 @@
       "fix": "Decorate an instance member, which may read the static one."
     },
     "Error: @HostListener('click') cannot decorate the static method handle": {
-      "cause": "A @HostListener on a static method: the host element belongs to an instance.",
+      "cause": "A @HostListener on a static method: the host element belongs to an instance. Thrown in development only.",
       "fix": "Decorate an instance method."
     },
     "ReferenceError: HTMLElement is not defined": {

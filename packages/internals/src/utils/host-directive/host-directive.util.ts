@@ -1,4 +1,16 @@
 /**
+ * The properties only some of the browsers give `HTMLElement`, its own or inherited (Chromium, Firefox and WebKit
+ * compared), without the event handlers and the names prefixed by an engine, and the two methods named as an input could
+ * be (`when`, `pseudo`).
+ */
+const ENGINE_MEMBERS: readonly string[] = [
+  'accessKeyLabel', 'activeViewTransition', 'ariaActionsElements', 'ariaOwnsElements', 'autocorrect', 'cue',
+  'cuebackground', 'currentCSSZoom', 'customElementRegistry', 'editContext', 'elementTiming', 'enterKeyHint', 'focusGroup',
+  'focusGroupStart', 'headingOffset', 'headingReset', 'pseudo', 'scrollLeftMax', 'scrollTopMax', 'virtualKeyboardPolicy',
+  'when', 'writingSuggestions'
+];
+
+/**
  * Describes a host directive declared more than once along the chain of classes of a component. Shared by the compiler,
  * which reports it, and by the runtime, which throws it, so that the build and the browser give the same message.
  *
@@ -56,4 +68,17 @@ export function describeEventExposure(declared: boolean, event: boolean, name: s
   }
 
   return event ? `${className} already has an event named "${alias}", which ${directiveName} cannot expose` : undefined;
+}
+
+/**
+ * Tells whether only some of the browsers give `HTMLElement` a member with a name: an input exposed with it is refused
+ * by the build, and in development by every browser, as one named like a member all of them have, instead of by the
+ * browser of some of the developers. Shared by the compiler, whose types of the DOM lack most of these names, and by the
+ * runtime.
+ *
+ * @param name - The name an input is exposed with.
+ * @returns `true` for a member only some browsers have.
+ */
+export function isEngineMember(name: string): boolean {
+  return ENGINE_MEMBERS.includes(name);
 }

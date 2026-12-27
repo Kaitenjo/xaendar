@@ -4,7 +4,7 @@ import { effect, EffectOptions } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import { Constructor, NoArgsVoidFunction } from '@xaendar/types';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { _DISCARD_KEY, _EXTERNAL_REMOVALS_KEY, CLEANUP, HEADER, HYDRATE, INSTALL_HOST_DIRECTIVES, IS_RENDERED, QUERIES } from '../../costants';
+import { _DISCARD_KEY, _EXTERNAL_REMOVALS_KEY, CLEANUP, HEADER, HYDRATE, INSTALL_HOST_DIRECTIVES, IS_RENDERED, QUERIES, WAITS_FOR_HYDRATION } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
 import { _bindEffect } from '../../signals/binding/binding';
 import { input } from '../../signals/input/input';
@@ -389,6 +389,20 @@ describe('CustomElement', () => {
       expect(render).toHaveBeenCalledExactlyOnceWith(expect.any(ClaimNodes));
       expect(element.hasAttribute('data-xd-hydrate')).toBe(false);
       expect(clicks).toHaveBeenCalledOnce();
+      element.remove();
+    });
+
+    it('tells whether it still waits for its first render, for the events on it to be replayed after it', () => {
+      const element = document.body.appendChild(document.createElement(`x-base-${counter++}`));
+      element.setAttribute('data-xd-hydrate', 'interaction');
+      element.attachShadow({ mode: 'open' }).innerHTML = '<p></p>';
+      defineAfterParse(element);
+      const waits = (): boolean => (element as unknown as Record<symbol, () => boolean>)[WAITS_FOR_HYDRATION]();
+
+      expect(waits()).toBe(true);
+      element.click();
+
+      expect(waits()).toBe(false);
       element.remove();
     });
 

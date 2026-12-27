@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DIRECTIVE_ORDER, INSTALL_HOST_DIRECTIVES } from '../../costants';
 import type { CustomElement as HostElement } from '../../models/custom-element/custom-element';
 import type { EventOptions } from '../../models/event-options/event-options';
@@ -10,6 +10,12 @@ await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
   loadSignals();
 });
+
+// `DEV_MODE` read through a getter, so that a spec resolves the host directives as a build for production does
+const devMode = vi.hoisted(() => ({ value: true }));
+vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
+  return devMode.value;
+} }));
 
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
 // The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
@@ -343,6 +349,12 @@ describe('_createHostDirectives', () => {
       expect(() => create([{ directive: TooltipDirective, properties: [{ name: 'text', alias: 'effect' }] }])).toThrow('already has a member named "effect"');
     });
 
+    it('throws when the name is the one of a member only some browsers give HTMLElement, whatever the browser', () => {
+      expect('cue' in HTMLElement.prototype || 'when' in HTMLElement.prototype).toBe(false);
+      expect(() => create([{ directive: TooltipDirective, properties: [{ name: 'text', alias: 'cue' }] }])).toThrow('already has a member named "cue", which TooltipDirective cannot expose as an input');
+      expect(() => create([{ directive: TooltipDirective, properties: [{ name: 'text', alias: 'when' }] }])).toThrow('already has a member named "when"');
+    });
+
     it('throws when a field of the component, or of a class it extends, is named like an exposed input, at each check', () => {
       const Parent = defineClass([{ directive: TooltipDirective, properties: [{ name: 'text', alias: 'label' }] }]);
       const Field = class extends Parent {
@@ -374,6 +386,37 @@ describe('_createHostDirectives', () => {
       const element = document.createElement(register(Field)) as Element;
 
       expect(() => document.body.appendChild(element)).toThrow('already has a member named "label", which TooltipDirective cannot expose as an input');
+      element.remove();
+    });
+  });
+
+  describe('in a build for production', () => {
+    afterEach(() => {
+      devMode.value = true;
+    });
+
+    it('exposes an input named like a member a browser added to HTMLElement, hiding it', () => {
+      Object.defineProperty(HTMLElement.prototype, 'placement', { value: 'of the browser', configurable: true });
+      devMode.value = false;
+      try {
+        const element = create([{ directive: TooltipDirective, properties: [{ name: 'text', alias: 'placement' }], events: ['opened'] }]) as unknown as { placement: unknown };
+        element.placement = 'top';
+
+        expect((element.placement as () => string)()).toBe('top');
+      } finally {
+        Reflect.deleteProperty(HTMLElement.prototype, 'placement');
+      }
+    });
+
+    it('checks no field when an element connects', () => {
+      const Field = class extends defineClass([{ directive: TooltipDirective, properties: [{ name: 'text', alias: 'label' }] }]) {
+        public label = 'state';
+      };
+      _defineRender(Field, () => _scope(null, EMPTY_LAYOUT));
+      const element = document.createElement(register(Field)) as Element;
+      devMode.value = false;
+
+      expect(() => document.body.appendChild(element)).not.toThrow();
       element.remove();
     });
   });

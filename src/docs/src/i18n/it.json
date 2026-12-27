@@ -7400,11 +7400,11 @@
       "fix": "Indica il nome dell’attributo, o quello della classe dopo class.: @HostAttribute('class.on')."
     },
     "Error: @HostListener('') names no event": {
-      "cause": "Un @HostListener con un nome vuoto, o senza niente dopo window: o document:. Viene lanciato quando la classe viene definita.",
+      "cause": "Un @HostListener con un nome vuoto, o senza niente dopo window: o document:. Viene lanciato in sviluppo, quando la classe viene definita.",
       "fix": "Indica il nome dell’evento: @HostListener('click'), @HostListener('window:resize')."
     },
     "Error: @HostListener('keydown.ctrl.s'): \"ctrl\" is not a modifier of the key event \"keydown.ctrl.s\": alt, control, meta, shift or code": {
-      "cause": "Un @HostListener su un evento di tasto con una parte che non è un modificatore. Un nome senza tasto (keydown.) o con un modificatore ripetuto lancia gli altri messaggi degli eventi di tasto, dopo lo stesso prefisso. Viene lanciato quando la classe viene definita.",
+      "cause": "Un @HostListener su un evento di tasto con una parte che non è un modificatore. Un nome senza tasto (keydown.) o con un modificatore ripetuto lancia gli altri messaggi degli eventi di tasto, dopo lo stesso prefisso. Viene lanciato in sviluppo, quando la classe viene definita.",
       "fix": "Usa alt, control, meta, shift e code, una volta ciascuno, poi il tasto: @HostListener('document:keydown.control.s')."
     },
     "Error: @HostAttribute('role') cannot decorate the static member defaultRole": {
@@ -7412,7 +7412,7 @@
       "fix": "Decora un membro d’istanza, che può leggere quello statico."
     },
     "Error: @HostListener('click') cannot decorate the static method handle": {
-      "cause": "Un @HostListener su un metodo statico: l’elemento host appartiene a un’istanza.",
+      "cause": "Un @HostListener su un metodo statico: l’elemento host appartiene a un’istanza. Viene lanciato solo in sviluppo.",
       "fix": "Decora un metodo d’istanza."
     },
     "ReferenceError: HTMLElement is not defined": {

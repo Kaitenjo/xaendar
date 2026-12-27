@@ -113,12 +113,12 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 
 ### `Error: @HostListener('') names no event`
 
-- **Cause:** A @HostListener with an empty name, or with nothing after window: or document:. Thrown when the class is defined.
+- **Cause:** A @HostListener with an empty name, or with nothing after window: or document:. Thrown in development when the class is defined.
 - **Fix:** Name the event: @HostListener('click'), @HostListener('window:resize').
 
 ### `Error: @HostListener('keydown.ctrl.s'): "ctrl" is not a modifier of the key event "keydown.ctrl.s": alt, control, meta, shift or code`
 
-- **Cause:** A @HostListener on a key event naming a part that is not a modifier, no key (`keydown.`: The key event "keydown." names no key…) or a modifier twice (names "shift" twice). Thrown when the class is defined; the name after the prefix is checked (`document:keydown.ctrl.s` reports keydown.ctrl.s).
+- **Cause:** A @HostListener on a key event naming a part that is not a modifier, no key (`keydown.`: The key event "keydown." names no key…) or a modifier twice (names "shift" twice). Thrown in development when the class is defined; the name after the prefix is checked (`document:keydown.ctrl.s` reports keydown.ctrl.s).
 - **Fix:** Use `alt`, `control`, `meta`, `shift`, `code` once each, then the key: @HostListener('document:keydown.control.s').
 
 ### `Error: @HostAttribute('role') cannot decorate the static member defaultRole`
@@ -128,7 +128,7 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 
 ### `Error: @HostListener('click') cannot decorate the static method handle`
 
-- **Cause:** A @HostListener on a static method: the host element belongs to an instance.
+- **Cause:** A @HostListener on a static method: the host element belongs to an instance. Thrown in development only.
 - **Fix:** Decorate an instance method.
 
 ### `NotSupportedError: Failed to execute 'define' on 'CustomElementRegistry': the name "x-card" has already been used with this registry`
@@ -228,27 +228,27 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 
 ### `Error: XCard declares the host directive TipDirective more than once`
 
-- **Cause:** The same directive listed twice in hostDirectives, or listed by the component and by a class it extends, whose host directives it inherits. Reported by the build, thrown when the class is registered.
+- **Cause:** The same directive listed twice in hostDirectives, or listed by the component and by a class it extends, whose host directives it inherits. Reported by the build, thrown in development when the class is registered.
 - **Fix:** List it once: drop it from the subclass, which already has the one of its parent.
 
 ### `Error: XCard declares RepeatDirective among its hostDirectives, which is not a custom directive: a host directive extends CustomDirective, never StructuralDirective`
 
-- **Cause:** A class in hostDirectives that does not extend CustomDirective, such as a StructuralDirective. Thrown when the class is registered.
+- **Cause:** A class in hostDirectives that does not extend CustomDirective, such as a StructuralDirective. Thrown in development when the class is registered.
 - **Fix:** Apply a structural directive in the template; make a host directive extend CustomDirective.
 
 ### `Error: TipDirective does not declare an input named "text"`
 
-- **Cause:** A name in the properties of a host directive that is not the name one of its inputs is bound with (its alias, when it declares one); does not declare an event named "…" is the same for events. Reported by the build, thrown when the class is registered.
+- **Cause:** A name in the properties of a host directive that is not the name one of its inputs is bound with (its alias, when it declares one); does not declare an event named "…" is the same for events. Reported by the build, thrown in development when the class is registered.
 - **Fix:** Use the name the templates bind the input with; rename it on the component with { name, alias }.
 
 ### `Error: XCard already has an input named "hint", which TipDirective cannot expose`
 
-- **Cause:** An exposed input of a host directive named like an input of the component (or of a class it extends) or like an input another host directive exposes, the ones of its parent included; already has an event named "…" is the same for an exposed event named like an event of the component or another exposed event. Reported by the build, thrown when the class is registered.
+- **Cause:** An exposed input of a host directive named like an input of the component (or of a class it extends) or like an input another host directive exposes, the ones of its parent included; already has an event named "…" is the same for an exposed event named like an event of the component or another exposed event. Reported by the build, thrown in development when the class is registered.
 - **Fix:** Expose it under another name: { name: 'text', alias: 'tipText' }.
 
 ### `Error: XCard already has a member named "label", which TipDirective cannot expose as an input`
 
-- **Cause:** An exposed input named like a field, a getter, a method or an accessor of the component, of a class it extends or of HTMLElement (`title`, `id`…): the component gets an accessor named after each exposed input, which would hide the member or be hidden by it. Reported by the build; thrown when the class is registered, or for a field when an element of the class first connects.
+- **Cause:** An exposed input named like a field, a getter, a method or an accessor of the component, of a class it extends or of HTMLElement (`title`, `id`…), the ones only some browsers have included (`when`, `cue`…): the component gets an accessor named after each exposed input, which would hide the member or be hidden by it. Reported by the build; thrown in development when the class is registered, or for a field when an element of the class first connects.
 - **Fix:** Expose it under another name, or rename the member.
 
 ### `Error: Invalid symbol for InputSignal set method`
