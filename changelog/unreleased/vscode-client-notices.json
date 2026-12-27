@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["vscode-client", "claude-plugin"],
+  "en": "The VS Code extension and the server of the Claude Code plugin carry the licenses of the packages they bundle, in `THIRD-PARTY-NOTICES.txt`.",
+  "it": "L'estensione di VS Code e il server del plugin di Claude Code portano con sé le licenze dei pacchetti che includono, in `THIRD-PARTY-NOTICES.txt`."
+}

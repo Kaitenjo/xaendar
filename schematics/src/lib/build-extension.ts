@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { build as tsupBuild } from 'tsup';
 import { XaendarPackageJson } from '../types/xaendar-package-json.type.js';
 import { createExtensionChangelog } from './extension-changelog.js';
+import { collectBundledPackages, writeNotices } from './third-party-notices.js';
 
 /**
  * Options for building an extension package and its embedded language server.
@@ -47,7 +48,8 @@ export type BuildExtensionProjectOptions = {
 };
 
 /**
- * Builds a VS Code extension package and its bundled language server.
+ * Builds a VS Code extension package and its bundled language server, with the licenses of the packages the two bundles
+ * hold (see {@link writeNotices}).
  *
  * @param options Build options for extension and server targets.
  */
@@ -68,6 +70,7 @@ export async function buildExtensionProject(options: BuildExtensionProjectOption
   const outDir = resolve(projectPath, '../../dist/@xaendar', projectName);
   const distDir = resolve(outDir, 'dist');
   const entryPath = resolve(projectPath, entry).replace(/\\/g, '/');
+  const bundledPackages = new Set<string>();
 
   await tsupBuild({
     entry: {
@@ -83,6 +86,7 @@ export async function buildExtensionProject(options: BuildExtensionProjectOption
     sourcemap: true,
     minify: false,
     clean: true,
+    esbuildPlugins: [collectBundledPackages(bundledPackages)],
     watch: watch ? extensionWatchPatterns : undefined,
     tsconfig: tsconfigPath,
   });
@@ -93,7 +97,10 @@ export async function buildExtensionProject(options: BuildExtensionProjectOption
     tsconfigPath,
     watch,
     watchPatterns: serverWatchPatterns,
+    bundledPackages,
   });
+
+  writeNotices(bundledPackages, outDir);
 }
 
 /**
@@ -145,6 +152,7 @@ async function buildLanguageServerInto(
     tsconfigPath: string;
     watch: boolean;
     watchPatterns?: string[];
+    bundledPackages: Set<string>;
   }
 ): Promise<void> {
   const serverEntry = resolve(serverProjectPath, 'src/lib/server/server.ts');
@@ -160,6 +168,7 @@ async function buildLanguageServerInto(
     dts: false,
     sourcemap: true,
     clean: true,
+    esbuildPlugins: [collectBundledPackages(options.bundledPackages)],
     watch: options.watch ? options.watchPatterns : undefined,
     tsconfig: options.tsconfigPath,
     // TypeScript is bundled: it looks for its default libraries next to the bundle

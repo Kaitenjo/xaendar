@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { build as tsupBuild } from 'tsup';
+import { collectBundledPackages, writeNotices } from './third-party-notices.js';
 
 /**
  * The namespace of the module standing for TypeScript in the bundle.
@@ -26,17 +27,18 @@ const TYPESCRIPT_MODULE = [
 
 /**
  * Bundles `@xaendar/language-server` into `server.cjs`, the language server of the Claude Code plugin, run from the
- * `schematics` folder: the bundle is the same whichever folder it is written to, which the check of the committed one
- * relies on.
+ * `schematics` folder, with the licenses of the packages it holds beside it (see {@link writeNotices}): both files are the
+ * same whichever folder they are written to, which the check of the committed ones relies on.
  *
  * TypeScript is not bundled: a bundled copy would look for its `lib.*.d.ts` files next to the bundle. Every import of
  * it leads to one module loading the TypeScript of the user's project (see {@link TYPESCRIPT_MODULE}), whose folder the
  * plugin's `.lsp.json` gives in `XAENDAR_PROJECT_DIR`.
  *
- * @param outDir - The folder to write the bundle to, emptied first.
- * @returns A promise resolving once the bundle is written.
+ * @param outDir - The folder to write the two files to, emptied first.
+ * @returns A promise resolving once they are written.
  */
 export async function buildClaudePluginServer(outDir: string): Promise<void> {
+  const bundledPackages = new Set<string>();
   await tsupBuild({
     entry: { server: resolve('../packages/language-server/src/lib/server/server.ts') },
     outDir,
@@ -50,11 +52,13 @@ export async function buildClaudePluginServer(outDir: string): Promise<void> {
         build.onResolve({ filter: /^typescript$/ }, () => ({ path: 'typescript', namespace: TYPESCRIPT_NAMESPACE }));
         build.onLoad({ filter: /.*/, namespace: TYPESCRIPT_NAMESPACE }, () => ({ contents: TYPESCRIPT_MODULE, loader: 'js' }));
       }
-    }],
+    }, collectBundledPackages(bundledPackages)],
     dts: false,
     sourcemap: false,
     minify: false,
     clean: true,
     tsconfig: '../tsconfig.json',
   });
+
+  writeNotices(bundledPackages, outDir);
 }
