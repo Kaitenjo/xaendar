@@ -682,6 +682,41 @@ describe('_for', () => {
     expect(Array.from(parent.children, li => li.textContent)).toEqual(['c', 'b', 'a']);
   });
 
+  it('moves the nodes a branch rendered inline inserts at the top of a row', async () => {
+    const layout: _ScopeLayout = { size: HEADER + 2 + CONTAINER_SLOTS, nodes: HEADER, bindings: HEADER + 1, containers: HEADER + 2 };
+    const parent = document.createElement('ul');
+    const items = signal(['a', 'b', 'c']);
+    _for(parent, createRoot(), null, {
+      items: () => items(),
+      track: (_context, item) => item as string,
+      block: (parentNode, parentContext, list, index, reference) => {
+        const row = _scope(parentContext, layout);
+        _if(parentNode, row, reference as Comment | null, {
+          slot: HEADER,
+          branches: [{
+            condition: () => true,
+            base: HEADER + 1,
+            size: 1,
+            nodes: [0],
+            block: (blockParent, scope, blockReference) => {
+              const li = document.createElement('li');
+              li.textContent = String(list[index]);
+              mountNode(li, blockParent, scope, blockReference, 0);
+              return scope;
+            }
+          }]
+        });
+        return row;
+      },
+      slot: HEADER
+    });
+
+    items.set(['c', 'b', 'a']);
+    await flush();
+
+    expect(Array.from(parent.children, li => li.textContent)).toEqual(['c', 'b', 'a']);
+  });
+
   describe('in a browser without moveBefore, while a row holds the focus', () => {
     /**
      * Renders a `@for` in the document whose rows hold a field each, in a browser without `moveBefore`, and focuses the
