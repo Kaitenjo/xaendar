@@ -4234,7 +4234,7 @@
           "title": "Elementi, chiavi e contesto",
           "example1": "Il contesto di ogni riga",
           "p1": "Dentro il blocco, l’elemento e <code>$index</code>, <code>$first</code>, <code>$last</code>, <code>$even</code>, <code>$odd</code> e <code>$count</code>, il numero degli item, sono valori, letti senza parentesi, come in <code>task.title</code>. Quando la sua riga viene riusata per un nuovo oggetto con la stessa chiave, l’elemento diventa il nuovo oggetto, e quando vengono aggiunte o rimosse righe prima, cambiano le variabili della posizione, come mostrano le righe alternate: la riga non viene renderizzata di nuovo, si aggiornano solo i nodi che le leggono. Un event handler le legge quando l’evento scatta, quindi riceve sempre l’elemento attuale: passato a un metodo, <code>task</code> è l’elemento stesso. <code>position = $index</code> dà a una delle variabili della posizione un altro nome, ed è il modo per raggiungere l’indice di un ciclo esterno da uno interno.",
-          "p2": "La chiave è un’espressione dell’elemento, che <code>track</code> legge come il blocco: una proprietà, come in <code>track task.id</code>, oppure l’elemento stesso con <code>track task</code>. Senza <code>track</code> la chiave è l’elemento stesso."
+          "p2": "La chiave è un’espressione dell’elemento, che <code>track</code> legge come il blocco: una proprietà, come in <code>track task.id</code>, oppure l’elemento stesso con <code>track task</code>. Senza <code>track</code> la chiave è l’elemento stesso: gli oggetti costruiti a ogni lettura, da un metodo o da <code>Object.entries(…)</code>, sono allora chiavi diverse a ogni aggiornamento, e le loro righe vengono create tutte di nuovo. Usa una loro chiave, come in <code>track entry[0]</code>."
         },
         "repeatingANumberOf": {
           "title": "Ripetere un certo numero di volte",
@@ -7416,7 +7416,7 @@
     },
     "Error: A @for rendered 16 times in a row: its rows keep changing its items": {
       "cause": "Quando le righe vengono renderizzate, una riga scrive il signal letto dagli elementi (aggiungendo o sostituendo un elemento da un componente figlio o dall’onInit di una direttiva), e ogni render li cambia ancora: il @for renderizza di nuovo dopo ogni scrittura e si ferma dopo 16 render.",
-      "fix": "Calcola gli elementi nel componente, prima che il @for li renderizzi: una riga non dovrebbe scrivere la lista a cui appartiene."
+      "fix": "Calcola gli elementi nel componente, prima che il @for li renderizzi: una riga non dovrebbe scrivere la lista a cui appartiene. Senza track, un elemento riscritto come un altro oggetto è una riga nuova, renderizzata di nuovo: usa come chiave qualcosa che mantiene, come in track item.id."
     },
     "Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one": {
       "cause": "Un ramo dell'@await cambia, mentre si renderizza, i params delle resource che attende, selezionando un altro ramo, il cui render li cambia di nuovo.",

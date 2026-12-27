@@ -129,15 +129,17 @@ export function _runFor(context: _Context, _target: unknown, config: ForConfig):
 
     /*
       Items built at each read (a method returning new objects) differ from the ones rendered though nothing changed: they
-      differ from the ones of another read as well. Their keys tell then whether there is something to render: without
-      this check such a @for would render until it throws
+      differ from the ones of another read as well. Their keys tell then whether there is something to render, or, without
+      `track`, the items being their own keys, their number: without this check such a @for would render until it throws
     */
-    if (sameItems(newKeys, readKeys(config, context, items)) && !sameItems(items, _forItems(untracked(() => config.items.call(component, context))))) {
+    const keyedByItems = sameItems(rendered, newKeys);
+    const readsAsRendered = keyedByItems ? items.length === rendered.length : sameItems(newKeys, readKeys(config, context, items));
+    if (readsAsRendered && !sameItems(items, _forItems(untracked(() => config.items.call(component, context))))) {
       return;
     }
 
     if (renders === MAX_BLOCK_RENDERS) {
-      throw new Error(DEV_MODE ? `A @for rendered ${MAX_BLOCK_RENDERS} times in a row: its rows keep changing its items` : '@for: endless renders');
+      throw new Error(DEV_MODE ? `A @for rendered ${MAX_BLOCK_RENDERS} times in a row: its rows keep changing its items${keyedByItems && typeof rendered[0] === 'object' ? '. Without `track`, an item written again as another object is a new row: track a key it keeps' : ''}` : '@for: endless renders');
     }
   }
 }

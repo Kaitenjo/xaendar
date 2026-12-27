@@ -267,10 +267,31 @@ describe('_for with rows writing its items', () => {
     expect(forFn).toHaveBeenCalledTimes(3);
   });
 
+  it('renders once the items built at each read of a @for without track, whose rows are new at each update, and again when a row changes their number', async () => {
+    const names = signal(['a', 'b']);
+    const { forFn, texts } = writingFor(() => names().map(name => Object.assign(Object.create({ toString: () => name }), { name })), item => String(item) === 'c' && names().length === 1 && names.set(['c', 'd']));
+    expect(texts()).toEqual(['a', 'b']);
+    expect(forFn).toHaveBeenCalledTimes(2);
+
+    names.set(['a', 'e']);
+    await flush();
+    expect(texts()).toEqual(['a', 'e']);
+    expect(forFn).toHaveBeenCalledTimes(4);
+
+    names.set(['c']);
+    await flush();
+    expect(texts()).toEqual(['c', 'd']);
+  });
+
+  it('suggests a key once its rows keep writing their items as other objects without track', () => {
+    const list = signal([{ clicks: 0 }]);
+    expect(() => writingFor(() => list(), () => list.set([{ clicks: 0 }]))).toThrow('its rows keep changing its items. Without `track`, an item written again as another object is a new row: track a key it keeps');
+  });
+
   it('throws once its rows keep changing its items', () => {
     const list = signal<number[]>([0]);
     expect(() => writingFor(() => list(), item => list.set([(item as number) + 1])))
-      .toThrow(`A @for rendered ${MAX_BLOCK_RENDERS} times in a row: its rows keep changing its items`);
+      .toThrow(new Error(`A @for rendered ${MAX_BLOCK_RENDERS} times in a row: its rows keep changing its items`));
   });
 
   it('throws a short message in a build for production', () => {

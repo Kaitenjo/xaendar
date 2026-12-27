@@ -4234,7 +4234,7 @@
           "title": "Items, keys and context",
           "example1": "The context of each row",
           "p1": "Inside the block, the item and <code>$index</code>, <code>$first</code>, <code>$last</code>, <code>$even</code>, <code>$odd</code> and <code>$count</code>, the number of the items, are values, read without parentheses, as in <code>task.title</code>. When its row is reused for a new object with the same key, the item becomes the new object, and when rows are added or removed before it, the variables of the position change, as the stripes show: the row is not rendered again, only the nodes reading them are updated. An event handler reads them when the event fires, so it always gets the current item: passed to a method, <code>task</code> is the item itself. <code>position = $index</code> gives one of the variables of the position another name, which is the way to reach the index of an outer loop from an inner one.",
-          "p2": "The key is an expression of the item, which <code>track</code> reads as the block does: a property, as in <code>track task.id</code>, or the item itself with <code>track task</code>. Without <code>track</code> the item itself is the key."
+          "p2": "The key is an expression of the item, which <code>track</code> reads as the block does: a property, as in <code>track task.id</code>, or the item itself with <code>track task</code>. Without <code>track</code> the item itself is the key: objects built at each read, by a method or by <code>Object.entries(…)</code>, are then other keys at every update, whose rows are all created again. Track a key of theirs, as in <code>track entry[0]</code>."
         },
         "repeatingANumberOf": {
           "title": "Repeating a number of times",
@@ -7416,7 +7416,7 @@
     },
     "Error: A @for rendered 16 times in a row: its rows keep changing its items": {
       "cause": "When rows render, a row writes the signal the items read (adding or replacing an item from a child component or a directive's onInit), and every render changes them again: the @for renders again after each write, and stops after 16 renders.",
-      "fix": "Compute the items in the component, before the @for renders them: a row should not write the list it belongs to."
+      "fix": "Compute the items in the component, before the @for renders them: a row should not write the list it belongs to. Without track, an item written again as another object is a new row, rendered again: track a key it keeps, as in track item.id."
     },
     "Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one": {
       "cause": "A branch of the @await changes, while it renders, the params of the resources it waits for, selecting another branch, whose render changes them again.",

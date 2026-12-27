@@ -164,7 +164,7 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 ### `Error: A @for rendered 16 times in a row: its rows keep changing its items`
 
 - **Cause:** When rows render, a row writes the signal the items read (adding or replacing an item from a child component or a directive's onInit), and every render changes them again: the @for renders again after each write, and stops after 16 renders.
-- **Fix:** Compute the items in the component, before the @for renders them: a row should not write the list it belongs to.
+- **Fix:** Compute the items in the component, before the @for renders them: a row should not write the list it belongs to. Without track, an item written again as another object is a new row, rendered again: track a key it keeps, as in track item.id.
 
 ### `Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one`
 
