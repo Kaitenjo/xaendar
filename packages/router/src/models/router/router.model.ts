@@ -1,7 +1,7 @@
 import { inject, type InjectOptions, type Token } from '@xaendar/di';
 import type { ActiveTarget, RouteTarget } from '../../types/route-path.type';
 import { rescue } from '../../utils/maybe-async/maybe-async.utils';
-import { DOT_SEGMENT, encodePath, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
+import { DOT_SEGMENT, encodePath, fromRoot, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
 import { activeElement, autofocus, focusOn } from '../../utils/focus/focus.utils';
 import { relativeHref } from '../../utils/relative-href/relative-href.utils';
@@ -764,7 +764,8 @@ function trimSlashes(path: string): string {
  */
 export class Router {
   /**
-   * The URL shown, from the root of the application: path, query and fragment (`/users/42?tab=posts#bio`).
+   * The URL shown, from the root of the application: path, query and fragment (`/users/42?tab=posts#bio`), with one
+   * `/` in front whatever the address bar shows: never another site for a link.
    */
   public readonly url: Getter<string>;
   /**
@@ -1044,7 +1045,7 @@ export class Router {
     const state = this._state;
     const url = new Signal.Computed(() => {
       const { pathname, search, hash } = new URL(state.get().href);
-      return `/${pathname.slice(this._base.length)}${search}${hash}`;
+      return `${fromRoot(pathname.slice(this._base.length))}${search}${hash}`;
     });
     const path = new Signal.Computed(() => state.get().path);
     const search = new Signal.Computed(() => state.get().search);
@@ -1549,7 +1550,7 @@ export class Router {
     const { pathname } = url;
     if (pathname.startsWith(this._base)) {
       // as every browser writes it: Node leaves `^` and `|` as they are
-      return `/${encodePath(pathname.slice(this._base.length))}`;
+      return fromRoot(pathname.slice(this._base.length));
     }
 
     // the base without its last slash, `/app` for `/app/`

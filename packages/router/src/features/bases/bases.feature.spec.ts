@@ -206,6 +206,14 @@ describe('withBases()', () => {
     expect(shown(app)).toEqual(['/users/1', '/', '/', 'en']);
   });
 
+  it('gives a path of the site for an URL with two slashes after its base', async () => {
+    const paths: string[] = [];
+    const routes: Route[] = [{ path: '**', component: AboutPage, canActivate: [({ path }) => paths.push(path) > 0] }];
+    using app = await startRouter(routes, { url: '/', features: [withGuards(), withBases({ en: '/', it: '/it/' }, enter)] });
+    await follow(app, '/it//evil.com/x');
+    expect([app.router.path(), app.router.url(), paths.at(-1)]).toEqual(['/evil.com/x', '/evil.com/x', '/evil.com/x']);
+  });
+
   it('runs again the bindings reading an href, and nothing else, when the base changes', async () => {
     using app = await start();
     const runs = vi.fn();

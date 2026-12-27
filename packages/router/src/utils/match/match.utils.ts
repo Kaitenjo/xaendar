@@ -37,6 +37,19 @@ export function encodePath(path: string): string {
 }
 
 /**
+ * Writes the path of a page from the root of the application, with one `/` in front whatever the URL holds after the
+ * base: a page opened at `https://app.com//evil.com/x`, which a route of any path matches, has the path
+ * `/evil.com/x`. Kept, the slashes would make `router.url()`, or the URL a guard is given, another site for the `href`
+ * or the `location.assign` it is written into. The routes ignore the empty segments anyway.
+ *
+ * @param rest - The path of the URL after the base.
+ * @returns The path.
+ */
+export function fromRoot(rest: string): string {
+  return `/${encodePath(rest.replace(/^\/+/, ''))}`;
+}
+
+/**
  * A match ending on a redirect: the `redirectTo` of a route, its parameters put in, or what a `canMatch` guard answered.
  */
 export class Redirection {

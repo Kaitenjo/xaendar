@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compileRoutes } from '../../models/route-record/route-record.model';
 import type { RouteMatch } from '../../types/route-match.type';
 import type { Route } from '../../types/route.type';
-import { encodePath, matchGuarded, matchRoutes, NO_MATCH, Redirection } from './match.utils';
+import { encodePath, fromRoot, matchGuarded, matchRoutes, NO_MATCH, Redirection } from './match.utils';
 
 class Page extends EventTarget {}
 
@@ -162,5 +162,11 @@ describe('matchGuarded', () => {
     expect(matchGuarded(records, '/blog')).toEqual(new Redirection('news/', true));
     expect(matchGuarded(records, '/gone/a')).toEqual(new Redirection('/**bold**/x', true));
     expect(matchGuarded(records, '/plain')).toEqual(new Redirection('/', true));
+  });
+});
+
+describe('fromRoot', () => {
+  it('gives one slash in front, encoding the path as a browser does', () => {
+    expect(['', 'users/42', '/evil.example/x', '//evil.example//x/', 'a^b'].map(fromRoot)).toEqual(['/', '/users/42', '/evil.example/x', '/evil.example//x/', '/a%5Eb']);
   });
 });

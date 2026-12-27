@@ -151,6 +151,10 @@ describe('Router', () => {
         for (const [href, expected] of [[router.href('?', { query: { page: 2 }, queryHandling: 'merge' }), '?page=2'], [router.href('#top'), '?page=1#top']]) {
           expect(new URL(href, ORIGIN).href).toBe(`${ORIGIN}//evil.example/products${expected}`);
         }
+
+        // what an application writes into a link, or gives to `location.assign`
+        expect(router.url()).toBe('/evil.example/products?page=1');
+        expect(router.path()).toBe('/evil.example/products');
       } finally {
         happyDOM.setURL(`${ORIGIN}/`);
       }

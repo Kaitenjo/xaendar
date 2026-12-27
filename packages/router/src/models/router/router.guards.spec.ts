@@ -943,6 +943,13 @@ describe('Router guards', () => {
     });
   });
 
+  it('gives the guards a path of the site for a page opened with // after the base', async () => {
+    const seen = new Array<string>();
+    const guard: CanActivate = ({ url, path }) => (seen.push(url, path), true);
+    await start([{ path: 'login', component: HomePage }, { path: '**', component: UserPage, canActivate: [guard] }], '///evil.example/x?a=1#b');
+    expect(seen).toEqual(['/evil.example/x?a=1#b', '/evil.example/x']);
+  });
+
   describe('back/forward cache', () => {
     const cached = (type: 'pagehide' | 'pageshow', persisted = true) => dispatchEvent(Object.assign(new Event(type), { persisted }));
     const routes: Route[] = [
