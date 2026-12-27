@@ -159,7 +159,7 @@ declare module '@xaendar/router' {
     generatePage('users-page', {});
 
     expect(readFileSync(table, 'utf8')).toBe(appRoutesTs(['{ path: \'users\', load: async () => (await import(\'./pages/users-page/users-page.xd.component\')).UsersPageComponent }']));
-    expect(log).toContain('npm i @xaendar/router @xaendar/di');
+    expect(log).toContain('xd add router');
     expect(log).toContain('defineRouterOutlet()');
   });
 

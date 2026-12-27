@@ -1,6 +1,6 @@
 # `@xaendar/http`
 
-HTTP for Xaendar: `httpResource`, a `resource()` fetching a request, and `HttpClient`, with interceptors given through `@xaendar/di`. A browser package, peer of `@xaendar/di` and `@xaendar/reactivity`: it needs no Xaendar component. `npm install @xaendar/http`.
+HTTP for Xaendar: `httpResource`, a `resource()` fetching a request, and `HttpClient`, with interceptors given through `@xaendar/di`. A browser package, peer of `@xaendar/di` and `@xaendar/reactivity`: it needs no Xaendar component. `xd add http`.
 
 ### httpResource (function)
 

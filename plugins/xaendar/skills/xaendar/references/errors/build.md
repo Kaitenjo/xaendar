@@ -319,10 +319,10 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A component of the project declares a selector that a compiled library it depends on defines, also one the library uses without exporting it. With xd build of a library, the compiled libraries are the ones its package.json depends on and the builds of the libraries of the workspace it depends on. A directive gets the same message, ending with Directive selectors must be unique.
 - **Fix:** Rename the selector, ideally with a prefix of the project.
 
-### `The i18n option of the plugin needs the package @xaendar/i18n, whose compiler extension writes the translations: add it to the dependencies of the project, npm install @xaendar/i18n`
+### `The i18n option of the plugin needs the package @xaendar/i18n, whose compiler extension writes the translations: add it to the project with the version of the other packages of Xaendar, xd add i18n`
 
 - **Cause:** The `i18n` option of `xaendarPlugin()` (`{ locale, catalog, missing }`) in a project that does not load the compiler extension of `@xaendar/i18n` (it is not in the dependencies of its `package.json`). The same check on the options of another extension reads `The options of the compiler extension "@acme/ext" are given and the project loads none of that name: add its package to the dependencies of the project, or list it in compilerExtensions of xaendar.json`.
-- **Fix:** Install `@xaendar/i18n` (or the package of the extension), or remove the option.
+- **Fix:** Add `@xaendar/i18n` with `xd add i18n` (or install the package of the extension), or remove the option.
 
 ### `Error: Extension "@acme/shout" gives a module transform that is not a function: write transformModule(module, context) { return undefined; }`
 
@@ -369,10 +369,10 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A module imports virtual:xaendar-i18n in a project without the i18n section, or whose mode is build: a build in one language has no catalogs to load.
 - **Fix:** Set "mode": "runtime" in the section, or remove the import and startI18n(). A project driving Vite itself gives mode: 'runtime' in the i18n option of xaendarPlugin().
 
-### `` The package @xaendar/i18n of the project, <file>, compiles no catalog, which the mode "runtime" of the i18n section of xaendar.json needs: install its latest version, `npm install @xaendar/i18n` ``
+### `` The package @xaendar/i18n of the project, <file>, compiles no catalog, which the mode "runtime" of the i18n section of xaendar.json needs: update it with the other packages of Xaendar, `npx @xaendar/cli@latest update` ``
 
 - **Cause:** The version of @xaendar/i18n installed in the project is older than the runtime mode.
-- **Fix:** Update @xaendar/i18n with the other packages: npm install @xaendar/i18n@latest.
+- **Fix:** Update @xaendar/i18n with the other packages: npx @xaendar/cli@latest update.
 
 ### `The base of the project, "./", is relative: each language is served below its own path, give base of vite.config.ts a path (/) or a URL, or set "url": "none" in the i18n section of xaendar.json`
 
@@ -616,7 +616,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** `xd extract-i18n` or `xd import-i18n` in a project whose xaendar.json has no `i18n` section. (`✖  No xaendar.json found: run the command inside a project.` is the same outside of any project.)
 - **Fix:** Add the section with the language of the messages and the catalog of each language to translate into.
 
-### `✖  @xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with "npm install @xaendar/i18n".`
+### `✖  @xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with "xd add i18n".`
 
 - **Cause:** `xd extract-i18n` or `xd import-i18n` in a project that does not depend on `@xaendar/i18n`: the CLI loads the compiler extension of the project (its `@xaendar/i18n/compiler`), it has no copy of its own. `Cannot load @xaendar/i18n, <file>: …` is the module failing to load.
 - **Fix:** Install the package, from the folder of the project (or of the workspace), and run the command again.
@@ -765,6 +765,16 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** A stylesheet of the tokens of a library names a file with a relative `url()`. The package holds the stylesheet alone.
 - **Fix:** Write the content in a `data:` URL, or an absolute URL.
+
+### `✖  No xaendar.json found: run xd add inside a project.`
+
+- **Cause:** xd add outside of any project: no folder from the current one up holds an xaendar.json.
+- **Fix:** Go to the folder of the project and run it again; without one, install the package with npm.
+
+### `✖  xd add does not know "zod": it adds library, pwa and storybook, each with its own command, and the packages common, di, directives, forms, http, i18n, router, router-directives, ssr.`
+
+- **Cause:** xd add with a name it does not know: a package the project has from the start, a package of someone else, or a mistyped one.
+- **Fix:** Write one of the names of the message. The other packages are installed with npm.
 
 ### `✖  No xaendar.json found: run xd add pwa inside a project.`
 

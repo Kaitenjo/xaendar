@@ -93,7 +93,7 @@ export function generatePage(name: string, options: GeneratePageOptions): void {
   if (!existsSync(table)) {
     writeFileSync(table, appRoutesTs([route]), 'utf8');
     console.log(`✔  Route "${routePath}" declared in ${shown}, created with it. To start the router:`);
-    console.log('   npm i @xaendar/router @xaendar/di');
+    console.log('   xd add router');
     console.log('   bootstrap.ts: await provideRoot(provideRouter(routes)), then the root component, then defineRouterOutlet()');
     console.log('   the root template: <xd-router-outlet />, declared in the customElements of xaendar.json');
     return;

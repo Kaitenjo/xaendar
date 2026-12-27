@@ -39,7 +39,7 @@ export async function loadI18nTools(dir: string): Promise<I18nTools> {
   }
 
   if (!entry) {
-    throw new I18nCommandError('@xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with "npm install @xaendar/i18n".');
+    throw new I18nCommandError('@xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with "xd add i18n".');
   }
 
   try {

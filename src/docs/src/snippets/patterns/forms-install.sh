@@ -1,1 +1,1 @@
-npm install @xaendar/forms
+xd add forms

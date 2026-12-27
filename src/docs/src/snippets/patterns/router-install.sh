@@ -1,1 +1,1 @@
-npm install @xaendar/router
+xd add router

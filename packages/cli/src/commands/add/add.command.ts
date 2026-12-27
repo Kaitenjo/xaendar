@@ -7,11 +7,13 @@ import { createFiles } from '../../utils/scaffold/scaffold.utils';
 import { isWorkspace, readProject, readProjectStyle } from '../../utils/xaendar-config/xaendar-config.utils';
 import { buildLibraryStructure } from '../generate/library/library-structure/library-structure';
 import { readCliVersion } from '../new/structure/structure';
+import { addProjectPackages, PROJECT_PACKAGES } from './packages/add-packages';
 import { addPwa } from './pwa/add-pwa';
 import { addStorybook } from './storybook/add-storybook';
 
 /**
- * Creates and returns the `add` command (alias `a`), adding building blocks to a project.
+ * Creates and returns the `add` command (alias `a`), adding building blocks to a project: a library, what a subcommand sets
+ * up, or packages of Xaendar by their names (`xd add router http`, see {@link addProjectPackages}).
  *
  * @returns The configured `add` {@link Command} instance ready to be added to the root program.
  */
@@ -19,6 +21,8 @@ export function addCommand(): Command {
   return new Command('add')
     .alias('a')
     .description('Add Xaendar building blocks to the project')
+    .argument('[packages...]', `Packages to install with the version of the other ones: ${[...PROJECT_PACKAGES.keys()].join(', ')}`)
+    .action((names: string[], _options: object, command: Command) => names.length ? addProjectPackages(names) : command.help({ error: true }))
     .addCommand(
       new Command('library')
         .alias('l')

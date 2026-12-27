@@ -1,1 +1,1 @@
-npm install @xaendar/directives
+xd add directives

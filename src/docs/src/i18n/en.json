@@ -2627,7 +2627,7 @@
         "httpResource": {
           "title": "Fetching over HTTP",
           "example1": "A user fetched with httpResource",
-          "p1": "<a href=\"/en/reference/api/http/httpResource\"><code>httpResource()</code></a> of <code>@xaendar/http</code> (<code>npm install @xaendar/http</code>) is a <code>resource()</code> whose params are a request: a URL, or <code>{ url, method, params, headers, body }</code>, sent again when the signals it reads give another one, the previous request aborted. The value is the JSON of the response; a status out of 200-299 is an <a href=\"/en/reference/api/http/HttpError\"><code>HttpError</code></a>, in <code>error()</code>, holding its <code>status</code> and the response. <code>undefined</code> sends nothing: the example fetches a JSON file of the site once a user is picked, user 4 having none. Write a text in the path of a URL through <code>encodeURIComponent()</code>, or give it in <code>params</code>, which encodes it: a parameter of a route comes from whoever wrote the link, already decoded, and an <code>id</code> of <code>../admin</code> would send the request to another address of the API, with the cookies of the user.",
+          "p1": "<a href=\"/en/reference/api/http/httpResource\"><code>httpResource()</code></a> of <code>@xaendar/http</code> (<code>xd add http</code>) is a <code>resource()</code> whose params are a request: a URL, or <code>{ url, method, params, headers, body }</code>, sent again when the signals it reads give another one, the previous request aborted. The value is the JSON of the response; a status out of 200-299 is an <a href=\"/en/reference/api/http/HttpError\"><code>HttpError</code></a>, in <code>error()</code>, holding its <code>status</code> and the response. <code>undefined</code> sends nothing: the example fetches a JSON file of the site once a user is picked, user 4 having none. Write a text in the path of a URL through <code>encodeURIComponent()</code>, or give it in <code>params</code>, which encodes it: a parameter of a route comes from whoever wrote the link, already decoded, and an <code>id</code> of <code>../admin</code> would send the request to another address of the API, with the cookies of the user.",
           "p2": "The requests go through the <a href=\"/en/reference/api/http/HttpClient\"><code>HttpClient</code></a> of the document, which needs no provider and is also injected by services, in a field initializer (<code>private readonly _http = inject(HttpClient)</code>, then <code>this._http.json(…)</code> in their methods). <code>provideHttp(withInterceptors([...]))</code> adds functions every request goes through, which inject from the root: a token, a retry, a log.",
           "p3": "On the server, a relative URL is resolved against <code>ssr.origin</code> of <code>xaendar.json</code>, or the origin <code>withServerOrigin()</code> gives (the address the server reaches its API by): never the origin the request names outside the development server, which anyone writes. The cookies of the page are forwarded to the site only (that origin and <code>ssr.origin</code>, and to the ones of <code>withForwardedCookies()</code>, with <code>credentials: 'include'</code>, as the browser sends them), and so is its <code>Accept-Language</code>, for an API answering in the language of the visitor; the cookies the API sets reach the browser with the page; the requests are aborted with the page, and the value of a <code>GET</code> is written into the page, the browser starting from it: no <code>key</code> to give. The page then holds the whole answer, the one to the cookies of the user too, the fields the template does not show included: <code>transfer: false</code> keeps it out. In a page whose <code>Cache-Control</code> lets a cache give it to others, neither the cookies nor the language are forwarded: the page shows everyone what a guest gets, and the browser loads again what they would have changed. Give <code>credentials: 'omit'</code> to a request whose answer is the same for everyone."
         },
@@ -2831,7 +2831,7 @@
         },
         "settingUp": {
           "title": "Setting up",
-          "p1": "Install the package next to <code>@xaendar/di</code>, which it depends on:",
+          "p1": "<code>xd add</code> installs the package and <code>@xaendar/di</code>, which it depends on, at the version of the other packages of the project:",
           "p2": "Write the routes, in the order they are tried:",
           "p3": "Give them to the root with <code>provideRouter</code>, spread into <code>provideRoot</code> after <code>loadSignals()</code>: its initializer starts the router, and <code>provideRoot</code> waits until the routes of the current URL are loaded, lazy ones included, so the first render shows the right page. Then define the outlet with <code>defineRouterOutlet()</code>: the module defines nothing by itself.",
           "p4": "The outlet is not a Xaendar component, so declare it in the <code>customElements</code> of <code>xaendar.json</code> to use it in a template; the shell holds the outermost one."
@@ -5747,6 +5747,11 @@
           "p3": "The command changes no code: the breaking changes of each release are in the <a href=\"/en/reference/changelog\">Changelog</a>, and <code>xd build</code> reports what a template or a component has to change. Only the last release receives fixes, security ones included: a fix comes out in the next version, never for an older one.",
           "p4": "Dependabot and Renovate update the packages one at a time by default, which would leave the <code>@xaendar/*</code> ones at different versions: group them, so that one pull request updates them all. Dependabot may still open one for a single package to fix a vulnerability: close it and run <code>npx @xaendar/cli@latest update</code>."
         },
+        "xdAdd": {
+          "title": "xd add",
+          "p1": "The command installs packages of Xaendar in the project, by their names with or without <code>@xaendar/</code>, and with them the ones their use imports: <code>router</code> brings <code>@xaendar/di</code> too. The names are <code>common</code>, <code>di</code>, <code>directives</code>, <code>forms</code>, <code>http</code>, <code>i18n</code>, <code>router</code>, <code>router-directives</code> and <code>ssr</code>.",
+          "p2": "It writes exactly the version of the other packages of the project, since they work only with each other's same version, and pins those packages to it too: with a range such as <code>^1.6.0</code>, <code>npm update</code> would move them without the ones added. <code>xd update</code> then updates them all together. <code>npm install @xaendar/router</code> takes the last one published instead, and fails with <code>ERESOLVE</code> as soon as the project is a release behind: without the CLI, name the version (<code>npm install @xaendar/router@1.6.0</code>), or run <code>xd update</code> first."
+        },
         "xdAddLibrary": {
           "title": "xd add library",
           "p1": "The command adds a library of components to the project, in <code>libraries/&lt;folder&gt;</code>: its <code>package.json</code>, its entry <code>src/public-api.ts</code>, an example component, its entry in the <code>libs</code> of <code>xaendar.json</code> and the <code>paths</code> of <code>tsconfig.json</code>, so that the templates and the code of the project import it from its sources by the name of its package, <code>@acme/ui</code>. With <code>--ssr</code> the library is compiled for the server too. <code>xd test</code> runs its specs with the ones of the project.",
@@ -5808,7 +5813,9 @@
           "td23": "<code>xd add storybook</code>",
           "td24": "Adds Storybook, a catalogue of the components in their states.",
           "td25": "<code>xd add library &lt;name&gt;</code>, <code>xd a l</code>",
-          "td26": "Adds a library of components to the project, which <code>xd build</code> builds into a package."
+          "td26": "Adds a library of components to the project, which <code>xd build</code> builds into a package.",
+          "td27": "<code>xd add &lt;packages...&gt;</code>, <code>xd a</code>",
+          "td28": "Installs packages of Xaendar with the version of the ones the project has."
         },
         "xdPage": {
           "title": "xd generate page",
@@ -7924,9 +7931,9 @@
       "cause": "With @xaendar/i18n installed. The catalog of the i18n option has no translation for a message of the code: a warning by default, an error with missing: 'error'; the text of the code stays. An invalid translation of a message of the code is always an error.",
       "fix": "Add the translation to the catalog, with the same placeholders ({name}) as the message, or choose another missing."
     },
-    "The i18n option of the plugin needs the package @xaendar/i18n, whose compiler extension writes the translations: add it to the dependencies of the project, npm install @xaendar/i18n": {
+    "The i18n option of the plugin needs the package @xaendar/i18n, whose compiler extension writes the translations: add it to the project with the version of the other packages of Xaendar, xd add i18n": {
       "cause": "The i18n option of xaendarPlugin() ({ locale, catalog, missing }) in a project that does not load the compiler extension of @xaendar/i18n: it is not in the dependencies of its package.json.",
-      "fix": "Install @xaendar/i18n, or remove the option."
+      "fix": "Add @xaendar/i18n with xd add i18n, or remove the option."
     },
     "The i18n option of the plugin has the locale \"x y\", which is not a language tag (a BCP 47 tag, such as \"it\" or \"pt-BR\")": {
       "cause": "The i18n option of xaendarPlugin() with a locale that is not a BCP 47 tag, in a project driving Vite directly (xd build passes the canonical tag of xaendar.json).",
@@ -7940,7 +7947,7 @@
       "cause": "xd extract-i18n or xd import-i18n in a project whose xaendar.json has no i18n section.",
       "fix": "Add the section with the language of the messages and the catalog of each language to translate into."
     },
-    "✖  @xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with \"npm install @xaendar/i18n\".": {
+    "✖  @xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with \"xd add i18n\".": {
       "cause": "xd extract-i18n or xd import-i18n in a project that does not depend on @xaendar/i18n: the CLI loads the compiler extension of the project, it has no copy of its own.",
       "fix": "Install the package, from the folder of the project (or of the workspace), and run the command again."
     },
@@ -8004,9 +8011,9 @@
       "cause": "A module imports virtual:xaendar-i18n in a project without the i18n section, or whose mode is build: a build in one language has no catalogs to load.",
       "fix": "Set \"mode\": \"runtime\" in the section, or remove the import and startI18n(). A project driving Vite itself gives mode: 'runtime' in the i18n option of xaendarPlugin()."
     },
-    "The package @xaendar/i18n of the project, <file>, compiles no catalog, which the mode \"runtime\" of the i18n section of xaendar.json needs: install its latest version, `npm install @xaendar/i18n`": {
+    "The package @xaendar/i18n of the project, <file>, compiles no catalog, which the mode \"runtime\" of the i18n section of xaendar.json needs: update it with the other packages of Xaendar, `npx @xaendar/cli@latest update`": {
       "cause": "The version of @xaendar/i18n installed in the project is older than the runtime mode.",
-      "fix": "Update @xaendar/i18n with the other packages: npm install @xaendar/i18n@latest."
+      "fix": "Update @xaendar/i18n with the other packages: npx @xaendar/cli@latest update."
     },
     "The base of the project, \"./\", is relative: each language is served below its own path, give base of vite.config.ts a path (/) or a URL, or set \"url\": \"none\" in the i18n section of xaendar.json": {
       "cause": "With mode: 'runtime' and url: 'prefix', in a project whose vite.config.ts uses xaendarPlugin() directly (xd build says the same in its own words): the paths of the languages, /en/ and /it/, need a base that is a path.",
@@ -8143,6 +8150,14 @@
     "The tokens of the library @acme/ui read ./a.woff2, a file its package does not hold: write its content in a data: URL, or an absolute URL.": {
       "cause": "A stylesheet of the tokens of a library names a file with a relative <code>url()</code>. The package holds the stylesheet alone.",
       "fix": "Write the content in a <code>data:</code> URL, or an absolute URL."
+    },
+    "✖  No xaendar.json found: run xd add inside a project.": {
+      "cause": "xd add outside of any project: no folder from the current one up holds an xaendar.json.",
+      "fix": "Go to the folder of the project and run it again; without one, install the package with npm."
+    },
+    "✖  xd add does not know \"zod\": it adds library, pwa and storybook, each with its own command, and the packages common, di, directives, forms, http, i18n, router, router-directives, ssr.": {
+      "cause": "xd add with a name it does not know: a package the project has from the start, a package of someone else, or a mistyped one.",
+      "fix": "Write one of the names of the message. The other packages are installed with npm."
     },
     "✖  No xaendar.json found: run xd add pwa inside a project.": {
       "cause": "xd add pwa outside of any project: no folder from the current one up holds an xaendar.json.",

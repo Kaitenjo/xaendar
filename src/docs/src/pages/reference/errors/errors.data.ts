@@ -1715,7 +1715,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
-    message: 'The i18n option of the plugin needs the package @xaendar/i18n, whose compiler extension writes the translations: add it to the dependencies of the project, npm install @xaendar/i18n',
+    message: 'The i18n option of the plugin needs the package @xaendar/i18n, whose compiler extension writes the translations: add it to the project with the version of the other packages of Xaendar, xd add i18n',
     page: 'tools/internationalization'
   },
   {
@@ -1735,7 +1735,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
-    message: '✖  @xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with "npm install @xaendar/i18n".',
+    message: '✖  @xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with "xd add i18n".',
     page: 'tools/internationalization'
   },
   {
@@ -1815,7 +1815,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
-    message: 'The package @xaendar/i18n of the project, <file>, compiles no catalog, which the mode "runtime" of the i18n section of xaendar.json needs: install its latest version, `npm install @xaendar/i18n`',
+    message: 'The package @xaendar/i18n of the project, <file>, compiles no catalog, which the mode "runtime" of the i18n section of xaendar.json needs: update it with the other packages of Xaendar, `npx @xaendar/cli@latest update`',
     page: 'tools/internationalization'
   },
   {
@@ -1987,6 +1987,16 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'Build',
     message: 'The tokens of the library @acme/ui read ./a.woff2, a file its package does not hold: write its content in a data: URL, or an absolute URL.',
     page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: '✖  No xaendar.json found: run xd add inside a project.',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'Build',
+    message: '✖  xd add does not know "zod": it adds library, pwa and storybook, each with its own command, and the packages common, di, directives, forms, http, i18n, router, router-directives, ssr.',
+    page: 'tools/cli'
   },
   {
     phase: 'Build',

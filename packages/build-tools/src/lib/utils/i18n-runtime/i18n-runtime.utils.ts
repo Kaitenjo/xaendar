@@ -167,7 +167,7 @@ async function loadCatalogCompiler(dir: string): Promise<CatalogCompiler> {
   const entry = findCompilerExtensionEntry(dir, I18N_EXTENSION_NAME);
   const module = entry && await import(/* @vite-ignore */ `${pathToFileURL(entry.file).href}?v=${entry.mtimeMs}`) as Partial<CatalogCompiler>;
   if (!module?.compileCatalog || !module.nameMessages) {
-    throw new XaendarPluginError(`The package ${I18N_EXTENSION_NAME} of the project${entry ? `, ${entry.file},` : ''} compiles no catalog, which the mode "runtime" of the i18n section of xaendar.json needs: install its latest version, \`npm install ${I18N_EXTENSION_NAME}\``);
+    throw new XaendarPluginError(`The package ${I18N_EXTENSION_NAME} of the project${entry ? `, ${entry.file},` : ''} compiles no catalog, which the mode "runtime" of the i18n section of xaendar.json needs: update it with the other packages of Xaendar, \`npx @xaendar/cli@latest update\``);
   }
 
   return { compileCatalog: module.compileCatalog, nameMessages: module.nameMessages };

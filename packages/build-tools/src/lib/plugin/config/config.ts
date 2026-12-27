@@ -124,7 +124,7 @@ function assertExtensionOptions(options: XaendarPluginState['extensionOptions'],
   for (let i = 0; i < names.length; i++) {
     if (!loaded.extensions.some(({ name }) => name === names[i])) {
       throw new XaendarPluginError(names[i] === I18N_EXTENSION_NAME
-        ? `The i18n option of the plugin needs the package ${I18N_EXTENSION_NAME}, whose compiler extension writes the translations: add it to the dependencies of the project, \`npm install ${I18N_EXTENSION_NAME}\``
+        ? `The i18n option of the plugin needs the package ${I18N_EXTENSION_NAME}, whose compiler extension writes the translations: add it to the project with the version of the other packages of Xaendar, \`xd add i18n\``
         : `The options of the compiler extension "${names[i]}" are given and the project loads none of that name: add its package to the dependencies of the project, or list it in compilerExtensions of xaendar.json`);
     }
   }

@@ -1,1 +1,1 @@
-npm install @xaendar/router-directives
+xd add router-directives

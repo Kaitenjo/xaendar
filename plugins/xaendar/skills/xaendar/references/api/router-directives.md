@@ -1,6 +1,6 @@
 # `@xaendar/router-directives`
 
-The directives of `@xaendar/router`, a library of its own (peer of `@xaendar/core`, `@xaendar/di` and `@xaendar/router`: the router never depends on core). `npm install @xaendar/router-directives`.
+The directives of `@xaendar/router`, a library of its own (peer of `@xaendar/core`, `@xaendar/di` and `@xaendar/router`: the router never depends on core). `xd add router-directives`.
 
 
 ### RouterLinkDirective (template directive, `@@routerLink`)

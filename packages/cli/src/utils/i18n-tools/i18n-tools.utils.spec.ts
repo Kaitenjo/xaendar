@@ -51,7 +51,7 @@ describe('loadI18nTools()', () => {
     const error = await loadI18nTools(`${root}/bare`).catch((reason: unknown) => reason);
 
     expect(error).toBeInstanceOf(I18nCommandError);
-    expect((error as Error).message).toBe('@xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with "npm install @xaendar/i18n".');
+    expect((error as Error).message).toBe('@xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with "xd add i18n".');
   });
 
   it('fails when the package declares a module that is not one of its files', async () => {
