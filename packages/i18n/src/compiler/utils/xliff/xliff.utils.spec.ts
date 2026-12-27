@@ -86,7 +86,7 @@ describe('toXliff', () => {
     const xml = toXliff([{ id: 'cart', source: '{n, plural, one {<1>One</1> \\{x\\}} other {{n} items}}', target: '{n, plural, one {Uno} other {{n} C# d\'uso}}' }], OPTIONS);
 
     expect(xml).toContain('<unit id="cart" type="xd:icu">');
-    expect(xml).toContain('<source xml:space="preserve">{n, plural, one {&lt;1&gt;One&lt;/1&gt; \'{\'x\'}\'} other {{n} items}}</source>');
+    expect(xml).toContain('<source xml:space="preserve">{n, plural, one {&lt;e1&gt;One&lt;/e1&gt; \'{\'x\'}\'} other {{n} items}}</source>');
     expect(xml).toContain('<target xml:space="preserve">{n, plural, one {Uno} other {{n} C\'#\' d\'\'uso}}</target>');
   });
 
