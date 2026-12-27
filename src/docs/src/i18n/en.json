@@ -566,6 +566,10 @@
           "callout4": {
             "heading": "The base class needs no file suffix",
             "body": "Only the classes decorated with <code>@WebComponent</code> must be in <code>.xd.component.ts</code> files. A base class without decorator can live in any file, as <code>counter-base.ts</code> does."
+          },
+          "callout5": {
+            "heading": "An exported mixin of a library writes its return type",
+            "body": "A mixin is a function returning a class that extends the one it is given. An application can leave its return type to be inferred. A library cannot, since its build writes the declarations of its modules: write the type of the base class and of the members the mixin adds, <code>Base &amp; Constructor&lt;Counter&gt;</code>. An inferred one fails the build with <code>TS4058</code> and <code>TS4094</code>, which name internal members of <code>@xaendar/core</code>."
           }
         },
         "summary": {
