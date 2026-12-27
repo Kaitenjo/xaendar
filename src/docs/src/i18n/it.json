@@ -6695,12 +6695,12 @@
       "fix": "Scrivi una sola espressione; rileggi il valore dentro il blocco."
     },
     "[Parser] Expected an expression.": {
-      "cause": "Unâ€™espressione che contiene solo spazi o commenti, come in @if () o title=\"{}\", che verrebbe scritta come niente.",
-      "fix": "Scrivi lâ€™espressione; rimuovi il binding o il blocco se non ne ha."
+      "cause": "Un’espressione che contiene solo spazi o commenti, come in @if () o title=\"{}\", che verrebbe scritta come niente.",
+      "fix": "Scrivi l’espressione; rimuovi il binding o il blocco se non ne ha."
     },
     "[Parser] 'row(, item)' misses an expression.": {
-      "cause": "Un argomento mancante in una chiamata, come in @render row(, item) o (click)=\"select(, item)\": il parser lo scarterebbe, passando al suo posto lâ€™argomento seguente.",
-      "fix": "Scrivi ogni argomento, o rimuovi la virgola in piÃ¹."
+      "cause": "Un argomento mancante in una chiamata, come in @render row(, item) o (click)=\"select(, item)\": il parser lo scarterebbe, passando al suo posto l’argomento seguente.",
+      "fix": "Scrivi ogni argomento, o rimuovi la virgola in più."
     },
     "[Parser] 'a ? b' is not a valid expression: ':' expected.": {
       "cause": "Un’espressione che TypeScript legge solo recuperando un errore, come { a ? b }, { a. }, foo(a b), items[] o 08: il browser non potrebbe eseguire il codice scritto da essa. Il messaggio termina con l’errore di TypeScript.",
