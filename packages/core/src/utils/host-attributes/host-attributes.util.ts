@@ -8,7 +8,7 @@ import { resolveHostDirectives } from '../host-directive-hooks/host-directive-ho
 import { SECURITY } from '../security/security.util';
 import { runValue } from '../styling-opinions/styling-opinions.util';
 import { checkHostUrl } from '../url-check/url-check.util';
-import { _attributeValue, writeAttribute } from '../write-attribute/write-attribute.util';
+import { _attributeValue, writeAttribute, writeAttributeText } from '../write-attribute/write-attribute.util';
 
 /**
  * The attributes, other than `class` and `style`, each class writes with its host attributes, computed once per class.
@@ -81,7 +81,7 @@ export function removeHostAttributes(run: HostAttributeRun): void {
     } else {
       const text = _attributeValue(name, runValue(run.values, bindings.length, i));
       if (text !== null && element.getAttribute(name) === text) {
-        element.removeAttribute(name);
+        writeAttributeText(element, name, null);
       }
     }
 

@@ -7,7 +7,7 @@ import type { RenderElementAttribute } from '../../types/render-element-attribut
 import { ensureElementSources, getElementSources, getHostRuns } from '../element-sources/element-sources.util';
 import { entrySize, findEntry, insertEntry, removeEntry } from '../source-rank/source-rank.util';
 import { runValue } from '../styling-opinions/styling-opinions.util';
-import { _attributeValue, setAttributeText, writeAttribute } from '../write-attribute/write-attribute.util';
+import { _attributeValue, writeAttribute, writeAttributeText } from '../write-attribute/write-attribute.util';
 
 /**
  * The values of the template of an element whose attributes are all merged, before it binds any (see
@@ -108,7 +108,7 @@ export function writeSharedAttribute(element: Element, attribute: RenderElementA
  */
 export function removeSharedAttribute(element: Element, attribute: RenderElementAttribute): void {
   const state = attribute.shared ? getAttributeState(element, attribute.name) : undefined;
-  state ? removeAttributeOpinion(element, state, attribute) : element.removeAttribute(attribute.name);
+  state ? removeAttributeOpinion(element, state, attribute) : writeAttributeText(element, attribute.name, null);
 }
 
 /**
@@ -365,15 +365,12 @@ function entryValue(state: AttributeState, index: number, name: string): unknown
  */
 function writeResolved(element: Element, name: string, before: unknown, value: unknown): void {
   if (value === undefined) {
-    if (before !== undefined && _attributeValue(name, before) !== null && element.hasAttribute(name)) {
-      element.removeAttribute(name);
+    if (before !== undefined && _attributeValue(name, before) !== null) {
+      writeAttributeText(element, name, null);
     }
 
     return;
   }
 
-  const text = _attributeValue(name, value);
-  if (element.getAttribute(name) !== text) {
-    text === null ? element.removeAttribute(name) : setAttributeText(element, name, text);
-  }
+  writeAttribute(element, name, value);
 }

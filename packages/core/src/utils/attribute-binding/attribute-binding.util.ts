@@ -13,7 +13,7 @@ import { ensureAttributeState, mergeAllAttributes, removeSharedAttribute, writeS
 import { _hostAttributeNames } from '../host-attributes/host-attributes.util';
 import { _findDirective, _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { isUndefinedCustomElement } from '../undefined-element/undefined-element.util';
-import { writeAttribute } from '../write-attribute/write-attribute.util';
+import { writeAttribute, writeAttributeText } from '../write-attribute/write-attribute.util';
 
 /**
  * The functions writing and removing the attributes of the templates once some are merged (see {@link sharedAttributes}).
@@ -94,7 +94,7 @@ export function writeTemplateAttribute(element: Element, attribute: RenderElemen
  * @param attribute - The attribute.
  */
 export function removeTemplateAttribute(element: Element, attribute: RenderElementAttribute): void {
-  sharedAttributes ? sharedAttributes.remove(element, attribute) : element.removeAttribute(attribute.name);
+  sharedAttributes ? sharedAttributes.remove(element, attribute) : writeAttributeText(element, attribute.name, null);
 }
 
 /**

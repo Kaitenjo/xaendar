@@ -47,9 +47,28 @@ export function _attributeValue(name: string, value: unknown): string | null {
  * @param value - The value of the binding.
  */
 export function writeAttribute(element: Element, name: string, value: unknown): void {
-  const text = _attributeValue(name, value);
-  if (element.getAttribute(name) !== text) {
-    text === null ? element.removeAttribute(name) : setAttributeText(element, name, text);
+  writeAttributeText(element, name, _attributeValue(name, value));
+}
+
+/**
+ * Writes the text of an attribute, or removes the attribute, only when the element does not hold it already.
+ *
+ * `muted` of a `<video>` or of an `<audio>` mutes and unmutes the element too, through its property: the browser reads the
+ * attribute only on an element its HTML parser creates, so that a video created here would play its sound, or, with
+ * `autoplay`, not start at all.
+ *
+ * @param element - The element.
+ * @param name - The name of the attribute, as the template writes it.
+ * @param text - The text, `null` to remove the attribute.
+ */
+export function writeAttributeText(element: Element, name: string, text: string | null): void {
+  if (element.getAttribute(name) === text) {
+    return;
+  }
+
+  text === null ? element.removeAttribute(name) : setAttributeText(element, name, text);
+  if (name === 'muted' && (element.localName === 'video' || element.localName === 'audio')) {
+    (element as HTMLMediaElement).muted = text !== null;
   }
 }
 
@@ -64,7 +83,7 @@ export function writeAttribute(element: Element, name: string, value: unknown): 
  * @param name - The name of the attribute, as the template writes it.
  * @param text - The text.
  */
-export function setAttributeText(element: Element, name: string, text: string): void {
+function setAttributeText(element: Element, name: string, text: string): void {
   const namespace = element.namespaceURI === SVG_NS || element.namespaceURI === MATHML_NS ? attributeNamespace(name) : null;
   namespace ? element.setAttributeNS(namespace, name, text) : element.setAttribute(name, text);
 }
