@@ -149,6 +149,34 @@ describe('Router scroll and announcements', () => {
     expect(scrollIntoView.mock.contexts).toEqual([odd]);
   });
 
+  it('leaves the focus where it is while the page stays, to the browser otherwise', async () => {
+    const router = await start('/users/1');
+    const reset = (): unknown => navigation.intercepted!.focusReset;
+
+    await router.navigate('?tab=posts');
+    expect(reset()).toBe('manual');
+    await navigation.traverse(0);
+    expect(reset()).toBe('manual');
+    // the reader goes on from the element of a fragment, not from the field that keeps it in the URL
+    await router.navigate('#bio');
+    expect(reset()).toBeUndefined();
+    await router.navigate('?q=a#bio');
+    expect(reset()).toBe('manual');
+    // the elements are created again
+    await router.navigate('/users/1?q=a#bio', { force: true });
+    expect(reset()).toBeUndefined();
+    await navigation.reload().finished;
+    expect(reset()).toBeUndefined();
+    await router.navigate('/users/2');
+    expect(reset()).toBeUndefined();
+
+    flaky = true;
+    await router.navigate('/flaky');
+    await router.navigate('/flaky?again');
+    expect(reset()).toBeUndefined();
+    flaky = false;
+  });
+
   it('restores the scroll of the browser on a move in the history and a reload, whatever the fragment', async () => {
     const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
     deepTarget('bio');

@@ -63,12 +63,12 @@ describe('withFocus()', () => {
     expect(heading.getAttribute('tabindex')).toBe('-1');
   });
 
-  it('leaves the focus to the browser for the query, a fragment, the history and a reload', async () => {
+  it('leaves the focus where it is for the query, to the browser for a fragment, the history and a reload', async () => {
     using app = await startRouter(ROUTES, { url: '/users/1', features: [withPreloads(), withFocus()] });
     const { navigation } = app;
 
     await app.navigate('/users/1?tab=posts');
-    expect(navigation.intercepted!.focusReset).toBeUndefined();
+    expect(navigation.intercepted!.focusReset).toBe('manual');
     await app.navigate('/users/2#bio');
     expect(navigation.intercepted!.focusReset).toBeUndefined();
     await app.back();

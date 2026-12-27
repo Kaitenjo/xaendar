@@ -12,8 +12,8 @@ function focusing(Base: typeof Router): typeof Router {
     /**
      * Intercepts a navigation to another page as the router does, keeping the focus for itself: once the page is
      * shown, the element the options name takes it. A move in the history and a reload, whose focus the browser
-     * handles, an URL with a fragment, where the reader goes on from its element, and a change of the query or of the
-     * fragment of the page shown are left as they are.
+     * handles, an URL with a fragment, where the reader goes on from its element, and a change of the query of the page
+     * shown, whose focus stays, are left as they are.
      *
      * @param event - The event of the navigation.
      * @param url - Its destination.
@@ -110,10 +110,11 @@ function focusOn(target: Element | null | undefined): void {
  * default the browser gives it to the `body`, or to the first element with `autofocus`.
  *
  * The element takes the focus once the outlets show the page, without scrolling, and gets `tabindex="-1"` when it
- * could not take it. Only for a navigation to another page (a link, `navigate`): a move in the history, a reload, an
- * URL with a fragment and a change of the query alone are left to the browser. A page without the element gives the
- * focus to its first element with `autofocus`, else back to the document, as the browser does: it never stays on the
- * link followed. A selector or a function throwing is reported (`reportError`), the page shown.
+ * could not take it. Only for a navigation to another page (a link, `navigate`): a move in the history, a reload and an
+ * URL with a fragment are left to the browser, and a change of the query alone leaves the focus where it is. A page
+ * without the element gives the focus to its first element with `autofocus`, else back to the document, as the browser
+ * does: it never stays on the link followed. A selector or a function throwing is reported (`reportError`), the page
+ * shown.
  *
  * @param target - The element: a selector, looked for in the document and in the open shadow roots of the elements
  *   shown, or a function answering it. The first `h1` by default.

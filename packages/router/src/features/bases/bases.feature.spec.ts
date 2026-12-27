@@ -405,12 +405,14 @@ describe('withBases()', () => {
     expect(load).toHaveBeenCalledOnce();
   });
 
-  it('leaves the focus where it is when only the base changes', async () => {
+  it('leaves the focus where it is when only the base changes, or the query with it', async () => {
     using app = await start('/en/about', ROUTES, withFocus());
     await follow(app, '/it/about');
     expect(app.navigation.intercepted).toMatchObject({ focusReset: 'manual', scroll: 'manual' });
-    await follow(app, '/it/about?x=1');
-    expect(app.navigation.intercepted!.focusReset).toBeUndefined();
+    await follow(app, '/en/about?x=1');
+    expect(app.navigation.intercepted!.focusReset).toBe('manual');
+    await follow(app, '/it/users/1');
+    expect(app.navigation.intercepted!.focusReset).toBe('manual');
   });
 
   it('works without enter, at once', async () => {

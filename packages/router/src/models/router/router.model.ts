@@ -1694,7 +1694,9 @@ export class Router {
     return undefined;
   }
   /**
-   * Intercepts a navigation, scrolling once its page is shown, as `_show` does.
+   * Intercepts a navigation, scrolling once its page is shown, as `_show` does. The browser then resets the focus, as
+   * for a document loaded, unless the page shown stays (its query, its data or its base changes): the field typed in,
+   * whose value the query holds, keeps it.
    *
    * @param event - The event of the navigation.
    * @param url - Its destination.
@@ -1703,7 +1705,26 @@ export class Router {
    * @internal
    */
   protected _intercept(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll = false): void {
-    event.intercept({ scroll: 'manual', handler: () => this._show(event, url, commit, keepScroll) });
+    event.intercept({ scroll: 'manual', focusReset: this._keepsPage(event, url) ? 'manual' : undefined, handler: () => this._show(event, url, commit, keepScroll) });
+  }
+
+  /**
+   * Tells whether a navigation keeps the page shown, with its elements: to its path, not forced, nor to another
+   * fragment, from whose element the reader goes on.
+   *
+   * @param event - The event of the navigation.
+   * @param url - Its destination.
+   * @returns Whether it does: never for an error page, tried again, nor before the first page.
+   * @internal
+   */
+  protected _keepsPage({ info, navigationType }: NavigateEvent, url: URL): boolean {
+    const from = this._state.get();
+    return from !== INITIAL_STATE
+      && !from.failure
+      && this._pathOf(url) === from.path
+      && navigationType !== 'reload'
+      && !((info instanceof Ticket || info instanceof Passed) && info.force)
+      && (!url.hash || url.hash === from.hash);
   }
 
   /**

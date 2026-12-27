@@ -140,23 +140,6 @@ function rebased(Base: typeof Router): typeof Router {
     }
 
     /**
-     * Intercepts a navigation as the router does, the focus staying where it is when only the base changes: the page
-     * is the same, and the control changing its language is in it.
-     *
-     * @param event - The event of the navigation.
-     * @param url - Its destination.
-     * @param commit - Shows its page.
-     * @param keepScroll - Whether it keeps the scroll position of the page.
-     */
-    protected override _intercept(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll = false): void {
-      const { path, failure } = this._state.get();
-      super._intercept(event, url, commit, keepScroll);
-      if (this._following && !failure && this._pathOf(url) === path && this._ownerOf(url)![1] !== this._base) {
-        event.intercept({ scroll: 'manual', focusReset: 'manual' });
-      }
-    }
-
-    /**
      * Moves the application to the base of the page a navigation shows, right before its state.
      */
     protected override _apply(...shown: Parameters<Router['_apply']>): void {
