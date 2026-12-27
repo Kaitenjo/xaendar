@@ -33,6 +33,8 @@ beforeEach(() => {
   projectDir = mkdtempSync(join(tmpdir(), 'xaendar-prerender-'));
   vi.spyOn(process, 'cwd').mockReturnValue(projectDir);
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  // The command ends its process once done
+  vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
   vi.mocked(resolveConfig).mockResolvedValue({ root: join(projectDir, 'src'), build: { outDir: '../dist/client' } } as Awaited<ReturnType<typeof resolveConfig>>);
   mkdirSync(join(projectDir, 'dist', 'client'), { recursive: true });
   mkdirSync(join(projectDir, 'dist', 'server'), { recursive: true });
@@ -211,12 +213,14 @@ describe('prerenderCommand()', () => {
     expect(existsSync(join(projectDir, 'dist', 'server', 'prerendered.json'))).toBe(false);
   });
 
-  it('listens to the end of the process no more once done, or once it fails', async () => {
+  it('ends the process once done, and listens to its end no more, or once it fails', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server' } }));
     const listeners = process.listenerCount('beforeExit');
 
     await prerenderCommand().parseAsync([], { from: 'user' });
     expect(process.listenerCount('beforeExit')).toBe(listeners);
+    // What the application left open would keep the process running
+    expect(process.exit).toHaveBeenCalledExactlyOnceWith(0);
     vi.mocked(buildProject).mockRejectedValue(new Error('build failed'));
     await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('build failed');
     expect(process.listenerCount('beforeExit')).toBe(listeners);
@@ -597,8 +601,12 @@ describe('prerenderCommand()', () => {
 
     it('exits on a redirect a line of _redirects cannot hold, which redirects.json takes as it is', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-      vi.spyOn(process, 'exit').mockImplementation(() => {
-        throw new Error('process.exit called');
+      vi.spyOn(process, 'exit').mockImplementation(code => {
+        if (code) {
+          throw new Error('process.exit called');
+        }
+
+        return undefined as never;
       });
       writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/broken'], redirects: '_redirects' } }));
 
@@ -773,6 +781,7 @@ describe('prerenderCommand() of a project with i18n', () => {
     expect(spawn).toHaveBeenCalledTimes(1);
     expect(existsSync(join(projectDir, 'dist', 'i18n.json'))).toBe(false);
     expect(process.exitCode).toBe(1);
+    expect(process.exit).toHaveBeenCalledExactlyOnceWith(1);
     process.exitCode = undefined;
   });
 

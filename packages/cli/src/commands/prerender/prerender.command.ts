@@ -21,6 +21,8 @@ import { enterProject, readXaendarConfig, resolveSsrPaths, SSR_OUTLET } from '..
  * Creates and returns the `prerender` command (alias `p`), rendering the routes of the project into HTML files (see
  * {@link prerender}).
  *
+ * The command ends its process once done, whatever the application rendered left open.
+ *
  * @returns The configured `prerender` {@link Command} instance ready to be added to the root program.
  */
 export function prerenderCommand(): Command {
@@ -35,6 +37,10 @@ export function prerenderCommand(): Command {
       } finally {
         process.off('beforeExit', exitWaiting);
       }
+
+      // What the entry of the server opened for its requests (the connections of a database, the timer of a cache) would
+      // keep the process running
+      process.exit(process.exitCode ?? 0);
     });
 }
 

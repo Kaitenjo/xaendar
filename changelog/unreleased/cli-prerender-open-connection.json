@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd prerender` ends once every page is written, also when the code of the server leaves a timer or a connection open, such as the pool of a database.",
+  "it": "`xd prerender` termina quando tutte le pagine sono scritte, anche se il codice del server lascia aperti un timer o una connessione, come il pool di un database."
+}
