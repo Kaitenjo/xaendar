@@ -4721,7 +4721,7 @@
         "triggers": {
           "title": "The triggers",
           "p1": "The triggers are the ones of <code>@hydrate</code>, but <code>never</code>, separated by commas. Each one renders the content once, the first time it fires. In the examples whose trigger fires by itself, the button above the block removes it and renders it again, its triggers armed anew.",
-          "p2": "<code>visible</code>, <code>interaction</code> and <code>hover</code> watch the elements of the <code>@placeholder</code>: with them, a <code>@placeholder</code> holding an element is required, unless they name the element to watch. The listeners of the <code>@placeholder</code> handle an interaction first, then the content replaces it.",
+          "p2": "<code>visible</code>, <code>interaction</code> and <code>hover</code> watch the elements of the <code>@placeholder</code>: with them, a <code>@placeholder</code> holding an element is required, unless they name the element to watch. The listeners of the <code>@placeholder</code> handle an interaction first, a click with the <code>change</code> or the <code>submit</code> it causes, then the content replaces it.",
           "load": {
             "title": "<code>load</code>",
             "p1": "<code>load</code> renders the content as soon as the template holding the block is rendered, without blocking it: for a part needed at once, whose code should not delay the page.",
@@ -4744,7 +4744,7 @@
           },
           "interaction": {
             "title": "<code>interaction</code>",
-            "p1": "<code>interaction</code> renders the content at the first click, key or focus on the <code>@placeholder</code>, which the content then replaces:",
+            "p1": "<code>interaction</code> renders the content once the user uses the <code>@placeholder</code>, which the content then replaces: a click, a value entered or a form submitted, or Enter or Space on an element that has the focus. The focus alone is not enough, so going through the page with Tab does not lose it:",
             "example": "Editor rendered at the first interaction with its button"
           },
           "hover": {
@@ -4765,7 +4765,7 @@
         },
         "targets": {
           "title": "The element to watch",
-          "p1": "<code>visible</code>, <code>interaction</code> and <code>hover</code> watch the element an element ref names, written between their parentheses, in place of the <code>@placeholder</code>: an element of the template holding the block, before the block or after it. The element is not part of the block, so it stays once the content is rendered:",
+          "p1": "<code>visible</code>, <code>interaction</code> and <code>hover</code> watch the element an element ref names, written between their parentheses, in place of the <code>@placeholder</code>: an element of the template holding the block, before the block or after it. The element is not part of the block, so it stays once the content is rendered, and <code>interaction</code> fires at the first event on it, a click, a key or the focus:",
           "example1": "Editor rendered at the first click on a button outside of the block",
           "p2": "<code>visible</code> takes the options of its <code>IntersectionObserver</code> too, but <code>root</code>, as an object literal after the element ref, or alone to watch the <code>@placeholder</code>: <code>rootMargin</code> renders the content before the element enters the viewport, <code>threshold</code> once enough of it is visible. Here the chart waits for the frame after the block to be entirely visible:",
           "example2": "Chart rendered once its frame is entirely visible",

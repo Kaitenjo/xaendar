@@ -66,6 +66,11 @@ const roots = new Array<Context>();
 const armed = () => Promise.resolve();
 
 /**
+ * Moves the pointer over an element, if any: its `hover` trigger fires at once.
+ */
+const hover = (element: Element | null) => element?.dispatchEvent(new Event('mouseover', { bubbles: true }));
+
+/**
  * Waits for the triggers to be armed, then for the timers and the promises settled meanwhile.
  */
 const flush = async () => {
@@ -158,11 +163,60 @@ describe('_defer', () => {
       await armed();
       const button = element.querySelector('button')!;
       button.click();
+      expect(clicked).toHaveBeenCalledOnce();
+      await flush();
       button.click();
+      await flush();
 
       expect(clicked).toHaveBeenCalledOnce();
       expect(element.innerHTML).toBe('<b></b><!--defer-->');
       expect(content).toHaveBeenCalledOnce();
+    });
+
+    it('lets the listeners of the @placeholder handle the whole gesture before the content replaces it, neither the focus nor another key being one', async () => {
+      const element = parent();
+      const order = new Array<string>();
+      const events = ['focusin', 'keydown', 'click', 'change'].map(name => ({ name, handler: () => order.push(`${name}: ${element.innerHTML}`) })) as RenderElementEvent[];
+
+      _defer(element, createRoot(), null, { triggers: ['interaction'], content: part('b'), placeholder: part('input', events) });
+      await armed();
+      const input = element.querySelector('input')!;
+      input.dispatchEvent(new Event('focusin', { bubbles: true }));
+      // The input answers the key itself
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+      await flush();
+      expect(element.innerHTML).toBe('<input><!--defer-->');
+      // The browser gives the one of a checkbox after its click, unless it is removed
+      input.dispatchEvent(new Event('click', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await flush();
+
+      expect(order).toEqual(['focusin', 'keydown', 'click', 'change'].map(name => `${name}: <input><!--defer-->`));
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
+    it('fires a prefetch interaction at the focus, which does not render the content', async () => {
+      const element = parent();
+      const load = vi.fn(() => Promise.resolve());
+
+      _defer(element, createRoot(), null, { triggers: ['interaction'], prefetch: ['interaction'], load, content: part('b'), placeholder: part('button') });
+      await armed();
+      element.querySelector('button')!.dispatchEvent(new Event('focusin', { bubbles: true }));
+      await flush();
+
+      expect(load).toHaveBeenCalledOnce();
+      expect(element.innerHTML).toBe('<button></button><!--defer-->');
+    });
+
+    it('fires at any event on the element the interaction names, the focus included', async () => {
+      const element = parent();
+      const button = document.body.appendChild(document.createElement('button'));
+
+      _defer(element, createRoot(), null, { triggers: [{ kind: 'interaction', target: () => button }], content: part('b'), placeholder: part('i') });
+      await armed();
+      button.dispatchEvent(new Event('focusin', { bubbles: true }));
+
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
     });
 
     it('arms the triggers once the code rendering the block is done, firing none before', async () => {
@@ -173,8 +227,10 @@ describe('_defer', () => {
       element.querySelector('button')!.click();
       await armed();
 
+      await flush();
       expect(content).not.toHaveBeenCalled();
       element.querySelector('button')!.click();
+      await flush();
       expect(content).toHaveBeenCalledOnce();
     });
 
@@ -319,12 +375,12 @@ describe('_defer', () => {
         read();
         return part('b')(parentNode, parentContext, anchor, nodeStrategy);
       });
-      _defer(element, createRoot(), null, { triggers: ['interaction'], content, placeholder: part('button') });
+      _defer(element, createRoot(), null, { triggers: ['hover'], content, placeholder: part('button') });
       await armed();
 
       effect(() => {
         runs();
-        element.querySelector('button')?.click();
+        hover(element.querySelector('button'));
       });
       read.set(1);
 
@@ -336,9 +392,9 @@ describe('_defer', () => {
       const element = parent();
       let loaded!: () => void;
 
-      _defer(element, createRoot(), null, { triggers: ['interaction'], load: () => new Promise<void>(resolve => loaded = resolve), content: part('b'), placeholder: part('button'), loading: part('progress') });
+      _defer(element, createRoot(), null, { triggers: ['hover'], load: () => new Promise<void>(resolve => loaded = resolve), content: part('b'), placeholder: part('button'), loading: part('progress') });
       await armed();
-      element.querySelector('button')!.click();
+      hover(element.querySelector('button'));
       expect(element.innerHTML).toBe('<progress></progress><!--defer-->');
       loaded();
       await flush();
@@ -348,11 +404,11 @@ describe('_defer', () => {
 
     it('shows no @loading for modules already loaded, by a prefetch or by the block rendered before', async () => {
       const prefetched = parent();
-      const block = { triggers: ['interaction'], load: () => Promise.resolve(), content: part('b'), placeholder: part('button'), loading: part('progress'), loadingMinimum: 500 } as const;
+      const block = { triggers: ['hover'], load: () => Promise.resolve(), content: part('b'), placeholder: part('button'), loading: part('progress'), loadingMinimum: 500 } as const;
       _defer(prefetched, createRoot(), null, { ...block, prefetch: ['load'] });
       await armed();
       await flush();
-      prefetched.querySelector('button')!.click();
+      hover(prefetched.querySelector('button'));
       expect(prefetched.innerHTML).toBe('<button></button><!--defer-->');
       await flush();
       expect(prefetched.innerHTML).toBe('<b></b><!--defer-->');
@@ -362,12 +418,12 @@ describe('_defer', () => {
       const again = parent();
       _defer(first, createRoot(), null, block);
       await armed();
-      first.querySelector('button')!.click();
+      hover(first.querySelector('button'));
       expect(first.innerHTML).toBe('<progress></progress><!--defer-->');
       _defer(again, createRoot(), null, block);
       await armed();
       await flush();
-      again.querySelector('button')!.click();
+      hover(again.querySelector('button'));
 
       expect(again.innerHTML).toBe('<button></button><!--defer-->');
       await flush();
@@ -378,10 +434,10 @@ describe('_defer', () => {
       let loaded!: () => void;
       const load = vi.fn(() => new Promise<void>(resolve => loaded = resolve));
       const element = parent();
-      _defer(element, createRoot(), null, { triggers: ['interaction'], load, content: part('b'), placeholder: part('button'), loading: throwingPart('progress') });
+      _defer(element, createRoot(), null, { triggers: ['hover'], load, content: part('b'), placeholder: part('button'), loading: throwingPart('progress') });
       await armed();
 
-      expect(() => element.querySelector('button')!.click()).toThrow('<progress> failed');
+      expect(() => hover(element.querySelector('button'))).toThrow('<progress> failed');
       expect(load).toHaveBeenCalledOnce();
       expect(element.innerHTML).toBe('<!--defer-->');
       loaded();
@@ -393,9 +449,9 @@ describe('_defer', () => {
       const element = parent();
       let loaded!: () => void;
 
-      _defer(element, createRoot(), null, { triggers: ['interaction'], load: () => new Promise<void>(resolve => loaded = resolve), content: part('b'), placeholder: part('button') });
+      _defer(element, createRoot(), null, { triggers: ['hover'], load: () => new Promise<void>(resolve => loaded = resolve), content: part('b'), placeholder: part('button') });
       await armed();
-      element.querySelector('button')!.click();
+      hover(element.querySelector('button'));
       expect(element.innerHTML).toBe('<button></button><!--defer-->');
       loaded();
       await flush();
@@ -448,11 +504,11 @@ describe('_defer', () => {
       const content = part('b');
       let loaded!: () => void;
 
-      _defer(element, root, null, { triggers: ['interaction'], load: () => new Promise<void>(resolve => loaded = resolve), content, placeholder: part('button'), loading: part('progress'), last: true });
+      _defer(element, root, null, { triggers: ['hover'], load: () => new Promise<void>(resolve => loaded = resolve), content, placeholder: part('button'), loading: part('progress'), last: true });
       expect(block).toHaveBeenCalledExactlyOnceWith(root, element, null, 'defer', 'xd-d', true, undefined);
       expect(element.innerHTML).toBe('<p></p><button></button>');
       await armed();
-      element.querySelector('button')!.click();
+      hover(element.querySelector('button'));
       expect(element.innerHTML).toBe('<p></p><progress></progress>');
       loaded();
       await flush();
@@ -479,12 +535,12 @@ describe('_defer', () => {
       let failed!: (error: Error) => void;
       _defer(element, root, null, { triggers: ['load'], content });
       _defer(element, root, null, { triggers: [], when: () => ready(), content });
-      _defer(element, root, null, { triggers: ['interaction'], load: () => new Promise<void>(resolve => loaded = resolve), content, placeholder: part('button') });
-      _defer(element, root, null, { triggers: ['interaction'], load: () => new Promise<void>((_resolve, reject) => failed = reject), content, placeholder: part('button') });
+      _defer(element, root, null, { triggers: ['hover'], load: () => new Promise<void>(resolve => loaded = resolve), content, placeholder: part('button') });
+      _defer(element, root, null, { triggers: ['hover'], load: () => new Promise<void>((_resolve, reject) => failed = reject), content, placeholder: part('button') });
       await armed();
       const buttons = document.querySelectorAll('button');
-      buttons[0].click();
-      buttons[1].click();
+      hover(buttons[0]);
+      hover(buttons[1]);
       ready.set(true);
 
       clear(root);
@@ -589,9 +645,9 @@ describe('_defer', () => {
       const pending = Promise.withResolvers<void>();
       const load = vi.fn(() => pending.promise);
 
-      _defer(element, createRoot(), null, { triggers: ['interaction'], prefetch: ['load'], load, content: part('b'), placeholder: part('button'), error: part('s') });
+      _defer(element, createRoot(), null, { triggers: ['hover'], prefetch: ['load'], load, content: part('b'), placeholder: part('button'), error: part('s') });
       await flush();
-      element.querySelector('button')!.click();
+      hover(element.querySelector('button'));
       pending.reject(new Error('offline'));
       await flush();
 
@@ -905,6 +961,7 @@ describe('_defer', () => {
       expect(strategy.element(context, element, 'p')).toBe(element.querySelector('p'));
       await armed();
       button.click();
+      await flush();
 
       expect(clicked).toHaveBeenCalledOnce();
       expect(element.innerHTML).toBe('<b></b><!--/xd-d--><p></p>');
@@ -942,6 +999,7 @@ describe('_defer', () => {
       expect(element.innerHTML).toBe('<p></p><button>Load</button>');
       await armed();
       button.click();
+      await flush();
 
       expect(element.innerHTML).toBe('<p></p><b></b>');
       expect(console.warn).not.toHaveBeenCalled();

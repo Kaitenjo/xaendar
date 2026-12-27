@@ -1,8 +1,8 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
 
 /**
- * A `@defer (interaction)`, whose content is rendered at the first click, key or focus on the button of its
- * `@placeholder`, which it then replaces.
+ * A `@defer (interaction)`, whose content is rendered once the button of its `@placeholder` is clicked, with the mouse
+ * or the keyboard, and then replaces it.
  */
 @WebComponent({
   selector: 'ex-defer-interaction',

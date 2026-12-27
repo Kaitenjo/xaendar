@@ -1,6 +1,7 @@
 import { untracked } from '@xaendar/reactivity';
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { _SSR_MARKERS, COMPONENT, CONTENT, LAYOUT, POSITION } from '../../costants';
+import { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
 import type { _Context } from '../../types/context.type';
 import type { DeferBlock } from '../../types/defer-block.type';
 import type { DeferRun } from '../../types/defer-run.type';
@@ -8,11 +9,12 @@ import type { DeferBlockFixture } from '../../types/defer-testing/defer-block-fi
 import type { DeferBlockState } from '../../types/defer-testing/defer-block-state.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
+import type { TriggerList } from '../../types/triggers/trigger-list.type';
 import type { Trigger } from '../../types/triggers/trigger.type';
 import { addCleanup, blockAnchor, blockParent, clear, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, nodesEnd, removeCleanup, startBlockRender } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { registerDeferBlock, rendersDeferBlocksByHand, testsDeferBlocks } from '../defer-testing/defer-testing.util';
-import { armTriggers, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
+import { armTrigger, toIdle, whenUsed } from '../hydration-triggers/hydration-triggers.util';
 import { reportError } from '../report-error/report-error.util';
 import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
 
@@ -45,7 +47,8 @@ const loadedBlocks = new WeakSet<DeferBlock>();
  * The triggers are armed once the template holding the block is rendered, so that the element refs they name are
  * initialized, the ones of the elements following the block too. `visible`, `interaction` and `hover` watch the element
  * they name, or the elements the `@placeholder` renders where the block is: without any, the block waits for the
- * browser to be idle in their place.
+ * browser to be idle in their place. An `interaction` with the `@placeholder` is over when the content replaces it: its
+ * listeners got the whole of it, and the focus alone, or the press of a button, is none.
  *
  * In a page rendered on the server, the server rendered only the `@placeholder`, which the block adopts, its listeners
  * bound, while the component holding it hydrates: the other parts are created once a trigger fires, which is always
@@ -53,7 +56,7 @@ const loadedBlocks = new WeakSet<DeferBlock>();
  * (see `registerDeferBlock`).
  *
  * N.B. Deliberate, to save memory: a block waiting is one object (see `DeferRun`), registered itself as what its scope
- * disposes, whose triggers are objects too (see `armTriggers`), and it is released once it has nothing left to do: its
+ * disposes, whose triggers are objects too (see `ArmedTriggers`), and it is released once it has nothing left to do: its
  * content, or its `@error`, is shown, so the scope keeps only the scope of that part in the container of the block, as
  * an `@if` does. Where the block renders is kept in its container (see `POSITION`), not in the object. Do not hold a
  * block shown for good with a closure, nor create for every block what only a test reads.
@@ -185,7 +188,7 @@ function disarm(run: DeferRun): void {
 
 /**
  * Arms the triggers of a block, once the template holding it is rendered, so that the element refs they name are
- * initialized, and again when the component holding it resumes (see `DeferRun.resume`). The elements of the `@placeholder` are collected only for the triggers watching them.
+ * initialized, and again when the component holding it resumes (see `DeferRun.resume`).
  *
  * @param run - The block.
  */
@@ -195,16 +198,49 @@ function arm(run: DeferRun): void {
     return;
   }
 
-  const { block, parentContext } = run;
-  const { triggers, prefetch } = block;
-  const watching = triggers.some(watchesElements) || !!prefetch?.some(watchesElements);
-  const elements = watching ? elementsOf(run) : NO_ELEMENTS;
+  const { triggers, prefetch } = run.block;
   if (triggers.length) {
-    run.armed = armTriggers(watching ? watchedTriggers(triggers, elements) : triggers, elements, fire, run, parentContext);
+    run.armed = armList(run, triggers, fire);
   }
 
   if (prefetch?.length) {
-    run.prefetchArmed = armTriggers(watching ? watchedTriggers(prefetch, elements) : prefetch, elements, prefetchModules, run, parentContext);
+    run.prefetchArmed = armList(run, prefetch, prefetchModules);
+  }
+}
+
+/**
+ * Arms a list of triggers of a block. The elements of the `@placeholder` are collected only for the triggers watching
+ * them.
+ *
+ * @param run - The block.
+ * @param triggers - The triggers: the ones rendering its content, or the ones loading its modules.
+ * @param fireList - What the list runs.
+ * @returns The list.
+ */
+function armList(run: DeferRun, triggers: readonly Trigger[], fireList: (run: DeferRun) => void): ArmedTriggers<DeferRun> {
+  const armed = new ArmedTriggers(fireList, run);
+  armOn(run, triggers, triggers.some(watchesElements) ? elementsOf(run) : NO_ELEMENTS, armed);
+  return armed;
+}
+
+/**
+ * Arms triggers of a block on the elements of its `@placeholder`: the ones watching them wait for the browser to be idle
+ * without any. The `interaction` rendering the content, which replaces the elements, waits for the user to be done with
+ * them (see `whenUsed`), the one loading the modules fires at the first event.
+ *
+ * @param run - The block.
+ * @param triggers - The triggers.
+ * @param elements - The elements.
+ * @param armed - The list the triggers are armed for.
+ */
+function armOn(run: DeferRun, triggers: readonly Trigger[], elements: readonly Element[], armed: TriggerList): void {
+  for (let i = 0; i < triggers.length; i++) {
+    const trigger = triggers[i];
+    if (trigger === 'interaction' && elements.length && triggers === run.block.triggers) {
+      armed.add(whenUsed(elements, armed));
+    } else {
+      armTrigger(elements.length ? trigger : toIdle(trigger), elements, armed, run.parentContext);
+    }
   }
 }
 

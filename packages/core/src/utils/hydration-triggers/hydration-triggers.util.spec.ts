@@ -2,12 +2,12 @@
 import { KEY_MODIFIERS } from '@xaendar/internals';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _EVENT_CONTRACT_KEY, _REPLAYED_KEY, WAITS_FOR_HYDRATION } from '../../costants';
-import type { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
+import { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
 import type { _Context } from '../../types/context.type';
 import { _scope, EMPTY_LAYOUT } from '../context/context.util';
 import { _isKey } from '../key-event/key-event.util';
 import { reportError } from '../report-error/report-error.util';
-import { armTriggers, cancelElementHydration, deferElementHydration, keepInert, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers } from './hydration-triggers.util';
+import { armTriggers, cancelElementHydration, deferElementHydration, keepInert, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers, whenUsed } from './hydration-triggers.util';
 
 vi.mock('../report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
@@ -439,6 +439,107 @@ describe('armTriggers', () => {
     element.click();
     vi.runAllTimers();
     expect(fire).toHaveBeenCalledOnce();
+  });
+});
+
+describe('whenUsed', () => {
+  /**
+   * Presses a key on an element, or releases it.
+   */
+  const press = (element: Element, key: string, type = 'keydown') => element.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, composed: true }));
+
+  /**
+   * Waits for one of the elements to be used, in place of a list of triggers.
+   */
+  const use = (element: Element) => {
+    const fire = vi.fn();
+    const list = new ArmedTriggers(fire, undefined);
+    list.add(whenUsed([element], list));
+    return { fire, list };
+  };
+
+  it.each(['click', 'input', 'change', 'submit'])('fires the list once at the %s of an element, in a task of its own, then stops listening', type => {
+    const element = document.createElement('form');
+    const { fire } = use(element);
+
+    element.dispatchEvent(new Event(type));
+    element.dispatchEvent(new Event(type));
+    expect(fire).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    element.dispatchEvent(new Event(type));
+    vi.runAllTimers();
+
+    expect(fire).toHaveBeenCalledOnce();
+  });
+
+  it.each([['Enter', 'keydown', 'keyup'], [' ', 'keyup', 'keydown']])('fires at the key "%s" on an element giving no click for it, at its %s as a button, not at its %s, another key nor the focus', (key, type, other) => {
+    const element = document.createElement('div');
+    const { fire } = use(element);
+
+    element.dispatchEvent(new Event('focusin'));
+    press(element, 'Tab', type);
+    press(element, key, other);
+    vi.runAllTimers();
+    expect(fire).not.toHaveBeenCalled();
+    press(element, key, type);
+    vi.runAllTimers();
+
+    expect(fire).toHaveBeenCalledOnce();
+  });
+
+  it('fires also when the listener of an element stops the event', () => {
+    const element = document.createElement('div');
+    const button = element.appendChild(document.createElement('button'));
+    button.addEventListener('click', event => event.stopPropagation());
+    const { fire } = use(element);
+
+    button.click();
+    vi.runAllTimers();
+
+    expect(fire).toHaveBeenCalledOnce();
+  });
+
+  it('waits for the replay of an event on a component still waiting to hydrate', () => {
+    const element = document.createElement('div');
+    let waits = true;
+    const component = Object.assign(element.appendChild(document.createElement('x-waiting')), { [WAITS_FOR_HYDRATION]: () => waits });
+    const { fire } = use(element);
+
+    component.click();
+    vi.runAllTimers();
+    expect(fire).not.toHaveBeenCalled();
+    waits = false;
+    component.click();
+    vi.runAllTimers();
+
+    expect(fire).toHaveBeenCalledOnce();
+  });
+
+  it('waits for the event a control answers the key with, the one inside a component too', () => {
+    const element = document.createElement('div');
+    const button = element.appendChild(document.createElement('x-button')).attachShadow({ mode: 'open' }).appendChild(document.createElement('button'));
+    const editable = element.appendChild(document.createElement('p'));
+    Object.defineProperty(editable, 'isContentEditable', { value: true });
+    document.body.append(element);
+    const { fire } = use(element);
+
+    press(button, 'Enter');
+    press(editable, ' ', 'keyup');
+    vi.runAllTimers();
+
+    expect(fire).not.toHaveBeenCalled();
+  });
+
+  it('fires nothing once the list is disarmed, between the event and its task too', () => {
+    const element = document.createElement('div');
+    const { fire, list } = use(element);
+
+    element.click();
+    list.disarm();
+    element.click();
+    vi.runAllTimers();
+
+    expect(fire).not.toHaveBeenCalled();
   });
 });
 

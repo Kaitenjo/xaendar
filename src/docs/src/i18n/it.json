@@ -4721,7 +4721,7 @@
         "triggers": {
           "title": "I trigger",
           "p1": "I trigger sono quelli di <code>@hydrate</code>, tranne <code>never</code>, separati da virgole. Ognuno renderizza il contenuto una volta, la prima volta che scatta. Negli esempi il cui trigger scatta da solo, il pulsante sopra il blocco lo rimuove e lo renderizza di nuovo, con i trigger attivati da capo.",
-          "p2": "<code>visible</code>, <code>interaction</code> e <code>hover</code> guardano gli elementi del <code>@placeholder</code>: con loro serve un <code>@placeholder</code> che contenga un elemento, a meno che non indichino l’elemento da guardare. I listener del <code>@placeholder</code> gestiscono prima un’interazione, poi il contenuto lo sostituisce.",
+          "p2": "<code>visible</code>, <code>interaction</code> e <code>hover</code> guardano gli elementi del <code>@placeholder</code>: con loro serve un <code>@placeholder</code> che contenga un elemento, a meno che non indichino l’elemento da guardare. I listener del <code>@placeholder</code> gestiscono prima un’interazione, un click con il <code>change</code> o il <code>submit</code> che provoca, poi il contenuto lo sostituisce.",
           "load": {
             "title": "<code>load</code>",
             "p1": "<code>load</code> renderizza il contenuto appena il template che contiene il blocco è renderizzato, senza bloccarlo: per una parte che serve subito, ma il cui codice non deve ritardare la pagina.",
@@ -4744,7 +4744,7 @@
           },
           "interaction": {
             "title": "<code>interaction</code>",
-            "p1": "<code>interaction</code> renderizza il contenuto al primo click, tasto o focus sul <code>@placeholder</code>, che il contenuto poi sostituisce:",
+            "p1": "<code>interaction</code> renderizza il contenuto quando l’utente usa il <code>@placeholder</code>, che il contenuto poi sostituisce: un click, un valore inserito o un form inviato, oppure Invio o Spazio su un elemento che ha il focus. Il focus da solo non basta, così chi scorre la pagina con Tab non lo perde:",
             "example": "Editor renderizzato alla prima interazione con il suo pulsante"
           },
           "hover": {
@@ -4765,7 +4765,7 @@
         },
         "targets": {
           "title": "L’elemento da guardare",
-          "p1": "<code>visible</code>, <code>interaction</code> e <code>hover</code> guardano l’elemento indicato da un element ref, scritto tra le loro parentesi, al posto del <code>@placeholder</code>: un elemento del template che contiene il blocco, prima del blocco o dopo. L’elemento non fa parte del blocco, quindi resta quando il contenuto è renderizzato:",
+          "p1": "<code>visible</code>, <code>interaction</code> e <code>hover</code> guardano l’elemento indicato da un element ref, scritto tra le loro parentesi, al posto del <code>@placeholder</code>: un elemento del template che contiene il blocco, prima del blocco o dopo. L’elemento non fa parte del blocco, quindi resta quando il contenuto è renderizzato, e <code>interaction</code> scatta al primo evento su di esso, un click, un tasto o il focus:",
           "example1": "Editor renderizzato al primo click su un pulsante fuori dal blocco",
           "p2": "<code>visible</code> accetta anche le opzioni del suo <code>IntersectionObserver</code>, tranne <code>root</code>, come oggetto letterale dopo l’element ref, o da sole per guardare il <code>@placeholder</code>: <code>rootMargin</code> renderizza il contenuto prima che l’elemento entri nel viewport, <code>threshold</code> quando se ne vede abbastanza. Qui il grafico aspetta che la cornice dopo il blocco sia visibile per intero:",
           "example2": "Grafico renderizzato quando la sua cornice è visibile per intero",

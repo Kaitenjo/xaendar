@@ -10,8 +10,10 @@ import type { ScheduledTriggerHandle } from '../../types/triggers/scheduled-trig
 import type { TriggerHandle } from '../../types/triggers/trigger-handle.type';
 import type { TriggerList } from '../../types/triggers/trigger-list.type';
 import type { Trigger } from '../../types/triggers/trigger.type';
+import type { UseTriggerHandle } from '../../types/triggers/use-trigger-handle.type';
 import type { VisibleTriggerHandle } from '../../types/triggers/visible-trigger-handle.type';
 import type { VisibleWatch } from '../../types/triggers/visible-watch.type';
+import { HYDRATION } from '../hydration-flag/hydration-flag.util';
 import { reportError } from '../report-error/report-error.util';
 import { onStreamSwap } from '../stream-parts/stream-parts.util';
 
@@ -20,6 +22,17 @@ import { onStreamSwap } from '../stream-parts/stream-parts.util';
  * of the keyboard.
  */
 const HOVER_EVENTS: readonly string[] = ['mouseover', 'focusin'];
+
+/**
+ * The events using an element of a `@placeholder` (see {@link whenUsed}): the ones ending what the user does with it,
+ * and the keys, for an element giving no `click` for them.
+ */
+const USE_EVENTS: readonly string[] = ['click', 'input', 'change', 'submit', 'keydown', 'keyup'];
+
+/**
+ * The elements that answer the keys themselves, with a `click`, an `input`, a `change` or a `submit`.
+ */
+const KEY_CONTROLS = 'a[href],button,input,select,textarea,summary';
 
 /**
  * The events recorded on the elements of components waiting for the trigger their `@WebComponent` declares, replayed
@@ -96,11 +109,12 @@ const observerWatches = new WeakMap<IntersectionObserver, VisibleWatch>();
  * them fires. `load` fires once the code rendering the page is done, `idle` when the browser is idle (after a timeout
  * where `requestIdleCallback` is missing), at the latest once the time it declares has passed, `timer` once its time has
  * passed, `visible` when one of the elements enters the viewport, observed with the options it declares, `interaction`
- * at the first event on one of them, once the listeners of the element and of the ones it holds have handled it, `hover`
- * when the pointer moves over one of them or the focus enters it, before any listener. A trigger naming the element it
- * watches watches that one in place of the elements. The element a trigger names, and the options of `visible` when
- * an expression computes them, are read now, calling the functions of the module of the template with the component and
- * the context of the scope holding the block.
+ * at the first event on one of them, once the listeners of the element and of the ones it holds have handled it (the one
+ * of a `@defer` watching its own `@placeholder` waits for more, see {@link whenUsed}), `hover` when the pointer moves
+ * over one of them or the focus enters it, before any listener. A trigger naming the element it watches watches that one
+ * in place of the elements. The element a trigger names, and the options of `visible` when an expression computes them,
+ * are read now, calling the functions of the module of the template with the component and the context of the scope
+ * holding the block.
  *
  * N.B. Deliberate, to save memory: `fire` is a function of a module receiving its argument, the block waiting, and the
  * result is the object holding both (see `ArmedTriggers`), instead of closures capturing the block. Do not pass a
@@ -594,6 +608,73 @@ function isOnTargets({ path }: _ContractEvent, targets: readonly EventTarget[]):
 }
 
 /**
+ * Fires a list of triggers once the user uses one of some elements the list is about to remove: the `interaction` of a
+ * `@defer` watching its own `@placeholder`. The focus is no use of an element, nor is a key it answers with a `click`:
+ * the button pressed would be removed before its `click`, and the focus lost by who goes through the page with Tab. The
+ * list fires in a task of its own, once the browser has given every event of the same gesture to the listeners of the
+ * elements: the `change` of a checkbox and the `submit` of a form follow the `click`, and never come to an element
+ * removed. It listens in the capture phase, so that a listener stopping the event does not keep the content from coming.
+ *
+ * @param targets - The elements.
+ * @param list - The list.
+ * @returns What removes the listeners.
+ */
+export function whenUsed(targets: readonly Element[], list: TriggerList): UseTriggerHandle {
+  const handle: UseTriggerHandle = { targets, list, handleEvent: fireUsed, disarm: disarmUsed };
+  for (let i = 0; i < targets.length; i++) {
+    for (let j = 0; j < USE_EVENTS.length; j++) {
+      targets[i].addEventListener(USE_EVENTS[j], handle, true);
+    }
+  }
+
+  return handle;
+}
+
+/**
+ * Fires the list of a trigger at an event using one of its elements (see {@link whenUsed}): the listener of the trigger.
+ * An event on a component still waiting to hydrate, which records it, is passed over: it comes again, replayed.
+ *
+ * @param this - The trigger.
+ * @param event - The event.
+ */
+function fireUsed(this: UseTriggerHandle, event: Event): void {
+  if (HYDRATION && waitsAround(event.composedPath())) {
+    return;
+  }
+
+  if (!event.type.startsWith('key') || isKeyUse(event as KeyboardEvent)) {
+    this.list.add(whenTimer(this.list, 0));
+  }
+}
+
+/**
+ * Tells whether a key uses the element it is pressed on: Enter as it goes down or Space as it comes up, as a button
+ * answers them, unless the element answers them itself. The element is read inside the shadow roots, where the button of
+ * a component is.
+ *
+ * @param event - The event of the key.
+ * @returns `true` when it does.
+ */
+function isKeyUse(event: KeyboardEvent): boolean {
+  const target = event.composedPath()[0] as HTMLElement;
+  return event.key === (event.type === 'keydown' ? 'Enter' : ' ') && !target.isContentEditable && !target.matches(KEY_CONTROLS);
+}
+
+/**
+ * Removes the listeners of a trigger waiting for its elements to be used (see {@link whenUsed}).
+ *
+ * @param this - The trigger.
+ */
+function disarmUsed(this: UseTriggerHandle): void {
+  const { targets } = this;
+  for (let i = 0; i < targets.length; i++) {
+    for (let j = 0; j < USE_EVENTS.length; j++) {
+      targets[i].removeEventListener(USE_EVENTS[j], this, true);
+    }
+  }
+}
+
+/**
  * Arms a trigger of a list (see {@link armTriggers}), adding to the list what disarms it.
  *
  * @param trigger - The trigger.
@@ -603,7 +684,7 @@ function isOnTargets({ path }: _ContractEvent, targets: readonly EventTarget[]):
  *   `visible` when an expression computes them, read.
  * @param options - The options of the observer of `visible`, if it declares them.
  */
-function armTrigger(trigger: Trigger, elements: readonly Element[], armed: TriggerList, context: _Context | undefined, options?: IntersectionObserverInit): void {
+export function armTrigger(trigger: Trigger, elements: readonly Element[], armed: TriggerList, context: _Context | undefined, options?: IntersectionObserverInit): void {
   if (typeof trigger !== 'string') {
     switch (trigger.kind) {
       case 'idle':

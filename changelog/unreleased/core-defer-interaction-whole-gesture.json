@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core"
+  ],
+  "en": "A `@defer (interaction)` waits for the user to be done with its `@placeholder`: the `(click)` of a button, the `(change)` of a checkbox and the `(submit)` of a form in it now run before the content replaces them, instead of being lost as the mouse gave the element the focus. The focus alone no longer renders the content, so that Tab passes over the `@placeholder` without losing it: a click, a value entered, a form submitted, or Enter or Space on an element that has the focus do. The content arrives in a task following the event: a spec awaits it after its `click()`.",
+  "it": "Un `@defer (interaction)` aspetta che l'utente abbia finito con il suo `@placeholder`: il `(click)` di un pulsante, il `(change)` di una checkbox e il `(submit)` di un form al suo interno ora vengono eseguiti prima che il contenuto li sostituisca, invece di andare persi quando il mouse dà il focus all'elemento. Il focus da solo non renderizza più il contenuto, così Tab passa sul `@placeholder` senza perderlo: lo fanno un click, un valore inserito, un form inviato, oppure Invio o Spazio su un elemento che ha il focus. Il contenuto arriva in un task successivo all'evento: uno spec lo attende dopo il suo `click()`."
+}

@@ -958,6 +958,7 @@ describe('hydration', () => {
       expect(root.innerHTML).toBe('<div><b>ok</b></div><div><button>load</button></div><div><button><!---->0</button></div><div><b>client</b></div><div><b>late</b></div>');
 
       deferred.querySelector('button')!.click();
+      await flush();
       expect(deferred.innerHTML).toBe('<b>content</b>');
 
       button.click();
@@ -1506,6 +1507,7 @@ describe('hydration', () => {
       // The triggers are armed once the code rendering the block is done
       await flush();
       button.click();
+      await flush();
 
       expect(html).toContain('<h2>Post</h2><!--xd-d--><button>Show</button><!--/xd-d--><footer>end</footer>');
       expect(host.asked).toBe(1);
@@ -1526,6 +1528,7 @@ describe('hydration', () => {
       expect(host.shadowRoot!.innerHTML).toBe('<h2>Post</h2><button>Show</button><!--defer--><footer>end</footer>');
       await flush();
       host.shadowRoot!.querySelector('button')!.click();
+      await flush();
 
       expect(host.shadowRoot!.innerHTML).toBe('<h2>Post</h2><ul><li>3 comments</li></ul><!--defer--><footer>end</footer>');
     });
@@ -1965,6 +1968,8 @@ describe('hydration', () => {
 
       host.shadowRoot!.querySelector('button')!.click();
       page.define();
+      await flush();
+      // The content replaces the @placeholder in a task of its own, once the click is replayed
       await flush();
 
       expect(host.shadowRoot!.innerHTML).toBe('<p>0</p>');
