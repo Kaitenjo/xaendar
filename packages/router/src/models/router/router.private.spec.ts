@@ -6,6 +6,7 @@ import { withGuards } from '../../features/guards/guards.feature';
 import { withPreloadCache } from '../../features/preload-cache/preload-cache.feature';
 import { withPreloads } from '../../features/preloads/preloads.feature';
 import { withServerPaths } from '../../features/server-paths/server-paths.feature';
+import { withViewTransitions } from '../../features/view-transitions/view-transitions.feature';
 import { FakeNavigation, type FakeNavigateInit } from '../../testing';
 import type { Route } from '../../types/route.type';
 import type { RouterFeature } from '../../types/router-feature.type';
@@ -295,5 +296,40 @@ describe('Router in a private window of Safari 26', () => {
     }
 
     expect(preload).toHaveBeenCalledTimes(5);
+  });
+
+  it('tells a move back from a move forward to the view transitions', async () => {
+    const types: string[][] = [];
+    vi.stubGlobal('ViewTransition', Object.assign(function ViewTransition() {}, { prototype: { types: null } }));
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: (given: { update(): Promise<void>; types: string[] }) => {
+        types.push(given.types);
+        const updateCallbackDone = given.update();
+        return { updateCallbackDone, ready: updateCallbackDone, finished: updateCallbackDone };
+      }
+    });
+    try {
+      const router = await start(ROUTES, '/', withViewTransitions());
+      await router.navigate('/a');
+      await router.navigate('/b');
+      types.length = 0;
+      for (const index of [1, 0, 1, 2]) {
+        navigation.traverse(index);
+        await flush();
+      }
+
+      expect(types.map(([, direction]) => direction)).toEqual(['xd-back', 'xd-back', 'xd-forward', 'xd-forward']);
+
+      // a page from before the document was loaded again, which it does not know
+      types.length = 0;
+      navigation.history[1].url = `${ORIGIN}/a?old`;
+      navigation.traverse(1);
+      await flush();
+      expect(types).toEqual([['xd-traverse', 'xd-back']]);
+    } finally {
+      delete (document as { startViewTransition?: unknown }).startViewTransition;
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -1,5 +1,6 @@
 import { ignore, type Router } from '../../models/router/router.model';
 import type { RouterFeature } from '../../types/router-feature.type';
+import { distanceTo, trailOf } from '../../utils/trail/trail.utils';
 
 /**
  * Extends the router with the view transitions of its navigations.
@@ -26,7 +27,25 @@ function animated(Base: typeof Router): typeof Router {
         return [`xd-${type}`];
       }
 
-      return [`xd-${type}`, event.destination.index < this._navigation!.currentEntry!.index ? 'xd-back' : 'xd-forward'];
+      return [`xd-${type}`, this._distance(event.destination) <= 0 ? 'xd-back' : 'xd-forward'];
+    }
+
+    /**
+     * Tells how far a move in the history goes.
+     *
+     * @param destination - The entry it goes to. In a private window of Safari 26, whose Navigation API follows no
+     *   navigation (see `_track`), neither its index nor the current entry tells it.
+     * @returns The distance from the current entry, negative for a move back; `0` there for an entry the document does
+     *   not know, one from before it was loaded again: a move back too (see `trailOf`).
+     */
+    private _distance({ index, url }: NavigationDestination): number {
+      const navigation = this._navigation!;
+      if (index !== -1 && !this._untracked) {
+        return index - navigation.currentEntry!.index;
+      }
+
+      const trail = trailOf(navigation, this._untracked);
+      return distanceTo(trail.urls, url, trail.index, -1);
     }
 
     /**
