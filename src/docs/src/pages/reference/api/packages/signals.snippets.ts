@@ -43,7 +43,7 @@ import type { User } from './user';
  * The selected user: another object with the same id is not a change.
  */
 const selected = signal<User>({ id: 1, name: 'Ada' }, {
-  equals: (current: User, next: User) => current.id === next.id
+  equals: (current, next) => current.id === next.id
 });
 
 selected.set({ id: 1, name: 'Ada Lovelace' });  // equal: ignored, selected() is still the first object
@@ -137,9 +137,9 @@ import type { SignalEqual } from '@xaendar/signals';
 import type { User } from './user';
 
 /**
- * Two users are equal when they have the same id. SignalEqual types the values as any: the annotations check them.
+ * Two users are equal when they have the same id. SignalEqual gives the two values their type.
  */
-export const sameUser: SignalEqual<User> = (current: User, next: User) => current.id === next.id;
+export const sameUser: SignalEqual<User> = (current, next) => current.id === next.id;
 
 /**
  * The user being edited.

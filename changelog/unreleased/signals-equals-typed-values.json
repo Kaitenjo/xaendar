@@ -1,0 +1,10 @@
+{
+  "type": "breaking",
+  "packages": [
+    "signals",
+    "reactivity",
+    "core"
+  ],
+  "en": "The `equals` of `signal()`, `computed()`, `@Property` and `@Model`, and the type `SignalEqual`, receive two values of the type of the signal instead of `any`: a property written wrong, which made every new value equal to the current one, no longer compiles. An `equals` whose parameters are annotated with another type, as `User` for a signal of `User | null`, must take the one of the signal.",
+  "it": "L'`equals` di `signal()`, `computed()`, `@Property` e `@Model`, e il tipo `SignalEqual`, ricevono due valori del tipo del signal invece di `any`: una proprietà scritta male, che rendeva ogni nuovo valore uguale a quello corrente, non compila più. Un `equals` i cui parametri sono annotati con un altro tipo, come `User` per un signal di `User | null`, deve usare quello del signal."
+}

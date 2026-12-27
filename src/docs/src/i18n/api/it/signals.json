@@ -41,7 +41,7 @@
   },
   "SignalEqual": {
     "summary": "Il tipo dell’opzione <code>equals</code> di un signal: una funzione che dice se un nuovo valore è uguale a quello attuale.",
-    "description": "<p>Una funzione di questo tipo viene chiamata con il signal come <code>this</code>, il valore attuale e quello nuovo, e restituisce <code>true</code> quando i due sono uguali: il nuovo valore allora non è un cambiamento. <a href=\"/it/reference/api/signals/SignalOptions\"><code>SignalOptions</code></a> descrive quando uno state e un signal derivato la chiamano, e cosa succede quando lancia un errore.</p><p>I due valori sono tipizzati <code>any</code>, qualunque sia <code>T</code>: annota i parametri perché vengano verificati.</p>",
+    "description": "<p>Una funzione di questo tipo viene chiamata con il signal come <code>this</code>, il valore attuale e quello nuovo, e restituisce <code>true</code> quando i due sono uguali: il nuovo valore allora non è un cambiamento. <a href=\"/it/reference/api/signals/SignalOptions\"><code>SignalOptions</code></a> descrive quando uno state e un signal derivato la chiamano, e cosa succede quando lancia un errore.</p><p>I due valori hanno il tipo <code>T</code> del signal, che dipende solo dal suo valore: confrontando numeri, <code>signal(1, { equals })</code> contiene un <code>number</code>.</p>",
     "members": {
       "this": "<p>Il signal che confronta i valori: il <a href=\"/it/reference/api/signals/Signal.State\"><code>Signal.State</code></a> o il <a href=\"/it/reference/api/signals/Signal.Computed\"><code>Signal.Computed</code></a> stesso, anche per i signal creati da <code>signal()</code> e <code>computed()</code>. Lo riceve solo una funzione normale: una arrow function mantiene il <code>this</code> del codice intorno.</p>",
       "t": "<p>Il valore attuale: quello contenuto nello state, o il risultato che il signal derivato ha in cache.</p>",
@@ -50,7 +50,7 @@
     "usage": {
       "reusable": {
         "title": "Un confronto riutilizzabile",
-        "body": "<p>Dichiarare la funzione con il suo tipo permette a più signal di condividerla. Sono le annotazioni dei parametri a verificare i valori.</p>"
+        "body": "<p>Dichiarare la funzione con il suo tipo permette a più signal di condividerla. I parametri ne ricavano il tipo dei valori.</p>"
       }
     }
   },

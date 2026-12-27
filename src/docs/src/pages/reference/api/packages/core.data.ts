@@ -128,7 +128,7 @@ export const CORE_API: ApiPackage = {
         {
           name: 'equals',
           group: 'options',
-          signature: 'equals?: (a: ActualValue, b: ActualValue) => boolean'
+          signature: 'equals?: SignalEqual<ActualValue>'
         },
         {
           name: 'watched',
@@ -177,7 +177,7 @@ export const CORE_API: ApiPackage = {
         {
           name: 'equals',
           group: 'options',
-          signature: 'equals?: (a: ActualValue, b: ActualValue) => boolean'
+          signature: 'equals?: SignalEqual<ActualValue>'
         },
         {
           name: 'watched',
@@ -1182,7 +1182,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'InputSignalOptions',
       kind: 'type',
-      signature: `type InputSignalOptions<ActualValue = unknown, IncomingValue = ActualValue> = SignalOptions<ActualValue> & {
+      signature: `type InputSignalOptions<ActualValue = unknown, IncomingValue = ActualValue> = SignalOptions<NoInfer<ActualValue>> & {
   transform?: (value: IncomingValue) => ActualValue;
 }`,
       members: [

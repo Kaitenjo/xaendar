@@ -1,4 +1,5 @@
 import { _NODE as NODE } from '@xaendar/reactivity';
+import type { SignalEqual } from '@xaendar/signals';
 import { describe, expect, it, vi } from 'vitest';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { ModelChange } from '../../types/model/model-change.type';
@@ -131,7 +132,7 @@ describe('model', () => {
     const equals = vi.fn(function (this: unknown, previous: { id: number }, next: { id: number }) {
       return previous.id === next.id;
     });
-    const value = model<{ id: number }>(createPrototype({ id: 1 }, { equals }), host, { equals });
+    const value = model<{ id: number }>(createPrototype({ id: 1 }, { equals: equals as SignalEqual<unknown> }), host, { equals });
     value.set({ id: 1 });
     value.set({ id: 2 });
 

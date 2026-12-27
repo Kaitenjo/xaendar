@@ -1,4 +1,5 @@
 import { describe, expectTypeOf, it } from 'vitest';
+import type { SignalEqual } from './signal-equal.type';
 import type { SignalOptions } from './signal-options.type';
 
 describe('the types of the options of a signal', () => {
@@ -20,6 +21,11 @@ describe('the types of the options of a signal', () => {
 
     expectTypeOf<ThisParameterType<NonNullable<ComputedOptions['equals']>>>().toEqualTypeOf<Signal.Computed<number>>();
     expectTypeOf<ThisParameterType<Notify>>().toEqualTypeOf<InstanceType<typeof Signal.subtle.Watcher>>();
+  });
+
+  it('give the type of the value to the two values equals compares', () => {
+    expectTypeOf<Parameters<SignalEqual<string>>>().toEqualTypeOf<[t: string, t2: string]>();
+    expectTypeOf<Parameters<NonNullable<SignalOptions<string>['equals']>>>().toEqualTypeOf<[t: string, t2: string]>();
   });
 
   it('leave the type of the value to the value, whatever equals compares', () => {

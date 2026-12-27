@@ -15,7 +15,7 @@ export const REACTIVITY_API: ApiPackage = {
     {
       name: 'signal',
       kind: 'function',
-      signature: 'function signal<T = unknown>(value: T, options?: SignalOptions<T>): Signal<T>',
+      signature: 'function signal<T = unknown>(value: T, options?: NoInfer<SignalOptions<T>>): Signal<T>',
       members: [
         {
           name: 'value',
@@ -50,7 +50,7 @@ export const REACTIVITY_API: ApiPackage = {
     {
       name: 'computed',
       kind: 'function',
-      signature: `function computed<Value = unknown>(value: (this: Signal.Computed<Value>) => Value, options?: Pick<SignalOptions<Value>, 'equals'>): Computed<Value>`,
+      signature: `function computed<Value = unknown>(value: (this: Signal.Computed<Value>) => Value, options?: NoInfer<Pick<SignalOptions<Value>, 'equals'>>): Computed<Value>`,
       members: [
         {
           name: 'value',
@@ -74,7 +74,7 @@ export const REACTIVITY_API: ApiPackage = {
     {
       name: 'writableComputed',
       kind: 'function',
-      signature: `function writableComputed<Value = unknown>(callback: (this: Signal.Computed<Value>, previous: Value | undefined) => Value, options?: Pick<SignalOptions<Value>, 'equals'>): WritableComputed<Value>`,
+      signature: `function writableComputed<Value = unknown>(callback: (this: Signal.Computed<Value>, previous: Value | undefined) => Value, options?: NoInfer<Pick<SignalOptions<Value>, 'equals'>>): WritableComputed<Value>`,
       members: [
         {
           name: 'callback',

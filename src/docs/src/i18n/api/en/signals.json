@@ -41,7 +41,7 @@
   },
   "SignalEqual": {
     "summary": "The type of the <code>equals</code> option of a signal: a function telling whether a new value is equal to the current one.",
-    "description": "<p>A function of this type is called with the signal as <code>this</code>, the current value and the new one, and returns <code>true</code> when the two are equal: the new value is then not a change. <a href=\"/en/reference/api/signals/SignalOptions\"><code>SignalOptions</code></a> describes when a state and a computed signal call it, and what happens when it throws.</p><p>The two values are typed <code>any</code>, whatever <code>T</code> is: annotate the parameters to have them checked.</p>",
+    "description": "<p>A function of this type is called with the signal as <code>this</code>, the current value and the new one, and returns <code>true</code> when the two are equal: the new value is then not a change. <a href=\"/en/reference/api/signals/SignalOptions\"><code>SignalOptions</code></a> describes when a state and a computed signal call it, and what happens when it throws.</p><p>The two values have the type <code>T</code> of the signal, which comes from its value alone: comparing numbers, <code>signal(1, { equals })</code> holds a <code>number</code>.</p>",
     "members": {
       "this": "<p>The signal comparing the values: the <a href=\"/en/reference/api/signals/Signal.State\"><code>Signal.State</code></a> or the <a href=\"/en/reference/api/signals/Signal.Computed\"><code>Signal.Computed</code></a> itself, also for the signals created by <code>signal()</code> and <code>computed()</code>. Only a regular function receives it: an arrow function keeps the <code>this</code> of the code around it.</p>",
       "t": "<p>The current value: the one the state holds, or the result the computed signal has cached.</p>",
@@ -50,7 +50,7 @@
     "usage": {
       "reusable": {
         "title": "A reusable comparison",
-        "body": "<p>Declaring the function with its type lets several signals share it. The annotations of the parameters are what checks the values.</p>"
+        "body": "<p>Declaring the function with its type lets several signals share it. The parameters take the type of the values from it.</p>"
       }
     }
   },

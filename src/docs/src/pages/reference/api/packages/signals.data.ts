@@ -65,7 +65,7 @@ export const SIGNALS_API: ApiPackage = {
     {
       name: 'SignalEqual',
       kind: 'type',
-      signature: 'type SignalEqual<T> = (this: Signal.State<T> | Signal.Computed<T>, t: any, t2: any) => boolean;',
+      signature: 'type SignalEqual<T> = (this: Signal.State<T> | Signal.Computed<T>, t: NoInfer<T>, t2: NoInfer<T>) => boolean;',
       members: [
         {
           name: 'this',
@@ -101,7 +101,7 @@ export const SIGNALS_API: ApiPackage = {
       kind: 'global',
       signature: [
         'class Signal.State<T = any> {',
-        '  constructor(initialValue: T, options?: SignalOptions<T>);',
+        '  constructor(initialValue: T, options?: NoInfer<SignalOptions<T>>);',
         '  get(): T;',
         '  set(newValue: T): void;',
         '}'
@@ -115,7 +115,7 @@ export const SIGNALS_API: ApiPackage = {
         {
           name: 'options',
           group: 'parameters',
-          signature: 'options?: SignalOptions<T>'
+          signature: 'options?: NoInfer<SignalOptions<T>>'
         },
         {
           name: 'get',
@@ -139,7 +139,7 @@ export const SIGNALS_API: ApiPackage = {
       kind: 'global',
       signature: [
         'class Signal.Computed<T = any> {',
-        '  constructor(callback: (this: Signal.Computed<T>) => T, options?: Pick<SignalOptions<T>, \'equals\'>);',
+        '  constructor(callback: (this: Signal.Computed<T>) => T, options?: NoInfer<Pick<SignalOptions<T>, \'equals\'>>);',
         '  get(): T;',
         '}'
       ].join('\n'),
@@ -153,7 +153,7 @@ export const SIGNALS_API: ApiPackage = {
         {
           name: 'options',
           group: 'parameters',
-          signature: 'options?: Pick<SignalOptions<T>, \'equals\'>'
+          signature: 'options?: NoInfer<Pick<SignalOptions<T>, \'equals\'>>'
         },
         {
           name: 'get',

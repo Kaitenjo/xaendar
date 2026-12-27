@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import type { SignalEqual, SignalOptions } from '@xaendar/signals';
+import type { Signal as SignalType } from '../types/signal.type';
 import { NODE } from '../node/node.symbol';
 
 await vi.hoisted(async () => {
@@ -9,6 +11,22 @@ await vi.hoisted(async () => {
 const { signal } = await import('./signal');
 
 describe('signal', () => {
+  it('has the type of its value, which equals receives', () => {
+    const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.01;
+
+    expectTypeOf(signal(1, { equals: near })).toEqualTypeOf<SignalType<number>>();
+    expectTypeOf(signal(false, { equals: Object.is })).toEqualTypeOf<SignalType<boolean>>();
+    expectTypeOf(signal(1, { equals: near as SignalEqual<number> })).toEqualTypeOf<SignalType<number>>();
+    expectTypeOf(signal(1, {} as SignalOptions<number>)).toEqualTypeOf<SignalType<number>>();
+    expectTypeOf(signal(1, { watched() { queueMicrotask(() => this.set(2)); } })).toEqualTypeOf<SignalType<number>>();
+    signal({ id: 1 }, {
+      equals(a, b) {
+        expectTypeOf([a, b]).toEqualTypeOf<{ id: number }[]>();
+        return a.id === b.id;
+      }
+    });
+  });
+
   it('gives the underlying Signal.State when called with NODE, keeping no property of its own', () => {
     const state = signal(1) as unknown as (key: typeof NODE) => Signal.State<number>;
     expect(state(NODE)).toBeInstanceOf(Signal.State);
