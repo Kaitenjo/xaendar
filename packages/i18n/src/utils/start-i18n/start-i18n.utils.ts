@@ -70,8 +70,9 @@ export async function startI18n({ sourceLocale, locales }: I18nCatalogs, options
       return undefined;
     }
 
-    // Without prototype: an id is any name, `constructor` too
-    return locales[locale]().then(({ default: catalog }) => void LOADED_CATALOGS.set(locale, Object.assign(Object.create(null) as Record<string, never>, catalog) as CompiledCatalog));
+    // Without prototype, since an id is any name, `constructor` too: the object of the module itself, which lives as long as the
+    // page and nothing else reads, not a copy keeping every message twice
+    return locales[locale]().then(({ default: catalog }) => void LOADED_CATALOGS.set(locale, Object.setPrototypeOf(catalog, null) as CompiledCatalog));
   };
 
   const change = async (tag: string | undefined): Promise<void> => {

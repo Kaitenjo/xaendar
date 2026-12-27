@@ -136,6 +136,16 @@ describe('startI18n', () => {
     expect(_translate('constructor', 'Hello')).toBe('Hello');
   });
 
+  it('holds the messages once, in the object of the module', async () => {
+    root.lang = 'it';
+    const { startI18n } = await load();
+    const { LOADED_CATALOGS } = await import('../loaded-catalogs/loaded-catalogs.utils');
+    const catalog: CompiledCatalog = { hello: 'Ciao' };
+    await startI18n({ sourceLocale: 'en', locales: { it: () => Promise.resolve({ default: catalog }) } });
+
+    expect(LOADED_CATALOGS.get('it')).toBe(catalog);
+  });
+
   it('replaces the catalogs of an application starting again', async () => {
     root.lang = 'it';
     const { startI18n, _translate } = await load();
