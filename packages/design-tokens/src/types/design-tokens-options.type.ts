@@ -8,7 +8,9 @@ export type DesignTokensOptions = {
    */
   readonly tokens: readonly string[];
   /**
-   * The folder of the project, which the stylesheets are found from. Defaults to the root of Vite.
+   * The folder of the project, which the stylesheets are found from. Defaults to the root of Vite. The names its files declare
+   * are known, but the dev server watches only the root of Vite, `folders` and the stylesheets of the tokens: a name added
+   * anywhere else is known once it starts again.
    */
   readonly dir?: string;
   /**
