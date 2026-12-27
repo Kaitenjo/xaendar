@@ -168,7 +168,7 @@ async function drive(root, field, checkMore) {
     const waitForState = (what, expected) => waitFor(what, () => JSON.parse(find('pre').textContent), expected);
     const readInputs = () => [find('ui-card').heading(), find('ui-card').tone(), find('ui-card').closable(), find('#model').value(), find(`#${field}`).value(), find('ui-switch').checked(), find('ui-list').items()];
 
-    const state = { name: 'Ada', email: 'ada@acme.com', on: true, changes: 0, closed: '', picked: '' };
+    const state = { name: 'Ada', email: 'ada@acme.com', on: true, changes: 0, closed: '', picked: '', options: [true, false] };
     await waitForState('The first state', state);
     await waitFor('The inputs at the start', readInputs, ['Hi Ada', 'danger', true, 'Ada', 'ada@acme.com', true, ['a', 'b']]);
     await waitFor('The inputs in onInit and in the first render', () => [find('ui-user').startedWith, find('ui-user').shadowRoot.textContent.trim()], ['Ada of blue', 'Ada: admin']);
@@ -177,7 +177,8 @@ async function drive(root, field, checkMore) {
     find(`#${field}`).value.set('bob@acme.com');
     find('ui-switch').toggle();
     find('ui-list').itemPicked.dispatch('b');
-    Object.assign(state, { name: 'Bob', email: 'bob@acme.com', on: false, changes: 1, picked: 'b' });
+    find('ui-option:last-child').selected.set(true);
+    Object.assign(state, { options: [false, true], name: 'Bob', email: 'bob@acme.com', on: false, changes: 1, picked: 'b' });
     await waitForState('The state after the changes of the elements', state);
     await waitFor('The heading following the state', () => find('ui-card').heading(), 'Hi Bob');
 

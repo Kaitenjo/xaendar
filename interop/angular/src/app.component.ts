@@ -1,13 +1,13 @@
 import { Component, computed, signal, viewChild } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { UiCard, UiInput, UiList, UiRating, UiSwitch, UiUser } from '@acme/ui/angular';
+import { UiCard, UiGroup, UiInput, UiList, UiOption, UiRating, UiSwitch, UiUser } from '@acme/ui/angular';
 
 /**
  * Uses every kind of binding of the wrappers: inputs, events, `[(value)]`, `ngModel`, `formControl` and the element.
  */
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, ReactiveFormsModule, UiCard, UiInput, UiList, UiRating, UiSwitch, UiUser],
+  imports: [FormsModule, ReactiveFormsModule, UiCard, UiGroup, UiInput, UiList, UiOption, UiRating, UiSwitch, UiUser],
   template: `
     <ui-card [heading]="'Hi ' + name()" tone="danger" closable (closed)="closed.set($event.detail)">
       <p>Hello {{ name() }}</p>
@@ -20,6 +20,10 @@ import { UiCard, UiInput, UiList, UiRating, UiSwitch, UiUser } from '@acme/ui/an
     <ui-rating id="saving" [disabled]="saving()" />
     <ui-switch [(ngModel)]="on" />
     <ui-list [items]="['a', 'b']" (itemPicked)="picked.set($event.detail)" />
+    <ui-group>
+      <ui-option [(selected)]="first">First</ui-option>
+      <ui-option [(selected)]="second">Second</ui-option>
+    </ui-group>
     @if (user(); as user) {
       <ui-user [user]="user" [team]="team()" />
     }
@@ -40,7 +44,9 @@ export class AppComponent {
   protected readonly closed = signal('');
   protected readonly picked = signal('');
   protected readonly control = new FormControl('control');
+  protected readonly first = signal(true);
+  protected readonly second = signal(false);
   protected readonly rating = new FormControl(3);
   protected readonly saving = signal(false);
-  protected readonly state = computed(() => JSON.stringify({ name: this.name(), email: this.email(), on: this.on(), changes: this.changes(), closed: this.closed(), picked: this.picked() }));
+  protected readonly state = computed(() => JSON.stringify({ name: this.name(), email: this.email(), on: this.on(), changes: this.changes(), closed: this.closed(), picked: this.picked(), options: [this.first(), this.second()] }));
 }

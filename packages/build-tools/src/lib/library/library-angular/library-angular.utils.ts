@@ -33,21 +33,26 @@ export function setAttribute(element, name, value) {
 }
 
 /**
- * Calls a function with each value a model of an element changes to. Angular listens to the event of the element beside
- * the output of the directive named like it: the event stops here, so that a template gets the value once.
+ * Calls a function with each value a model of an element changes to, by the event of the model. Angular listens to the
+ * event of the element beside the output of the directive named like it, which would call a template twice: the
+ * listeners it adds while it creates the element are left out, until the directive deletes this \`addEventListener\`.
+ * One another directive of the element adds by hand as it is created is left out too: a host listener of it is called.
+ * The event itself is left alone: the component, and what holds the element, listen to it.
  */
-export function onChange(element, name, callback) {
-  element.addEventListener(name, event => {
-    event.stopImmediatePropagation();
+export function onChanges(element, callbacks) {
+  const addEventListener = element.addEventListener;
+  for (const name in callbacks) {
     // Not the one of a nested element, which bubbles when its model says so
-    event.target === element && callback(event.detail);
-  });
+    element.addEventListener(name, event => event.target === element && callbacks[name](event.detail));
+  }
+
+  element.addEventListener = (name, ...rest) => Object.hasOwn(callbacks, name) || addEventListener.call(element, name, ...rest);
 }
 `,
   dts: `import type { OutputRef } from '@angular/core';
 
 export declare function outputOf<Value>(element: HTMLElement, name: string): OutputRef<Value>;
-export declare function onChange<Value>(element: HTMLElement, name: string, callback: (value: Value) => void): void;
+export declare function onChanges(element: HTMLElement, callbacks: Readonly<Record<string, (value: never) => void>>): void;
 export declare function setAttribute(element: HTMLElement, name: string, value: string | boolean | null | undefined): void;
 `
 };
@@ -95,7 +100,7 @@ export function createAngularDirective(wrapper: ElementWrapper): GeneratedModule
  */
 function writeDirective({ selector, name, inputs, events, form, formEmpty, formAttributes = [] }: ElementWrapper): string {
   const models = inputs.filter(({ change }) => change !== undefined);
-  const runtime = [...(models.length ? ['onChange'] : []), ...(events.length ? ['outputOf'] : []), ...(formAttributes.length ? ['setAttribute'] : [])];
+  const runtime = [...(models.length ? ['onChanges'] : []), ...(events.length ? ['outputOf'] : []), ...(formAttributes.length ? ['setAttribute'] : [])];
   const inputNames = [...inputs.map(input => input.name), ...formAttributes];
   const lines = [
     'import * as i0 from \'@angular/core\';',
@@ -113,13 +118,13 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty, formA
   }
 
   if (models.length) {
-    lines.push('', '  constructor() {');
+    lines.push('', '  constructor() {', '    onChanges(this.nativeElement, {');
     for (const model of models) {
       const output = `this${toAccess(toModelChangeEvent(model.name))}`;
-      lines.push(`    onChange(this.nativeElement, ${JSON.stringify(model.change)}, value => ${model === form ? `{\n      this._changed?.(value);\n      ${output}.emit(value);\n    }` : `${output}.emit(value)`});`);
+      lines.push(`      ${toKey(model.change!)}: value => ${model === form ? `{\n        this._changed?.(value);\n        ${output}.emit(value);\n      }` : `${output}.emit(value)`}${model === models.at(-1) ? '' : ','}`);
     }
 
-    lines.push('  }');
+    lines.push('    });', '  }');
   }
 
   for (const input of inputs) {
@@ -134,9 +139,11 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty, formA
     lines.push('', `  get ${toKey(event.name)}() {`, `    return outputOf(this.nativeElement, ${JSON.stringify(event.name)});`, '  }');
   }
 
+  // Angular has added the listeners of the template: the component adds its own as it starts
+  const listen = models.length ? ['    delete this.nativeElement.addEventListener;'] : [];
   if (form) {
     lines.push(
-      '', '  ngAfterContentInit() {',
+      '', '  ngAfterContentInit() {', ...listen,
       '    // Read now: a directive of the forms needs this one to be created',
       '    if (this._filled || !this._injector.get(i1.NgControl, null, { self: true, optional: true })) {', '      start(this.nativeElement);',
       '    } else {', '      Promise.resolve().then(() => start(this.nativeElement));', '    }', '  }',
@@ -148,7 +155,7 @@ function writeDirective({ selector, name, inputs, events, form, formEmpty, formA
       lines.push('', '  setDisabledState(disabled) {', '    this.disabled = disabled;', '  }');
     }
   } else {
-    lines.push('', '  ngOnInit() {', '    start(this.nativeElement);', '  }');
+    lines.push('', '  ngOnInit() {', ...listen, '    start(this.nativeElement);', '  }');
   }
 
   lines.push('', '  ngOnDestroy() {', '    discard(this.nativeElement);', '  }');

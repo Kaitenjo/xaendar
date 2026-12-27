@@ -48,6 +48,23 @@ const FIELD: ElementWrapper = {
  */
 const DIVIDER: ElementWrapper = { name: 'UiDivider', selector: 'ui-divider', module: 'divider', className: 'Divider', type: '_Element', doc: '', inputs: [], events: [] };
 
+/**
+ * What the directives import from the code they share.
+ */
+type AngularRuntime = {
+  onChanges(element: object, callbacks: Readonly<Record<string, (value: unknown) => void>>): void;
+  setAttribute(element: object, name: string, value: unknown): void;
+};
+
+/**
+ * Loads the code the directives share.
+ *
+ * @returns Its functions.
+ */
+function importRuntime(): Promise<AngularRuntime> {
+  return import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(ANGULAR_RUNTIME.js)}`);
+}
+
 describe('createAngularDirective()', () => {
   it('writes the directive assigning the inputs, its events read from the element and left out of its outputs', () => {
     const { js } = createAngularDirective(CARD);
@@ -78,7 +95,7 @@ describe('createAngularDirective()', () => {
     const { js, dts } = createAngularDirective(FIELD);
 
     expect(js).toContain('  valueChange = new i0.EventEmitter();');
-    expect(js).toContain('    onChange(this.nativeElement, "textChange", value => {\n      this._changed?.(value);\n      this.valueChange.emit(value);\n    });');
+    expect(js).toContain('    onChanges(this.nativeElement, {\n      textChange: value => {\n        this._changed?.(value);\n        this.valueChange.emit(value);\n      }\n    });');
     expect(js).toContain('  writeValue(value) {\n    this._filled ||= value != null;\n    this.nativeElement.value = value ?? \'\';\n  }');
     expect(js).toContain('  setDisabledState(disabled) {');
     expect(js).toContain('outputs: { valueChange: "valueChange" }, host: { attributes: { "data-xd-wrapped": "" } }, providers: [{ provide: i1.NG_VALUE_ACCESSOR, useExisting: i0.forwardRef(() => UiField), multi: true }]');
@@ -93,7 +110,7 @@ describe('createAngularDirective()', () => {
     const { js, dts } = createAngularDirective(wrapper);
 
     expect(js).toContain('    this.nativeElement.value = value;\n');
-    expect(js).toContain('    onChange(this.nativeElement, "openChange", value => this.openChange.emit(value));');
+    expect(js).toContain('      },\n      openChange: value => this.openChange.emit(value)\n    });');
     expect(js).not.toContain('setDisabledState');
     expect(dts).not.toContain('setDisabledState');
   });
@@ -101,7 +118,7 @@ describe('createAngularDirective()', () => {
   it('takes the attributes of a field of a form as inputs, the one disabling it for the forms too', () => {
     const { js, dts } = createAngularDirective({ ...FIELD, inputs: [VALUE], formAttributes: ['disabled', 'name'] });
 
-    expect(js).toContain('import { onChange, setAttribute } from \'./runtime.js\';');
+    expect(js).toContain('import { onChanges, setAttribute } from \'./runtime.js\';');
     expect(js).toContain('  set disabled(value) {\n    setAttribute(this.nativeElement, \'disabled\', value);\n  }');
     expect(js).toContain('  setDisabledState(disabled) {\n    this.disabled = disabled;\n  }');
     expect(js).toContain('inputs: { value: "value", disabled: "disabled", name: "name" }');
@@ -111,8 +128,35 @@ describe('createAngularDirective()', () => {
     expect(dts).toContain('"disabled": { "alias": "disabled"; "required": false; }; "name": { "alias": "name"; "required": false; }; }');
   });
 
+  it('gives the values of a model once, its event left to the component and to what holds the element', async () => {
+    const { onChanges } = await importRuntime();
+    const element = new EventTarget();
+    const calls = new Array<string>();
+    onChanges(element, { valueChange: value => calls.push(`output ${value}`) });
+    // As Angular creating the element, then the component starting
+    element.addEventListener('valueChange', () => calls.push('template'));
+    element.addEventListener('closed', () => calls.push('closed'));
+    delete (element as Partial<EventTarget>).addEventListener;
+    element.addEventListener('valueChange', () => calls.push('component'));
+    const event = new CustomEvent('valueChange', { detail: 'a' });
+    element.dispatchEvent(event);
+    element.dispatchEvent(new CustomEvent('closed'));
+
+    expect(calls).toEqual(['output a', 'component', 'closed']);
+  });
+
+  it('leaves out the event of a nested element', async () => {
+    const { onChanges } = await importRuntime();
+    const listeners = new Map<string, (event: object) => void>();
+    const callback = vi.fn();
+    onChanges({ addEventListener: (name: string, listener: () => void) => listeners.set(name, listener) }, { valueChange: callback });
+    listeners.get('valueChange')!({ target: {}, detail: 'a' });
+
+    expect(callback).not.toHaveBeenCalled();
+  });
+
   it('writes, and removes, an attribute of a field', async () => {
-    const { setAttribute } = await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(ANGULAR_RUNTIME.js)}`) as { setAttribute(element: object, name: string, value: unknown): void };
+    const { setAttribute } = await importRuntime();
     const element = { setAttribute: vi.fn(), removeAttribute: vi.fn() };
     [true, '', 'rating', false, null, undefined].forEach(value => setAttribute(element, 'disabled', value));
 
@@ -127,6 +171,8 @@ describe('createAngularDirective()', () => {
     expect(card.js).toContain('  ngOnInit() {\n    start(this.nativeElement);\n  }');
     expect(card.dts).toContain('  ngOnInit(): void;\n  ngOnDestroy(): void;');
     expect(field.js).not.toContain('ngOnInit');
+    expect(field.js).toContain('  ngAfterContentInit() {\n    delete this.nativeElement.addEventListener;\n');
+    expect(createAngularDirective({ ...FIELD, form: undefined }).js).toContain('  ngOnInit() {\n    delete this.nativeElement.addEventListener;\n    start(this.nativeElement);\n  }');
     expect(field.js).toContain('    if (this._filled || !this._injector.get(i1.NgControl, null, { self: true, optional: true })) {\n      start(this.nativeElement);\n    } else {\n      Promise.resolve().then(() => start(this.nativeElement));\n    }');
     expect(field.dts).toContain('  ngAfterContentInit(): void;');
   });
