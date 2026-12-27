@@ -283,6 +283,122 @@ describe('_defer', () => {
       expect(FakeIntersectionObserver.last.observed.map(({ localName }) => localName)).toEqual(['u']);
     });
 
+    describe('with a @placeholder whose block replaces its elements', () => {
+      /**
+       * A `@placeholder` holding an element alone, `<i>` until `replace` renders another one in its place, or none: what
+       * an `@if` at its top does.
+       */
+      const changing = () => {
+        let shown: Context | null = null;
+        let replace!: (tagName: string | null) => void;
+        const placeholder = (parentNode: HTMLElement, parentContext: Context, anchor: Node | null, nodeStrategy: NodeStrategy) => {
+          const context = _scope(parentContext, { size: HEADER + CONTAINER_SLOTS, nodes: HEADER, containers: HEADER }, nodeStrategy);
+          replace = tagName => {
+            if (shown) {
+              clear(shown);
+            }
+
+            shown = tagName ? part(tagName)(parentNode, context, anchor, CREATE_NODES) : null;
+            context[containerSlot(context)] = shown;
+          };
+          replace('i');
+          return context;
+        };
+
+        return { placeholder, replace: (tagName: string | null) => replace(tagName) };
+      };
+
+      it.each(['interaction', 'hover'] as const)('fires %s for the element rendered since, no longer for the one removed', async trigger => {
+        const element = parent();
+        const { placeholder, replace } = changing();
+        const type = trigger === 'hover' ? 'mouseover' : 'click';
+        _defer(element, createRoot(), null, { triggers: [trigger], content: part('b'), placeholder });
+        await armed();
+        const removed = element.querySelector('i')!;
+
+        replace('u');
+        await flush();
+        removed.dispatchEvent(new Event(type));
+        await flush();
+        expect(element.innerHTML).toBe('<u></u><!--defer-->');
+        element.querySelector('u')!.dispatchEvent(new Event(type));
+        await flush();
+
+        expect(element.innerHTML).toBe('<b></b><!--defer-->');
+      });
+
+      it('observes the element rendered since for visible, not again while the elements are the same', async () => {
+        const element = parent();
+        const { placeholder, replace } = changing();
+        _defer(element, createRoot(), null, { triggers: ['visible'], content: part('b'), placeholder });
+        await armed();
+        const observer = FakeIntersectionObserver.last;
+
+        element.append(document.createElement('p'));
+        await flush();
+        expect(FakeIntersectionObserver.last).toBe(observer);
+        expect(observer.observed.map(({ localName }) => localName)).toEqual(['i']);
+        replace('u');
+        await flush();
+
+        expect(observer.observed).toEqual([]);
+        expect(FakeIntersectionObserver.last.observed.map(({ localName }) => localName)).toEqual(['u']);
+      });
+
+      it('renders the content for a click whose listener replaces the element', async () => {
+        const element = parent();
+        const { placeholder, replace } = changing();
+        _defer(element, createRoot(), null, { triggers: ['interaction'], content: part('b'), placeholder });
+        await armed();
+        const clicked = element.querySelector('i')!;
+        clicked.addEventListener('click', () => replace('u'));
+
+        clicked.click();
+        await flush();
+
+        expect(element.innerHTML).toBe('<b></b><!--defer-->');
+      });
+
+      it('does not start a timer over, and waits for the browser to be idle once no element is left', async () => {
+        const element = parent();
+        const { placeholder, replace } = changing();
+        const setTimer = vi.spyOn(globalThis, 'setTimeout');
+        _defer(element, createRoot(), null, { triggers: ['hover', { kind: 'timer', delay: 60_000 }], content: part('b'), placeholder });
+        await armed();
+
+        replace('u');
+        await flush();
+        expect(setTimer.mock.calls.filter(([, delay]) => delay === 60_000)).toHaveLength(1);
+        expect(element.innerHTML).toBe('<u></u><!--defer-->');
+        replace(null);
+        await flush();
+        await flush();
+
+        expect(element.innerHTML).toBe('<b></b><!--defer-->');
+      });
+
+      it('follows the elements no more while suspended, and watches the ones there are as it resumes', async () => {
+        const element = parent();
+        const root = createRoot();
+        const { placeholder, replace } = changing();
+        const load = vi.fn(() => Promise.resolve());
+        _defer(element, root, null, { triggers: ['hover'], prefetch: ['hover'], load, content: part('b'), placeholder });
+        await armed();
+
+        suspendScope(root);
+        replace('u');
+        await flush();
+        hover(element.querySelector('u'));
+        expect(load).not.toHaveBeenCalled();
+        resumeScope(root);
+        hover(element.querySelector('u'));
+        expect(load).toHaveBeenCalledOnce();
+        await flush();
+
+        expect(element.innerHTML).toBe('<b></b><!--defer-->');
+      });
+    });
+
     it('collects no element for the triggers watching none, as a timer and the time the browser is idle at the latest', async () => {
       const element = parent();
       const placeholder = part('i');
@@ -591,6 +707,23 @@ describe('_defer', () => {
       expect(load).toHaveBeenCalledOnce();
       expect(content).not.toHaveBeenCalled();
       element.querySelector('button')!.click();
+      await flush();
+
+      expect(load).toHaveBeenCalledOnce();
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
+    it('loads them at a trigger following prefetch when only the expression of when renders the content', async () => {
+      const element = parent();
+      const ready = signal(false);
+      const load = vi.fn(() => Promise.resolve());
+
+      _defer(element, createRoot(), null, { triggers: [], when: () => ready(), prefetch: ['hover'], load, content: part('b'), placeholder: part('i') });
+      await armed();
+      hover(element.querySelector('i'));
+      expect(load).toHaveBeenCalledOnce();
+      expect(element.innerHTML).toBe('<i></i><!--defer-->');
+      ready.set(true);
       await flush();
 
       expect(load).toHaveBeenCalledOnce();

@@ -4721,7 +4721,7 @@
         "triggers": {
           "title": "I trigger",
           "p1": "I trigger sono quelli di <code>@hydrate</code>, tranne <code>never</code>, separati da virgole. Ognuno renderizza il contenuto una volta, la prima volta che scatta. Negli esempi il cui trigger scatta da solo, il pulsante sopra il blocco lo rimuove e lo renderizza di nuovo, con i trigger attivati da capo.",
-          "p2": "<code>visible</code>, <code>interaction</code> e <code>hover</code> guardano gli elementi del <code>@placeholder</code>: con loro serve un <code>@placeholder</code> che contenga un elemento, a meno che non indichino l’elemento da guardare. I listener del <code>@placeholder</code> gestiscono prima un’interazione, un click con il <code>change</code> o il <code>submit</code> che provoca, poi il contenuto lo sostituisce.",
+          "p2": "<code>visible</code>, <code>interaction</code> e <code>hover</code> guardano gli elementi del <code>@placeholder</code>: con loro serve un <code>@placeholder</code> che contenga un elemento, a meno che non indichino l’elemento da guardare. Quando un <code>@if</code> o un <code>@for</code> del <code>@placeholder</code> ne sostituisce gli elementi, uno skeleton che lascia il posto a un nome una volta caricato, guardano quelli nuovi. I listener del <code>@placeholder</code> gestiscono prima un’interazione, un click con il <code>change</code> o il <code>submit</code> che provoca, poi il contenuto lo sostituisce.",
           "load": {
             "title": "<code>load</code>",
             "p1": "<code>load</code> renderizza il contenuto appena il template che contiene il blocco è renderizzato, senza bloccarlo: per una parte che serve subito, ma il cui codice non deve ritardare la pagina.",

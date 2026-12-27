@@ -9,12 +9,13 @@ import type { DeferBlockFixture } from '../../types/defer-testing/defer-block-fi
 import type { DeferBlockState } from '../../types/defer-testing/defer-block-state.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
+import type { PlaceholderWatch } from '../../types/placeholder-watch.type';
 import type { TriggerList } from '../../types/triggers/trigger-list.type';
 import type { Trigger } from '../../types/triggers/trigger.type';
 import { addCleanup, blockAnchor, blockParent, clear, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, nodesEnd, removeCleanup, startBlockRender } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { registerDeferBlock, rendersDeferBlocksByHand, testsDeferBlocks } from '../defer-testing/defer-testing.util';
-import { armTrigger, toIdle, whenUsed } from '../hydration-triggers/hydration-triggers.util';
+import { armTrigger, fireArmed, whenUsed } from '../hydration-triggers/hydration-triggers.util';
 import { reportError } from '../report-error/report-error.util';
 import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
 
@@ -39,16 +40,18 @@ const loadedBlocks = new WeakSet<DeferBlock>();
  * `when` expression, read by a binding (see `_bindEffect`), fires once it is truthy.
  *
  * The triggers following `prefetch`, and the expression of the `when` following it, load the modules without rendering
- * the content: the trigger rendering it waits for the same load, or starts another one when it failed. The `@placeholder` is shown at least for its `minimum`,
- * from when it is rendered. The `@loading` is shown once the modules have loaded for its `after`, and the `@placeholder`
- * has been shown for its `minimum`: it is never shown when they load sooner. Once shown, it stays at least for its own
- * `minimum`.
+ * the content: the trigger rendering it waits for the same load, or starts another one when it failed. The
+ * `@placeholder` is shown at least for its `minimum`, from when it is rendered. The `@loading` is shown once the modules
+ * have loaded for its `after`, and the `@placeholder` has been shown for its `minimum`: it is never shown when they load
+ * sooner. Once shown, it stays at least for its own `minimum`.
  *
  * The triggers are armed once the template holding the block is rendered, so that the element refs they name are
  * initialized, the ones of the elements following the block too. `visible`, `interaction` and `hover` watch the element
  * they name, or the elements the `@placeholder` renders where the block is: without any, the block waits for the
- * browser to be idle in their place. An `interaction` with the `@placeholder` is over when the content replaces it: its
- * listeners got the whole of it, and the focus alone, or the press of a button, is none.
+ * browser to be idle in their place. A block of the `@placeholder` replacing the elements, an `@if` once its data is
+ * there, makes them watch the new ones (see {@link watchPlaceholder}). An `interaction` with the `@placeholder` is over
+ * when the content replaces it: its listeners got the whole of it, and the focus alone, or the press of a button, is
+ * none.
  *
  * In a page rendered on the server, the server rendered only the `@placeholder`, which the block adopts, its listeners
  * bound, while the component holding it hydrates: the other parts are created once a trigger fires, which is always
@@ -210,7 +213,7 @@ function arm(run: DeferRun): void {
 
 /**
  * Arms a list of triggers of a block. The elements of the `@placeholder` are collected only for the triggers watching
- * them.
+ * them, and followed only when a block of the `@placeholder` may replace them (see {@link watchPlaceholder}).
  *
  * @param run - The block.
  * @param triggers - The triggers: the ones rendering its content, or the ones loading its modules.
@@ -218,30 +221,111 @@ function arm(run: DeferRun): void {
  * @returns The list.
  */
 function armList(run: DeferRun, triggers: readonly Trigger[], fireList: (run: DeferRun) => void): ArmedTriggers<DeferRun> {
-  const armed = new ArmedTriggers(fireList, run);
-  armOn(run, triggers, triggers.some(watchesElements) ? elementsOf(run) : NO_ELEMENTS, armed);
-  return armed;
+  const list = new ArmedTriggers(fireList, run);
+  let watching = false;
+  for (let i = 0; i < triggers.length; i++) {
+    if (watchesElements(triggers[i])) {
+      watching = true;
+    } else {
+      armTrigger(triggers[i], NO_ELEMENTS, list, run.parentContext);
+    }
+  }
+
+  if (watching) {
+    const { parentContext, block } = run;
+    const placeholder = parentContext[containerSlot(parentContext, block.container) + CONTENT] as _Context | null;
+    if (placeholder?.[LAYOUT].containers === undefined) {
+      armWatching(run, triggers, elementsOf(run), list, list);
+    } else {
+      list.add(watchPlaceholder(run, triggers, list));
+    }
+  }
+
+  return list;
 }
 
 /**
- * Arms triggers of a block on the elements of its `@placeholder`: the ones watching them wait for the browser to be idle
- * without any. The `interaction` rendering the content, which replaces the elements, waits for the user to be done with
- * them (see `whenUsed`), the one loading the modules fires at the first event.
+ * Arms the triggers of a block watching the elements of its `@placeholder` on them, or, without any, waits for the
+ * browser to be idle in their place. The `interaction` rendering the content, which removes the elements, waits for the
+ * user to be done with them (see `whenUsed`), the one loading the modules fires at the first event.
+ *
+ * @param run - The block.
+ * @param triggers - The triggers, the ones watching no element passed over.
+ * @param elements - The elements.
+ * @param armed - The list disarming them.
+ * @param list - The list of the block they belong to, which an interaction fires: `armed` itself, unless the elements
+ *   may be replaced, which leaves an interaction already over to fire it.
+ */
+function armWatching(run: DeferRun, triggers: readonly Trigger[], elements: readonly Element[], armed: TriggerList, list: TriggerList): void {
+  for (let i = 0; i < triggers.length; i++) {
+    const trigger = triggers[i];
+    if (!watchesElements(trigger)) {
+      continue;
+    }
+
+    if (trigger === 'interaction' && elements.length && triggers === run.block.triggers) {
+      armed.add(whenUsed(elements, list));
+    } else {
+      armTrigger(elements.length ? trigger : 'idle', elements, armed, run.parentContext);
+    }
+  }
+}
+
+/**
+ * Arms the triggers of a block watching the elements of a `@placeholder` that holds blocks, an `@if` or a `@for` which
+ * may replace them while the block waits: they are armed again on the new ones, and the other triggers of the block, a
+ * timer, go on.
+ *
+ * N.B. An observer and a closure for each block, which the ones whose `@placeholder` holds no block never create.
  *
  * @param run - The block.
  * @param triggers - The triggers.
- * @param elements - The elements.
- * @param armed - The list the triggers are armed for.
+ * @param list - The list they belong to.
+ * @returns What disarms them.
  */
-function armOn(run: DeferRun, triggers: readonly Trigger[], elements: readonly Element[], armed: TriggerList): void {
-  for (let i = 0; i < triggers.length; i++) {
-    const trigger = triggers[i];
-    if (trigger === 'interaction' && elements.length && triggers === run.block.triggers) {
-      armed.add(whenUsed(elements, armed));
-    } else {
-      armTrigger(elements.length ? trigger : toIdle(trigger), elements, armed, run.parentContext);
-    }
+function watchPlaceholder(run: DeferRun, triggers: readonly Trigger[], list: TriggerList): PlaceholderWatch {
+  const { parentContext, block } = run;
+  const watch: PlaceholderWatch = {
+    run,
+    triggers,
+    list,
+    observer: new MutationObserver(() => followPlaceholder(watch)),
+    elements: elementsOf(run),
+    armed: new ArmedTriggers(fireArmed, list),
+    disarm: disarmPlaceholder
+  };
+  armWatching(run, triggers, watch.elements, watch.armed, list);
+  watch.observer.observe(blockParent(parentContext[containerSlot(parentContext, block.container) + POSITION] as Node), { childList: true });
+  return watch;
+}
+
+/**
+ * Arms the triggers watching the elements of a `@placeholder` on the ones it renders now, when they are no longer the
+ * same (see {@link watchPlaceholder}).
+ *
+ * @param watch - The triggers.
+ */
+function followPlaceholder(watch: PlaceholderWatch): void {
+  const { run, triggers, list } = watch;
+  const elements = elementsOf(run);
+  if (elements.length === watch.elements.length && elements.every((element, index) => element === watch.elements[index])) {
+    return;
   }
+
+  watch.armed.disarm();
+  watch.elements = elements;
+  watch.armed = new ArmedTriggers(fireArmed, list);
+  armWatching(run, triggers, elements, watch.armed, list);
+}
+
+/**
+ * Disarms the triggers watching the elements of a `@placeholder` (see {@link watchPlaceholder}).
+ *
+ * @param this - The triggers.
+ */
+function disarmPlaceholder(this: PlaceholderWatch): void {
+  this.observer.disconnect();
+  this.armed.disarm();
 }
 
 /**

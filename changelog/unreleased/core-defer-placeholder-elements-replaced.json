@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `@defer` with `visible`, `interaction` or `hover` shows its content also when an `@if`, a `@switch` or a `@for` at the top of its `@placeholder` replaced the elements before the trigger fired, as a skeleton giving way to the data once loaded: it kept watching the elements removed, and the content never came.",
+  "it": "Un `@defer` con `visible`, `interaction` o `hover` mostra il contenuto anche quando un `@if`, uno `@switch` o un `@for` in cima al suo `@placeholder` ne ha sostituito gli elementi prima che il trigger scattasse, come uno skeleton che lascia il posto ai dati una volta caricati: continuava a guardare gli elementi rimossi, e il contenuto non arrivava mai."
+}

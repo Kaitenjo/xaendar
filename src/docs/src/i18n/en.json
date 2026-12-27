@@ -4721,7 +4721,7 @@
         "triggers": {
           "title": "The triggers",
           "p1": "The triggers are the ones of <code>@hydrate</code>, but <code>never</code>, separated by commas. Each one renders the content once, the first time it fires. In the examples whose trigger fires by itself, the button above the block removes it and renders it again, its triggers armed anew.",
-          "p2": "<code>visible</code>, <code>interaction</code> and <code>hover</code> watch the elements of the <code>@placeholder</code>: with them, a <code>@placeholder</code> holding an element is required, unless they name the element to watch. The listeners of the <code>@placeholder</code> handle an interaction first, a click with the <code>change</code> or the <code>submit</code> it causes, then the content replaces it.",
+          "p2": "<code>visible</code>, <code>interaction</code> and <code>hover</code> watch the elements of the <code>@placeholder</code>: with them, a <code>@placeholder</code> holding an element is required, unless they name the element to watch. When an <code>@if</code> or a <code>@for</code> of the <code>@placeholder</code> replaces its elements, a skeleton giving way to a name once it is loaded, they watch the new ones. The listeners of the <code>@placeholder</code> handle an interaction first, a click with the <code>change</code> or the <code>submit</code> it causes, then the content replaces it.",
           "load": {
             "title": "<code>load</code>",
             "p1": "<code>load</code> renders the content as soon as the template holding the block is rendered, without blocking it: for a part needed at once, whose code should not delay the page.",

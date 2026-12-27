@@ -731,11 +731,12 @@ export function armTrigger(trigger: Trigger, elements: readonly Element[], armed
 }
 
 /**
- * Fires a list of triggers: what a timer runs, with the list as its argument, so that no closure is created for it.
+ * Fires a list of triggers: what a timer runs, or a list whose triggers belong to another one, with the list as its
+ * argument, so that no closure is created for it.
  *
  * @param armed - The list.
  */
-function fireArmed(armed: TriggerList): void {
+export function fireArmed(armed: TriggerList): void {
   armed.fire();
 }
 
