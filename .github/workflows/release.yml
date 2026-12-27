@@ -10,7 +10,9 @@
 #   change: only the environment keeps a workflow started from another branch from publishing.
 # - npm: a trusted publisher for each published @xaendar package (npmjs.com → package → Settings → Trusted publishing →
 #   GitHub Actions: owner Kaitenjo, repository xaendar, workflow release.yml, environment release). npm then
-#   authenticates this workflow through OIDC (`id-token: write`): no npm token is stored anywhere.
+#   authenticates this workflow through OIDC (`id-token: write`): no npm token is stored anywhere. From a computer
+#   logged in to npm, `npm run prepare:npm -- --go` makes the ones missing, after creating the packages npm does not
+#   have: again before the first release of a new package, which npm wants within 2 days.
 # - VS Code Marketplace: a Trusted Publishing policy of the publisher (marketplace.visualstudio.com/manage → publisher →
 #   Trusted Publishing → Create: owner Kaitenjo, repository xaendar, workflow release.yml, environment release).
 #   `vsce publish --oidc` then authenticates this workflow through OIDC too: no Personal Access Token.

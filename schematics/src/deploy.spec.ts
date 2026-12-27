@@ -49,7 +49,7 @@ describe('deploy', () => {
 
     expect(status).toBe(0);
     expect(steps).toEqual([
-      'check-release --bump=minor', 'publish-extension --check', 'check-dependencies', 'release-changelog --check --bump=minor',
+      'check-release --bump=minor', 'publish-extension --check', 'publish --check', 'check-dependencies', 'release-changelog --check --bump=minor',
       'check-claude-plugin', 'typecheck-specs', 'vitest run', 'typecheck-projects',
       'update-version --bump=minor', 'release-changelog', 'npm i --ignore-scripts', 'build-projects', 'pack-projects',
       'commit-release', 'tag-release', 'publish', 'publish-extension'
@@ -59,12 +59,12 @@ describe('deploy', () => {
   it('leaves out the checks of the job before it', () => {
     const { steps } = deploy(['--bump=major', '--skip-checks']);
 
-    expect(steps.slice(0, steps.indexOf('update-version --bump=major'))).toEqual(['check-release --bump=major', 'publish-extension --check', 'check-dependencies', 'release-changelog --check --bump=major']);
+    expect(steps.slice(0, steps.indexOf('update-version --bump=major'))).toEqual(['check-release --bump=major', 'publish-extension --check', 'publish --check', 'check-dependencies', 'release-changelog --check --bump=major']);
   });
 
   it('finishes a release stopped without a new version, updating the lockfile only when it lags behind', () => {
     const last = ['build-projects', 'pack-projects', 'commit-release', 'tag-release', 'publish', 'publish-extension'];
-    const checks = ['check-release --bump=none', 'publish-extension --check', 'check-dependencies', 'release-changelog --check --bump=none'];
+    const checks = ['check-release --bump=none', 'publish-extension --check', 'publish --check', 'check-dependencies', 'release-changelog --check --bump=none'];
 
     expect(deploy(['--bump=none', '--skip-checks']).steps).toEqual([...checks, 'release-changelog', ...last]);
     expect(deploy(['--bump=none', '--skip-checks'], '1.5.2').steps).toEqual([...checks, 'release-changelog', 'npm i --ignore-scripts', ...last]);

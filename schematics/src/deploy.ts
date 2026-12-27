@@ -128,8 +128,8 @@ function schematic(label: string, script: string, args: string[] = []): DeploySt
  *
  * With `skipChecks` the checks the job `checks` of `release.yml` runs on the same commit, with a token that only reads,
  * are left out: the server of the Claude plugin, the type-checks and the tests, the ones running the code of the
- * repository and every tool it tests with. The checks of where the release starts from and of the token of the
- * extension read the state of the release, and the fixes of `check-dependencies` go into its commit: they stay.
+ * repository and every tool it tests with. The checks of where the release starts from, of the token of the extension
+ * and of what npm lets this release publish read its state, and the fixes of `check-dependencies` go into its commit: they stay.
  *
  * @param bump - The part of the version to increase, or `none`.
  * @param skipChecks - Whether the checks of the job `checks` are left out.
@@ -139,6 +139,7 @@ function listSteps(bump: string, skipChecks: boolean): DeployStep[] {
   const checks: DeployStep[] = [
     schematic('Check where the release starts from', 'check-release', [`--bump=${bump}`]),
     schematic('Check the token of the VS Code extension', 'publish-extension', ['--check']),
+    schematic('Check that npm lets the packages be published', 'publish', ['--check']),
     schematic('Check the dependencies of the packages', 'check-dependencies'),
     schematic('Check the changes to write into the changelog', 'release-changelog', ['--check', `--bump=${bump}`])
   ];

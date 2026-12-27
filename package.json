@@ -33,6 +33,7 @@
     "lint:fix": "eslint . --fix",
     "organize-imports": "tsx --tsconfig tsconfig.json .claude/hooks/organize-imports.ts",
     "pack:projects": "npm run pack --prefix schematics",
+    "prepare:npm": "npm run prepare-npm --prefix schematics --",
     "pretest": "npm run typecheck:specs",
     "publish:extension": "npm run build:schematics && npm run build:projects && npm run publish-extension --prefix schematics",
     "publish:projects": "npm run publish --prefix schematics",

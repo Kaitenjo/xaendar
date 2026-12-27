@@ -5,6 +5,21 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
  */
 export type Registry = {
   /**
+   * The packages it has, by name: the users their versions were published by.
+   */
+  packages: Record<string, string[]>;
+
+  /**
+   * The trusted publishers, by the name of their package.
+   */
+  publishers: Record<string, { id: string, repository: string, file: string, environment: string, permissions: string[] }>;
+
+  /**
+   * The versions staged.
+   */
+  staged: Array<{ id: string, packageName: string, version: string }>;
+
+  /**
    * The versions it accepted, `@xaendar/core@1.6.0`, each with how many times it still answers that there is none: npm
    * serves a version some time after accepting it.
    */
@@ -38,19 +53,104 @@ function fail(code: string, message: string): never {
 }
 
 /**
- * Runs, in the place of `npm`, a command of the scripts of the release: `whoami`, `view` and `publish` as npm 12 with a
- * {@link Registry}, any other one printing itself.
+ * Reads the `package.json` of the folder npm runs in.
+ *
+ * @returns The name and the version of the package.
+ */
+function readPackageJson(): { name: string, version: string } {
+  return JSON.parse(readFileSync('package.json', 'utf-8')) as { name: string, version: string };
+}
+
+/**
+ * Runs the commands about what the registry lets be published: the publication tried with `--dry-run`, `view` for the
+ * users of the versions, `trust` and `stage`. Of the output of npm only what the scripts read is there.
+ *
+ * @param registry - The registry, written once the command has run.
+ * @param registryPath - The path of the registry.
+ * @param command - The command.
+ * @param args - Its arguments.
+ */
+function prepare(registry: Registry, registryPath: string, command: string, args: readonly string[]): void {
+  const { packages, publishers, staged, errors, commands } = registry;
+  const local = command === 'publish' || args[0] === 'publish' ? readPackageJson() : undefined;
+  const line = [command, ...local ? [...command === 'stage' ? args.slice(0, 1) : [], local.name] : args.filter(argument => !argument.startsWith('--'))].join(' ');
+  commands.push(line);
+  const error = errors[line]?.shift();
+  let output = '';
+  let missing = false;
+  if (!error) {
+    const name = local?.name ?? args[1];
+    switch (command === 'publish' || command === 'view' ? command : `${command} ${args[0]}`) {
+      case 'publish':
+        output = publishers[name] ? '' : 'warn';
+        break;
+
+      case 'view': {
+        const users = packages[args[0].slice(0, args[0].lastIndexOf('@'))];
+        missing = !users;
+        // As npm does: one value alone is not in an array
+        output = JSON.stringify(users?.length === 1 ? users[0] : users);
+        break;
+      }
+
+      case 'trust list':
+        output = publishers[name] ? JSON.stringify(publishers[name]) : '';
+        break;
+
+      case 'trust revoke':
+        delete publishers[name];
+        break;
+
+      case 'trust github':
+        missing = !packages[name];
+        publishers[name] = { id: `new-${name}`, repository: args[args.indexOf('--repo') + 1], file: args[args.indexOf('--file') + 1], environment: args[args.indexOf('--env') + 1], permissions: args.includes('--allow-publish') ? ['createPackage'] : [] };
+        break;
+
+      case 'stage publish':
+        packages[name] ??= ['owner'];
+        staged.push({ id: `staged-${name}`, packageName: name, version: local!.version });
+        break;
+
+      case 'stage list':
+        output = JSON.stringify(staged);
+        break;
+
+      case 'stage reject':
+        registry.staged = staged.filter(({ id }) => id !== name);
+        break;
+    }
+  }
+
+  writeFileSync(registryPath, JSON.stringify(registry));
+  if (error || missing) {
+    fail(error ?? 'E404', 'The registry fails');
+  }
+
+  if (output === 'warn') {
+    console.error('npm warn publish This command requires you to be logged in to https://registry.npmjs.org/ (dry-run)');
+  } else if (output) {
+    console.log(output);
+  }
+}
+
+/**
+ * Runs, in the place of `npm`, a command of the scripts of the release: `whoami`, `view`, `publish`, `stage` and
+ * `trust` as npm 12 with a {@link Registry}, any other one printing itself.
  *
  * @param registryPath - The path of the registry.
  * @param command - The command.
  * @param args - Its arguments.
  */
 function npm(registryPath: string, command: string, ...args: string[]): void {
-  const registry: Registry = { accepted: {}, delays: {}, errors: {}, commands: [], ...existsSync(registryPath) ? JSON.parse(readFileSync(registryPath, 'utf-8')) as Partial<Registry> : {} };
+  const registry: Registry = { packages: {}, publishers: {}, staged: [], accepted: {}, delays: {}, errors: {}, commands: [], ...existsSync(registryPath) ? JSON.parse(readFileSync(registryPath, 'utf-8')) as Partial<Registry> : {} };
   const { accepted, delays, errors, commands } = registry;
-  let target = args[0];
+  if (command === 'trust' || command === 'stage' || args.includes('--dry-run') || args.includes('_npmUser')) {
+    return prepare(registry, registryPath, command, args);
+  }
+
+  let target = args.find(argument => !argument.startsWith('--'))!;
   if (command === 'publish') {
-    const { name, version } = JSON.parse(readFileSync('package.json', 'utf-8')) as { name: string, version: string };
+    const { name, version } = readPackageJson();
     target = `${name}@${version}`;
   }
 

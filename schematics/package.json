@@ -13,6 +13,7 @@
     "checkout-release": "node src/checkout-release.ts",
     "deploy": "node dist/deploy.js",
     "pack": "node dist/pack-projects.js",
+    "prepare-npm": "node src/prepare-npm.ts",
     "publish": "node dist/publish.js",
     "publish-extension": "node dist/publish-extension.js",
     "tag-release": "node dist/tag-release.js",

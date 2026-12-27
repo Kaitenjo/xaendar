@@ -33,6 +33,28 @@ function publish(registry: Partial<Registry> = {}, env: Record<string, string> =
 }
 
 /**
+ * The trusted publisher of a package.
+ */
+const PUBLISHER = { id: '1', repository: 'Kaitenjo/xaendar', file: 'release.yml', environment: 'release', permissions: ['createPackage'] };
+
+/**
+ * Checks, in the workflow of the release, that {@link PACKAGES} can be published.
+ *
+ * @param registry - What the registry holds, and how it fails.
+ * @returns What the script printed, and the commands of npm it ran.
+ */
+function check(registry: Partial<Registry>): ScriptResult & { commands: string[] } {
+  const { read, run } = createRepository({
+    'registry.json': JSON.stringify(registry),
+    'packages/language-server/package.json': '{ "name": "@xaendar/language-server", "private": true }',
+    'packages/vscode-client/package.json': '{ "name": "@xaendar/vscode-client" }',
+    ...Object.fromEntries(Object.keys(PACKAGES).map(name => [`packages/${name}/package.json`, JSON.stringify({ name: `@xaendar/${name}` })]))
+  });
+  const result = run('publish.ts', ['--check'], { PUBLISH_PAUSE: '1', GITHUB_ACTIONS: 'true', ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.example.invalid' });
+  return { ...result, commands: (JSON.parse(read('registry.json')) as Registry).commands };
+}
+
+/**
  * Keeps the packages a command names, in order.
  *
  * @param commands - The commands run.
@@ -110,6 +132,19 @@ describe('publish', () => {
     expect(output).toContain(`${message}, after 3 attempts. Once npm answers, --bump=none finishes the release`);
     expect(targetsOf(commands, command).filter(name => name === 'types')).toHaveLength(3);
     expect(targetsOf(commands, 'publish')).not.toContain('core');
+  });
+
+  it('checks, publishing nothing, that npm lets the workflow publish each package', () => {
+    const publishers = { '@xaendar/common': PUBLISHER, '@xaendar/core': PUBLISHER, '@xaendar/forms': PUBLISHER };
+    const refused = check({ publishers });
+
+    expect(refused.status).toBe(1);
+    expect(refused.output).toContain('does not let this workflow publish 1 package(s): @xaendar/types\n');
+    expect(refused.commands).toEqual(['common', 'core', 'forms', 'types', 'types', 'types'].map(name => `publish @xaendar/${name}`));
+
+    const allowed = check({ publishers: { ...publishers, '@xaendar/types': PUBLISHER }, errors: { 'publish @xaendar/core': ['E502'] } });
+    expect(allowed.status).toBe(0);
+    expect(allowed.commands).toHaveLength(5);
   });
 
   it('asks who is logged in, except in a workflow, whose token npm asks for by itself', () => {

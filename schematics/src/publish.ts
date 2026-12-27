@@ -1,7 +1,9 @@
 import { execSync, spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { isPublished, readPublishedPackages } from './lib/published-projects.ts';
 
 /**
  * Base path to the distribution folder containing all scoped packages.
@@ -9,12 +11,6 @@ import { setTimeout as sleep } from 'node:timers/promises';
  * to reach the monorepo root, then into `dist/@xaendar`.
  */
 const DIST_FOLDER = '../dist/@xaendar';
-
-/**
- * Projects found in {@link DIST_FOLDER} that are not published to npm: the VS Code extension goes to the Marketplace
- * (`vsce publish`).
- */
-const EXCLUDED_PROJECTS = ['vscode-client'];
 
 /**
  * How many times npm is asked the same thing before the release stops: a request that fails, of the many each package
@@ -158,7 +154,7 @@ async function askNpm<T>(ask: () => T | undefined, failure: string): Promise<T> 
  */
 function isServed(name: string, version: string): Promise<boolean> {
   return askNpm(() => {
-    const { status, stdout, stderr } = spawnSync(`npm view ${name}@${version} version`, { shell: true, encoding: 'utf-8' });
+    const { status, stdout, stderr } = spawnSync(`npm view ${name}@${version} version --loglevel=error`, { shell: true, encoding: 'utf-8' });
     if (status === 0 || stderr.includes('code E404')) {
       return stdout.trim() === version;
     }
@@ -182,7 +178,7 @@ function isServed(name: string, version: string): Promise<boolean> {
 async function publish(name: string, version: string, projectPath: string): Promise<void> {
   console.log(`🚀 Publishing ${name}...`);
   const message = await askNpm(() => {
-    const { status, stderr } = spawnSync('npm publish --access public', { shell: true, cwd: projectPath, encoding: 'utf-8', stdio: ['inherit', 'inherit', 'pipe'] });
+    const { status, stderr } = spawnSync('npm publish --access public --loglevel=notice', { shell: true, cwd: projectPath, encoding: 'utf-8', stdio: ['inherit', 'inherit', 'pipe'] });
     if (stderr.includes('You cannot publish over the previously published versions')) {
       return `⏭️  npm has already accepted ${name}@${version}\n`;
     }
@@ -241,7 +237,7 @@ async function waitUntilServed(versions: Map<string, string>): Promise<void> {
  * // Publishes @xaendar/types, @xaendar/common, ..., each after its dependencies
  */
 async function publishAll(): Promise<void> {
-  const projects = readdirSync(DIST_FOLDER).filter(project => !EXCLUDED_PROJECTS.includes(project));
+  const projects = readdirSync(DIST_FOLDER).filter(isPublished);
   console.log(`\n📦 Publishing ${projects.length} @xaendar package(s)...\n`);
 
   for (const group of groupByDependencies(projects)) {
@@ -263,5 +259,50 @@ async function publishAll(): Promise<void> {
   console.log('🎉 All packages published successfully!');
 }
 
+/**
+ * Asks npm whether it lets this workflow publish a package. A publication tried without publishing anything exchanges the
+ * token of the job as a real one does, and only warns when it gets nothing for it. Its version is one no package has.
+ *
+ * @param name - The name of the package.
+ * @param folder - An empty folder.
+ * @returns `true` when it does.
+ */
+function isAllowed(name: string, folder: string): boolean {
+  writeFileSync(join(folder, 'package.json'), JSON.stringify({ name, version: '999.0.0' }));
+  const { status, stderr } = spawnSync('npm publish --dry-run --access public --loglevel=warn', { shell: true, cwd: folder, encoding: 'utf-8' });
+  return status === 0 && !stderr.includes('requires you to be logged in');
+}
+
+/**
+ * Stops the release, before it changes anything, when npm does not let this workflow publish a package: the version
+ * would have its commit and its tag, and only the packages before that one on npm. npm answers alike for a package it
+ * does not have, a trusted publisher missing or no longer honoured and a failure of its own: the ones refused are asked
+ * again, {@link ATTEMPTS} times at most.
+ */
+async function checkPublishers(): Promise<void> {
+  const folder = mkdtempSync(join(tmpdir(), 'xaendar-publish-'));
+  let refused = readPublishedPackages().map(({ name }) => name!);
+  for (let attempt = 1; attempt <= ATTEMPTS && refused.length; attempt++) {
+    if (attempt > 1) {
+      console.log(`⏳ npm refuses ${refused.length} package(s): trying again in ${PAUSE / 1000} s`);
+      await sleep(PAUSE);
+    }
+
+    refused = refused.filter(name => !isAllowed(name, folder));
+  }
+
+  rmSync(folder, { recursive: true, force: true });
+  if (refused.length) {
+    console.error(`❌ npm does not let this workflow publish ${refused.length} package(s): ${refused.join(', ')}\n   Prepare them from a computer logged in to npm: npm run prepare:npm (with the name of a package it finds ready, to give it the trusted publisher again)`);
+    process.exit(1);
+  }
+
+  console.log('✅ npm lets this workflow publish every package');
+}
+
 checkAuth();
-await publishAll();
+if (!process.argv.includes('--check')) {
+  await publishAll();
+} else if (isTrustedPublishing()) {
+  await checkPublishers();
+}
