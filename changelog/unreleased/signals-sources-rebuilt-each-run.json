@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "An effect, a binding or a computed that reads the same signals as in its previous run, up to 32 of them, follows them faster, two in half the time and eight in a sixth of it, and leaves almost no memory to free: animations and drags updating many of them are smoother.",
+  "it": "Un effect, un binding o un computed che legge gli stessi signal dell'esecuzione precedente, fino a 32, li segue più in fretta, due in metà del tempo e otto in un sesto, e non lascia quasi memoria da liberare: animazioni e trascinamenti che ne aggiornano molti sono più fluidi."
+}

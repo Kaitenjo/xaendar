@@ -1319,6 +1319,152 @@ describe('Computed', () => {
     });
   });
 
+  describe('sources collected again', () => {
+    /** The States a callback may read, by name. */
+    const states = { a: new State(1), b: new State(1), c: new State(1), d: new State(1), e: new State(1) };
+    /** Reads States by the letters of their names. */
+    const read = (names: string) => [...names].forEach(name => states[name as keyof typeof states].get());
+    /** The names of the sources of a node. */
+    const sourcesOf = (computed: Computed) => computed.getSources(PRIVATE).map(source => Object.entries(states).find(([, state]) => state === source)?.[0]).join('');
+
+    it.each([
+      ['abcd', 'abcd', 'abcd'],
+      ['abcd', 'abacbd', 'abcd'],
+      ['abcd', 'abc', 'abc'],
+      ['abcd', 'a', 'a'],
+      ['abcd', '', ''],
+      ['abcd', 'abcde', 'abcde'],
+      ['abcd', 'abecd', 'abecd'],
+      ['abcd', 'dcba', 'dcba'],
+      ['a', 'aa', 'a'],
+      ['a', 'ab', 'ab'],
+      ['a', 'ba', 'ba'],
+      ['a', '', ''],
+      ['', 'ab', 'ab']
+    ])('reading "%s", then "%s", holds "%s", and is a sink of these alone', (before, after, expected) => {
+      const trigger = new State(before);
+      const computed = new Computed(() => {
+        read(trigger.get());
+        return trigger.get();
+      });
+      const watcher = new Watcher(() => { });
+      watcher.watch(computed);
+      computed.get();
+
+      trigger.set(after);
+      computed.get();
+
+      expect(sourcesOf(computed)).toBe(expected);
+      expect(Object.entries(states).filter(([, state]) => state.hasSinks(PRIVATE)).map(([name]) => name).join('')).toBe([...expected].sort().join(''));
+      watcher.unwatch(computed);
+      expect(Object.values(states).some(state => state.hasSinks(PRIVATE))).toBe(false);
+    });
+
+    it('makes no other list when it reads the same ones in the same order', () => {
+      const trigger = new State(1);
+      const computed = new Computed(() => {
+        read('abcd');
+        return trigger.get();
+      });
+      computed.get();
+      trigger.set(2);
+
+      const concat = vi.spyOn(Array.prototype, 'concat');
+      const value = computed.get();
+      const { length } = concat.mock.calls;
+      concat.mockRestore();
+
+      expect(value).toBe(2);
+      expect(length).toBe(0);
+    });
+
+    it('tells the ones read until then while it computes, and goes on', () => {
+      const trigger = new State(1);
+      const seen = new Array<string>();
+      const computed: Computed<number> = new Computed(() => {
+        seen.push(`${computed.hasSources(PRIVATE)}`);
+        read('ab');
+        seen.push(sourcesOf(computed));
+        read('c');
+        return trigger.get();
+      });
+      computed.get();
+
+      trigger.set(2);
+      computed.get();
+
+      expect(seen).toEqual(['false', 'ab', 'false', 'ab']);
+      expect(computed.getSources(PRIVATE)).toEqual([states.a, states.b, states.c, trigger]);
+    });
+
+    it('leaves its only source when its callback unwatches it before reading it again', () => {
+      const unwatched = vi.fn();
+      const state = new State(1, { unwatched });
+      const watcher = new Watcher(() => { });
+      const computed: Computed<number> = new Computed(() => {
+        if (untrack(() => state.get()) === 2) {
+          untrack(() => watcher.unwatch(computed));
+        }
+        return state.get();
+      });
+      watcher.watch(computed);
+      computed.get();
+
+      state.set(2);
+
+      expect(computed.get()).toBe(2);
+      expect(unwatched).toHaveBeenCalledOnce();
+      expect(state.hasSinks(PRIVATE)).toBe(false);
+    });
+
+    it('is a sink of every source when its callback watches it halfway through the evaluation', () => {
+      const trigger = new State(1);
+      const notify = vi.fn();
+      const watcher = new Watcher(notify);
+      const computed: Computed<number> = new Computed(() => {
+        const value = trigger.get();
+        read('a');
+        if (value === 2) {
+          untrack(() => watcher.watch(computed));
+        }
+        read('bc');
+        return value;
+      });
+      computed.get();
+      trigger.set(2);
+      computed.get();
+
+      expect([trigger, states.a, states.b, states.c].map(state => state.getSinks(PRIVATE))).toEqual([[computed], [computed], [computed], [computed]]);
+      states.c.set(untrack(() => states.c.get()) + 1);
+      expect(notify).toHaveBeenCalledOnce();
+      watcher.unwatch(computed);
+    });
+
+    it('does not make its sources unwatched when its callback unwatches it and watches it again', () => {
+      const unwatched = vi.fn();
+      const first = new State(1);
+      const second = new State(1, { unwatched });
+      const watcher = new Watcher(() => { });
+      const computed: Computed<number> = new Computed(() => {
+        if (first.get() === 2) {
+          untrack(() => {
+            watcher.unwatch(computed);
+            watcher.watch(computed);
+          });
+        }
+        return second.get();
+      });
+      watcher.watch(computed);
+      computed.get();
+
+      first.set(2);
+      computed.get();
+
+      expect(unwatched).not.toHaveBeenCalled();
+      expect(second.getSinks(PRIVATE)).toEqual([computed]);
+    });
+  });
+
   describe('getSinks() / getSources()', () => {
     it('reject calls with wrong symbol', () => {
       const computed = new Computed(() => 1);

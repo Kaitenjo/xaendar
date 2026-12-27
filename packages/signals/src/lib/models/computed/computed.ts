@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { addToSmallSet, deleteFromSmallSet, emptySmallSet, findInSmallSet, forEachInSmallSet, smallSetHas, smallSetSize, smallSetToArray, type SmallSet } from '@xaendar/common';
-import { ARMED, CHANGED_WHILE_COMPUTING, CHECKED, CHECKING, CLEAN, COMPUTING, DIRTY, EVALUATED, FAILED, STATE_BITS } from '../../costants/computed-flags.constant';
+import { ARMED, CHANGED_WHILE_COMPUTING, CHECKED, CHECKING, CLEAN, COMPUTING, DIRTY, EVALUATED, FAILED, ONE_READ, READ_SHIFT, SAME_SOURCES, STATE_BITS } from '../../costants/computed-flags.constant';
 import { ComparedCallback } from '../../types/compared-callback.type';
 import { ComputedState } from '../../types/computed-state.type';
 import { SignalOptions } from '../../types/signal-options.type';
@@ -43,7 +43,8 @@ export class Computed<T = any> {
   #outcome: unknown;
   /**
    * The state of this Signal in the first two bits ({@link STATE_BITS}), then what its evaluations and the changes of its
-   * sources left ({@link EVALUATED}, {@link FAILED}, {@link ARMED}, {@link CHANGED_WHILE_COMPUTING}, {@link CHECKING}).
+   * sources left ({@link EVALUATED}, {@link FAILED}, {@link ARMED}, {@link CHANGED_WHILE_COMPUTING}, {@link CHECKING},
+   * {@link SAME_SOURCES}).
    *
    * - `~dirty~`     — value is known to be stale or has never been evaluated.
    * - `~checked~`   — an indirect source changed; may or may not be stale.
@@ -55,9 +56,9 @@ export class Computed<T = any> {
    */
   #flags: number;
   /**
-   * The ordered set of Signals read during the last evaluation of
-   * `#callback`. Cleared and rebuilt on every re-evaluation so that
-   * conditional branches that are no longer taken stop being tracked.
+   * The ordered set of Signals read during the last evaluation of `#callback`. An evaluation collects them again, so that
+   * the branches no longer taken stop being tracked: it keeps the set it finds as long as it reads the same ones in the
+   * same order (see {@link SAME_SOURCES}), and makes another one from the first difference on.
    *
    * May contain both `State` and `Computed` instances.
    *
@@ -76,6 +77,7 @@ export class Computed<T = any> {
  */
   public getSources(symbol: symbol): (State<unknown> | Computed<unknown>)[] {
     assertPrivateContext(symbol);
+    Computed.#keepSourcesRead(this);
     return smallSetToArray(this.#sources);
   }
   /**
@@ -91,6 +93,7 @@ export class Computed<T = any> {
    */
   public hasSources(symbol: symbol): boolean {
     assertPrivateContext(symbol);
+    Computed.#keepSourcesRead(this);
     return smallSetSize(this.#sources) !== 0;
   }
   /**
@@ -317,6 +320,23 @@ export class Computed<T = any> {
    */
   public addSource(source: State | Computed, symbol: symbol) {
     assertPrivateContext(symbol);
+    if (this.#flags & SAME_SOURCES) {
+      const read = this.#flags >> READ_SHIFT;
+      const sources = this.#sources;
+      // Where the previous evaluation read it: at the next place, it is the source expected, before it was read already
+      const place = Array.isArray(sources) ? sources[read] === source ? read : sources.indexOf(source) : sources === source ? 0 : -1;
+      if (place === read) {
+        this.#flags += ONE_READ;
+        return;
+      }
+
+      if (place !== -1 && place < read) {
+        return;
+      }
+
+      Computed.#keepSourcesRead(this);
+    }
+
     // A source read again leaves the size unchanged: the set is looked through once
     const size = smallSetSize(this.#sources);
     this.#sources = addToSmallSet(this.#sources, source);
@@ -328,6 +348,30 @@ export class Computed<T = any> {
     if (smallSetSize(this.#sinks)) {
       source.addSink(this, PRIVATE);
     }
+  }
+
+  /**
+   * Leaves in the sources of a Computed computing only the ones its evaluation read, when they still are the ones of the
+   * previous evaluation (see {@link SAME_SOURCES}): the next ones read are added to them.
+   *
+   * @param computed - The Computed; any other one is left as it is.
+   * @returns `true` when the evaluation read all the ones of the previous evaluation, and no other.
+   */
+  static #keepSourcesRead(computed: Computed): boolean {
+    if (!(computed.#flags & SAME_SOURCES)) {
+      return false;
+    }
+
+    const read = computed.#flags >> READ_SHIFT;
+    computed.#flags &= SAME_SOURCES - 1;
+    if (read === smallSetSize(computed.#sources)) {
+      return true;
+    }
+
+    // Another set, never this one cut: the evaluation leaves its sources no longer read once it is over
+    const sources = computed.#sources as State[];
+    computed.#sources = read === 0 ? emptySmallSet() : read === 1 ? sources[0] : sources.slice(0, read);
+    return false;
   }
 
   /**
@@ -422,6 +466,8 @@ export class Computed<T = any> {
         this.#flags = this.#flags & ~STATE_BITS | DIRTY;
       }
 
+      // Watched by its own callback, it is a sink of the sources read until now, then of the next ones as it reads them
+      Computed.#keepSourcesRead(this);
       forEachInSmallSet(this.#sources, Computed.#linkSource, this);
       if (missed) {
         Computed.#settleMissed(this);
@@ -492,6 +538,8 @@ export class Computed<T = any> {
     this.#sinks = deleteFromSmallSet(this.#sinks, sink);
 
     if (smallSetSize(this.#sinks) === 0) {
+      // Unwatched by its own callback, it leaves the sources read until now, the others once the evaluation is over
+      Computed.#keepSourcesRead(this);
       forEachInSmallSet(this.#sources, Computed.#unlinkSource, this);
     }
   }
@@ -500,7 +548,7 @@ export class Computed<T = any> {
    * Executes the `#callback` of a Computed to recompute its value.
    *
    * Implements the "recalculate dirty computed Signal" algorithm:
-   * 1. Starts collecting the sources again, keeping the previous ones aside.
+   * 1. Starts collecting the sources again, in the set of the previous ones as long as they are the same.
    * 2. Sets `computing` to this Signal for automatic dependency tracking, keeping the computation it interrupts.
    * 3. Runs the callback, caching the return value or any thrown exception.
    * 4. Restores the previous `computing` value, and, when this Signal is live, removes it from the sinks of the
@@ -518,15 +566,22 @@ export class Computed<T = any> {
     computed.#flags &= ~ARMED;
     /*
       The sources are collected again, without unlinking the previous ones first: a source read by both evaluations
-      keeps this Signal as a sink, so it is not unwatched and watched again at every evaluation. The evaluation is
-      expected to read as many sources as the previous one, so that a Signal reading many of them starts with a Set
+      keeps this Signal as a sink, so it is not unwatched and watched again at every evaluation. Nearly always they are
+      the same ones, in the same order: the set of the previous ones is kept until a source differs, so that an evaluation
+      allocates none. A Signal reading many of them collects them in another Set, which has no places to compare
     */
     const previousSources = computed.#sources;
-    computed.#sources = emptySmallSet(smallSetSize(previousSources));
+    const collectsAgain = previousSources instanceof Set || smallSetSize(previousSources) === 0;
+    if (collectsAgain) {
+      computed.#sources = emptySmallSet(smallSetSize(previousSources));
+    }
     // Whether it is a sink of the previous sources, whatever the evaluation does to its own sinks
     const live = smallSetSize(computed.#sinks) !== 0;
 
     computed.setState(COMPUTING, PRIVATE);
+    if (!collectsAgain) {
+      computed.#flags |= SAME_SOURCES;
+    }
     /*
       N.B. Deliberate: the computation it interrupts is kept in a local and put back by an assignment, never by a call.
       A stack overflow in deeply nested computations would also overflow a call in the `finally`, leaving this Signal
@@ -556,11 +611,13 @@ export class Computed<T = any> {
       Only a live Signal is a sink of its sources: it stops being one of the sources it no longer reads. It is the
       liveness it had before the evaluation that counts: watched by its own callback, it was the sink of none.
       Unwatched by it (an effect disposing itself), it left only the sources read until then: it leaves every previous
-      one, the ones it read again after included, a source it left already ignoring it (see `removeSink`)
+      one, the ones it read again after included, a source it left already ignoring it (see `removeSink`). Having read the
+      same ones, nearly always, there is none to leave
     */
+    const sameSources = Computed.#keepSourcesRead(computed);
     let unlinkFailed = false;
     let unlinkError: unknown;
-    if (live) {
+    if (live && !sameSources) {
       // An `unwatched` callback throwing leaves the evaluation to end: ~computing~ for good, every later read was a cycle
       try {
         forEachSettled(previousSources, smallSetSize(computed.#sinks) ? Computed.#unlinkSourceNotRead : Computed.#unlinkSource, computed);

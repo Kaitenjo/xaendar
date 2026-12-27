@@ -51,3 +51,20 @@ export const CHANGED_WHILE_COMPUTING = 1 << 5;
  * `Computed` again and again, on the stack too. A source having it is read by a read not over yet: a cycle.
  */
 export const CHECKING = 1 << 6;
+
+/**
+ * The flag of a `Computed` computing that read, until now, the sources of its previous evaluation in the same order: the
+ * list it holds is still that one, and the number of the ones read again is in the bits from {@link READ_SHIFT} on.
+ */
+export const SAME_SOURCES = 1 << 7;
+
+/**
+ * The position of the bits of the flags of a `Computed` counting the sources read again (see {@link SAME_SOURCES}), as few
+ * as a `SmallSet` keeps in an array.
+ */
+export const READ_SHIFT = 8;
+
+/**
+ * What the flags of a `Computed` grow by when it reads a source again (see {@link SAME_SOURCES}).
+ */
+export const ONE_READ = 1 << READ_SHIFT;
