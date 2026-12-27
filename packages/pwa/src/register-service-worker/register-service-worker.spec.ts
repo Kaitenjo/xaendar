@@ -2,11 +2,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerServiceWorker } from './register-service-worker';
 
+/** A worker being installed. */
+class FakeWorker extends EventTarget {
+  readonly scriptURL = `http://localhost${url}`;
+  state = 'installing';
+
+  become(state: string): void {
+    this.state = state;
+    this.dispatchEvent(new Event('statechange'));
+  }
+}
+
+/** The registration of the worker, which finds versions when the test says so. */
+class FakeRegistration extends EventTarget {
+  installing: FakeWorker | null = null;
+  readonly update = vi.fn(async () => undefined);
+
+  find(): FakeWorker {
+    this.installing = new FakeWorker();
+    this.dispatchEvent(new Event('updatefound'));
+    return this.installing;
+  }
+}
+
 /** The service workers of the browser: what the worker in control answers is chosen by the test. */
 class FakeContainer extends EventTarget {
   controller: { postMessage: (data: { scripts: string[] }, ports: MessagePort[]) => void } | null = null;
-  readonly update = vi.fn(async () => undefined);
-  readonly register = vi.fn(async (_url: string, _options: object): Promise<{ update: () => Promise<undefined> }> => ({ update: this.update }));
+  readonly registration = new FakeRegistration();
+  /** Never, without a worker of an earlier visit. */
+  ready = new Promise<FakeRegistration>(() => undefined);
+  readonly update = this.registration.update;
+  readonly register = vi.fn(async (_url: string, _options: object): Promise<FakeRegistration> => this.registration);
   readonly asked = new Array<string[]>();
 
   /** Another worker takes over: `has` tells whether it knows the scripts of the page. */
@@ -53,12 +79,12 @@ describe('registerServiceWorker', () => {
     expect(container.register).toHaveBeenCalledWith('/app/service-worker.js', { updateViaCache: 'none' });
   });
 
-  it('waits for the page to load', () => {
+  it('waits for the page to load', async () => {
     vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive');
     registerServiceWorker({ url });
     expect(container.register).not.toHaveBeenCalled();
     dispatchEvent(new Event('load'));
-    expect(container.register).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(container.register).toHaveBeenCalledOnce());
   });
 
   it('does nothing in development, nor where there are no service workers', async () => {
@@ -74,8 +100,56 @@ describe('registerServiceWorker', () => {
   it('goes on without a worker the browser refuses', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     container.register.mockRejectedValue(new Error('404'));
-    registerServiceWorker({ url });
+    const updates = registerServiceWorker({ url });
     await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce());
+    await expect(updates.check()).rejects.toThrow('404');
+  });
+
+  it('warns about a version which could not be installed, the first one included', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { registration } = container;
+    const first = registration.installing = new FakeWorker();
+    registerServiceWorker({ url });
+    await vi.waitFor(() => expect(container.register).toHaveBeenCalledOnce());
+    // Some browsers announce it after the registration
+    registration.dispatchEvent(new Event('updatefound'));
+    first.become('redundant');
+    expect(warn.mock.calls).toEqual([[expect.stringContaining(`The service worker http://localhost${url} could not be installed`)]]);
+    // The one a later version replaces was installed
+    const second = registration.find();
+    ['installed', 'activating', 'activated', 'redundant'].forEach(state => second.become(state));
+    expect(warn).toHaveBeenCalledOnce();
+    registration.find().become('redundant');
+    expect(warn).toHaveBeenCalledTimes(2);
+    registration.installing = null;
+    registration.dispatchEvent(new Event('updatefound'));
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('warns once about a version found, and not installed, while the page was still loading', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive');
+    const { registration } = container;
+    container.ready = Promise.resolve(registration);
+    registerServiceWorker({ url });
+    await container.ready;
+    registration.find().become('redundant');
+    expect(warn).toHaveBeenCalledOnce();
+    // Watched again once registered
+    dispatchEvent(new Event('load'));
+    await vi.waitFor(() => expect(container.register).toHaveBeenCalledOnce());
+    registration.find().become('redundant');
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('looks for a version asked for before the registration once it is done', async () => {
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive');
+    const checked = registerServiceWorker({ url }).check();
+    await Promise.resolve();
+    expect(container.update).not.toHaveBeenCalled();
+    dispatchEvent(new Event('load'));
+    await checked;
+    expect(container.update).toHaveBeenCalledOnce();
   });
 
   it('tells when a worker without the scripts of the page takes over, and loads the page only when asked', async () => {

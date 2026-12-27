@@ -1989,6 +1989,16 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'tools/pwa'
   },
   {
+    phase: 'Runtime',
+    message: 'The service worker <url> could not be registered: the application works without it.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Runtime',
+    message: 'The service worker <url> could not be installed: the application goes on without it, or with the version before. The console of the worker tells why.',
+    page: 'tools/pwa'
+  },
+  {
     phase: 'Build',
     message: '✖  No xaendar.json found: run xd add storybook inside a project.',
     page: 'tools/storybook'

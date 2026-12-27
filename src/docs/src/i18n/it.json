@@ -6424,7 +6424,7 @@
           "title": "Una nuova versione",
           "p1": "Il browser cerca una nuova versione al caricamento di una pagina, e ogni ora in una pagina lasciata aperta. Scarica solo i file cambiati. La pagina non si ricarica mai da sola, perché chi la usa può essere nel mezzo di un testo: <code>updateAvailable()</code> diventa <code>true</code>, in ogni scheda, e un pulsante la ricarica al momento giusto.",
           "p2": "Senza quel pulsante non si rompe niente: la pagina continua con la sua versione, i cui file restano fino a quella successiva, e il prossimo caricamento dell’applicazione mostra quella nuova.",
-          "p3": "<code>updates.check()</code> cerca subito una nuova versione, per un pulsante delle impostazioni. <code>registerServiceWorker({ checkEvery: 0 })</code> toglie il controllo di ogni ora."
+          "p3": "<code>updates.check()</code> cerca subito una nuova versione, per un pulsante delle impostazioni; la sua promise viene rifiutata se il browser non è riuscito a cercarla, come senza rete. <code>registerServiceWorker({ checkEvery: 0 })</code> toglie il controllo di ogni ora."
         },
         "settings": {
           "title": "Impostazioni",
@@ -8133,6 +8133,14 @@
     "Cannot store <url>: the server answers with something else than the file of the build.": {
       "cause": "Il server ha risposto al service worker con un contenuto diverso dal file della build: la pagina di un login, un file della versione precedente che una CDN ha ancora, o un <code>index.html</code> modificato dal server, con un nonce, uno script o il nome dell’utente. La versione non si installa e resta quella di prima.",
       "fix": "Niente, se è passeggero: il browser riprova alla prossima visita. Se il server o la CDN cambia sempre le pagine, scrivi <code>\"pages\": \"network\"</code> in <code>pwa</code>, oppure fai in modo che lasci i file della build come sono. Un file riscritto a ogni rilascio, come un <code>config.json</code>, va in <code>exclude</code>."
+    },
+    "The service worker <url> could not be registered: the application works without it.": {
+      "cause": "Il browser ha rifiutato il file del service worker: il server risponde con un errore, con la pagina dell’applicazione al suo posto o, per Firefox, con <code>Vary: *</code>, oppure la <code>Content-Security-Policy</code> non lo permette. L’errore dopo il messaggio dice quale.",
+      "fix": "Apri l’URL del service worker: il server deve rispondere con il file della build, inviato come JavaScript. Con una <code>Content-Security-Policy</code>, aggiungi <code>worker-src 'self'</code>."
+    },
+    "The service worker <url> could not be installed: the application goes on without it, or with the version before. The console of the worker tells why.": {
+      "cause": "Un file della build non è stato salvato: il server risponde con un errore, come per un file rimasto fuori dal rilascio, o con un altro contenuto (<code>Cannot store &lt;url&gt;</code> nella console del worker), la rete è mancata nel frattempo, oppure il browser non ha spazio per contenerlo. Chi non ha una versione precedente non ha niente offline.",
+      "fix": "Leggi l’errore del worker negli strumenti di sviluppo e controlla che il sito abbia tutti i file della build. Il browser riprova alla prossima visita."
     },
     "✖  No xaendar.json found: run xd add storybook inside a project.": {
       "cause": "xd add storybook fuori da ogni progetto: nessuna cartella, da quella corrente in su, contiene un xaendar.json.",

@@ -6424,7 +6424,7 @@
           "title": "A new version",
           "p1": "The browser looks for a new version when a page is loaded, and every hour in a page left open. It downloads only the files that changed. The page never reloads by itself, since the user may be writing: <code>updateAvailable()</code> becomes <code>true</code>, in every tab, and a button does it when they want.",
           "p2": "Without that button nothing breaks: the page goes on with its version, whose files stay until the next one, and the next load of the application shows the new one.",
-          "p3": "<code>updates.check()</code> looks for a new version now, for a button of the settings. <code>registerServiceWorker({ checkEvery: 0 })</code> takes away the check of every hour."
+          "p3": "<code>updates.check()</code> looks for a new version now, for a button of the settings; its promise is rejected when the browser could not look, as without the network. <code>registerServiceWorker({ checkEvery: 0 })</code> takes away the check of every hour."
         },
         "settings": {
           "title": "Settings",
@@ -8133,6 +8133,14 @@
     "Cannot store <url>: the server answers with something else than the file of the build.": {
       "cause": "The server answered the service worker with another content than the file of the build: the page of a login, a file a CDN still has of the version before, or an <code>index.html</code> it changes, with a nonce, a script or the name of the user. The version is not installed, and the one before goes on.",
       "fix": "Nothing when it passes: the browser tries again at the next visit. For a server or a CDN that always changes the pages, write <code>\"pages\": \"network\"</code> in <code>pwa</code>, or have it leave the files of the build as they are. A file written again at each deploy, such as a <code>config.json</code>, goes in <code>exclude</code>."
+    },
+    "The service worker <url> could not be registered: the application works without it.": {
+      "cause": "The browser refused the file of the service worker: the server answers with an error, with the page of the application in its place or, for Firefox, with <code>Vary: *</code>, or the <code>Content-Security-Policy</code> does not allow it. The error after the message tells which.",
+      "fix": "Open the URL of the service worker: the server has to answer with the file of the build, sent as JavaScript. With a <code>Content-Security-Policy</code>, add <code>worker-src 'self'</code>."
+    },
+    "The service worker <url> could not be installed: the application goes on without it, or with the version before. The console of the worker tells why.": {
+      "cause": "A file of the build could not be stored: the server answers it with an error, as a file left out of the deploy, or with another content (<code>Cannot store &lt;url&gt;</code> in the console of the worker), the network failed meanwhile, or the browser has no room for it. A user with no version before has nothing offline.",
+      "fix": "Read the error of the worker in the developer tools, and check that the site has every file of the build. The browser tries again at the next visit."
     },
     "✖  No xaendar.json found: run xd add storybook inside a project.": {
       "cause": "xd add storybook outside of any project: no folder from the current one up holds an xaendar.json.",

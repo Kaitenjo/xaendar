@@ -373,6 +373,16 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** The server answered the service worker with another content than the file of the build: the page of a login, a file a CDN still has of the version before, or an `index.html` it changes, with a nonce, a script or the name of the user. The version is not installed, and the one before goes on.
 - **Fix:** Nothing when it passes: the browser tries again at the next visit. For a server or a CDN that always changes the pages, write `"pages": "network"` in `pwa`, or have it leave the files of the build as they are. A file written again at each deploy, such as a `config.json`, goes in `exclude`.
 
+### `The service worker <url> could not be registered: the application works without it.`
+
+- **Cause:** The browser refused the file of the service worker: the server answers with an error, with the page of the application in its place or, for Firefox, with `Vary: *`, or the `Content-Security-Policy` does not allow it. The error after the message tells which.
+- **Fix:** Open the URL of the service worker: the server has to answer with the file of the build, sent as JavaScript. With a `Content-Security-Policy`, add `worker-src 'self'`.
+
+### `The service worker <url> could not be installed: the application goes on without it, or with the version before. The console of the worker tells why.`
+
+- **Cause:** A file of the build could not be stored: the server answers it with an error, as a file left out of the deploy, or with another content (`Cannot store <url>` in the console of the worker), the network failed meanwhile, or the browser has no room for it. A user with no version before has nothing offline.
+- **Fix:** Read the error of the worker in the developer tools, and check that the site has every file of the build. The browser tries again at the next visit.
+
 ### `` The story <id> has no component to render: add `component` to the default export of its file, or a `render` to the story ``
 
 - **Cause:** The default export of a file of stories names no component.

@@ -37,34 +37,34 @@ export function registerServiceWorker({ url = typeof __PWA_SERVICE_WORKER__ === 
   const container = globalThis.navigator?.serviceWorker as ServiceWorkerContainer | undefined;
   const listeners = new Set<() => void>();
   let available = false;
-  let registration: ServiceWorkerRegistration | undefined;
+  let registration: Promise<ServiceWorkerRegistration> | undefined;
   if (url && container) {
     watchVersions(container, new URL(url, document.baseURI).href, () => {
       available = true;
       listeners.forEach(listener => listener());
     });
+    // With a worker of an earlier visit, the browser looks for a new version while the page is still loading
+    container.ready.then(watchInstallations);
 
-    const register = async (): Promise<void> => {
-      try {
-        // The browser asks the server for the worker, never its own cache, whatever the headers of the file
-        registration = await container.register(url, { updateViaCache: 'none' });
-      } catch (error) {
-        console.warn(`The service worker ${url} could not be registered: the application works without it.`, error);
-        return;
+    const register = async (): Promise<ServiceWorkerRegistration> => {
+      // Its downloads wait for the ones of the page
+      if (document.readyState !== 'complete') {
+        await new Promise(loaded => addEventListener('load', loaded, { once: true }));
       }
 
+      // The browser asks the server for the worker, never its own cache, whatever the headers of the file
+      const registered = await container.register(url, { updateViaCache: 'none' });
+      watchInstallations(registered);
       if (checkEvery > 0) {
         // Without the network there is nothing to find
-        setInterval(() => registration!.update().catch(() => undefined), Math.min(checkEvery, LONGEST_DELAY));
+        setInterval(() => registered.update().catch(() => undefined), Math.min(checkEvery, LONGEST_DELAY));
       }
+
+      return registered;
     };
 
-    // Its downloads wait for the ones of the page
-    if (document.readyState === 'complete') {
-      register();
-    } else {
-      addEventListener('load', register, { once: true });
-    }
+    registration = register();
+    registration.catch(error => console.warn(`The service worker ${url} could not be registered: the application works without it.`, error));
   }
 
   return {
@@ -81,7 +81,7 @@ export function registerServiceWorker({ url = typeof __PWA_SERVICE_WORKER__ === 
       }
     },
     async check() {
-      await registration?.update();
+      await (await registration)?.update();
     }
   };
 }
@@ -105,6 +105,39 @@ function loadDocument(): void {
     if (canIntercept) {
       Object.defineProperty(prototype, 'canIntercept', canIntercept);
     }
+  }
+}
+
+/**
+ * Warns about each version that could not be installed: `register()` ends before the installation, whose error only the console of the
+ * worker shows. The same registration may be watched twice: its listeners, functions of the module, are added once.
+ *
+ * @param registration - The registration of the worker.
+ */
+function watchInstallations(registration: ServiceWorkerRegistration): void {
+  registration.addEventListener('updatefound', watchFound);
+  // The first state after `installing` tells: a worker given up later was installed
+  registration.installing?.addEventListener('statechange', warnFailure, { once: true });
+}
+
+/**
+ * Watches the installation of the version a registration found.
+ *
+ * @param event - The `updatefound` of the registration.
+ */
+function watchFound({ target }: Event): void {
+  watchInstallations(target as ServiceWorkerRegistration);
+}
+
+/**
+ * Warns when the installation of a worker ended without it.
+ *
+ * @param event - The `statechange` of the worker.
+ */
+function warnFailure({ target }: Event): void {
+  const { state, scriptURL } = target as ServiceWorker;
+  if (state === 'redundant') {
+    console.warn(`The service worker ${scriptURL} could not be installed: the application goes on without it, or with the version before. The console of the worker tells why.`);
   }
 }
 
