@@ -224,12 +224,12 @@ type PrerenderSite = {
  * the files listing them (`prerendered.json`, `sitemap.xml`, the redirects) hold the ones of every language. With `"url": "none"`
  * the languages share their URLs, so only the pages of the source one are written.
  *
- * Exits the process with code `1`, writing no page, when the project does not render on the server, its `index.html`
- * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files (`/index.html`,
- * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx or throws, an `httpResource` of a page fails
- * (no answer, or a 5xx), a redirect
- * `_redirects` cannot hold is met, or a route names a file the command writes; also when a page, or anything before it,
- * waits for a promise that never settles (see {@link exitWaiting}).
+ * Exits the process with code `1`, writing no `prerendered.json`, when the project does not render on the server, its
+ * `index.html` holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files
+ * (`/index.html`, `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), a page answers
+ * 5xx or throws, an `httpResource` of a page fails (no answer, or a 5xx), every route answers 404, a redirect `_redirects`
+ * cannot hold is met, or a route names a file the command writes; also when a page, or anything before it, waits for a
+ * promise that never settles (see {@link exitWaiting}).
  *
  * @param only - The language to prerender, the tag the user gave to `--locale`, every one by default.
  * @returns A promise resolving once every route is written.
@@ -376,6 +376,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
   const listedPages = new Array<string>();
   const redirects = new Array<PrerenderedRedirect>();
   const manifest: PrerenderManifest = { pages: {}, hidden: [] };
+  let missing = 0;
   for (let i = 0; i < sites.length; i++) {
     const { folder, options } = sites[i];
     if (options) {
@@ -394,6 +395,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
         process.exit(1);
       }
 
+      missing += Number(status === 404);
       if (status >= 400 && !isRedirectPage(page)) {
         console.warn(`⚠  The route ${route} answers ${status}: its page is written all the same.`);
       }
@@ -426,6 +428,12 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
         manifest.pages[url] = toPrerenderedPage(route, toManifestPath(clientDir, file), page);
       }
     }
+  }
+
+  // Not one wrong route: the application reads its paths from another base than the one of its pages
+  if (missing && missing === routes.length * sites.length) {
+    console.error(`✖  Every route answers 404, rendered below ${bases[0]}/: give the options of renderPage() in ${ssr.entry} that base, or list routes of the application.`);
+    process.exit(1);
   }
 
   if (redirects.length) {

@@ -1550,6 +1550,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: '✖  Every route answers 404, rendered below /shop/: give the options of renderPage() in src/entry-server that base, or list routes of the application.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
     message: '✖  The route /data waits for a promise that never settles: nothing is left running that could settle it. Do not wait on the server for what only a browser does.',
     page: 'tools/ssr/overview'
   },

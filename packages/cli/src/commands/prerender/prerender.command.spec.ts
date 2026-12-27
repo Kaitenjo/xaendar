@@ -185,6 +185,23 @@ describe('prerenderCommand()', () => {
     expect(existsSync(join(projectDir, 'dist', 'client', 'a.b', 'index.html'))).toBe(true);
   });
 
+  it('exits when every route answers 404, listing no page, as below a folder whose entry gives no base', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/about'] } }));
+    writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<head><base href="/shop/"></head><body><!--xd-ssr--></body>');
+    writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), 'export const render = () => ({ html: `<p></p>`, status: 404 });');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+
+    expect(process.exit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(error).toHaveBeenCalledExactlyOnceWith('✖  Every route answers 404, rendered below /shop/: give the options of renderPage() in src/entry-server that base, or list routes of the application.');
+    expect(existsSync(join(projectDir, 'dist', 'server', 'prerendered.json'))).toBe(false);
+  });
+
   it('exits on a page whose requests failed, naming them, writing neither it nor the list of the pages', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/broken'] } }));
     writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), `export function render(url) {
