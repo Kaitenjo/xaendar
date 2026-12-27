@@ -1,5 +1,5 @@
-import { describeUncalledValue, type RenderedValue, toTemplateMessage, type TypeCheckResult } from '@xaendar/compiler';
-import { type Diagnostic, DiagnosticCategory, type Expression, forEachChild, isBinaryExpression, isCallExpression, isExpressionStatement, isParenthesizedExpression, isPrefixUnaryExpression, isTemplateExpression, type LanguageService, type Node, type SourceFile, SyntaxKind, type Type, type TypeChecker, TypeFlags } from 'typescript';
+import { describeDoubleBraces, describeUncalledValue, type RenderedValue, toTemplateMessage, type TypeCheckResult } from '@xaendar/compiler';
+import { type Diagnostic, DiagnosticCategory, type Expression, forEachChild, isBinaryExpression, isCallExpression, isExpressionStatement, isObjectLiteralExpression, isParenthesizedExpression, isPrefixUnaryExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTemplateExpression, type LanguageService, type Node, type SourceFile, SyntaxKind, type Type, type TypeChecker, TypeFlags } from 'typescript';
 
 /**
  * The code of the diagnostic reporting a signal, or a function, a template writes without calling it.
@@ -10,6 +10,26 @@ export const UNCALLED_VALUE_CODE = 90002;
  * The code of the diagnostic reporting the listener of an event that only reads a signal.
  */
 export const IDLE_LISTENER_CODE = 90003;
+
+/**
+ * The code of the diagnostic reporting an object, or a list, a template writes as a string.
+ */
+export const WRITTEN_OBJECT_CODE = 90004;
+
+/**
+ * How a template uses a value it writes as a string.
+ */
+type WrittenRole = Exclude<RenderedValue['role'], 'condition' | 'listener'>;
+
+/**
+ * What to do with an object instead of writing it, by how the template uses it.
+ */
+const OBJECT_HINTS: Record<WrittenRole, string> = {
+  text: 'write one of its values, or JSON.stringify(…)',
+  class: 'toggle each class with class.name="{ … }", or give it to @@class',
+  style: 'set each property with style.name="{ … }", or give an object to @@style',
+  part: 'toggle each part with part.name="{ … }"'
+};
 
 /**
  * What the search of the problems of the bindings reads, and the diagnostics it fills.
@@ -45,7 +65,8 @@ type BindingSearch = {
  * Finds the signals and the functions a template writes without calling them, which TypeScript accepts as any other
  * value: in a text or an attribute (`{ label }`, written as the code of the function), in a string (`{ `Hi ${name}` }`),
  * and in a condition it does not check, always true (`class.on="{ active }"`, `!loading`). The listener of an event only
- * reading a signal (`(click)="open()"`) does nothing, which is a warning.
+ * reading a signal (`(click)="open()"`) does nothing, which is a warning. An object the template writes as a string
+ * (`{{ name }}`, `class="{ ({ active: on() }) }"`) is found with them.
  *
  * The problems are TypeScript diagnostics of the shim, on the expression: they are reported like the other diagnostics of
  * the shim.
@@ -76,28 +97,31 @@ export function getBindingDiagnostics(languageService: LanguageService, shimPath
  *
  * @param node - The node.
  * @param search - The search.
+ * @param written - How the template uses the strings the node holds: the ones of a `class` are read as its value.
  */
-function visit(node: Node, search: BindingSearch): void {
+function visit(node: Node, search: BindingSearch, written: WrittenRole = 'text'): void {
+  let stringRole = written;
   if (isExpressionStatement(node)) {
     const role = findRole(node, search);
     if (role === 'listener') {
       checkListener(node.expression, search);
     } else if (role) {
-      check(node.expression, role === 'condition', search);
+      check(node.expression, role, search);
+      stringRole = role === 'condition' ? written : role;
     }
   } else if (isTemplateExpression(node)) {
     for (let i = 0; i < node.templateSpans.length; i++) {
-      check(node.templateSpans[i].expression, false, search);
+      check(node.templateSpans[i].expression, written, search);
     }
   } else if (isPrefixUnaryExpression(node) && node.operator === SyntaxKind.ExclamationToken) {
-    check(node.operand, true, search);
+    check(node.operand, 'condition', search);
   } else if (isBinaryExpression(node) && node.operatorToken.kind === SyntaxKind.PlusToken && search.checker.getTypeAtLocation(node).flags & TypeFlags.StringLike) {
     // Any other sum of a function is an error of TypeScript already
-    check(node.left, false, search);
-    check(node.right, false, search);
+    check(node.left, written, search);
+    check(node.right, written, search);
   }
 
-  forEachChild(node, child => visit(child, search));
+  forEachChild(node, child => visit(child, search, stringRole));
 }
 
 /**
@@ -115,29 +139,64 @@ function findRole(statement: Node, { file, bodyLineOffset, table, roles }: Bindi
 }
 
 /**
- * Reports an expression whose value is a signal or a function.
+ * Reports an expression whose value is a signal or a function, or an object where the template writes a string.
  *
  * @param expression - The expression.
- * @param condition - Whether only the truth of the value matters: a function that may be missing says something then.
+ * @param role - How the template uses the value: a function that may be missing says something in a `condition`.
  * @param search - The search, whose diagnostics are filled.
  */
-function check(expression: Expression, condition: boolean, { file, checker, diagnostics }: BindingSearch): void {
+function check(expression: Expression, role: WrittenRole | 'condition', { file, checker, diagnostics }: BindingSearch): void {
   let value = expression;
   while (isParenthesizedExpression(value)) {
     value = value.expression;
   }
 
   const types = getConstituents(checker.getTypeAtLocation(value));
-  if (condition ? types.every(isCallable) : types.some(isCallable)) {
+  const uncalled = role === 'condition' ? types.every(isCallable) : types.some(isCallable);
+  const messageText = uncalled ? describeUncalledValue(value, role === 'condition' ? 'always true' : 'not the value to write')
+    : role === 'condition' ? undefined
+    : describeWrittenObject(value, types, role, checker);
+  if (messageText) {
     diagnostics.push({
       file,
       start: value.getStart(file),
       length: value.getWidth(file),
       category: DiagnosticCategory.Error,
-      code: UNCALLED_VALUE_CODE,
-      messageText: describeUncalledValue(value, condition ? 'always true' : 'not the value to write')
+      code: uncalled ? UNCALLED_VALUE_CODE : WRITTEN_OBJECT_CODE,
+      messageText
     });
   }
+}
+
+/**
+ * Describes the object, or the list, a template writes as a string. A text, or an attribute of any name, takes the value of
+ * any type, which may be meant (a list, `1,2`): only an object literal written there is a mistake, the interpolation with
+ * two braces of other frameworks (`{{ name }}`) above all. The `class`, the `style` and the `part` of an element are read
+ * from their type.
+ *
+ * @param value - The expression.
+ * @param types - The types its value may have.
+ * @param role - How the template uses the value.
+ * @param checker - The type checker of the shim.
+ * @returns The message, `undefined` for a value the template can write.
+ */
+function describeWrittenObject(value: Expression, types: readonly Type[], role: WrittenRole, checker: TypeChecker): string | undefined {
+  if (isObjectLiteralExpression(value) && value.properties.length === 1) {
+    const [property] = value.properties;
+    // `{ name }`, which the shim writes as `{ name: root.name }`, or as it is for a variable of the template
+    const read = isShorthandPropertyAssignment(property) ? property.name : isPropertyAssignment(property) ? property.initializer : undefined;
+    const name = property.name?.getText();
+    if (read && name && toTemplateMessage(read.getText()) === name) {
+      return describeDoubleBraces(name, getConstituents(checker.getTypeAtLocation(read)).some(isCallable) ? `${name}()` : name);
+    }
+  }
+
+  const list = types.some(type => checker.isArrayType(type) || checker.isTupleType(type));
+  if (role === 'text' ? isObjectLiteralExpression(value) : list || types.some(type => isPlainObject(type, checker))) {
+    return `${list ? 'A list is written with commas between its items' : 'An object is written as [object Object]'}: ${OBJECT_HINTS[role]}.`;
+  }
+
+  return undefined;
 }
 
 /**
@@ -174,6 +233,26 @@ function checkListener(expression: Expression, { file, checker, diagnostics }: B
  */
 function getConstituents(type: Type): readonly Type[] {
   return type.isUnion() ? type.types : [type];
+}
+
+/**
+ * Tells whether the values of a type are objects with no string of their own: the type declares some member, or the type of
+ * any (`Record<string, boolean>`), as `{}` holds a string too, and no `toString` of its own, as the one of a `DOMTokenList`
+ * or of a `URL`.
+ *
+ * @param type - The type.
+ * @param checker - The type checker of the shim.
+ * @returns `true` for an object written as `[object Object]`.
+ */
+function isPlainObject(type: Type, checker: TypeChecker): boolean {
+  // An intersection with another type (`string & { brand: … }`) is a value of that type
+  if (!(type.isIntersection() ? type.types : [type]).every(({ flags }) => flags & TypeFlags.Object)) {
+    return false;
+  }
+
+  // Not `getProperty`, which finds the members of any object too
+  const properties = type.getProperties();
+  return (properties.length > 0 || checker.getIndexInfosOfType(type).length > 0) && !properties.some(({ name }) => name === 'toString');
 }
 
 /**

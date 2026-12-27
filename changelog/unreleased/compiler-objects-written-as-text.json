@@ -1,0 +1,12 @@
+{
+  "type": "feature",
+  "packages": [
+    "compiler",
+    "build-tools",
+    "language-core",
+    "vscode-client",
+    "claude-plugin"
+  ],
+  "en": "The build and the editor report the objects a template would write as `[object Object]`. The interpolation of Angular and Vue, `{{ name }}`, is an error saying to write `{ name() }`; so is an object literal in a text or in an attribute, and an object or a list given to `class`, `style` or `part`, where the message names `class.name`, `style.name`, `part.name` and the directives `@@class` and `@@style`.",
+  "it": "La build e l’editor segnalano gli oggetti che un template scriverebbe come `[object Object]`. L’interpolazione di Angular e Vue, `{{ name }}`, è un errore che dice di scrivere `{ name() }`; lo sono anche un oggetto letterale in un testo o in un attributo, e un oggetto o una lista dati a `class`, `style` o `part`, dove il messaggio nomina `class.name`, `style.name`, `part.name` e le direttive `@@class` e `@@style`."
+}

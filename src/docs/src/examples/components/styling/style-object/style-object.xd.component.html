@@ -1,5 +1,7 @@
-<p class="sample" style="{styles()}">Bound to an object</p>
-<p class="sample" style="{css()}">Bound to a string</p>
+@import { StyleDirective } from '@xaendar/directives'
+
+<p class="sample" @@style(value="{styles()}")>An object given to &commat;&commat;style</p>
+<p class="sample" style="{css()}">A string bound to style</p>
 <ul>
   @for (attribute of attributesProp(); track $index) {
     <li>

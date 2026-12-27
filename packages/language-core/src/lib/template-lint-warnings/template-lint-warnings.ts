@@ -3,9 +3,9 @@ import { isArrayLiteralExpression, isIdentifier, isNumericLiteral } from 'typesc
 import type { TemplateWarning } from '../types/template-warning.type';
 
 /**
- * A `{ expression }` written in the text of an attribute.
+ * A `{ expression }` written in the text of an attribute, or the `{{ expression }}` of other frameworks.
  */
-const WRITTEN_INTERPOLATION = /\{([^{}]+)\}/g;
+const WRITTEN_INTERPOLATION = /\{\{([^{}]+)\}\}|\{([^{}]+)\}/g;
 /**
  * The native elements whose state (what the user typed or chose) lives in the element.
  */
@@ -51,7 +51,8 @@ function checkAttribute({ name, value, valueSpan }: AttributeNode, warnings: Tem
   // The character references of the value (`&amp;`) are decoded, so a piece of it may not be where it is written
   const exact = valueSpan.end - valueSpan.start === value.length;
   const first = warnings.length;
-  const template = value.replaceAll(WRITTEN_INTERPOLATION, (text, source: string, index: number) => {
+  const template = value.replaceAll(WRITTEN_INTERPOLATION, (text, doubled: string | undefined, single: string | undefined, index: number) => {
+    const source = doubled ?? single!;
     if (!readsName(source)) {
       return text;
     }

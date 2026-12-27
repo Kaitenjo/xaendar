@@ -221,6 +221,7 @@ export type * from './parser/types/triggers/trigger-options.type';
 export type * from './parser/types/triggers/trigger-target.type';
 export type * from './parser/types/triggers/visible-trigger.type';
 export type * from './parser/types/triggers/when-trigger.type';
+export * from './parser/utils/double-braces/double-braces.utils';
 export * from './parser/utils/expression-validator/expression-validator';
 export * from './parser/utils/for-variables/for-variables.utils';
 export * from './parser/utils/import-statements/import-statements.utils';

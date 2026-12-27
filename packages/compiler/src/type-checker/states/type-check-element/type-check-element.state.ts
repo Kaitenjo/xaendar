@@ -31,6 +31,7 @@ import { getOwnerType } from '../../../utils/metadata/metadata.utils';
 import { ComponentPropertyMetadata } from '../../models/component-property-metadata/component-property-metadata.model';
 import { TypeCheckContext } from '../../models/context/context';
 import type { LineMapping } from '../../types/line-mapping.type';
+import type { RenderedValue } from '../../types/rendered-value.type';
 import type { LinePart } from '../../types/line-part.type';
 import type { Line } from '../../types/line.type';
 import type { NativeEvents } from '../../types/native-events.type';
@@ -976,7 +977,7 @@ function typeCheckComponentAttributes(attributes: AttributeNode[], metadata: Com
     if (attribute !== undefined) {
       assertSafeBinding(attributes[i], element, context);
       if (typeof value !== 'string') {
-        lines.push(line(mappedRenderedValue(value, context)));
+        lines.push(line(mappedRenderedValue(value, context, getWrittenRole(name))));
       }
 
       continue;
@@ -989,7 +990,7 @@ function typeCheckComponentAttributes(attributes: AttributeNode[], metadata: Com
       // Not an input: the value is written into the attribute of the element
       assertSafeBinding(attributes[i], element, context);
       if (typeof value === 'object') {
-        lines.push(line(mappedRenderedValue(value, context)));
+        lines.push(line(mappedRenderedValue(value, context, getWrittenRole(name))));
       }
     } else if (property.attribute !== undefined && typeof value !== 'object') {
       // A static value goes into the attribute writing the input, which the component converts as any HTML
@@ -1184,11 +1185,21 @@ function typeCheckNativeAttributes(attributes: AttributeNode[], element: Element
 
     assertSafeBinding(attributes[i], element, context);
     if (typeof value !== 'string') {
-      lines.push(line(mappedRenderedValue(value, context)));
+      lines.push(line(mappedRenderedValue(value, context, getWrittenRole(name))));
     }
   };
 
   return lines;
+}
+
+/**
+ * Tells how the template uses the value of an attribute it writes.
+ *
+ * @param name - The name of the attribute.
+ * @returns The name itself for the ones holding a list of names or of properties, which an object cannot be, `text` otherwise.
+ */
+function getWrittenRole(name: string): RenderedValue['role'] {
+  return name === 'class' || name === 'style' || name === 'part' ? name : 'text';
 }
 
 /**

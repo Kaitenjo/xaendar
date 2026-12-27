@@ -1300,8 +1300,8 @@
         },
         "edgeCases": {
           "title": "Casi limite",
-          "example1": "Un oggetto legato a style",
-          "p1": "Un binding su un elemento nativo imposta un attributo, e un attributo è una stringa: un oggetto diventa <code>[object Object]</code>, che il browser ignora. Costruisci tu la stringa.",
+          "example1": "Gli stessi stili come oggetto e come stringa",
+          "p1": "Un binding su un elemento nativo imposta un attributo, e un attributo è una stringa: un oggetto diventerebbe <code>[object Object]</code>, una lista i suoi elementi separati da virgole. La build e l’editor segnalano quelli dati a <code>class</code>, <code>style</code> e <code>part</code>: dalli a <a href=\"/it/directives/class\"><code>@@class</code></a> e <a href=\"/it/directives/style\"><code>@@style</code></a>, o costruisci tu la stringa.",
           "callout2": {
             "heading": "Altri preprocessori",
             "p1": "Sono supportati solo i file <code>.css</code>, <code>.scss</code>, <code>.sass</code> e <code>.less</code>: Stylus e gli altri vengono rifiutati."
@@ -4180,7 +4180,7 @@
         "whatAnExpressionCan": {
           "title": "Cosa può fare un’espressione",
           "example1": "Un’espressione per ogni tipo",
-          "p1": "Operatori, il ternario, optional chaining e nullish coalescing, chiamate a metodi del componente e dei valori, indici, <code>typeof</code>, letterali di array e oggetti, spread, e i globali del browser come <code>Math</code> e <code>JSON</code>. Un oggetto letterale va racchiuso tra parentesi: senza, l’interpolazione non mostra nulla."
+          "p1": "Operatori, il ternario, optional chaining e nullish coalescing, chiamate a metodi del componente e dei valori, indici, <code>typeof</code>, letterali di array e oggetti, spread, e i globali del browser come <code>Math</code> e <code>JSON</code>. Un’interpolazione ha una graffa per lato: <code>{{ name }}</code>, come in Angular e in Vue, è un oggetto con dentro <code>name</code>, che solo un input può ricevere, e la build lo rifiuta in un testo o in un attributo."
         },
         "casts": {
           "title": "Cast",
@@ -6706,6 +6706,10 @@
       "cause": "Un’espressione che TypeScript legge solo recuperando un errore, come { a ? b }, { a. }, foo(a b), items[] o 08: il browser non potrebbe eseguire il codice scritto da essa. Il messaggio termina con l’errore di TypeScript.",
       "fix": "Completa l’espressione: il ramo di un ternario, il nome dopo un punto, la virgola tra gli argomenti."
     },
+    "[Parser] An interpolation has one brace on each side: write { count() }, not {{ count() }}.": {
+      "cause": "Un’interpolazione scritta con due graffe per lato, come in Angular e in Vue: quelle interne formano un oggetto.",
+      "fix": "Scrivi una graffa per lato: { count() }."
+    },
     "[Parser] '++' and '--' are not allowed inside template expressions: they assign.": {
       "cause": "Un incremento o un decremento in un’espressione, come { count++ } o (click)=\"pick(index++)\": assegna, cosa che un’espressione non può fare, e una variabile di template non si può assegnare affatto.",
       "fix": "Scrivi il nuovo valore in un metodo della classe: (click)=\"next()\" con next() { this.count.update(count => count + 1); }."
@@ -6801,6 +6805,10 @@
     "'count' is a signal or a function, not the value expected here: call it to read its value, count().": {
       "cause": "Un signal, o un metodo, senza le parentesi dove è atteso il suo valore: un input di un componente o di una direttiva, una proprietà di stile, la lista di un @for, un argomento di una chiamata.",
       "fix": "Chiamalo: quantity=\"{ count() }\"."
+    },
+    "An object is written as [object Object]: toggle each class with class.name=\"{ … }\", or give it to @@class.": {
+      "cause": "Un oggetto letterale in un testo o in un attributo, o un oggetto o una lista, secondo il suo tipo, dati a class, style o part, che accettano una stringa. Il resto del messaggio segue l’attributo; per una lista comincia con “A list is written with commas between its items”.",
+      "fix": "Attiva una alla volta le classi, le proprietà di stile e le part (class.active=\"{ on() }\"), o dai l’oggetto alle direttive @@class e @@style."
     },
     "This listener does nothing: open() only reads the signal. Write it, as in open.set(…), or call a method of the component.": {
       "cause": "Un avviso: l’handler di un evento chiama un signal senza argomenti, che ne dà il valore e non cambia nulla.",

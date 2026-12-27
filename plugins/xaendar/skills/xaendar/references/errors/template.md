@@ -416,6 +416,11 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 - **Cause:** An expression TypeScript reads only by recovering from an error, as in { a ? b }, { a. }, foo(a b), items[] or 08: the browser could not run the code written from it. The message ends with the error of TypeScript.
 - **Fix:** Complete the expression: the branch of a ternary, the name after a dot, the comma between arguments.
 
+### `[Parser] An interpolation has one brace on each side: write { count() }, not {{ count() }}.`
+
+- **Cause:** An interpolation written with two braces on each side, as in Angular and in Vue: the inner ones make an object.
+- **Fix:** Write one brace on each side: { count() }.
+
 ### `[Parser] '++' and '--' are not allowed inside template expressions: they assign.`
 
 - **Cause:** An increment or a decrement in an expression, as in { count++ } or (click)="pick(index++)": it assigns, which an expression may not, and a template variable cannot be assigned at all.

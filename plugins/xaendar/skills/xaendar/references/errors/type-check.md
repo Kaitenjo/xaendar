@@ -109,6 +109,11 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A signal, or a method, without its parentheses where its value is expected: an input of a component or of a directive, a style property, the list of a @for, an argument of a call.
 - **Fix:** Call it: quantity="{ count() }".
 
+### `An object is written as [object Object]: toggle each class with class.name="{ … }", or give it to @@class.`
+
+- **Cause:** An object literal in a text or in an attribute, or an object or a list, by its type, given to class, style or part, which take a string. The rest of the message follows the attribute; for a list it starts with “A list is written with commas between its items”.
+- **Fix:** Toggle the classes, the style properties and the parts one by one (class.active="{ on() }"), or give the object to the @@class and @@style directives.
+
 ### `This listener does nothing: open() only reads the signal. Write it, as in open.set(…), or call a method of the component.`
 
 - **Cause:** A warning: the handler of an event calls a signal without arguments, which gives its value and changes nothing.

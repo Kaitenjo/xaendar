@@ -2,7 +2,7 @@ import { CustomElement, WebComponent } from '@xaendar/core';
 import { computed, signal } from '@xaendar/reactivity';
 
 /**
- * Binds the same styles to `style` as an object and as a string.
+ * Gives the same styles to an element as an object, with `@@style`, and as a string, bound to `style`.
  */
 @WebComponent({
   selector: 'ex-style-object',

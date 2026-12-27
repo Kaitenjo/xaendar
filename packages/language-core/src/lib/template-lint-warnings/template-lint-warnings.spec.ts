@@ -24,6 +24,9 @@ describe('getTemplateLintWarnings of the text of the attributes', () => {
     ]);
     expect(warn('<my-card title="x {a}-{b}" @@tip(text="it\'s {a}") />').map(([text]) => text)).toEqual(['{a}', '{b}', '{a}']);
     expect(warn('<my-card title="x {a} {0}" />')[0][1]).toContain('title="{ `x ${a} {0}` }"');
+    expect(warn('<my-card title="x {{ a }} {b}" />')).toEqual([
+      ['{{ a }}', expect.stringContaining('Write title="{ `x ${a} ${b}` }", or, to keep the braces, title="{ \'x {{ a }} {b}\' }".')], ['{b}', expect.stringContaining('{b} is written as text')]
+    ]);
     expect(warn('<my-card title="it\'s {a}" />')[0][1]).toContain('title="{ \'it\\\'s {a}\' }"');
   });
 

@@ -29,6 +29,13 @@ describe('parseInterpolation', () => {
     expect(() => run('{ a = 1 }')).toThrow();
   });
 
+  it('tells the interpolation with two braces of other frameworks, on what is between the outer ones', () => {
+    expect(() => run('{{ user.name }}')).toThrow(expect.objectContaining({ message: 'An interpolation has one brace on each side: write { user.name }, not {{ user.name }}.', cause: { start: 1, end: 14 } }));
+    expect(() => run('{{ count() }}')).toThrow('An interpolation has one brace on each side: write { count() }, not {{ count() }}.');
+    // An object literal, which an input may take
+    expect(run('{{ name }}').expression.getText()).toBe('{ name }');
+  });
+
   it('locates the expression in the template', () => {
     const template = '<a>{  user.name }</a>';
     const [node] = new Parser(template, new Lexer(template).tokenize()).parse() as ElementNode[];

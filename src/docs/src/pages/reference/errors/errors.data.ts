@@ -270,6 +270,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: '[Parser] An interpolation has one brace on each side: write { count() }, not {{ count() }}.',
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
     message: "[Parser] '++' and '--' are not allowed inside template expressions: they assign.",
     page: 'templates/expressions'
   },
@@ -702,6 +707,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'TypeChecker',
     message: '\'count\' is a signal or a function, not the value expected here: call it to read its value, count().',
     page: 'components/inputs'
+  },
+  {
+    phase: 'TypeChecker',
+    message: 'An object is written as [object Object]: toggle each class with class.name="{ … }", or give it to @@class.',
+    page: 'components/styling'
   },
   {
     phase: 'TypeChecker',
