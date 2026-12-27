@@ -1545,6 +1545,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: '✖  The route /data waits for a promise that never settles: nothing is left running that could settle it. Do not wait on the server for what only a browser does.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
     message: '✖  The folder of the build of the server, <path>/dist, holds the one of the browser, <path>/dist/client, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.',
     page: 'tools/ssr/overview'
   },

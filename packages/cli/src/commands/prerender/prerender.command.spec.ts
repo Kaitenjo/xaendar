@@ -183,6 +183,45 @@ describe('prerenderCommand()', () => {
     expect(existsSync(join(projectDir, 'dist', 'client', 'a.b', 'index.html'))).toBe(true);
   });
 
+  it.each([
+    ['The build of the project', ['/'], 'export const render = () => ``;', () => vi.mocked(buildProject).mockImplementation(() => {
+      Reflect.set(globalThis, 'waiting', true);
+      return new Promise(() => undefined);
+    })],
+    ['src/entry-server', ['/'], 'globalThis.waiting = true; await new Promise(() => undefined);', undefined],
+    ['A function of the prerenderParams src/entry-server exports', true, 'export const render = () => ``; export const routes = [{ path: `:id` }]; export const prerenderParams = { "/:id": () => { globalThis.waiting = true; return new Promise(() => undefined); } };', undefined],
+    ['The route /data', ['/', '/data'], 'export const render = url => { if (url === `/`) { return `home`; } globalThis.waiting = true; return new Promise(() => undefined); };', undefined]
+  ] as const)('exits with an error naming what waits for a promise that never settles, once nothing is left running: %s', async (waiting, prerender, entry, prepare) => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender } }));
+    writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), entry);
+    prepare?.();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const once = vi.spyOn(process, 'once');
+
+    void prerenderCommand().parseAsync([], { from: 'user' });
+    await vi.waitFor(() => expect(Reflect.get(globalThis, 'waiting')).toBe(true), 10_000);
+    Reflect.deleteProperty(globalThis, 'waiting');
+    const [, listener] = once.mock.calls.find(([event]) => event === 'beforeExit')!;
+    process.off('beforeExit', listener);
+    listener(0);
+
+    expect(consoleErrorSpy).toHaveBeenCalledExactlyOnceWith(`✖  ${waiting} waits for a promise that never settles: nothing is left running that could settle it. Do not wait on the server for what only a browser does.`);
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(existsSync(join(projectDir, 'dist', 'server', 'prerendered.json'))).toBe(false);
+  });
+
+  it('listens to the end of the process no more once done, or once it fails', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server' } }));
+    const listeners = process.listenerCount('beforeExit');
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+    expect(process.listenerCount('beforeExit')).toBe(listeners);
+    vi.mocked(buildProject).mockRejectedValue(new Error('build failed'));
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('build failed');
+    expect(process.listenerCount('beforeExit')).toBe(listeners);
+  });
+
   it('exits on two routes written into the same file, writing no page', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/search?q=tea', '/search?q=mate'] } }));
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);

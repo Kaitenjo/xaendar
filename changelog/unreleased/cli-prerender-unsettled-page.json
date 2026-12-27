@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd prerender` no longer ends with success, most pages missing, when a page waits for a promise that never settles on the server, such as the `customElements.whenDefined()` of a component only the browser loads: it exits with code 1 and an error naming the route.",
+  "it": "`xd prerender` non termina più con successo, senza gran parte delle pagine, quando una pagina attende una promise che sul server non si risolve mai, come il `customElements.whenDefined()` di un componente che carica solo il browser: esce con codice 1 e un errore che indica la route."
+}

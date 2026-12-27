@@ -28,7 +28,28 @@ export function prerenderCommand(): Command {
     .alias('p')
     .description('Build the project and render its routes into HTML files')
     .option('--locale <tag>', 'In a project with i18n, prerender this language only, which xaendar.json lists (default: every language)')
-    .action(async ({ locale }: { readonly locale?: string }) => await prerender(locale));
+    .action(async ({ locale }: { readonly locale?: string }) => {
+      process.once('beforeExit', exitWaiting);
+      try {
+        await prerender(locale);
+      } finally {
+        process.off('beforeExit', exitWaiting);
+      }
+    });
+}
+
+/**
+ * What the command waits for, named by {@link exitWaiting}.
+ */
+let waitingFor = '';
+
+/**
+ * Exits with code `1` when nothing is left that could settle what the command waits for: Node ends such a process with
+ * success, whatever pages are missing, before the time limit of the entry, whose timer keeps no process alive.
+ */
+function exitWaiting(): void {
+  console.error(`✖  ${waitingFor} waits for a promise that never settles: nothing is left running that could settle it. Do not wait on the server for what only a browser does.`);
+  process.exit(1);
 }
 
 /**
@@ -169,7 +190,8 @@ type PrerenderSite = {
  * Exits the process with code `1`, writing no page, when the project does not render on the server, its `index.html`
  * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files (`/index.html`,
  * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx or throws, a redirect
- * `_redirects` cannot hold is met, or a route names a file the command writes.
+ * `_redirects` cannot hold is met, or a route names a file the command writes; also when a page, or anything before it,
+ * waits for a promise that never settles (see {@link exitWaiting}).
  *
  * @param only - The language to prerender, the tag the user gave to `--locale`, every one by default.
  * @returns A promise resolving once every route is written.
@@ -235,6 +257,7 @@ function prerenderInProcess(locale: string): Promise<number> {
  * @returns A promise resolving once every route is written.
  */
 async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | RuntimeBuildPlan): Promise<void> {
+  waitingFor = 'The build of the project';
   // The entry of the server, as Vite names it: `.mjs` in a package not declaring "type": "module"
   const builtEntry = (await buildProject(undefined, i18n))!;
 
@@ -258,6 +281,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
     bases.push(prefix ?? getBasePath(template).slice(0, -1));
   }
 
+  waitingFor = ssr.entry;
   const entry = await import(pathToFileURL(builtEntry).href) as ServerEntry;
   const render = entry.render;
   if (!render) {
@@ -265,7 +289,10 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
     process.exit(1);
   }
 
-  const renderUrl = async (url: string, options: PageOptions | undefined): Promise<RenderedPage> => joinParts(toRenderedPage(await (options ? render(url, undefined, options) : render(url))));
+  const renderUrl = async (url: string, options: PageOptions | undefined): Promise<RenderedPage> => {
+    waitingFor = `The route ${url}`;
+    return await joinParts(toRenderedPage(await (options ? render(url, undefined, options) : render(url))));
+  };
 
   let listed = ssr.prerender ?? ['/'];
   let notFound: readonly string[] = [];
@@ -275,6 +302,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
       process.exit(1);
     }
 
+    waitingFor = `A function of the prerenderParams ${ssr.entry} exports`;
     const { paths, skipped, notFound: prefixes } = await findPrerenderPaths(entry.routes, entry.prerenderParams ?? {});
     for (const pattern of skipped) {
       console.warn(`⚠  ${pattern} has no function in the prerenderParams ${ssr.entry} exports: its pages are not prerendered.`);
