@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools"],
+  "en": "In a project rendering on the server, `xd start` serves the scripts and the styles of the pages with more than one segment (`/users/5`) too: they answered 404, and the page did not react.",
+  "it": "In un progetto con rendering sul server, `xd start` serve gli script e gli stili anche delle pagine con più di un segmento (`/users/5`): rispondevano 404 e la pagina non reagiva."
+}

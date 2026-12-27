@@ -120,8 +120,8 @@ async function renderPage(server: ViteDevServer, entry: string, runtime: I18nRun
     (globalThis as Record<symbol, unknown>)[DEV_SERVER] = true;
     const url = toSameOriginPath(request.originalUrl ?? request.url!);
     const html = await readFile(resolvePosixPath(server.config.root, 'index.html'), 'utf-8');
-    // Below the path of a locale the page is still the one of the root: Vite then makes its relative URLs ones of the root
-    const template = await (runtime ? server.transformIndexHtml('/index.html', html, url) : server.transformIndexHtml(url, html));
+    // Whatever its path, the page is the one of the root: Vite then makes its relative URLs (`./main.ts`) ones of the root
+    const template = await server.transformIndexHtml('/index.html', html, url);
     const render: ((url: string, request?: Request, options?: { readonly locale: string, readonly base?: string }) => Promise<string | RenderedPage>) | undefined = (await server.ssrLoadModule(resolvePosixPath(server.config.root, entry))).render;
     if (!render) {
       throw new Error(`${entry} does not export render(url): export the function rendering a page on the server`);

@@ -383,8 +383,16 @@ describe('createConfigureServerHook()', () => {
 
       const { response } = await request('GET', 'text/html', '//evil.com/products?id=42#reviews');
 
-      expect(server.transformIndexHtml).toHaveBeenCalledWith('/evil.com/products?id=42', expect.any(String));
+      expect(server.transformIndexHtml).toHaveBeenCalledWith('/index.html', expect.any(String), '/evil.com/products?id=42');
       expect(response.end).toHaveBeenCalledWith(expect.stringContaining('<app-root>/evil.com/products?id=42</app-root>'));
+    });
+
+    it('transforms the page of any path as the one of the root, where its relative URLs lead', async () => {
+      const { server, request } = configure(async () => '');
+
+      await request('GET', 'text/html', '/users/5');
+
+      expect(server.transformIndexHtml).toHaveBeenCalledExactlyOnceWith('/index.html', expect.any(String), '/users/5');
     });
 
     it('keeps as they are the sequences with a dollar in the text of a page', async () => {
