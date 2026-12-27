@@ -22,8 +22,18 @@
 # - VS Code Marketplace: a Trusted Publishing policy of the publisher (marketplace.visualstudio.com/manage → publisher →
 #   Trusted Publishing → Create: owner Kaitenjo, repository xaendar, workflow release.yml, environment marketplace).
 #   `vsce publish --oidc` then authenticates this workflow through OIDC too: no Personal Access Token.
+# - The rulesets of .github/rulesets, given to GitHub by hand: main is never rewritten nor deleted, and the tag of a
+#   release never moves, since the Claude plugin is installed from it. The release pushes a commit on top of main and a
+#   new tag, which they allow.
+#     gh api -X POST repos/Kaitenjo/xaendar/rulesets --input .github/rulesets/main.json
+#     gh api -X POST repos/Kaitenjo/xaendar/rulesets --input .github/rulesets/tags.json
+# - Immutable releases, so that a release on GitHub cannot change either:
+#     gh api -X PUT repos/Kaitenjo/xaendar/immutable-releases
 # - Cloudflare: the documentation is deployed by docs.yml, which the job `docs` below runs after the release (see the
 #   setup there).
+#
+# After each release the owner creates its page on GitHub, which tells those who follow the repository: the job
+# `release` ends with the command. Not a step here, which would sign it as github-actions.
 name: Release
 
 on:

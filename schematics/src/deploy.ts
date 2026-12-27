@@ -30,6 +30,11 @@ const BUMPS = ['patch', 'minor', 'major', 'none'];
 const COMMIT_STEP = 'Commit and push the release';
 
 /**
+ * The changelog on the site: its section of a release may be longer than what the page of one on GitHub can hold.
+ */
+const CHANGELOG_URL = 'https://xaendar.eu/en/reference/changelog';
+
+/**
  * The jobs of `release.yml` running a part of the release, each `--job=` names one.
  */
 const JOBS = ['pack', 'release'] as const;
@@ -215,8 +220,20 @@ function runStep(step: DeployStep, index: number, count: number, left: string): 
 }
 
 /**
- * Releases the packages, the VS Code extension and the tag of the version, step after step (see `listSteps`). The
- * `deploy` script of the root `package.json` compiles the schematics first, then runs this one.
+ * Writes the command creating the page of the release on GitHub, which tells those who follow the repository of the new
+ * version. The owner runs it: created by a workflow, the page would be signed by `github-actions`.
+ *
+ * @returns The command.
+ */
+function createAnnouncement(): string {
+  const { version } = JSON.parse(readFileSync(resolve(REPOSITORY_ROOT, 'package.json'), { encoding: 'utf-8' })) as { version: string };
+  return `gh release create xaendar--v${version} --verify-tag --title ${version} --notes ${CHANGELOG_URL}`;
+}
+
+/**
+ * Releases the packages, the VS Code extension and the tag of the version, step after step (see `listSteps`), and ends
+ * with the command for the owner to announce it. The `deploy` script of the root `package.json` compiles the
+ * schematics first, then runs this one.
  */
 function deploy(): void {
   const { bump, job } = readArguments();
@@ -226,7 +243,7 @@ function deploy(): void {
     runStep(steps[i], i, steps.length, commit >= 0 && i > commit ? ', its commit made: --bump=none finishes it' : bump === 'none' ? '' : ', having pushed and published nothing');
   }
 
-  console.log(job === 'pack' ? '\n✅ Packages packed' : '\n✅ Release completed');
+  console.log(job === 'pack' ? '\n✅ Packages packed' : `\n✅ Release completed. Its page on GitHub is left to the owner:\n   ${createAnnouncement()}`);
 }
 
 deploy();

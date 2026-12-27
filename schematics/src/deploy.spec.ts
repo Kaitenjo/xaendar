@@ -14,7 +14,7 @@ const STEPS = [
 ];
 
 /**
- * Runs a release of steps doing nothing.
+ * Runs a release of steps doing nothing, but the one updating the version, which writes 1.7.0.
  *
  * @param args - The arguments of `npm run deploy`.
  * @param lockedVersion - The version the lockfile carries, the root `package.json` being at 1.6.0.
@@ -29,7 +29,8 @@ function deploy(args: readonly string[], lockedVersion = '1.6.0', failing?: stri
     'schematics/package.json': '{ "type": "module" }',
     'schematics/src/deploy.ts': readFileSync(join(import.meta.dirname, 'deploy.ts'), 'utf-8'),
     'node_modules/vitest/vitest.mjs': print('vitest'),
-    ...Object.fromEntries(STEPS.map(name => [`schematics/src/${name}.ts`, print(name)]))
+    ...Object.fromEntries(STEPS.map(name => [`schematics/src/${name}.ts`, print(name)])),
+    'schematics/src/update-version.ts': `import { writeFileSync } from 'node:fs'; writeFileSync('../package.json', '{ "version": "1.7.0" }'); ${print('update-version')}`
   });
   const result = run(join(root, 'schematics/src/deploy.ts'), args);
   return { ...result, steps: Array.from(result.output.matchAll(/^(?:▷ |(?=npm ))(.+)$/gm), ([, step]) => step) };
@@ -68,6 +69,14 @@ describe('deploy', () => {
         'check-packed', 'commit-release', 'tag-release', 'publish'
       ]
     });
+  });
+
+  it('ends with the command creating the page on GitHub of the version it released', () => {
+    const command = (version: string) => `gh release create xaendar--v${version} --verify-tag --title ${version} --notes https://xaendar.eu/en/reference/changelog\n`;
+
+    expect(deploy(['--bump=minor', '--job=release']).output).toContain(command('1.7.0'));
+    expect(deploy(['--bump=none']).output).toContain(command('1.6.0'));
+    expect(deploy(['--bump=minor', '--job=pack']).output).not.toContain('gh release');
   });
 
   it('finishes a release stopped without a new version, updating the lockfile only when it lags behind', () => {
