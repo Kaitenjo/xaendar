@@ -4,12 +4,18 @@ import { DIToken } from '../../models/di-token/di-token.model';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { Provider } from '../../types/provider.type';
-import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, isForgotten, MERGE, OPTIONAL, INITIALIZED, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
+import { CONNECTED, defineClassProviders, defineRootClass, DISPOSED, disposeProviders, inject, injectInto, isForgotten, MERGE, OPTIONAL, INITIALIZED, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
 
 // `DEV_MODE` read through a getter, so that a spec checks what a build for production leaves out
 const devMode = vi.hoisted(() => ({ value: true }));
 vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
   return devMode.value;
+} }));
+
+// `SERVER` read through a getter too, so that a spec checks what the bundle of the browser leaves out
+const server = vi.hoisted(() => ({ value: true }));
+vi.mock('../build-flags/build-flags.utils', () => ({ get SERVER() {
+  return server.value;
 } }));
 
 let tags = 0;
@@ -1711,5 +1717,31 @@ describe('a build for production', () => {
     };
     customElements.define(`x-element-${tags++}`, Sub);
     expect(() => document.body.append(new Sub())).not.toThrow();
+  });
+});
+
+describe('the bundle of the browser', () => {
+  const hooks = globalThis as Record<symbol, unknown>;
+  const installed = { connected: hooks[CONNECTED], disposed: hooks[DISPOSED] };
+
+  afterEach(() => {
+    server.value = true;
+    hooks[CONNECTED] = installed.connected;
+    hooks[DISPOSED] = installed.disposed;
+    resetRoot();
+    document.body.replaceChildren();
+  });
+
+  it('gives the rendering on the server nothing to call, the browser connecting the elements itself', () => {
+    server.value = false;
+    delete hooks[CONNECTED];
+    delete hooks[DISPOSED];
+    const ROOT = new DIToken<number>('ROOT', { factory: () => 1 });
+    const initializer = vi.fn();
+    const element = connect([Counter, provideInitializer(initializer)]);
+    expect(initializer).toHaveBeenCalledExactlyOnceWith(element);
+    expect(inject(element, Counter)).toBeInstanceOf(Counter);
+    expect(inject(element, ROOT)).toBe(1);
+    expect([hooks[CONNECTED], hooks[DISPOSED]]).toEqual([undefined, undefined]);
   });
 });

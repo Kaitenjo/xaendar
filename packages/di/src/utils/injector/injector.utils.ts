@@ -15,6 +15,7 @@ import type { ProviderLevel } from '../../types/provider-level.type';
 import type { ProviderRecord } from '../../types/provider-record.type';
 import type { ProvidersOf } from '../../types/providers-of.type';
 import type { Token } from '../../types/token.type';
+import { SERVER } from '../build-flags/build-flags.utils';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
@@ -142,7 +143,7 @@ const NEVER_READY = /* @__PURE__ */ new Promise<void>(() => undefined);
  * The key of the function, on `globalThis`, starting the injector of a node of a DOM calling no `connectedCallback`, as
  * it enters its tree: `@xaendar/ssr` calls it for the document of each page it renders, then for each element of a
  * component, with the function running each initializer in the runtime of the page (see {@link connected}). Installed
- * once initializers are given.
+ * once initializers are given, never in the bundle of the browser (see {@link SERVER}).
  *
  * N.B. Deliberate: a key shared through the registry of the symbols, so that `@xaendar/ssr` starts the injectors without
  * depending on this package, which may not be in the application. Do not import one from the other.
@@ -152,8 +153,8 @@ export const CONNECTED = Symbol.for('xaendar.connected');
 /**
  * The key of the function, on `globalThis`, disposing of what the providers of a node created (see
  * {@link disposeProviders}): `@xaendar/ssr` calls it once a page is written, for each element of a component and for the
- * document of the page, whose components are never destroyed on the server. Installed with this module, since a value of
- * the root may come from a `DIToken` or `@ProvideIn('root')`, given to no injector.
+ * document of the page, whose components are never destroyed on the server. Installed by what creates a value to dispose
+ * of (see {@link installDisposal}), never in the bundle of the browser (see {@link SERVER}).
  *
  * N.B. Deliberate: a key shared through the registry of the symbols, as {@link CONNECTED} is. Do not import one package
  * from the other.
@@ -910,7 +911,8 @@ function inChain(first: InjectionNode, end: InjectionNode | null, injector: Inje
 /**
  * Gives the DOM of the server, which destroys no component, the function disposing of the providers of each page.
  * Called by what creates a value to dispose of (the providers of a class, the values of a root), never when the module
- * is evaluated: an application importing a token alone would keep the whole injector for it.
+ * is evaluated: an application importing a token alone would keep the whole injector for it. Only where {@link SERVER}
+ * keeps the call: the bundle of the browser holds {@link disposeProviders} for the code importing it alone.
  */
 function installDisposal(): void {
   (globalThis as Record<symbol, unknown>)[DISPOSED] ??= disposeProviders;
@@ -1670,7 +1672,9 @@ function findInRoot(root: InjectionNode, token: Token<unknown>): unknown {
   if (!values) {
     values = new Map();
     rootValues.set(root, values);
-    installDisposal();
+    if (SERVER) {
+      installDisposal();
+    }
   }
 
   const multiple = rootMultipleOf(token);
@@ -2015,12 +2019,17 @@ function mergeProviders(current: readonly GivenProvider[] | null, given: readonl
     checkMultiple(merged);
   }
 
-  installDisposal();
+  if (SERVER) {
+    installDisposal();
+  }
+
   const inherited = current && INITIALIZERS.get(current);
   if (inherited || initializers.length > 0) {
     INITIALIZERS.set(merged, inherited ? inherited.concat(initializers) : initializers);
     // The DOM of the server calls no connectedCallback: it starts the injectors through this function
-    (globalThis as Record<symbol, unknown>)[CONNECTED] ??= connected;
+    if (SERVER) {
+      (globalThis as Record<symbol, unknown>)[CONNECTED] ??= connected;
+    }
   }
 
   return merged;
