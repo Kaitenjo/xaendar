@@ -1,14 +1,19 @@
+import { PLURAL_CATEGORIES } from '../../constants/plural-categories.constant';
+import type { MessageSyntaxError } from '../../models/message-syntax-error/message-syntax-error.model';
 import type { MessageChoice } from '../../types/message-choice.type';
 import type { MessageNode } from '../../types/message-node.type';
-import type { MessageSyntaxError } from '../../models/message-syntax-error/message-syntax-error.model';
 import type { TranslationProblem } from '../../types/translation-problem.type';
-import { PLURAL_CATEGORIES } from '../../constants/plural-categories.constant';
 import { parseMessage } from '../message-parser/message-parser.utils';
 
 /**
  * A `=N` label of a plural: a number written as an integer or a decimal.
  */
 const EXACT_LABEL = /^=\d+(?:\.\d+)?$/;
+
+/**
+ * A `#` that may stand for the count of a plural: not the one ending a name, `C#`.
+ */
+const COUNT_SIGN = /(?<![A-Za-z])#/;
 
 /**
  * The names of the placeholders of a message, and its elements with the form they are written in, each from where it is
@@ -25,7 +30,8 @@ type Usage = {
  * A translation:
  * - is written in the format of the catalogs;
  * - writes exactly the placeholders `{name}` of the source, which it may write in any order and any number of times
- *   (the name a plural or select selects on is allowed, never required);
+ *   (the name a plural or select selects on is allowed, never required, but a `#`, plain text here, never stands for the
+ *   count of a plural);
  * - writes each element `<N>` of the source once, in the form of the source (`<N/>` when the source holds nothing there,
  *   a pair when it holds content), anywhere in the text and nested in any other: a translation moves the elements, never adds
  *   or drops one;
@@ -69,6 +75,9 @@ export function checkTranslation(sourceMessage: string, translation: string): re
   const problems = new Array<TranslationProblem>();
   if (sourceChoice) {
     checkBranches(sourceChoice, targetChoice!, problems);
+    if (sourceChoice.kind === 'plural' && !sourceMessage.includes('#')) {
+      checkCountSign(targetChoice!, problems);
+    }
   }
 
   checkPlaceholders(sourceChoice ? sourceChoice.branches.map(({ nodes }) => nodes) : [source], targetChoice ? targetChoice.branches.map(({ nodes }) => nodes) : [target], targetChoice?.selector, problems);
@@ -154,6 +163,35 @@ function checkBranches(source: MessageChoice, target: MessageChoice, problems: T
   if (!written.has('other')) {
     problems.push({ kind: 'missing-other', message: `The ${source.kind} has no other branch, which selects what no other does: add other {…}${hint}`, column: target.column });
   }
+}
+
+/**
+ * Reports the branches of a plural that write the count as ICU does, with a `#`, which the page would show as it is. A branch
+ * writing the placeholder of the count too means its `#` as text.
+ *
+ * @param target - The plural of the translation, whose source writes no `#`.
+ * @param problems - The problems found, which the new ones are added to.
+ */
+function checkCountSign({ selector: count, branches }: MessageChoice, problems: TranslationProblem[]): void {
+  for (let i = 0; i < branches.length; i++) {
+    const { selector, nodes, column } = branches[i];
+    if (writesCountSign(nodes) && !collect([nodes]).names.has(count)) {
+      problems.push({ kind: 'missing-placeholder', message: `The branch ${selector} writes a #, which is plain text: write {${count}} for the count`, column });
+    }
+  }
+}
+
+/**
+ * Tells whether some nodes write a `#` that may stand for the count: one right before a placeholder, `#{id}`, is the sign of
+ * a number, and one after a letter ends a name, `C#`, valid texts that no escape could tell apart.
+ *
+ * @param nodes - The nodes.
+ * @returns Whether one of them, or of what an element holds, does.
+ */
+function writesCountSign(nodes: readonly MessageNode[]): boolean {
+  return nodes.some((node, index) => node.kind === 'element'
+    ? writesCountSign(node.children)
+    : node.kind === 'text' && COUNT_SIGN.test(nodes[index + 1]?.kind === 'argument' ? node.value.slice(0, -1) : node.value));
 }
 
 /**

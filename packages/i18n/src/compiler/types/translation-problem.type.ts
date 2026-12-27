@@ -13,7 +13,8 @@ export type TranslationProblem = {
    *   does not write, a label that is none);
    * - `duplicate-branch`: two branches select the same;
    * - `unknown-placeholder`: a `{name}` the source does not write;
-   * - `missing-placeholder`: a `{name}` of the source the translation does not write;
+   * - `missing-placeholder`: a `{name}` of the source the translation does not write, or a `#` where a branch of a plural
+   *   writes the count;
    * - `unknown-element`: a `<N>` the source does not write;
    * - `missing-element`: a `<N>` of the source the translation does not write;
    * - `repeated-element`: a `<N>` written twice in the same message or branch;

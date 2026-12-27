@@ -97,6 +97,22 @@ describe('checkTranslation', () => {
       expect(problems[1].message).toContain('the count is written {count}, a # is plain text');
     });
 
+    it('reports each branch writing a # for the count, in an element too', () => {
+      expect(checkTranslation('{count, plural, one {{count} item} other {{count} items}}', '{count, plural, one {# articolo} other {# articoli}}')).toEqual([
+        { kind: 'missing-placeholder', message: 'The branch one writes a #, which is plain text: write {count} for the count', column: 17 },
+        { kind: 'missing-placeholder', message: 'The branch other writes a #, which is plain text: write {count} for the count', column: 34 }
+      ]);
+      expect(kinds('{count, plural, one {An item} other {<1>{count}</1> items}}', '{count, plural, one {Un articolo} other {<1>#</1> articoli}}')).toEqual(['missing-placeholder']);
+    });
+
+    it('accepts a # that is text: beside the count, before a placeholder, at the end of a name, or in a source writing one', () => {
+      expect(checkTranslation('{count, plural, one {A C sharp method} other {{count} methods}}', '{count, plural, one {Un metodo C#} other {{count} metodi}}')).toEqual([]);
+      expect(checkTranslation('{count, plural, other {{count} methods}}', '{count, plural, other {{count} metodi, in C#}}')).toEqual([]);
+      expect(checkTranslation('{count, plural, one {Order {id}} other {{count} orders}}', '{count, plural, one {Ordine #{id}} other {#{count}}}')).toEqual([]);
+      expect(checkTranslation('{count, plural, one {A C# method} other {C# methods}}', '{count, plural, one {Un metodo C#} other {Metodi C#}}')).toEqual([]);
+      expect(checkTranslation('{kind, select, a {One} other {Two}}', '{kind, select, a {# uno} other {# due}}')).toEqual([]);
+    });
+
     it('reports a branch written twice, an exact value in two forms included', () => {
       expect(kinds('{n, plural, =1 {a} other {b}}', '{n, plural, other {a} other {b}}')).toEqual(['duplicate-branch']);
       expect(kinds('{n, plural, =1 {a} other {b}}', '{n, plural, =1 {a} =1.0 {c} other {b}}')).toEqual(['duplicate-branch']);

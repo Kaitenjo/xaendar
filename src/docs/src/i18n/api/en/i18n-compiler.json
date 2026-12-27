@@ -54,7 +54,7 @@
   },
   "checkTranslation": {
     "summary": "Checks a translation against its message and lists every problem.",
-    "description": "<p>It never throws. A translation is valid when it writes the placeholders of the message (none added, none left out), each element once in the form of the message, in any order, and, for a plural or a select, one choice of the same kind and selector with an <code>other</code>, labels the message has (or categories) and keys it has. The languages are not asked which categories they use: <code>few</code> is accepted for English. An empty translation is missing. Each problem has a <code>kind</code>, a <code>message</code> saying how to fix it and, for a syntax error, the column.</p>",
+    "description": "<p>It never throws. A translation is valid when it writes the placeholders of the message (none added, none left out), each element once in the form of the message, in any order, and, for a plural or a select, one choice of the same kind and selector with an <code>other</code>, labels the message has (or categories) and keys it has. A <code>#</code> in place of the count of a plural is a problem too. The languages are not asked which categories they use: <code>few</code> is accepted for English. An empty translation is missing. Each problem has a <code>kind</code>, a <code>message</code> saying how to fix it and, unless it is about the whole translation, the column.</p>",
     "members": {
       "sourceMessage": "<p>The message, in the format of the catalogs.</p>",
       "translation": "<p>Its translation.</p>"
@@ -166,7 +166,7 @@
   },
   "TranslationProblem": {
     "summary": "A problem of a translation, as <code>checkTranslation</code> lists it.",
-    "description": "<p>The <code>kind</code> is for tools, the <code>message</code> for people: it says how to fix it. <code>column</code> is set for a syntax error.</p>"
+    "description": "<p>The <code>kind</code> is for tools, the <code>message</code> for people: it says how to fix it. <code>column</code> says where it is, left out for a problem of the whole translation.</p>"
   },
   "XliffUnit": {
     "summary": "A message of an XLIFF file: its source, its translation and its notes.",

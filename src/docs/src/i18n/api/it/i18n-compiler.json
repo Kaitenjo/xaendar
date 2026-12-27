@@ -54,7 +54,7 @@
   },
   "checkTranslation": {
     "summary": "Controlla una traduzione rispetto al suo messaggio ed elenca ogni problema.",
-    "description": "<p>Non lancia mai errori. Una traduzione è valida quando scrive i segnaposto del messaggio (nessuno aggiunto, nessuno tolto), ogni elemento una volta nella forma del messaggio, in qualunque ordine, e, per un plurale o un select, una scelta dello stesso tipo e selettore con un <code>other</code>, etichette che il messaggio ha (o categorie) e chiavi che ha. Non si chiede alle lingue quali categorie usano: <code>few</code> è accettato per l’inglese. Una traduzione vuota è mancante. Ogni problema ha un <code>kind</code>, un <code>message</code> che dice come correggerlo e, per un errore di sintassi, la colonna.</p>",
+    "description": "<p>Non lancia mai errori. Una traduzione è valida quando scrive i segnaposto del messaggio (nessuno aggiunto, nessuno tolto), ogni elemento una volta nella forma del messaggio, in qualunque ordine, e, per un plurale o un select, una scelta dello stesso tipo e selettore con un <code>other</code>, etichette che il messaggio ha (o categorie) e chiavi che ha. È un problema anche un <code>#</code> al posto del conteggio di un plurale. Non si chiede alle lingue quali categorie usano: <code>few</code> è accettato per l’inglese. Una traduzione vuota è mancante. Ogni problema ha un <code>kind</code>, un <code>message</code> che dice come correggerlo e, se non riguarda l’intera traduzione, la colonna.</p>",
     "members": {
       "sourceMessage": "<p>Il messaggio, nel formato dei cataloghi.</p>",
       "translation": "<p>La sua traduzione.</p>"
@@ -166,7 +166,7 @@
   },
   "TranslationProblem": {
     "summary": "Un problema di una traduzione, come lo elenca <code>checkTranslation</code>.",
-    "description": "<p>Il <code>kind</code> è per gli strumenti, il <code>message</code> per le persone: dice come correggere. <code>column</code> c’è per un errore di sintassi.</p>"
+    "description": "<p>Il <code>kind</code> è per gli strumenti, il <code>message</code> per le persone: dice come correggere. <code>column</code> dice dove si trova, e manca per un problema dell’intera traduzione.</p>"
   },
   "XliffUnit": {
     "summary": "Un messaggio di un file XLIFF: il sorgente, la traduzione e le note.",
