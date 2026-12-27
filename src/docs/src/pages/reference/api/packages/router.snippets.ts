@@ -370,14 +370,21 @@ export class CartComponent extends BaseWebComponent {
 export const PAGE_RESPONSE: SourceFile = {
   name: 'session.guard.ts',
   lang: 'ts',
-  code: `import { notFound, type CanActivate, type Preload } from '@xaendar/router';
+  code: `import { HttpClient } from '@xaendar/http';
+import { notFound, type CanActivate, type Preload } from '@xaendar/router';
 
 /**
  * Renews the cookie of the session with each page rendered for a signed-in user.
- * context.response is undefined in the browser: the cookie is then the business of the API called.
+ * context.request and context.response are undefined in the browser, which calls the guard again for that page and never
+ * reads an HttpOnly cookie: there the API tells whether the session is good.
  */
-export const renewSession: CanActivate = ({ request, response }) => {
-  const session = /(?:^|; )session=([^;]+)/.exec(request?.headers.get('cookie') ?? '')?.[1];
+export const renewSession: CanActivate = async ({ inject, request, response, signal }) => {
+  if (!request) {
+    const answer = await inject(HttpClient).fetch('/api/session', signal);
+    return answer.ok || '/login';
+  }
+
+  const session = /(?:^|; )session=([^;]+)/.exec(request.headers.get('cookie') ?? '')?.[1];
   if (!session) {
     // The headers are sent with a redirect too
     response?.headers.append('Set-Cookie', 'returning=1; Path=/');
@@ -390,8 +397,8 @@ export const renewSession: CanActivate = ({ request, response }) => {
 };
 
 /** A product withdrawn answers 410 with the error page of its route, instead of the 404 of notFound(). */
-export const product: Preload<Product> = async ({ params, response, signal }) => {
-  const answer = await fetch(\`/api/products/\${params['id']}\`, { signal });
+export const product: Preload<Product> = async ({ inject, params, response, signal }) => {
+  const answer = await inject(HttpClient).fetch(\`/api/products/\${params['id']}\`, signal);
   if (answer.status === 410) {
     if (response) {
       response.status = 410;
@@ -405,7 +412,8 @@ export const product: Preload<Product> = async ({ params, response, signal }) =>
 export const AUTH_GUARD: SourceFile = {
   name: 'auth.guard.ts',
   lang: 'ts',
-  code: `import type { CanActivate } from '@xaendar/router';
+  code: `import { HttpClient } from '@xaendar/http';
+import type { CanActivate } from '@xaendar/router';
 import { AuthService } from './auth.service';
 
 /**
@@ -413,8 +421,9 @@ import { AuthService } from './auth.service';
  * In the routes: { path: 'account', component: AccountPageComponent, canActivate: [signedIn] }
  */
 export const signedIn: CanActivate = async ({ inject, url, signal }) => {
+  // HttpClient, not fetch(): on the server it knows the origin of the site and sends the cookies of the visitor.
   // signal aborts when another navigation supersedes this one: the router then ignores the answer
-  const response = await fetch('/api/session', { signal });
+  const response = await inject(HttpClient).fetch('/api/session', signal);
   if (response.ok) {
     // context.inject, after an await too: the providers of the root (provideRoot), never the ones of an element.
     // Never inject() of @xaendar/di in a guard: it works only while a provider creates a value
@@ -427,6 +436,7 @@ export const signedIn: CanActivate = async ({ inject, url, signal }) => {
 
 /**
  * A synchronous guard; a string redirects too: a path from the root, or '?…' / '#…' of the URL guarded.
+ * After signedIn, which fills the service: canActivate: [signedIn, admin], or on a route below the one of signedIn.
  */
 export const admin: CanActivate = ({ inject }) => inject(AuthService).isAdmin() || '/forbidden';`
 };

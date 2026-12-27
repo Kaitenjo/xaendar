@@ -2997,7 +2997,7 @@
           },
           "callout5": {
             "heading": "Code of the browser in a guard",
-            "body": "<p>A guard or a preload runs on the server too: one reading <code>localStorage</code>, <code>window</code> or a cookie of the browser throws there. Read the session through a service the root provides, given by the entry of the server for the request, or let the browser decide: a <code>canActivate</code> answering <code>true</code> on the server (<code>typeof document === 'undefined'</code>) is called again in the browser before the page hydrates, and redirects who may not see it. The server sent the HTML meanwhile, to anyone: put nothing private in it, nor in the preloads.</p>"
+            "body": "<p>A guard or a preload runs on the server too: one reading <code>localStorage</code>, <code>window</code> or <code>document.cookie</code> throws there, and so does <code>fetch('/api/session')</code>, a relative URL having no origin in Node. Ask the API with the <a href=\"/en/reference/api/http/HttpClient\"><code>HttpClient</code></a> of <code>@xaendar/http</code>, which knows the origin of the site and forwards the cookies of the visitor, or read them in <a href=\"/en/reference/api/router/GuardContext\"><code>context.request</code></a>; or let the browser decide: a <code>canActivate</code> answering <code>true</code> on the server (<code>typeof document === 'undefined'</code>) is called again in the browser before the page hydrates, and redirects who may not see it. The server sent the HTML meanwhile, to anyone: put nothing private in it, nor in the preloads.</p>"
           }
         },
         "summary": {

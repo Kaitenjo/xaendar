@@ -2997,7 +2997,7 @@
           },
           "callout5": {
             "heading": "Codice del browser in una guard",
-            "body": "<p>Una guard o un preload gira anche sul server: una che legge <code>localStorage</code>, <code>window</code> o un cookie del browser lì lancia un errore. Leggi la sessione tramite un servizio fornito dalla root, che l’entry del server dà per la richiesta, o lascia decidere il browser: un <code>canActivate</code> che sul server risponde <code>true</code> (<code>typeof document === 'undefined'</code>) viene chiamato di nuovo nel browser prima che la pagina si idrati, e reindirizza chi non può vederla. Intanto il server ha inviato l’HTML, a chiunque: non metterci nulla di privato, nemmeno nei preload.</p>"
+            "body": "<p>Una guard o un preload gira anche sul server: una che legge <code>localStorage</code>, <code>window</code> o <code>document.cookie</code> lì lancia un errore, e così <code>fetch('/api/session')</code>, perché un URL relativo in Node non ha origine. Chiedi all’API con l’<a href=\"/it/reference/api/http/HttpClient\"><code>HttpClient</code></a> di <code>@xaendar/http</code>, che conosce l’origine del sito e inoltra i cookie del visitatore, o leggili in <a href=\"/it/reference/api/router/GuardContext\"><code>context.request</code></a>; oppure lascia decidere il browser: un <code>canActivate</code> che sul server risponde <code>true</code> (<code>typeof document === 'undefined'</code>) viene chiamato di nuovo nel browser prima che la pagina si idrati, e reindirizza chi non può vederla. Intanto il server ha inviato l’HTML, a chiunque: non metterci nulla di privato, nemmeno nei preload.</p>"
           }
         },
         "summary": {
