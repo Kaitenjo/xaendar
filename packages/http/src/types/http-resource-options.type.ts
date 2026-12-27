@@ -29,7 +29,9 @@ export type HttpResourceOptions<Value> = {
    * of the page.
    *
    * By default nothing is written for a request carrying the cookies of the page when the `Cache-Control` of the page
-   * lets a cache give it to others (neither `private` nor `no-store`), for one with credentials of its own (an
+   * lets a cache give it to others (neither `private` nor `no-store`), for an answer depending on the cookies (`Vary:
+   * Cookie`, `Cache-Control: private` or `no-store`) when the server cannot know the ones of the visitor (a page `xd
+   * prerender` writes, one a cache may give to others, one a link of another site opens), for one with credentials of its own (an
    * `Authorization` or a `Cookie` header, an interceptor's too), nor for one the browser may send cookies the server
    * could not (`credentials: 'include'`; with a cookie on the page, one to another origin than the server's, not `omit`,
    * when the server does not know the origin the browser loads the page from: no `ssr.origin`): `true`, given explicitly,

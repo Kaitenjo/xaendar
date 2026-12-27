@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import type { ServerPage } from '../../types/server-page.type';
+import { isTransferable, type ReachedRequest } from './is-transferable.utils';
+
+/**
+ * A page answering a request with the headers given, `null` for none (`xd prerender`), and giving its response others.
+ */
+function pageOf(request: Record<string, string> | null = {}, headers?: ServerPage['headers']): ServerPage {
+  return { base: '/', signal: undefined, headers, ...(request && { request: new Request('https://shop.example/', { headers: request }) }) };
+}
+
+/**
+ * A request to the site, as the server sends it for a visitor without cookies.
+ */
+function reach(given: Partial<ReachedRequest> = {}): ReachedRequest {
+  return { credentialed: false, forwarded: false, cookies: true, ...given };
+}
+
+/**
+ * A response with the headers given.
+ */
+function answer(headers?: Record<string, string>): Response {
+  return new Response('{}', { headers });
+}
+
+describe('isTransferable()', () => {
+  it('refuses the value of a request with credentials of its own', () => {
+    expect(isTransferable(pageOf(), answer(), reach())).toBe(true);
+    expect(isTransferable(pageOf(), answer(), reach({ credentialed: true }))).toBe(false);
+  });
+
+  it('refuses the value of a request carrying the cookies of the page when a cache may give the page to others', () => {
+    const transferable = (headers?: ServerPage['headers'], forwarded = true): boolean => isTransferable(pageOf({}, headers), answer(), reach({ forwarded }));
+    expect(transferable({ 'Cache-Control': 'public, s-maxage=600' })).toBe(false);
+    expect(transferable({ Vary: 'Cookie', 'cache-control': 'no-cache' })).toBe(false);
+    expect(transferable({ 'cache-control': 'private="Set-Cookie", max-age=60' })).toBe(false);
+    expect(transferable({ 'cache-control': ['max-age=0', 'Private'] })).toBe(true);
+    expect(transferable({ 'cache-control': 'no-store' })).toBe(true);
+    expect(transferable({ Vary: 'Cookie' })).toBe(true);
+    expect(transferable()).toBe(true);
+    // No cookie forwarded: the value is the one of a guest
+    expect(transferable({ 'cache-control': 'public' }, false)).toBe(true);
+  });
+
+  it('refuses an answer depending on the visitor when the server cannot know whether they are signed in', () => {
+    const personal: Record<string, string>[] = [{ Vary: 'Accept, cookie' }, { Vary: '*' }, { 'Cache-Control': 'private, no-cache' }, { 'Cache-Control': 'no-store' }];
+    const same: Record<string, string>[] = [{}, { Vary: 'Accept-Encoding, X-Cookie' }, { 'Cache-Control': 'max-age=60' }];
+    // Prerendered, kept by a cache, opened by a link of another site
+    for (const page of [pageOf(null), pageOf({}, { 'cache-control': 'public' }), pageOf({ 'sec-fetch-site': 'cross-site' })]) {
+      expect(personal.map(headers => isTransferable(page, answer(headers), reach()))).toEqual([false, false, false, false]);
+      expect(same.map(headers => isTransferable(page, answer(headers), reach()))).toEqual([true, true, true]);
+      // The browser sends no cookie there: every visitor gets the answer of a guest
+      expect(isTransferable(page, answer({ Vary: 'Cookie' }), reach({ cookies: false }))).toBe(true);
+    }
+
+    for (const site of ['none', 'same-origin', 'same-site']) {
+      expect(isTransferable(pageOf({ 'sec-fetch-site': site }), answer({ Vary: 'Cookie' }), reach({ forwarded: true }))).toBe(true);
+    }
+  });
+});

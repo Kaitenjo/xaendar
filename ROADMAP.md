@@ -257,7 +257,8 @@ interceptors provided through DI.
    origin of the request, which its `Host` header names (anyone writes it: the server would call that host with the
    cookies of the user); only the development server, told by its mark on `globalThis` and not by the mode of the build,
    uses the request's. The transfer leaves out a request carrying the cookies of the page when the
-   `Cache-Control` of the page lets a cache share it, one with an `Authorization` or a `Cookie` of its own (an
+   `Cache-Control` of the page lets a cache share it, an answer saying it depends on the cookies when the server cannot know
+   the visitor's (a prerendered page, a link of another site), one with an `Authorization` or a `Cookie` of its own (an
    interceptor's too) and one that failed (core's `key` may give `undefined`), and with `parse` transfers
    only with `transfer: true` (its value may be what JSON cannot carry).
 

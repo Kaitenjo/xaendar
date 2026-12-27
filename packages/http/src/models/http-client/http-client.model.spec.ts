@@ -276,17 +276,21 @@ describe('HttpClient on the server', () => {
     expect(await transferableOf(client, { url: 'api/as', headers: { Cookie: 'session=other' } })).toBe(false);
   });
 
-  it('keeps out of a page a cache may give to others the value of a request carrying its cookies', async () => {
-    const transferable = async (headers: ServerPage['headers'], cookie = 'session=abc'): Promise<boolean | undefined> =>
-      transferableOf(await clientOf({ [PAGE]: { ...pageOf({ cookie }), headers } }, withServerOrigin('http://internal:8080')), 'api');
-    expect(await transferable({ 'Cache-Control': 'public, s-maxage=600' })).toBe(false);
-    expect(await transferable({ Vary: 'Cookie', 'cache-control': 'no-cache' })).toBe(false);
-    expect(await transferable({ 'cache-control': 'private="Set-Cookie", max-age=60' })).toBe(false);
-    expect(await transferable({ 'cache-control': ['max-age=0', 'Private'] })).toBe(true);
-    expect(await transferable({ 'cache-control': 'no-store' })).toBe(true);
-    expect(await transferable({ Vary: 'Cookie' })).toBe(true);
-    // No cookie forwarded: the value is the one of a guest
-    expect(await transferable({ 'cache-control': 'public' }, '')).toBe(true);
+  it('tells it by the page, once rendered, by the answer and by whether the browser sends its cookies there', async () => {
+    const headers: Record<string, string> = {};
+    const client = await clientOf({ [PAGE]: { ...pageOf({ cookie: 'session=abc' }), headers } }, withServerOrigin('http://internal:8080'), withInterceptors([(request, next) => request.url.endsWith('/kept') ? Promise.resolve(new Response()) : next(request)]));
+    const { transferable } = await client[SEND](prepareRequest('api'), undefined);
+    expect(transferable?.()).toBe(true);
+    headers['cache-control'] = 'max-age=60';
+    expect(transferable?.()).toBe(false);
+    // An answer an interceptor gives by itself
+    expect(await transferableOf(client, 'kept')).toBe(true);
+    flags.origin = 'https://shop.example';
+    answer = () => new Response('{}', { headers: { Vary: 'Cookie' } });
+    const prerendered = await clientOf({ [PAGE]: { base: '/', signal: undefined } });
+    expect(await transferableOf(prerendered, 'api/me')).toBe(false);
+    expect(await transferableOf(prerendered, { url: 'api/me', credentials: 'omit' })).toBe(true);
+    expect(await transferableOf(prerendered, 'https://api.example/me')).toBe(true);
   });
 
   it('tells that the value of a request the browser may send cookies the server could not is not transferable', async () => {

@@ -8,7 +8,7 @@ import * as publicApi from './public-api';
  * What the client keeps only to send the requests of a page rendered on the server: its page, the origin of the site,
  * the cookies forwarded, the signals of the page, the requests not transferred.
  */
-const SERVER_CODE = ['xaendar.page', 'origin of the site', 'cookieOrigins.includes', 'forwardsTo', 'AbortSignal.any', 'TRANSFERABLE.get', 'isShared'];
+const SERVER_CODE = ['xaendar.page', 'origin of the site', 'cookieOrigins.includes', 'forwardsTo', 'AbortSignal.any', 'TRANSFERABLE.get', 'isTransferable'];
 
 /**
  * Bundles a module importing the given exports of the package as the plugin of `@xaendar/build-tools` bundles an

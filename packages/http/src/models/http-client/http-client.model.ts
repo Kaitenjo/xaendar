@@ -6,6 +6,7 @@ import type { HttpOptions } from '../../types/http-options.type';
 import type { HttpRequest } from '../../types/http-request.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { DEV, SERVER, SITE_ORIGIN } from '../../utils/build-flags/build-flags.utils';
+import { isTransferable, type ReachedRequest } from '../../utils/is-transferable/is-transferable.utils';
 import { prepareRequest, type PreparedRequest } from '../../utils/request/request.utils';
 import { readJson, readText } from '../../utils/response/response.utils';
 
@@ -166,8 +167,7 @@ export class HttpClient {
 
     // `duplex` required by fetch for a body that is a stream, ignored for any other
     const sent = new Request(url, { method: request.method, headers: request.headers as [string, string][], body: request.body, credentials: request.credentials, signal: aborted, duplex: 'half' } as RequestInit);
-    let credentialed = false;
-    let forwarded = false;
+    let reached: ReachedRequest | undefined;
     let next: HttpNext = reaching => {
       if (SERVER && page) {
         const origin = new URL(reaching.url).origin;
@@ -176,10 +176,11 @@ export class HttpClient {
         // Credentials the request gives itself, or ones the browser may send that the server could not: the cookies of
         // another origin (`include`), the ones of the site when the server cannot tell it from another origin, not
         // knowing the one the browser loads the page from (withServerOrigin alone names where the server reaches its API)
-        credentialed = reaching.headers.has('cookie') || reaching.headers.has('authorization') || credentials === 'include' || !!cookie && !site && loaded === undefined && credentials !== 'omit';
+        const credentialed = reaching.headers.has('cookie') || reaching.headers.has('authorization') || credentials === 'include' || !!cookie && !site && loaded === undefined && credentials !== 'omit';
         // N.B. Deliberate: the cookie added to the request reaching fetch, after the interceptors, whose URL decides it:
         // an interceptor sending the request elsewhere (`new Request(other, request)` keeps its headers) would carry it
-        forwarded = !!cookie && !reaching.headers.has('cookie') && forwardsTo(site, origin, credentials, options.cookieOrigins);
+        const forwarded = !!cookie && !reaching.headers.has('cookie') && forwardsTo(site, origin, credentials, options.cookieOrigins);
+        reached = { credentialed, forwarded, cookies: credentials !== 'omit' && (site || loaded === undefined) };
         if (forwarded) {
           const headers = new Headers(reaching.headers);
           headers.set('cookie', cookie!);
@@ -198,9 +199,7 @@ export class HttpClient {
     }
 
     const response = await next(sent);
-    // N.B. Deliberate: the cookie of the page does not keep the value out of it. Any cookie would (the one of a consent
-    // banner, of the language), the browser asking again for what the page, sent to this visitor alone, already shows
-    return { response, transferable: SERVER && page ? () => !credentialed && !(forwarded && isShared(page)) : undefined };
+    return { response, transferable: SERVER && page ? () => !reached || isTransferable(page, response, reached) : undefined };
   }
 
   /**
@@ -264,34 +263,6 @@ function responseOf(sent: Sent): Response {
  */
 function forwardsTo(site: boolean, origin: string, credentials: RequestCredentials, cookieOrigins: readonly string[]): boolean {
   return site ? credentials !== 'omit' : credentials === 'include' && cookieOrigins.includes(origin);
-}
-
-/**
- * Tells whether a cache may give a page to other visitors than the one it is rendered for: its `Cache-Control` says
- * neither `private` nor `no-store`. A page without one is not shared: the server of the project sends it as private.
- *
- * @param page - The page, rendered.
- * @returns `true` when other visitors may receive it.
- */
-function isShared(page: ServerPage): boolean {
-  for (const name in page.headers) {
-    if (name.toLowerCase() === 'cache-control') {
-      return !isPrivate(String(page.headers[name]));
-    }
-  }
-
-  return false;
-}
-
-/**
- * Tells whether a `Cache-Control` keeps a response for one visitor. `private="Set-Cookie"`, which keeps that header
- * alone, does not.
- *
- * @param cacheControl - The value of the header.
- * @returns `true` for `private` and `no-store`.
- */
-function isPrivate(cacheControl: string): boolean {
-  return /(?:^|,)\s*(?:private|no-store)\s*(?:,|$)/i.test(cacheControl);
 }
 
 /**
