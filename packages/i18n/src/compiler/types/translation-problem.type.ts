@@ -15,12 +15,13 @@ export type TranslationProblem = {
    * - `unknown-placeholder`: a `{name}` the source does not write;
    * - `missing-placeholder`: a `{name}` of the source the translation does not write, or a `#` where a branch of a plural
    *   writes the count;
+   * - `doubled-apostrophe`: a `''` where ICU writes an apostrophe, which is plain text here;
    * - `unknown-element`: a `<N>` the source does not write;
    * - `missing-element`: a `<N>` of the source the translation does not write;
    * - `repeated-element`: a `<N>` written twice in the same message or branch;
    * - `element-form`: `<N/>` for an element holding content in the source, or `<N>…</N>` for one that holds none.
    */
-  readonly kind: 'syntax' | 'source' | 'structure' | 'selector' | 'missing-other' | 'unknown-branch' | 'duplicate-branch' | 'unknown-placeholder' | 'missing-placeholder' | 'unknown-element' | 'missing-element' | 'repeated-element' | 'element-form';
+  readonly kind: 'syntax' | 'source' | 'structure' | 'selector' | 'missing-other' | 'unknown-branch' | 'duplicate-branch' | 'unknown-placeholder' | 'missing-placeholder' | 'doubled-apostrophe' | 'unknown-element' | 'missing-element' | 'repeated-element' | 'element-form';
   /**
    * What is wrong, in a sentence, with how to fix it.
    */

@@ -54,7 +54,7 @@
   },
   "checkTranslation": {
     "summary": "Checks a translation against its message and lists every problem.",
-    "description": "<p>It never throws. A translation is valid when it writes the placeholders of the message (none added, none left out), each element once in the form of the message, in any order, and, for a plural or a select, one choice of the same kind and selector with an <code>other</code>, labels the message has (or categories) and keys it has. A <code>#</code> in place of the count of a plural is a problem too. The languages are not asked which categories they use: <code>few</code> is accepted for English. An empty translation is missing. Each problem has a <code>kind</code>, a <code>message</code> saying how to fix it and, unless it is about the whole translation, the column.</p>",
+    "description": "<p>It never throws. A translation is valid when it writes the placeholders of the message (none added, none left out), each element once in the form of the message, in any order, and, for a plural or a select, one choice of the same kind and selector with an <code>other</code>, labels the message has (or categories) and keys it has. A <code>#</code> in place of the count of a plural is a problem too, and so is an apostrophe doubled as in ICU, <code>C''è</code>. The languages are not asked which categories they use: <code>few</code> is accepted for English. An empty translation is missing. Each problem has a <code>kind</code>, a <code>message</code> saying how to fix it and, unless it is about the whole translation, the column.</p>",
     "members": {
       "sourceMessage": "<p>The message, in the format of the catalogs.</p>",
       "translation": "<p>Its translation.</p>"
@@ -81,7 +81,7 @@
   },
   "toXliff": {
     "summary": "Writes the messages as an XLIFF 2.0 file for the translators of a language.",
-    "description": "<p>A unit for each message, with the meaning, the description and the places as notes. A message of text, interpolations and elements uses inline codes (<code>&lt;ph&gt;</code>, <code>&lt;pc&gt;</code>), so a translation tool moves them as it does any placeholder; a plural or a select is the ICU text of a unit of type <code>xd:icu</code>, whose validity <code>checkTranslation</code> keeps. A unit with a target is <code>translated</code>, else <code>initial</code>.</p>",
+    "description": "<p>A unit for each message, with the meaning, the description and the places as notes. A message of text, interpolations and elements uses inline codes (<code>&lt;ph&gt;</code>, <code>&lt;pc&gt;</code>), so a translation tool moves them as it does any placeholder; a plural or a select is the text of a unit of type <code>xd:icu</code>, by the rules of ICU (<code>l''uso</code>, <code>'{'</code>) and not with the escapes of the catalogs, whose validity <code>checkTranslation</code> keeps. A unit with a target is <code>translated</code>, else <code>initial</code>.</p>",
     "members": {
       "units": "<p>The messages and their translations.</p>",
       "options": "<p>The source and target languages, and the file the messages come from.</p>"
@@ -95,7 +95,7 @@
   },
   "fromXliff": {
     "summary": "Reads an XLIFF 2.0 file back into the messages and their translations.",
-    "description": "<p>Whoever wrote the file: units of <code>&lt;file&gt;</code> and <code>&lt;group&gt;</code> at any depth, several segments joined, <code>&lt;mrk&gt;</code> read through, other modules skipped. A file that is not XLIFF 2.0 (a 1.2 file says so), is not well formed or declares a document type throws an <code>Error</code> with the line and the column: entities are never expanded and nothing is read from outside.</p>",
+    "description": "<p>Whoever wrote the file: units of <code>&lt;file&gt;</code> and <code>&lt;group&gt;</code> at any depth, several segments joined, <code>&lt;mrk&gt;</code> read through, other modules skipped. The ICU text of a unit of type <code>xd:icu</code> comes back in the format of the catalogs, a <code>#</code> of a plural as the placeholder of the count. A file that is not XLIFF 2.0 (a 1.2 file says so), is not well formed or declares a document type throws an <code>Error</code> with the line and the column: entities are never expanded and nothing is read from outside.</p>",
     "members": {
       "xml": "<p>The content of the file.</p>"
     }

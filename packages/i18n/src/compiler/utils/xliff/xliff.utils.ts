@@ -3,6 +3,7 @@ import type { XliffDocument } from '../../types/xliff-document.type';
 import type { XliffOptions } from '../../types/xliff-options.type';
 import type { XliffUnit } from '../../types/xliff-unit.type';
 import type { XmlElement } from '../../types/xml-element.type';
+import { fromIcuMessage, toIcuMessage } from '../icu-message/icu-message.utils';
 import { parseMessage } from '../message-parser/message-parser.utils';
 import { escapeMessageText } from '../message-text/message-text.utils';
 import { escapeXmlAttribute, escapeXmlText, parseXml } from '../xml/xml.utils';
@@ -13,8 +14,8 @@ import { escapeXmlAttribute, escapeXmlText, parseXml } from '../xml/xml.utils';
 const XLIFF_NAMESPACE = 'urn:oasis:names:tc:xliff:document:2.0';
 
 /**
- * The `type` of a unit whose message is an ICU message with a plural or a select, written as text with its braces and its
- * escapes: the readers of the file give it back as it is, instead of reading its text and its inline codes.
+ * The `type` of a unit whose message is an ICU message with a plural or a select, written as text by the rules of ICU (see
+ * `toIcuMessage`), where any other has its text and its inline codes.
  */
 const ICU_UNIT_TYPE = 'xd:icu';
 
@@ -36,9 +37,9 @@ const NOTE_CATEGORIES = ['description', 'meaning', 'location'] as const;
  * segment is then `state="translated"`, else `initial`). A message made of text, interpolations and elements is written with
  * the inline codes of XLIFF: `{name}` is `<ph id="name" equiv="name" disp="{name}"/>`, `<1>…</1>` is `<pc id="1">…</pc>`
  * and `<1/>` is a `<ph>` of the sub type `xd:element`; a placeholder written again in the message is a `<ph copyOf="…"/>`.
- * A message with a plural or a select (ICU MessageFormat) is kept as text, with its braces and its escapes, XML-escaped, and
- * its unit is of the type `xd:icu`. The meaning, the description and the places of a message are the notes of its unit.
- * `fromXliff` reads it all back: the file round-trips every message, escapes included.
+ * A message with a plural or a select is written as the text of an ICU message, with the apostrophes ICU asks for and the tools
+ * expect (`l''uso`, `'{'`), XML-escaped, and its unit is of the type `xd:icu`. The meaning, the description and the places of a
+ * message are the notes of its unit. `fromXliff` reads it all back: the file round-trips every message, escapes included.
  *
  * @example
  * toXliff([{ id: 'hello', source: 'Hello, {name}!', target: 'Ciao, {name}!', description: 'Greeting' }], { sourceLocale: 'en', targetLocale: 'it' });
@@ -67,11 +68,12 @@ export function toXliff(units: readonly XliffUnit[], options: XliffOptions): str
 
 /**
  * Reads an XLIFF 2.0 file: the messages with their translations, back in the format of the catalogs, whoever wrote it (this
- * module or a tool of translation). A unit of type `xd:icu` gives its text as it is; any other gives its text, with the
- * characters the catalogs escape escaped, and its inline codes as placeholders: a `<ph>` as `{id}` (or `<id/>` of the sub type
- * `xd:element`), a `<pc>` as `<id>…</id>`, the id being the `copyOf` of a copy, a `<cp hex>` as its character, a `<mrk>` as
- * its content. A segmented unit gives the segments one after the other, its target only when every segment has one. The
- * elements of the other modules (matches, glossary…), the ignorables and the notes of other categories are skipped.
+ * module or a tool of translation). A unit of type `xd:icu` gives the message its ICU text says (see `fromIcuMessage`); any
+ * other gives its text, with the characters the catalogs escape escaped, and its inline codes as placeholders: a `<ph>` as
+ * `{id}` (or `<id/>` of the sub type `xd:element`), a `<pc>` as `<id>…</id>`, the id being the `copyOf` of a copy, a `<cp hex>`
+ * as its character, a `<mrk>` as its content. A segmented unit gives the segments one after the other, its target only when
+ * every segment has one. The elements of the other modules (matches, glossary…), the ignorables and the notes of other
+ * categories are skipped.
  *
  * The file is read as XML safely: a document type declaration is refused, so no entity is declared or expanded and nothing is
  * read but the text (see `parseXml`).
@@ -133,7 +135,7 @@ function writeUnit({ id, source, target, meaning, description, locations = [] }:
  * catalogs, which its inline codes could not tell.
  *
  * @param text - The source of a unit.
- * @returns `true` for a message the file keeps as it is.
+ * @returns `true` for a message the file holds as an ICU message.
  */
 function isIcuText(text: string): boolean {
   try {
@@ -148,11 +150,11 @@ function isIcuText(text: string): boolean {
  *
  * @param id - The id of the unit, which the errors name.
  * @param text - The message.
- * @param raw - Whether the unit keeps its messages as text.
+ * @param raw - Whether the unit holds its messages as ICU messages.
  * @returns The content, escaped.
  */
 function writeContent(id: string, text: string, raw: boolean): string {
-  return raw ? escapeXmlText(text, true) : writeNodes(id, parseMessage(text, id), new Map());
+  return raw ? escapeXmlText(toIcuMessage(text), true) : writeNodes(id, parseMessage(text, id), new Map());
 }
 
 /**
@@ -231,6 +233,10 @@ function readUnit(unit: XmlElement): XliffUnit {
   }
 
   const raw = unit.attributes.type === ICU_UNIT_TYPE;
+  const join = (contents: readonly XmlElement[]): string => {
+    const text = contents.map(content => readContent(id, content, raw)).join('');
+    return raw ? fromIcuMessage(text) : text;
+  };
   const segments = childElements(unit).filter(({ name }) => name === 'segment');
   const sources = segments.map(segment => childElements(segment).find(({ name }) => name === 'source'));
   if (!sources.length || sources.some(source => !source)) {
@@ -240,10 +246,10 @@ function readUnit(unit: XmlElement): XliffUnit {
   const targets = segments.map(segment => childElements(segment).find(({ name }) => name === 'target'));
   const read: { id: string, source: string, target?: string, meaning?: string, description?: string, locations?: string[] } = {
     id,
-    source: sources.map(source => readContent(id, source!, raw)).join('')
+    source: join(sources as XmlElement[])
   };
   if (targets.every(target => target)) {
-    read.target = targets.map(target => readContent(id, target!, raw)).join('');
+    read.target = join(targets as XmlElement[]);
   }
 
   const locations = new Array<string>();
@@ -280,8 +286,8 @@ function childElements(element: XmlElement): XmlElement[] {
  *
  * @param id - The id of the unit, which the errors name.
  * @param element - The element.
- * @param raw - Whether the unit keeps its messages as text.
- * @returns The message.
+ * @param raw - Whether the unit holds its messages as ICU messages.
+ * @returns The message, for such a unit still by the rules of ICU.
  * @throws If it holds an element a message has no place for.
  */
 function readContent(id: string, element: XmlElement, raw: boolean): string {

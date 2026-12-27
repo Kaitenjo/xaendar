@@ -113,6 +113,21 @@ describe('checkTranslation', () => {
       expect(checkTranslation('{kind, select, a {One} other {Two}}', '{kind, select, a {# uno} other {# due}}')).toEqual([]);
     });
 
+    it('reports the first apostrophe doubled as ICU writes it, after a letter, a placeholder or an element', () => {
+      expect(checkTranslation('There is {count} item', "C''è {count} articolo dell''anno")).toEqual([
+        { kind: 'doubled-apostrophe', message: "The translation writes '' for an apostrophe, which is plain text: write it once, the page shows both", column: 2 }
+      ]);
+      expect(kinds('{name} has it', "{name}''s")).toEqual(['doubled-apostrophe']);
+      expect(kinds('<1>It</1> is', "<1>It</1>''s")).toEqual(['doubled-apostrophe']);
+      expect(kinds('{count, plural, other {{count} hours}}', "{count, plural, other {{count} d''ore}}")).toEqual(['doubled-apostrophe']);
+    });
+
+    it('accepts two apostrophes that are text: after a number, or in a source writing them', () => {
+      expect(checkTranslation('{size} inches, 5 inches', "{size}'', 5''")).toEqual([]);
+      expect(checkTranslation("Write x=''", "Scrivi x='' o a''")).toEqual([]);
+      expect(checkTranslation('To the {page}', "All'{page} dell'uso")).toEqual([]);
+    });
+
     it('reports a branch written twice, an exact value in two forms included', () => {
       expect(kinds('{n, plural, =1 {a} other {b}}', '{n, plural, other {a} other {b}}')).toEqual(['duplicate-branch']);
       expect(kinds('{n, plural, =1 {a} other {b}}', '{n, plural, =1 {a} =1.0 {c} other {b}}')).toEqual(['duplicate-branch']);

@@ -263,7 +263,7 @@ export const I18N_COMPILER_API: ApiPackage = {
       name: 'TranslationProblem',
       kind: 'type',
       signature: `type TranslationProblem = {
-  readonly kind: 'syntax' | 'source' | 'structure' | 'selector' | 'missing-other' | 'unknown-branch' | 'duplicate-branch' | 'unknown-placeholder' | 'missing-placeholder' | 'unknown-element' | 'missing-element' | 'repeated-element' | 'element-form';
+  readonly kind: 'syntax' | 'source' | 'structure' | 'selector' | 'missing-other' | 'unknown-branch' | 'duplicate-branch' | 'unknown-placeholder' | 'missing-placeholder' | 'doubled-apostrophe' | 'unknown-element' | 'missing-element' | 'repeated-element' | 'element-form';
   readonly message: string;
   readonly column?: number;
 };`,

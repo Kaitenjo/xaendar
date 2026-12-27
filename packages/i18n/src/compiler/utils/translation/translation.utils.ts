@@ -16,6 +16,12 @@ const EXACT_LABEL = /^=\d+(?:\.\d+)?$/;
 const COUNT_SIGN = /(?<![A-Za-z])#/;
 
 /**
+ * An apostrophe doubled as ICU writes it, after a letter or between a placeholder or an element and one: `c''è`,
+ * `{name}''s`. Two apostrophes anywhere else are text, the sign of the inches or an empty string in some code.
+ */
+const DOUBLED_APOSTROPHE = /\p{L}''|[}>]''\p{L}/u;
+
+/**
  * The names of the placeholders of a message, and its elements with the form they are written in, each from where it is
  * first written.
  */
@@ -39,7 +45,9 @@ type Usage = {
  *   branches `=N`, `zero`, `one`, `two`, `few`, `many` and `other`, the ones its language needs (`few` and `many` for Russian,
  *   which the source does not write), and a select the keys of the source and `other`. A branch of the source may be dropped,
  *   but a `=N` or a key the source does not write may not be added. A message with a plural or a select writes each element
- *   of the source in at least one branch, and each one at most once in a branch. A plain message holds no plural or select.
+ *   of the source in at least one branch, and each one at most once in a branch. A plain message holds no plural or select;
+ * - doubles no apostrophe, as ICU asks for and some tools do: an apostrophe is plain text, which the page would show twice. A
+ *   source writing two is not checked for it.
  *
  * @example
  * checkTranslation('Hello, {user}! <1>Open</1>', '<1>Apri</1>, {user}!'); // []
@@ -78,6 +86,11 @@ export function checkTranslation(sourceMessage: string, translation: string): re
     if (sourceChoice.kind === 'plural' && !sourceMessage.includes('#')) {
       checkCountSign(targetChoice!, problems);
     }
+  }
+
+  const doubled = sourceMessage.includes("''") ? -1 : translation.search(DOUBLED_APOSTROPHE);
+  if (doubled !== -1) {
+    problems.push({ kind: 'doubled-apostrophe', message: "The translation writes '' for an apostrophe, which is plain text: write it once, the page shows both", column: doubled + 2 });
   }
 
   checkPlaceholders(sourceChoice ? sourceChoice.branches.map(({ nodes }) => nodes) : [source], targetChoice ? targetChoice.branches.map(({ nodes }) => nodes) : [target], targetChoice?.selector, problems);

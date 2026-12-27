@@ -62,12 +62,12 @@ describe('toXliff', () => {
     expect(toXliff([{ id: 'a', source: '{n} and {n} and {n}' }], OPTIONS)).toContain('<ph id="n" equiv="n" disp="{n}"/> and <ph id="n_copy2" copyOf="n" equiv="n" disp="{n}"/> and <ph id="n_copy3" copyOf="n" equiv="n" disp="{n}"/>');
   });
 
-  it('keeps a plural or a select as text of a unit of type xd:icu', () => {
-    const xml = toXliff([{ id: 'cart', source: '{n, plural, one {<1>One</1> \\{x\\}} other {{n} items}}', target: '{n, plural, one {Uno} other {{n} articoli}}' }], OPTIONS);
+  it('writes a plural or a select as the ICU text of a unit of type xd:icu', () => {
+    const xml = toXliff([{ id: 'cart', source: '{n, plural, one {<1>One</1> \\{x\\}} other {{n} items}}', target: '{n, plural, one {Uno} other {{n} C# d\'uso}}' }], OPTIONS);
 
     expect(xml).toContain('<unit id="cart" type="xd:icu">');
-    expect(xml).toContain('<source xml:space="preserve">{n, plural, one {&lt;1&gt;One&lt;/1&gt; \\{x\\}} other {{n} items}}</source>');
-    expect(xml).toContain('<target xml:space="preserve">{n, plural, one {Uno} other {{n} articoli}}</target>');
+    expect(xml).toContain('<source xml:space="preserve">{n, plural, one {&lt;1&gt;One&lt;/1&gt; \'{\'x\'}\'} other {{n} items}}</source>');
+    expect(xml).toContain('<target xml:space="preserve">{n, plural, one {Uno} other {{n} C\'#\' d\'\'uso}}</target>');
   });
 
   it('keeps a message that is not in the format of the catalogs as text, and does not read its target', () => {
@@ -136,10 +136,10 @@ describe('fromXliff', () => {
     expect(fromXliff(one).units).toEqual([{ id: 'a', source: 'A B' }]);
   });
 
-  it('reads the text of a unit of type xd:icu as it is, <cp/> included', () => {
-    const xml = file('<unit id="a" type="xd:icu"><segment><source>{n, plural, one {a \\{x\\} &lt;1&gt;} other {b<cp hex="1F600"/>}}</source></segment></unit>');
+  it('reads the text of a unit of type xd:icu by the rules of ICU, <cp/> included, once its segments are joined', () => {
+    const xml = file(`<unit id="a" type="xd:icu"><segment><source>{n, plural, one {a '{x}' &lt;1&gt;} other {d'</source></segment><segment><source>'b # <cp hex="1F600"/>}}</source></segment></unit>`);
 
-    expect(fromXliff(xml).units[0].source).toBe('{n, plural, one {a \\{x\\} <1>} other {b😀}}');
+    expect(fromXliff(xml).units[0].source).toBe("{n, plural, one {a \\{x\\} <1>} other {d'b {n} 😀}}");
   });
 
   it('reads back what toXliff wrote, whatever the message', () => {

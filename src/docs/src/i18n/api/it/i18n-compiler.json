@@ -54,7 +54,7 @@
   },
   "checkTranslation": {
     "summary": "Controlla una traduzione rispetto al suo messaggio ed elenca ogni problema.",
-    "description": "<p>Non lancia mai errori. Una traduzione è valida quando scrive i segnaposto del messaggio (nessuno aggiunto, nessuno tolto), ogni elemento una volta nella forma del messaggio, in qualunque ordine, e, per un plurale o un select, una scelta dello stesso tipo e selettore con un <code>other</code>, etichette che il messaggio ha (o categorie) e chiavi che ha. È un problema anche un <code>#</code> al posto del conteggio di un plurale. Non si chiede alle lingue quali categorie usano: <code>few</code> è accettato per l’inglese. Una traduzione vuota è mancante. Ogni problema ha un <code>kind</code>, un <code>message</code> che dice come correggerlo e, se non riguarda l’intera traduzione, la colonna.</p>",
+    "description": "<p>Non lancia mai errori. Una traduzione è valida quando scrive i segnaposto del messaggio (nessuno aggiunto, nessuno tolto), ogni elemento una volta nella forma del messaggio, in qualunque ordine, e, per un plurale o un select, una scelta dello stesso tipo e selettore con un <code>other</code>, etichette che il messaggio ha (o categorie) e chiavi che ha. È un problema anche un <code>#</code> al posto del conteggio di un plurale, e così un apostrofo raddoppiato come in ICU, <code>C''è</code>. Non si chiede alle lingue quali categorie usano: <code>few</code> è accettato per l’inglese. Una traduzione vuota è mancante. Ogni problema ha un <code>kind</code>, un <code>message</code> che dice come correggerlo e, se non riguarda l’intera traduzione, la colonna.</p>",
     "members": {
       "sourceMessage": "<p>Il messaggio, nel formato dei cataloghi.</p>",
       "translation": "<p>La sua traduzione.</p>"
@@ -81,7 +81,7 @@
   },
   "toXliff": {
     "summary": "Scrive i messaggi come file XLIFF 2.0 per i traduttori di una lingua.",
-    "description": "<p>Un’unità per messaggio, con significato, descrizione e posizioni come note. Un messaggio di testo, interpolazioni ed elementi usa codici inline (<code>&lt;ph&gt;</code>, <code>&lt;pc&gt;</code>), così uno strumento di traduzione li sposta come ogni segnaposto; un plurale o un select è il testo ICU di un’unità di tipo <code>xd:icu</code>, la cui validità la mantiene <code>checkTranslation</code>. Un’unità con target è <code>translated</code>, altrimenti <code>initial</code>.</p>",
+    "description": "<p>Un’unità per messaggio, con significato, descrizione e posizioni come note. Un messaggio di testo, interpolazioni ed elementi usa codici inline (<code>&lt;ph&gt;</code>, <code>&lt;pc&gt;</code>), così uno strumento di traduzione li sposta come ogni segnaposto; un plurale o un select è il testo di un’unità di tipo <code>xd:icu</code>, scritto con le regole di ICU (<code>l''uso</code>, <code>'{'</code>) e non con gli escape dei cataloghi, la cui validità la mantiene <code>checkTranslation</code>. Un’unità con target è <code>translated</code>, altrimenti <code>initial</code>.</p>",
     "members": {
       "units": "<p>I messaggi e le loro traduzioni.</p>",
       "options": "<p>Le lingue di partenza e di arrivo, e il file da cui provengono i messaggi.</p>"
@@ -95,7 +95,7 @@
   },
   "fromXliff": {
     "summary": "Rilegge un file XLIFF 2.0 come messaggi e traduzioni.",
-    "description": "<p>Chiunque abbia scritto il file: unità di <code>&lt;file&gt;</code> e <code>&lt;group&gt;</code> a qualunque profondità, più segmenti uniti, <code>&lt;mrk&gt;</code> attraversato, altri moduli ignorati. Un file che non è XLIFF 2.0 (uno 1.2 lo dice), non è ben formato o dichiara un tipo di documento lancia un <code>Error</code> con riga e colonna: le entità non vengono mai espanse e nulla è letto dall’esterno.</p>",
+    "description": "<p>Chiunque abbia scritto il file: unità di <code>&lt;file&gt;</code> e <code>&lt;group&gt;</code> a qualunque profondità, più segmenti uniti, <code>&lt;mrk&gt;</code> attraversato, altri moduli ignorati. Il testo ICU di un’unità di tipo <code>xd:icu</code> torna nel formato dei cataloghi, con il <code>#</code> di un plurale come segnaposto del conteggio. Un file che non è XLIFF 2.0 (uno 1.2 lo dice), non è ben formato o dichiara un tipo di documento lancia un <code>Error</code> con riga e colonna: le entità non vengono mai espanse e nulla è letto dall’esterno.</p>",
     "members": {
       "xml": "<p>Il contenuto del file.</p>"
     }
