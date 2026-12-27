@@ -3,7 +3,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsDemoComponent } from '../../../ui/docs-demo/docs-demo.xd.component.ts'
-@import { INTEGRATIONS_ANGULAR_WRAPPERS, INTEGRATIONS_HOST_VITE_CONFIG, INTEGRATIONS_LIBRARY_TYPES, INTEGRATIONS_NEXT_ELEMENTS, INTEGRATIONS_TAG_NAME_MAP, INTEGRATIONS_VUE_WRAPPERS, INTEGRATIONS_WRAPPERS_CONFIG } from './integrations.snippets.ts'
+@import { INTEGRATIONS_ANGULAR_WRAPPERS, INTEGRATIONS_BUNDLE_VITE_CONFIG, INTEGRATIONS_HOST_VITE_CONFIG, INTEGRATIONS_LIBRARY_TYPES, INTEGRATIONS_NEXT_ELEMENTS, INTEGRATIONS_TAG_NAME_MAP, INTEGRATIONS_VUE_WRAPPERS, INTEGRATIONS_WRAPPERS_CONFIG } from './integrations.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.tools.integrations.eyebrow') }
@@ -94,7 +94,8 @@
   { t(i18n.translations(), 'pages.tools.integrations.separateBundle.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.integrations.separateBundle.p1") />
-<docs-code snippet="{config}" />
+<docs-code snippet="{INTEGRATIONS_BUNDLE_VITE_CONFIG}" />
+<p @@htmlTranslation(key="pages.tools.integrations.separateBundle.building") />
 <p @@htmlTranslation(key="pages.tools.integrations.separateBundle.p2") />
 
 <h2>

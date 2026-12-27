@@ -5878,6 +5878,7 @@
         "separateBundle": {
           "title": "Setup 2: i componenti come bundle a parte",
           "p1": "Angular, Next.js e Stencil non usano Vite, e non esiste un plugin per webpack, Rollup o esbuild: i componenti vengono costruiti per conto loro, in un progetto a parte, e l’app ospite ne importa il risultato. Lo stesso setup va bene per un insieme di componenti condiviso tra più app.",
+          "building": "Costruisci questo progetto con <code>xd build</code>, che aggiunge ciò che compila i componenti. Con <code>vite build</code> nella configurazione servono anche la trasformazione dei decoratori e <code>xaendarPlugin()</code>, come nel Setup 1: senza, la build finisce senza errori e i componenti non mostrano nulla.",
           "p2": "L’entry chiama <code>loadSignals()</code> e poi carica i componenti con un import dinamico, come fa l’app ospite: un re-export statico verrebbe valutato prima di <code>loadSignals()</code>. L’app ospite dichiara il bundle tra le sue dipendenze e lo importa una volta sola, nel browser. I componenti continuano a essere sviluppati nel loro progetto, con <code>xd start</code>. Tutte le applicazioni di questa pagina seguono questa strada: dipendono dal bundle buildato e non hanno una dipendenza Xaendar propria."
         },
         "wrappers": {

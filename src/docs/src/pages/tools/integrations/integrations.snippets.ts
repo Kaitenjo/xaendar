@@ -31,6 +31,33 @@ export default defineConfig({
 };
 
 /**
+ * The snippet `vite.config.ts` of a project building the components on their own, into one module holding the framework,
+ * shown by the page tools/integrations. The one of `demos/qty-picker` reads the framework from this repository.
+ */
+export const INTEGRATIONS_BUNDLE_VITE_CONFIG: SourceFile = {
+  name: 'vite.config.ts',
+  lang: 'ts',
+  code: `import { defineConfig } from 'vite';
+
+export default defineConfig({
+  build: {
+    emptyOutDir: true,
+    lib: {
+      entry: 'src/public-api.ts',
+      fileName: 'qty-picker',
+      formats: ['es']
+    },
+    rollupOptions: {
+      output: {
+        // One file, with the framework and the components loaded by the entry
+        codeSplitting: false
+      }
+    }
+  }
+});`
+};
+
+/**
  * The snippet `xaendar.json` of a workspace whose library is built with its wrappers, shown by the page
  * tools/integrations.
  */

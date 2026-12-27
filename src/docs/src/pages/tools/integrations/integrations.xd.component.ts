@@ -2,7 +2,6 @@ import { WebComponent } from '@xaendar/core';
 import entryCode from '../../../../demos/qty-picker/src/public-api.ts?raw';
 import templateCode from '../../../../demos/qty-picker/src/qty-picker.xd.component.html?raw';
 import componentCode from '../../../../demos/qty-picker/src/qty-picker.xd.component.ts?raw';
-import configCode from '../../../../demos/qty-picker/vite.config.ts?raw';
 import startCode from '../../../../demos/react/src/main.tsx?raw';
 import type { SourceFile } from '../../../core/sources/source-files.utils';
 import { PageElement } from '../../page-element';
@@ -31,10 +30,6 @@ export class ToolsIntegrationsPage extends PageElement {
    * The entry point of the library, which defines the element.
    */
   public readonly entry: SourceFile = { name: 'public-api.ts', lang: 'ts', code: entryCode };
-  /**
-   * The build of the library.
-   */
-  public readonly config: SourceFile = { name: 'vite.config.ts', lang: 'ts', code: configCode };
   /**
    * The entry point of a host application, the one of the React demo of this page.
    */
