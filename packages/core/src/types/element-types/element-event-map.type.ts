@@ -11,6 +11,11 @@ import type { OutputName } from '../create-component/output-name.type';
  * Every class extending `CustomElement` types its `addEventListener` and `removeEventListener` with it, so that
  * `card.addEventListener('closed', event => event.detail)` knows the `detail`; JSX and Vue declarations read it too.
  *
+ * N.B. Deliberate, for speed: the members of `HTMLElement` are left out before any is looked at. TypeScript evaluates this
+ * type for every class compared with `HTMLElement` (each decorator does it), and looking at its 330 members took a third of
+ * the type-check of a build. Do not map over every key of the class. An output never has the name of one, which TypeScript
+ * rejects; a model having it replaces a method of the element (`click`), and its event of change has the type of any other.
+ *
  * @template Element - The class of the component.
  *
  * @example
@@ -20,5 +25,5 @@ import type { OutputName } from '../create-component/output-name.type';
  * ```
  */
 export type ElementEventMap<Element> = HTMLElementEventMap
-  & { [Name in keyof Element as OutputName<Element, Name>]: CustomEvent<OutputDetail<Element[Name]>> }
-  & { [Event in ModelChangeName<Element, keyof Element>]: CustomEvent<ModelChangeValue<Element, Event>> };
+  & { [Name in Exclude<keyof Element, keyof HTMLElement> as OutputName<Element, Name>]: CustomEvent<OutputDetail<Element[Name]>> }
+  & { [Event in ModelChangeName<Element, Exclude<keyof Element, keyof HTMLElement>>]: CustomEvent<ModelChangeValue<Element, Event>> };

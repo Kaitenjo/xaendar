@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core"],
+  "en": "`xd build` and the editor check the types of a project with many components faster: TypeScript no longer goes through every member of `HTMLElement` to type the events of each component.",
+  "it": "`xd build` e l'editor controllano più in fretta i tipi di un progetto con molti componenti: per dare un tipo agli eventi di ognuno, TypeScript non passa più in rassegna tutti i membri di `HTMLElement`."
+}

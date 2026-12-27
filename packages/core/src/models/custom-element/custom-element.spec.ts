@@ -2368,7 +2368,15 @@ describe('the types of the events and the inputs of a component', () => {
     }
 
     expectTypeOf<ElementEventMap<TypedCard>['closed']>().toEqualTypeOf<CustomEvent<{ reason: string }>>();
-    expectTypeOf<'closed' | 'valueChange' | 'click'>().toExtend<keyof ElementEventMap<TypedCard>>();
+    expectTypeOf<ElementEventMap<TypedCard>['valueChange']>().toEqualTypeOf<CustomEvent<boolean>>();
+    expectTypeOf<Exclude<keyof ElementEventMap<TypedCard>, keyof HTMLElementEventMap>>().toEqualTypeOf<'closed' | 'valueChange'>();
+    expectTypeOf<'click'>().toExtend<keyof ElementEventMap<TypedCard>>();
+  });
+
+  it('looks for the outputs and the models only among the members a class adds to HTMLElement', () => {
+    expectTypeOf<ElementEventMap<HTMLElement & { title: Output<string>, lang: ModelSignal<string>, saved: Output<string> }>>().not.toHaveProperty('title');
+    expectTypeOf<ElementEventMap<HTMLElement & { title: Output<string>, lang: ModelSignal<string>, saved: Output<string> }>>().not.toHaveProperty('langChange');
+    expectTypeOf<ElementEventMap<HTMLElement & { title: Output<string>, lang: ModelSignal<string>, saved: Output<string> }>>().toHaveProperty('saved');
   });
 
   it('types the inputs by the name of their property, with the values they accept', () => {
