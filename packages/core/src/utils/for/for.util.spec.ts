@@ -534,6 +534,44 @@ describe('_for', () => {
     expect(moveBefore).not.toHaveBeenCalled();
   });
 
+  it('places the rows in order when moving one of them updates another @for, as a component resuming does', async () => {
+    const { texts, change } = setup(['a', 'b', 'c', 'd']);
+    const inner = document.createElement('ul');
+    const innerRoot = createRoot();
+    let innerItems = ['x', 'y'];
+    const updateInner = () => {
+      innerItems = innerItems.toReversed();
+      refresh(innerRoot, [7]);
+    };
+    _for(inner, innerRoot, null, {
+      items: () => innerItems,
+      track: (_context, item) => item as string,
+      block: (parentNode, parentContext, list, index, reference) => {
+        const itemContext = itemScope(parentContext);
+        renderItem(parentNode, itemContext, String(list[index]), reference);
+        return itemContext;
+      },
+      slot: HEADER,
+      reads: [7]
+    });
+    moveBefore.mockImplementation(function (this: Element, node, child) {
+      Node.prototype.insertBefore.call(this, node, child);
+      if (this !== inner) {
+        updateInner();
+      }
+    });
+    onTestFinished(() => {
+      moveBefore.mockImplementation(function (this: Element, node, child) {
+        Node.prototype.insertBefore.call(this, node, child);
+      });
+    });
+
+    await change(['d', 'c', 'b', 'a']);
+
+    expect(Array.from(inner.children, item => item.textContent)).toEqual(['y', 'x']);
+    expect(texts()).toEqual(['d', 'c', 'b', 'a']);
+  });
+
   describe('moving as few rows as possible', () => {
     const letters = Array.from('abcdefghij');
 

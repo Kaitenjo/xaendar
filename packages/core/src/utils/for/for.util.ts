@@ -332,6 +332,8 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
   for (let i = items.length - 1; i >= 0; i--) {
     const source = sources[i];
     let row: _Context;
+    // Read before the row moves: the code the browser runs meanwhile may update another `@for`, which sets `firstNode`
+    let first: Node | null;
 
     if (source !== -1) {
       const existing = oldRows[source];
@@ -340,9 +342,10 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
       }
 
       findItemBounds(parentNode, existing);
+      first = firstNode;
       // The rows leaving (see `onLeave`) are no longer part of the @for: a row followed by them is in place
       if (lastNode && nextStaying(lastNode.nextSibling) !== nextReference && !staying?.[i]) {
-        moveItem(parentNode, firstNode!, lastNode, nextReference);
+        moveItem(parentNode, first!, lastNode, nextReference);
       }
 
       row = existing;
@@ -362,10 +365,11 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
       }
 
       findItemBounds(parentNode, row);
+      first = firstNode;
     }
 
     rows[i] = row;
-    nextReference = firstNode ?? nextReference;
+    nextReference = first ?? nextReference;
   }
 
   // The bounds are read: they must not keep the nodes of the last item alive (see firstNode)
