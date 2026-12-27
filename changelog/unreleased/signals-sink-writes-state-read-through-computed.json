@@ -3,6 +3,6 @@
   "packages": [
     "signals"
   ],
-  "en": "An effect or computed that reads a `State` through a `Computed`, or several of them, and writes that `State` while it runs is now still notified of the later changes of the `State`; before it stopped updating for good.",
-  "it": "Un effect o un computed che legge uno `State` attraverso un `Computed`, o più di uno, e scrive quello `State` durante l'esecuzione ora continua a essere notificato dei cambi successivi dello `State`; prima smetteva di aggiornarsi per sempre."
+  "en": "An effect or computed that reads a `State` through a `Computed`, or several of them, and writes that `State` while it runs is now still notified of the later changes of the `State`, the same value set again included; before it stopped updating for good.",
+  "it": "Un effect o un computed che legge uno `State` attraverso un `Computed`, o più di uno, e scrive quello `State` durante l'esecuzione ora continua a essere notificato dei cambi successivi dello `State`, compreso lo stesso valore scritto di nuovo; prima smetteva di aggiornarsi per sempre."
 }

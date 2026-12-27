@@ -647,28 +647,37 @@ describe('Computed', () => {
       const flag = new State(false);
       const source = new State(0);
       const unchanged = new Computed(() => source.get() > 5);
-      let writes = true;
       const first: Computed<number> = new Computed(() => {
         unchanged.get();
         return flag.get() ? second.get() : 1;
       });
       const second = new Computed(() => {
         unchanged.get();
-        const value = first.get();
-        if (writes) {
-          writes = false;
-          untrack(() => flag.set(true));
-        }
-        return value;
+        return first.get();
       });
       const watcher = new Watcher(() => { });
       watcher.watch(second);
       second.get();
-      first.get();
 
-      source.set(1);
-
+      flag.set(true);
       expect(() => second.get()).toThrow('Circular dependency');
+      source.set(1);
+      expect(() => second.get()).toThrow('Circular dependency');
+    });
+
+    it('finds the cycle a write of an evaluation makes of one of its sources', () => {
+      const flag = new State(false);
+      const first: Computed<number> = new Computed(() => flag.get() ? second.get() : 1);
+      const second = new Computed(() => {
+        const value = first.get();
+        untrack(() => flag.set(true));
+        return value;
+      });
+      const watcher = new Watcher(() => { });
+      watcher.watch(second);
+
+      expect(second.get()).toBe(1);
+      expect(() => first.get()).toThrow('Circular dependency');
     });
 
     it('takes no cycle for the one an exception stopped while it looked at its sources', () => {
@@ -1968,6 +1977,91 @@ describe('Computed', () => {
       vi.mocked(watcher.notify).mockClear();
       page.set(5);
       expect(watcher.notify).toHaveBeenCalledOnce();
+      expect(sink.get()).toBe(5);
+    });
+
+    it('evaluates a sink again for the same value set again after its own write brought it back, read through several Computed', () => {
+      const typed = new State(1);
+      const even = new Computed(() => typed.get() % 2 === 0);
+      const shown = new Computed(() => typed.get());
+      const doubled = new Computed(() => shown.get() * 2);
+      const callback = vi.fn(() => {
+        even.get();
+        if (doubled.get() > 20) {
+          typed.set(10);
+        }
+      });
+      const sink = new Computed(callback);
+      sink.addSink(makeMockWatcher(), PRIVATE);
+      sink.get();
+
+      for (let run = 2; run < 5; run++) {
+        typed.set(15);
+        sink.get();
+        expect(typed.get()).toBe(10);
+        expect(callback).toHaveBeenCalledTimes(run);
+        // Its own write does not evaluate it again
+        sink.get();
+        expect(callback).toHaveBeenCalledTimes(run);
+      }
+    });
+
+    it('does not evaluate a sink again, after its own write, for a change its Computed sources filter', () => {
+      const store = new State({ selected: 1, visits: 0 });
+      const selected = new Computed(() => store.get().selected);
+      const sink = new Computed(() => {
+        selected.get();
+        const value = untrack(() => store.get());
+        store.set({ ...value, visits: value.visits + 1 });
+      });
+      sink.addSink(makeMockWatcher(), PRIVATE);
+      sink.get();
+
+      store.set({ ...store.get() });
+      sink.get();
+      expect(store.get().visits).toBe(1);
+      store.set({ ...store.get(), selected: 2 });
+      sink.get();
+      expect(store.get().visits).toBe(2);
+    });
+
+    it('evaluates no Computed its own write made stale once its callback stopped what watches it', () => {
+      const user = new State<{ name: string } | null>({ name: 'a' });
+      const callback = vi.fn(() => user.get()!.name);
+      const name = new Computed(callback);
+      const watcher = makeMockWatcher();
+      const sink: Computed<void> = new Computed(() => {
+        if (name.get() === 'b') {
+          user.set(null);
+          sink.removeSink(watcher, PRIVATE);
+        }
+      });
+      sink.addSink(watcher, PRIVATE);
+      sink.get();
+
+      user.set({ name: 'b' });
+      sink.get();
+      expect(callback).toHaveBeenCalledTimes(2);
+    });
+
+    it('ends the evaluation when a source its own write made stale stops watching another with an exception', () => {
+      const typed = new State(1);
+      const left = new State(0, { unwatched: () => { throw new Error('unwatched'); } });
+      const shown = new Computed(() => typed.get() > 10 ? left.get() + typed.get() : typed.get());
+      const sink = new Computed(() => {
+        const value = shown.get();
+        if (value > 10) {
+          typed.set(10);
+        }
+        return value;
+      });
+      sink.addSink(makeMockWatcher(), PRIVATE);
+      sink.get();
+
+      typed.set(15);
+      expect(() => sink.get()).toThrow('unwatched');
+      expect(sink.get()).toBe(15);
+      typed.set(5);
       expect(sink.get()).toBe(5);
     });
 

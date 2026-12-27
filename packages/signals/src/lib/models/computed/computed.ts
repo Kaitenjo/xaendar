@@ -635,15 +635,15 @@ export class Computed<T = any> {
       same ones, nearly always, there is none to leave
     */
     const sameSources = Computed.#keepSourcesRead(computed);
-    let unlinkFailed = false;
-    let unlinkError: unknown;
+    let failed = false;
+    let error: unknown;
     if (live && !sameSources) {
       // An `unwatched` callback throwing leaves the evaluation to end: ~computing~ for good, every later read was a cycle
       try {
         forEachSettled(previousSources, smallSetSize(computed.#sinks) ? Computed.#unlinkSourceNotRead : Computed.#unlinkSource, computed);
       } catch (err) {
-        unlinkFailed = true;
-        unlinkError = err;
+        failed = true;
+        error = err;
       }
     }
     computed.#version = GLOBAL_STATE.version;
@@ -654,12 +654,23 @@ export class Computed<T = any> {
     }
 
     if (computed.#flags & CHANGED_WHILE_COMPUTING) {
-      computed.#flags &= ~CHANGED_WHILE_COMPUTING;
       /*
-        A Computed source made stale by a write of the evaluation, `equals` included (an effect writing a State it reads
-        through a Computed), told this Signal, which was computing and kept its outcome: stale, it would tell no sink of
-        the next changes, and this Signal would never run again. It tells the next one, as when it became live stale
+        A Computed source made stale by a write of the evaluation, `equals` included (an effect bringing back into its
+        limits a State it reads through a Computed), told this Signal, which is computing and keeps its outcome. It is
+        brought up to date now: left with the value read before the write, it would not tell this Signal of a State set
+        to the rejected value again, equal to the one it holds. One stale all the same (its callback writes a State too)
+        tells the next change, as when it became live stale: it would tell none, and this Signal would never run again.
+        No longer live (an effect disposing itself), it is told of no change: nothing is evaluated for it
       */
+      if (smallSetSize(computed.#sinks)) {
+        try {
+          forEachSettled(computed.#sources, Computed.#refreshStale, undefined);
+        } catch (err) {
+          failed = true;
+          error = err;
+        }
+      }
+      computed.#flags &= ~CHANGED_WHILE_COMPUTING;
       forEachInSmallSet(computed.#sources, Computed.#armStale, undefined);
     }
 
@@ -682,8 +693,8 @@ export class Computed<T = any> {
     }
 
     // Thrown once the evaluation is over: the value is computed, and read without evaluating again
-    if (unlinkFailed) {
-      throw unlinkError;
+    if (failed) {
+      throw error;
     }
   }
 
@@ -827,6 +838,17 @@ export class Computed<T = any> {
   static #markSinkDirty(sink: Computed<unknown> | Watcher): void {
     if (sink instanceof Computed) {
       sink.setState(DIRTY, PRIVATE);
+    }
+  }
+
+  /**
+   * Brings a stale Computed up to date (see {@link #computeValue}). One being brought up to date already is in a cycle.
+   *
+   * @param source - The source; a State is never stale.
+   */
+  static #refreshStale(source: State<unknown> | Computed<unknown>): void {
+    if (Computed.#isStale(source) && !((source as Computed).#flags & CHECKING)) {
+      Computed.#refresh(source as Computed);
     }
   }
 

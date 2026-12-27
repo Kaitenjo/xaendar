@@ -54,6 +54,72 @@ describe('watch', () => {
     stop();
   });
 
+  it('is called again for the same value set again after its callback wrote another one, not for its own write', async () => {
+    const quantity = signal(1);
+    const seen: unknown[] = [];
+    const stop = watch(quantity, (value, previous) => {
+      seen.push([value, previous]);
+      if (value > 10) {
+        quantity.set(10);
+      }
+    });
+
+    for (const value of [15, 15, 12]) {
+      quantity.set(value);
+      await settled();
+      expect(quantity()).toBe(10);
+    }
+
+    expect(seen).toEqual([[15, 1], [15, 10], [12, 10]]);
+    stop();
+  });
+
+  it('follows the signals its source reads once its callback wrote it', async () => {
+    const own = signal(false);
+    const shared = signal(1);
+    const typed = signal(1);
+    const seen: unknown[] = [];
+    const stop = watch(() => own() ? typed() : shared(), (value, previous) => {
+      seen.push([value, previous]);
+      own.set(true);
+    });
+
+    shared.set(2);
+    await settled();
+    typed.set(3);
+    await settled();
+
+    expect(seen).toEqual([[2, 1], [3, 1]]);
+    stop();
+  });
+
+  it('starts anew, with no previous value, once its callback destroyed its owner', async () => {
+    const id = signal(1);
+    const seen: unknown[] = [];
+    let run: NoArgsVoidFunction | undefined;
+    let dispose: NoArgsVoidFunction = () => undefined;
+    const owner = {
+      effect: (callback: NoArgsVoidFunction, options?: EffectOptions) => {
+        run = callback;
+        dispose = () => options?.onCleanup?.();
+        callback();
+        return dispose;
+      }
+    };
+    watch(id, (value, previous) => {
+      seen.push([value, previous]);
+      if (value === 2) {
+        dispose();
+      }
+    }, { immediate: true, owner });
+    id.set(2);
+    run?.();
+    id.set(3);
+    run?.();
+
+    expect(seen).toEqual([[1, undefined], [2, 1], [3, undefined]]);
+  });
+
   it('watches several sources together', async () => {
     const first = signal(1);
     const second = signal('a');

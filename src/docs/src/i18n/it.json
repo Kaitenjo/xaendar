@@ -3665,7 +3665,7 @@
           },
           "callout3": {
             "heading": "Un effetto non riparte per le proprie scritture",
-            "p1": "Scrivere signal dentro un effetto è permesso. Quando ne scrive uno che legge, la sua scrittura non lo fa ripartire, mentre lo fa ogni altra scrittura di quel signal: <code>total.set(total() + 1)</code> aggiunge una volta in più ogni volta che qualcun altro cambia <code>total</code>. Se legge quel signal attraverso uno derivato, la scrittura deve anche dare al signal derivato un valore diverso dall’ultimo letto dall’effetto. <code>update()</code> legge il valore precedente senza dipenderne. Due effetti che scrivono ciascuno il signal letto dall’altro, ogni volta con un valore nuovo, non si fermano mai: la pagina si blocca."
+            "p1": "Scrivere signal dentro un effetto è permesso. Quando ne scrive uno che legge, la sua scrittura non lo fa ripartire, mentre lo fa ogni altra scrittura di quel signal: <code>total.set(total() + 1)</code> aggiunge una volta in più ogni volta che qualcun altro cambia <code>total</code>. Vale anche se legge quel signal attraverso uno derivato: un valore riportato nei limiti viene riportato di nuovo ogni volta che arriva lo stesso valore sbagliato. <code>update()</code> legge il valore precedente senza dipenderne. Due effetti che scrivono ciascuno il signal letto dall’altro, ogni volta con un valore nuovo, non si fermano mai: la pagina si blocca."
           }
         },
         "summary": {

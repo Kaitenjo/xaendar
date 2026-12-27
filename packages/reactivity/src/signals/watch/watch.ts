@@ -10,7 +10,8 @@ import { untracked } from '../untracked';
  * the callback reads any other signal without depending on it, which an `effect()` would.
  *
  * It runs as an effect: in a microtask, once however many changes came before it, and not when the value is back to the
- * previous one meanwhile.
+ * previous one meanwhile. A callback writing the source is not called for its own write: the value it leaves is the
+ * previous one of the next call.
  *
  * @example
  * ```ts
@@ -62,12 +63,12 @@ export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<
   };
   const run = (): void => {
     const value = read();
-    untracked(() => {
+    const called = untracked(() => {
       if (started ? equals(value, previous) : !options?.immediate) {
         // The first value only starts the watch
         previous = started ? previous : value;
         started = true;
-        return;
+        return false;
       }
 
       const old = previous;
@@ -76,7 +77,13 @@ export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<
       const current = clean();
       // Given once the run is over, by a callback that awaited: called at once
       callback(value, old, cleanup => current === cleanups ? current.push(cleanup) : cleanup());
+      return true;
     });
+    // The value the callback left, when it wrote the source: compared with the one it was called with, the same one set
+    // again would be no change. Tracked, as the source may read other signals now. A watch its callback stopped has none
+    if (called && started) {
+      previous = read();
+    }
   };
   const hooks = {
     // An owner inserted again after its destruction starts anew

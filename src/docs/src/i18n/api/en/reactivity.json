@@ -135,7 +135,7 @@
   },
   "watch": {
     "summary": "Calls a function with the new and the previous value whenever a source changes.",
-    "description": "<p>An <a href=\"/en/reference/api/reactivity/effect\"><code>effect</code></a> with an explicit source: only what the source reads is tracked, while the callback reads any signal without depending on it. It runs in a microtask, once however many changes came before it, and not when the value is back to the previous one.</p><p>It returns a function stopping it, which calls the last cleanups. With an <code>owner</code> it stops with the component or the directive; without one it lives until that function is called. On the server it does nothing.</p>",
+    "description": "<p>An <a href=\"/en/reference/api/reactivity/effect\"><code>effect</code></a> with an explicit source: only what the source reads is tracked, while the callback reads any signal without depending on it. It runs in a microtask, once however many changes came before it, and not when the value is back to the previous one. A callback writing the source is not called for its own write: the value it leaves is the previous one of the next call.</p><p>It returns a function stopping it, which calls the last cleanups. With an <code>owner</code> it stops with the component or the directive; without one it lives until that function is called. On the server it does nothing.</p>",
     "members": {
       "source": "<p>The signal, a function reading signals, or an array of them watched together: the callback then receives an array of values.</p>",
       "callback": "<p>A <a href=\"/en/reference/api/reactivity/WatchCallback\"><code>WatchCallback</code></a>: it receives the value, the previous one and <code>onCleanup</code>.</p>",

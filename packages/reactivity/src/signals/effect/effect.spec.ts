@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createEffect } from '../../models/effect/effect';
 import type { _ReactivityHost } from '../../types/reactivity-host.type';
 import { setReactivityHost } from '../../utils/reactivity-host/reactivity-host.util';
+import { computed } from '../computed/computed';
 import { signal } from '../signal/signal';
 import { writableComputed } from '../writable-computed/writable-computed';
 import { effect } from './effect';
@@ -90,6 +91,29 @@ describe('effect', () => {
 
       expect(seen).toEqual([1, 15, 5, 20]);
       expect(page()).toBe(10);
+    });
+
+    it('runs again for the same value set again after it brought it back into its limits, read through a computed one', async () => {
+      const source = signal(1);
+      for (const typed of [signal(1), writableComputed(() => source())]) {
+        const shown = computed(() => typed());
+        const seen = new Array<number>();
+        const dispose = effect(() => {
+          seen.push(shown());
+          if (shown() > 10) {
+            typed.set(10);
+          }
+        });
+
+        for (const value of [15, 15, 12, 15]) {
+          typed.set(value);
+          await flushMicrotasks();
+          expect(typed()).toBe(10);
+        }
+
+        expect(seen).toEqual([1, 15, 15, 12, 15]);
+        dispose();
+      }
     });
 
     it('batches multiple synchronous updates into a single re-run', async () => {
