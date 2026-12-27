@@ -307,6 +307,16 @@ describe('runServiceWorker', () => {
     expect(fetched).toContain('/logo.svg');
   });
 
+  it('is installed by a browser without Response.json, as Safari 16', async () => {
+    const json = vi.spyOn(Response, 'json').mockImplementation(() => {
+      throw new TypeError('Response.json is not a function');
+    });
+    await release('1').finally(() => json.mockRestore());
+    fetched = [];
+    await release('2');
+    expect(fetched).toEqual([]);
+  });
+
   it('starts again after an installation interrupted', async () => {
     await (await caches.open('pwa|/|1')).put(`${ORIGIN}/other.js`, new Response('partial'));
     await release('1');

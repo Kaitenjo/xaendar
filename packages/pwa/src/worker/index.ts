@@ -117,7 +117,8 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
         const copy = known[url] === hash ? await old!.match(url, MATCH) : undefined;
         await cache.put(url, copy ?? await download(scope, url, hash));
       }));
-      await cache.put(listUrl, Response.json(Object.fromEntries(files)));
+      // Response.json() is missing in Safari 16
+      await cache.put(listUrl, new Response(JSON.stringify(Object.fromEntries(files))));
     } catch (error) {
       await caches.delete(name);
       throw error;
