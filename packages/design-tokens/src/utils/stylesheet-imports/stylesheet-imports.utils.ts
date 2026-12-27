@@ -7,7 +7,7 @@ import { isStylesheet } from '../project-files/project-files.utils';
 /**
  * How a preprocessor lets the end of the path of a stylesheet be left out.
  */
-const ENDINGS = ['', '.css', '.scss', '.sass', '.less', '.styl', '/_index.scss', '/index.scss', '/index.styl'];
+const ENDINGS = ['', '.css', '.scss', '.sass', '.less', '.styl', '/_index.scss', '/index.scss', '/_index.sass', '/index.sass', '/index.styl'];
 
 /**
  * The name of a package at the start of a path, and the rest of it: anything, lines too, as in an import being written whose

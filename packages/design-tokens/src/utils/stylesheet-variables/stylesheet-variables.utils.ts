@@ -105,6 +105,11 @@ const IMPORT = new RegExp(`@(?:import|require|use|forward)\\s+(?:\\([^()]*\\)\\s
 const PATHS = new RegExp(PATH, 'g');
 
 /**
+ * An `@import` of the indented syntax of Sass whose paths have no quotes (`@import theme, base/colors`).
+ */
+const BARE_IMPORT = /^[ \t]*@import[ \t]+([^\s"'(\0][^"'(\n\0]*)$/gm;
+
+/**
  * What a stylesheet holds that is no code, its beginning: a comment, a string, an unquoted URL.
  */
 const MASKED = /\/\*|["']|url\((?=\s*[^\s"'])/gi;
@@ -113,6 +118,11 @@ const MASKED = /\/\*|["']|url\((?=\s*[^\s"'])/gi;
  * The same in the other languages, which have comments of a line and interpolations too.
  */
 const PREPROCESSED_MASKED = new RegExp(`${MASKED.source}|//|[#@]\\{|\\$\\(`, 'gi');
+
+/**
+ * The name of a custom property whose value is written in the lines after it, which SugarSS accepts.
+ */
+const VALUE_BELOW = /^--[\w\-\u0080-\uffff\\]+\s*:$/;
 
 /**
  * How many rules a statement keeps of the ones holding it, the outer ones: far beyond what a stylesheet nests, so that a
@@ -222,7 +232,7 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
     prefixes,
     known,
     uses: readUses(code, 0),
-    imports
+    imports: extension === '.sass' ? imports.concat(Array.from(code.matchAll(BARE_IMPORT), ([, paths]) => paths.split(',').map(path => path.trim())).flat().filter(Boolean)) : imports
   };
 }
 
@@ -421,7 +431,8 @@ function splitStatements(code: string, text: string, comments: readonly Comment[
 
 /**
  * Splits a stylesheet of an indented syntax, as the ones of Sass, SugarSS and Stylus, into its lines, each with the lines
- * holding it. A line ending with a comma goes on in the next one, unless that declares a custom property.
+ * holding it. A line ending with a comma goes on in the next one, unless that declares a custom property, and a value can be
+ * written wholly in the lines after its name, deeper than it.
  *
  * @param code - The stylesheet, masked.
  * @param text - The stylesheet.
@@ -436,17 +447,28 @@ function splitLines(code: string, text: string, comments: readonly Comment[], se
   const lines = code.replace(OPEN_LINE, gap => gap.replaceAll('\n', ' '));
   let line = 0;
   let start = 0;
+  // The indentation of a name whose value is in the lines after it
+  let valueBelow = Infinity;
   for (const part of lines.split(separator)) {
     const end = start + part.length;
     const statement = part.trimStart();
     if (statement) {
       const indent = end - statement.length - line;
+      const statementEnd = start + part.trimEnd().length;
+      if (indent > valueBelow) {
+        statements.push({ ...statements.pop()!, end: statementEnd });
+        start = end + 1;
+        line = start;
+        continue;
+      }
+
+      valueBelow = separator === '\n' && VALUE_BELOW.test(statement.trimEnd()) ? indent : Infinity;
       while (parents.length && parents.at(-1)!.indent >= indent) {
         parents.pop();
       }
 
       const rules = parents.at(-1)?.rules ?? [];
-      statements.push({ start, end: start + part.trimEnd().length, rules });
+      statements.push({ start, end: statementEnd, rules });
       if (parents.length < MAX_RULES) {
         parents.push({ indent, rules: [...rules, readRule(text, comments, start, end)] });
       }

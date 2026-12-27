@@ -182,6 +182,17 @@ describe('readStylesheetVariables()', () => {
     expect([declarations, prefixes, Array.from(registered.keys()), imports]).toEqual([[], ['--c-', '--e-'], ['--b'], ['a']]);
   });
 
+  it('reads the value SugarSS accepts in the lines after a name', () => {
+    expect(declared(':root\n  --a:\n    1px\n    2px // c\n  --b: 1\n.b\n  --c:\n--d: 2', 'a.sss')).toEqual([':root | --a: 1px\n    2px', ':root | --b: 1', '.b | --c: ', ' | --d: 2']);
+  });
+
+  it('reads the imports without quotes of the indented syntax of Sass, which no other language has', () => {
+    const text = '@import theme, base/colors, // c\n@import #{$a}\n@import "a"\n.b\n  @import c';
+
+    expect(readStylesheetVariables(text, 'a.sass').imports).toEqual(['a', 'theme', 'base/colors', 'c']);
+    expect(readStylesheetVariables(text, 'a.scss').imports).toEqual(['a']);
+  });
+
   it('gives one array to the declarations of a block, however many blocks are between them', () => {
     const [first, , last] = readStylesheetVariables('a { --a: 1; b { --b: 1 } --c: 1 }}', 'a.css').declarations;
 
