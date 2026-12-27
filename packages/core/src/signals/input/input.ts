@@ -9,8 +9,12 @@ import { assertPrivateContext } from './input-set.symbol';
  * stays a function, and holds the `set`, `reset` and `get` methods and the {@link INPUT_SIGNAL_INSTANCE_SYMBOL} mark,
  * created once instead of once per input. The `transform` and the initial value of each input are kept by its getter.
  * The prototype of the models extends it (see `model`).
+ *
+ * N.B. Deliberate: created by a function called at once, marked as pure. esbuild, which the Angular CLI bundles with,
+ * drops a call marked as pure only when its arguments are pure too, and neither the read of `Function.prototype` nor a
+ * key that is a symbol is, for it: the methods would stay in the bundles using none. Do not call `Object.create` straight.
  */
-export const INPUT_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
+export const INPUT_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.prototype, {
   set: {
     /**
      * Sets the value of the underlying {@link Signal.State}, converted by the `transform` of the input if it has one.
@@ -48,7 +52,7 @@ export const INPUT_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype,
     }
   },
   [INPUT_SIGNAL_INSTANCE_SYMBOL]: { value: true }
-});
+}))();
 
 /**
  * Creates an `InputSignal` — a specialized reactive state designed for use

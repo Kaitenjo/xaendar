@@ -135,8 +135,9 @@ function getDirectives(elements: Element[], Directive: Constructor<CustomDirecti
  * called on, so that `get` keeps working taken off its query (`const { get } = this.items`), as the function bound to
  * the signal each query held in a property of its own did. Do not make it a method reading `this`, nor a property of
  * each query.
+ * Created by a function called at once for esbuild (see `INPUT_PROTOTYPE`).
  */
-const QUERY_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
+const QUERY_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.prototype, {
   get: {
     /**
      * Gives the function reading the current result of the query: the query itself.
@@ -147,7 +148,7 @@ const QUERY_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
       return this;
     }
   }
-});
+}))();
 
 /**
  * The options a node is observed with for the changes of its children and of their descendants.

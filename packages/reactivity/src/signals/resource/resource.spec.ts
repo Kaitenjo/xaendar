@@ -9,7 +9,7 @@ import { signal } from '../signal/signal';
 import type { EffectOptions } from '../types/effect-options.type';
 import type { EffectOwner } from '../types/effect-owner.type';
 import type { ReadonlyResource, Resource, ResourceLoaderContext } from '../types/resource.type';
-import { _serveResource, _transferResource, resource } from './resource';
+import { _serveResource, _streamedKeyOf, _toServerResource, _transferResource, resource } from './resource';
 
 loadSignals();
 
@@ -619,6 +619,33 @@ describe('resource rendered on the server', () => {
 
     _serveResource(served[0]);
     expect(_transferResource(served[0])).toBeUndefined();
+  });
+
+  it('gives its key while it loads with `stream`, warning when it has none, and itself as the host received it', () => {
+    const owner = laterOwner();
+    const served = new Array<_ServerResource>();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    setReactivityHost({ effect: () => () => undefined, resource: (taken: _ServerResource) => {
+      served.push(taken);
+      return () => taken.onCleanup();
+    } });
+    const loader = () => new Promise<string>(() => undefined);
+    try {
+      const user = resource(() => 1, loader, { owner, key: id => `user:${id}`, stream: true });
+      expect(_toServerResource(user)).toBe(served[0]);
+      resource(() => 1, loader, { owner, key: 'awaited' });
+      resource(() => 1, () => 'loaded', { owner, key: 'settled', stream: true });
+      resource(() => 1, loader, { owner, stream: true });
+    } finally {
+      setReactivityHost(undefined);
+    }
+
+    served.forEach(_serveResource);
+    expect(served.slice(0, 3).map(_streamedKeyOf)).toEqual(['user:1', undefined, undefined]);
+    expect(warn).not.toHaveBeenCalled();
+    expect(_streamedKeyOf(served[3])).toBeUndefined();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('has no `key`'));
+    warn.mockRestore();
   });
 
   it('is given to the host of a server with its owner, which starts it, waits for it and reads its entry', async () => {

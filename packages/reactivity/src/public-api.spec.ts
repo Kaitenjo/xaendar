@@ -1,3 +1,4 @@
+import { build as buildWithEsbuild } from 'esbuild';
 import { resolve } from 'node:path';
 import { build, type Rolldown } from 'vite';
 import { describe, expect, it } from 'vitest';
@@ -24,6 +25,20 @@ async function bundle(exports: string[], hydration = false, dev = false): Promis
 }
 
 /**
+ * Bundles the given exports with esbuild, as the Angular CLI and tsup do: it drops a call marked as pure
+ * only when its arguments are pure too.
+ */
+async function bundleWithEsbuild(exports: string[]): Promise<string> {
+  const { outputFiles } = await buildWithEsbuild({
+    stdin: { contents: `export { ${exports.join(', ')} } from './public-api';`, resolveDir: import.meta.dirname },
+    bundle: true,
+    format: 'esm',
+    write: false
+  });
+  return outputFiles[0].text;
+}
+
+/**
  * Tells which of the given names a bundle holds.
  */
 function found(code: string, names: string[]): string[] {
@@ -36,6 +51,14 @@ describe('the bundle of @xaendar/reactivity', () => {
     expect(found(await bundle(['signal', 'untracked']), code)).toEqual([]);
     expect(found(await bundle(['signal', 'computed', 'effect']), code)).toEqual(['EffectNode', 'COMPUTED_PROTOTYPE']);
     expect(found(await bundle(['resource']), code)).toEqual(['EffectNode', 'RESOURCE_PROTOTYPE', 'ResourceNode']);
+  });
+
+  it('leaves the signals and the resources an application does not create out of a bundle of esbuild', async () => {
+    const code = ['SIGNAL_PROTOTYPE', 'COMPUTED_PROTOTYPE', 'WRITABLE_COMPUTED_PROTOTYPE', 'RESOURCE_PROTOTYPE'];
+    expect(found(await bundleWithEsbuild(['untracked']), code)).toEqual([]);
+    expect(found(await bundleWithEsbuild(['signal']), code)).toEqual(['SIGNAL_PROTOTYPE']);
+    expect(found(await bundleWithEsbuild(['computed']), code)).toEqual(['COMPUTED_PROTOTYPE']);
+    expect(found(await bundleWithEsbuild(['resource']), code)).toEqual(['RESOURCE_PROTOTYPE']);
   });
 
   it('leaves the computed signals that can be set out of an application setting none', async () => {

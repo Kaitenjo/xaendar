@@ -123,8 +123,9 @@ type ResourceNode = InstanceType<ReturnType<typeof defineResourceClass>>;
 /**
  * The prototype shared by every getter returned by {@link resource}: it extends `Function.prototype`, so that the getter
  * stays a function, and holds every method of the resources, created once instead of once per resource.
+ * Created by a function called at once for esbuild (see `SIGNAL_PROTOTYPE`).
  */
-export const RESOURCE_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
+export const RESOURCE_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.prototype, {
   get: {
     /**
      * Reads the value of the resource.
@@ -245,7 +246,7 @@ export const RESOURCE_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototy
       (this(NODE) as ResourceNode).dispose();
     }
   }
-});
+}))();
 
 /**
  * Creates a resource: an asynchronous value read as a signal. Its loader is called with the params `params` gives,

@@ -14,8 +14,9 @@ import { MODEL_CHANGE, MODEL_HOST, MODEL_SIGNAL_INSTANCE_SYMBOL } from './model-
  * inputs, so that a model is an input for the runtime (`get`, the mark of the inputs), and replaces `set`, which the
  * framework calls with the internal set symbol and the class declaring the model without it, and `reset`, which reads the
  * initial value from the prototype of the accessor, and adds `update`.
+ * Created by a function called at once for esbuild (see {@link INPUT_PROTOTYPE}).
  */
-const MODEL_PROTOTYPE = /* @__PURE__ */ Object.create(INPUT_PROTOTYPE, {
+const MODEL_PROTOTYPE = /* @__PURE__ */ (() => Object.create(INPUT_PROTOTYPE, {
   set: {
     /**
      * Sets the value of the model: quietly when the framework sets it from outside, with the internal set symbol,
@@ -54,7 +55,7 @@ const MODEL_PROTOTYPE = /* @__PURE__ */ Object.create(INPUT_PROTOTYPE, {
     }
   },
   [MODEL_SIGNAL_INSTANCE_SYMBOL]: { value: true }
-});
+}))();
 
 /**
  * Creates the prototype of the models of an accessor, holding what they share: the initial value, which `reset`

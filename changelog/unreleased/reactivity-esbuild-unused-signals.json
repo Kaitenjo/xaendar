@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["reactivity", "core"],
+  "en": "An application bundled with esbuild, as the ones of the Angular CLI are, no longer downloads the code of the computed signals, the inputs, the models and the queries it does not use: one using only `signal()` takes about 400 bytes less, compressed.",
+  "it": "Un'applicazione il cui bundle è creato da esbuild, come quelle della CLI di Angular, non scarica più il codice dei signal derivati, degli input, dei model e delle query che non usa: con il solo `signal()` pesa circa 400 byte in meno, compressi."
+}

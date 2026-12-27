@@ -6,8 +6,12 @@ import { untracked } from '../untracked';
 /**
  * The prototype shared by every getter returned by {@link signal}: it extends `Function.prototype`, so that the getter
  * stays a function, and holds the `set`, `get` and `update` methods, created once instead of once per signal.
+ *
+ * N.B. Deliberate: created by a function called at once, marked as pure. esbuild, which the Angular CLI bundles with,
+ * drops a call marked as pure only when its arguments are pure too, and neither the read of `Function.prototype` nor a
+ * key that is a symbol is, for it: the methods would stay in the bundles using none. Do not call `Object.create` straight.
  */
-const SIGNAL_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
+const SIGNAL_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.prototype, {
   set: {
     /**
      * Sets the value of the underlying {@link Signal.State}.
@@ -52,7 +56,7 @@ const SIGNAL_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
       node.set(updater(untracked(() => node.get())));
     }
   }
-});
+}))();
 
 /**
  * Creates a writable reactive signal.

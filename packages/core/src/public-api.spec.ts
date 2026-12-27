@@ -1,3 +1,4 @@
+import { build as buildWithEsbuild } from 'esbuild';
 import { resolve } from 'node:path';
 import { build, type Rolldown } from 'vite';
 import { describe, expect, it } from 'vitest';
@@ -154,6 +155,16 @@ describe('the bundle of @xaendar/core', () => {
   it('leaves out every module of an application using none of it', async () => {
     expect(found(await bundle(['_DEV_MODE']), MODULE_CODE)).toEqual([]);
     expect(found(await bundle(['Query', 'Model']), ['QUERY_PROTOTYPE', 'MODEL_PROTOTYPE', 'COMPUTED_PROTOTYPE'])).toEqual(['QUERY_PROTOTYPE', 'MODEL_PROTOTYPE']);
+  });
+
+  it('leaves the inputs, the models and the queries out of a bundle of esbuild using none', async () => {
+    const { outputFiles } = await buildWithEsbuild({
+      stdin: { contents: `export { _DEV_MODE } from './public-api';`, resolveDir: import.meta.dirname },
+      bundle: true,
+      format: 'esm',
+      write: false
+    });
+    expect(found(outputFiles[0].text, ['INPUT_PROTOTYPE', 'QUERY_PROTOTYPE', 'MODEL_PROTOTYPE', 'SIGNAL_PROTOTYPE', 'RESOURCE_PROTOTYPE'])).toEqual([]);
   });
 
   it('leaves the other forms of Query out of an application using one, through its own export', async () => {

@@ -5,8 +5,9 @@ import { Computed } from '../types/computed.type';
 /**
  * The prototype shared by every getter returned by {@link computed}: it extends `Function.prototype`, so that the
  * getter stays a function, and holds the `get` method, created once instead of once per computed signal.
+ * Created by a function called at once for esbuild (see `SIGNAL_PROTOTYPE`).
  */
-export const COMPUTED_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
+export const COMPUTED_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.prototype, {
   get: {
     /**
      * Reads the value of the underlying {@link Signal.Computed}, recomputing it if any dependency changed.
@@ -17,7 +18,7 @@ export const COMPUTED_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototy
       return this();
     }
   }
-});
+}))();
 
 /**
  * Creates a read-only computed signal whose value is derived from other signals.
