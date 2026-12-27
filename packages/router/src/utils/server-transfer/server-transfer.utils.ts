@@ -15,6 +15,13 @@ export const TRANSFER_KEY = 'xaendar.router';
 const STATE_SELECTOR = 'script[type="application/json"][data-xd-state]';
 
 /**
+ * How many objects and arrays a value transferred nests one in the other. Checking and serializing a value recurse: one
+ * nested deeper (replies to replies, written by anyone) would exhaust the stack, and with it the page, while the
+ * browser gets it all the same by running the preload.
+ */
+const MAX_DEPTH = 500;
+
+/**
  * What the server preloaded for the URL of a page, which the browser reuses at its first navigation instead of running
  * the preloads again: the URL, the routes matched and their values.
  */
@@ -52,12 +59,13 @@ export type Transfer = {
  * @param search - The query.
  * @param records - The records matched, outermost first.
  * @param preloads - The values the records preloaded.
- * @returns What to transfer, `undefined` when a value preloaded is not plain JSON, with a warning.
+ * @returns What to transfer, `undefined` when a value preloaded is not plain JSON or is nested too deep, with a
+ *   warning.
  */
 export function toTransfer(roots: readonly RouteRecord[], base: string, path: string, search: string, records: readonly RouteRecord[], preloads: ReadonlyMap<RouteRecord, Readonly<Record<string, unknown>>>): Transfer | undefined {
   const values = records.map(record => preloads.get(record) ?? null);
   if (!values.every(value => isPlainJson(value, new Set()))) {
-    console.warn(`@xaendar/router: the values preloaded for ${path} are not plain JSON (a Date, a Map, undefined, an instance of a class or a key starting with $): the browser runs the preloads again`);
+    console.warn(`@xaendar/router: the values preloaded for ${path} are not plain JSON (a Date, a Map, undefined, an instance of a class or a key starting with $) or are nested more than ${MAX_DEPTH} levels deep: the browser runs the preloads again`);
     return undefined;
   }
 
@@ -95,7 +103,7 @@ function indexesOf(roots: readonly RouteRecord[], records: readonly RouteRecord[
 /**
  * Tells whether a value is JSON read back as it is: `null`, a string, a boolean, a finite number other than `-0`, an
  * array or a plain object of such values, no key starting with `$` (which core's serialization escapes) nor symbol
- * key (which it refuses).
+ * key (which it refuses), nested at most {@link MAX_DEPTH} levels.
  *
  * @param value - The value.
  * @param ancestors - The objects containing it.
@@ -118,7 +126,7 @@ function isPlainJson(value: unknown, ancestors: Set<object>): boolean {
     return true;
   }
 
-  if (ancestors.has(value)) {
+  if (ancestors.has(value) || ancestors.size === MAX_DEPTH) {
     return false;
   }
 

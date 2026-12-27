@@ -1,6 +1,6 @@
 {
   "type": "feature",
   "packages": ["router"],
-  "en": "A page the server rendered transfers the values its routes preloaded, when plain JSON: the first navigation of the browser calls the guards, whose services start empty there, and reuses those values for the same URL and routes instead of running the preloads again (a value that is not plain JSON, a `Date` or a `Map`, logs a warning on the server and the browser runs them).",
-  "it": "Una pagina renderizzata dal server trasferisce i valori precaricati dalle sue route, se JSON puro: la prima navigazione del browser chiama le guard, i cui servizi lì partono vuoti, e riusa quei valori per lo stesso URL e le stesse route invece di rieseguire i preload (un valore che non è JSON puro, una `Date` o una `Map`, scrive un avviso sul server e il browser li riesegue)."
+  "en": "A page the server rendered transfers the values its routes preloaded, when plain JSON: the first navigation of the browser calls the guards, whose services start empty there, and reuses those values for the same URL and routes instead of running the preloads again (a value that is not plain JSON, a `Date` or a `Map`, or is nested more than 500 levels deep, logs a warning on the server and the browser runs them).",
+  "it": "Una pagina renderizzata dal server trasferisce i valori precaricati dalle sue route, se JSON puro: la prima navigazione del browser chiama le guard, i cui servizi lì partono vuoti, e riusa quei valori per lo stesso URL e le stesse route invece di rieseguire i preload (un valore che non è JSON puro, una `Date` o una `Map`, o è annidato per più di 500 livelli, scrive un avviso sul server e il browser li riesegue)."
 }

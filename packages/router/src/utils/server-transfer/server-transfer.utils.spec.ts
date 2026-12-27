@@ -53,8 +53,26 @@ describe('toTransfer', () => {
     }
 
     expect(warn).toHaveBeenCalledTimes(values.length);
-    expect(warn).toHaveBeenCalledWith('@xaendar/router: the values preloaded for /admin/users are not plain JSON (a Date, a Map, undefined, an instance of a class or a key starting with $): the browser runs the preloads again');
+    expect(warn).toHaveBeenCalledWith('@xaendar/router: the values preloaded for /admin/users are not plain JSON (a Date, a Map, undefined, an instance of a class or a key starting with $) or are nested more than 500 levels deep: the browser runs the preloads again');
     expect(toTransfer(ROOTS, '/', '/admin/users', '', [ADMIN, USERS], new Map([[USERS, { a: shared, b: shared }]]))).toBeDefined();
+  });
+
+  it('transfers nothing for values nested too deep to be checked and serialized, however deep', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const nested = (levels: number): Record<string, unknown> => {
+      let value: Record<string, unknown> = {};
+      for (let i = 1; i < levels; i++) {
+        value = { value };
+      }
+
+      return value;
+    };
+
+    expect(toTransfer(ROOTS, '/', '/admin/users', '', [ADMIN, USERS], new Map([[USERS, nested(500)]]))).toBeDefined();
+    expect(warn).not.toHaveBeenCalled();
+    expect(toTransfer(ROOTS, '/', '/admin/users', '', [ADMIN, USERS], new Map([[USERS, nested(501)]]))).toBeUndefined();
+    expect(toTransfer(ROOTS, '/', '/admin/users', '', [ADMIN, USERS], new Map([[USERS, nested(100_000)]]))).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(2);
   });
 });
 
