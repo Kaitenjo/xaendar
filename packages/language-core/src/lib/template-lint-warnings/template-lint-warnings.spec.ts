@@ -1,7 +1,16 @@
-import { createRegistry, parseTemplate } from '@xaendar/compiler';
+import { createRegistry, parseTemplate, validateExpression } from '@xaendar/compiler';
 import { i18nExtension } from '@xaendar/i18n/compiler';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getTemplateLintWarnings } from './template-lint-warnings';
+
+vi.mock('@xaendar/compiler', async importOriginal => {
+  const compiler = await importOriginal<typeof import('@xaendar/compiler')>();
+  return { ...compiler, validateExpression: vi.fn(compiler.validateExpression) };
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 /**
  * Gives the warnings of a template as the text they are reported on and their message.
@@ -16,6 +25,18 @@ describe('getTemplateLintWarnings of the text of the attributes', () => {
     expect(warn('<my-card title="x {a}-{b}" @@tip(text="it\'s {a}") />').map(([text]) => text)).toEqual(['{a}', '{b}', '{a}']);
     expect(warn('<my-card title="x {a} {0}" />')[0][1]).toContain('title="{ `x ${a} {0}` }"');
     expect(warn('<my-card title="it\'s {a}" />')[0][1]).toContain('title="{ \'it\\\'s {a}\' }"');
+  });
+
+  it('writes the fix of the whole value in the first warning of the attribute only, reading each expression once', () => {
+    expect(warn('<p title="x {a}, {0} and { b }"></p>').map(([, message]) => message)).toEqual([
+      '{a} is written as text: an attribute holds either a text or one expression. Write title="{ `x ${a}, {0} and ${b}` }", or, to keep the braces, title="{ \'x {a}, {0} and { b }\' }".',
+      '{ b } is written as text: an attribute holds either a text or one expression.'
+    ]);
+
+    const messages = warn(`<p title="x ${'{a}'.repeat(3000)}"></p>`).map(([, message]) => message);
+    expect(messages).toHaveLength(3000);
+    expect(messages.join('').length).toBeLessThan(500_000);
+    expect(vi.mocked(validateExpression)).toHaveBeenCalledTimes(3002);
   });
 
   it('warns on the whole value when its character references move its pieces', () => {

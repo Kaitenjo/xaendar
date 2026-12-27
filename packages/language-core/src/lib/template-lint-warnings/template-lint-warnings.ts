@@ -37,6 +37,9 @@ export function getTemplateLintWarnings(ast: readonly ASTNode[], registry?: Exte
  * Warns about the expressions written in the text of an attribute. The braces of anything else (`{"id": 1}`, `{0}`) are
  * text.
  *
+ * N.B. Deliberate: each expression is parsed once, and only the first warning of the attribute holds the whole value, whose
+ * fix corrects them all: the value read or written again for each expression would make the cost grow with its square.
+ *
  * @param attribute - The attribute.
  * @param warnings - The warnings, filled.
  */
@@ -45,17 +48,22 @@ function checkAttribute({ name, value, valueSpan }: AttributeNode, warnings: Tem
     return;
   }
 
-  for (const { 0: text, 1: source, index } of value.matchAll(WRITTEN_INTERPOLATION)) {
-    if (readsName(source)) {
-      // The character references of the value (`&amp;`) are decoded, so a piece of it may not be where it is written
-      const exact = valueSpan.end - valueSpan.start === value.length;
-      const span = exact ? { start: valueSpan.start + index, end: valueSpan.start + index + text.length } : valueSpan;
-      const template = value.replaceAll(WRITTEN_INTERPOLATION, (match, inner: string) => readsName(inner) ? `\${${inner.trim()}}` : match);
-      warnings.push({
-        span,
-        message: `${text} is written as text: an attribute holds either a text or one expression. Write ${name}="{ \`${template}\` }", or, to keep the braces, ${name}="{ '${value.replaceAll('\'', '\\\'')}' }".`
-      });
+  // The character references of the value (`&amp;`) are decoded, so a piece of it may not be where it is written
+  const exact = valueSpan.end - valueSpan.start === value.length;
+  const first = warnings.length;
+  const template = value.replaceAll(WRITTEN_INTERPOLATION, (text, source: string, index: number) => {
+    if (!readsName(source)) {
+      return text;
     }
+
+    const span = exact ? { start: valueSpan.start + index, end: valueSpan.start + index + text.length } : valueSpan;
+    warnings.push({ span, message: `${text} is written as text: an attribute holds either a text or one expression.` });
+    return `\${${source.trim()}}`;
+  });
+
+  if (warnings.length > first) {
+    const { span, message } = warnings[first];
+    warnings[first] = { span, message: `${message} Write ${name}="{ \`${template}\` }", or, to keep the braces, ${name}="{ '${value.replaceAll('\'', '\\\'')}' }".` };
   }
 }
 
