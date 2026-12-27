@@ -51,8 +51,9 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  * @returns The `config` hook handler.
  * @throws If a trusted origin of the security is not an origin, or the locale of the `i18n` option is no language tag; a
  *   {@link XaendarPluginError}, which a command shows alone, when the project has packages of Xaendar of another version
- *   than the compiler (see `assertPackageVersions`), a compiler extension cannot be loaded (see
- *   `loadCompilerExtensions`), the options of one that is not loaded are given, or a catalog cannot be read or compiled.
+ *   than the compiler (see `assertPackageVersions`), a compiled library cannot be read or was built in another format, a
+ *   compiler extension cannot be loaded (see `loadCompilerExtensions`), the options of one that is not loaded are given, or
+ *   a catalog cannot be read or compiled.
  */
 export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries' | 'compilerExtensionNames' | 'extensions' | 'extensionOptions' | 'i18n' | 'i18nRuntime' | 'localeHtml' | 'devtools'>, i18n?: XaendarPluginOptions['i18n']): NonNullable<HookHandler<Plugin['config']>> {
   return async function config(userConfig, { mode, command }) {
@@ -61,9 +62,9 @@ export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'securi
     const dir = state.library?.root ?? process.cwd();
     // First: what reads the packages below fails otherwise for a mix of versions, without naming it
     assertPackageVersions(dir);
-    state.packageLibraries = state.library ? findLibraryBuildLibraries(state.library) : findPackageLibraries(dir);
-    // The extensions listed in `xaendar.json` are resolved from where it is, the directory the commands run from
     try {
+      state.packageLibraries = state.library ? findLibraryBuildLibraries(state.library) : findPackageLibraries(dir);
+      // The extensions listed in `xaendar.json` are resolved from where it is, the directory the commands run from
       state.extensions = await loadCompilerExtensions(dir, { compilerExtensions: state.compilerExtensionNames, configDir: process.cwd() });
     } catch (error) {
       throw new XaendarPluginError((error as Error).message, { cause: error });

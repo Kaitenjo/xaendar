@@ -149,6 +149,12 @@ describe('createConfigHook() with compiled libraries', () => {
     expect(state.packageLibraries).toEqual([library]);
   });
 
+  it('fails with the message alone for a library it cannot use, as one built by an earlier version', async () => {
+    vi.mocked(findPackageLibraries).mockImplementationOnce(() => { throw new Error('@acme/ui 1.0.0 was compiled by Xaendar 1.5.2'); });
+
+    await expect(run(createConfigHook({ security: {} }))).rejects.toThrow(new XaendarPluginError('@acme/ui 1.0.0 was compiled by Xaendar 1.5.2'));
+  });
+
   it('keeps the aliases of the libraries of the workspace beside them', async () => {
     vi.mocked(findPackageLibraries).mockReturnValue([library]);
     const config = await run(createConfigHook({ security: {}, ssr: { entry: 'entry-server.ts' }, libraries: [LIBRARY] })) as UserConfig;

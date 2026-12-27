@@ -219,7 +219,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd build of a library with an input or an event whose type uses a name its module does not export (a type alias declared without export), or a file outside the library: the applications read the types from the declarations of the package.
 - **Fix:** Export the type from its module.
 
-### `Error: @acme/ui 1.0.0 was compiled by Xaendar 1.5.2, whose compiled templates this version does not run: install a version of @acme/ui built with this version of Xaendar, or build it again with xd build.`
+### `@acme/ui 1.0.0 was compiled by Xaendar 1.5.2, whose compiled templates this version does not run: install a version of @acme/ui built with this version of Xaendar, or build it again with xd build.`
 
 - **Cause:** A library built by an earlier version of Xaendar: its compiled templates call functions of @xaendar/core that have changed since.
 - **Fix:** Install a version of the library built with the version of Xaendar of the project, or build it again with xd build when it is yours.
@@ -234,22 +234,22 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The file was written for a version of Xaendar whose signals were in @xaendar/core.
 - **Fix:** Add @xaendar/reactivity and import the signals from it; InputSignal, ModelSignal and QuerySignal from @xaendar/core.
 
-### `Error: The manifest of @acme/ui 1.0.0 has the format 3, which this version of Xaendar does not read: update the Xaendar packages of the project.`
+### `The manifest of @acme/ui 1.0.0 has the format 3, which this version of Xaendar does not read: update the Xaendar packages of the project.`
 
 - **Cause:** A library built by a later version of Xaendar, whose manifest and compiled templates have a format this version does not know.
 - **Fix:** Update the Xaendar packages of the project, @xaendar/cli included.
 
-### `Error: @acme/ui 1.0.0 was compiled by Xaendar 1.5.0, and needs @xaendar/core 1.5.0 or a later 1.x version: the project has 1.2.0.`
+### `@acme/ui 1.0.0 was compiled by Xaendar 1.5.0, and needs @xaendar/core 1.5.0 or a later 1.x version: the project has 1.2.0.`
 
 - **Cause:** A library compiled by a version of Xaendar later than the @xaendar/core of the project, or by another major version: its compiled code calls the internal helpers of that version.
 - **Fix:** Update @xaendar/core (and the other Xaendar packages) to that version or a later one of the same major version, or install a version of the library compiled for the major version of the project.
 
-### `Error: Cannot read the manifest of @acme/ui, <path>/xaendar-manifest.json: SyntaxError: …`
+### `Cannot read the manifest of @acme/ui, <path>/xaendar-manifest.json: SyntaxError: …`
 
 - **Cause:** The xaendar-manifest.json of a library is missing or damaged.
 - **Fix:** Install the package again.
 
-### `Error: The manifest of @acme/ui, <path>/xaendar-manifest.json, is not one Xaendar writes: card/card.xd.component#Card has the input x'+y+'. Build the library again with xd build.`
+### `The manifest of @acme/ui, <path>/xaendar-manifest.json, is not one Xaendar writes: card/card.xd.component#Card has the input x'+y+'. Build the library again with xd build.`
 
 - **Cause:** A xaendar-manifest.json edited by hand or written by another tool: a class name or an input property that is not a JavaScript name, a selector, input or event holding a character no template name holds, a module or declaration file outside the package, a manifest naming another package, an export without declaration, or a manifest damaged otherwise: not an object, a field missing or of another type (a list that is not one, a name that is not a string). The compiled code writes these names as they are, so a manifest holding them could write code into the application.
 - **Fix:** Build the library again with xd build; if it comes from a package of someone else, do not use that version.
