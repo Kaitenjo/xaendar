@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "A component with `FormAssociatedDirective` becoming invalid while its template removes the `anchor` given to `setValidators`, as a field going from editing to reading, no longer throws the error of `setValidity` (`The Element argument should be a shadow-including inclusive descendant of the target element`): it uses the anchor only while the component holds it.",
+  "it": "Un componente con `FormAssociatedDirective` che diventa non valido mentre il suo template toglie l'`anchor` dato a `setValidators`, come un campo che passa dalla modifica alla lettura, non lancia più l'errore di `setValidity` (`The Element argument should be a shadow-including inclusive descendant of the target element`): usa l'anchor solo finché il componente lo contiene."
+}

@@ -5,7 +5,7 @@ import type { FormError } from '../../types/form-error.type';
 import type { FormValidator } from '../../types/form-validator.type';
 import type { FormValueSource } from '../../types/form-value-source.type';
 import type { FormValue } from '../../types/form-value.type';
-import { findFocusable, findFormErrors, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, writeFormValidity } from '../../utils/form-field/form-field.utils';
+import { findFocusable, findFormErrors, holdsElement, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, writeFormValidity } from '../../utils/form-field/form-field.utils';
 
 /**
  * Makes a component a field of the form holding it, as the native ones are: its value goes with the form under the
@@ -233,9 +233,9 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    *
    * @param validators - The validators, in the order their messages are chosen; none removes the ones set before.
    * @param anchor - Returns the element of the shadow root the browser shows the message on, moving the focus to it,
-   *   followed until it exists. When it returns `undefined` or is missing, the element is the host if it takes the focus
-   *   itself, by its `tabindex` or `delegatesFocus`, else the first one the component shows taking it, slotted ones
-   *   included, when the browser finds the component invalid.
+   *   followed until it exists. When it is missing, or returns `undefined` or an element the component no longer holds,
+   *   the element is the host if it takes the focus itself, by its `tabindex` or `delegatesFocus`, else the first one the
+   *   component shows taking it, slotted ones included, when the browser finds the component invalid.
    */
   public setValidators(validators: readonly FormValidator[], anchor?: () => HTMLElement | undefined): void {
     this._anchor = anchor;
@@ -251,7 +251,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   public setCustomErrors(errors: readonly FormError[]): void {
     this._customErrors = errors;
     // Called from the effect of FormFieldDirective, which must not follow the own errors nor the anchor through it
-    untracked(() => this._writeValidity(this._errors(), this._anchor?.()));
+    untracked(() => this._writeValidity(this._errors(), this._findAnchor()));
   }
 
   /**
@@ -310,7 +310,18 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
     this._writeValue(source, value);
     const errors = this._disabled() ? NO_FORM_ERRORS : findFormErrors(this._validators(), value);
     this._errors.set(errors);
-    this._writeValidity(errors, this._anchor?.());
+    this._writeValidity(errors, this._findAnchor());
+  }
+
+  /**
+   * Finds the anchor the component gives, while it holds it: an element its template has just removed is still the one
+   * of a query until the query finds the next, and the browser throws for an anchor outside of the component.
+   *
+   * @returns The anchor, `undefined` when the component gives none or no longer holds it.
+   */
+  private _findAnchor(): HTMLElement | undefined {
+    const anchor = this._anchor?.();
+    return anchor && holdsElement(this.element, anchor) ? anchor : undefined;
   }
 
   /**
@@ -322,7 +333,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   private _giveAnchor(): void {
     const { element } = this;
     const own = untracked(this._errors);
-    if (!own.length && !this._customErrors.length || element.shadowRoot?.delegatesFocus || element.hasAttribute('tabindex') || untracked(() => this._anchor?.())) {
+    if (!own.length && !this._customErrors.length || element.shadowRoot?.delegatesFocus || element.hasAttribute('tabindex') || untracked(() => this._findAnchor())) {
       return;
     }
 

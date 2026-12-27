@@ -133,6 +133,27 @@ export function findFocusable(parent: Element): HTMLElement | undefined {
 }
 
 /**
+ * Tells whether a component holds an element, as the browser asks of the anchor of its validity: the component itself, an
+ * element inside it, in its shadow root, or in the ones of the components inside.
+ *
+ * @param host - The component.
+ * @param element - The element.
+ * @returns `true` when the component holds it.
+ */
+export function holdsElement(host: Element, element: Element): boolean {
+  for (let inner: Element | undefined = element; inner;) {
+    if (host.contains(inner)) {
+      return true;
+    }
+
+    const root: Node = inner.getRootNode();
+    inner = root instanceof ShadowRoot ? root.host : undefined;
+  }
+
+  return false;
+}
+
+/**
  * Chooses the message the browser shows for errors: the first one that is not empty, else a default one. The browser
  * takes no empty message for an error: a native field reads `setCustomValidity('')` as valid, and
  * `ElementInternals.setValidity` throws for a flag without a message.

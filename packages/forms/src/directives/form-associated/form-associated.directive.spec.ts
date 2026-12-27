@@ -200,7 +200,7 @@ describe('FormAssociatedDirective', () => {
     expect(element.form.errors()).toEqual([{ name: 'valueMissing', message: 'Required' }]);
     expect(internals.setValidity).toHaveBeenLastCalledWith({ valueMissing: true }, 'Required', undefined);
 
-    const anchor = document.createElement('button');
+    const anchor = element.shadowRoot!.appendChild(document.createElement('button'));
     element.anchor.set(anchor);
     element.form.setCustomErrors([{ name: 'noSundays', message: 'Sunday' }]);
     await flush();
@@ -337,14 +337,35 @@ describe('FormAssociatedDirective', () => {
     const delegates = vi.spyOn(element.shadowRoot!, 'delegatesFocus', 'get').mockReturnValue(true);
     expect(find()).toBeUndefined();
     delegates.mockRestore();
-    const anchor = document.createElement('input');
+    const anchor = element.shadowRoot!.appendChild(document.createElement('input'));
     element.anchor.set(anchor);
     await flush();
     expect(find()).toBeUndefined();
     element.anchor.set(undefined);
+    anchor.remove();
     await flush();
     button.remove();
     expect(find()).toBeUndefined();
+  });
+
+  it('gives the browser no anchor the component no longer holds, which it would throw for', async () => {
+    const { element, internals } = createField(field => {
+      field.form.setValue(field.value);
+      field.form.setValidators([value => value ? undefined : { valueMissing: 'Required' }], field.anchor);
+    });
+    document.body.appendChild(element);
+    element.shadowRoot!.innerHTML = '<input><button>1</button>';
+    const [input, button] = element.shadowRoot!.children;
+    element.anchor.set(input as HTMLElement);
+
+    // Removed by the template, the query still giving it
+    input.remove();
+    element.value.set('');
+    await flush();
+    expect(internals.setValidity).toHaveBeenLastCalledWith({ valueMissing: true }, 'Required', undefined);
+
+    element.dispatchEvent(new Event('invalid'));
+    expect(internals.setValidity).toHaveBeenLastCalledWith({ valueMissing: true }, 'Required', button);
   });
 
   it('writes nothing where the DOM has no ElementInternals, as on the server', () => {

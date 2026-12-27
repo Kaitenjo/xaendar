@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { findFocusable, findFormErrors, isNativeFormField, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, readNativeErrors, readNativeValue, validityMessage, writeFormValidity, writeState } from './form-field.utils';
+import { findFocusable, findFormErrors, holdsElement, isNativeFormField, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, readNativeErrors, readNativeValue, validityMessage, writeFormValidity, writeState } from './form-field.utils';
 import { maxLength, required } from '../validators/validators.utils';
 
 /**
@@ -107,6 +107,17 @@ describe('form control', () => {
     expect(readNativeValue(select)).toEqual(['a', 'c']);
     expect(readNativeValue(document.createElement('select'))).toBe('');
     expect(readNativeValue(textarea)).toBe('text');
+  });
+
+  it('tells the elements a component holds, in its shadow root and in the ones inside, from the ones outside', () => {
+    const host = document.createElement('div');
+    const slotted = host.appendChild(document.createElement('input'));
+    const inner = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+    const deep = inner.attachShadow({ mode: 'open' }).appendChild(document.createElement('input'));
+    const outside = document.createElement('div').attachShadow({ mode: 'open' }).appendChild(document.createElement('input'));
+
+    expect([host, slotted, inner, deep].map(element => holdsElement(host, element))).toEqual([true, true, true, true]);
+    expect([outside, document.createElement('input')].map(element => holdsElement(host, element))).toEqual([false, false]);
   });
 
   it('finds the first element a component shows taking the focus, neither hidden, disabled nor inert', () => {
