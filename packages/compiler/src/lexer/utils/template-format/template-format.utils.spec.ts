@@ -27,6 +27,15 @@ const tokensOf = (template: string): unknown[] => new Lexer(template).tokenize()
 });
 
 describe('formatTemplate', () => {
+  it('renders the same text as before the line break it ends the template with', () => {
+    const valuesOf = (template: string) => parseTemplate(template).map(node => 'value' in node ? node.value : node.type);
+
+    for (const source of ['{ price() }€', '  Total { price() }', '@let total = price();\nTotal { total } €']) {
+      expect(format(source).endsWith('\n')).toBe(true);
+      expect(valuesOf(format(source))).toEqual(valuesOf(source));
+    }
+  });
+
   describe('an expression ending with a line comment', () => {
     it.each([
       ['a text interpolation', '<p>{ total // in euros\n}</p>'],

@@ -1,0 +1,6 @@
+{
+  "type": "breaking",
+  "packages": ["compiler", "ssr-compiler"],
+  "en": "The whitespace a template starts and ends with is no longer rendered: a component laid out inline whose template ends with a text (`{ price() }€`) showed a space after it when the file ended with a line break, as editors and the formatter write it (`Costs 10€ , shipping included`). Write `{ ' ' }` for a space that must stay there.",
+  "it": "Gli spazi con cui un template inizia e finisce non vengono più renderizzati: un componente in linea il cui template finisce con un testo (`{ price() }€`) mostrava uno spazio dopo di sé quando il file finiva con un a capo, come lo scrivono gli editor e il formatter (`Costa 10€ , spedizione inclusa`). Scrivi `{ ' ' }` per uno spazio che deve restare lì."
+}

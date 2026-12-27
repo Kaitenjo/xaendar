@@ -11,7 +11,7 @@ import { Token } from '../../types/token.type.js';
 import type { TagOpenNameToken } from '../../types/tokens/tag-open-name-token.type.js';
 import { LexerTransitionFunctionContext } from '../../types/transition-function/transition-function-context.type.js';
 import { LexerTransitionFunctionReturnType } from '../../types/transition-function/transition-function-return-type.type.js';
-import { isNotBlank } from '../../utils/chars/chars.utils.js';
+import { findContentEnd, findContentStart, isNotBlank } from '../../utils/chars/chars.utils.js';
 import { getKeywordRole } from '../../utils/keyword-role/keyword-role.utils.js';
 
 /**
@@ -33,7 +33,9 @@ const UNPARSED_END_TAGS: ReadonlyMap<string, RegExp> = new Map([
  * Consumes plain text content, accumulating characters until a structural boundary
  * is reached: `<` (tag open/close), `{` (interpolation), `@` (flow-control),
  * or `}` (block close). Emits a TEXT token if non-blank text was accumulated, or whitespace that is content
- * (see {@link isRenderedWhitespace}).
+ * (see {@link isRenderedWhitespace}). The whitespace a template starts (see {@link isTemplateStart}) and ends with is
+ * dropped from its text too: the line break ending the file, which editors and the formatter add, would be rendered as a
+ * space after a component laid out inline. A character reference (`&#32;`) is no whitespace yet, and stays.
  *
  * @param cursor - The lexer cursor positioned at the start of text content.
  * @param context - The lexer context used to detect flow-control block boundaries.
@@ -146,6 +148,7 @@ export function lexText(cursor: LexerCursor, context: LexerTransitionFunctionCon
       causing the correct exit from the lexer loop.
     */
     if (text && err instanceof Error && err.cause === endOfFile) {
+      text = text.slice(0, findContentEnd(text));
       retVal = { 
         state: LexerState.TEXT,
       };
@@ -167,11 +170,29 @@ export function lexText(cursor: LexerCursor, context: LexerTransitionFunctionCon
     Or an interpolation:
       `{ myVariable }`
   */
-  retVal.tokens ??= (isNotBlank(text) || isRenderedWhitespace(text, lineBreak, retVal.state, cursor, context)
+  const hasContent = isNotBlank(text);
+  if (hasContent && isTemplateStart(context.tokens)) {
+    text = text.slice(findContentStart(text));
+  }
+
+  retVal.tokens ??= (hasContent || isRenderedWhitespace(text, lineBreak, retVal.state, cursor, context)
     ? [{ type: TokenType.TEXT, parts: [text] }]
     : undefined);
 
   return retVal
+}
+
+/**
+ * Tells whether nothing is written before a text but the `@import` statements and the `@let`, which render nothing.
+ *
+ * N.B. Deliberate, for speed: the tokens are read from the last one, which answers at once for the texts inside the
+ * template. Read from the first, a template starting with many `@let` had all of them read again at each of its texts.
+ *
+ * @param tokens - The tokens emitted before the text.
+ * @returns `true` if the text is the first content of the template, `false` otherwise.
+ */
+function isTemplateStart(tokens: readonly Token[]): boolean {
+  return !tokens.findLast(({ type }) => type !== TokenType.IMPORT && type !== TokenType.IMPORT_PATH && type !== TokenType.LET && type !== TokenType.LET_DECLARATION);
 }
 
 /**

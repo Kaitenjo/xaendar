@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
 import { fakeExtension } from '../../../testing/fake-extension/fake-extension.constant';
+import { Lexer } from '../../lexer/lexer';
 import { endOfFile, LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model';
 import { LexerState } from '../../types/lexer-state.enum';
 import { TokenType } from '../../types/token-type.enum';
 import type { Token } from '../../types/token.type';
+import type { TextToken } from '../../types/tokens/text-token.type';
 import { LexerTransitionFunctionContext } from '../../types/transition-function/transition-function-context.type';
 import { lexText } from './lex-text.state';
 
@@ -102,11 +104,11 @@ describe('lexText', () => {
     });
   });
 
-  it('keeps a CR ending the input as LF', () => {
+  it('drops a CR ending the input, as the LF it is read as', () => {
     const cursor = new LexerCursor('hello\r');
     expect(lexText(cursor, context)).toEqual({
       state: LexerState.TEXT,
-      tokens: [{ type: TokenType.TEXT, parts: ['hello\n'] }]
+      tokens: [{ type: TokenType.TEXT, parts: ['hello'] }]
     });
   });
 
@@ -348,19 +350,42 @@ describe('lexText', () => {
     });
   });
 
+  describe('the whitespace around a template', () => {
+    const textsOf = (template: string) => new Lexer(template).tokenize().filter(({ type }) => type === TokenType.TEXT).map(token => (token as TextToken).parts[0]);
+
+    it.each([
+      ['after the last text', '{a}€\n', ['€']],
+      ['after the last text, a comment included', '{a} b \t\r\n<!-- c -->\n', [' b']],
+      ['before the first text', '\n  Total {a}', ['Total ']],
+      ['before the first text, after the statements and the @let', '@import { A } from \'./a\';\n@let b = 1;\n@let c = 2;\nTotal {a}', ['Total ']],
+      ['around the only text', ' \n a  b\n ', ['a  b']]
+    ])('is dropped %s', (_name, template, texts) => {
+      expect(textsOf(template)).toEqual(texts);
+    });
+
+    it.each([
+      ['written as a character reference', '&#32;a&#10;\n', ['&#32;a&#10;']],
+      ['made of a no-break space', '\n\u00a0a\u00a0\n', ['\u00a0a\u00a0']],
+      ['of a text next to an interpolation, an element or a block', '{a} b {c}\nd <i></i> e @if (f) { g } ', [' b ', '\nd ', ' e ', ' g ']]
+    ])('is kept when %s', (_name, template, texts) => {
+      expect(textsOf(template)).toEqual(texts);
+    });
+  });
+
   describe('characters only JavaScript reads as whitespace', () => {
+    const after: LexerTransitionFunctionContext = { history: [], tokens: [{ type: TokenType.TAG_OPEN_NAME, parts: ['td'], span: { start: 0, end: 3 } }, { type: TokenType.TAG_OPEN_END, parts: [], span: { start: 3, end: 4 } }] };
+
     it.each([
       ['a no-break space', '\u00A0'],
       ['an ideographic space', '\u3000'],
       ['a zero width no-break space', '\uFEFF'],
       ['a vertical tab', '\v']
     ])('keeps a text made of %s, which the browser renders', (_name, text) => {
-      const after: LexerTransitionFunctionContext = { history: [], tokens: [{ type: TokenType.TAG_OPEN_NAME, parts: ['td'], span: { start: 0, end: 3 } }, { type: TokenType.TAG_OPEN_END, parts: [], span: { start: 3, end: 4 } }] };
       expect(lexInput(`${text}</td>`, after).tokens).toEqual([{ type: TokenType.TEXT, parts: [text] }]);
     });
 
     it('keeps a no-break space written on a line of its own, with the line breaks around it', () => {
-      expect(lexInput('\n  \u00A0\n<p>', context).tokens).toEqual([{ type: TokenType.TEXT, parts: ['\n  \u00A0\n'] }]);
+      expect(lexInput('\n  \u00A0\n<p>', after).tokens).toEqual([{ type: TokenType.TEXT, parts: ['\n  \u00A0\n'] }]);
     });
 
     it('keeps a text made of a no-break space before the } closing a block', () => {
