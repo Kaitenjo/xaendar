@@ -1,6 +1,6 @@
 # Checks every push to main and every pull request: lint, type-checks, tests with the coverage enforced at 100%,
 # the specs of the documentation site, then the builds of the packages and of the site, whose output is discarded with
-# the runner. release.yml runs this workflow on the commit it releases, and publishes nothing when a check fails.
+# the runner; the tests and the packages on the older versions of Node too. release.yml runs this workflow on the commit it releases, and publishes nothing when a check fails.
 name: CI
 
 on:
@@ -120,3 +120,53 @@ jobs:
       # Type-checks every template of the site, the ones no spec imports too: the tests compile only what they import
       - name: Build the documentation site
         run: npm run build --prefix src/docs
+
+  # The other versions of Node the packages run on (engines of package.json), without the checks no version changes
+  node:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      # The commit, npm and the packages of the job above
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            src/docs/package-lock.json
+
+      - name: Go back to the commit of the release stopped halfway
+        if: inputs.stopped
+        run: npm run checkout-release --prefix schematics
+
+      - name: Update npm
+        run: npm install --global npm@12.2.3
+
+      - name: Install
+        run: |
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix src/docs
+
+      - name: Type-check the specs and test
+        run: npm test
+
+      - name: Build the packages
+        run: |
+          npm run build:schematics
+          npm run build:projects
+
+      # npm takes them only if their engines accept this version of Node: without that it installs an older xd
+      - name: Install and try the packages
+        run: |
+          npm run pack:projects
+          npm run check:install
