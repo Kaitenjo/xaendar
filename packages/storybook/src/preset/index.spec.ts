@@ -51,6 +51,22 @@ describe('viteFinal()', () => {
     expect((config.plugins!.flat() as Plugin[]).map(({ name }) => name)).toEqual(['xaendar', 'xaendar:storybook-descriptions', 'storybook']);
     expect(config.publicDir).toBe(false);
   });
+
+  it.each([
+    [{ root: 'src', envDir: '..' }, ''],
+    [{ root: 'src' }, 'src'],
+    [{}, '']
+  ])('reads the .env files where Vite does with %j', async (config, folder) => {
+    writeViteConfig(config);
+
+    expect((await viteFinal({}, options)).envDir).toBe(join(dir, folder));
+  });
+
+  it('reads no .env file when the project says so', async () => {
+    writeViteConfig({ envDir: false });
+
+    expect((await viteFinal({}, options)).envDir).toBe(false);
+  });
 });
 
 describe('staticDirs()', () => {

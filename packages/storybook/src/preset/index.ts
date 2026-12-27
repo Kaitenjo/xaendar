@@ -16,6 +16,16 @@ type PresetOptions = {
 };
 
 /**
+ * The configuration of Vite the project wrote.
+ */
+type ProjectViteConfig = UserConfig & {
+  /**
+   * The folder of the project, absolute.
+   */
+  readonly dir: string;
+};
+
+/**
  * A folder Storybook serves as it is.
  */
 type StaticDir = string | {
@@ -38,16 +48,20 @@ export const core = {
 };
 
 /**
- * Adds the plugins of the project to the ones of Storybook, so that the stories are compiled as the application is.
+ * Adds the plugins of the project to the ones of Storybook, so that the stories are compiled as the application is, and reads the
+ * `.env` files where the project has them.
  *
  * @param config - The configuration of Vite Storybook made, the one of the project included.
  * @param options - The options of Storybook.
  * @returns The configuration.
  */
 export async function viteFinal(config: UserConfig, options: PresetOptions): Promise<UserConfig> {
+  const project = await readViteConfig(options);
+  const { dir, root = '', envDir = '' } = project;
   return {
     ...config,
-    publicDir: await findPublicDir(options) ?? false,
+    publicDir: findPublicDir(project) ?? false,
+    envDir: envDir === false ? false : resolve(dir, root, envDir),
     plugins: [createProjectPlugins(), createDescriptionsPlugin(), config.plugins]
   };
 }
@@ -61,19 +75,29 @@ export async function viteFinal(config: UserConfig, options: PresetOptions): Pro
  * @returns The folders.
  */
 export async function staticDirs(folders: StaticDir[] = [], options: PresetOptions): Promise<StaticDir[]> {
-  const publicDir = await findPublicDir(options);
+  const publicDir = findPublicDir(await readViteConfig(options));
   return publicDir ? folders.concat({ from: publicDir, to: '/' }) : folders;
 }
 
 /**
  * Finds the public folder of the project as Vite does.
  *
- * @param options - The options of Storybook.
+ * @param config - The configuration of the project.
  * @returns Its path, `undefined` for a project without one.
  */
-async function findPublicDir({ configDir }: PresetOptions): Promise<string | undefined> {
-  const dir = resolve(configDir, '..');
-  const { root = '', publicDir = 'public' } = (await loadConfigFromFile({ command: 'serve', mode: 'development' }, undefined, dir))?.config ?? {};
+function findPublicDir({ dir, root = '', publicDir = 'public' }: ProjectViteConfig): string | undefined {
   const path = publicDir && resolve(dir, root, publicDir);
   return path && existsSync(path) ? path : undefined;
+}
+
+/**
+ * Reads the configuration of Vite the project wrote: Storybook replaces its `root` with the folder of the project, which the
+ * paths relative to it would then start from.
+ *
+ * @param options - The options of Storybook.
+ * @returns The configuration.
+ */
+async function readViteConfig({ configDir }: PresetOptions): Promise<ProjectViteConfig> {
+  const dir = resolve(configDir, '..');
+  return { ...(await loadConfigFromFile({ command: 'serve', mode: 'development' }, undefined, dir))?.config, dir };
 }

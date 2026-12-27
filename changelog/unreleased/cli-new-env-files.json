@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "The `vite.config.ts` of `xd new` and `xd generate library` has `envDir: '..'`: the `.env` files beside `package.json` are read, instead of being silently ignored since Vite looked for them in `src`. In a project written before, add the line, or keep the files in `src`.",
+  "it": "Il `vite.config.ts` di `xd new` e `xd generate library` ha `envDir: '..'`: i file `.env` accanto a `package.json` vengono letti, invece di essere ignorati in silenzio perché Vite li cercava in `src`. In un progetto creato prima aggiungi la riga, oppure tieni i file in `src`."
+}

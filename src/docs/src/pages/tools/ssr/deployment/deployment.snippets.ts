@@ -85,6 +85,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   root: 'src',
+  envDir: '..',
   plugins: [
     babel({
       presets: [{

@@ -87,6 +87,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   root: 'src',
   publicDir: '../public',
+  envDir: '..',
   build: {
     emptyOutDir: true,
     outDir: '../dist'

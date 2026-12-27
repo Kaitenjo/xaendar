@@ -54,6 +54,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   root: 'src',
+  // The .env files are beside package.json: Vite looks for them in the root
+  envDir: '..',
   plugins: [
     // 1. Transpiles the standard (2023-11) decorators: @WebComponent, @Property, @Event, ...
     babel({
