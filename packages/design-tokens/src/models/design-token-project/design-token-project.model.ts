@@ -243,7 +243,7 @@ export class DesignTokenProject {
       tokens: collectDeclarations(this._follow(this.tokenFiles)),
       declarations: collectDeclarations(files),
       registered: new Map(all.flatMap(({ registered }) => Array.from(registered))),
-      named: new Set(all.flatMap(({ named, documented }) => named.map(({ name }) => name).concat(documented))),
+      named: new Set(all.flatMap(({ named, known }) => named.map(({ name }) => name).concat(known))),
       prefixes: all.flatMap(({ prefixes }) => prefixes),
       read: new Set(uses.map(({ name }) => name).concat(all.flatMap(({ reads }) => reads))),
       required: new Set(uses.filter(({ fallback }) => !fallback).map(({ name }) => name))

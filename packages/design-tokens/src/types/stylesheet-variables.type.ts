@@ -22,6 +22,11 @@ export type StylesheetVariables = {
    */
   readonly prefixes: readonly string[];
   /**
+   * The ones which may have a value given elsewhere, so that nothing is said of who reads them: the parameters and the
+   * variables of a `@function`, and in a script the ones it documents (`@cssprop --card-gap`).
+   */
+  readonly known: readonly string[];
+  /**
    * The stylesheets it imports, as written, with the paths of packages a script only loads, which may be one.
    */
   readonly imports: readonly string[];

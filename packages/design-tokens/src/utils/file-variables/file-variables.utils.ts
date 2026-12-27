@@ -24,7 +24,7 @@ const STYLE_ATTRIBUTE = /(?<=\s)(?::|v-bind:)?style(?:[.:][\w\-.]+)?=("[^"]*"|'[
  */
 export function readFileVariables(text: string, path: string): FileVariables {
   if (isStylesheet(path)) {
-    return { ...readStylesheetVariables(text, path), named: [], documented: [], reads: [] };
+    return { ...readStylesheetVariables(text, path), named: [], reads: [] };
   }
 
   if (!/\.(?:html|vue|svelte|astro)$/.test(path)) {
@@ -48,6 +48,7 @@ export function readFileVariables(text: string, path: string): FileVariables {
     registered: new Map(styles.flatMap(({ registered }) => Array.from(registered))),
     uses: styles.flatMap(({ uses }) => uses).concat(Array.from(markup.matchAll(STYLE_ATTRIBUTE), ({ 0: written, 1: value, index }) => readUses(value, index + written.length - value.length)).flat()),
     prefixes: source.prefixes.concat(styles.flatMap(({ prefixes }) => prefixes)),
+    known: source.known.concat(styles.flatMap(({ known }) => known)),
     imports: source.imports.concat(styles.flatMap(({ imports }) => imports))
   };
 }

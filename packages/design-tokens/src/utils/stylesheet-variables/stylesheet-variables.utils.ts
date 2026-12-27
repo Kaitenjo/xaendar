@@ -35,6 +35,21 @@ const OPEN_LINE = /,[^\S\n]*\n\s*(?!--|\s)/g;
 const PROPERTY_RULE = /^@property\s+(--[\w\-\u0080-\uffff\\]+)$/i;
 
 /**
+ * A `@function` rule of CSS, its parameters. The ones of Sass have a name without dashes.
+ */
+const FUNCTION_RULE = /@function\s+--[^\s(){}]*\(([^{}]*)/gi;
+
+/**
+ * A parameter of a `@function` rule, its name: what follows the parenthesis or a comma, not what a default value reads.
+ */
+const PARAMETER = /(?:^|,)\s*(--[\w\-\u0080-\uffff\\]+)/g;
+
+/**
+ * The rule holding the body of a `@function` rule of CSS, whose declarations are variables only it reads.
+ */
+const FUNCTION_BODY = /^@function\s+--/i;
+
+/**
  * The path of a stylesheet an at-rule loads, in quotes or in a `url()` without them.
  */
 const PATH = /(?:url\(\s*)?["']([^"']+)["']|url\(\s*([^"'()\s]+)/;
@@ -80,6 +95,7 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
   const declarations = new Array<CssVariableDeclaration>();
   const registered = new Map<string, { syntax: string, inherits: boolean }>();
   const prefixes = new Array<string>();
+  const known = Array.from(code.matchAll(FUNCTION_RULE), ([, parameters]) => Array.from(parameters.matchAll(PARAMETER), ([, name]) => name)).flat();
   const stylus = extension.startsWith('.styl');
   const statements = stylus ? splitLines(code, text, comments, /[\n;{}]/) : ['.sass', '.sss'].includes(extension) ? splitLines(code, text, comments, '\n') : splitStatements(code, text, comments);
   for (let i = 0; i < statements.length; i++) {
@@ -109,6 +125,11 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
       continue;
     }
 
+    if (rules.some(rule => FUNCTION_BODY.test(rule))) {
+      known.push(name);
+      continue;
+    }
+
     const nameStart = start + written.indexOf(name);
     const description = findDescription(text, comments, nameStart, end);
     declarations.push({
@@ -124,6 +145,7 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
     declarations,
     registered,
     prefixes,
+    known,
     uses: readUses(code, 0),
     imports: Array.from(text.matchAll(IMPORT), ([rule]) => Array.from(rule.matchAll(PATHS), ([, quoted, bare]) => quoted ?? bare)).flat()
   };

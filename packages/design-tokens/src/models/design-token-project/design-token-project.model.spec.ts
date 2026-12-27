@@ -45,6 +45,10 @@ describe('DesignTokenProject', () => {
     })).toEqual([]);
   });
 
+  it('knows the parameters of a @function where it reads them', () => {
+    expect(check('@function --shadow(--tint, --size: 2px) { result: 0 var(--size) 4px var(--tint) }')).toEqual([]);
+  });
+
   it('finds a value given to a name nothing reads which is a token written wrong', () => {
     const template = '<p style.--app-acent="{ 1 }" style.--app-surfce="{ 1 }" style.--card-gap="{ 1 }"></p>';
     const dir = createTemporaryProject({ 'tokens.css': ':root { --app-accent: red; --app-surface: white }', 'a.html': template, 'b.css': 'a { x: var(--app-surfce) }' });

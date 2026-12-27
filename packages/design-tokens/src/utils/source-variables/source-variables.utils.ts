@@ -40,11 +40,11 @@ const IMPORT = new RegExp(`(?:\\bimport\\s+(?:[^'"\`;]*?\\sfrom\\s+)?|\\bimport\
  * @returns The names it gives a value to, the beginnings of the ones it makes, the names it documents and asks for, and the
  *   stylesheets it imports, with what may be one.
  */
-export function readSourceVariables(text: string): Pick<FileVariables, 'named' | 'prefixes' | 'documented' | 'reads' | 'imports'> {
+export function readSourceVariables(text: string): Pick<FileVariables, 'named' | 'prefixes' | 'known' | 'reads' | 'imports'> {
   const imports = Array.from(text.matchAll(IMPORT), ([, stylesheet, loaded]) => stylesheet ?? loaded);
   // Most files name no custom property
   if (!text.includes('--')) {
-    return { named: [], prefixes: [], documented: [], reads: [], imports };
+    return { named: [], prefixes: [], known: [], reads: [], imports };
   }
 
   return {
@@ -54,7 +54,7 @@ export function readSourceVariables(text: string): Pick<FileVariables, 'named' |
       return { name, span: { start, end: start + name.length } };
     }),
     prefixes: Array.from(text.matchAll(PREFIX), ([, prefix, any]) => prefix ?? any),
-    documented: Array.from(text.matchAll(DOCUMENTED), ([, name]) => name),
+    known: Array.from(text.matchAll(DOCUMENTED), ([, name]) => name),
     reads: Array.from(text.matchAll(READ), ([, name]) => name),
     imports
   };

@@ -69,6 +69,15 @@ describe('readStylesheetVariables()', () => {
     expect(declarations).toEqual([]);
   });
 
+  it('knows the parameters of a @function and its variables, which it does not declare for the page, not what their default values read, nor the ones of a function of Sass', () => {
+    const { known, uses, declarations } = readStylesheetVariables('@function --shadow(--tint <color>, /* , --no */\n --size: var(--gap)) returns <shadow> { --half: 1px; result: 0 var(--size) var(--tint) } a { font: a, --b }', 'a.css');
+
+    expect(known).toEqual(['--tint', '--size', '--half']);
+    expect(declarations).toEqual([]);
+    expect(uses.map(({ name }) => name)).toEqual(['--gap', '--size', '--tint']);
+    expect(readStylesheetVariables('@function shadow($tint, $size: --a) { @return $size }', 'a.scss').known).toEqual([]);
+  });
+
   it('reads the stylesheets imported', () => {
     expect(readStylesheetVariables('@import "a.css"; @import url("b.css") screen; @use \'c\' as x; @forward "d"; @import (reference) "e";', 'a.scss').imports).toEqual(['a.css', 'b.css', 'c', 'd', 'e']);
     expect(readStylesheetVariables('@import url(a.css); @import url( b.css ) screen, print; @import "c", url(\'d\' ),\n url(e.css), "l"; @use "f" with ($font: "g", $other: "h"); @import "i" layer(j), "k"', 'a.scss').imports).toEqual(['a.css', 'b.css', 'c', 'd', 'e.css', 'l', 'f', 'i']);
