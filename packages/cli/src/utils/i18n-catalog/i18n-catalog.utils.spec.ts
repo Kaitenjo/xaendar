@@ -91,6 +91,13 @@ describe('readCatalog()', () => {
     writeFileSync(`${dir}/bad.json`, '{ "a": 1 }');
     expect(() => readCatalog(`${dir}/bad.json`, dir)).toThrow('bad.json is not a catalog: the translation of "a" is not a string');
   });
+
+  it('writes as escapes the control characters of a catalog it cannot read, which the terminal would run', () => {
+    writeFileSync(`${dir}/bad.json`, JSON.stringify({ 'a\u001b[2J': 1 }));
+    expect(() => readCatalog(`${dir}/bad.json`, dir)).toThrow('the translation of "a\\u001b[2J" is not a string');
+    writeFileSync(`${dir}/bad.json`, '\u001b[2J');
+    expect(() => readCatalog(`${dir}/bad.json`, dir)).toThrow('\\u001b');
+  });
 });
 
 describe('findKeyLine()', () => {

@@ -6,6 +6,7 @@ import type { I18nProblem } from '../../types/i18n-problem.type';
 import type { I18nTools } from '../../types/i18n-tools.type';
 import type { LocaleReport } from '../../types/locale-report.type';
 import type { LocatedMessage } from '../../types/located-message.type';
+import { escapeControls } from '../i18n-problem/i18n-problem.utils';
 import { getLine } from '../source-position/source-position.utils';
 import { I18nCommandError } from '../i18n-tools/i18n-tools.utils';
 
@@ -87,7 +88,7 @@ export function readCatalog(path: string, dir: string): { entries: Map<string, s
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw new I18nCommandError(`Cannot read ${file}: ${(error as Error).message}`, { cause: error });
+    throw new I18nCommandError(`Cannot read ${file}: ${escapeControls((error as Error).message)}`, { cause: error });
   }
 
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -97,7 +98,7 @@ export function readCatalog(path: string, dir: string): { entries: Map<string, s
   const entries = new Map<string, string>();
   for (const [id, translation] of Object.entries(parsed)) {
     if (typeof translation !== 'string') {
-      throw new I18nCommandError(`${file} is not a catalog: the translation of "${id}" is not a string, as { "home.title": "Ciao" } has.`);
+      throw new I18nCommandError(`${file} is not a catalog: the translation of "${escapeControls(id)}" is not a string, as { "home.title": "Ciao" } has.`);
     }
 
     entries.set(id, translation);

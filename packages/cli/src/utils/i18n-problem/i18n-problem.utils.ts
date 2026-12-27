@@ -8,8 +8,18 @@ import { getLine } from '../source-position/source-position.utils';
 const CONTROL = /(?![\t\n])\p{Cc}/gu;
 
 /**
+ * Writes the control characters of a text as escapes (`\\u001b`), so that a terminal prints them.
+ *
+ * @param text - The text, which may quote a catalog.
+ * @returns The text to print.
+ */
+export function escapeControls(text: string): string {
+  return text.replace(CONTROL, character => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
+/**
  * Writes a problem as a line: the file and its line first, as the compilers do, then its severity and what is wrong,
- * its control characters written as escapes (`\\u001b`).
+ * its control characters written as escapes (see `escapeControls`).
  *
  * @example
  * formatProblem({ file: 'src/home.xd.component.html', line: 3, severity: 'error', message: 'The id "a" is used twice' });
@@ -19,7 +29,7 @@ const CONTROL = /(?![\t\n])\p{Cc}/gu;
  * @returns The line.
  */
 export function formatProblem({ file, line, severity, message }: I18nProblem): string {
-  return `${file}${line === undefined ? '' : `:${line}`}: ${severity}: ${message}`.replace(CONTROL, character => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  return escapeControls(`${file}${line === undefined ? '' : `:${line}`}: ${severity}: ${message}`);
 }
 
 /**
