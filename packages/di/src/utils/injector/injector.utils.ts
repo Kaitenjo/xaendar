@@ -193,7 +193,8 @@ export const DISPOSED = Symbol.for('xaendar.disposed');
  * The key of the mark, on `globalThis`, that the server rendering of the development server of `@xaendar/build-tools`
  * sets as it renders its first page: it evaluates the entry of the server again once one of its modules changes, while
  * this module, which did not change (or which Node loads, outside of the modules of Vite), keeps the providers of the
- * root. {@link provideRoot} then replaces them, as the application starting again, instead of throwing.
+ * root. {@link provideRoot} then replaces them, as the application starting again, instead of throwing. Vite restarting
+ * evaluates this module again too, whose functions then replace the ones installed (see {@link installHook}).
  *
  * N.B. Deliberate: a key shared through the registry of the symbols, as {@link CONNECTED} is. Do not import one package
  * from the other.
@@ -679,7 +680,24 @@ export function waitForInitializers(): InitializerProvider<'class'> {
  */
 function installStart(): void {
   if (SERVER) {
-    (globalThis as Record<symbol, unknown>)[CONNECTED] ??= connected;
+    installHook(CONNECTED, connected);
+  }
+}
+
+/**
+ * Installs on `globalThis` a function the DOM of the server calls. The first evaluation of this module keeps its own, but
+ * on the dev server (see {@link DEV_SERVER}), where the last one takes its place: Vite restarting evaluates this module
+ * again in the same process, and the functions of the evaluation before start a root no application uses any longer.
+ *
+ * @param key - The key of the function.
+ * @param hook - The function.
+ */
+function installHook(key: symbol, hook: unknown): void {
+  const hooks = globalThis as Record<symbol, unknown>;
+  if (hooks[DEV_SERVER] === true) {
+    hooks[key] = hook;
+  } else {
+    hooks[key] ??= hook;
   }
 }
 
@@ -1025,7 +1043,7 @@ function inChain(first: InjectionNode, end: InjectionNode | null, injector: Inje
  * keeps the call: the bundle of the browser holds {@link disposeProviders} for the code importing it alone.
  */
 function installDisposal(): void {
-  (globalThis as Record<symbol, unknown>)[DISPOSED] ??= disposeProviders;
+  installHook(DISPOSED, disposeProviders);
 }
 
 /**

@@ -50,4 +50,61 @@ describe('loadServerDom', () => {
     expect(globalThis.HTMLButtonElement).toBe(button);
     expect(globalThis.HTMLInputElement).toBe(element);
   });
+
+  describe('evaluated again', () => {
+    const DEV_SERVER = Symbol.for('xaendar.devServer');
+
+    /**
+     * Installs the server DOM of another evaluation of the module, then calls the one of this evaluation.
+     *
+     * @param devServer - Whether the dev server renders.
+     * @returns The globals the first evaluation installed.
+     */
+    async function reload(devServer: boolean): Promise<{ customElements: unknown, HTMLElement: unknown }> {
+      vi.stubGlobal('HTMLElement', undefined);
+      vi.stubGlobal('customElements', undefined);
+      Reflect.set(globalThis, DEV_SERVER, devServer);
+      vi.resetModules();
+      const previous = await import('./load-server-dom.util');
+      previous.loadServerDom();
+      const { customElements, HTMLElement } = globalThis;
+      loadServerDom();
+      return { customElements, HTMLElement };
+    }
+
+    it('replaces the server DOM left by the dev server before it restarted', async () => {
+      class Area { }
+      vi.stubGlobal('HTMLAreaElement', Area);
+
+      await reload(true);
+
+      expect(globalThis.customElements).toBeInstanceOf(ServerCustomElementRegistry);
+      expect(globalThis.CustomElementRegistry).toBe(ServerCustomElementRegistry);
+      expect(globalThis.HTMLElement).toBe(ServerHTMLElement);
+      expect(globalThis.HTMLButtonElement).toBe(ServerHTMLElement);
+      expect(globalThis.HTMLAreaElement).toBe(Area);
+    });
+
+    it('keeps the one of an application that restarts nothing', async () => {
+      const { customElements, HTMLElement } = await reload(false);
+
+      expect(globalThis.customElements).toBe(customElements);
+      expect(globalThis.HTMLElement).toBe(HTMLElement);
+    });
+
+    it('keeps its own when the dev server evaluates the entry again, and the DOM of the tests', () => {
+      Reflect.set(globalThis, DEV_SERVER, true);
+      vi.stubGlobal('customElements', undefined);
+      loadServerDom();
+      const { customElements } = globalThis;
+
+      loadServerDom();
+      expect(globalThis.customElements).toBe(customElements);
+
+      const emulated = {};
+      vi.stubGlobal('customElements', emulated);
+      loadServerDom();
+      expect(globalThis.customElements).toBe(emulated);
+    });
+  });
 });

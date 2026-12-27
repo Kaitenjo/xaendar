@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Provide } from '../../decorators/provide/provide.decorator';
 import { DIToken } from '../../models/di-token/di-token.model';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { Provider } from '../../types/provider.type';
-import { CONNECTED, defineClassProviders, defineRootClass, DISPOSED, disposeProviders, INITIALIZED, inject, injectInto, isForgotten, MERGE, OPTIONAL, provideInitializer, provideRoot, provideRootInitializer, resetRoot, SELF, SKIP_SELF, STATE, toFlags, waitForInitializers } from './injector.utils';
+import { CONNECTED, defineClassProviders, defineRootClass, DEV_SERVER, DISPOSED, disposeProviders, INITIALIZED, inject, injectInto, isForgotten, MERGE, OPTIONAL, provideInitializer, provideRoot, provideRootInitializer, resetRoot, SELF, SKIP_SELF, STATE, toFlags, waitForInitializers } from './injector.utils';
 
 // `DEV_MODE` read through a getter, so that a spec checks what a build for production leaves out
 const devMode = vi.hoisted(() => ({ value: true }));
@@ -1806,5 +1806,45 @@ describe('the bundle of the browser', () => {
     expect(inject(element, Counter)).toBeInstanceOf(Counter);
     expect(inject(element, ROOT)).toBe(1);
     expect([hooks[CONNECTED], hooks[DISPOSED]]).toEqual([undefined, undefined]);
+  });
+});
+
+describe('the module evaluated again', () => {
+  const hooks = globalThis as Record<symbol, unknown>;
+  const installed = { connected: hooks[CONNECTED], disposed: hooks[DISPOSED] };
+  const previous = { connected: vi.fn(), disposed: vi.fn() };
+
+  beforeEach(() => {
+    hooks[CONNECTED] = previous.connected;
+    hooks[DISPOSED] = previous.disposed;
+  });
+
+  afterEach(() => {
+    delete hooks[DEV_SERVER];
+    hooks[CONNECTED] = installed.connected;
+    hooks[DISPOSED] = installed.disposed;
+    resetRoot();
+    document.body.replaceChildren();
+  });
+
+  /**
+   * Creates what installs both functions: an initializer, and a value to dispose of.
+   */
+  const install = () => connect([Counter, provideInitializer(() => undefined)]);
+
+  it('keeps the functions the DOM of the server already calls', () => {
+    install();
+
+    expect(hooks[CONNECTED]).toBe(previous.connected);
+    expect(hooks[DISPOSED]).toBe(previous.disposed);
+  });
+
+  it('gives its own on the dev server, whose restart leaves the ones of the evaluation before', () => {
+    hooks[DEV_SERVER] = true;
+
+    install();
+
+    expect(hooks[CONNECTED]).not.toBe(previous.connected);
+    expect(hooks[DISPOSED]).toBe(disposeProviders);
   });
 });
