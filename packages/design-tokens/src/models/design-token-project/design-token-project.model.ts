@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, extname } from 'node:path';
 import type { DesignTokenProjectOptions } from '../../types/design-token-project-options.type';
 import type { DesignTokenWarning } from '../../types/design-token-warning.type';
 import type { FileVariables } from '../../types/file-variables.type';
@@ -238,7 +238,8 @@ export class DesignTokenProject {
    * @returns The path of the stylesheet, `undefined` when it is not found.
    */
   private _resolveImport(path: string, from: string): string | undefined {
-    const key = `${dirname(from)}\0${path}`;
+    // A package may give a stylesheet to each language
+    const key = `${dirname(from)}\0${extname(from)}\0${path}`;
     if (!this._imports.has(key)) {
       this._imports.set(key, resolveStylesheet(path, from));
     }

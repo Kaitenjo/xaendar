@@ -24,9 +24,10 @@ const READ = /\b(?:var\(\s*|getPropertyValue\(\s*['"`])(--[\w\-\u0080-\uffff]+)/
 const DOCUMENTED = /@css(?:prop|property)\s+(?:\{[^}]*\}\s*)?\[?(--[\w\-\u0080-\uffff]+)/g;
 
 /**
- * A stylesheet a script imports, a component names, or a page links.
+ * A stylesheet a script imports, a component names, or a page links; or what a script imports from a package only to load it,
+ * which may be one (`import 'swiper/css'`).
  */
-const IMPORT = /(?:\bimport\s+(?:[^'"`;]*?\sfrom\s+)?|\bimport\(\s*|\bstyleUrls?\s*:\s*\[?\s*|\bhref=)["'`]([^"'`]+\.(?:css|scss|sass|less)(?:\?[^"'`]*)?)["'`]/g;
+const IMPORT = /(?:\bimport\s+(?:[^'"`;]*?\sfrom\s+)?|\bimport\(\s*|\bstyleUrls?\s*:\s*\[?\s*|\bhref=)["'`]([^"'`]+\.(?:css|scss|sass|less)(?:\?[^"'`]*)?)["'`]|\bimport(?:\s+|\(\s*)["'`]((?:@[\w.-]+\/)?[\w-][^"'`:${]*)["'`]/g;
 
 /**
  * Reads the custom properties a script or a template gives a value to and asks for, whichever framework it is written for.
@@ -36,10 +37,10 @@ const IMPORT = /(?:\bimport\s+(?:[^'"`;]*?\sfrom\s+)?|\bimport\(\s*|\bstyleUrls?
  *
  * @param text - The text of the file.
  * @returns The names it gives a value to, the beginnings of the ones it makes, the names it documents and asks for, and the
- *   stylesheets it imports.
+ *   stylesheets it imports, with what may be one.
  */
 export function readSourceVariables(text: string): Pick<FileVariables, 'named' | 'prefixes' | 'documented' | 'reads' | 'imports'> {
-  const imports = Array.from(text.matchAll(IMPORT), ([, path]) => path);
+  const imports = Array.from(text.matchAll(IMPORT), ([, stylesheet, loaded]) => stylesheet ?? loaded);
   // Most files name no custom property
   if (!text.includes('--')) {
     return { named: [], prefixes: [], documented: [], reads: [], imports };

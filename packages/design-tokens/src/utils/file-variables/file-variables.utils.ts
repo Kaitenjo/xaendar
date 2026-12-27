@@ -1,5 +1,6 @@
 import type { FileVariables } from '../../types/file-variables.type';
 import type { Span } from '../../types/span.type';
+import { isStylesheet } from '../project-files/project-files.utils';
 import { readSourceVariables } from '../source-variables/source-variables.utils';
 import { readStylesheetVariables, readUses } from '../stylesheet-variables/stylesheet-variables.utils';
 
@@ -22,7 +23,7 @@ const STYLE_ATTRIBUTE = /(?<=\s)(?::|v-bind:)?style(?:[.:][\w\-.]+)?=("[^"]*"|'[
  * @returns The custom properties it declares, gives a value to and reads.
  */
 export function readFileVariables(text: string, path: string): FileVariables {
-  if (/\.(?:css|scss|sass|less)$/.test(path)) {
+  if (isStylesheet(path)) {
     return { ...readStylesheetVariables(text, path), named: [], documented: [], reads: [] };
   }
 

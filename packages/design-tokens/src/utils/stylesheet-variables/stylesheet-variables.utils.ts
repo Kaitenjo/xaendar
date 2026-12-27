@@ -24,9 +24,19 @@ const DECLARATION = /^\s*(--[\w\-\u0080-\uffff\\]*)(\0|\s*:)/;
 const PROPERTY_RULE = /^@property\s+(--[\w\-\u0080-\uffff\\]+)$/i;
 
 /**
- * The stylesheet an at-rule loads.
+ * The path of a stylesheet an at-rule loads, in quotes or in a `url()` without them.
  */
-const IMPORT = /@(?:import|use|forward)\s+(?:\([^()]*\)\s*)?(?:url\(\s*)?["']([^"']+)["']/g;
+const PATH = /(?:url\(\s*)?["']([^"']+)["']|url\(\s*([^"'()\s]+)/;
+
+/**
+ * An at-rule loading a stylesheet, or a list of them, as the `@import` of Sass can.
+ */
+const IMPORT = new RegExp(`@(?:import|use|forward)\\s+(?:\\([^()]*\\)\\s*)?(?:${PATH.source})(?:(?:\\s*\\))?\\s*,\\s*(?:${PATH.source}))*`, 'g');
+
+/**
+ * Every path of an at-rule loading stylesheets.
+ */
+const PATHS = new RegExp(PATH, 'g');
 
 /**
  * How many rules a statement keeps of the ones holding it, the outer ones: far beyond what a stylesheet nests, so that a
@@ -103,7 +113,7 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
     registered,
     prefixes,
     uses: readUses(code, 0),
-    imports: Array.from(text.matchAll(IMPORT), ([, path]) => path)
+    imports: Array.from(text.matchAll(IMPORT), ([rule]) => Array.from(rule.matchAll(PATHS), ([, quoted, bare]) => quoted ?? bare)).flat()
   };
 }
 

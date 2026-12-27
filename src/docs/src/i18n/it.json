@@ -6341,7 +6341,7 @@
           "li3": "un valore dato in un template o in uno script a un nome che niente legge, quasi identico a quello di un token;",
           "li4": "un token dichiarato da un solo tema, che quindi non ha valore negli altri;",
           "li5": "un <code>light-dark()</code> in un token registrato come colore con <code>@property</code>, che non seguirebbe più il <code>color-scheme</code> di una parte della pagina.",
-          "p2": "I nomi vengono da tutti i file del progetto: fogli di stile, attributi <code>style</code>, <code>style.--nome</code> nei template, <code>@HostAttribute('style.--nome')</code>, <code>setProperty('--nome', …)</code>, e <code>@cssprop --nome</code> nel JSDoc di un componente, per quelli che imposta chi lo usa.",
+          "p2": "I nomi vengono da tutti i file del progetto: fogli di stile, attributi <code>style</code>, <code>style.--nome</code> nei template, <code>@HostAttribute('style.--nome')</code>, <code>setProperty('--nome', …)</code>, e <code>@cssprop --nome</code> nel JSDoc di un componente, per quelli che imposta chi lo usa. Sono letti anche i fogli di stile che questi file importano dai pacchetti.",
           "callout": {
             "heading": "Che cosa non si vede",
             "body": "Un nome composto a runtime da più pezzi, uno letto con <code>getPropertyValue()</code>, un foglio di stile che non passa dalla build (una CDN, la cartella <code>public</code>). Quando un nome potrebbe venire da lì non viene segnalato niente, oppure un secondo valore di <code>var()</code> dice che può mancare. Il tipo di un valore, un token che nessuno legge e uno definito tramite sé stesso non sono controllati."

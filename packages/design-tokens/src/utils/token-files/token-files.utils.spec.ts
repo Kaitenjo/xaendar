@@ -13,7 +13,7 @@ describe('resolveTokenFile()', () => {
     mkdirSync(join(dir, 'src'));
     mkdirSync(join(dir, 'node_modules/@acme/ui'), { recursive: true });
     writeFileSync(join(dir, 'src/tokens.css'), '');
-    writeFileSync(join(dir, 'node_modules/@acme/ui/package.json'), '{ "name": "@acme/ui", "exports": { "./tokens.css": "./theme/tokens.css" } }');
+    writeFileSync(join(dir, 'node_modules/@acme/ui/package.json'), '{ "name": "@acme/ui", "exports": { "./tokens.css": "./theme/tokens.css", "./theme": { "style": "./theme/tokens.css" } } }');
     mkdirSync(join(dir, 'node_modules/@acme/ui/theme'));
     writeFileSync(join(dir, 'node_modules/@acme/ui/theme/tokens.css'), '');
   });
@@ -27,6 +27,7 @@ describe('resolveTokenFile()', () => {
 
   it('finds a file a package exports', () => {
     expect(resolveTokenFile('@acme/ui/tokens.css', dir)).toBe(`${dir}/node_modules/@acme/ui/theme/tokens.css`);
+    expect(resolveTokenFile('@acme/ui/theme', dir)).toBe(`${dir}/node_modules/@acme/ui/theme/tokens.css`);
   });
 
   it.each(['src/none.css', './src/none.css', '/none.css', '@acme/ui/none.css', '@acme/none/tokens.css'])('finds nothing for %s', token => {

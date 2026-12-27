@@ -64,6 +64,7 @@ describe('readStylesheetVariables()', () => {
 
   it('reads the stylesheets imported', () => {
     expect(readStylesheetVariables('@import "a.css"; @import url("b.css") screen; @use \'c\' as x; @forward "d"; @import (reference) "e";', 'a.scss').imports).toEqual(['a.css', 'b.css', 'c', 'd', 'e']);
+    expect(readStylesheetVariables('@import url(a.css); @import url( b.css ) screen, print; @import "c", url(\'d\' ),\n url(e.css), "l"; @use "f" with ($font: "g", $other: "h"); @import "i" layer(j), "k"', 'a.scss').imports).toEqual(['a.css', 'b.css', 'c', 'd', 'e.css', 'l', 'f', 'i']);
   });
 
   it('reads Sass and Less as they are written, a name made by an interpolation by its beginning', () => {

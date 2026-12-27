@@ -23,6 +23,12 @@ describe('readSourceVariables()', () => {
     expect(readSourceVariables('@cssprop --a - The gap. @cssproperty {<color>} [--b=red] - The color.').documented).toEqual(['--a', '--b']);
   });
 
+  it('reads what a file imports from a package only to load it, which may be a stylesheet', () => {
+    const text = 'import "swiper/css"; import(\'@acme/ui\'); import x from "vue"; import "./main"; import "node:fs"; import "@/styles"; import(`a/${b}`)';
+
+    expect(readSourceVariables(text).imports).toEqual(['swiper/css', '@acme/ui']);
+  });
+
   it('reads the stylesheets a file imports, names or links', () => {
     expect(readSourceVariables(`import 'a.css'; import styles from "./b.scss?inline"; import('c.less'); @WebComponent({ styleUrl: './d.css' }); @Component({ styleUrls: ['./e.css'] })
       <link rel="stylesheet" href="/f.css"> import x from './g';`)).toEqual({ named: [], prefixes: [], documented: [], reads: [], imports: ['a.css', './b.scss?inline', 'c.less', './d.css', './e.css', '/f.css'] });

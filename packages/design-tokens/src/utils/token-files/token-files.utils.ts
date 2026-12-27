@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { resolvePosixPath } from '../path/path.utils';
+import { resolveStylesheet } from '../stylesheet-imports/stylesheet-imports.utils';
 
 /**
  * Finds a stylesheet of the design tokens: a file of the project (`src/tokens.css`), else a file a package it installs
@@ -13,18 +13,5 @@ import { resolvePosixPath } from '../path/path.utils';
  */
 export function resolveTokenFile(token: string, dir: string): string | undefined {
   const path = resolvePosixPath(dir, token);
-  if (existsSync(path)) {
-    return path;
-  }
-
-  // A path that cannot be the one of a package: a file of the project that is missing
-  if (/^[./]/.test(token)) {
-    return undefined;
-  }
-
-  try {
-    return resolvePosixPath(createRequire(join(dir, 'package.json')).resolve(token));
-  } catch {
-    return undefined;
-  }
+  return existsSync(path) ? path : resolveStylesheet(token, join(dir, 'package.json'));
 }

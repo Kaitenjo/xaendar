@@ -22,7 +22,7 @@ export type StylesheetVariables = {
    */
   readonly prefixes: readonly string[];
   /**
-   * The stylesheets it imports, as written.
+   * The stylesheets it imports, as written, with the paths of packages a script only loads, which may be one.
    */
   readonly imports: readonly string[];
 };

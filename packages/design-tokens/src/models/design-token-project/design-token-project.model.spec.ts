@@ -102,6 +102,15 @@ describe('DesignTokenProject', () => {
     expect(Array.from(new DesignTokenProject({ dir, tokens: [], exclude: ['out'] }).paths, path => path.slice(dir.length + 1)).sort()).toEqual(['a.css', 'a.ts', 'src/out/a.css']);
   });
 
+  it('follows the stylesheet a package gives to the language of each file', () => {
+    const dir = createTemporaryProject({
+      'a.css': '@import "ui";', 'b.scss': '@use "ui";',
+      'node_modules/ui/package.json': '{ "exports": { "style": "./ui.css", "sass": "./ui.scss" } }', 'node_modules/ui/ui.css': ':root { --css: 1 }', 'node_modules/ui/ui.scss': ':root { --sass: 1 }'
+    });
+
+    expect(Array.from(new DesignTokenProject({ dir, tokens: [] }).variables.declarations.keys())).toEqual(['--css', '--sass']);
+  });
+
   it('reads each file once, until it is told that it changed', () => {
     const dir = createTemporaryProject({ 'a.css': 'a { --a: 1 }' });
     const project = new DesignTokenProject({ dir, tokens: [] });

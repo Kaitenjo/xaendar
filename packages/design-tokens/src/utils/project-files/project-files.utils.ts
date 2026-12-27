@@ -7,6 +7,11 @@ import { resolvePosixPath } from '../path/path.utils';
 const FILE = /(?<!\.d|\.spec|\.test)\.(?:css|scss|sass|less|html|vue|svelte|astro|[cm]?[jt]sx?)$/;
 
 /**
+ * The stylesheets whose custom properties are read, of the languages Vite compiles and this package knows.
+ */
+const STYLESHEET = /\.(?:css|scss|sass|less)$/;
+
+/**
  * The folders never read: what is installed, built, or hidden.
  */
 const SKIPPED = /^(?:\.|(?:node_modules|dist|coverage)$)/;
@@ -19,6 +24,16 @@ const SKIPPED = /^(?:\.|(?:node_modules|dist|coverage)$)/;
  */
 export function isVariablesFile(path: string): boolean {
   return FILE.test(path);
+}
+
+/**
+ * Tells whether a file is a stylesheet this package reads, by its name.
+ *
+ * @param path - The path of the file.
+ * @returns `true` when it is.
+ */
+export function isStylesheet(path: string): boolean {
+  return STYLESHEET.test(path);
 }
 
 /**
