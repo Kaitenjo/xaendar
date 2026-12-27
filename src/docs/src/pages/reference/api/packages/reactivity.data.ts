@@ -465,7 +465,7 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
       name: 'Resource',
       kind: 'type',
       signature: `interface Resource<Value> extends ReadonlyResource<Value> {
-  hasValue(): this is Resource<Exclude<Value, undefined>>;
+  hasValue(): this is Resource<Exclude<Value, undefined>> & { hasValue(): true };
   reload(): boolean;
   set(value: Value): void;
   update(updater: (value: Value) => Value): void;
@@ -510,7 +510,7 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
   status(): ResourceStatus;
   error(): unknown;
   isLoading(): boolean;
-  hasValue(): this is ReadonlyResource<Exclude<Value, undefined>>;
+  hasValue(): this is ReadonlyResource<Exclude<Value, undefined>> & { hasValue(): true };
 }`,
       members: [
         {
@@ -536,7 +536,7 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
         {
           name: 'hasValue',
           group: 'methods',
-          signature: 'hasValue(): this is ReadonlyResource<Exclude<Value, undefined>>'
+          signature: 'hasValue(): this is ReadonlyResource<Exclude<Value, undefined>> & { hasValue(): true }'
         }
       ],
       guides: ['patterns/async-data']

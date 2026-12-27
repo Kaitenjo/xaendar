@@ -579,6 +579,20 @@ describe('resource', () => {
 
     expect(user.hasValue()).toBe(true);
   });
+
+  it('stays a resource where hasValue() is false, its value typed without `undefined` or as `any` too', () => {
+    const optional = standalone(resource(() => undefined, () => 1));
+    const withDefault = standalone(resource(() => undefined, () => [1], { defaultValue: [] }));
+    const untyped = standalone(resource(() => undefined, () => JSON.parse('1')));
+    const readonly = withDefault.asReadonly();
+    expect(optional.hasValue() ? optional().toFixed() : optional.status()).toBe('idle');
+    expect(withDefault.hasValue() ? withDefault().length : withDefault.reload()).toBe(0);
+    expect(untyped.hasValue() ? untyped().name : untyped.status()).toBe('idle');
+    expect(readonly.hasValue() ? readonly().length : readonly.status()).toBe(0);
+    if (!optional.hasValue()) {
+      expectTypeOf(optional).toEqualTypeOf<Resource<number | undefined>>();
+    }
+  });
 });
 
 describe('resource rendered on the server', () => {

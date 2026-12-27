@@ -123,9 +123,12 @@ export interface ReadonlyResource<Value> {
   /**
    * Tells whether the resource holds a value other than `undefined`.
    *
+   * N.B. The `{ hasValue(): true }` of the types is deliberate: without it a resource whose value cannot be `undefined` (one
+   * with a `defaultValue`) or is `any` would be the narrowed type already, and `never` where this gives `false`.
+   *
    * @returns `true` when it does, narrowing the value.
    */
-  hasValue(): this is ReadonlyResource<Exclude<Value, undefined>>;
+  hasValue(): this is ReadonlyResource<Exclude<Value, undefined>> & { hasValue(): true };
 }
 
 /**
@@ -140,7 +143,7 @@ export interface Resource<Value> extends ReadonlyResource<Value> {
    *
    * @returns `true` when the resource holds a value other than `undefined`.
    */
-  hasValue(): this is Resource<Exclude<Value, undefined>>;
+  hasValue(): this is Resource<Exclude<Value, undefined>> & { hasValue(): true };
   /**
    * Calls the loader again for the params loaded, the value kept meanwhile (`reloading`), the run in progress aborted.
    *

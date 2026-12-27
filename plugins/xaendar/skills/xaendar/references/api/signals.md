@@ -56,12 +56,12 @@ An asynchronous value read as a signal (Angular's `resource`). `params` runs tra
 ### Resource, ReadonlyResource (type)
 
 ```ts
-interface ReadonlyResource<V> { (): V; get(): V; status(): ResourceStatus; error(): unknown; isLoading(): boolean; hasValue(): this is ReadonlyResource<Exclude<V, undefined>> }
+interface ReadonlyResource<V> { (): V; get(): V; status(): ResourceStatus; error(): unknown; isLoading(): boolean; hasValue(): this is ReadonlyResource<Exclude<V, undefined>> & { hasValue(): true } }
 interface Resource<V> extends ReadonlyResource<V> { reload(): boolean; set(value: V): void; update(fn: (value: V) => V): void; asReadonly(): ReadonlyResource<V>; [Symbol.dispose](): void }
 ResourceStatus = 'idle' | 'loading' | 'reloading' | 'resolved' | 'error' | 'local'
 ```
 
-`loading` resets the value to the default; `reloading` (`reload()`, same params) keeps it; `error` keeps the last value, the error in `error()`; `local` after `set`/`update` (an optimistic update, aborting the run). `reload()` returns `false` when idle, not started (owner not connected), disposed or after params threw. `asReadonly()` returns the same resource typed read-only. Recognized as signal members by the template compiler (`resource`, `Resource`, `ReadonlyResource`), so `@if (user())` narrows; `hasValue()` narrows in code. Also `ResourceLoader`, `ResourceLoaderContext` (`params`, `abortSignal`), `ResourceOptions`, `EffectOwner` (`{ effect(fn, options?) }`, the owner of a `resource` or a `watch`). Types of the functions above: `WatchCallback`, `WatchOptions`, `WatchedValues`, `SourceOptions`, `IterableContext`, `ObservableLike`, `ObservedValue`, `EventName`, `EventOf`.
+`loading` resets the value to the default; `reloading` (`reload()`, same params) keeps it; `error` keeps the last value, the error in `error()`; `local` after `set`/`update` (an optimistic update, aborting the run). `reload()` returns `false` when idle, not started (owner not connected), disposed or after params threw. `asReadonly()` returns the same resource typed read-only. Recognized as signal members by the template compiler (`resource`, `Resource`, `ReadonlyResource`), so `@if (user())` narrows; `hasValue()` narrows in code and in `@if`, the `@else` keeping the resource (`user.status()`, `user.error()`). Also `ResourceLoader`, `ResourceLoaderContext` (`params`, `abortSignal`), `ResourceOptions`, `EffectOwner` (`{ effect(fn, options?) }`, the owner of a `resource` or a `watch`). Types of the functions above: `WatchCallback`, `WatchOptions`, `WatchedValues`, `SourceOptions`, `IterableContext`, `ObservableLike`, `ObservedValue`, `EventName`, `EventOf`.
 
 ### watch (function)
 
