@@ -67,11 +67,12 @@ When `count` changes, the runtime updates the text node of the first paragraph, 
 Xaendar runs on Node 22 (from 22.18), 24 (from 24.11), and 26 or later: `node --version` tells yours. The applications run in Chrome and Edge from 125, Firefox from 126 and Safari from 17.4; the ones with the router in Firefox from 147 and Safari from 26.2.
 
 ```bash
-# Install the CLI once, globally (or use it through npx)
+# Install the CLI once, globally
 npm install --global @xaendar/cli
 
 # Scaffold a project: it asks for the stylesheet format (CSS, SCSS, Sass or Less)
 xd new my-app
+# or, without installing the CLI: npx @xaendar/cli new my-app
 
 # Start the dev server on http://localhost:4200
 cd my-app
@@ -85,6 +86,8 @@ npm start
 | `xd start` | Starts the Vite dev server, with the devtools in the page |
 | `xd build` | Type-checks the templates and builds the project for production |
 | `xd test` | Runs the specs of the project with Vitest |
+
+Without the global CLI, run them in the project as `npx --no xd …`, which takes the CLI installed there: the package named `xd` on npm is not ours.
 
 ## Packages
 

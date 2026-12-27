@@ -2488,7 +2488,7 @@
       "createAProjectWith": {
         "title": "Create a project with the CLI",
         "node": "You need Node 22 (from 22.18), 24 (from 24.11), or 26 and later: <code>node --version</code> tells yours.",
-        "p1": "<code>xd new</code> asks the format of the stylesheets (CSS, SCSS, Sass or Less; CSS in this page), creates the folder, writes the files below and runs <code>npm install</code>. <code>npm start</code> runs <code>xd start</code>, which serves the application on port 4200 and rebuilds it as you edit; <code>npm run build</code> runs <code>xd build</code>, which writes the production bundle in <code>dist</code>.",
+        "p1": "<code>xd new</code> asks the format of the stylesheets (CSS, SCSS, Sass or Less; CSS in this page), creates the folder, writes the files below and runs <code>npm install</code>. <code>npm start</code> runs <code>xd start</code>, which serves the application on port 4200 and rebuilds it as you edit; <code>npm run build</code> runs <code>xd build</code>, which writes the production bundle in <code>dist</code>. Without the global CLI, run the other commands in the project as <code>npx --no xd …</code>, which takes the CLI installed there: the package named <code>xd</code> on npm is not Xaendar's.",
         "p2": "Three files deserve a closer look.",
         "subtitle1": "index.html",
         "p3": "The page loads a single module script: <code>main.ts</code>, the entry point.",

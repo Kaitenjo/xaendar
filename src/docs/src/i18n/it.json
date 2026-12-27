@@ -2488,7 +2488,7 @@
       "createAProjectWith": {
         "title": "Creare un progetto con la CLI",
         "node": "Serve Node 22 (dalla 22.18), 24 (dalla 24.11), oppure 26 o successivo: <code>node --version</code> dice quale hai.",
-        "p1": "<code>xd new</code> chiede il formato dei fogli di stile (CSS, SCSS, Sass o Less; CSS in questa pagina), crea la cartella, scrive i file qui sotto ed esegue <code>npm install</code>. <code>npm start</code> esegue <code>xd start</code>, che serve l’applicazione sulla porta 4200 e la ricompila a ogni modifica; <code>npm run build</code> esegue <code>xd build</code>, che scrive il bundle di produzione in <code>dist</code>.",
+        "p1": "<code>xd new</code> chiede il formato dei fogli di stile (CSS, SCSS, Sass o Less; CSS in questa pagina), crea la cartella, scrive i file qui sotto ed esegue <code>npm install</code>. <code>npm start</code> esegue <code>xd start</code>, che serve l’applicazione sulla porta 4200 e la ricompila a ogni modifica; <code>npm run build</code> esegue <code>xd build</code>, che scrive il bundle di produzione in <code>dist</code>. Senza la CLI globale, esegui gli altri comandi nel progetto come <code>npx --no xd …</code>, che usa la CLI installata lì: il pacchetto di nome <code>xd</code> su npm non è di Xaendar.",
         "p2": "Tre file meritano uno sguardo più da vicino.",
         "subtitle1": "index.html",
         "p3": "La pagina carica un solo script modulo: <code>main.ts</code>, l’entry point.",
